@@ -241,3 +241,34 @@ test('the gate refuses a stage that still holds two editions\' art', () => {
   assert.equal(run.status, 1);
   assert.match(run.stderr, /Two special editions would ship in one package/);
 });
+
+test('the Phantom Bouquet to Aurora Borealis handoff, and Aurora across New Year', () => {
+  const all = ['themes/phantom-bouquet-floor.avif', 'themes/phantom-bouquet.css',
+    'themes/borealis-night.avif', 'themes/borealis-water.png', 'themes/borealis.css'];
+
+  // December 6, Phantom Bouquet's last day: its art ships and Aurora's does not.
+  const lastDay = makeStage();
+  writeStage(lastDay, all);
+  assert.deepEqual(gate.stripOutOfSeasonArt(lastDay, '2026-12-06').sort(),
+    ['themes/borealis-night.avif', 'themes/borealis-water.png']);
+
+  // December 7: Aurora arrives and Phantom Bouquet's art leaves the package.
+  const firstDay = makeStage();
+  writeStage(firstDay, all);
+  assert.deepEqual(gate.stripOutOfSeasonArt(firstDay, '2026-12-07'), ['themes/phantom-bouquet-floor.avif']);
+  assert.deepEqual(list(firstDay, 'themes').sort(),
+    ['borealis-night.avif', 'borealis-water.png', 'borealis.css', 'phantom-bouquet.css']);
+
+  // A hotfix tagged in January still carries Aurora; one tagged January 18 does not.
+  const january = makeStage();
+  writeStage(january, all);
+  assert.deepEqual(gate.stripOutOfSeasonArt(january, '2027-01-17'), ['themes/phantom-bouquet-floor.avif']);
+  const after = makeStage();
+  writeStage(after, all);
+  assert.deepEqual(gate.stripOutOfSeasonArt(after, '2027-01-18').sort(),
+    ['themes/borealis-night.avif', 'themes/borealis-water.png', 'themes/phantom-bouquet-floor.avif']);
+
+  // Tagged December 6 for a store that publishes on the 7th, the named gate date
+  // carries Aurora rather than the edition about to close.
+  assert.equal(gate.resolveGateDate('2026-12-06', '2026-12-07'), '2026-12-07');
+});

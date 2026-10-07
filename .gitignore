@@ -49,3 +49,5 @@ __pycache__/
 
 # Phantom Bouquet's leaf studies and handoff note, kept local (not part of the extension)
 docs/phantom-bouquet/
+# Aurora Borealis's reference photographs and handoff note, kept local (not part of the extension)
+docs/borealis/

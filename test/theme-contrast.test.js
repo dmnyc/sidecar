@@ -413,6 +413,10 @@ const FLOORS = {
   // field and the cards are ivory. The worst surface for all three is --bg-2, the deeper
   // linen; --gold is the madder (5.46), and the plum balance is a `color:` only.
   'phantom-bouquet': { '--muted': 6.44, '--faint': 5.23, '--gold': 5.46 },
+  // Aurora Borealis: the frost grays and the aurora's mint on the polar night. The worst surface
+  // for all three is --velvet-1, the lighter card; --gold is the curtain's glow, the
+  // accent ink, and the curtain gradient is a fill only.
+  borealis: { '--muted': 6.78, '--faint': 4.27, '--gold': 10.86 },
 };
 
 for (const theme of THEMES) {

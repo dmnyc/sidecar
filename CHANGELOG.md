@@ -9,6 +9,11 @@ Update that section alongside this file as part of every release. The newest hea
 always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
 has entries, and that heading becomes the version heading when the release is cut.
 
+## [Unreleased]
+
+### Added
+- **Aurora Borealis, a special edition (December 7 – January 17).** Green and violet aurora curtains above snowy mountains and a reflective fjord, set in Josefin Sans. On the lock screen the aurora shimmers and its reflection ripples across the water; balance digits blend mint into violet over a fading reflection. Reduce motion, in the system or in Sidecar, keeps everything still.
+
 ## [1.19.4] — 2026-12-01
 
 ### Added
