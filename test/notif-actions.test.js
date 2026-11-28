@@ -214,9 +214,9 @@ test('A REACTION OF YOURS SHOWS ON THE ROW', () => {
   // the question a notification list exists to answer.
   const item = stripComments(lift('function buildItem('));
   assert.match(item, /className: 'notif-reacted hidden'/, 'the row has nowhere to show a reaction');
-  assert.match(item, /paintMyReactions\(reactedEl, ev\.id\)/, 'an existing reaction is not drawn on build');
+  assert.match(item, /paintMyReactions\(reactedEl, ev\.id, a\.pubkey\)/, 'an existing reaction is not drawn on build');
   const react = stripComments(lift('async function reactToEvent('));
-  assert.match(react, /addMyReaction\(ev\.id, \{ content: ch, tags: \[\] \}\)/, 'a reaction is published but never shown');
+  assert.match(react, /addMyReaction\(ev\.id, \{ content: ch, tags: \[\] \}, who\)/, 'a reaction is published but never shown');
 });
 
 test('the same emoji twice is one chip', () => {
@@ -253,7 +253,7 @@ test('REACTIONS ARE ASKED OF THE RELAYS, NOT JUST REMEMBERED', () => {
   assert.match(fnSrc, /kinds: \[7\], authors: \[a\.pubkey\], '#e': ids/, 'own reactions are never fetched');
   // The event goes in whole: a custom emoji's picture lives in its emoji tag, and a
   // restore that passed only r.content printed the shortcode as literal chip text.
-  assert.match(fnSrc, /addMyReaction\(notifTargetId\(r\), r\)/, 'the results are not painted');
+  assert.match(fnSrc, /addMyReaction\(notifTargetId\(r\), r, a\.pubkey\)/, 'the results are not painted');
   // Capped by the pool's own maxWait.
   assert.match(fnSrc, /'#e': ids \}, \{ maxWait: \d+ \}\)/, 'the query is uncapped');
   // Asked where your reactions are: your write relays, as well as the panel's own.

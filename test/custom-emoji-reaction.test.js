@@ -103,9 +103,9 @@ test('THE YOUR-REACTIONS CHIP DRAWS THE PICTURE TOO', () => {
   assert.match(css, /\.notif-reacted-chip-img \{/);
   // The restore path passes the event, not just the content.
   const code = panel.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
-  assert.match(code, /addMyReaction\(notifTargetId\(r\), r\)/,
+  assert.match(code, /addMyReaction\(notifTargetId\(r\), r, a\.pubkey\)/,
     'the relay-restored reactions lost their emoji tag');
   // The picker path is unicode-only today, so an empty tag set is honest there.
-  assert.match(code, /addMyReaction\(ev\.id, \{ content: ch, tags: \[\] \}\)/,
+  assert.match(code, /addMyReaction\(ev\.id, \{ content: ch, tags: \[\] \}, who\)/,
     'the local reaction path changed shape without the picker changing with it');
 });

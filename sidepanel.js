@@ -8137,7 +8137,7 @@
         // the chip is still there tomorrow, which is when you want to know whether
         // you already answered something. A minimal event shape: the picker is
         // unicode-only, so there is no emoji tag to carry.
-        addMyReaction(ev.id, { content: ch, tags: [] });
+        addMyReaction(ev.id, { content: ch, tags: [] }, who);
         toast(t('Reacted {{reaction}}', { reaction: ch }), 'success');
       } catch (e2) {
         counted.then((prev) => undoReactionUse(who, ch, prev)).catch(() => {});
@@ -8199,7 +8199,10 @@
   // Filled from two places: optimistically when a reaction of ours publishes, and from a
   // relay query for our own kind:7s on sheet open, so a reaction sent from another client
   // — or from this panel before a reload — still shows.
-  const _myReactions = new Map(); // note id → Map(reaction content → what it draws)
+  // PER ACCOUNT. The same note can be in two accounts' bells, and a reaction one of them
+  // made is not the other's: keyed by note alone, it lit the other account's heart.
+  const _myReactions = new Map(); // account + ':' + note id → Map(reaction content → what it draws)
+  const myReactionsOf = (pubkey, noteId) => _myReactions.get(pubkey + ':' + noteId);
 
   // The bell's rows ask which of them you have reacted to as they are built, and the open
   // sheet answers in batches (see "WHICH OF THESE YOU HAVE ALREADY REACTED TO"). Until the
@@ -8264,15 +8267,17 @@
 
   // THE REACTION EVENT goes in, not just its content: a custom emoji's picture lives in
   // the event's emoji tag, so a bare shortcode cannot be drawn.
-  function addMyReaction(noteId, ev) {
-    if (!noteId || !ev) return;
-    const map = _myReactions.get(noteId) || new Map();
+  // `pubkey` is the account that reacted; only its own bell is repainted.
+  function addMyReaction(noteId, ev, pubkey) {
+    if (!noteId || !ev || !pubkey) return;
+    const map = myReactionsOf(pubkey, noteId) || new Map();
     map.set((ev.content || '').trim(), reactionDisplay(ev));
-    _myReactions.set(noteId, map);
+    _myReactions.set(pubkey + ':' + noteId, map);
+    if (pubkey !== state?.activePubkey) return;
     // Every row on screen for that note, not just the one that was tapped: the same note
     // can be the target of several notifications (a reply and a reaction to it).
     document.querySelectorAll('.notif-item[data-notif-id="' + cssEscape(noteId) + '"] .notif-reacted')
-      .forEach((el) => paintMyReactions(el, noteId));
+      .forEach((el) => paintMyReactions(el, noteId, pubkey));
     document.querySelectorAll('.notif-act[data-react-note="' + cssEscape(noteId) + '"]')
       .forEach((b) => b.classList.add('reacted'));
   }
@@ -8324,8 +8329,8 @@
     }
   }
 
-  function paintMyReactions(el, noteId) {
-    const map = _myReactions.get(noteId);
+  function paintMyReactions(el, noteId, pubkey) {
+    const map = myReactionsOf(pubkey, noteId);
     el.innerHTML = '';
     if (!map || !map.size) { el.classList.add('hidden'); return; }
     el.classList.remove('hidden');
@@ -10013,7 +10018,7 @@
       let reactedEl = null;
       if (isNoteLike) {
         reactedEl = h('div', { className: 'notif-reacted hidden' });
-        paintMyReactions(reactedEl, ev.id);
+        paintMyReactions(reactedEl, ev.id, a.pubkey);
         item.appendChild(reactedEl);
         askMyReactions(ev.id, ev.pubkey);
       }
@@ -10227,7 +10232,7 @@
       // Lit once you have reacted, as the bolt is once you have zapped (see addMyReaction).
       // Still a button: a second reaction is yours to send.
       reactBtn.dataset.reactNote = ev.id;
-      reactBtn.classList.toggle('reacted', !!(_myReactions.get(ev.id) || new Map()).size);
+      reactBtn.classList.toggle('reacted', !!(myReactionsOf(a.pubkey, ev.id) || new Map()).size);
       reactBtn.addEventListener('click', (e) => {
         stop(e);
         reactToEvent(ev);
@@ -11036,7 +11041,7 @@
         // The event goes in whole, or the emoji tag a custom reaction carries is
         // unreachable and its shortcode prints as literal chip text. No answer is the same
         // as none sent, which is the safe way to be wrong.
-        (mine || []).forEach((r) => addMyReaction(notifTargetId(r), r));
+        (mine || []).forEach((r) => addMyReaction(notifTargetId(r), r, a.pubkey));
         // A receipt is yours when the zap request inside it is signed by you. The receipt's
         // own P tag says the same, but it is optional and the request is what was signed.
         for (const rc of receipts || []) {
