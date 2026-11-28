@@ -8172,6 +8172,7 @@
     };
     const signed = await call({ type: 'SIDECAR_OWNER_SIGN', event, expectedPubkey: state.activePubkey });
     await publishSigned(signed);
+    markMyAnswer(signed.pubkey, 'repost', target.id);
     return signed;
   }
 
@@ -8274,6 +8275,53 @@
       .forEach((el) => paintMyReactions(el, noteId));
     document.querySelectorAll('.notif-act[data-react-note="' + cssEscape(noteId) + '"]')
       .forEach((b) => b.classList.add('reacted'));
+  }
+
+  // WHAT YOU HAVE REPLIED TO AND REPOSTED, so those two buttons light the way the heart and
+  // the bolt do. Per account: the same note can be in two accounts' bells, answered by one.
+  // Filled as the reaction chips are: when one of ours publishes from the panel, and from
+  // the relays when the bell asks about its rows, so one sent from another client counts.
+  // A quote counts as a repost, since both come from the one Repost or quote button.
+  const _myAnswers = new Map(); // account + ':' + note id → { reply, repost }
+  function myAnswer(pubkey, noteId) { return _myAnswers.get(pubkey + ':' + noteId) || {}; }
+  function markMyAnswer(pubkey, what, noteId) {
+    if (!pubkey || !noteId) return;
+    const key = pubkey + ':' + noteId;
+    _myAnswers.set(key, { ...(_myAnswers.get(key) || {}), [what]: true });
+    if (pubkey !== state?.activePubkey) return;
+    const attr = what === 'reply' ? 'data-reply-note' : 'data-repost-note';
+    document.querySelectorAll('.notif-act[' + attr + '="' + cssEscape(noteId) + '"]')
+      .forEach((b) => b.classList.add(what === 'reply' ? 'replied' : 'reposted'));
+  }
+  // The note a reply of ours answers. A comment (NIP-22) names its parent in the last
+  // lowercase e tag. A note (NIP-10) marks it "reply", or "root" alone when it answers the
+  // thread's first note; an unmarked list is read the old positional way, last is parent.
+  // A tag marked "mention" is a reference, not what is being answered.
+  function answeredNoteId(ev) {
+    const es = ((ev && ev.tags) || []).filter((tg) => tg[0] === 'e' && /^[0-9a-f]{64}$/.test(tg[1] || ''));
+    if (!es.length) return '';
+    if (ev.kind === 1111) return es[es.length - 1][1];
+    const marked = (m) => es.find((tg) => tg[3] === m);
+    if (marked('reply')) return marked('reply')[1];
+    if (marked('root')) return marked('root')[1];
+    const plain = es.filter((tg) => !tg[3]);
+    return plain.length ? plain[plain.length - 1][1] : '';
+  }
+  // Read one of our own events for what it answered or sent on: a reply, a repost, a quote.
+  // `ids`, when given, limits it to the notes that were asked about.
+  function noteMyAnswerEvent(pubkey, ev, ids) {
+    if (!ev || ev.pubkey !== pubkey) return;
+    const want = (id) => id && (!ids || ids.includes(id));
+    if (ev.kind === 6 || ev.kind === 16) {
+      const id = notifTargetId(ev);
+      if (want(id)) markMyAnswer(pubkey, 'repost', id);
+      return;
+    }
+    if (ev.kind === 1 || ev.kind === 1111) {
+      const id = answeredNoteId(ev);
+      if (want(id)) markMyAnswer(pubkey, 'reply', id);
+      for (const tg of ev.tags || []) if (tg[0] === 'q' && want(tg[1])) markMyAnswer(pubkey, 'repost', tg[1]);
+    }
   }
 
   function paintMyReactions(el, noteId) {
@@ -10159,6 +10207,10 @@
       // with a mine and should keep working while one runs.
       const replyBtn = actBtn(t('Reply'), icon('message-filled'));
       replyBtn.classList.add('needs-composer');
+      // Lit once you have replied, and the repost button once you have reposted or quoted
+      // (see markMyAnswer). Both stay buttons: another reply or repost is yours to send.
+      replyBtn.dataset.replyNote = ev.id;
+      replyBtn.classList.toggle('replied', !!myAnswer(a.pubkey, ev.id).reply);
       replyBtn.addEventListener('click', (e) => {
         stop(e);
         // The composer is the one thing here that cannot open OVER the sheet: it is a
@@ -10189,6 +10241,8 @@
       // signed and a deletion request is only ever advisory, so the second tap is
       // deliberate rather than a flourish.
       const repostBtn = actBtn(t('Repost or quote'), icon('repeat'));
+      repostBtn.dataset.repostNote = ev.id;
+      repostBtn.classList.toggle('reposted', !!myAnswer(a.pubkey, ev.id).repost);
       const choices = h('div', { className: 'notif-repost hidden' });
       const repostNow = h('button', { className: 'secondary notif-repost-choice', type: 'button', textContent: t('Repost') });
       const quoteNow = h('button', { className: 'secondary notif-repost-choice needs-composer', type: 'button', textContent: t('Quote') });
@@ -10970,10 +11024,15 @@
             .then((list) => (list || []).filter((u) => u !== 'wss://purplepag.es').slice(0, 3))
             .catch(() => [])));
         const zapWhere = [...new Set([...where, ...theirs.flat().map(normalizeRelay)])].slice(0, 30);
-        const [mine, receipts] = await Promise.all([
+        // And your replies, reposts and quotes of them, from the same relays as your
+        // reactions: a quote names its note in a q tag, which an #e filter does not reach.
+        const [mine, receipts, answers, quotes] = await Promise.all([
           poolQuerySync(where, { kinds: [7], authors: [a.pubkey], '#e': ids }, { maxWait: 6000 }).catch(() => []),
           poolQuerySync(zapWhere, { kinds: [9735], '#e': ids }, { maxWait: 6000 }).catch(() => []),
+          poolQuerySync(where, { kinds: [1, 6, 16, 1111], authors: [a.pubkey], '#e': ids }, { maxWait: 6000 }).catch(() => []),
+          poolQuerySync(where, { kinds: [1], authors: [a.pubkey], '#q': ids }, { maxWait: 6000 }).catch(() => []),
         ]);
+        for (const ev of [...(answers || []), ...(quotes || [])]) noteMyAnswerEvent(a.pubkey, ev, ids);
         // The event goes in whole, or the emoji tag a custom reaction carries is
         // unreachable and its shortcode prints as literal chip text. No answer is the same
         // as none sent, which is the safe way to be wrong.
@@ -17247,6 +17306,8 @@
       // Which relays accepted it, for the banner. Set here, read by finishPublish.
       lastPublishReport = {};
       await publishSigned(signed, lastPublishReport);
+      // The bell's reply and repost buttons light for it: a reply, or a quote's q tag.
+      noteMyAnswerEvent(signed.pubkey, signed);
       return signed;
     }
 

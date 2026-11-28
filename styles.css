@@ -6552,6 +6552,17 @@ html:has(#view-main:not(.hidden) > #relax-status:not(.hidden)) .relax-status-lis
 .notif-act .zap-amt { font-size: 12px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* The heart once you have reacted to the note, from this panel or another client. */
 .notif-act.reacted { color: var(--gold); }
+/* Reply and repost once you have replied, or reposted or quoted (markMyAnswer). */
+.notif-act.replied, .notif-act.reposted { color: var(--gold); }
+/* LIT IS MORE THAN A COLOR. In several themes the gold sits close to the resting icon's
+   color, and a lit heart, bolt, reply or repost was easy to miss beside one at rest. So a
+   lit button also takes a soft gold ground, which reads in every theme whatever its hues,
+   and the heart fills, as a heart you have given does in every client. No ring: that is
+   .open's, the button whose form is showing below the row. */
+.notif-act.reacted, .notif-act.zapped, .notif-act.replied, .notif-act.reposted {
+  background: color-mix(in srgb, var(--gold) 16%, transparent);
+}
+.notif-act.reacted svg { fill: currentColor; }
 @media (prefers-reduced-motion: reduce) { .notif-act.zapping, .peek-bolt.zapping { animation: none; } }
 html.reduce-balance-motion .notif-act.zapping,
 html.reduce-balance-motion .peek-bolt.zapping { animation: none; }
