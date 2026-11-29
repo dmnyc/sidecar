@@ -2646,8 +2646,8 @@
   "Make {{count}} mute private?_one": "Tornar {{count}} silenciado privado?",
   "Make {{count}} mute private?_other": "Tornar {{count}} silenciados privados?",
   "Make {{count}} mute private?_many": "Tornar {{count}} silenciados privados?",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._one": "As outras pessoas não o poderão ver. Algumas apps não leem silenciados privados e não o vão aplicar.",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._other": "As outras pessoas não os poderão ver. Algumas apps não leem silenciados privados e não os vão aplicar.",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._many": "As outras pessoas não os poderão ver. Algumas apps não leem silenciados privados e não os vão aplicar.",
-  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "O Sidecar guarda os novos silenciados em privado por predefinição, por isso as outras pessoas não os podem ver. Os públicos ficam como estão até os tornares privados."
+  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "O Sidecar guarda os novos silenciados em privado por predefinição, por isso as outras pessoas não os podem ver. Os públicos ficam como estão até os tornares privados.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "As outras pessoas não o poderão ver. As apps que não leem silenciados privados não o vão aplicar.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "As outras pessoas não os poderão ver. As apps que não leem silenciados privados não os vão aplicar.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._many": "As outras pessoas não os poderão ver. As apps que não leem silenciados privados não os vão aplicar."
 }

@@ -2553,7 +2553,7 @@
   "{{count}} of your mutes is public, so anyone can see it._other": "Sessize aldıklarınızdan {{count}} tanesi herkese açık, herkes görebilir.",
   "Make {{count}} mute private?_one": "{{count}} sessize alma gizli yapılsın mı?",
   "Make {{count}} mute private?_other": "{{count}} sessize alma gizli yapılsın mı?",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._one": "Başkaları göremeyecek. Birkaç uygulama gizli sessize almaları okuyamaz ve bunu uygulamaz.",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._other": "Başkaları göremeyecek. Birkaç uygulama gizli sessize almaları okuyamaz ve bunları uygulamaz.",
-  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar yeni sessize almaları varsayılan olarak gizli kaydeder, başkaları göremez. Herkese açık olanlar siz gizli yapana kadar olduğu gibi kalır."
+  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar yeni sessize almaları varsayılan olarak gizli kaydeder, başkaları göremez. Herkese açık olanlar siz gizli yapana kadar olduğu gibi kalır.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "Başkaları göremeyecek. Gizli sessize almaları okuyamayan uygulamalar bunu uygulamaz.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Başkaları göremeyecek. Gizli sessize almaları okuyamayan uygulamalar bunları uygulamaz."
 }

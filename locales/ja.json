@@ -2460,6 +2460,6 @@
   "Make it private_other": "非公開にする",
   "{{count}} of your mutes is public, so anyone can see it._other": "{{count}}件のミュートが公開されていて、誰でも見られます。",
   "Make {{count}} mute private?_other": "{{count}}件のミュートを非公開にしますか？",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._other": "ほかの人からは見えなくなります。非公開ミュートを読めない一部のアプリでは適用されません。",
-  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecarは新しいミュートを標準で非公開に保存するため、ほかの人からは見えません。公開ミュートは非公開にするまでそのまま残ります。"
+  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecarは新しいミュートを標準で非公開に保存するため、ほかの人からは見えません。公開ミュートは非公開にするまでそのまま残ります。",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "ほかの人からは見えなくなります。非公開ミュートを読めないアプリでは適用されません。"
 }

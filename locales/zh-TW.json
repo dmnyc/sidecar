@@ -2460,6 +2460,6 @@
   "Make it private_other": "設為私人",
   "{{count}} of your mutes is public, so anyone can see it._other": "您有 {{count}} 個靜音是公開的，任何人都看得到。",
   "Make {{count}} mute private?_other": "將 {{count}} 個靜音設為私人？",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._other": "其他人將看不到它們。少數無法讀取私人靜音的應用程式不會套用它們。",
-  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar 預設以私人方式儲存新的靜音，其他人看不到。公開的靜音會維持原樣，直到您把它們設為私人。"
+  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar 預設以私人方式儲存新的靜音，其他人看不到。公開的靜音會維持原樣，直到您把它們設為私人。",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "其他人將看不到它們。無法讀取私人靜音的應用程式不會套用它們。"
 }

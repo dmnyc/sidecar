@@ -2646,8 +2646,8 @@
   "Make {{count}} mute private?_one": "Tornar {{count}} silenciado privado?",
   "Make {{count}} mute private?_other": "Tornar {{count}} silenciados privados?",
   "Make {{count}} mute private?_many": "Tornar {{count}} silenciados privados?",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._one": "Outras pessoas não poderão vê-lo. Alguns apps não leem silenciados privados e não vão aplicá-lo.",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._other": "Outras pessoas não poderão vê-los. Alguns apps não leem silenciados privados e não vão aplicá-los.",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._many": "Outras pessoas não poderão vê-los. Alguns apps não leem silenciados privados e não vão aplicá-los.",
-  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "O Sidecar salva novos silenciados em privado por padrão, então outras pessoas não podem vê-los. Os públicos ficam como estão até você torná-los privados."
+  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "O Sidecar salva novos silenciados em privado por padrão, então outras pessoas não podem vê-los. Os públicos ficam como estão até você torná-los privados.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "Outras pessoas não poderão vê-lo. Apps que não leem silenciados privados não vão aplicá-lo.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Outras pessoas não poderão vê-los. Apps que não leem silenciados privados não vão aplicá-los.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._many": "Outras pessoas não poderão vê-los. Apps que não leem silenciados privados não vão aplicá-los."
 }

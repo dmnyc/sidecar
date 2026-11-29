@@ -2739,9 +2739,9 @@
   "Make {{count}} mute private?_few": "Ustawić {{count}} wyciszenia jako prywatne?",
   "Make {{count}} mute private?_many": "Ustawić {{count}} wyciszeń jako prywatne?",
   "Make {{count}} mute private?_other": "Ustawić {{count}} wyciszenia jako prywatne?",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._one": "Inni nie będą go widzieć. Kilka aplikacji nie czyta prywatnych wyciszeń i nie będzie go stosować.",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._few": "Inni nie będą ich widzieć. Kilka aplikacji nie czyta prywatnych wyciszeń i nie będzie ich stosować.",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._many": "Inni nie będą ich widzieć. Kilka aplikacji nie czyta prywatnych wyciszeń i nie będzie ich stosować.",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._other": "Inni nie będą ich widzieć. Kilka aplikacji nie czyta prywatnych wyciszeń i nie będzie ich stosować.",
-  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar domyślnie zapisuje nowe wyciszenia prywatnie, więc inni ich nie widzą. Publiczne zostają bez zmian, dopóki nie zrobisz ich prywatnymi."
+  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar domyślnie zapisuje nowe wyciszenia prywatnie, więc inni ich nie widzą. Publiczne zostają bez zmian, dopóki nie zrobisz ich prywatnymi.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "Inni nie będą go widzieć. Aplikacje, które nie czytają prywatnych wyciszeń, nie będą go stosować.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._few": "Inni nie będą ich widzieć. Aplikacje, które nie czytają prywatnych wyciszeń, nie będą ich stosować.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._many": "Inni nie będą ich widzieć. Aplikacje, które nie czytają prywatnych wyciszeń, nie będą ich stosować.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Inni nie będą ich widzieć. Aplikacje, które nie czytają prywatnych wyciszeń, nie będą ich stosować."
 }

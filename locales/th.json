@@ -2460,6 +2460,6 @@
   "Make it private_other": "ทำให้เป็นส่วนตัว",
   "{{count}} of your mutes is public, so anyone can see it._other": "การปิดเสียง {{count}} รายการของคุณเป็นสาธารณะ ใครก็เห็นได้",
   "Make {{count}} mute private?_other": "ทำให้การปิดเสียง {{count}} รายการเป็นส่วนตัวไหม",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._other": "คนอื่นจะไม่เห็น แอปบางตัวอ่านการปิดเสียงแบบส่วนตัวไม่ได้และจะไม่นำไปใช้",
-  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar บันทึกการปิดเสียงใหม่เป็นส่วนตัวโดยค่าเริ่มต้น คนอื่นจึงไม่เห็น ส่วนที่เป็นสาธารณะจะคงไว้จนกว่าคุณจะทำให้เป็นส่วนตัว"
+  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar บันทึกการปิดเสียงใหม่เป็นส่วนตัวโดยค่าเริ่มต้น คนอื่นจึงไม่เห็น ส่วนที่เป็นสาธารณะจะคงไว้จนกว่าคุณจะทำให้เป็นส่วนตัว",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "คนอื่นจะไม่เห็น แอปที่อ่านการปิดเสียงแบบส่วนตัวไม่ได้จะไม่นำไปใช้"
 }

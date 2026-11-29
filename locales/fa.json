@@ -2553,7 +2553,7 @@
   "{{count}} of your mutes is public, so anyone can see it._other": "{{count}} مورد از بی‌صداشده‌هایتان عمومی است و همه می‌توانند ببینند.",
   "Make {{count}} mute private?_one": "{{count}} مورد خصوصی شود؟",
   "Make {{count}} mute private?_other": "{{count}} مورد خصوصی شوند؟",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._one": "دیگران آن را نمی‌بینند. چند برنامه بی‌صداشده‌های خصوصی را نمی‌خوانند و آن را اعمال نمی‌کنند.",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._other": "دیگران آن‌ها را نمی‌بینند. چند برنامه بی‌صداشده‌های خصوصی را نمی‌خوانند و آن‌ها را اعمال نمی‌کنند.",
-  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar بی‌صدا کردن‌های تازه را به‌طور پیش‌فرض خصوصی ذخیره می‌کند و دیگران آن‌ها را نمی‌بینند. عمومی‌ها همان‌طور می‌مانند تا وقتی خصوصی‌شان کنید."
+  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar بی‌صدا کردن‌های تازه را به‌طور پیش‌فرض خصوصی ذخیره می‌کند و دیگران آن‌ها را نمی‌بینند. عمومی‌ها همان‌طور می‌مانند تا وقتی خصوصی‌شان کنید.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "دیگران آن را نمی‌بینند. برنامه‌هایی که بی‌صداشده‌های خصوصی را نمی‌خوانند آن را اعمال نمی‌کنند.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "دیگران آن‌ها را نمی‌بینند. برنامه‌هایی که بی‌صداشده‌های خصوصی را نمی‌خوانند آن‌ها را اعمال نمی‌کنند."
 }

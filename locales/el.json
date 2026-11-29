@@ -2553,7 +2553,7 @@
   "{{count}} of your mutes is public, so anyone can see it._other": "{{count}} σιγάσεις σας είναι δημόσιες, όλοι μπορούν να τις δουν.",
   "Make {{count}} mute private?_one": "Να γίνει ιδιωτική {{count}} σίγαση;",
   "Make {{count}} mute private?_other": "Να γίνουν ιδιωτικές {{count}} σιγάσεις;",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._one": "Οι άλλοι δεν θα μπορούν να τη δουν. Λίγες εφαρμογές δεν διαβάζουν ιδιωτικές σιγάσεις και δεν θα την εφαρμόζουν.",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._other": "Οι άλλοι δεν θα μπορούν να τις δουν. Λίγες εφαρμογές δεν διαβάζουν ιδιωτικές σιγάσεις και δεν θα τις εφαρμόζουν.",
-  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Το Sidecar αποθηκεύει τις νέες σιγάσεις ιδιωτικά από προεπιλογή, ώστε οι άλλοι να μην τις βλέπουν. Οι δημόσιες μένουν ως έχουν μέχρι να τις κάνετε ιδιωτικές."
+  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Το Sidecar αποθηκεύει τις νέες σιγάσεις ιδιωτικά από προεπιλογή, ώστε οι άλλοι να μην τις βλέπουν. Οι δημόσιες μένουν ως έχουν μέχρι να τις κάνετε ιδιωτικές.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "Οι άλλοι δεν θα μπορούν να τη δουν. Όσες εφαρμογές δεν διαβάζουν ιδιωτικές σιγάσεις δεν θα την εφαρμόζουν.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Οι άλλοι δεν θα μπορούν να τις δουν. Όσες εφαρμογές δεν διαβάζουν ιδιωτικές σιγάσεις δεν θα τις εφαρμόζουν."
 }

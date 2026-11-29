@@ -22516,7 +22516,7 @@
       confirmBox.append(
         h('p', { className: 'mute-confirm-title', textContent: tn('Make {{count}} mute private?', 'Make {{count}} mutes private?', pub.length) }),
         h('p', { className: 'hint compact mute-confirm-counts', textContent: countsLine(pub) }),
-        h('p', { className: 'hint compact', textContent: tn('Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it.', 'Other people won’t be able to see them. A few apps can’t read private mutes and won’t apply them.', pub.length) }),
+        h('p', { className: 'hint compact', textContent: tn('Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it.', 'Other people won’t be able to see them. Any apps that can’t read private mutes won’t apply them.', pub.length) }),
         h('div', { className: 'mute-offer-actions' }, [yes, no])
       );
       confirmBox.hidden = false;

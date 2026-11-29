@@ -2646,8 +2646,8 @@
   "Make {{count}} mute private?_one": "להפוך השתקה אחת לפרטית?",
   "Make {{count}} mute private?_two": "להפוך שתי השתקות לפרטיות?",
   "Make {{count}} mute private?_other": "להפוך {{count}} השתקות לפרטיות?",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._one": "אחרים לא יוכלו לראות אותה. כמה אפליקציות לא קוראות השתקות פרטיות ולא יחילו אותה.",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._two": "אחרים לא יוכלו לראות אותן. כמה אפליקציות לא קוראות השתקות פרטיות ולא יחילו אותן.",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._other": "אחרים לא יוכלו לראות אותן. כמה אפליקציות לא קוראות השתקות פרטיות ולא יחילו אותן.",
-  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar שומר השתקות חדשות באופן פרטי כברירת מחדל, כך שאחרים לא רואים אותן. השתקות ציבוריות נשארות כמו שהן עד שתהפכו אותן לפרטיות."
+  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar שומר השתקות חדשות באופן פרטי כברירת מחדל, כך שאחרים לא רואים אותן. השתקות ציבוריות נשארות כמו שהן עד שתהפכו אותן לפרטיות.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "אחרים לא יוכלו לראות אותה. אפליקציות שלא קוראות השתקות פרטיות לא יחילו אותה.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._two": "אחרים לא יוכלו לראות אותן. אפליקציות שלא קוראות השתקות פרטיות לא יחילו אותן.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "אחרים לא יוכלו לראות אותן. אפליקציות שלא קוראות השתקות פרטיות לא יחילו אותן."
 }

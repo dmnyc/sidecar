@@ -41,7 +41,7 @@ test('the offer counts every public mute, confirms with the cost, and moves them
     const confirm = await x.evaluate(`document.querySelector('.mute-confirm').textContent`);
     assert.match(confirm, /Make 5 mutes private\?/);
     assert.match(confirm, /2 people, 1 word, 1 hashtag, 1 thread/);
-    assert.match(confirm, /Other people won’t be able to see them\. A few apps can’t read private mutes and won’t apply them\./);
+    assert.match(confirm, /Other people won’t be able to see them\. Any apps that can’t read private mutes won’t apply them\./);
     assert.equal(newest(x).content, '', 'something was written before the confirm');
 
     await x.evaluate(`[...document.querySelectorAll('.mute-confirm button')].find((b) => b.textContent === 'Make private').click()`);

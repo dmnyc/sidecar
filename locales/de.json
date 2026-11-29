@@ -2553,7 +2553,7 @@
   "{{count}} of your mutes is public, so anyone can see it._other": "{{count}} deiner Stummschaltungen sind öffentlich, jeder kann sie sehen.",
   "Make {{count}} mute private?_one": "{{count}} Stummschaltung privat machen?",
   "Make {{count}} mute private?_other": "{{count}} Stummschaltungen privat machen?",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._one": "Andere können sie dann nicht sehen. Einige Apps können private Stummschaltungen nicht lesen und wenden sie nicht an.",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._other": "Andere können sie dann nicht sehen. Einige Apps können private Stummschaltungen nicht lesen und wenden sie nicht an.",
-  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar speichert neue Stummschaltungen standardmäßig privat, andere können sie nicht sehen. Öffentliche bleiben, wie sie sind, bis du sie privat machst."
+  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar speichert neue Stummschaltungen standardmäßig privat, andere können sie nicht sehen. Öffentliche bleiben, wie sie sind, bis du sie privat machst.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "Andere können sie dann nicht sehen. Apps, die private Stummschaltungen nicht lesen können, wenden sie nicht an.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Andere können sie dann nicht sehen. Apps, die private Stummschaltungen nicht lesen können, wenden sie nicht an."
 }

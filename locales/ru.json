@@ -2739,9 +2739,9 @@
   "Make {{count}} mute private?_few": "Сделать приватными {{count}} записи?",
   "Make {{count}} mute private?_many": "Сделать приватными {{count}} записей?",
   "Make {{count}} mute private?_other": "Сделать приватными {{count}} записи?",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._one": "Другие люди не смогут её увидеть. Некоторые приложения не читают приватные записи и не будут её применять.",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._few": "Другие люди не смогут их увидеть. Некоторые приложения не читают приватные записи и не будут их применять.",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._many": "Другие люди не смогут их увидеть. Некоторые приложения не читают приватные записи и не будут их применять.",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._other": "Другие люди не смогут их увидеть. Некоторые приложения не читают приватные записи и не будут их применять.",
-  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar по умолчанию сохраняет новые записи игнорирования приватно, другие люди их не видят. Публичные остаются как есть, пока вы не сделаете их приватными."
+  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar по умолчанию сохраняет новые записи игнорирования приватно, другие люди их не видят. Публичные остаются как есть, пока вы не сделаете их приватными.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "Другие люди не смогут её увидеть. Приложения, которые не читают приватные записи, не будут её применять.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._few": "Другие люди не смогут их увидеть. Приложения, которые не читают приватные записи, не будут их применять.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._many": "Другие люди не смогут их увидеть. Приложения, которые не читают приватные записи, не будут их применять.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Другие люди не смогут их увидеть. Приложения, которые не читают приватные записи, не будут их применять."
 }

@@ -2925,11 +2925,11 @@
   "Make {{count}} mute private?_few": "جعل {{count}} من الكتم خاصة؟",
   "Make {{count}} mute private?_many": "جعل {{count}} من الكتم خاصة؟",
   "Make {{count}} mute private?_other": "جعل {{count}} من الكتم خاصة؟",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._zero": "لن يراها الآخرون. بعض التطبيقات لا تقرأ الكتم الخاص ولن تطبّقها.",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._one": "لن يراه الآخرون. بعض التطبيقات لا تقرأ الكتم الخاص ولن تطبّقه.",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._two": "لن يراهما الآخرون. بعض التطبيقات لا تقرأ الكتم الخاص ولن تطبّقهما.",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._few": "لن يراها الآخرون. بعض التطبيقات لا تقرأ الكتم الخاص ولن تطبّقها.",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._many": "لن يراها الآخرون. بعض التطبيقات لا تقرأ الكتم الخاص ولن تطبّقها.",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._other": "لن يراها الآخرون. بعض التطبيقات لا تقرأ الكتم الخاص ولن تطبّقها.",
-  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "يحفظ Sidecar عمليات الكتم الجديدة بشكل خاص افتراضيًا، فلا يراها الآخرون. وتبقى العامة كما هي حتى تجعلها خاصة."
+  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "يحفظ Sidecar عمليات الكتم الجديدة بشكل خاص افتراضيًا، فلا يراها الآخرون. وتبقى العامة كما هي حتى تجعلها خاصة.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._zero": "لن يراها الآخرون. التطبيقات التي لا تقرأ الكتم الخاص لن تطبّقها.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "لن يراه الآخرون. التطبيقات التي لا تقرأ الكتم الخاص لن تطبّقه.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._two": "لن يراهما الآخرون. التطبيقات التي لا تقرأ الكتم الخاص لن تطبّقهما.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._few": "لن يراها الآخرون. التطبيقات التي لا تقرأ الكتم الخاص لن تطبّقها.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._many": "لن يراها الآخرون. التطبيقات التي لا تقرأ الكتم الخاص لن تطبّقها.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "لن يراها الآخرون. التطبيقات التي لا تقرأ الكتم الخاص لن تطبّقها."
 }

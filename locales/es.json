@@ -2646,8 +2646,8 @@
   "Make {{count}} mute private?_one": "¿Hacer privado {{count}} silenciado?",
   "Make {{count}} mute private?_other": "¿Hacer privados {{count}} silenciados?",
   "Make {{count}} mute private?_many": "¿Hacer privados {{count}} silenciados?",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._one": "Los demás no podrán verlo. Algunas apps no leen silenciados privados y no lo aplicarán.",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._other": "Los demás no podrán verlos. Algunas apps no leen silenciados privados y no los aplicarán.",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._many": "Los demás no podrán verlos. Algunas apps no leen silenciados privados y no los aplicarán.",
-  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar guarda los nuevos silenciados en privado por defecto, así que los demás no pueden verlos. Los públicos quedan como están hasta que los hagas privados."
+  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar guarda los nuevos silenciados en privado por defecto, así que los demás no pueden verlos. Los públicos quedan como están hasta que los hagas privados.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "Los demás no podrán verlo. Las apps que no lean silenciados privados no lo aplicarán.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Los demás no podrán verlos. Las apps que no lean silenciados privados no los aplicarán.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._many": "Los demás no podrán verlos. Las apps que no lean silenciados privados no los aplicarán."
 }

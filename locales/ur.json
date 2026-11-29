@@ -2553,7 +2553,7 @@
   "{{count}} of your mutes is public, so anyone can see it._other": "آپ کے {{count}} میوٹ عوامی ہیں، انہیں کوئی بھی دیکھ سکتا ہے۔",
   "Make {{count}} mute private?_one": "{{count}} میوٹ نجی کریں؟",
   "Make {{count}} mute private?_other": "{{count}} میوٹ نجی کریں؟",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._one": "دوسرے لوگ اسے نہیں دیکھ سکیں گے۔ چند ایپس نجی میوٹ نہیں پڑھتیں اور اسے لاگو نہیں کریں گی۔",
-  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._other": "دوسرے لوگ انہیں نہیں دیکھ سکیں گے۔ چند ایپس نجی میوٹ نہیں پڑھتیں اور انہیں لاگو نہیں کریں گی۔",
-  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar نئے میوٹ بطورِ طے شدہ نجی محفوظ کرتا ہے، تاکہ دوسرے انہیں نہ دیکھ سکیں۔ عوامی میوٹ ویسے ہی رہتے ہیں جب تک آپ انہیں نجی نہ کریں۔"
+  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar نئے میوٹ بطورِ طے شدہ نجی محفوظ کرتا ہے، تاکہ دوسرے انہیں نہ دیکھ سکیں۔ عوامی میوٹ ویسے ہی رہتے ہیں جب تک آپ انہیں نجی نہ کریں۔",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "دوسرے لوگ اسے نہیں دیکھ سکیں گے۔ جو ایپس نجی میوٹ نہیں پڑھتیں وہ اسے لاگو نہیں کریں گی۔",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "دوسرے لوگ انہیں نہیں دیکھ سکیں گے۔ جو ایپس نجی میوٹ نہیں پڑھتیں وہ انہیں لاگو نہیں کریں گی۔"
 }
