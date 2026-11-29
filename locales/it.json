@@ -2597,5 +2597,7 @@
   "Notifications for {{name}}": "Notifiche per {{name}}",
   "Zaps": "Zap",
   "Zaps for {{name}}": "Zap per {{name}}",
-  "Offered as a preset wherever you send a zap.": "Proposto come preimpostato ovunque invii uno zap."
+  "Offered as a preset wherever you send a zap.": "Proposto come preimpostato ovunque invii uno zap.",
+  "From a tab that isn’t in view.": "Da una scheda non visibile.",
+  "Show tab": "Mostra scheda"
 }

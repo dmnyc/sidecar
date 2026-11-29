@@ -2508,5 +2508,7 @@
   "Notifications for {{name}}": "Ειδοποιήσεις για τον λογαριασμό {{name}}",
   "Zaps": "Zaps",
   "Zaps for {{name}}": "Zaps για τον λογαριασμό {{name}}",
-  "Offered as a preset wherever you send a zap.": "Προτείνεται ως προεπιλογή όπου στέλνετε zap."
+  "Offered as a preset wherever you send a zap.": "Προτείνεται ως προεπιλογή όπου στέλνετε zap.",
+  "From a tab that isn’t in view.": "Από καρτέλα που δεν φαίνεται.",
+  "Show tab": "Εμφάνιση καρτέλας"
 }

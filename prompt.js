@@ -814,6 +814,12 @@
     chosenPubkey = data.activePubkey;
 
     els.host.textContent = data.host;
+    // Asked from a tab that is not in view: say so, and bring it forward on request.
+    const hostTab = $('host-tab');
+    if (hostTab) {
+      hostTab.classList.toggle('hidden', data.hiddenTabId == null);
+      $('host-tab-show').onclick = () => { send({ type: 'SIDECAR_SHOW_TAB', tabId: data.hiddenTabId }).catch(() => {}); };
+    }
     // A PAYMENT SIDECAR WON'T MAKE: more than it pays, or an invoice with no amount. Nothing was
     // paid and nothing can be: the page has its answer
     // already. Not a payment card: no amount, no account, no Pay. One line saying why, and Close.

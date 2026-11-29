@@ -2419,5 +2419,7 @@
   "Notifications for {{name}}": "{{name}}の通知",
   "Zaps": "Zap",
   "Zaps for {{name}}": "{{name}}のZap",
-  "Offered as a preset wherever you send a zap.": "Zapを送るときにプリセットとして表示されます。"
+  "Offered as a preset wherever you send a zap.": "Zapを送るときにプリセットとして表示されます。",
+  "From a tab that isn’t in view.": "表示されていないタブからです。",
+  "Show tab": "タブを表示"
 }

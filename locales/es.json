@@ -2597,5 +2597,7 @@
   "Notifications for {{name}}": "Notificaciones para {{name}}",
   "Zaps": "Zaps",
   "Zaps for {{name}}": "Zaps para {{name}}",
-  "Offered as a preset wherever you send a zap.": "Se ofrece como opción rápida dondequiera que envíes un zap."
+  "Offered as a preset wherever you send a zap.": "Se ofrece como opción rápida dondequiera que envíes un zap.",
+  "From a tab that isn’t in view.": "Desde una pestaña que no está a la vista.",
+  "Show tab": "Mostrar pestaña"
 }

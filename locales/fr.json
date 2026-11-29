@@ -2597,5 +2597,7 @@
   "Notifications for {{name}}": "Notifications pour {{name}}",
   "Zaps": "Zaps",
   "Zaps for {{name}}": "Zaps pour {{name}}",
-  "Offered as a preset wherever you send a zap.": "Proposé par défaut partout où vous envoyez un zap."
+  "Offered as a preset wherever you send a zap.": "Proposé par défaut partout où vous envoyez un zap.",
+  "From a tab that isn’t in view.": "Depuis un onglet qui n’est pas affiché.",
+  "Show tab": "Afficher l’onglet"
 }

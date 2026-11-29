@@ -2597,5 +2597,7 @@
   "Notifications for {{name}}": "Notificações de {{name}}",
   "Zaps": "Zaps",
   "Zaps for {{name}}": "Zaps de {{name}}",
-  "Offered as a preset wherever you send a zap.": "Oferecido como predefinição sempre que envias um zap."
+  "Offered as a preset wherever you send a zap.": "Oferecido como predefinição sempre que envias um zap.",
+  "From a tab that isn’t in view.": "De um separador que não está à vista.",
+  "Show tab": "Mostrar separador"
 }

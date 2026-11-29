@@ -2686,5 +2686,7 @@
   "Notifications for {{name}}": "Powiadomienia dla {{name}}",
   "Zaps": "Zapy",
   "Zaps for {{name}}": "Zapy dla {{name}}",
-  "Offered as a preset wherever you send a zap.": "Proponowana jako gotowa kwota wszędzie, gdzie wysyłasz zapa."
+  "Offered as a preset wherever you send a zap.": "Proponowana jako gotowa kwota wszędzie, gdzie wysyłasz zapa.",
+  "From a tab that isn’t in view.": "Z karty, której nie widać.",
+  "Show tab": "Pokaż kartę"
 }

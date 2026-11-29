@@ -2508,5 +2508,7 @@
   "Notifications for {{name}}": "Értesítések ehhez: {{name}}",
   "Zaps": "Zapok",
   "Zaps for {{name}}": "Zapok ehhez: {{name}}",
-  "Offered as a preset wherever you send a zap.": "Előbeállításként jelenik meg mindenhol, ahol zapot küld."
+  "Offered as a preset wherever you send a zap.": "Előbeállításként jelenik meg mindenhol, ahol zapot küld.",
+  "From a tab that isn’t in view.": "Egy nem látható lapról.",
+  "Show tab": "Lap megjelenítése"
 }

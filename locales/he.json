@@ -2597,5 +2597,7 @@
   "Notifications for {{name}}": "התראות עבור {{name}}",
   "Zaps": "Zaps",
   "Zaps for {{name}}": "Zaps עבור {{name}}",
-  "Offered as a preset wherever you send a zap.": "מוצע כברירת מחדל בכל מקום שבו שולחים zap."
+  "Offered as a preset wherever you send a zap.": "מוצע כברירת מחדל בכל מקום שבו שולחים zap.",
+  "From a tab that isn’t in view.": "מכרטיסייה שאינה מוצגת.",
+  "Show tab": "הצגת הכרטיסייה"
 }

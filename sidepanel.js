@@ -30191,6 +30191,9 @@
     show($('approval-allow'));
     $('approval-reject').textContent = tSec('Reject');
     $('approval-host').textContent = data.host;
+    // Asked from a tab that is not in view (twin of prompt.js).
+    $('approval-host-tab').classList.toggle('hidden', data.hiddenTabId == null);
+    $('approval-host-tab-show').onclick = () => { call({ type: 'SIDECAR_SHOW_TAB', tabId: data.hiddenTabId }).catch(() => {}); };
     $('approval-ask').textContent = refused
       ? tSec('asked for a payment Sidecar can’t make')
       : payment
