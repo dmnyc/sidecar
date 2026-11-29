@@ -11740,12 +11740,16 @@
 
     // Following: a dash when no relay answered (getFollowCount returns null and caches
     // nothing), which the retry above turns back into a number once the relays reply.
+    // A refresh leaves the number it already shows in place until the new one arrives, and
+    // keeps it if the relays don't answer: the dots are for the first read only.
+    let shownFollows = null;
     function loadFollows(force) {
       if (force) followCountCache.delete(pubkey);
-      setWaiting(followNum, '…', true);
+      if (shownFollows == null) setWaiting(followNum, '…', true);
       return getFollowCount(pubkey).then((n) => {
         followsFailed = n == null;
-        setWaiting(followNum, n == null ? '—' : I18N.fmtNum(n), false);
+        if (n != null) shownFollows = n;
+        setWaiting(followNum, shownFollows == null ? '—' : I18N.fmtNum(shownFollows), false);
         followNum.classList.add('account-stat-num');
       });
     }
@@ -11755,7 +11759,7 @@
     registerFollowRepainter(drawer, () => {
       if (!drawer.dataset.loaded) return;
       const n = followCountCache.get(pubkey);
-      if (n && Date.now() - n.at < FOLLOW_COUNT_TTL && n.v != null) setWaiting(followNum, I18N.fmtNum(n.v), false);
+      if (n && Date.now() - n.at < FOLLOW_COUNT_TTL && n.v != null) { shownFollows = n.v; setWaiting(followNum, I18N.fmtNum(n.v), false); }
     });
 
     // Same shape as notSetLink, for a read that failed rather than came back empty.
