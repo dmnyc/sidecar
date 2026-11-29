@@ -2417,5 +2417,6 @@
   "No answer from {{relays}}.": "ไม่มีการตอบกลับจาก {{relays}}",
   "Show message": "แสดงข้อความ",
   "Couldn’t load {{name}}: only plain text under 1 MB.": "โหลด {{name}} ไม่ได้: รองรับเฉพาะข้อความธรรมดาที่มีขนาดไม่เกิน 1 MB",
-  "Auto Zaps for {{name}}": "Auto Zap สำหรับ {{name}}"
+  "Auto Zaps for {{name}}": "Auto Zap สำหรับ {{name}}",
+  "Notifications for {{name}}": "การแจ้งเตือนสำหรับ {{name}}"
 }

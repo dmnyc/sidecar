@@ -1895,8 +1895,9 @@
     showOnThisDay = !(settings && settings.onThisDay === false);
     showQuotes = !(settings && settings.literaryQuotes === false);
     // Default ON. It sorts rather than hides, so the failure mode of being wrong is a
-    // collapsed group you expand, not a reply you never see.
-    notifWotFilter = !(settings && settings.notifWotFilter === false);
+    // collapsed group you expand, not a reply you never see. Per account, as the network
+    // it sorts by is.
+    notifWotFilter = wotFilterFor(settings, state.activePubkey);
     // Redrawn now, so the bar and the Settings line drop what belonged to the account before
     // a switch, rather than keeping it up until the new account's build starts below.
     renderWotStatus();
@@ -5851,6 +5852,16 @@
   // On unless the account said no (notifBootstrapOffBy). Many clients deliver a reply to
   // their own relays rather than to the recipient's declared inbox, so an inbox alone
   // misses them; the bootstrap set is where they land. Reading publishes nothing.
+  // WHETHER THE BELL SORTS BY YOUR NETWORK, for this account. Each account keeps its own
+  // network, so the switch is each account's too (notifWotFilterBy). An account that never
+  // chose follows the switch as it was when it was one setting for everyone, so nothing
+  // changes on the update; off only when turned off.
+  function wotFilterFor(settings, pubkey) {
+    const by = settings && settings.notifWotFilterBy;
+    if (by && pubkey && typeof by[pubkey] === 'boolean') return by[pubkey];
+    return !(settings && settings.notifWotFilter === false);
+  }
+
   async function notifBootstrapFor(pubkey) {
     if (!pubkey) return true;
     try {
@@ -13993,7 +14004,12 @@
     $('hidebalance-toggle').checked = settings.hideBalances === true; // default off
     $('balancepeek-toggle').checked = settings.autoHideBalances === true; // default off
     syncPeekRow(); // greyed out until the switch above it is on
-    $('wotfilter-toggle').checked = settings.notifWotFilter !== false; // default on
+    $('wotfilter-toggle').checked = wotFilterFor(settings, state.activePubkey); // default on
+    const wotScope = $('wotfilter-scope');
+    if (wotScope) {
+      const acct = (state.accounts || []).find((a) => a.pubkey === state.activePubkey);
+      wotScope.textContent = acct && (state.accounts || []).length > 1 ? t('Notifications for {{name}}', { name: displayName(acct) }) : t('Notifications');
+    }
     renderWotStatus();
     const statusBlock = $('wot-status-block');
     if (statusBlock) statusBlock.classList.toggle('hidden', !notifWotFilter);
@@ -28667,7 +28683,8 @@
     renderWotStatus();
     const statusBlock = $('wot-status-block');
     if (statusBlock) statusBlock.classList.toggle('hidden', !notifWotFilter);
-    await call({ type: 'SIDECAR_SET_SETTINGS', settings: { notifWotFilter: e.target.checked } });
+    // THIS ACCOUNT's choice. No account, no write: there is no bell to sort yet.
+    if (state.activePubkey) await call({ type: 'SIDECAR_SET_NOTIF_WOT_FILTER', pubkey: state.activePubkey, on: e.target.checked });
     // Build it now if it was never needed before, so the next bell can sort.
     // AFTER first paint, not during it. This is background work nothing waits on, and on a
     // large follow list it is ~20 chunked kind:3 queries across every relay — landing
