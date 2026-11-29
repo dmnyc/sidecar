@@ -4430,6 +4430,14 @@
   let _wotQualified = 0;
   let _wotDone = 0;   // follows expanded so far
   let _wotTotal = 0;  // follows to expand
+  // Which build is the live one. Cancel and Retry move it on, and a build that is no longer
+  // the live one changes nothing on screen and keeps nothing when it ends.
+  let _wotGen = 0;
+  // When the live build last moved: started, or a batch of follow lists came back. A build
+  // that has not moved for WOT_STALL_MS offers Retry and Cancel in place of its count.
+  let _wotProgressAt = 0;
+  const WOT_STALL_MS = 20 * 1000;
+  let _wotStallTimer = null;
 
   // The store is { sets: { [pubkey]: { pubkey, algo, keys, seen, qualified, ts, used } } }.
   // Up to 1.19.1 it held one set, { pubkey, algo, keys, ... }; that shape is read as a
@@ -4649,7 +4657,9 @@
 
     // Whether this build is still for the account on screen. Everything the panel shows
     // (the bar, the Settings line, the counts) follows the active account only.
-    const mine = () => state.activePubkey === pubkey;
+    const gen = ++_wotGen;
+    const live = () => gen === _wotGen;
+    const mine = () => live() && state.activePubkey === pubkey;
     _wotBuildFor = pubkey;
     _wotInflight = (async () => {
       try {
@@ -4681,12 +4691,18 @@
           renderWotStatus();
           return _wotSet;
         }
-        _wotState = 'building';
-        // Counts from nothing: the last build's "done of total" (another account's, after a
-        // switch) is not this one's, and showed in the bar until the first batch came back.
-        _wotDone = 0;
-        _wotTotal = 0;
-        renderWotStatus();
+        if (!live()) return null;
+        // Only while it is the account on screen: set after a switch, "building" outlived
+        // the build, and the bar said so until the panel was reloaded.
+        if (mine()) {
+          _wotState = 'building';
+          // Counts from nothing: the last build's "done of total" (another account's, after a
+          // switch) is not this one's, and showed in the bar until the first batch came back.
+          _wotDone = 0;
+          _wotTotal = 0;
+          _wotProgressAt = Date.now();
+          renderWotStatus();
+        }
         const relays = await readRelayUrls(pubkey);
         wotLog('info', wotWho(pubkey) + ': reading ' + follows.length + ' follow lists in batches of 50 from ' + relays.length + ' relays', { relays });
         let batchNo = 0;
@@ -4711,6 +4727,7 @@
             if (!mine()) return;
             _wotDone = done;
             _wotTotal = total;
+            _wotProgressAt = Date.now();
             renderWotStatus();
           },
           // One REQ per chunk of seeds, collecting their p-tags. Bounded per chunk so a
@@ -4729,6 +4746,8 @@
           // every ask for its 7-second connection timeout. A chunk no relay answered at all is
           // still unread, and a build with one is not kept (see the store below).
           fetchFollowsOf: async (chunk) => {
+            // A cancelled build asks for nothing more.
+            if (!live()) throw new Error('cancelled');
             const filter = { kinds: [3], authors: chunk };
             const n = ++batchNo;
             const of = Math.ceil(follows.length / 50);
@@ -4789,6 +4808,8 @@
             return self.SidecarWot.followsFromEvents(events);
           },
         });
+        // Cancelled, or replaced by Retry: nothing of it is kept or shown.
+        if (!live()) return null;
         // A PARTIAL SET IS NEITHER KEPT NOR SORTED BY. A chunk whose relays did not all answer
         // leaves out everyone its people vouch for, and sorting by what is left puts real
         // correspondents outside a network that only looks smaller. With no set the bell
@@ -4831,6 +4852,7 @@
         renderWotStatus();
         return _wotSet;
       } catch (err) {
+        if (!live()) return null; // cancelled: not a failure, and already settled
         wotLog('error', wotWho(pubkey) + ': build FAILED: ' + String((err && err.message) || err));
         // Fail open: no set means everyone is in-network.
         _wotFailed = { pubkey, at: Date.now() };
@@ -4839,11 +4861,18 @@
         renderWotStatus();
         return (_wotSet = null);
       } finally {
-        _wotInflight = null;
-        _wotBuildFor = null;
-        // Switched away while it ran: the account on screen now gets its own network,
-        // without waiting for the bell to be opened again.
-        if (!mine() && notifWotFilter && state.activePubkey) setTimeout(() => { getWotSet().catch(() => {}); }, 0);
+        // Only the live build lets go: a cancelled one must not clear the build that
+        // replaced it.
+        if (live()) {
+          _wotInflight = null;
+          _wotBuildFor = null;
+          // A build that ended off screen leaves the account on screen as it found it.
+          settleWotState();
+          renderWotStatus();
+          // Switched away while it ran: the account on screen now gets its own network,
+          // without waiting for the bell to be opened again.
+          if (state.activePubkey !== pubkey && notifWotFilter && state.activePubkey) setTimeout(() => { getWotSet().catch(() => {}); }, 0);
+        }
       }
     })();
     return _wotInflight;
@@ -4854,9 +4883,50 @@
   // Rebuild on demand. The set is cached for a day, which is right for something this
   // expensive and wrong when you have just changed your follows, fixed your relays, or
   // want to see whether the number is real.
+  // "BUILDING" ONLY WHILE A BUILD RUNS for the account on screen. Anything else that finds
+  // the panel saying "building" settles it: on the network it has for this account, or
+  // on nothing. A switch while a build ran once left "building" behind with no build, and
+  // the bar said "Building network…" until the panel was reloaded.
+  function settleWotState() {
+    if (_wotState !== 'building') return;
+    if (_wotInflight && _wotBuildFor === state.activePubkey) return;
+    if (_wotSet && _wotPubkey === state.activePubkey) {
+      _wotState = 'ready';
+      _wotCount = _wotSet.size;
+    } else {
+      _wotState = 'idle';
+    }
+  }
+
+  // Stop the build that is running. Its relays may still answer, but nothing it gets is kept
+  // or shown. Cancelled, it is not started again by itself for WOT_RETRY_MS, as after a
+  // failed build; Rebuild network, or Retry, starts one at once.
+  function cancelWot() {
+    const pubkey = _wotBuildFor || state.activePubkey;
+    wotLog('info', wotWho(pubkey) + ': build cancelled');
+    _wotGen++;
+    _wotInflight = null;
+    _wotBuildFor = null;
+    _wotDone = 0;
+    _wotTotal = 0;
+    _wotFailed = { pubkey, at: Date.now() };
+    settleWotState();
+    renderWotStatus();
+  }
+  // Retry is Rebuild network, offered where the stalled build is.
+  const retryWot = () => rebuildWot();
+
   async function rebuildWot() {
     const pubkey = state.activePubkey;
     wotLog('info', wotWho(pubkey) + ': Rebuild network pressed');
+    // A BUILD ALREADY RUNNING IS SET ASIDE, not waited on. Rebuild means start again now, and
+    // waiting on a build that had hung left the button disabled and nothing happening.
+    if (_wotInflight) {
+      wotLog('info', wotWho(_wotBuildFor || pubkey) + ': running build set aside for the rebuild');
+      _wotGen++;
+      _wotInflight = null;
+      _wotBuildFor = null;
+    }
     forgetWot();
     // Only this account's set: the others are still right for their accounts.
     if (pubkey) await wotWrite(pubkey, null).catch(() => {});
@@ -4907,7 +4977,14 @@
   function renderNetworkStatus() {
     // Only the active account's build: one still finishing for an account you switched away
     // from runs quietly, and never ends on that account's count.
-    const building = notifWotFilter && _wotState === 'building' && (!_wotBuildFor || _wotBuildFor === state.activePubkey);
+    settleWotState();
+    const building = notifWotFilter && _wotState === 'building' && !!_wotInflight && _wotBuildFor === state.activePubkey;
+    // No word from the build for a while: Retry and Cancel take the count's place, so a
+    // build that has hung is never the end of the story.
+    const quiet = building ? Date.now() - _wotProgressAt : 0;
+    const stalled = building && quiet >= WOT_STALL_MS;
+    clearTimeout(_wotStallTimer);
+    if (building && !stalled) _wotStallTimer = setTimeout(renderNetworkStatus, WOT_STALL_MS - quiet + 50);
     if (_wotBarWasBuilding && !building && (_wotState === 'ready' || _wotState === 'failed' || _wotState === 'empty')) {
       _wotBarResult = _wotState === 'ready'
         ? { ok: true, line: tn('Your network: {{count}} person.', 'Your network: {{count}} people.', _wotCount) }
@@ -4932,6 +5009,23 @@
       const glyph = bar.querySelector('.network-status-glyph');
       const line = bar.querySelector('.network-status-line');
       const count = bar.querySelector('.network-status-count');
+      // Icons only: the slot beside the line holds no words (see CLAUDE.md).
+      let actions = bar.querySelector('.network-status-actions');
+      if (!actions) {
+        const btn = (glyphName, label, run) => {
+          const b = h('button', { type: 'button', className: 'icon-btn sm', title: label });
+          b.setAttribute('aria-label', label);
+          b.append(icon(glyphName));
+          b.addEventListener('click', (e) => { e.stopPropagation(); run(); });
+          return b;
+        };
+        actions = h('span', { className: 'network-status-actions hidden' }, [
+          btn('refresh', t('Retry'), () => { retryWot().catch(() => {}); }),
+          btn('x', t('Cancel'), cancelWot),
+        ]);
+        bar.append(actions);
+      }
+      actions.classList.toggle('hidden', !stalled);
       glyph.className = 'payment-status-glyph network-status-glyph';
       glyph.textContent = '';
       if (building) {
@@ -4940,8 +5034,8 @@
         line.textContent = t('Building network…');
         // Figures bold, the slash plain and spaced, so the two numbers read apart.
         count.textContent = '';
-        if (_wotTotal) count.append(h('b', { textContent: fmtSats(_wotDone) }), h('span', { className: 'network-status-of', textContent: '/' }), h('b', { textContent: fmtSats(_wotTotal) }));
-        count.classList.toggle('hidden', !_wotTotal);
+        if (_wotTotal && !stalled) count.append(h('b', { textContent: fmtSats(_wotDone) }), h('span', { className: 'network-status-of', textContent: '/' }), h('b', { textContent: fmtSats(_wotTotal) }));
+        count.classList.toggle('hidden', !_wotTotal || stalled);
       } else {
         count.textContent = '';
         count.classList.add('hidden');

@@ -7697,3 +7697,7 @@ a.thread-anc:hover { background: var(--hover-soft); color: var(--text); }
 /* The Poll tab is how a poll starts here; its toolbar button would be a second way in. */
 .compose-sheet #compose-actions .compose-poll-add { display: none; }
 .compose-mode.is-off { opacity: 0.45; cursor: not-allowed; }
+
+/* A build that has not moved for a while: Retry and Cancel where the count was. */
+.network-status-actions { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.network-status-actions.hidden { display: none; }
