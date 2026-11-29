@@ -2512,7 +2512,6 @@
   "From a tab that isn’t in view.": "Görünmeyen bir sekmeden.",
   "Show tab": "Sekmeyi göster",
   "Review mutes": "Sessize alınanları incele",
-  "New mutes are saved privately, so only you can see them. Public mutes stay as they are until you make them private.": "Yeni sessize almalar gizli kaydedilir, yalnızca siz görürsünüz. Herkese açık olanlar siz gizli yapana kadar olduğu gibi kalır.",
   "Nothing muted yet.": "Henüz sessize alınan bir şey yok.",
   "Could not read your mute list.": "Sessize alma listeniz okunamadı.",
   "People": "Kişiler",
@@ -2520,7 +2519,6 @@
   "Make private": "Gizli yap",
   "Tap again to make private": "Gizli yapmak için tekrar dokunun",
   "Make all public mutes private": "Tüm herkese açık sessize almaları gizli yap",
-  "Tap again to make them private": "Gizli yapmak için tekrar dokunun",
   "Moved to private": "Gizliye taşındı",
   "Unmuted": "Sessizden çıkarıldı",
   "View note": "Notu gör",
@@ -2548,5 +2546,14 @@
   "Recently added": "Son eklenenler",
   "Also muted: {{list}}. Manage these in Mutable.": "Ayrıca sessizde: {{list}}. Bunları Mutable’da yönetin.",
   "Manage in {{app}}": "{{app}} ile yönetin",
-  "A mute made from a note keeps a link to that note, and the reason if you give one. Only you can see either.": "Bir nottan yapılan sessize alma o notun bağlantısını ve bir neden verirseniz nedeni saklar. İkisini de yalnızca siz görürsünüz."
+  "A mute made from a note keeps a link to that note, and the reason if you give one. Only you can see either.": "Bir nottan yapılan sessize alma o notun bağlantısını ve bir neden verirseniz nedeni saklar. İkisini de yalnızca siz görürsünüz.",
+  "Make it private_one": "Gizli yap",
+  "Make it private_other": "Gizli yap",
+  "{{count}} of your mutes is public, so anyone can see it._one": "Sessize aldıklarınızdan {{count}} tanesi herkese açık, herkes görebilir.",
+  "{{count}} of your mutes is public, so anyone can see it._other": "Sessize aldıklarınızdan {{count}} tanesi herkese açık, herkes görebilir.",
+  "Make {{count}} mute private?_one": "{{count}} sessize alma gizli yapılsın mı?",
+  "Make {{count}} mute private?_other": "{{count}} sessize alma gizli yapılsın mı?",
+  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._one": "Başkaları göremeyecek. Birkaç uygulama gizli sessize almaları okuyamaz ve bunu uygulamaz.",
+  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._other": "Başkaları göremeyecek. Birkaç uygulama gizli sessize almaları okuyamaz ve bunları uygulamaz.",
+  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar yeni sessize almaları varsayılan olarak gizli kaydeder, başkaları göremez. Herkese açık olanlar siz gizli yapana kadar olduğu gibi kalır."
 }

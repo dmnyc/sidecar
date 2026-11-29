@@ -2512,7 +2512,6 @@
   "From a tab that isn’t in view.": "ایسے ٹیب سے جو نظر میں نہیں۔",
   "Show tab": "ٹیب دکھائیں",
   "Review mutes": "میوٹ کیے گئے دیکھیں",
-  "New mutes are saved privately, so only you can see them. Public mutes stay as they are until you make them private.": "نئے میوٹ نجی طور پر محفوظ ہوتے ہیں، انہیں صرف آپ دیکھ سکتے ہیں۔ عوامی میوٹ ویسے ہی رہتے ہیں جب تک آپ انہیں نجی نہ کریں۔",
   "Nothing muted yet.": "ابھی کچھ میوٹ نہیں۔",
   "Could not read your mute list.": "آپ کی میوٹ فہرست پڑھی نہ جا سکی۔",
   "People": "لوگ",
@@ -2520,7 +2519,6 @@
   "Make private": "نجی کریں",
   "Tap again to make private": "نجی کرنے کے لیے دوبارہ تھپتھپائیں",
   "Make all public mutes private": "تمام عوامی میوٹ نجی کریں",
-  "Tap again to make them private": "انہیں نجی کرنے کے لیے دوبارہ تھپتھپائیں",
   "Moved to private": "نجی میں منتقل",
   "Unmuted": "ان میوٹ کر دیا",
   "View note": "نوٹ دیکھیں",
@@ -2548,5 +2546,14 @@
   "Recently added": "حال ہی میں شامل",
   "Also muted: {{list}}. Manage these in Mutable.": "یہ بھی میوٹ ہیں: {{list}}۔ انہیں Mutable میں منظم کریں۔",
   "Manage in {{app}}": "{{app}} میں منظم کریں",
-  "A mute made from a note keeps a link to that note, and the reason if you give one. Only you can see either.": "کسی نوٹ سے کیا گیا میوٹ اس نوٹ کا لنک رکھتا ہے، اور اگر آپ وجہ دیں تو وجہ بھی۔ دونوں صرف آپ دیکھ سکتے ہیں۔"
+  "A mute made from a note keeps a link to that note, and the reason if you give one. Only you can see either.": "کسی نوٹ سے کیا گیا میوٹ اس نوٹ کا لنک رکھتا ہے، اور اگر آپ وجہ دیں تو وجہ بھی۔ دونوں صرف آپ دیکھ سکتے ہیں۔",
+  "Make it private_one": "اسے نجی کریں",
+  "Make it private_other": "انہیں نجی کریں",
+  "{{count}} of your mutes is public, so anyone can see it._one": "آپ کا {{count}} میوٹ عوامی ہے، اسے کوئی بھی دیکھ سکتا ہے۔",
+  "{{count}} of your mutes is public, so anyone can see it._other": "آپ کے {{count}} میوٹ عوامی ہیں، انہیں کوئی بھی دیکھ سکتا ہے۔",
+  "Make {{count}} mute private?_one": "{{count}} میوٹ نجی کریں؟",
+  "Make {{count}} mute private?_other": "{{count}} میوٹ نجی کریں؟",
+  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._one": "دوسرے لوگ اسے نہیں دیکھ سکیں گے۔ چند ایپس نجی میوٹ نہیں پڑھتیں اور اسے لاگو نہیں کریں گی۔",
+  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._other": "دوسرے لوگ انہیں نہیں دیکھ سکیں گے۔ چند ایپس نجی میوٹ نہیں پڑھتیں اور انہیں لاگو نہیں کریں گی۔",
+  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar نئے میوٹ بطورِ طے شدہ نجی محفوظ کرتا ہے، تاکہ دوسرے انہیں نہ دیکھ سکیں۔ عوامی میوٹ ویسے ہی رہتے ہیں جب تک آپ انہیں نجی نہ کریں۔"
 }

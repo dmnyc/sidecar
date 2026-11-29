@@ -2423,7 +2423,6 @@
   "From a tab that isn’t in view.": "จากแท็บที่ไม่ได้แสดงอยู่",
   "Show tab": "แสดงแท็บ",
   "Review mutes": "ตรวจดูการปิดเสียง",
-  "New mutes are saved privately, so only you can see them. Public mutes stay as they are until you make them private.": "การปิดเสียงใหม่จะบันทึกเป็นส่วนตัว มีเพียงคุณที่เห็น ส่วนที่เป็นสาธารณะจะคงไว้จนกว่าคุณจะทำให้เป็นส่วนตัว",
   "Nothing muted yet.": "ยังไม่มีการปิดเสียง",
   "Could not read your mute list.": "อ่านรายการปิดเสียงไม่ได้",
   "People": "ผู้คน",
@@ -2431,7 +2430,6 @@
   "Make private": "ทำให้เป็นส่วนตัว",
   "Tap again to make private": "แตะอีกครั้งเพื่อทำให้เป็นส่วนตัว",
   "Make all public mutes private": "ทำให้การปิดเสียงสาธารณะทั้งหมดเป็นส่วนตัว",
-  "Tap again to make them private": "แตะอีกครั้งเพื่อทำให้เป็นส่วนตัว",
   "Moved to private": "ย้ายไปเป็นส่วนตัวแล้ว",
   "Unmuted": "เลิกปิดเสียงแล้ว",
   "View note": "ดูโน้ต",
@@ -2458,5 +2456,10 @@
   "Recently added": "เพิ่มล่าสุด",
   "Also muted: {{list}}. Manage these in Mutable.": "ปิดเสียงไว้ด้วย: {{list}} จัดการได้ใน Mutable",
   "Manage in {{app}}": "จัดการใน {{app}}",
-  "A mute made from a note keeps a link to that note, and the reason if you give one. Only you can see either.": "การปิดเสียงจากโน้ตจะเก็บลิงก์ไปยังโน้ตนั้น และเหตุผลหากคุณให้ไว้ มีเพียงคุณที่เห็นทั้งสองอย่าง"
+  "A mute made from a note keeps a link to that note, and the reason if you give one. Only you can see either.": "การปิดเสียงจากโน้ตจะเก็บลิงก์ไปยังโน้ตนั้น และเหตุผลหากคุณให้ไว้ มีเพียงคุณที่เห็นทั้งสองอย่าง",
+  "Make it private_other": "ทำให้เป็นส่วนตัว",
+  "{{count}} of your mutes is public, so anyone can see it._other": "การปิดเสียง {{count}} รายการของคุณเป็นสาธารณะ ใครก็เห็นได้",
+  "Make {{count}} mute private?_other": "ทำให้การปิดเสียง {{count}} รายการเป็นส่วนตัวไหม",
+  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._other": "คนอื่นจะไม่เห็น แอปบางตัวอ่านการปิดเสียงแบบส่วนตัวไม่ได้และจะไม่นำไปใช้",
+  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar บันทึกการปิดเสียงใหม่เป็นส่วนตัวโดยค่าเริ่มต้น คนอื่นจึงไม่เห็น ส่วนที่เป็นสาธารณะจะคงไว้จนกว่าคุณจะทำให้เป็นส่วนตัว"
 }

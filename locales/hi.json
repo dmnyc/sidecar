@@ -2512,7 +2512,6 @@
   "From a tab that isn’t in view.": "एक ऐसे टैब से जो दिख नहीं रहा।",
   "Show tab": "टैब दिखाएँ",
   "Review mutes": "म्यूट देखें",
-  "New mutes are saved privately, so only you can see them. Public mutes stay as they are until you make them private.": "नए म्यूट निजी रूप से सहेजे जाते हैं, उन्हें केवल आप देख सकते हैं। सार्वजनिक म्यूट तब तक वैसे ही रहते हैं जब तक आप उन्हें निजी न करें।",
   "Nothing muted yet.": "अभी तक कुछ भी म्यूट नहीं है।",
   "Could not read your mute list.": "आपकी म्यूट सूची पढ़ी नहीं जा सकी।",
   "People": "लोग",
@@ -2520,7 +2519,6 @@
   "Make private": "निजी करें",
   "Tap again to make private": "निजी करने के लिए फिर टैप करें",
   "Make all public mutes private": "सभी सार्वजनिक म्यूट निजी करें",
-  "Tap again to make them private": "उन्हें निजी करने के लिए फिर टैप करें",
   "Moved to private": "निजी में ले जाया गया",
   "Unmuted": "म्यूट हटाया गया",
   "View note": "नोट देखें",
@@ -2548,5 +2546,14 @@
   "Recently added": "हाल में जोड़े गए",
   "Also muted: {{list}}. Manage these in Mutable.": "ये भी म्यूट हैं: {{list}}. इन्हें Mutable में प्रबंधित करें।",
   "Manage in {{app}}": "{{app}} में प्रबंधित करें",
-  "A mute made from a note keeps a link to that note, and the reason if you give one. Only you can see either.": "किसी नोट से किया गया म्यूट उस नोट का लिंक रखता है, और कारण भी अगर आप दें। दोनों केवल आप देख सकते हैं।"
+  "A mute made from a note keeps a link to that note, and the reason if you give one. Only you can see either.": "किसी नोट से किया गया म्यूट उस नोट का लिंक रखता है, और कारण भी अगर आप दें। दोनों केवल आप देख सकते हैं।",
+  "Make it private_one": "इसे निजी करें",
+  "Make it private_other": "इन्हें निजी करें",
+  "{{count}} of your mutes is public, so anyone can see it._one": "आपका {{count}} म्यूट सार्वजनिक है, इसे कोई भी देख सकता है।",
+  "{{count}} of your mutes is public, so anyone can see it._other": "आपके {{count}} म्यूट सार्वजनिक हैं, इन्हें कोई भी देख सकता है।",
+  "Make {{count}} mute private?_one": "{{count}} म्यूट निजी करें?",
+  "Make {{count}} mute private?_other": "{{count}} म्यूट निजी करें?",
+  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._one": "दूसरे लोग इसे नहीं देख पाएँगे। कुछ ऐप निजी म्यूट नहीं पढ़ते और इसे लागू नहीं करेंगे।",
+  "Other people won’t be able to see it. A few apps can’t read private mutes and won’t apply it._other": "दूसरे लोग इन्हें नहीं देख पाएँगे। कुछ ऐप निजी म्यूट नहीं पढ़ते और इन्हें लागू नहीं करेंगे।",
+  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar नए म्यूट डिफ़ॉल्ट रूप से निजी सहेजता है, ताकि दूसरे लोग उन्हें न देख सकें। सार्वजनिक म्यूट तब तक वैसे ही रहते हैं जब तक आप उन्हें निजी न करें।"
 }
