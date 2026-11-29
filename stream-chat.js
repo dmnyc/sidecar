@@ -97,7 +97,7 @@
     toggle.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z"/></svg>';
     document.getElementById('stream-info').append(toggle);
     const pane=el('section','stream-chat');pane.id='stream-chat-panel';pane.setAttribute('aria-label',t('Stream chat'));pane.hidden=true;
-    const older=el('button','ghost',t('Older messages')),log=el('div','stream-chat-log'),notice=el('p','stream-chat-status'),newer=el('button','ghost',t('New messages'));
+    const older=el('button','ghost',t('Older messages')),log=el('div','stream-chat-log'),newer=el('button','ghost',t('New messages'));
     const leaders=el('div','stream-top-zappers');leaders.setAttribute('aria-label',t('Top zappers'));leaders.setAttribute('role','region');leaders.tabIndex=0;leaders.hidden=true;
     newer.hidden=true;log.setAttribute('aria-label',t('Stream chat'));
     const form=el('form','stream-chat-form'),identity=el('div','stream-chat-identity'),replyLabel=el('div','stream-chat-reply'),send=el('button','primary');
@@ -111,15 +111,26 @@
     const replyText=el('span'),cancelReply=el('button','icon-btn');
     cancelReply.type='button';cancelReply.setAttribute('aria-label',t('Cancel reply'));cancelReply.title=t('Cancel reply');
     cancelReply.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
-    replyLabel.append(replyText,cancelReply);replyLabel.hidden=true;send.type='submit';notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');form.append(identityRow,replyLabel,input,send,notice);pane.append(leaders,log,newer,form);document.body.append(pane);
+    replyLabel.append(replyText,cancelReply);replyLabel.hidden=true;send.type='submit';form.append(identityRow,replyLabel,input,send);pane.append(leaders,log,newer,form);document.body.append(pane);
     let pool=null,sub=null,model=null,run=0,reply=null,account=null,busy=false,historyBusy=false,profiles=new Map(),abort=null,retryTimer=null,paintTimer=null;
     let retryAttempt=0,visibleLimit=50,profileRetry=null,noticeTimer=null,reactions=new Reactions(),reactionPicker=null,reactionTimer=null;
     const reactionTargets=new Set(),reactionSubs=[],reactionPending=new Set();
+    // Every note the chat has to give (history, sending, reacting, muting) goes at the end of
+    // the message list, after the last message, never in a strip under the message box: shown
+    // there a note was easy to miss, and it grew the form, so the box and Send jumped up and
+    // back down when the note went. Re-placed by paint(), which rebuilds the list.
+    const historyNote=el('p','stream-chat-status stream-chat-history');historyNote.setAttribute('role','status');historyNote.setAttribute('aria-live','polite');
+    function placeHistoryNote(){if(log.lastChild!==historyNote)log.append(historyNote);}
     function setNotice(text,duration=0){
-      clearTimeout(noticeTimer);noticeTimer=null;notice.textContent=text;
-      if(duration)noticeTimer=setTimeout(()=>{noticeTimer=null;notice.textContent='';},duration);
+      clearTimeout(noticeTimer);noticeTimer=null;
+      const atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<40;
+      historyNote.textContent=text;placeHistoryNote();
+      if(text && duration)noticeTimer=setTimeout(()=>{noticeTimer=null;historyNote.textContent='';},duration);
+      if(text && atBottom)log.scrollTop=log.scrollHeight;
     }
-    function historyNotice(text){if(!busy && !noticeTimer)setNotice(text,text?7000:0);}
+    // A history note waits while a note about something you did is up. `stay` for "Looking
+    // for messages…", which stays until the first page answers it.
+    function historyNotice(text,{stay=false}={}){if(!busy && !noticeTimer)setNotice(text,text && !stay?7000:0);}
     function revealLatest(){newer.hidden=true;log.scrollTop=log.scrollHeight;}
     const profileAttempts=new Map();
     const sessions=new Map(),expanded=new Set();
@@ -140,7 +151,7 @@
     for(const id of ['stream-dock','relax-status','mining-status']){const node=document.getElementById(id);if(node){sizeObserver.observe(node);new MutationObserver(sizeChat).observe(node,{attributes:true,attributeFilter:['class','hidden']});}}
     window.addEventListener('resize',sizeChat);
     const sources=()=>[...new Set([...(getItem()?.relays || []),'wss://relay.damus.io','wss://relay.primal.net','wss://relay.ditto.pub','wss://nostr.wine','wss://relay.snort.social'])];
-    function stop(){run++;emoji?.close();clearTimeout(profileScrollTimer);clearTimeout(profilePaintTimer);profilePaintTimer=null;changedProfiles.clear();reactionPicker?.remove();reactionPicker=null;clearTimeout(reactionTimer);reactionTimer=null;reactionSubs.splice(0).forEach(s=>s.close());reactionTargets.clear();clearTimeout(noticeTimer);noticeTimer=null;notice.textContent='';abort?.abort();clearTimeout(retryTimer);clearTimeout(profileRetry);clearTimeout(paintTimer);paintTimer=null;mentionEditor?.close();sub?.close();sub=null;pool?.destroy();pool=null;}
+    function stop(){run++;emoji?.close();clearTimeout(profileScrollTimer);clearTimeout(profilePaintTimer);profilePaintTimer=null;changedProfiles.clear();reactionPicker?.remove();reactionPicker=null;clearTimeout(reactionTimer);reactionTimer=null;reactionSubs.splice(0).forEach(s=>s.close());reactionTargets.clear();clearTimeout(noticeTimer);noticeTimer=null;historyNote.textContent='';abort?.abort();clearTimeout(retryTimer);clearTimeout(profileRetry);clearTimeout(paintTimer);paintTimer=null;mentionEditor?.close();sub?.close();sub=null;pool?.destroy();pool=null;}
     function clearReply(){reply=null;replyLabel.hidden=true;}
     cancelReply.onclick=()=>{clearReply();input.focus();};
     function syncAccount(){
@@ -311,6 +322,7 @@
         }
         log.append(row);
       }
+      placeHistoryNote();
       // Measure only after insertion so short messages never acquire a More button.
       for(const {body,more,event} of clamps)more.hidden=!expanded.has(event.id) && body.scrollHeight<=body.clientHeight+1 && body.scrollWidth<=body.clientWidth+1;
       if(atBottom)log.scrollTop=log.scrollHeight;
@@ -370,7 +382,7 @@
       stop();retryAttempt=0;visibleLimit=50;profileAttempts.clear();abort=new AbortController();const key=getItem().key;
       model=sessions.get(key) || new Messages(key);sessions.set(key,model);reactions=new Reactions();
       if(sessions.size>10)sessions.delete(sessions.keys().next().value);
-      profilePending=new Set();profileQueue=new Set();profileWorkers=0;leaders.scrollLeft=0;log.replaceChildren();log.scrollTop=0;paint();setNotice(t('Looking for messages…'));historyBusy=false;
+      profilePending=new Set();profileQueue=new Set();profileWorkers=0;leaders.scrollLeft=0;log.replaceChildren();log.scrollTop=0;paint();historyNotice(t('Looking for messages…'),{stay:true});historyBusy=false;
       pool=new NostrTools.SimplePool();const token=run;
       syncAccount();try{await bridge()?.prepare();}catch(_){}if(token!==run)return;
       const since=Math.floor(Date.now()/1000)-10;
