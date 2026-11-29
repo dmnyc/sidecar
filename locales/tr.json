@@ -2503,5 +2503,6 @@
   "Building network…": "Ağ oluşturuluyor…",
   "Your network": "Ağınız",
   "Network status": "Ağ durumu",
-  "No answer from {{relays}}.": "{{relays}} yanıt vermedi."
+  "No answer from {{relays}}.": "{{relays}} yanıt vermedi.",
+  "Show message": "Mesajı göster"
 }

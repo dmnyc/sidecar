@@ -2927,6 +2927,55 @@
       if (pubkey) await loadMuteList(pubkey, await relayUrls(false));
     },
     muted(event) { return isMutedNotif(_muteLists.get(state?.activePubkey), event); },
+    // THE BELL'S SPAM CHECK, FOR THE CHAT. Strangers only: you, the people you follow and
+    // your network show as they are. A stranger's message is read by the same model the bell
+    // uses, shaped as the reply it was trained on, and one it is sure of (NSPAM_LABEL) comes
+    // back to be folded, not hidden. A message that is only a link to a note says nothing on
+    // its own and is the usual shape of chat spam, so the note it points to is read with it.
+    // Fails open: no model, no account or the sort switched off, and nothing comes back.
+    judge: async function(events) {
+      const me = this.identity()?.pubkey;
+      if (!me || !notifWotFilter || !self.SidecarNspam || !Array.isArray(events) || !events.length) return [];
+      await (warmNspam() || Promise.resolve());
+      if (!_nspamModel) return [];
+      const net = _wotPubkey === me && _wotSet && _wotSet.size && self.SidecarWot ? _wotSet : null;
+      // WHO YOU FOLLOW, KNOWN FIRST. With no network yet, your follows are told apart by your
+      // follow list alone, and before it had loaded they were all strangers: the chat folded
+      // the people you follow. So it is waited for, briefly; still unknown, nothing is folded.
+      const knownFollows = () => followListCache && followListPubkey === me;
+      if (!net && !knownFollows()) await Promise.race([getFollowList().catch(() => []), new Promise((r) => setTimeout(r, 3000))]);
+      if (!net && !knownFollows()) return [];
+      if (this.identity()?.pubkey !== me) return [];
+      const follows = new Set(knownFollows() ? followListCache.map((f) => f.pubkey || f) : []);
+      const shims = [];
+      for (const ev of events) {
+        if (!ev || ev.pubkey === me || follows.has(ev.pubkey) || (net && self.SidecarWot.inNetwork(net, ev.pubkey))) continue;
+        let content = String(ev.content || '');
+        const ref = noteLinkOnly(content);
+        if (ref) {
+          const note = await fetchNoteById(ref).catch(() => null);
+          if (note && note.content) content = note.content + '\n' + content;
+        }
+        shims.push({ id: ev.id, pubkey: ev.pubkey, created_at: ev.created_at, kind: 1, tags: [['e', ev.id]], content });
+      }
+      const { scores } = judgeStrangers(shims);
+      return [...scores].filter(([, score]) => score >= NSPAM_LABEL).map(([id]) => id);
+    },
+    // Whether a message from this person needs no check: you, someone you follow, someone in
+    // your network, or the check is not running. The chat shows these at once and holds the
+    // rest until judge() answers. Only what is already loaded; nothing is fetched.
+    vouched(pubkey) {
+      const me = this.identity()?.pubkey;
+      if (!me || !notifWotFilter || !self.SidecarNspam || pubkey === me) return true;
+      if (followListCache && followListPubkey === me && followListCache.some((f) => (f.pubkey || f) === pubkey)) return true;
+      return !!(_wotPubkey === me && _wotSet && self.SidecarWot && self.SidecarWot.inNetwork(_wotSet, pubkey));
+    },
+    // Mute from the chat: the bell's writer, for the account on screen.
+    mute: async function(pubkey) {
+      const me = this.identity()?.pubkey;
+      if (!me || !/^[a-f0-9]{64}$/.test(pubkey || '') || pubkey === me) throw new Error(t('Could not mute'));
+      return addPrivateMute(me, ['p', pubkey]);
+    },
     createMentionEditor(options) { return createMentionEditor(options); },
     cachedProfiles(pubkeys) { return new Map(pubkeys.map(key=>[key,cachedProfile(key)]).filter(([,p])=>p)); },
     profiles: async function(pubkeys,onProfile,signal) {
@@ -8379,6 +8428,20 @@
   // Expanding the same row twice, or two reactions to the same note, must not each cost
   // a relay round trip — that is the common shape of a busy notification list.
   const _noteCache = new Map(); // id → event | null (null = asked, nothing came back)
+
+  // The note a message points to, when the message is nothing but a link to it: nostr:note1…
+  // or nevent1…, or a client's address for one (njump.to/nevent1…, …/e/note1…). Its id, or
+  // null for anything that says something of its own.
+  function noteLinkOnly(text) {
+    const m = String(text || '').trim().match(/^(?:nostr:|https?:\/\/\S*?\/)?((?:note|nevent)1[02-9ac-hj-np-z]+)\/?$/i);
+    if (!m) return null;
+    try {
+      const d = NT.nip19.decode(m[1].toLowerCase());
+      if (d.type === 'note') return d.data;
+      if (d.type === 'nevent') return d.data.id;
+    } catch (_) {}
+    return null;
+  }
 
   async function fetchNoteById(id) {
     if (!id) return null;

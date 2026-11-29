@@ -2681,5 +2681,6 @@
   "Building network…": "Строим сеть…",
   "Your network": "Ваша сеть",
   "Network status": "Состояние сети",
-  "No answer from {{relays}}.": "Нет ответа от {{relays}}."
+  "No answer from {{relays}}.": "Нет ответа от {{relays}}.",
+  "Show message": "Показать сообщение"
 }

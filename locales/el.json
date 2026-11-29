@@ -2503,5 +2503,6 @@
   "Building network…": "Υπολογισμός δικτύου…",
   "Your network": "Το δίκτυό σας",
   "Network status": "Κατάσταση δικτύου",
-  "No answer from {{relays}}.": "Καμία απάντηση από {{relays}}."
+  "No answer from {{relays}}.": "Καμία απάντηση από {{relays}}.",
+  "Show message": "Εμφάνιση μηνύματος"
 }

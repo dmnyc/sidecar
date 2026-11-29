@@ -2681,5 +2681,6 @@
   "Building network…": "Budowanie sieci…",
   "Your network": "Twoja sieć",
   "Network status": "Stan sieci",
-  "No answer from {{relays}}.": "Brak odpowiedzi z {{relays}}."
+  "No answer from {{relays}}.": "Brak odpowiedzi z {{relays}}.",
+  "Show message": "Pokaż wiadomość"
 }

@@ -2414,5 +2414,6 @@
   "Building network…": "正在建立人脈…",
   "Your network": "您的人脈",
   "Network status": "人脈狀態",
-  "No answer from {{relays}}.": "{{relays}} 沒有回應。"
+  "No answer from {{relays}}.": "{{relays}} 沒有回應。",
+  "Show message": "顯示訊息"
 }
