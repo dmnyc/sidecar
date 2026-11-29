@@ -7840,3 +7840,5 @@ a.thread-anc:hover { background: var(--hover-soft); color: var(--text); }
 .mute-confirm .hint { margin: 0 0 6px; }
 .mute-offer-actions { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
 .mute-offer-actions > button { width: 100%; }
+/* No word left alone on a last line, as elsewhere in the panel. */
+.mute-setting .hint, .mute-offer-line, .mute-confirm p { text-wrap: pretty; }
