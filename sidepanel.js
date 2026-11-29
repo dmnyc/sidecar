@@ -335,6 +335,9 @@
     // Sonnets from the Portuguese (1850), sonnet XLIII. Two writers the list did not already have.
     { text: 'A thing of beauty is a joy for ever.', who: 'John Keats, 1818' },
     { text: 'How do I love thee? Let me count the ways.', who: 'Elizabeth Barrett Browning, 1850' },
+    // 1.19.2. Checked against the Standard Ebooks text of The Sun Also Rises (1926), its last
+    // line, Jake's answer to Brett. A writer the list did not already have.
+    { text: '“Yes,” I said. “Isn’t it pretty to think so?”', who: 'Ernest Hemingway, 1926' },
   ];
 
   // NEVER THE SAME ONE TWICE RUNNING. Independent draws from a short list collide often

@@ -297,6 +297,7 @@ Sidecar signs whatever event a connected site asks for via NIP-07, so in princip
 - Inspired by [Nostr Build Shack](https://apps.apple.com/us/app/nostr-build-shack/id6752591477) by [Fishcake](https://github.com/fishcakeday) and [Clave](https://github.com/DocNR/clave) by [Doc](https://github.com/DocNR)
 - Standing on the shoulders of [nos2x](https://github.com/fiatjaf/nos2x) by [fiatjaf](https://github.com/fiatjaf), [Alby](https://github.com/getAlby/lightning-browser-extension) extension, and [Amber](https://github.com/greenart7c3/Amber) by [greenart7c3](https://github.com/greenart7c3) — the OG reliable signers most of Nostr grew up with
 - Global name search runs by default on [Brainstorm](https://brainstorm.world)'s search relay, which ranks people by trust scores built from your own connections
+- The spam check in the notification bell and in a stream's chat is [nspam](https://huggingface.co/barrydeen/nspam) by [Barry Deen](https://github.com/barrydeen), an open model trained on Nostr reply spam (MIT). Sidecar runs it on your own computer, and only on messages from people outside your network
 
 <details>
 <summary><strong>The themes, and what each is a tribute to</strong></summary>
