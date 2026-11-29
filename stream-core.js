@@ -173,6 +173,10 @@
       const finish=complete=>{if(done)return;done=true;clearTimeout(timer);signal?.removeEventListener('abort',abort);sub?.close();resolve({events,complete});};
       const abort=()=>finish(false),timer=setTimeout(abort,timeout);
       if(signal?.aborted){abort();return;}
+      // ensureRelay skips the pool's allowConnectingToRelay, which every other pool call asks:
+      // asked here too, so a private address a stream names is not connected to. Not asked is
+      // not unavailable: it settles as complete, with nothing in it.
+      if(pool.allowConnectingToRelay?.(url,['read',[filter]])===false){finish(true);return;}
       signal?.addEventListener('abort',abort,{once:true});
       pool.ensureRelay(url,{connectionTimeout:timeout}).then(relay=>{
         if(done)return;

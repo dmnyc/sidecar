@@ -208,7 +208,11 @@
   // A short-lived read of one event or profile from the account's relays and the
   // reference's own hint, never longer than `ms`.
   async function readOne(filter, ms) {
-    const relays = [...new Set([...(hl.relays || []), ...(nostrRef && nostrRef.relay ? [nostrRef.relay] : [])])];
+    // The page's own relay hint, but not a private, local, onion or unencrypted one: a page
+    // writes its references, and could otherwise send this read into your network. Your
+    // relays (hl.relays) are used as they are (relay-policy.js, isPrivateAddress).
+    const hint = nostrRef && nostrRef.relay && !(self.SidecarRelayPolicy && self.SidecarRelayPolicy.isPrivateAddress(nostrRef.relay)) ? [nostrRef.relay] : [];
+    const relays = [...new Set([...(hl.relays || []), ...hint])];
     if (!relays.length) return null;
     const ws = (window.SidecarWsGuard && window.SidecarWsGuard.impl()) || undefined;
     const pool = new NT.SimplePool({ websocketImplementation: ws });

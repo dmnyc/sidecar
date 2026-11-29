@@ -48,9 +48,15 @@
       }
     });
   }
+  // Your relays, noted as the worker names them (call() below), for the pool's private-address
+  // check (see pool()). Declared before call(), which may run before that part of the page.
+  const ownRelays = new Set();
+  const noteOwn = (urls) => { for (const u of urls || []) { try { ownRelays.add(NT.utils.normalizeURL(u)); } catch (_) {} } };
   async function call(message) {
     const resp = await bg(message);
     if (!resp || !resp.ok) throw new Error(I18N.controlError(resp) || t('Request failed'));
+    // Your relays, as the worker names them, for the pool's private-address check (see pool()).
+    if (message && (message.type === 'SIDECAR_GET_RELAYS' || message.type === 'SIDECAR_GET_ACCOUNT_RELAYS')) noteOwn(Object.keys(resp.result || {}));
     return resp.result;
   }
 
@@ -151,11 +157,21 @@
   // you press expand and leaves the answer with the draft rather than having this page
   // re-derive it. A page opened cold falls back to the configured list, which is what the
   // panel falls back to as well.
+  // NOT TO A PRIVATE ADDRESS FROM SOMEONE ELSE'S LIST. A private, local, onion or unencrypted
+  // relay is connected to only when it is one of yours: the account's relays and Settings',
+  // noted here each time the worker names them, which happens before any read or post that
+  // uses them. Someone else's relay list or a relay hint cannot send this page into your
+  // network (relay-policy.js, isPrivateAddress).
+  const allowRelay = (url) => {
+    if (!(self.SidecarRelayPolicy && self.SidecarRelayPolicy.isPrivateAddress(url))) return true;
+    // The panel's handover names the account's relays too.
+    try { const n = NT.utils.normalizeURL(url); return ownRelays.has(n) || (handoverRelays || []).some((u) => NT.utils.normalizeURL(u) === n); } catch (_) { return false; }
+  };
   let _pool = null;
   function pool() {
     if (!_pool) {
       const ws = (window.SidecarWsGuard && window.SidecarWsGuard.impl()) || undefined;
-      _pool = new NT.SimplePool({ enableReconnect: true, websocketImplementation: ws });
+      _pool = new NT.SimplePool({ enableReconnect: true, websocketImplementation: ws, allowConnectingToRelay: allowRelay });
     }
     return _pool;
   }

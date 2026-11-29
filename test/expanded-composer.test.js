@@ -207,7 +207,7 @@ test('its pool is its own, and small', () => {
   // The panel's pool carries reconnect handling, NIP-42 auth, relay health and the
   // notification subscriptions. This page publishes and reads two kinds, so it gets a
   // plain SimplePool rather than a share of that machinery, and cannot destabilize it.
-  assert.match(bare, /new NT\.SimplePool\(\{ enableReconnect: true, websocketImplementation: ws \}\)/);
+  assert.match(bare, /new NT\.SimplePool\(\{ enableReconnect: true, websocketImplementation: ws, allowConnectingToRelay: allowRelay \}\)/);
   assert.match(bare, /window\.SidecarWsGuard && window\.SidecarWsGuard\.impl\(\)/,
     'the guarded socket is what closes a connect-timeout socket nostr-tools abandons');
 });
