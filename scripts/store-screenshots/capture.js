@@ -127,9 +127,9 @@ async function fillOnboarding(x, pin) {
 // each release's gallery showed a different line, and a day with no entry would have shown
 // no card at all. The panel's own list is pointed at one entry for today, and the card is
 // redrawn through its own switch, so the panel draws it the way it draws any day's. The
-// words come from on-this-day.js; the run stops if that entry has gone from it. Only the
-// welcome shots show the card.
-const PINNED_ON_THIS_DAY = { date: '11-18', year: 1928 }; // Steamboat Willie
+// words come from on-this-day.js; the run stops if that entry has gone from it. It is pinned
+// before every panel shot, so the welcome and Accounts panels show the same day.
+const PINNED_ON_THIS_DAY = { date: '11-28', year: 1520 }; // Magellan reaches the Pacific
 const PIN_ON_THIS_DAY = `(() => {
   const list = window.SIDECAR_ON_THIS_DAY;
   const entry = list && (list[${JSON.stringify(PINNED_ON_THIS_DAY.date)}] || []).find((e) => e.year === ${PINNED_ON_THIS_DAY.year});
@@ -184,7 +184,7 @@ async function capturePanels({ outDir, vaultAccounts, client = 'client.example',
   const personas = personasFor({ NT, vaultAccounts });
   const now = Math.floor(Date.now() / 1000);
   const { rows, payMeta } = historyFor({ NT, personas, now });
-  const wallet = createWallet({ NT, secretKeyHex: 'a1'.repeat(32), balanceSats: 412905, transactions: rows });
+  const wallet = createWallet({ NT, secretKeyHex: 'a1'.repeat(32), balanceSats: 206845, transactions: rows });
   const pics = pictureServer(personas);
   const hosts = [...DEFAULT_RELAY_HOSTS, WALLET_HOST, ...(live ? [] : [client]), ...pics.hosts];
   const shots = {};
@@ -195,7 +195,7 @@ async function capturePanels({ outDir, vaultAccounts, client = 'client.example',
     chromeArgsFor: (relay) => ['--ignore-certificate-errors', '--host-resolver-rules=' + hosts.map((h) => `MAP ${h} 127.0.0.1:${relay.port}`).join(', ')],
   });
   const hideBalloon = () => x.evaluate(`(() => { const b = document.getElementById('first-post-balloon'); if (b) b.classList.add('hidden'); })()`);
-  const shot = async (name, { balloon = false } = {}) => { if (!wants(name)) return; if (/^welcome/.test(name) && !(await x.evaluate(PIN_ON_THIS_DAY))) throw new Error(`The pinned On this day entry (${PINNED_ON_THIS_DAY.date}, ${PINNED_ON_THIS_DAY.year}) is not in on-this-day.js`); await x.sleep(300); if (!balloon) await hideBalloon(); await x.evaluate(FADE_VERSION); await x.sleep(FADE_VERSION_MS); const f = path.join(outDir, name + '.png'); await x.screenshot(f, PANEL); shots[name] = f; log('captured ' + name); };
+  const shot = async (name, { balloon = false } = {}) => { if (!wants(name)) return; if (!(await x.evaluate(PIN_ON_THIS_DAY))) throw new Error(`The pinned On this day entry (${PINNED_ON_THIS_DAY.date}, ${PINNED_ON_THIS_DAY.year}) is not in on-this-day.js`); await x.sleep(300); if (!balloon) await hideBalloon(); await x.evaluate(FADE_VERSION); await x.sleep(FADE_VERSION_MS); const f = path.join(outDir, name + '.png'); await x.screenshot(f, PANEL); shots[name] = f; log('captured ' + name); };
   try {
     // 1. First run: a PIN typed into both fields. Reloaded first, so the settings written
     // before the keystore existed (no dev badge) are the ones the screen was drawn with.
@@ -219,11 +219,13 @@ async function capturePanels({ outDir, vaultAccounts, client = 'client.example',
       log('captured apps');
     }
 
-    // 3. The demo accounts, with Gatsby active, and everyone's profiles on the relay.
-    for (const p of [personas.amelia, personas.gatsby]) {
+    // 3. Gatsby, on his own for now, and everyone's profiles on the relay. Amelia joins him
+    // after the Accounts tab is photographed, which shows his account alone (step 4).
+    const addAccount = async (p) => {
       const r = await x.message({ type: 'SIDECAR_ADD_ACCOUNT', secret: p.secretHex, name: p.name });
       if (!r || !r.ok) throw new Error('adding ' + p.name + ' failed: ' + JSON.stringify(r));
-    }
+    };
+    await addAccount(personas.gatsby);
     await x.message({ type: 'SIDECAR_SET_ACTIVE', pubkey: personas.gatsby.pubkey });
     const put = (template, who) => { const e = NT.finalizeEvent(template, who.sk); x.relay.events.push(e); return e; };
     for (const p of Object.values(personas)) {
@@ -243,27 +245,42 @@ async function capturePanels({ outDir, vaultAccounts, client = 'client.example',
     }
 
     const needClient = ['approve-login', 'approve-pay', 'client-login', 'client-pay'].some(wants);
-    if (needClient || wants('profile') || wants('wallet')) {
+    if (needClient || wants('accounts') || wants('profile') || wants('wallet')) {
       // 4. The pretend wallet, connected to Gatsby, and the record of whom his zaps went to.
       const walletRelay = 'wss://' + WALLET_HOST;
       await x.message({ type: 'SIDECAR_SET_NWC', pubkey: personas.gatsby.pubkey, connection: wallet.connectionString(walletRelay, 'b2'.repeat(32)) });
       await x.message({ type: 'SIDECAR_SECRET_SET', store: 'paymeta', value: payMeta });
 
       await x.reload();
+      // His account and its Overview, which opens by default: counts and his own addresses,
+      // and no relay's name. The Profile tab lists the default relays by name, and a store
+      // image is no place to name relays: they change, and showing one reads as endorsing it.
+      if (wants('accounts')) {
+        await tab(x, 'accounts');
+        // Loaded when its three numbers are in: Gatsby's 101 follows, and the alerts and relays beside them.
+        await x.waitFor(`/101\\D+\\d+\\D+\\d+/.test((document.querySelector('.account-stat-grid') || {}).textContent || '')`, 20000);
+        await x.waitFor(`/Connected/.test((document.querySelector('.wallet-status') || {}).textContent || '')`, 20000).catch(() => {});
+        await x.sleep(1500);
+        await shot('accounts', { balloon: true });
+      }
       await tab(x, 'profile');
       await shot('profile', { balloon: true });
       await tab(x, 'wallet');
-      await x.waitFor(`document.body.innerText.includes('412,905')`, 20000);
+      await x.waitFor(`document.body.innerText.includes('206,845')`, 20000);
       await x.sleep(1500);
-      // Two real pieces of the screen that say nothing about the product here: the nag that this
-      // wallet has no backup (dismissed as a person would, with its ×) and the first-post hint,
-      // which the profile shot already shows once.
-      await x.evaluate(`(() => { const n = document.querySelector('.wallet-nudge-x'); if (n) n.click(); const b = document.getElementById('first-post-balloon'); if (b) b.classList.add('hidden'); })()`);
+      // Real pieces of the screen that say nothing about the product here: the nag that this
+      // wallet has no backup and the offer to pay on any website (each dismissed as a person
+      // would, with its ×), and the first-post hint, which the Accounts shot already shows once.
+      await x.evaluate(`(() => { for (const n of document.querySelectorAll('.wallet-nudge-x')) if (n.offsetParent) n.click(); const b = document.getElementById('first-post-balloon'); if (b) b.classList.add('hidden'); })()`);
       await x.sleep(600);
       await shot('wallet');
     }
 
+    // Amelia, for the scenes after this one, which were made with both accounts in.
+    await addAccount(personas.amelia);
+    await x.message({ type: 'SIDECAR_SET_ACTIVE', pubkey: personas.gatsby.pubkey });
     if (needClient) {
+      await x.reload();
       // 5. A client asking, through the same window.nostr and window.webln any site uses: the page is a
       // real tab at the client's hostname with the extension's content scripts in it, and the cards
       // are the panel's own. Each is answered with Reject afterward so the next starts clean.

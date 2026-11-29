@@ -119,7 +119,7 @@ test('the history: received zaps carry a signed zap request to Gatsby; sent zaps
   const { rows, payMeta } = historyFor({ NT, personas, now });
   assert.deepEqual(rows.map((r) => r.settled_at), [...rows.map((r) => r.settled_at)].sort((a, b) => b - a), 'newest first');
   const received = rows.filter((r) => r.type === 'incoming' && r.description.startsWith('{'));
-  assert.ok(received.length >= 2);
+  assert.ok(received.length >= 1);
   for (const r of received) {
     const req = JSON.parse(r.description);
     assert.equal(req.kind, 9734);

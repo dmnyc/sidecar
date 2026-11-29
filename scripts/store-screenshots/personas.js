@@ -23,6 +23,7 @@ const PICTURES = {
   amelia: 'https://pfp.nostr.build/f41d99a323d0939069f6939f72215562a8bb69b8176cff666a20ce45ff8dad90.png',
   holden: 'https://pfp.nostr.build/118f3510b8c711e7259a1be0d6989eac935d1559abec944f6d5eaf91879fd493.jpg',
   kandinsky: 'https://pfp.nostr.build/d5836b9164d94abc30974f404a6bfda9b2b6af4e8d6bde3aa285981069a7af99.jpg',
+  nick: 'https://pfp.nostr.build/80bb875890935961a270b9e23ddb6e32ab5cff45580c63583a97b88b190a5b87.jpg',
 };
 
 // The public keys these people have, so a vault that gives someone else's key under their name is
@@ -59,6 +60,7 @@ function personasFor({ NT, vaultAccounts }) {
     amelia: make('amelia', 'Amelia', 0x32, { about: 'I flew over your lawn at dusk and the lights were visible from three thousand feet.' }),
     kandinsky: make('kandinsky', 'Kandinsky', 0x33),
     holden: make('holden', 'Holden', 0x34),
+    nick: make('nick', 'Nick', 0x35),
   };
 }
 
@@ -77,7 +79,7 @@ function avatarSvg(name, seed) {
 // panel learns who it came from); a zap sent carries nothing, so those are named through the
 // pay-meta record the panel keeps for what it paid. Amounts are in millisatoshis.
 function historyFor({ NT, personas, now }) {
-  const { gatsby, amelia, kandinsky, holden } = personas;
+  const { gatsby, amelia, kandinsky, holden, nick } = personas;
   const zapRequest = (from, to, sats, note) => JSON.stringify(NT.finalizeEvent({
     kind: 9734, created_at: now, content: note || '', tags: [['p', to.pubkey], ['amount', String(sats * 1000)], ['relays', 'wss://nos.lol']],
   }, from.sk));
@@ -93,8 +95,8 @@ function historyFor({ NT, personas, now }) {
     return row;
   };
   const MIN = 60; const HOUR = 3600;
-  add('incoming', 210, 6 * MIN, { description: zapRequest(amelia, gatsby, 210) });
-  add('incoming', 1000, 41 * MIN, { description: zapRequest(kandinsky, gatsby, 1000, 'Lovely manuscript') });
+  add('incoming', 500, 6 * MIN, { description: '' });
+  add('incoming', 1000, 41 * MIN, { description: zapRequest(nick, gatsby, 1000, 'Lovely manuscript') });
   const toAmelia = add('outgoing', 210, 2 * HOUR, { description: '' });
   payMeta[toAmelia.invoice] = { zapPubkey: amelia.pubkey };
   add('incoming', 21, 3 * HOUR, { description: '' });
