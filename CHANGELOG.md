@@ -9,6 +9,26 @@ Update that section alongside this file as part of every release. The newest hea
 always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
 has entries, and that heading becomes the version heading when the release is cut.
 
+## [1.19.3] — 2026-11-29
+
+### Added
+- **Your mute list on the Profile tab, below Relays.** The people you’ve muted, sorted by when they were added, by name or by reason, each marked public or private; tap anyone to open their profile. A private entry shows its reason and a link to the note it was muted over. Hashtags, words and threads are counted and left to Mutable, linked at the foot.
+- **A reason for a mute, if you care to give one.** As soon as a mute is confirmed, a card asks why: spam, NSFW, scam, impersonation, bot, harassment, or your own words. A mute made from a reply or a chat message keeps a link to that note, with the relay it was seen on. Reasons use Mutable’s format, so each app shows the other’s, and everything stays encrypted. Turn the question off from the card, or in Settings under Your network.
+- **An offer to make public mutes private.** The Mute list says how many of your mutes are public before you open it, and moves them all into the private part in one write after a confirm that says what it means. “Not now” holds for that account until the number grows. New mutes were already private.
+- **Drop a .txt or .md file on a composer** to load its words where you let go: as text in a note or reply, as markdown in an article or a recipe’s notes. A file over 1 MB, or one that isn’t text, is refused with a line saying so.
+- **“Show tab” on an approval card** asked from a tab you can’t see, which brings that tab and its window forward.
+
+### Changed
+- **Auto Zaps belong to each account:** the switch, both limits and what has been spent today. Turning them on for one account no longer lets every other account’s wallet pay unasked. Whoever updates with Auto Zaps on keeps them on the account in use at the update.
+- **Zap settings sit under one heading for the account on screen,** “Zaps for” its name, with the default amount and Auto Zaps beneath it.
+- **Each account chooses whether the bell sorts by its network.**
+- **A note opened in your client reuses a client tab only in the panel’s own window,** or opens a new tab there, so a click never lands in a window you can’t see.
+- **A relay login from a tab you can’t see doesn’t ask for your PIN while Sidecar is locked.** It’s declined quietly, and the client logs in again once you’ve unlocked. From the tab in front it still asks.
+
+### Fixed
+- **“Building network…” no longer stays up after a switch** with no build running, and a build that stops moving offers Retry and Cancel in place of its count.
+- **Rebuild network always starts a new build,** setting aside one that has hung, from Settings and from the bell.
+
 ## [1.19.2] — 2026-11-28
 
 ### Added

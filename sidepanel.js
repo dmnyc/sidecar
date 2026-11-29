@@ -338,6 +338,10 @@
     // 1.19.2. Checked against the Standard Ebooks text of The Sun Also Rises (1926), its last
     // line, Jake's answer to Brett. A writer the list did not already have.
     { text: '“Yes,” I said. “Isn’t it pretty to think so?”', who: 'Ernest Hemingway, 1926' },
+    // 1.19.3. Checked against the Wikisource transcription of The Four Million (A. L. Burt),
+    // The Gift of the Magi: "Which instigates the moral reflection that life is made up of
+    // sobs, sniffles, and smiles, with sniffles predominating." A writer the list did not have.
+    { text: '…life is made up of sobs, sniffles, and smiles, with sniffles predominating.', who: 'O. Henry, 1905' },
   ];
 
   // NEVER THE SAME ONE TWICE RUNNING. Independent draws from a short list collide often
