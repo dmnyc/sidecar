@@ -2419,5 +2419,7 @@
   "Notifications for {{name}}": "{{name}} 的通知",
   "Zaps": "Zap",
   "Zaps for {{name}}": "{{name}} 的 Zap",
-  "Offered as a preset wherever you send a zap.": "在您傳送 zap 的地方作為預設金額提供。"
+  "Offered as a preset wherever you send a zap.": "在您傳送 zap 的地方作為預設金額提供。",
+  "From a tab that isn’t in view.": "來自一個看不到的分頁。",
+  "Show tab": "顯示分頁"
 }

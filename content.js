@@ -171,7 +171,7 @@
       attempted++;
       try {
         chrome.runtime.sendMessage(
-          { type, scope: d.scope, method: d.method, params: d.params, host },
+          { type, scope: d.scope, method: d.method, params: d.params, host, visible: document.visibilityState === 'visible' },
           function (response) {
             let err;
             try { err = chrome.runtime.lastError; } catch (_) {

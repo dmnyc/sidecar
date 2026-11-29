@@ -2508,5 +2508,7 @@
   "Notifications for {{name}}": "Benachrichtigungen für {{name}}",
   "Zaps": "Zaps",
   "Zaps for {{name}}": "Zaps für {{name}}",
-  "Offered as a preset wherever you send a zap.": "Wird überall als Vorgabe angeboten, wo du einen Zap sendest."
+  "Offered as a preset wherever you send a zap.": "Wird überall als Vorgabe angeboten, wo du einen Zap sendest.",
+  "From a tab that isn’t in view.": "Von einem Tab, der nicht zu sehen ist.",
+  "Show tab": "Tab zeigen"
 }

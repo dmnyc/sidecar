@@ -2419,5 +2419,7 @@
   "Notifications for {{name}}": "การแจ้งเตือนสำหรับ {{name}}",
   "Zaps": "Zap",
   "Zaps for {{name}}": "Zap สำหรับ {{name}}",
-  "Offered as a preset wherever you send a zap.": "แสดงเป็นค่าที่ตั้งไว้ทุกครั้งที่คุณส่ง zap"
+  "Offered as a preset wherever you send a zap.": "แสดงเป็นค่าที่ตั้งไว้ทุกครั้งที่คุณส่ง zap",
+  "From a tab that isn’t in view.": "จากแท็บที่ไม่ได้แสดงอยู่",
+  "Show tab": "แสดงแท็บ"
 }

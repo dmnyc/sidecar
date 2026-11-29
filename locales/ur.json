@@ -2508,5 +2508,7 @@
   "Notifications for {{name}}": "{{name}} کی اطلاعات",
   "Zaps": "Zaps",
   "Zaps for {{name}}": "{{name}} کے Zaps",
-  "Offered as a preset wherever you send a zap.": "جہاں بھی آپ zap بھیجیں، پری سیٹ کے طور پر پیش کیا جاتا ہے۔"
+  "Offered as a preset wherever you send a zap.": "جہاں بھی آپ zap بھیجیں، پری سیٹ کے طور پر پیش کیا جاتا ہے۔",
+  "From a tab that isn’t in view.": "ایسے ٹیب سے جو نظر میں نہیں۔",
+  "Show tab": "ٹیب دکھائیں"
 }

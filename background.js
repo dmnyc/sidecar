@@ -1567,7 +1567,7 @@ function recallSealed(host, pubkey, ciphertext) {
   return hit.text;
 }
 
-async function handleNostrRpc(method, params, host, sendResponse, originWindowId) {
+async function handleNostrRpc(method, params, host, sendResponse, originWindowId, origin) {
   try {
     if (!host) throw new Error('Missing host');
     await KS.ensureLoaded(); // rehydrate unlocked session if the SW was restarted
@@ -1750,6 +1750,16 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
 
     const needsKey = SIGNER.needsPrivateKey(method);
     const needUnlock = needsKey && KS.isLocked();
+    // A RELAY LOGIN FROM A TAB NOBODY IS LOOKING AT DOES NOT ASK FOR THE PIN. Relays ask for
+    // NIP-42 auth on every connection, so a client tab restored at browser start, or sitting
+    // on another desktop, put up an unlock window that came from nowhere: there was no tab
+    // to be seen, and the relays it held open waited on it. Declined quietly instead; the
+    // client logs in again on its next connection once Sidecar is unlocked. A relay login
+    // from the tab in front still asks, and so does anything a person does.
+    if (isRelayAuth && needUnlock && origin && origin.inView === false) {
+      dlog('info', 'nip07', 'Relay auth declined while locked: the tab is not in view', { host });
+      throw new Error('Sidecar is locked');
+    }
     // An exempt app-data sync auto-allows on a shared host — the only place it
     // otherwise couldn't escape the ask tier. On a non-shared host it stays on
     // the normal ask tier + coalescing, so a deliberate "ask" is still honored.
@@ -1942,6 +1952,9 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
           : '';
       const decision = await openPrompt({
         host,
+        // The asking tab, when it is not the one in view: the card says so and can bring it
+        // forward, so a request is never from nowhere.
+        hiddenTabId: origin && origin.inView === false && origin.tabId != null ? origin.tabId : null,
         method,
         params,
         sealed,
@@ -4789,6 +4802,18 @@ async function handleControl(message, sender, sendResponse) {
         result = { ok: true };
         break;
       }
+      // "Show tab" on an approval card: the tab that asked, brought to the front with its
+      // window. Extension pages only (it is not in CONTENT_OK).
+      case 'SIDECAR_SHOW_TAB': {
+        const id = Number(message.tabId);
+        const tab = Number.isInteger(id) ? await chrome.tabs.get(id).catch(() => null) : null;
+        if (!tab) { result = { ok: false, error: 'That tab is closed' }; break; }
+        await chrome.tabs.update(tab.id, { active: true }).catch(() => {});
+        const win = await chrome.windows.get(tab.windowId).catch(() => null);
+        await chrome.windows.update(tab.windowId, win && win.state === 'minimized' ? { state: 'normal', focused: true } : { focused: true }).catch(() => {});
+        result = { ok: true };
+        break;
+      }
       case 'SIDECAR_SET_ZAP_DEFAULT_FOR': {
         const prev = (await sget('sidecar_settings')).sidecar_settings || {};
         const map = { ...(prev.zapDefaultBy || {}) };
@@ -5367,7 +5392,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     let rpcHost = '';
     try { rpcHost = new URL((sender && sender.url) || '').host; } catch (_) {}
     const fn = message.type === 'SIDECAR_NOSTR_RPC' ? handleNostrRpc : handleWeblnRpc;
-    fn(message.method, message.params, rpcHost, sendResponse, originWindowId);
+    // Whether the asking tab can be seen: in front in its window, and its page visible (a
+    // window on another desktop, minimized or covered reports hidden). The visibility comes
+    // from the content script's own world; a page that faked it would only get the prompt
+    // it gets today.
+    const tab = sender && sender.tab;
+    const origin = { tabId: tab && tab.id != null ? tab.id : null, inView: !!(tab && tab.active) && message.visible === true };
+    fn(message.method, message.params, rpcHost, sendResponse, originWindowId, origin);
     return true;
   }
   // "Pay with Sidecar" pill clicked on a page.

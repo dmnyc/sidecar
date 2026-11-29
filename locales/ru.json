@@ -2686,5 +2686,7 @@
   "Notifications for {{name}}": "Уведомления для {{name}}",
   "Zaps": "Zaps",
   "Zaps for {{name}}": "Zaps для {{name}}",
-  "Offered as a preset wherever you send a zap.": "Предлагается как готовая сумма везде, где вы отправляете zap."
+  "Offered as a preset wherever you send a zap.": "Предлагается как готовая сумма везде, где вы отправляете zap.",
+  "From a tab that isn’t in view.": "Из вкладки, которую сейчас не видно.",
+  "Show tab": "Показать вкладку"
 }

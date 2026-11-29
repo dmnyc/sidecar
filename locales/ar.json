@@ -2864,5 +2864,7 @@
   "Notifications for {{name}}": "الإشعارات لـ {{name}}",
   "Zaps": "Zaps",
   "Zaps for {{name}}": "Zaps لـ {{name}}",
-  "Offered as a preset wherever you send a zap.": "يُعرض كقيمة جاهزة أينما ترسل zap."
+  "Offered as a preset wherever you send a zap.": "يُعرض كقيمة جاهزة أينما ترسل zap.",
+  "From a tab that isn’t in view.": "من علامة تبويب غير ظاهرة.",
+  "Show tab": "إظهار علامة التبويب"
 }

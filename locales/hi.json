@@ -2508,5 +2508,7 @@
   "Notifications for {{name}}": "{{name}} की सूचनाएँ",
   "Zaps": "ज़ैप",
   "Zaps for {{name}}": "{{name}} के ज़ैप",
-  "Offered as a preset wherever you send a zap.": "जहाँ भी आप ज़ैप भेजते हैं, प्रीसेट के रूप में दिया जाता है।"
+  "Offered as a preset wherever you send a zap.": "जहाँ भी आप ज़ैप भेजते हैं, प्रीसेट के रूप में दिया जाता है।",
+  "From a tab that isn’t in view.": "एक ऐसे टैब से जो दिख नहीं रहा।",
+  "Show tab": "टैब दिखाएँ"
 }

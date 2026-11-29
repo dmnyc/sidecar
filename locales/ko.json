@@ -2419,5 +2419,7 @@
   "Notifications for {{name}}": "{{name}}의 알림",
   "Zaps": "Zap",
   "Zaps for {{name}}": "{{name}}의 Zap",
-  "Offered as a preset wherever you send a zap.": "Zap을 보낼 때마다 기본값으로 제시됩니다."
+  "Offered as a preset wherever you send a zap.": "Zap을 보낼 때마다 기본값으로 제시됩니다.",
+  "From a tab that isn’t in view.": "보이지 않는 탭에서 온 요청입니다.",
+  "Show tab": "탭 보기"
 }

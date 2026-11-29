@@ -163,6 +163,8 @@
       word-break: break-all; margin-bottom: 3px;
     }
     .ask { font-size: 14px; color: var(--muted); margin-bottom: 18px; }
+    .host-tab { font-size: 12.5px; color: var(--muted); margin: 0 0 4px; }
+    .host-tab-show { background: none; border: none; padding: 0; font: inherit; color: var(--lav); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
     .shared-note {
       margin: 2px 0 14px; padding: 9px 11px; border-radius: 9px;
       background: rgba(203, 161, 78, 0.1); border: 1px solid var(--gold-soft);
@@ -499,6 +501,8 @@
   <div class="prompt-scroll" role="main">
     <div class="brand"><img src="icons/sidecar-logo.svg" alt="Sidecar" draggable="false" /></div>
     <div class="host" id="host">…</div>
+    <!-- The asking tab is not in view: say so, and offer to bring it forward. -->
+    <div class="host-tab hidden" id="host-tab"><span data-i18n="From a tab that isn’t in view.">From a tab that isn’t in view.</span> <button type="button" class="host-tab-show" id="host-tab-show" data-i18n="Show tab">Show tab</button></div>
     <div class="ask" id="ask" data-i18n="wants to…">wants to…</div>
 
     <!-- Account capsule ABOVE the event preview: "Signing as" is context, not

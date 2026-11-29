@@ -2508,5 +2508,7 @@
   "Notifications for {{name}}": "{{name}} için bildirimler",
   "Zaps": "Zap’ler",
   "Zaps for {{name}}": "{{name}} için Zap’ler",
-  "Offered as a preset wherever you send a zap.": "Zap gönderdiğiniz her yerde hazır değer olarak sunulur."
+  "Offered as a preset wherever you send a zap.": "Zap gönderdiğiniz her yerde hazır değer olarak sunulur.",
+  "From a tab that isn’t in view.": "Görünmeyen bir sekmeden.",
+  "Show tab": "Sekmeyi göster"
 }
