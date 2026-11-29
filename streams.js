@@ -41,7 +41,10 @@
   async function openSaved(item) {
     if (!item.key.startsWith('30311:')) { play(item.url,item.title);return; }
     const run=discoveryGeneration;
-    const lookup=new NostrTools.SimplePool();
+    // Each pool asks the panel's check before it connects (sidepanel.js, allowRelay): not to a
+    // private, local, onion or unencrypted address a streamer's event names, unless it is one
+    // of your own relays. With no panel, as in a test page, it connects as before.
+    const lookup=new NostrTools.SimplePool({allowConnectingToRelay:(url)=>(typeof globalThis.SidecarAllowRelay==='function'?globalThis.SidecarAllowRelay(url):true)});
     try {
       const [,author,...identifier]=item.key.split(':');
       const events=await lookup.querySync([...new Set([...relays,...item.relays])],{kinds:[30311],authors:[author],'#d':[identifier.join(':')]},{maxWait:5000});
@@ -177,7 +180,7 @@
     if(!session){session={totals:new SidecarStreams.ZapTotals(),provider:null,rows:new Map()};zapSessions.set(cacheKey,session);}
     if(zapSessions.size>20)zapSessions.delete(zapSessions.keys().next().value);
     const controller=zapAbort=new AbortController();
-    const active=zapPool=new NostrTools.SimplePool();
+    const active=zapPool=new NostrTools.SimplePool({allowConnectingToRelay:(url)=>(typeof globalThis.SidecarAllowRelay==='function'?globalThis.SidecarAllowRelay(url):true)});
     const current=()=>run===generation && !controller.signal.aborted;
     let loading=true, extending=!session.extended, partial=true, answered=0, truncated=false, receiptPaintTimer=null, receiptAnimate=false;
     const hints=new Map();
@@ -412,7 +415,7 @@
       if (first) resolve(picture);
     };
     // Selecting a stream closes discovery; profile resolution must finish independently.
-    const pool = new NostrTools.SimplePool();
+    const pool = new NostrTools.SimplePool({allowConnectingToRelay:(url)=>(typeof globalThis.SidecarAllowRelay==='function'?globalThis.SidecarAllowRelay(url):true)});
     try {
       const hints = [...new Set(entries.flatMap(([, entry]) => entry.hints || []).filter(url => typeof url === 'string' && url.startsWith('wss://')))].slice(0, 6);
       const sources = [...new Set([...relays, 'wss://purplepag.es', ...hints])];
@@ -804,7 +807,7 @@
     disconnect(); lookingForStreams = true; paint();
     const run=discoveryGeneration; discoveryAbort=new AbortController();
     // Public, read-only discovery; never authenticate or keep the keystore awake.
-    pool = new NostrTools.SimplePool();
+    pool = new NostrTools.SimplePool({allowConnectingToRelay:(url)=>(typeof globalThis.SidecarAllowRelay==='function'?globalThis.SidecarAllowRelay(url):true)});
     subscription = pool.subscribeMany(relays,
       { kinds:[30311], since:Math.floor(Date.now()/1000)-7*86400, limit:1000 },
       { abort:discoveryAbort.signal, onevent:event=>{if(run===discoveryGeneration && model.accept(event)){queueDirectoryPaint();scheduleLiveChecks();}}, oneose:()=>{if(run===discoveryGeneration){lookingForStreams=false;paint();}} });
@@ -971,7 +974,7 @@
   // another relay may hold a newer version of the announcement, so the others get a moment more.
   const STREAM_LOOKUP_GRACE_MS = 700, STREAM_LOOKUP_MAX_MS = 5000;
   async function findStream(address) {
-    const pool = new NostrTools.SimplePool();
+    const pool = new NostrTools.SimplePool({allowConnectingToRelay:(url)=>(typeof globalThis.SidecarAllowRelay==='function'?globalThis.SidecarAllowRelay(url):true)});
     const controller = new AbortController(), events = [];
     let grace = null;
     try {

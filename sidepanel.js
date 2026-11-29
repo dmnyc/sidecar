@@ -5411,6 +5411,12 @@
   // account's allowlist above, and any of your accounts' declared relay lists. Synchronous,
   // because the pool asks as it connects.
   const ownRelayUrls = new Set();
+  // The panel's check, shared with the pools its stream pages build (streams.js,
+  // stream-chat.js), which connect to relays a streamer's event names.
+  function allowRelay(url) {
+    return !(self.SidecarRelayPolicy && self.SidecarRelayPolicy.isPrivateAddress(url)) || isOwnRelay(url);
+  }
+  globalThis.SidecarAllowRelay = allowRelay;
   function isOwnRelay(url) {
     const n = normalizeRelay(url);
     if (ownRelayUrls.has(n) || authRelays.has(n)) return true;
@@ -5490,7 +5496,7 @@
         // own relays (see isPrivateAddress in relay-policy.js). Such an address reached the
         // pool from other people's relay lists, so a stranger's list made this browser try
         // addresses on your own network. Skipped, it counts as a relay that never connected.
-        allowConnectingToRelay: (url) => !(self.SidecarRelayPolicy && self.SidecarRelayPolicy.isPrivateAddress(url)) || isOwnRelay(url),
+        allowConnectingToRelay: allowRelay,
       });
     }
     return _pool;

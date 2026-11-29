@@ -440,7 +440,7 @@
       model=sessions.get(key) || new Messages(key);sessions.set(key,model);reactions=new Reactions();
       if(sessions.size>10)sessions.delete(sessions.keys().next().value);
       profilePending=new Set();profileQueue=new Set();profileWorkers=0;leaders.scrollLeft=0;log.replaceChildren();log.scrollTop=0;paint();historyNotice(t('Looking for messages…'),{stay:true});historyBusy=false;
-      pool=new NostrTools.SimplePool();const token=run;
+      pool=new NostrTools.SimplePool({allowConnectingToRelay:(url)=>(typeof globalThis.SidecarAllowRelay==='function'?globalThis.SidecarAllowRelay(url):true)});const token=run;
       syncAccount();try{await bridge()?.prepare();}catch(_){}if(token!==run)return;
       const since=Math.floor(Date.now()/1000)-10;
       await history(true);if(token!==run)return;
