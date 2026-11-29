@@ -9,6 +9,29 @@ Update that section alongside this file as part of every release. The newest hea
 always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
 has entries, and that heading becomes the version heading when the release is cut.
 
+## [1.19.2] — 2026-11-28
+
+### Added
+- **Reply and repost light up in the bell** once you’ve replied to a note or reposted or quoted it, including from other apps, as the heart and the bolt already did. A lit button has a soft gold ground, so it stands apart from one at rest in every theme.
+- **Likely spam in a stream’s chat folds into a quiet band** reading “Likely spam” and “Show message”, in place. A stranger’s message waits a moment for the spam check before it shows; people you follow or who are in your network show at once.
+
+### Changed
+- **Every account keeps its own network,** so switching back never builds one again, and a relay that stays silent is left out of a build instead of failing it. Settings → Notifications is now Your network.
+- **Muting from a stream’s chat takes a second tap,** with “Tap again to mute” in the message’s own row, and the person’s messages go at the second tap.
+- **A chat’s relay notes come after the last message,** so the message box no longer moves.
+- **The first tap on mute or unmute in search says what the next one does,** in a toast.
+- **Profile pictures are held to 1 MB and banners to 2 MB,** since every client that shows a profile downloads them, and an upload that gets no answer gives up after a minute.
+- **The Overview’s follow count stays on screen while it refreshes.**
+- **“Your app could be here” is as tall as an app card** when it has a row to itself.
+
+### Fixed
+- **Each account’s follow list and past reactions stay its own** across a switch, in search, @mentions and the bell.
+- **A new account’s setup is quiet.** The network bar no longer comes up for an account that follows nobody, and the photo step waits for its upload.
+- **The banner preview in Edit profile is a rectangle** in Turnstile and Ben Day.
+
+### Security
+- **Sidecar no longer connects to a private address from someone else’s relay list:** private IPs, localhost, .local and .onion names, and plain ws://, in the panel, the full-size composer, the highlight page, threads and a stream’s chat. Your own relays, a home relay included, work as before.
+
 ## [1.19.1] — 2026-11-27
 
 ### Added

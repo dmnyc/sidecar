@@ -572,7 +572,9 @@
 
       <p><strong>A spam check sorts the strangers too.</strong> Sidecar carries
       <a href="https://huggingface.co/barrydeen/nspam" target="_blank" rel="noopener noreferrer">nspam</a>,
-      a small open model trained on Nostr reply spam, and runs it on your own computer:
+      a small open model by
+      <a href="https://github.com/barrydeen" target="_blank" rel="noopener noreferrer">Barry Deen</a>
+      trained on Nostr reply spam, and runs it on your own computer:
       nothing is sent anywhere. A stranger’s replies that clearly read as a person’s join the
       rest of your notifications. Ones that read like a bot’s stay in the counted row, marked
       <em>Likely spam</em>. It reads only replies, and only in Latin script, since that is
@@ -580,7 +582,7 @@
 
       <figure class="shot">
         <div class="shot-frame">
-          <img src="screenshots/notifications-network.webp" width="716" height="900" alt="Sidecar Settings with Notifications open, headed Your network first, with a checked box reading Sort notifications by who you follow, a line reading Your network: 953 people, from 11,211 your follows follow, and a Rebuild network button">
+          <img src="screenshots/notifications-network.webp" width="716" height="1048" alt="Sidecar Settings with Your network open: under Notifications, a checked box reading Sort notifications by who you follow; under Network status, a line reading Your network: 480 people, from 6,764 your follows follow, and a Rebuild network button">
         </div>
         <figcaption>The network is built from your follow list and theirs, and can be rebuilt on demand.</figcaption>
       </figure>
@@ -1028,6 +1030,14 @@
          linked below. -->
     <section class="guide-section" id="whats-new">
       <h2>What's new</h2>
+      <p class="whatsnew-version">Version 1.19.2</p>
+      <ul class="whatsnew-list">
+        <li><strong>Reply and repost light up in the bell</strong> once you’ve answered a note, and every lit button stands out in every theme.</li>
+        <li><strong>Likely spam in a stream’s chat folds away,</strong> and muting from the chat takes a second tap.</li>
+        <li><strong>Every account keeps its own network,</strong> and one silent relay no longer fails a build.</li>
+        <li><strong>Profile pictures are held to 1 MB and banners to 2 MB.</strong></li>
+        <li><strong>No connections to private addresses from other people’s relay lists.</strong></li>
+      </ul>
       <p class="whatsnew-version">Version 1.19.1</p>
       <ul class="whatsnew-list">
         <li><strong>Your own articles and recipes in the Library’s Reads,</strong> and Copy link in every Library list.</li>

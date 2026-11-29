@@ -1165,12 +1165,18 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '12-02': [
     { year: 1942, text: "Under a stadium in Chicago, Enrico Fermi's team started the first nuclear chain reaction." }, // Chicago Pile-1, Stagg Field
+    // 1.19.2. The Monroe Doctrine article ("first articulated the doctrine on December 2, 1823").
+    { year: 1823, text: "President Monroe told Congress the Americas were closed to new European colonies, the Monroe Doctrine." }, // Wikipedia, Monroe Doctrine
   ],
   '12-03': [
     { year: 1910, text: "Georges Claude displayed the first neon lighting at the Paris Motor Show." }, // Grand Palais
+    // 1.19.2. The Illinois article ("Admitted to the Union December 3, 1818 (21st)").
+    { year: 1818, text: "Illinois was admitted to the Union as the twenty-first state." }, // Wikipedia, Illinois
   ],
   '12-04': [
     { year: 1791, text: "The Observer published its first issue in London, making it the oldest Sunday paper in the world." },
+    // 1.19.2. The Mary Celeste article ("discovered adrift and deserted in the Atlantic Ocean off the Azores on December 4, 1872").
+    { year: 1872, text: "The Dei Gratia found the Mary Celeste adrift and deserted off the Azores, with no one aboard." }, // Wikipedia, Mary Celeste
   ],
   '12-05': [
     { year: 1933, text: "Utah ratified the Twenty-first Amendment, officially ending Prohibition in the United States." },
