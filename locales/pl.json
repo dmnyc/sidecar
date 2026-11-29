@@ -2682,5 +2682,6 @@
   "Your network": "Twoja sieć",
   "Network status": "Stan sieci",
   "No answer from {{relays}}.": "Brak odpowiedzi z {{relays}}.",
-  "Show message": "Pokaż wiadomość"
+  "Show message": "Pokaż wiadomość",
+  "Couldn’t load {{name}}: only plain text under 1 MB.": "Nie można wczytać {{name}}: tylko zwykły tekst poniżej 1 MB."
 }

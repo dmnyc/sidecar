@@ -2415,5 +2415,6 @@
   "Your network": "您的人脈",
   "Network status": "人脈狀態",
   "No answer from {{relays}}.": "{{relays}} 沒有回應。",
-  "Show message": "顯示訊息"
+  "Show message": "顯示訊息",
+  "Couldn’t load {{name}}: only plain text under 1 MB.": "無法載入 {{name}}：僅限 1 MB 以下的純文字。"
 }

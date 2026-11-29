@@ -2361,6 +2361,7 @@
       // Cancel, so anything deferred to teardown is the thing that gets lost.
       const commentEditor = createMentionEditor({
         placeholder: t('Write a comment about this page\u2026'),
+        onNotice: (msg) => toast(msg, 'error'),
         onChange: (text) => saveWebCommentDraft(state.activePubkey, target, text),
       });
       // Kept in memory against this page, not in the encrypted store the post composer
@@ -17587,6 +17588,7 @@
         placeholder: replyTo ? t('Write your reply…') : t('What’s on your mind?'),
         onFiles: (files, how) => panelFiles(files, how),
         onPasteText: (plain) => panelPasteText(plain),
+        onNotice: (msg) => toast(msg, 'error'),
         onChange: (text) => {
           draft.text = text;
           paintCount();
