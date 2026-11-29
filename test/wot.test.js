@@ -248,7 +248,7 @@ test('the build fails open', () => {
 test('there is a switch, and it is on by default', () => {
   // Default on because it SORTS. If it hid things, the honest default would be off.
   assert.match(panel, /let notifWotFilter = true;/);
-  assert.match(panel, /notifWotFilter = !\(settings && settings\.notifWotFilter === false\);/);
+  assert.match(panel, /notifWotFilter = wotFilterFor\(settings, state\.activePubkey\);/);
   assert.match(html, /id="wotfilter-toggle"/);
   // Its own section: sorting the bell by who you follow is not a matter of how the panel
   // looks, and someone sent here from the bell must arrive somewhere that names what they
@@ -262,7 +262,7 @@ test('there is a switch, and it is on by default', () => {
   // inside names what it sorts.
   const secHead = notifSec.slice(0, notifSec.indexOf('settings-section-body'));
   assert.match(secHead, /data-i18n="Your network">Your network</, 'the section is titled Your network');
-  assert.match(notifSec, /<h4 data-i18n="Notifications">Notifications<\/h4>/);
+  assert.match(notifSec, /<h4 id="wotfilter-scope" data-i18n="Notifications">Notifications<\/h4>/);
   // Two blocks: the choice, and what the network is (its size, its build, Rebuild).
   const sec = notifSec.slice(0, notifSec.indexOf('</section>'));
   const statusAt = sec.indexOf('id="wot-status-block"');

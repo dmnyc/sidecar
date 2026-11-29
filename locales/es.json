@@ -2595,5 +2595,6 @@
   "No answer from {{relays}}.": "Sin respuesta de {{relays}}.",
   "Show message": "Mostrar mensaje",
   "Couldn’t load {{name}}: only plain text under 1 MB.": "No se pudo cargar {{name}}: solo texto sin formato de menos de 1 MB.",
-  "Auto Zaps for {{name}}": "Zaps automáticos para {{name}}"
+  "Auto Zaps for {{name}}": "Zaps automáticos para {{name}}",
+  "Notifications for {{name}}": "Notificaciones para {{name}}"
 }

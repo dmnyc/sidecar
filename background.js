@@ -4631,6 +4631,21 @@ async function handleControl(message, sender, sendResponse) {
       // them. Stored as the accounts that said NO, so absent is on: everyone who had turned
       // bootstrap relays off before this existed gets the coverage back on update. Same
       // shape and reason as SIDECAR_SET_NIP65_ONLY above.
+      // Whether the bell sorts by the account's network: { [pubkey]: on }. Edited here
+      // for the reason the maps around it are: SIDECAR_SET_SETTINGS merges shallowly, and
+      // a panel sending the whole map would overwrite another account's choice.
+      case 'SIDECAR_SET_NOTIF_WOT_FILTER': {
+        if (!message.pubkey || !/^[0-9a-f]{64}$/.test(message.pubkey)) {
+          result = { ok: false, error: 'No account to set this for' };
+          break;
+        }
+        const prev = (await sget('sidecar_settings')).sidecar_settings || {};
+        const map = { ...(prev.notifWotFilterBy || {}) };
+        map[message.pubkey] = message.on === true;
+        await sset({ sidecar_settings: { ...prev, notifWotFilterBy: map } });
+        result = { ok: true };
+        break;
+      }
       case 'SIDECAR_SET_NOTIF_BOOTSTRAP': {
         const prev = (await sget('sidecar_settings')).sidecar_settings || {};
         const map = { ...(prev.notifBootstrapOffBy || {}) };

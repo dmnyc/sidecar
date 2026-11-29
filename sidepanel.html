@@ -649,7 +649,9 @@
         <div class="settings-section-body" id="section-body-notifications">
 
           <div class="setting">
-            <h4 data-i18n="Notifications">Notifications</h4>
+            <!-- Per account, so the heading names the account when there is more than one
+                 (wotfilter-scope), as Bootstrap relays does. -->
+            <h4 id="wotfilter-scope" data-i18n="Notifications">Notifications</h4>
             <p class="hint" data-i18n="Replies from outside your network are grouped at the bottom, except ones a spam check clears. Nothing is hidden.">Replies from outside your network are grouped at the bottom, except ones a spam check clears. Nothing is hidden.</p>
             <label class="toggle-row"><input type="checkbox" id="wotfilter-toggle" /> <span data-i18n="Sort notifications by who you follow">Sort notifications by who you follow</span></label>
           </div>
