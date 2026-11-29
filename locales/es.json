@@ -1718,7 +1718,6 @@
   "Re-hide 30 seconds after a reveal": "Volver a ocultar tras 30 segundos",
   "Tap your balance to cycle sats, BTC and this. Rates from mempool.space and Coinbase.": "Pulsa tu saldo para alternar entre sats, BTC y esta moneda. Tipos de cambio de mempool.space y Coinbase.",
   "Default zap amount": "Importe de zap predeterminado",
-  "Offered as a preset wherever you send a zap. Set for the account you are in.": "Se ofrece como opción al enviar un zap. Se configura para la cuenta actual.",
   "sats": "sats",
   "Auto Zaps": "Zaps automáticos",
   "Zaps under these limits need no approval. Capped at 1,000 sats a zap, 100,000 a day.": "Los zaps bajo estos límites no necesitan aprobación. Máximo de 1000 sats por zap y 100 000 al día.",
@@ -2595,6 +2594,8 @@
   "No answer from {{relays}}.": "Sin respuesta de {{relays}}.",
   "Show message": "Mostrar mensaje",
   "Couldn’t load {{name}}: only plain text under 1 MB.": "No se pudo cargar {{name}}: solo texto sin formato de menos de 1 MB.",
-  "Auto Zaps for {{name}}": "Zaps automáticos para {{name}}",
-  "Notifications for {{name}}": "Notificaciones para {{name}}"
+  "Notifications for {{name}}": "Notificaciones para {{name}}",
+  "Zaps": "Zaps",
+  "Zaps for {{name}}": "Zaps para {{name}}",
+  "Offered as a preset wherever you send a zap.": "Se ofrece como opción rápida dondequiera que envíes un zap."
 }

@@ -14048,10 +14048,10 @@
     const azOwn = (settings.autoZapBy && state.activePubkey && settings.autoZapBy[state.activePubkey]) || {};
     $('autozap-toggle').checked = azOwn.on === true;
     const azMax = Number(azOwn.perZap) || AUTOZAP_DEFAULT_MAX;
-    const azScope = $('autozap-scope');
-    if (azScope) {
+    const zapScope = $('zap-scope');
+    if (zapScope) {
       const acct = (state.accounts || []).find((a) => a.pubkey === state.activePubkey);
-      azScope.textContent = acct && (state.accounts || []).length > 1 ? t('Auto Zaps for {{name}}', { name: displayName(acct) }) : t('Auto Zaps');
+      zapScope.textContent = acct && (state.accounts || []).length > 1 ? t('Zaps for {{name}}', { name: displayName(acct) }) : t('Zaps');
     }
     // The settable fourth zap preset, for the account on screen. Resolved rather than
     // read, so the field shows the number that would actually be offered — this

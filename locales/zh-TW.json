@@ -1747,7 +1747,6 @@
   "Re-hide 30 seconds after a reveal": "顯示後 30 秒自動再次隱藏",
   "Tap your balance to cycle sats, BTC and this. Rates from mempool.space and Coinbase.": "點一下餘額，即可輪流切換 sats、BTC 與此貨幣。匯率來自 mempool.space 與 Coinbase。",
   "Default zap amount": "預設 Zap 金額",
-  "Offered as a preset wherever you send a zap. Set for the account you are in.": "在您傳送 Zap 的任何地方作為預設選項。依您目前所在的帳號設定。",
   "sats": "sats",
   "Auto Zaps": "自動 Zap",
   "Zaps under these limits need no approval. Capped at 1,000 sats a zap, 100,000 a day.": "低於這些限額的 Zap 不需核准。每筆上限 1,000 sats，每日上限 100,000 sats。",
@@ -2417,6 +2416,8 @@
   "No answer from {{relays}}.": "{{relays}} 沒有回應。",
   "Show message": "顯示訊息",
   "Couldn’t load {{name}}: only plain text under 1 MB.": "無法載入 {{name}}：僅限 1 MB 以下的純文字。",
-  "Auto Zaps for {{name}}": "{{name}} 的自動 Zap",
-  "Notifications for {{name}}": "{{name}} 的通知"
+  "Notifications for {{name}}": "{{name}} 的通知",
+  "Zaps": "Zap",
+  "Zaps for {{name}}": "{{name}} 的 Zap",
+  "Offered as a preset wherever you send a zap.": "在您傳送 zap 的地方作為預設金額提供。"
 }

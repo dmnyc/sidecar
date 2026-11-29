@@ -1808,7 +1808,6 @@
   "Re-hide 30 seconds after a reveal": "दिखाने के 30 सेकंड बाद फिर छिपाएँ",
   "Tap your balance to cycle sats, BTC and this. Rates from mempool.space and Coinbase.": "sats, BTC और इसके बीच बदलने के लिए बैलेंस पर टैप करें। रेट mempool.space और Coinbase से।",
   "Default zap amount": "डिफ़ॉल्ट ज़ैप राशि",
-  "Offered as a preset wherever you send a zap. Set for the account you are in.": "जहाँ भी आप ज़ैप भेजते हैं वहाँ प्रीसेट के रूप में दिखती है। जिस अकाउंट में आप हैं उसके लिए सेट होती है।",
   "sats": "sats",
   "Auto Zaps": "ऑटो ज़ैप",
   "Zaps under these limits need no approval. Capped at 1,000 sats a zap, 100,000 a day.": "इन सीमाओं के भीतर के ज़ैप को मंज़ूरी की ज़रूरत नहीं। प्रति ज़ैप 1,000 sats और प्रतिदिन 100,000 की सीमा।",
@@ -2506,6 +2505,8 @@
   "No answer from {{relays}}.": "{{relays}} से कोई जवाब नहीं।",
   "Show message": "संदेश दिखाएँ",
   "Couldn’t load {{name}}: only plain text under 1 MB.": "{{name}} लोड नहीं हो सका: केवल 1 MB से छोटा सादा टेक्स्ट।",
-  "Auto Zaps for {{name}}": "{{name}} के ऑटो ज़ैप",
-  "Notifications for {{name}}": "{{name}} की सूचनाएँ"
+  "Notifications for {{name}}": "{{name}} की सूचनाएँ",
+  "Zaps": "ज़ैप",
+  "Zaps for {{name}}": "{{name}} के ज़ैप",
+  "Offered as a preset wherever you send a zap.": "जहाँ भी आप ज़ैप भेजते हैं, प्रीसेट के रूप में दिया जाता है।"
 }

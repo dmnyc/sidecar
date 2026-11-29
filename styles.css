@@ -7701,3 +7701,8 @@ a.thread-anc:hover { background: var(--hover-soft); color: var(--text); }
 /* A build that has not moved for a while: Retry and Cancel where the count was. */
 .network-status-actions { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .network-status-actions.hidden { display: none; }
+
+/* A setting holding two parts for one account (Zaps): the account in the heading, each part
+   under a smaller one. */
+#view-settings .setting > h5 { font-size: 1em; font-weight: 600; margin: 1.1em 0 0.35em; }
+#view-settings .setting > h4 + h5 { margin-top: 0.2em; }

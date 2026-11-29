@@ -1747,7 +1747,6 @@
   "Re-hide 30 seconds after a reveal": "表示の30秒後に再び非表示",
   "Tap your balance to cycle sats, BTC and this. Rates from mempool.space and Coinbase.": "残高をタップすると、sats、BTC、この通貨が切り替わります。レートはmempool.spaceとCoinbaseのものです。",
   "Default zap amount": "Zapの既定額",
-  "Offered as a preset wherever you send a zap. Set for the account you are in.": "Zapを送る場所でプリセットとして表示されます。現在のアカウントごとに設定します。",
   "sats": "sats",
   "Auto Zaps": "自動Zap",
   "Zaps under these limits need no approval. Capped at 1,000 sats a zap, 100,000 a day.": "この上限内のZapは承認不要です。上限は1回のZapあたり1,000 sats、1日あたり100,000 satsです。",
@@ -2417,6 +2416,8 @@
   "No answer from {{relays}}.": "{{relays}} から応答がありません。",
   "Show message": "メッセージを表示",
   "Couldn’t load {{name}}: only plain text under 1 MB.": "{{name}} を読み込めませんでした：1 MB 未満のプレーンテキストのみです。",
-  "Auto Zaps for {{name}}": "{{name}}の自動Zap",
-  "Notifications for {{name}}": "{{name}}の通知"
+  "Notifications for {{name}}": "{{name}}の通知",
+  "Zaps": "Zap",
+  "Zaps for {{name}}": "{{name}}のZap",
+  "Offered as a preset wherever you send a zap.": "Zapを送るときにプリセットとして表示されます。"
 }

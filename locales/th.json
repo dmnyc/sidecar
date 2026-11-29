@@ -1747,7 +1747,6 @@
   "Re-hide 30 seconds after a reveal": "ซ่อนอีกครั้งหลังแสดง 30 วินาที",
   "Tap your balance to cycle sats, BTC and this. Rates from mempool.space and Coinbase.": "แตะยอดคงเหลือเพื่อสลับ sats, BTC และสกุลเงินนี้ อัตราแลกเปลี่ยนจาก mempool.space และ Coinbase",
   "Default zap amount": "จำนวน Zap เริ่มต้น",
-  "Offered as a preset wherever you send a zap. Set for the account you are in.": "เสนอเป็นค่าที่ตั้งไว้ล่วงหน้าทุกที่ที่คุณส่ง Zap ตั้งค่าสำหรับบัญชีที่คุณใช้อยู่",
   "sats": "sats",
   "Auto Zaps": "Auto Zap",
   "Zaps under these limits need no approval. Capped at 1,000 sats a zap, 100,000 a day.": "Zap ที่ไม่เกินวงเงินเหล่านี้ไม่ต้องอนุมัติ จำกัดที่ 1,000 sats ต่อ Zap และ 100,000 ต่อวัน",
@@ -2417,6 +2416,8 @@
   "No answer from {{relays}}.": "ไม่มีการตอบกลับจาก {{relays}}",
   "Show message": "แสดงข้อความ",
   "Couldn’t load {{name}}: only plain text under 1 MB.": "โหลด {{name}} ไม่ได้: รองรับเฉพาะข้อความธรรมดาที่มีขนาดไม่เกิน 1 MB",
-  "Auto Zaps for {{name}}": "Auto Zap สำหรับ {{name}}",
-  "Notifications for {{name}}": "การแจ้งเตือนสำหรับ {{name}}"
+  "Notifications for {{name}}": "การแจ้งเตือนสำหรับ {{name}}",
+  "Zaps": "Zap",
+  "Zaps for {{name}}": "Zap สำหรับ {{name}}",
+  "Offered as a preset wherever you send a zap.": "แสดงเป็นค่าที่ตั้งไว้ทุกครั้งที่คุณส่ง zap"
 }
