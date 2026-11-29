@@ -16040,30 +16040,28 @@
     let reuse = true;
     try { const s = await call({ type: 'SIDECAR_GET_SETTINGS' }); reuse = s.reuseClientTab !== false; } catch (_) {}
     if (!(chrome.tabs && chrome.tabs.query)) { window.open(url, '_blank', 'noopener'); return; }
-    const fresh = () => chrome.tabs.create({ url });
+    // THE PANEL'S OWN WINDOW. The note opens where you are looking: the window this panel is
+    // attached to, or the window in use when the panel cannot tell.
+    let here = null;
+    try { const w = await chrome.windows.getCurrent(); if (w && w.type === 'normal') here = w; } catch (_) { /* not in a window */ }
+    if (!here) { try { here = await chrome.windows.getLastFocused({ windowTypes: ['normal'] }); } catch (_) { /* none focused */ } }
+    const fresh = () => chrome.tabs.create(here && here.id != null ? { url, windowId: here.id } : { url });
     if (!reuse || !host) { fresh(); return; }
-    // A CLICK ENDS WITH THE NOTE ON SCREEN. Any tab showing the client's site was reused,
-    // in any window, and its window asked for focus: a minimized window stayed minimized
-    // and an installed app's window took the note out of sight, so the click looked like
-    // nothing at all. Only a tab in an ordinary browser window is reused, the window in
-    // use first; a minimized one is brought back; and if the tab is gone by now, the note
-    // opens in a new tab as it would with reuse off.
+    // A CLICK ENDS WITH THE NOTE ON SCREEN. A tab showing the client's site is reused only in
+    // that window. Reusing one in any window put the note in a window out of sight (on another
+    // desktop, behind the others, minimized, or left over from a restored session) and the
+    // click looked like nothing at all. With none here, the note opens in a new tab here, as
+    // it does with reuse off; and if the tab is gone by the time of the click, the same.
     try {
-      const windows = await chrome.windows.getAll({ windowTypes: ['normal'] });
-      const byId = new Map(windows.map((w) => [w.id, w]));
-      let current = null;
-      try { current = (await chrome.windows.getLastFocused({ windowTypes: ['normal'] })).id; } catch (_) { /* none focused */ }
-      const tabs = await chrome.tabs.query({});
-      const matches = (tabs || []).filter((t) => {
-        if (!byId.has(t.windowId)) return false;
+      if (!here) { fresh(); return; }
+      const tabs = await chrome.tabs.query({ windowId: here.id });
+      const match = (tabs || []).find((t) => {
         try { return t.url && new URL(t.url).host === host; } catch (_) { return false; }
       });
-      const match = matches.find((t) => t.windowId === current) || matches[0];
       if (!match) { fresh(); return; }
       await chrome.tabs.update(match.id, { active: true, url });
-      const win = byId.get(match.windowId);
       // The note is in the tab by now; a window that will not take focus is no reason for a second copy.
-      try { await chrome.windows.update(match.windowId, win && win.state === 'minimized' ? { focused: true, state: 'normal' } : { focused: true }); } catch (_) { /* best effort */ }
+      try { await chrome.windows.update(here.id, { focused: true }); } catch (_) { /* best effort */ }
     } catch (_) {
       fresh();
     }
