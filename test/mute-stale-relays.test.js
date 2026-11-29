@@ -37,6 +37,8 @@ const CODE = [
   lift(/  async function readOwnList\([\s\S]*?\n  \}\n/, 'readOwnList'),
   lift(/  let _muteWrite = [^\n]*\n  function changeMute\([\s\S]*?\n  \}\n  const addPrivateMute = [^\n]*\n  const removeMute = [^\n]*\n/, 'changeMute'),
   lift(/  async function signRemoval\([\s\S]*?\n  \}\n/, 'signRemoval'),
+  lift(/  async function readMuteListForEdit\(pubkey\) \{[\s\S]*?\n  \}\n/, 'readMuteListForEdit'),
+  lift(/  const MUTE_REASONS = [\s\S]*?\n  function cleanMuteReason\(r\) \{[\s\S]*?\n  \}\n/, 'mute reasons'),
   lift(/  async function writeMute\([\s\S]*?\n  \}\n/, 'writeMute'),
   lift(/  let _followWrite = [^\n]*\n  function changeFollow\([\s\S]*?\n  \}\n  const addFollow = [^\n]*\n  const removeFollow = [^\n]*\n/, 'changeFollow'),
   lift(/  async function writeFollow\([\s\S]*?\n  \}\n/, 'writeFollow'),
@@ -146,7 +148,7 @@ test('FOLLOW: an older follow list on the read relays is not published over a ne
 });
 
 test('the shared lookup is what both writers use, so they cannot disagree again', () => {
-  const mute = source.slice(source.indexOf('async function writeMute('), source.indexOf('async function writeMute(') + 900);
+  const mute = source.slice(source.indexOf('async function readMuteListForEdit('), source.indexOf('async function readMuteListForEdit(') + 900);
   const follow = source.slice(source.indexOf('async function writeFollow('), source.indexOf('async function writeFollow(') + 900);
   assert.match(mute, /const relays = await listRelays\(pubkey\);/);
   assert.match(follow, /const relays = await listRelays\(pubkey\);/);

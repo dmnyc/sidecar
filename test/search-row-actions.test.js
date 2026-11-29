@@ -248,6 +248,13 @@ function rowWorld({ muted = false, mutesFail = false } = {}) {
     },
     icon: (name) => ({ icon: name }),
     toast: (m, type) => toasts.push([m, type]),
+    // The reason asked after a mute opens where the "Muted" toast would have.
+    // The real muteAndAsk and offerMuteReason run, with the question off: a mute then says
+    // "Muted" once it is written, and the card itself is the browser tests' to check.
+    askMuteReason: false,
+    document: { getElementById: () => null },
+    isEventHex: (v) => /^[0-9a-f]{64}$/.test(v || ''),
+    muteTag: (k, v, r, n) => (r || n ? (n ? [k, v, r || '', n] : [k, v, r]) : [k, v]),
     listRelays: async () => ['wss://r'],
     loadMuteList: async () => { if (mutesFail) throw new Error('down'); return set; },
     trustTier: (pk, set) => { ctxTrust.seen.push([pk, [...set]]); return ctxTrust.value; },
@@ -259,7 +266,7 @@ function rowWorld({ muted = false, mutesFail = false } = {}) {
     removeMute: (...a) => { calls.push(['unmute', ...a]); return gates.mute ? gates.mute.promise : Promise.resolve(true); },
   });
   vm.createContext(ctx);
-  vm.runInContext(lift(/  function personActions\(c, opts\) \{[\s\S]*?\n    return box;\n  \}\n/, 'personActions') + '\nglobalThis.actions = personActions;', ctx);
+  vm.runInContext(lift(/  async function muteAndAsk\(owner, tag, done, opts\) \{[\s\S]*?\n  \}\n/, 'muteAndAsk') + lift(/  function offerMuteReason\(owner, tag, done\) \{[\s\S]*?\n  \}\n/, 'offerMuteReason') + lift(/  function personActions\(c, opts\) \{[\s\S]*?\n    return box;\n  \}\n/, 'personActions') + '\nglobalThis.actions = personActions;', ctx);
   return { ctx, toasts, calls, gates, timers };
 }
 // Muting and unmuting each take a second tap.

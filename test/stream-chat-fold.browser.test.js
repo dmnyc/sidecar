@@ -65,7 +65,7 @@ window.__msgs.push(msg('friend', 'first, from a friend', 50), msg('spammer', 'jo
     judge: async (events) => { await new Promise((r) => setTimeout(r, 1000)); return events.filter((e) => e.pubkey === spammer).map((e) => e.id); },
     vouched: (pk) => pk !== spammer,
     // Signing and sending a mute list takes a moment; the chat does not wait for it.
-    mute: async (pk) => { out.muteCalls.push(pk); await new Promise((r) => setTimeout(r, 1500)); return true; },
+    mute: async (pk, noteId, name) => { out.muteCalls.push(pk); out.muteArgs = [pk, noteId, name]; await new Promise((r) => setTimeout(r, 1500)); return true; },
   };
   const view = window.SidecarStreamChat.mount(null, () => item, () => true, () => {});
   const pane = () => document.getElementById('stream-chat-panel');
@@ -154,6 +154,10 @@ test('Mute takes two taps and mutes the message’s author', opts, () => {
   assert.equal(r.formNotes, 0, 'the first tap put a note under the message box');
   assert.equal(r.armedAfter, false, 'the row still asks for a second tap after muting');
   assert.equal(r.afterTwo, 1, 'the second tap did not mute');
-  assert.match(r.doneNote, /^Muted /);
+  // The panel says "Muted" and asks why, with the message the mute was made over; the chat
+  // does not say it a second time.
+  assert.equal(r.doneNote, '', 'the chat repeated the panel’s Muted line');
+  assert.match(String(r.muteArgs && r.muteArgs[1]), /^[0-9a-f]{64}$/, 'the message was not sent with the mute');
+  assert.ok(r.muteArgs && r.muteArgs[2], 'the name was not sent with the mute');
   assert.equal(r.friendRightAway, 0, 'the muted person’s messages stayed until the mute list was sent');
 });

@@ -217,6 +217,7 @@
 [data-theme="ben-day"] .site-bound-av:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .compose-author-av:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .ac-item-av:not(.theme-card):not(.theme-card *),
+[data-theme="ben-day"] .mute-avatar:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .embed-av:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .ln-recipient-avatar:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .compose-thumb-x:not(.theme-card):not(.theme-card *),

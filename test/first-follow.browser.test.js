@@ -56,6 +56,8 @@ test('a new account’s first mute starts its mute list, with the person in the 
     await x.sleep(500);
     await x.evaluate(`${BTN(1)}.click()`);
     await x.waitFor(`${toastText}.includes('Muted')`, 15000);
+    // "Muted" is up the moment the mute is confirmed, before it is written: wait for the list.
+    for (let i = 0; i < 60 && !x.relay.events.some((e) => e.kind === 10000 && e.pubkey === x.me); i++) await x.sleep(250);
     const lists = x.relay.events.filter((e) => e.kind === 10000 && e.pubkey === x.me);
     assert.equal(lists.length, 1);
     assert.deepEqual(lists[0].tags, [], 'the person is not in the public part');

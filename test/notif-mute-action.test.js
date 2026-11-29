@@ -38,6 +38,8 @@ const CODE = [
   lift(/  async function readOwnList\([\s\S]*?\n  \}\n/, 'readOwnList'),
   lift(/  let _muteWrite = [^\n]*\n  function changeMute\([\s\S]*?\n  \}\n  const addPrivateMute = [^\n]*\n  const removeMute = [^\n]*\n/, 'changeMute'),
   lift(/  async function signRemoval\([\s\S]*?\n  \}\n/, 'signRemoval'),
+  lift(/  async function readMuteListForEdit\(pubkey\) \{[\s\S]*?\n  \}\n/, 'readMuteListForEdit'),
+  lift(/  const MUTE_REASONS = [\s\S]*?\n  function cleanMuteReason\(r\) \{[\s\S]*?\n  \}\n/, 'mute reasons'),
   lift(/  async function writeMute\([\s\S]*?\n  \}\n/, 'writeMute'),
   lift(/  function loadMuteList\(pubkey, relays, force\) \{[\s\S]*?\n  \}\n/, 'loadMuteList'),
 ].join('\n');
@@ -296,6 +298,13 @@ function menuWorld(addPrivateMute) {
     },
     icon: (name) => ({ icon: name }),
     toast: (m, type) => toasts.push([m, type]),
+    // The reason asked after a mute opens where the "Muted" toast would have.
+    // The real muteAndAsk and offerMuteReason run, with the question off: a mute then says
+    // "Muted" once it is written, and the card itself is the browser tests' to check.
+    askMuteReason: false,
+    document: { getElementById: () => null },
+    isEventHex: (v) => /^[0-9a-f]{64}$/.test(v || ''),
+    muteTag: (k, v, r, n) => (r || n ? (n ? [k, v, r || '', n] : [k, v, r]) : [k, v]),
     approvalKindLabels: () => ({}),
     NT: { nip19: { neventEncode: () => 'nevent', npubEncode: () => 'npub' } },
     zapSender: (ev) => ev.pubkey,
@@ -308,7 +317,7 @@ function menuWorld(addPrivateMute) {
     clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].f = null; },
   });
   vm.createContext(ctx);
-  vm.runInContext(lift(/  function buildEventMenu\(ev, linkTarget, opts\) \{[\s\S]*?\n    return \{ btn, panel, disarm: [^\n]*\};\n  \}\n/, 'buildEventMenu') + '\nglobalThis.build = buildEventMenu;', ctx);
+  vm.runInContext(lift(/  async function muteAndAsk\(owner, tag, done, opts\) \{[\s\S]*?\n  \}\n/, 'muteAndAsk') + lift(/  function offerMuteReason\(owner, tag, done\) \{[\s\S]*?\n  \}\n/, 'offerMuteReason') + lift(/  function buildEventMenu\(ev, linkTarget, opts\) \{[\s\S]*?\n    return \{ btn, panel, disarm: [^\n]*\};\n  \}\n/, 'buildEventMenu') + '\nglobalThis.build = buildEventMenu;', ctx);
   return { ctx, timers, toasts };
 }
 
@@ -369,7 +378,7 @@ test('a failed write says why and leaves the row usable', async () => {
 });
 
 test('the notification list passes the menu its targets for the account it is showing', () => {
-  assert.match(source, /buildEventMenu\(ev, linkTarget, \{ mute: \{ \.\.\.muteTargets\(ev, a\.pubkey\), pubkey: a\.pubkey, item \} \}\)/);
+  assert.match(source, /buildEventMenu\(ev, linkTarget, \{ mute: \{ \.\.\.muteTargets\(ev, a\.pubkey\), pubkey: a\.pubkey, item, source: ev \} \}\)/);
 });
 
 // ---- unmute ----

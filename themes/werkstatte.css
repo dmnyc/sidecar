@@ -352,6 +352,7 @@
 [data-theme="werkstatte"] .site-bound-av:not(.theme-card):not(.theme-card *),
 [data-theme="werkstatte"] .compose-author-av:not(.theme-card):not(.theme-card *),
 [data-theme="werkstatte"] .ac-item-av:not(.theme-card):not(.theme-card *),
+[data-theme="werkstatte"] .mute-avatar:not(.theme-card):not(.theme-card *),
 [data-theme="werkstatte"] .embed-av:not(.theme-card):not(.theme-card *),
 [data-theme="werkstatte"] .ln-recipient-avatar:not(.theme-card):not(.theme-card *),
 [data-theme="werkstatte"] .compose-thumb-x:not(.theme-card):not(.theme-card *),
