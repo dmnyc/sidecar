@@ -2448,6 +2448,7 @@
 
     editorApi = composer.createMentionEditor({
       placeholder: t('What’s on your mind?'),
+      onNotice: (msg) => toast(msg, 'error'),
       onChange: (text) => {
         draft.text = text;
         // An edit makes it a different note, so the repeat question no longer applies.

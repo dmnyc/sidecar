@@ -2682,5 +2682,6 @@
   "Your network": "Ваша сеть",
   "Network status": "Состояние сети",
   "No answer from {{relays}}.": "Нет ответа от {{relays}}.",
-  "Show message": "Показать сообщение"
+  "Show message": "Показать сообщение",
+  "Couldn’t load {{name}}: only plain text under 1 MB.": "Не удалось загрузить {{name}}: только простой текст до 1 МБ."
 }

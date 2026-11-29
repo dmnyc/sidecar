@@ -296,7 +296,7 @@
   }
   // `onImages(files, at)`: pictures pasted or dropped into the field, and where they landed.
   // Without it, a picture is left to the browser, which does nothing with one in a text field.
-  function markdownField(ta, { headings = true, onImages = null } = {}) {
+  function markdownField(ta, { headings = true, onImages = null, onNotice = null } = {}) {
     const imagesOf = (dt) => (onImages && dt && dt.files ? [...dt.files].filter((f) => f.type.startsWith('image/')) : []);
     let plainNext = false;
     const insertMarkdown = (md, a, b) => {
@@ -330,13 +330,25 @@
       insertMarkdown(md, ta.selectionStart, ta.selectionEnd);
     });
     ta.addEventListener('drop', (e) => {
+      const files = [...((e.dataTransfer && e.dataTransfer.files) || [])];
+      const textFiles = files.some(SC.isTextFile);
       const pics = imagesOf(e.dataTransfer);
-      const md = pics.length ? null : fromTransfer(e.dataTransfer);
-      if (!pics.length && md == null) return;
+      const md = pics.length || textFiles ? null : fromTransfer(e.dataTransfer);
+      if (!pics.length && !textFiles && md == null) return;
       e.preventDefault();
       let at = ta.value.length;
       const pos = document.caretPositionFromPoint ? document.caretPositionFromPoint(e.clientX, e.clientY) : null;
       if (pos && pos.offsetNode === ta) at = pos.offset;
+      // A text file is read and put in as markdown, at the point it was dropped on (see
+      // readTextFiles in composer-core); pictures dropped with it upload as they do alone.
+      if (textFiles) {
+        SC.readTextFiles(files).then(({ text, refused }) => {
+          if (text) insertMarkdown(text, Math.min(at, ta.value.length), Math.min(at, ta.value.length));
+          if (pics.length) onImages(pics, ta.selectionEnd, ta.selectionEnd);
+          if (refused.length && onNotice) onNotice(SC.textFileRefusal(refused[0]));
+        });
+        return;
+      }
       if (pics.length) onImages(pics, at, at);
       else insertMarkdown(md, at, at);
     });
@@ -881,7 +893,7 @@
   const artCover = imagePicker(art.cover, { max: 1, cover: true, labelText: t('Add a cover image'), sub: t('Shown at the top of the article and in link previews') });
   const artBody = h('textarea', { className: 'lf-body', placeholder: t('Write your article. Markdown works: **bold**, ## headings, > quotes.'), 'aria-label': t('Article'), dir: 'auto' });
   artBody.addEventListener('input', () => { art.body = artBody.value; });
-  markdownField(artBody, { onImages: (files, a, b) => uploadIntoBody(files, a, b) });
+  markdownField(artBody, { onImages: (files, a, b) => uploadIntoBody(files, a, b), onNotice: (msg) => { bodyErr.textContent = msg; } });
   artTitle.dir = 'auto';
 
   // The formatting toolbar: each button wraps or prefixes the selection with markdown, so the

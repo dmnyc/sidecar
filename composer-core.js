@@ -788,6 +788,30 @@ window.SidecarCore = (function () {
   // TEXT WITH nostr: MENTIONS IN IT, PASTED, COMES IN AS PILLS. Through insertHTML, so the
   // paste is one step on the undo stack; text with no mention goes through insertText as it
   // always did.
+  // A TEXT FILE DROPPED ON AN EDITOR IS ITS WORDS. A .txt or .md file (or one the system calls
+  // plain text or markdown) is read and put where it was dropped, as a paste would be: notes,
+  // replies and comments take it as text, articles and recipes as markdown. Read as UTF-8, and
+  // refused when it is not, or over 1 MB, which is already far past what a relay keeps in one
+  // event. Anything else dropped with it goes where it went before (pictures to the uploads).
+  const TEXT_FILE_MAX = 1024 * 1024;
+  const isTextFile = (f) => !!f && (/\.(txt|md|markdown)$/i.test(f.name || '') || /^text\/(plain|markdown|x-markdown)$/i.test(f.type || ''));
+  async function readTextFiles(files) {
+    const texts = [];
+    const rest = [];
+    const refused = [];
+    for (const f of files || []) {
+      if (!isTextFile(f)) { rest.push(f); continue; }
+      if (f.size > TEXT_FILE_MAX) { refused.push(f); continue; }
+      try {
+        const text = new TextDecoder('utf-8', { fatal: true }).decode(await f.arrayBuffer());
+        texts.push(text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/\n+$/, ''));
+      } catch (_) { refused.push(f); }
+    }
+    return { text: texts.filter(Boolean).join('\n\n'), rest, refused };
+  }
+  // One line naming the file that could not be read, for the editor's owner to show.
+  const textFileRefusal = (f) => t('Couldn’t load {{name}}: only plain text under 1 MB.', { name: (f && f.name) || '' });
+
   function insertPasted(editor, text) {
     // A Windows clipboard ends lines with \r\n and an old Mac one with \r; left in, the \r
     // is published as part of the note. Chrome cleaned it on the way in and Firefox did not.
@@ -1449,25 +1473,46 @@ window.SidecarCore = (function () {
     let draggingInside = false;
     editor.addEventListener('dragstart', () => { draggingInside = true; });
     editor.addEventListener('dragend', () => { draggingInside = false; });
-    editor.addEventListener('drop', (e) => {
-      if (draggingInside) { draggingInside = false; return; }
-      e.preventDefault();
-      const dt = e.dataTransfer;
-      const files = filesIn(dt);
-      if (files.length) { if (onFiles) onFiles(files, { pasted: false }); return; }
-      const text = transferText(dt);
-      if (!text) return;
-      // Where it was dropped, as the browser would have put it.
+    // Where a drop landed, as the browser would have put it; off the text, at its end.
+    const dropPoint = (e) => {
       let at = null;
       if (document.caretPositionFromPoint) {
         const p = document.caretPositionFromPoint(e.clientX, e.clientY);
         if (p) { at = document.createRange(); at.setStart(p.offsetNode, p.offset); }
       } else if (document.caretRangeFromPoint) at = document.caretRangeFromPoint(e.clientX, e.clientY);
       if (at && editor.contains(at.startContainer)) at.collapse(true);
-      else { at = document.createRange(); at.selectNodeContents(editor); at.collapse(false); } // off the text: at its end
+      else { at = document.createRange(); at.selectNodeContents(editor); at.collapse(false); }
+      return at;
+    };
+    const placeCaret = (at) => {
       editor.focus();
       const sel = window.getSelection();
       sel.removeAllRanges(); sel.addRange(at);
+    };
+    const onNotice = (opts && opts.onNotice) || null;
+    editor.addEventListener('drop', (e) => {
+      if (draggingInside) { draggingInside = false; return; }
+      e.preventDefault();
+      const dt = e.dataTransfer;
+      const files = filesIn(dt);
+      if (files.length) {
+        if (!files.some(isTextFile)) { if (onFiles) onFiles(files, { pasted: false }); return; }
+        // Read first, then put at the point it was dropped on, which is taken now: the read is
+        // a moment, and the editor may change under it.
+        const at = dropPoint(e);
+        readTextFiles(files).then(({ text, rest, refused }) => {
+          if (text && editor.isConnected) {
+            placeCaret(editor.contains(at.startContainer) ? at : dropPoint(e));
+            insertPasted(editor, text);
+          }
+          if (rest.length && onFiles) onFiles(rest, { pasted: false });
+          if (refused.length && onNotice) onNotice(textFileRefusal(refused[0]));
+        });
+        return;
+      }
+      const text = transferText(dt);
+      if (!text) return;
+      placeCaret(dropPoint(e));
       takeText(text);
     });
 
@@ -6943,7 +6988,7 @@ window.SidecarCore = (function () {
     pollOptionId, newPollDraft, pollEndsAtFor, pollDraftOptions, pollDraftIsPostable, buildPollTags,
     buildPollEditor,
     emojiGroups, emojiQuery, emojiHit, EMOJI_SEARCH_MAX, buildEmojiPicker, composeToolBtn, buildPowButton,
-    recompressImage, stripPrivateMetadata, pngHdrInfo, pqToSdrTable, emojiGroupLabel,
+    recompressImage, stripPrivateMetadata, readTextFiles, isTextFile, textFileRefusal, pngHdrInfo, pqToSdrTable, emojiGroupLabel,
     GIF_TOPICS, gifTopicsFor, gifSearchUrl, gifSuggestUrl, gifFromItem, parseGifPage, parseGifSuggestions, buildGifPicker,
     loneMediaUrl, removeUrlFromEditor, urlOnBoundary,
     postFingerprint, freshRecentPosts, RECENT_POSTS_KEY,
