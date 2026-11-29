@@ -2512,7 +2512,6 @@
   "From a tab that isn’t in view.": "از برگه‌ای که در دید نیست.",
   "Show tab": "نمایش برگه",
   "Review mutes": "مرور بی‌صداشده‌ها",
-  "New mutes are saved privately, so only you can see them. Public mutes stay as they are until you make them private.": "بی‌صداکردن‌های تازه خصوصی ذخیره می‌شوند و فقط خودتان آن‌ها را می‌بینید. عمومی‌ها همان‌طور می‌مانند تا وقتی خصوصی‌شان کنید.",
   "Nothing muted yet.": "هنوز چیزی بی‌صدا نشده است.",
   "Could not read your mute list.": "فهرست بی‌صداشده‌ها خوانده نشد.",
   "People": "افراد",
@@ -2520,7 +2519,6 @@
   "Make private": "خصوصی کن",
   "Tap again to make private": "برای خصوصی کردن دوباره بزنید",
   "Make all public mutes private": "همهٔ بی‌صداشده‌های عمومی را خصوصی کن",
-  "Tap again to make them private": "برای خصوصی کردن دوباره بزنید",
   "Moved to private": "به خصوصی منتقل شد",
   "Unmuted": "از بی‌صدایی درآمد",
   "View note": "دیدن یادداشت",
@@ -2548,5 +2546,14 @@
   "Recently added": "تازه‌ترین افزوده‌ها",
   "Also muted: {{list}}. Manage these in Mutable.": "همچنین بی‌صدا: {{list}}. این‌ها را در Mutable مدیریت کنید.",
   "Manage in {{app}}": "مدیریت در {{app}}",
-  "A mute made from a note keeps a link to that note, and the reason if you give one. Only you can see either.": "بی‌صدا کردنی که از یک یادداشت انجام شود پیوندی به آن یادداشت نگه می‌دارد، و دلیل را اگر بدهید. فقط خودتان هر دو را می‌بینید."
+  "A mute made from a note keeps a link to that note, and the reason if you give one. Only you can see either.": "بی‌صدا کردنی که از یک یادداشت انجام شود پیوندی به آن یادداشت نگه می‌دارد، و دلیل را اگر بدهید. فقط خودتان هر دو را می‌بینید.",
+  "Make it private_one": "خصوصی کن",
+  "Make it private_other": "خصوصی کن",
+  "{{count}} of your mutes is public, so anyone can see it._one": "{{count}} مورد از بی‌صداشده‌هایتان عمومی است و همه می‌توانند ببینند.",
+  "{{count}} of your mutes is public, so anyone can see it._other": "{{count}} مورد از بی‌صداشده‌هایتان عمومی است و همه می‌توانند ببینند.",
+  "Make {{count}} mute private?_one": "{{count}} مورد خصوصی شود؟",
+  "Make {{count}} mute private?_other": "{{count}} مورد خصوصی شوند؟",
+  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar بی‌صدا کردن‌های تازه را به‌طور پیش‌فرض خصوصی ذخیره می‌کند و دیگران آن‌ها را نمی‌بینند. عمومی‌ها همان‌طور می‌مانند تا وقتی خصوصی‌شان کنید.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "دیگران آن را نمی‌بینند. برنامه‌هایی که بی‌صداشده‌های خصوصی را نمی‌خوانند آن را اعمال نمی‌کنند.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "دیگران آن‌ها را نمی‌بینند. برنامه‌هایی که بی‌صداشده‌های خصوصی را نمی‌خوانند آن‌ها را اعمال نمی‌کنند."
 }

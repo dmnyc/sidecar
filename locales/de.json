@@ -2512,7 +2512,6 @@
   "From a tab that isn’t in view.": "Von einem Tab, der nicht zu sehen ist.",
   "Show tab": "Tab zeigen",
   "Review mutes": "Stummschaltungen ansehen",
-  "New mutes are saved privately, so only you can see them. Public mutes stay as they are until you make them private.": "Neue Stummschaltungen werden privat gespeichert, nur du kannst sie sehen. Öffentliche bleiben, wie sie sind, bis du sie privat machst.",
   "Nothing muted yet.": "Noch nichts stummgeschaltet.",
   "Could not read your mute list.": "Deine Stummschaltliste konnte nicht gelesen werden.",
   "People": "Personen",
@@ -2520,7 +2519,6 @@
   "Make private": "Privat machen",
   "Tap again to make private": "Zum Privatmachen erneut tippen",
   "Make all public mutes private": "Alle öffentlichen Stummschaltungen privat machen",
-  "Tap again to make them private": "Zum Privatmachen erneut tippen",
   "Moved to private": "Ins Private verschoben",
   "Unmuted": "Stummschaltung aufgehoben",
   "View note": "Notiz ansehen",
@@ -2548,5 +2546,14 @@
   "Recently added": "Zuletzt hinzugefügt",
   "Also muted: {{list}}. Manage these in Mutable.": "Außerdem stummgeschaltet: {{list}}. Verwalte sie in Mutable.",
   "Manage in {{app}}": "In {{app}} verwalten",
-  "A mute made from a note keeps a link to that note, and the reason if you give one. Only you can see either.": "Eine Stummschaltung über eine Notiz behält einen Link zu dieser Notiz und den Grund, wenn du einen angibst. Nur du kannst beides sehen."
+  "A mute made from a note keeps a link to that note, and the reason if you give one. Only you can see either.": "Eine Stummschaltung über eine Notiz behält einen Link zu dieser Notiz und den Grund, wenn du einen angibst. Nur du kannst beides sehen.",
+  "Make it private_one": "Privat machen",
+  "Make it private_other": "Privat machen",
+  "{{count}} of your mutes is public, so anyone can see it._one": "{{count}} deiner Stummschaltungen ist öffentlich, jeder kann sie sehen.",
+  "{{count}} of your mutes is public, so anyone can see it._other": "{{count}} deiner Stummschaltungen sind öffentlich, jeder kann sie sehen.",
+  "Make {{count}} mute private?_one": "{{count}} Stummschaltung privat machen?",
+  "Make {{count}} mute private?_other": "{{count}} Stummschaltungen privat machen?",
+  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar speichert neue Stummschaltungen standardmäßig privat, andere können sie nicht sehen. Öffentliche bleiben, wie sie sind, bis du sie privat machst.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "Andere können sie dann nicht sehen. Apps, die private Stummschaltungen nicht lesen können, wenden sie nicht an.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Andere können sie dann nicht sehen. Apps, die private Stummschaltungen nicht lesen können, wenden sie nicht an."
 }

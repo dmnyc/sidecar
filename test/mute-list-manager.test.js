@@ -38,6 +38,7 @@ const CODE = [
   lift(/  let _muteWrite = [^\n]*\n  function changeMute\([\s\S]*?\n  \}\n(  const [^\n]*\n)+/, 'changeMute'),
   lift(/  const setMuteReason = [^\n]*\n/, 'setMuteReason'),
   lift(/  const makeMutesPrivate = [^\n]*\n/, 'makeMutesPrivate'),
+  lift(/  const makeAllMutesPrivate = [^\n]*\n/, 'makeAllMutesPrivate'),
   lift(/  const MUTE_REASONS = [\s\S]*?\n  function cleanMuteReason\(r\) \{[\s\S]*?\n  \}\n/, 'mute reasons'),
   lift(/  async function signRemoval\([\s\S]*?\n  \}\n/, 'signRemoval'),
   lift(/  async function readMuteListForEdit\(pubkey\) \{[\s\S]*?\n  \}\n/, 'readMuteListForEdit'),
@@ -78,7 +79,7 @@ function world(list, opts = {}) {
     },
   });
   vm.createContext(ctx);
-  vm.runInContext(CODE + '\nglobalThis.api = { addPrivateMute, removeMute, setMuteReason, makeMutesPrivate, muteTagParts, muteTag, muteReasonLabel };', ctx);
+  vm.runInContext(CODE + '\nglobalThis.api = { addPrivateMute, removeMute, setMuteReason, makeMutesPrivate, makeAllMutesPrivate, muteTagParts, muteTag, muteReasonLabel };', ctx);
   w.api = ctx.api;
   return w;
 }
@@ -164,4 +165,20 @@ test('Mutable’s shape is read the way Mutable reads it', () => {
   assert.deepEqual(plain(w.api.muteTag('p', BOB, 'nsfw', '')), ['p', BOB, 'nsfw']);
   assert.equal(w.api.muteReasonLabel('nsfw'), 'NSFW');
   assert.equal(w.api.muteReasonLabel('Reply guy'), 'Reply guy');
+});
+
+test('making them all private moves every public mute of all four kinds, as the list reads now, and keeps other tags', async () => {
+  const w = world(list([['p', BOB], ['t', 'airdrop'], ['word', 'giveaway'], ['e', NOTE], ['client', 'x'], ['p', CAL, 'wss://hint.test']], [['p', CAL, 'spam']]), { guard: true });
+  await w.api.makeAllMutesPrivate(ME);
+  const ev = w.published[0];
+  assert.deepEqual(plain(ev.tags), [['client', 'x']], 'only the non-mute tag stays public');
+  assert.deepEqual(privateOf(ev), [['p', CAL, 'spam'], ['p', BOB], ['t', 'airdrop'], ['word', 'giveaway'], ['e', NOTE]],
+    'every public mute moved once, and the private copy kept its reason');
+});
+
+test('making them all private with nothing public publishes nothing', async () => {
+  const w = world(list([['client', 'x']], [['p', BOB]]));
+  const r = await w.api.makeAllMutesPrivate(ME);
+  assert.equal(r.changed, false);
+  assert.equal(w.published.length, 0);
 });

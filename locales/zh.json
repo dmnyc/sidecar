@@ -2423,7 +2423,6 @@
   "From a tab that isn’t in view.": "来自一个看不到的标签页。",
   "Show tab": "显示标签页",
   "Review mutes": "查看静音",
-  "New mutes are saved privately, so only you can see them. Public mutes stay as they are until you make them private.": "新的静音会私密保存，只有你能看到。公开的静音会保持原样，直到你把它们设为私密。",
   "Nothing muted yet.": "还没有静音任何内容。",
   "Could not read your mute list.": "无法读取你的静音列表。",
   "People": "用户",
@@ -2431,7 +2430,6 @@
   "Make private": "设为私密",
   "Tap again to make private": "再点一次设为私密",
   "Make all public mutes private": "将所有公开静音设为私密",
-  "Tap again to make them private": "再点一次将它们设为私密",
   "Moved to private": "已移到私密",
   "Unmuted": "已取消静音",
   "View note": "查看笔记",
@@ -2458,5 +2456,10 @@
   "Recently added": "最近添加",
   "Also muted: {{list}}. Manage these in Mutable.": "另外还静音了：{{list}}。请在 Mutable 中管理。",
   "Manage in {{app}}": "在 {{app}} 中管理",
-  "A mute made from a note keeps a link to that note, and the reason if you give one. Only you can see either.": "从笔记发起的静音会保留该笔记的链接，你给出原因时也会保留原因。两者都只有你能看到。"
+  "A mute made from a note keeps a link to that note, and the reason if you give one. Only you can see either.": "从笔记发起的静音会保留该笔记的链接，你给出原因时也会保留原因。两者都只有你能看到。",
+  "Make it private_other": "设为私密",
+  "{{count}} of your mutes is public, so anyone can see it._other": "你有 {{count}} 个静音是公开的，任何人都能看到。",
+  "Make {{count}} mute private?_other": "将 {{count}} 个静音设为私密？",
+  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar 默认私密保存新的静音，其他人看不到。公开的静音会保持原样，直到你把它们设为私密。",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "其他人将看不到它们。无法读取私密静音的应用不会应用它们。"
 }

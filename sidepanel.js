@@ -1296,6 +1296,8 @@
   const _notifProfiles = new Map(); // sender pubkey → display name string
   const _muteLists = new Map(); // pubkey → resolved mute set (see emptyMuteSet)
   const _muteListPromises = new Map(); // pubkey → Promise<Set> (dedupe in-flight loads)
+  // pubkey → the public tags of the list last loaded, for the public mutes offer.
+  const _muteListPublic = new Map();
   const _localMutes = new Map(); // pubkey → Map('p:<id>' → { tag, removed }) changed here (see changeMute)
   const _ownNoteIds = new Map(); // pubkey → Set<eventId> (this account's own recent kind:1 ids)
   const _ownNoteIdsPromises = new Map(); // pubkey → Promise<Set> (dedupe in-flight loads)
@@ -8783,6 +8785,7 @@
       try {
         const evs = await poolQuerySync(relays, { kinds: [10000], authors: [pubkey] });
         const ev = (evs || []).sort((x, y) => y.created_at - x.created_at)[0];
+        if (typeof _muteListPublic !== 'undefined') _muteListPublic.set(pubkey, ev ? ev.tags : []);
         if (ev) {
           seedBaseline(pubkey, ev); // free ride — see seedBaseline
           collectMuteTags(ev.tags, muted);
@@ -8939,6 +8942,7 @@
   const setMuteReason = (pubkey, tag, reason) => changeMute(pubkey, { type: 'reason', tag, reason });
   // Public entries moved into the private part. Never the other way.
   const makeMutesPrivate = (pubkey, keys) => changeMute(pubkey, { type: 'private', keys });
+  const makeAllMutesPrivate = (pubkey) => changeMute(pubkey, { type: 'private', all: true });
 
   // ---- mute reasons ----
   // MUTABLE'S SHAPE, so the two read each other's lists: the reason is the first extra
@@ -9241,8 +9245,10 @@
         changed = rewrite = true;
       }
     } else if (op.type === 'private') {
+      // `all`: every public mute entry in the list as read now, including any another app
+      // added since this one was loaded. Otherwise only the entries named.
       const want = new Set((op.keys || []).map(key));
-      const leaving = tags.filter((x) => want.has(key(x)) && ['p', 't', 'word', 'e'].includes(x[0]) && x[1]);
+      const leaving = tags.filter((x) => (op.all || want.has(key(x))) && ['p', 't', 'word', 'e'].includes(x[0]) && x[1]);
       if (leaving.length) {
         const inNext = new Set(next.map(key));
         for (const x of leaving) if (!inNext.has(key(x))) next.push(x.slice());
@@ -22417,6 +22423,13 @@
     const moveAll = h('button', { className: 'secondary mute-move-all' });
     const moveRow = h('div', { className: 'mute-move-row' }, [moveAll]);
     moveRow.hidden = true;
+    // THE OFFER: public mutes are counted from the list already loaded and named before the
+    // list is opened, with the way to make them private beside it. Never a popup, and "Not
+    // now" holds for this account until the count rises.
+    const offer = h('div', { className: 'mute-offer' });
+    offer.hidden = true;
+    const confirmBox = h('div', { className: 'mute-confirm' });
+    confirmBox.hidden = true;
     const groups = h('div', { className: 'mute-groups' });
     const mutable = h('a', { className: 'lazarus-credit mutable-credit', href: MUTABLE_URL, target: '_blank', rel: 'noopener noreferrer' });
     // Mutable's own lockup, inline: its mark and its name as it writes it, lowercase, in the
@@ -22426,17 +22439,93 @@
       h('span', { className: 'mutable-name', textContent: 'mutable' }),
     ]);
     mutable.append(h('span', { className: 'mutable-credit-line' }, I18N.fill(t('Manage in {{app}}'), { app: lockup })));
-    const block = h('div', { className: 'export-block mute-block' }, [status, openRow, retryRow, moveRow, groups, mutable]);
+    const block = h('div', { className: 'export-block mute-block' }, [status, offer, confirmBox, openRow, retryRow, moveRow, groups, mutable]);
     setting.append(
       h('h3', { textContent: t('Mute list') }),
-      h('p', { className: 'hint', textContent: t('New mutes are saved privately, so only you can see them. Public mutes stay as they are until you make them private.') }),
+      h('p', { className: 'hint', textContent: t('Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.') }),
       block
     );
     view.append(setting);
 
+    // The public entries of a list, by kind: what the offer and the confirm count.
+    const MUTE_KINDS = ['p', 't', 'word', 'e'];
+    const publicMutes = (tags) => (tags || []).filter((x) => Array.isArray(x) && MUTE_KINDS.includes(x[0]) && x[1]);
+    function countsLine(pub) {
+      const n = (k) => pub.filter((x) => x[0] === k).length;
+      const bits = [];
+      if (n('p')) bits.push(tn('{{count}} person', '{{count}} people', n('p')));
+      if (n('word')) bits.push(tn('{{count}} word', '{{count}} words', n('word')));
+      if (n('t')) bits.push(tn('{{count}} hashtag', '{{count}} hashtags', n('t')));
+      if (n('e')) bits.push(tn('{{count}} thread', '{{count}} threads', n('e')));
+      return bits.join(', ');
+    }
+    const DISMISS_KEY = 'sidecar_mute_offer_dismissed'; // { [pubkey]: public count when dismissed }
+    const readDismissed = () => new Promise((r) => chrome.storage.local.get(DISMISS_KEY, (g) => { void chrome.runtime.lastError; r((g && g[DISMISS_KEY]) || {}); }));
+    async function paintOffer() {
+      const pub = publicMutes(data ? data.tags : _muteListPublic.get(pubkey));
+      const dismissed = (await readDismissed())[pubkey];
+      offer.replaceChildren();
+      offer.hidden = !pub.length || data !== null || !confirmBox.hidden || (dismissed != null && pub.length <= dismissed);
+      if (offer.hidden) return;
+      const make = h('button', { type: 'button', className: 'secondary', textContent: tn('Make it private', 'Make them private', pub.length) });
+      const later = h('button', { type: 'button', className: 'ghost', textContent: t('Not now') });
+      make.addEventListener('click', () => askPrivate(pub));
+      later.addEventListener('click', async () => {
+        const all = await readDismissed();
+        all[pubkey] = pub.length;
+        await new Promise((r) => chrome.storage.local.set({ [DISMISS_KEY]: all }, r));
+        offer.hidden = true;
+      });
+      // The line on its own full-width row, the answers stretched beneath (CLAUDE.md).
+      offer.append(
+        h('p', { className: 'mute-offer-line', textContent: tn('{{count}} of your mutes is public, so anyone can see it.', '{{count}} of your mutes are public, so anyone can see them.', pub.length) }),
+        h('div', { className: 'mute-offer-actions' }, [make, later])
+      );
+    }
+
+    // THE CONFIRM, for the offer and for the list's own button alike: how many, of what,
+    // and the one real cost. The block's own content is replaced while it asks.
+    function askPrivate(pub) {
+      offer.hidden = true;
+      moveRow.hidden = true;
+      // The question alone while it is asked.
+      const openWas = openRow.hidden;
+      openRow.hidden = true;
+      confirmBox.replaceChildren();
+      const yes = h('button', { type: 'button', className: 'primary', textContent: t('Make private') });
+      const no = h('button', { type: 'button', className: 'ghost', textContent: t('Cancel') });
+      const done = () => { confirmBox.hidden = true; confirmBox.replaceChildren(); openRow.hidden = openWas; if (data) paint(); else paintOffer(); };
+      no.addEventListener('click', done);
+      yes.addEventListener('click', async () => {
+        if (busy) return;
+        yes.disabled = no.disabled = true;
+        busy = true;
+        try {
+          const r = await makeAllMutesPrivate(pubkey);
+          _muteListPublic.set(pubkey, r.tags);
+          if (data) data = { tags: r.tags, hidden: r.hidden };
+          toast(t('Moved to private'), 'success');
+          if (onChange) onChange();
+        } catch (e) {
+          toast((e && e.message) || t('Something went wrong.'), 'error');
+        } finally {
+          busy = false;
+          done();
+        }
+      });
+      confirmBox.append(
+        h('p', { className: 'mute-confirm-title', textContent: tn('Make {{count}} mute private?', 'Make {{count}} mutes private?', pub.length) }),
+        h('p', { className: 'hint compact mute-confirm-counts', textContent: countsLine(pub) }),
+        h('p', { className: 'hint compact', textContent: tn('Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it.', 'Other people won’t be able to see them. Any apps that can’t read private mutes won’t apply them.', pub.length) }),
+        h('div', { className: 'mute-offer-actions' }, [yes, no])
+      );
+      confirmBox.hidden = false;
+    }
+
     // The summary, from the list the Profile already loaded.
     readRelayUrls(pubkey).then((relays) => loadMuteList(pubkey, relays)).then((m) => {
       if (data || !setting.isConnected) return;
+      paintOffer();
       const bits = [];
       if (m.pubkeys.size) bits.push(tn('{{count}} person', '{{count}} people', m.pubkeys.size));
       if (m.hashtags.size) bits.push(tn('{{count}} hashtag', '{{count}} hashtags', m.hashtags.size));
@@ -22457,6 +22546,7 @@
         const { list, hidden } = await readMuteListForEdit(pubkey);
         data = { tags: list ? list.tags : [], hidden };
         openRow.hidden = true;
+        offer.hidden = true;
         paint();
       } catch (e) {
         status.textContent = (e && e.message) || t('Could not read your mute list.');
@@ -22651,7 +22741,7 @@
       if (count('e')) rest.push(tn('{{count}} thread', '{{count}} threads', count('e')));
       status.textContent = all.length ? '' : t('Nothing muted yet.');
       status.hidden = !!all.length;
-      moveRow.hidden = !people.some((en) => en.isPublic);
+      moveRow.hidden = !confirmBox.hidden || !publicMutes(data.tags).length;
       moveAll.textContent = t('Make all public mutes private');
       if (people.length) {
         const head = h('div', { className: 'mute-group-head' }, [
@@ -22697,22 +22787,10 @@
       }
     }
 
-    // All of them at once: one write, two taps, the label rewritten in place.
-    let moveArmed = null;
-    moveAll.addEventListener('click', async () => {
+    // The list's own button asks the same question and makes the same write as the offer.
+    moveAll.addEventListener('click', () => {
       if (busy || !data) return;
-      const keys = entries().filter((en) => en.isPublic && en.tag[0] === 'p').map((en) => en.tag);
-      if (!moveArmed) {
-        moveAll.textContent = t('Tap again to make them private');
-        moveAll.classList.add('armed');
-        moveArmed = setTimeout(() => { moveArmed = null; moveAll.classList.remove('armed'); paint(); }, 4000);
-        return;
-      }
-      clearTimeout(moveArmed); moveArmed = null;
-      moveAll.classList.remove('armed');
-      moveAll.disabled = true;
-      await apply({ type: 'private', keys }, t('Moved to private'));
-      moveAll.disabled = false;
+      askPrivate(publicMutes(data.tags));
     });
   }
 

@@ -7830,3 +7830,15 @@ a.thread-anc:hover { background: var(--hover-soft); color: var(--text); }
 }
 .mute-others { margin-top: 10px; }
 .mute-others[hidden] { display: none; }
+
+/* The public mutes offer and its confirm: the words on their own full-width line, the
+   answers stretched beneath (the stacked-row rule in CLAUDE.md). */
+.mute-offer, .mute-confirm { margin: 0 0 12px; }
+.mute-offer[hidden], .mute-confirm[hidden] { display: none; }
+.mute-offer-line { margin: 0 0 8px; }
+.mute-confirm-title { margin: 0 0 4px; font-weight: 600; }
+.mute-confirm .hint { margin: 0 0 6px; }
+.mute-offer-actions { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.mute-offer-actions > button { width: 100%; }
+/* No word left alone on a last line, as elsewhere in the panel. */
+.mute-setting .hint, .mute-offer-line, .mute-confirm p { text-wrap: pretty; }

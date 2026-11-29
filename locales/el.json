@@ -2512,7 +2512,6 @@
   "From a tab that isn’t in view.": "Από καρτέλα που δεν φαίνεται.",
   "Show tab": "Εμφάνιση καρτέλας",
   "Review mutes": "Έλεγχος σιγάσεων",
-  "New mutes are saved privately, so only you can see them. Public mutes stay as they are until you make them private.": "Οι νέες σιγάσεις αποθηκεύονται ιδιωτικά, μόνο εσείς τις βλέπετε. Οι δημόσιες μένουν ως έχουν μέχρι να τις κάνετε ιδιωτικές.",
   "Nothing muted yet.": "Δεν υπάρχει τίποτα σε σίγαση ακόμα.",
   "Could not read your mute list.": "Δεν ήταν δυνατή η ανάγνωση της λίστας σίγασής σας.",
   "People": "Άτομα",
@@ -2520,7 +2519,6 @@
   "Make private": "Κάντε το ιδιωτικό",
   "Tap again to make private": "Πατήστε ξανά για ιδιωτικό",
   "Make all public mutes private": "Κάντε ιδιωτικές όλες τις δημόσιες σιγάσεις",
-  "Tap again to make them private": "Πατήστε ξανά για να γίνουν ιδιωτικές",
   "Moved to private": "Μεταφέρθηκε στα ιδιωτικά",
   "Unmuted": "Η σίγαση άρθηκε",
   "View note": "Προβολή σημείωσης",
@@ -2548,5 +2546,14 @@
   "Recently added": "Πρόσφατες προσθήκες",
   "Also muted: {{list}}. Manage these in Mutable.": "Επίσης σε σίγαση: {{list}}. Διαχειριστείτε τα στο Mutable.",
   "Manage in {{app}}": "Διαχείριση στο {{app}}",
-  "A mute made from a note keeps a link to that note, and the reason if you give one. Only you can see either.": "Μια σίγαση από σημείωση κρατά σύνδεσμο προς αυτήν, και τον λόγο αν δώσετε. Μόνο εσείς βλέπετε και τα δύο."
+  "A mute made from a note keeps a link to that note, and the reason if you give one. Only you can see either.": "Μια σίγαση από σημείωση κρατά σύνδεσμο προς αυτήν, και τον λόγο αν δώσετε. Μόνο εσείς βλέπετε και τα δύο.",
+  "Make it private_one": "Κάντε το ιδιωτικό",
+  "Make it private_other": "Κάντε τα ιδιωτικά",
+  "{{count}} of your mutes is public, so anyone can see it._one": "{{count}} σίγασή σας είναι δημόσια, όλοι μπορούν να τη δουν.",
+  "{{count}} of your mutes is public, so anyone can see it._other": "{{count}} σιγάσεις σας είναι δημόσιες, όλοι μπορούν να τις δουν.",
+  "Make {{count}} mute private?_one": "Να γίνει ιδιωτική {{count}} σίγαση;",
+  "Make {{count}} mute private?_other": "Να γίνουν ιδιωτικές {{count}} σιγάσεις;",
+  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Το Sidecar αποθηκεύει τις νέες σιγάσεις ιδιωτικά από προεπιλογή, ώστε οι άλλοι να μην τις βλέπουν. Οι δημόσιες μένουν ως έχουν μέχρι να τις κάνετε ιδιωτικές.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "Οι άλλοι δεν θα μπορούν να τη δουν. Όσες εφαρμογές δεν διαβάζουν ιδιωτικές σιγάσεις δεν θα την εφαρμόζουν.",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Οι άλλοι δεν θα μπορούν να τις δουν. Όσες εφαρμογές δεν διαβάζουν ιδιωτικές σιγάσεις δεν θα τις εφαρμόζουν."
 }

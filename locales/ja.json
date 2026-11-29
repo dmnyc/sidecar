@@ -2423,7 +2423,6 @@
   "From a tab that isn’t in view.": "表示されていないタブからです。",
   "Show tab": "タブを表示",
   "Review mutes": "ミュートを確認",
-  "New mutes are saved privately, so only you can see them. Public mutes stay as they are until you make them private.": "新しいミュートは非公開で保存され、あなただけが見られます。公開ミュートは非公開にするまでそのまま残ります。",
   "Nothing muted yet.": "まだ何もミュートしていません。",
   "Could not read your mute list.": "ミュートリストを読み込めませんでした。",
   "People": "人",
@@ -2431,7 +2430,6 @@
   "Make private": "非公開にする",
   "Tap again to make private": "もう一度タップで非公開に",
   "Make all public mutes private": "公開ミュートをすべて非公開にする",
-  "Tap again to make them private": "もう一度タップで非公開に",
   "Moved to private": "非公開に移動しました",
   "Unmuted": "ミュートを解除しました",
   "View note": "ノートを見る",
@@ -2458,5 +2456,10 @@
   "Recently added": "最近追加",
   "Also muted: {{list}}. Manage these in Mutable.": "ほかにミュート中: {{list}}。これらはMutableで管理できます。",
   "Manage in {{app}}": "{{app}}で管理",
-  "A mute made from a note keeps a link to that note, and the reason if you give one. Only you can see either.": "ノートからのミュートにはそのノートへのリンクが残り、理由を選べば理由も残ります。どちらもあなただけが見られます。"
+  "A mute made from a note keeps a link to that note, and the reason if you give one. Only you can see either.": "ノートからのミュートにはそのノートへのリンクが残り、理由を選べば理由も残ります。どちらもあなただけが見られます。",
+  "Make it private_other": "非公開にする",
+  "{{count}} of your mutes is public, so anyone can see it._other": "{{count}}件のミュートが公開されていて、誰でも見られます。",
+  "Make {{count}} mute private?_other": "{{count}}件のミュートを非公開にしますか？",
+  "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecarは新しいミュートを標準で非公開に保存するため、ほかの人からは見えません。公開ミュートは非公開にするまでそのまま残ります。",
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "ほかの人からは見えなくなります。非公開ミュートを読めないアプリでは適用されません。"
 }
