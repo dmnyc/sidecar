@@ -2861,5 +2861,6 @@
   "Network status": "حالة الشبكة",
   "No answer from {{relays}}.": "لا رد من {{relays}}.",
   "Show message": "إظهار الرسالة",
-  "Couldn’t load {{name}}: only plain text under 1 MB.": "تعذّر تحميل {{name}}: النص العادي فقط وبحجم أقل من 1 ميغابايت."
+  "Couldn’t load {{name}}: only plain text under 1 MB.": "تعذّر تحميل {{name}}: النص العادي فقط وبحجم أقل من 1 ميغابايت.",
+  "Auto Zaps for {{name}}": "Auto Zaps لـ {{name}}"
 }

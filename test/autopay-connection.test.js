@@ -42,6 +42,7 @@ vm.runInContext(
       'function getSiteAccountFull(){}',
       // tryZapAutopay's collaborators, all observable stubs.
       'function autoZapLimits(){ return { perZap: 1000 }; }',
+      'var autoZapMigrated = Promise.resolve();',
       'function invoiceSats(){ return 21; }', // always under the cap
       'function dlog(){}',
       'var PERMS = { getLevel: async () => "once" };',

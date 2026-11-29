@@ -1820,7 +1820,7 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
     // A zap request within the auto-zap caps signs without asking, so "auto-approve
     // zaps" covers the whole zap rather than just its second half. See autoZapMaySign.
     const zapAutoSign = method === 'signEvent' && signKind === 9734
-      ? await autoZapMaySign(signEvent)
+      ? await autoZapMaySign(signEvent, activePubkey)
       : false;
 
     // A standing grant for this (host, account, kind[, d]) signs without asking.
@@ -2757,20 +2757,39 @@ const AUTOZAP_ABS_MAX = 1000; // sats, per zap
 const LARGE_SEND_SATS = 10000;
 const AUTOZAP_ABS_DAILY_MAX = 100000; // sats, rolling day
 
-// The auto-zap limits in force, clamped. Applied on READ as well as on write, so a
-// value stored before these ceilings existed can't outlive them. Returns zeros when
-// the setting is off, which every caller treats as "ask".
-function autoZapLimits(settings) {
-  if (!settings || settings.autoZap !== true) return { perZap: 0, daily: 0 };
-  const perZap = Math.min(Math.max(0, Number(settings.autoZapMaxSats) || 0), AUTOZAP_ABS_MAX);
-  const set = Number(settings.autoZapDailyMaxSats);
+// AUTO ZAPS BELONG TO AN ACCOUNT. settings.autoZapBy = { [pubkey]: { on, perZap, daily } }.
+// A wallet is connected per account, so a switch that lets one wallet pay without asking
+// must not turn the same thing on for every other account's wallet, and one account's
+// zaps must not use up another's daily allowance. There is no fallback to the old shared
+// fields: an account that never turned Auto Zaps on asks, the same rule as zapDefaultBy.
+function autoZapOwn(settings, pubkey) {
+  const by = settings && settings.autoZapBy;
+  const own = by && pubkey ? by[pubkey] : null;
+  return own && typeof own === 'object' ? own : null;
+}
+function autoZapOn(settings, pubkey) {
+  const own = autoZapOwn(settings, pubkey);
+  return !!(own && own.on === true);
+}
+
+// The auto-zap limits in force for an account, clamped. Applied on READ as well as on
+// write, so a value stored before these ceilings existed can't outlive them. Returns
+// zeros when the setting is off, which every caller treats as "ask".
+function autoZapLimits(settings, pubkey) {
+  const own = autoZapOwn(settings, pubkey);
+  if (!own || own.on !== true) return { perZap: 0, daily: 0 };
+  const perZap = Math.min(Math.max(0, Number(own.perZap) || 0), AUTOZAP_ABS_MAX);
+  const set = Number(own.daily);
   const daily = Math.min(
     set > 0 ? set : perZap * AUTOZAP_DAILY_MULTIPLE,
     AUTOZAP_ABS_DAILY_MAX
   );
   return { perZap, daily };
 }
-const AUTOZAP_WINDOW_KEY = 'sidecar_autozap_window';
+// Each account's rolling day of auto-zaps: { [pubkey]: { spent, resetAt } }.
+const AUTOZAP_WINDOW_KEY = 'sidecar_autozap_windows';
+// Where the one shared day was kept before auto-zaps were per account.
+const LEGACY_AUTOZAP_WINDOW_KEY = 'sidecar_autozap_window';
 const payLocks = new Map(); // pubkey -> tail of the serialized payment chain
 function withPayLock(pubkey, fn) {
   const prev = payLocks.get(pubkey) || Promise.resolve();
@@ -2778,16 +2797,48 @@ function withPayLock(pubkey, fn) {
   payLocks.set(pubkey, run.then(() => {}, () => {})); // keep the chain alive; swallow on the tail
   return run;
 }
-async function autoZapWindow() {
-  const w = (await sget(AUTOZAP_WINDOW_KEY))[AUTOZAP_WINDOW_KEY];
+async function autoZapWindow(pubkey) {
+  const all = (await sget(AUTOZAP_WINDOW_KEY))[AUTOZAP_WINDOW_KEY] || {};
+  const w = pubkey ? all[pubkey] : null;
   const now = Date.now();
   if (!w || !w.resetAt || now >= w.resetAt) return { spent: 0, resetAt: now + PAY_DAY_MS };
   return { spent: Number(w.spent) || 0, resetAt: w.resetAt };
 }
-async function recordAutoZap(sats) {
-  const { spent, resetAt } = await autoZapWindow();
-  await sset({ [AUTOZAP_WINDOW_KEY]: { spent: spent + Math.max(0, Math.floor(sats || 0)), resetAt } });
+// Serialized: the map is shared by every account, and two accounts' zaps settling
+// together would otherwise each write back a copy missing the other's.
+let autoZapWindowWrites = Promise.resolve();
+function recordAutoZap(pubkey, sats) {
+  if (!pubkey) return autoZapWindowWrites;
+  autoZapWindowWrites = autoZapWindowWrites.then(async () => {
+    const { spent, resetAt } = await autoZapWindow(pubkey);
+    const all = { ...((await sget(AUTOZAP_WINDOW_KEY))[AUTOZAP_WINDOW_KEY] || {}) };
+    all[pubkey] = { spent: spent + Math.max(0, Math.floor(sats || 0)), resetAt };
+    await sset({ [AUTOZAP_WINDOW_KEY]: all });
+  }).catch(() => {});
+  return autoZapWindowWrites;
 }
+
+// ONCE, FROM THE SHARED SETTING. Auto Zaps that were on for everyone stay on for the
+// account in use at the update, with its limits and what it has spent today, and no
+// other account inherits them. Marked done by autoZapBy existing at all, even empty.
+// The old fields are left in storage and simply not read, as zapDefaultBy did.
+const autoZapMigrated = (async () => {
+  try {
+    const got = await sget(['sidecar_settings', LEGACY_AUTOZAP_WINDOW_KEY, 'sidecar_active_pubkey']);
+    const s = got.sidecar_settings || {};
+    if (s.autoZapBy) return;
+    const pk = got.sidecar_active_pubkey;
+    const by = {};
+    if (s.autoZap === true && /^[0-9a-f]{64}$/.test(pk || '')) {
+      by[pk] = { on: true, perZap: s.autoZapMaxSats, daily: s.autoZapDailyMaxSats };
+      const w = got[LEGACY_AUTOZAP_WINDOW_KEY];
+      if (w && w.resetAt) await sset({ [AUTOZAP_WINDOW_KEY]: { [pk]: { spent: Number(w.spent) || 0, resetAt: w.resetAt } } });
+    }
+    const latest = (await sget('sidecar_settings')).sidecar_settings || {};
+    if (!latest.autoZapBy) await sset({ sidecar_settings: { ...latest, autoZapBy: by } });
+    await new Promise((r) => chrome.storage.local.remove(LEGACY_AUTOZAP_WINDOW_KEY, r));
+  } catch (_) {}
+})();
 
 // Auto-zap covers BOTH gates of a zap: signing the kind:9734 request, and paying the
 // invoice the lnurl server returns for it. Raising the cap only ever silenced the
@@ -2802,12 +2853,13 @@ async function recordAutoZap(sats) {
 //
 // Like relax mode, this overrides the shared-host confirm — and unlike relax mode it
 // is bounded by an amount, not just a clock. Fails closed on anything unexpected.
-async function autoZapMaySign(ev) {
+async function autoZapMaySign(ev, pubkey) {
   try {
     if (!ev || ev.kind !== 9734) return false;
     if (KS.isLocked()) return false;
+    await autoZapMigrated;
     const settings = (await sget('sidecar_settings')).sidecar_settings || {};
-    const { perZap: zapMax, daily: dailyMax } = autoZapLimits(settings);
+    const { perZap: zapMax, daily: dailyMax } = autoZapLimits(settings, pubkey);
     if (zapMax <= 0) return false;
     const tag = Array.isArray(ev.tags) ? ev.tags.find((t) => Array.isArray(t) && t[0] === 'amount') : null;
     const msat = tag ? Number(tag[1]) : 0;
@@ -2817,7 +2869,7 @@ async function autoZapMaySign(ev) {
     const sats = Math.round(msat / 1000);
     if (sats > zapMax) return false;
     if (dailyMax <= 0) return false;
-    const { spent } = await autoZapWindow();
+    const { spent } = await autoZapWindow(pubkey);
     return spent + sats <= dailyMax;
   } catch (_) {
     return false;
@@ -2846,14 +2898,15 @@ async function tryZapAutopay(invoiceRaw, host, originWindowId, tabId) {
   const inv = String(invoiceRaw || '');
   if (!host || !inv) return no('no host or invoice');
   if (KS.isLocked()) return no('keystore locked');
+  const who = await resolveSiteAccount(host);
+  if (!who) return no('no account resolved for ' + host);
+  await autoZapMigrated;
   const settings = (await sget('sidecar_settings')).sidecar_settings || {};
-  const { perZap: cap } = autoZapLimits(settings);
-  if (cap <= 0) return no('auto-approve zaps is off, or the per-zap cap is 0');
+  const { perZap: cap } = autoZapLimits(settings, who);
+  if (cap <= 0) return no('auto-approve zaps is off for this account, or the per-zap cap is 0');
   const amt = invoiceSats(inv);
   if (amt == null) return no('invoice has no amount');
   if (amt > cap) return no(amt + ' sats exceeds the ' + cap + ' cap');
-  const who = await resolveSiteAccount(host);
-  if (!who) return no('no account resolved for ' + host);
   // Auto-pay only on sites we are actually connected to. The card renders only
   // on connected sites (content.js gates on the site binding), and a zap request
   // record can only exist for a host whose signing the user approved — but this
@@ -3160,12 +3213,13 @@ async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, 
 
   // Pay without a prompt when unlocked and either the site's budget covers a known
   // amount, or "auto-approve zaps" is on and this is a genuine zap within the limit.
+  await autoZapMigrated;
   const settings = (await sget('sidecar_settings')).sidecar_settings || {};
   const unlocked = !KS.isLocked() && sats != null;
   const budgetOk = unlocked && sats < LARGE_SEND_SATS && (await BUDGETS.covers(pubkey, host, sats));
   // Auto-zap is gated by BOTH a per-zap cap and a rolling daily aggregate cap, each
   // held under a hard ceiling (see autoZapLimits).
-  const { perZap: zapMax, daily: zapDailyMax } = autoZapLimits(settings);
+  const { perZap: zapMax, daily: zapDailyMax } = autoZapLimits(settings, pubkey);
   // READ BEFORE THE CLAIM BELOW, which consumes the record on the auto-zap path — after
   // it, there is nothing left to read. This is only a label (see #253): a zap's recipient
   // is committed to by description_hash and never travels with the invoice, so the
@@ -3183,7 +3237,7 @@ async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, 
   // spending one here would be for nothing. The amount is likewise checked first so
   // an over-cap payment doesn't burn a record it can't use.
   if (!budgetOk && unlocked && zapMax > 0 && sats <= zapMax && (await ZAPREQ.claim(host, pubkey, sats, invoice))) {
-    const { spent } = await autoZapWindow();
+    const { spent } = await autoZapWindow(pubkey);
     zapOk = zapDailyMax > 0 && spent + sats <= zapDailyMax;
   }
   const autoOk = budgetOk || zapOk;
@@ -3231,7 +3285,7 @@ async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, 
       // Offered only when it would actually cover this payment, so the amount in
       // front of the user is one the setting would have handled.
       offerAutoZap:
-        offerAutoZap && settings.autoZap !== true && sats != null && sats <= AUTOZAP_DEFAULT_MAX
+        offerAutoZap && !autoZapOn(settings, pubkey) && sats != null && sats <= AUTOZAP_DEFAULT_MAX
           ? AUTOZAP_DEFAULT_MAX
           : 0,
       // "Show on unconnected sites", asked HERE and never on the page, for the reason the
@@ -3263,16 +3317,12 @@ async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, 
     // Approved with the offer still ticked → turn it on, at the documented defaults.
     // Reached only from an approval on an extension page; a rejected or dismissed
     // prompt leaves the setting alone.
+    // For the account that pays, which the card may just have switched to.
     if (decision.enableAutoZap) {
       const prev = (await sget('sidecar_settings')).sidecar_settings || {};
-      await sset({
-        sidecar_settings: {
-          ...prev,
-          autoZap: true,
-          autoZapMaxSats: AUTOZAP_DEFAULT_MAX,
-          autoZapDailyMaxSats: AUTOZAP_DEFAULT_MAX * AUTOZAP_DAILY_MULTIPLE,
-        },
-      });
+      const by = { ...(prev.autoZapBy || {}) };
+      by[pubkey] = { on: true, perZap: AUTOZAP_DEFAULT_MAX, daily: AUTOZAP_DEFAULT_MAX * AUTOZAP_DAILY_MULTIPLE };
+      await sset({ sidecar_settings: { ...prev, autoZapBy: by } });
     }
     // Approved with "Offer Sidecar on sites like this" ticked → Show on unconnected sites.
     if (decision.enablePayAnywhere) {
@@ -3353,7 +3403,7 @@ async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, 
     if (sats != null) await BUDGETS.consume(pubkey, host, sats);
     // Count an auto-zap (one authorized solely by the zap allowance) against the
     // rolling daily total, so the aggregate cap is enforced across the window.
-    if (zapOk && !budgetOk && sats != null) await recordAutoZap(sats);
+    if (zapOk && !budgetOk && sats != null) await recordAutoZap(pubkey, sats);
     // Who this zap paid, keyed by invoice like the rest of payMeta, so the wallet list
     // can say "Zap to alice" instead of "Sent". Bookkeeping, so it sits here with the
     // rest of it — after the money moved and off the caller's path.
@@ -3706,31 +3756,40 @@ function notifyTabPayFailed(tabId, invoice, error) {
 // The pay settings every open page's content script keeps a copy of, pushed so a change
 // takes effect without a reload. Only the pay card's own switches, the same set the
 // clamped GET_SETTINGS hands a page.
+// Whether the card on a page offers to turn Auto Zaps on: for the account that page
+// pays from, as SIDECAR_GET_SETTINGS answers it. null when the tab's host is unknown,
+// and the card then keeps the value it has.
+async function pageAutoZapOffer(settings, url) {
+  let host = '';
+  try { host = new URL(url || '').host; } catch (_) {}
+  if (!host) return null;
+  let who = null;
+  try { who = await resolveSiteAccount(host); } catch (_) {}
+  return autoZapOn(settings, who) ? 0 : AUTOZAP_DEFAULT_MAX;
+}
+
 function pushPageSettings(merged) {
   if (!chrome.tabs) return;
   chrome.tabs.query({}, (tabs) => {
     for (const t of tabs) {
-      if (t.id != null) {
-        chrome.tabs.sendMessage(
-          t.id,
-          {
+      if (t.id != null) pageAutoZapOffer(merged, t.url).then((offer) => {
+        const msg = {
             type: 'SIDECAR_EVENT',
             event: 'settings',
             showPayButton: merged.showPayButton,
             payPillAnywhere: merged.payPillAnywhere === true,
             payOfferDismissed: merged.payOfferDismissed === true,
             payFirstOfferDone: merged.payFirstOfferDone === true,
-            // Keep the card's auto-zap offer in step: turning the setting on
-            // in Settings should retire the offer without a page reload.
-            autoZapOffer: merged.autoZap === true ? 0 : AUTOZAP_DEFAULT_MAX,
             // "Use Sidecar for Lightning payments" (#501) rides the same push so a
             // toggle takes over (or hands back) without a page reload. content.js
             // relays it to the MAIN-world provider as a config message.
             weblnTakeover: merged.weblnTakeover === true,
-          },
-          () => void chrome.runtime.lastError
-        );
-      }
+        };
+        // Keep the card's auto-zap offer in step: turning the setting on in Settings
+        // should retire the offer without a page reload.
+        if (offer != null) msg.autoZapOffer = offer;
+        chrome.tabs.sendMessage(t.id, msg, () => void chrome.runtime.lastError);
+      });
     }
   });
 }
@@ -4396,6 +4455,17 @@ async function handleControl(message, sender, sendResponse) {
         await clearSiteAccountsForPubkey(message.pubkey);
         await BASELINE.forget(message.pubkey); // don't leave overwrite baselines behind
         await new Promise((r) => chrome.storage.local.remove('sidecar_reaction_use:' + message.pubkey, r)); // its quick-reaction row
+        { // its Auto Zaps and what they spent today
+          const prev = (await sget('sidecar_settings')).sidecar_settings || {};
+          if (prev.autoZapBy && prev.autoZapBy[message.pubkey]) {
+            const by = { ...prev.autoZapBy };
+            delete by[message.pubkey];
+            await sset({ sidecar_settings: { ...prev, autoZapBy: by } });
+          }
+          await recordAutoZap(null);
+          const windows = { ...((await sget(AUTOZAP_WINDOW_KEY))[AUTOZAP_WINDOW_KEY] || {}) };
+          if (windows[message.pubkey]) { delete windows[message.pubkey]; await sset({ [AUTOZAP_WINDOW_KEY]: windows }); }
+        }
         const acts = (await sget(ACTIVITY_KEY))[ACTIVITY_KEY] || [];
         await sset({ [ACTIVITY_KEY]: acts.filter((e) => e.pubkey !== message.pubkey) });
         break;
@@ -4684,6 +4754,26 @@ async function handleControl(message, sender, sendResponse) {
       // Clamped where it is STORED as well as where it is typed. The panel clamps on read
       // too, but this is the value every zap form then offers, and a number that reached
       // storage by any other route should not be able to sit in front of a Send button.
+      case 'SIDECAR_SET_AUTOZAP_FOR': {
+        // THIS ACCOUNT's Auto Zaps, and nobody else's. Fails closed without a pubkey, as
+        // the zap amount does. The limits are held under their ceilings here, not just in
+        // the panel that draws the inputs: this is the value every payment gate trusts.
+        if (!message.pubkey || !/^[0-9a-f]{64}$/.test(message.pubkey)) {
+          result = { ok: false, error: 'No account to set Auto Zaps for' };
+          break;
+        }
+        await autoZapMigrated;
+        const prev = (await sget('sidecar_settings')).sidecar_settings || {};
+        const by = { ...(prev.autoZapBy || {}) };
+        const perZap = Math.min(Math.max(1, Number(message.perZap) || 1), AUTOZAP_ABS_MAX);
+        const daily = Math.min(Math.max(perZap, Number(message.daily) || perZap * AUTOZAP_DAILY_MULTIPLE), AUTOZAP_ABS_DAILY_MAX);
+        by[message.pubkey] = { on: message.on === true, perZap, daily };
+        const merged = { ...prev, autoZapBy: by };
+        await sset({ sidecar_settings: merged });
+        pushPageSettings(merged);
+        result = { ok: true };
+        break;
+      }
       case 'SIDECAR_SET_ZAP_DEFAULT_FOR': {
         const prev = (await sget('sidecar_settings')).sidecar_settings || {};
         const map = { ...(prev.zapDefaultBy || {}) };
@@ -4711,15 +4801,10 @@ async function handleControl(message, sender, sendResponse) {
       case 'SIDECAR_SET_SETTINGS': {
         const prev = (await sget('sidecar_settings')).sidecar_settings || {};
         const merged = { ...prev, ...message.settings };
-        // Hold the auto-zap limits under their ceilings here, not just in the panel
-        // that draws the input. This is the value every payment gate then trusts, so
-        // it is validated where it is stored rather than where it is typed.
-        if ('autoZapMaxSats' in merged) {
-          merged.autoZapMaxSats = Math.min(Math.max(1, Number(merged.autoZapMaxSats) || 1), AUTOZAP_ABS_MAX);
-        }
-        if ('autoZapDailyMaxSats' in merged) {
-          merged.autoZapDailyMaxSats = Math.min(Math.max(1, Number(merged.autoZapDailyMaxSats) || 1), AUTOZAP_ABS_DAILY_MAX);
-        }
+        // Auto Zaps are set per account (SIDECAR_SET_AUTOZAP_FOR), never through here: a
+        // panel sending the whole map would overwrite another account's.
+        delete merged.autoZapBy;
+        if (prev.autoZapBy) merged.autoZapBy = prev.autoZapBy;
         await sset({ sidecar_settings: merged });
         if (merged.language !== prev.language) {
           await self.SidecarI18n.reload();
@@ -5243,7 +5328,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           // The offer card's "Don't ask again", so a dismissed offer stays dismissed.
           payOfferDismissed: st.payOfferDismissed === true,
           payFirstOfferDone: st.payFirstOfferDone === true,
-          autoZapOffer: st.autoZap === true ? 0 : AUTOZAP_DEFAULT_MAX,
+          autoZapOffer: autoZapOn(st, cardAccount) ? 0 : AUTOZAP_DEFAULT_MAX,
           cardTheme: SidecarSeasons.resolve(st, cardAccount) || (cardAccount && by[cardAccount]) || st.theme || '',
           hasWallet,
           // "Use Sidecar for Lightning payments" (#501): the content script relays it
