@@ -2503,5 +2503,6 @@
   "Building network…": "Hálózat felépítése…",
   "Your network": "Saját hálózat",
   "Network status": "Hálózat állapota",
-  "No answer from {{relays}}.": "Nem válaszolt: {{relays}}."
+  "No answer from {{relays}}.": "Nem válaszolt: {{relays}}.",
+  "Show message": "Üzenet megjelenítése"
 }

@@ -2414,5 +2414,6 @@
   "Building network…": "正在构建网络……",
   "Your network": "你的网络",
   "Network status": "网络状态",
-  "No answer from {{relays}}.": "{{relays}} 没有响应。"
+  "No answer from {{relays}}.": "{{relays}} 没有响应。",
+  "Show message": "显示消息"
 }

@@ -2592,5 +2592,6 @@
   "Building network…": "הרשת נבנית…",
   "Your network": "הרשת שלכם",
   "Network status": "מצב הרשת",
-  "No answer from {{relays}}.": "אין תשובה מ־{{relays}}."
+  "No answer from {{relays}}.": "אין תשובה מ־{{relays}}.",
+  "Show message": "הצגת ההודעה"
 }

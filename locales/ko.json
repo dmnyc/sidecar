@@ -2414,5 +2414,6 @@
   "Building network…": "네트워크 구성 중…",
   "Your network": "내 네트워크",
   "Network status": "네트워크 상태",
-  "No answer from {{relays}}.": "{{relays}}에서 응답이 없습니다."
+  "No answer from {{relays}}.": "{{relays}}에서 응답이 없습니다.",
+  "Show message": "메시지 보기"
 }

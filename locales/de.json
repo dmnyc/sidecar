@@ -2503,5 +2503,6 @@
   "Building network…": "Netzwerk wird aufgebaut…",
   "Your network": "Dein Netzwerk",
   "Network status": "Netzwerkstatus",
-  "No answer from {{relays}}.": "Keine Antwort von {{relays}}."
+  "No answer from {{relays}}.": "Keine Antwort von {{relays}}.",
+  "Show message": "Nachricht anzeigen"
 }

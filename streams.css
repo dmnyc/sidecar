@@ -482,8 +482,23 @@ html.stream-chat-active #view-main { justify-content:flex-end; }
 .stream-chat-actions { position:absolute; inset-inline-end:0; top:4px; display:flex; background:var(--velvet-1); opacity:0; pointer-events:none; }
 .stream-chat-actions .icon-btn { flex-shrink:0; width:32px; height:32px; display:grid; place-items:center; padding:0; }
 .stream-chat-actions .icon-btn svg { display:block; width:18px; height:18px; }
+/* A message the spam check folded, in its place in the conversation (stream-chat.js). */
+/* A quiet band across the whole list, past the log's side padding: no fill of its own, only
+   a dotted line above and below to set it apart from the messages on either side. Its label
+   and Show message are one faint color and one weight, not a link; brought up on hover. */
+.stream-chat-spam-row { display:flex; align-items:center; gap:8px; margin:6px -4px 6px -10px; padding:7px 10px; font-size:12px; color:var(--muted); border-block:1px dotted var(--border); opacity:0.55; }
+.stream-chat-spam-row:hover, .stream-chat-spam-row:focus-within { opacity:1; }
+.stream-chat-spam-show { margin-inline-start:auto; background:none; border:0; padding:0; color:inherit; font:inherit; cursor:pointer; }
+.stream-chat-spam-show:hover, .stream-chat-spam-show:focus-visible { text-decoration:underline; }
 .stream-chat-actions .stream-chat-zap-action svg { width:11px; height:18px; fill:currentColor; stroke:none; }
 .stream-chat-message:hover .stream-chat-actions,.stream-chat-message:focus-within .stream-chat-actions { opacity:1; pointer-events:auto; }
+/* Mute's first tap: "Tap again to mute" beside the button, and the actions stay up meanwhile. */
+.stream-chat-mute-armed { display:none; align-self:center; padding-inline:6px 2px; font-size:12px; white-space:nowrap; color:var(--red); }
+.stream-chat-message.mute-armed .stream-chat-actions { opacity:1; pointer-events:auto; }
+.stream-chat-message.mute-armed .stream-chat-mute-armed { display:inline; }
+.stream-chat-message.mute-armed .stream-chat-mute { color:var(--red); }
+/* Armed, the row's other buttons step aside: only the prompt and the button it is about. */
+.stream-chat-message.mute-armed .stream-chat-actions > .icon-btn:not(.stream-chat-mute) { display:none; }
 .stream-chat-body { margin:2px 0 0; font-size:13px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden; }
 .stream-chat-message.is-expanded .stream-chat-body { display:block; white-space:pre-wrap; overflow:visible; }
 .stream-chat-link { color:var(--gold); text-decoration:none; }
@@ -671,3 +686,4 @@ html[dir="rtl"] .stream-history-back svg { transform:rotate(180deg); }
 /* The chat's scrollbar moves to the left with the page, where its thumb floats over the
    first letters of English lines, so the 4px gutter that did for the right is widened. */
 :root[dir="rtl"] .stream-chat-log { padding-inline-end: 10px; }
+:root[dir="rtl"] .stream-chat-spam-row { margin-inline: -10px; }

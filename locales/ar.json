@@ -2859,5 +2859,6 @@
   "Building network…": "جارٍ بناء الشبكة…",
   "Your network": "شبكتك",
   "Network status": "حالة الشبكة",
-  "No answer from {{relays}}.": "لا رد من {{relays}}."
+  "No answer from {{relays}}.": "لا رد من {{relays}}.",
+  "Show message": "إظهار الرسالة"
 }

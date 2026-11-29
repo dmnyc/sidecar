@@ -2414,5 +2414,6 @@
   "Building network…": "กำลังสร้างเครือข่าย…",
   "Your network": "เครือข่ายของคุณ",
   "Network status": "สถานะเครือข่าย",
-  "No answer from {{relays}}.": "ไม่มีการตอบกลับจาก {{relays}}"
+  "No answer from {{relays}}.": "ไม่มีการตอบกลับจาก {{relays}}",
+  "Show message": "แสดงข้อความ"
 }

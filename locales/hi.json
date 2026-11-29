@@ -2503,5 +2503,6 @@
   "Building network…": "नेटवर्क बनाया जा रहा है…",
   "Your network": "आपका नेटवर्क",
   "Network status": "नेटवर्क की स्थिति",
-  "No answer from {{relays}}.": "{{relays}} से कोई जवाब नहीं।"
+  "No answer from {{relays}}.": "{{relays}} से कोई जवाब नहीं।",
+  "Show message": "संदेश दिखाएँ"
 }

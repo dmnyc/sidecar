@@ -2503,5 +2503,6 @@
   "Building network…": "در حال ساخت شبکه…",
   "Your network": "شبکهٔ شما",
   "Network status": "وضعیت شبکه",
-  "No answer from {{relays}}.": "پاسخی از {{relays}} نیامد."
+  "No answer from {{relays}}.": "پاسخی از {{relays}} نیامد.",
+  "Show message": "نمایش پیام"
 }

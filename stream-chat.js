@@ -114,6 +114,15 @@
     replyLabel.append(replyText,cancelReply);replyLabel.hidden=true;send.type='submit';form.append(identityRow,replyLabel,input,send);pane.append(leaders,log,newer,form);document.body.append(pane);
     let pool=null,sub=null,model=null,run=0,reply=null,account=null,busy=false,historyBusy=false,profiles=new Map(),abort=null,retryTimer=null,paintTimer=null;
     let retryAttempt=0,visibleLimit=50,profileRetry=null,noticeTimer=null,reactions=new Reactions(),reactionPicker=null,reactionTimer=null;
+    // The spam check (bridge().judge): messages it folded, messages asked about already, and
+    // folded ones opened with Show message. A fold stays in place, so the conversation keeps
+    // its order, and opens on a tap: demoted, never hidden.
+    const spamIds=new Set(),judgedIds=new Set(),revealedIds=new Set();let muteArmed=null;
+    // People muted from here, by the account that muted them: their messages go at the second
+    // tap, while the mute list is still being signed and sent, and come back if that fails.
+    const mutingNow=new Map();
+    const mutedHere=e=>!!account && mutingNow.get(e.pubkey)===account;
+    function disarmMute(){if(!muteArmed)return;clearTimeout(muteArmed.timer);log.querySelector('#stream-chat-'+muteArmed.id)?.classList.remove('mute-armed');muteArmed=null;}
     const reactionTargets=new Set(),reactionSubs=[],reactionPending=new Set();
     // Every note the chat has to give (history, sending, reacting, muting) goes at the end of
     // the message list, after the last message, never in a strip under the message box: shown
@@ -151,7 +160,7 @@
     for(const id of ['stream-dock','relax-status','mining-status']){const node=document.getElementById(id);if(node){sizeObserver.observe(node);new MutationObserver(sizeChat).observe(node,{attributes:true,attributeFilter:['class','hidden']});}}
     window.addEventListener('resize',sizeChat);
     const sources=()=>[...new Set([...(getItem()?.relays || []),'wss://relay.damus.io','wss://relay.primal.net','wss://relay.ditto.pub','wss://nostr.wine','wss://relay.snort.social'])];
-    function stop(){run++;emoji?.close();clearTimeout(profileScrollTimer);clearTimeout(profilePaintTimer);profilePaintTimer=null;changedProfiles.clear();reactionPicker?.remove();reactionPicker=null;clearTimeout(reactionTimer);reactionTimer=null;reactionSubs.splice(0).forEach(s=>s.close());reactionTargets.clear();clearTimeout(noticeTimer);noticeTimer=null;historyNote.textContent='';abort?.abort();clearTimeout(retryTimer);clearTimeout(profileRetry);clearTimeout(paintTimer);paintTimer=null;mentionEditor?.close();sub?.close();sub=null;pool?.destroy();pool=null;}
+    function stop(){run++;emoji?.close();clearTimeout(profileScrollTimer);clearTimeout(profilePaintTimer);profilePaintTimer=null;changedProfiles.clear();reactionPicker?.remove();reactionPicker=null;clearTimeout(reactionTimer);reactionTimer=null;reactionSubs.splice(0).forEach(s=>s.close());reactionTargets.clear();clearTimeout(noticeTimer);noticeTimer=null;historyNote.textContent='';disarmMute();judgedIds.clear();heldIds.clear();abort?.abort();clearTimeout(retryTimer);clearTimeout(profileRetry);clearTimeout(paintTimer);paintTimer=null;mentionEditor?.close();sub?.close();sub=null;pool?.destroy();pool=null;}
     function clearReply(){reply=null;replyLabel.hidden=true;}
     cancelReply.onclick=()=>{clearReply();input.focus();};
     function syncAccount(){
@@ -226,7 +235,7 @@
         node.append(link);
       }
     }
-    const visibleRows=()=>recentRows(model?.rows() || [],getZaps(),1000).filter(e=>!bridge()?.muted(e)).slice(0,visibleLimit).reverse();
+    const visibleRows=()=>recentRows(model?.rows() || [],getZaps(),1000).filter(e=>!bridge()?.muted(e) && !mutedHere(e)).slice(0,visibleLimit).reverse();
     async function react(event,content,who=bridge()?.identity()?.pubkey){
       if(!allowed() || !who || bridge()?.identity()?.pubkey!==who)return;
       const key=who+':'+event.id+':'+content,token=run;
@@ -265,16 +274,47 @@
       leaders.scrollLeft=left;
       if(focused)[...leaders.children].find(node=>node.dataset.pubkey===focused)?.focus({preventScroll:true});
     }
+    // Each shown message is asked about once; a fold found later repaints in place.
+    // A stranger's message waits, out of the list, until the check answers, so spam is never
+    // drawn and then folded over. You and the people the panel already vouches for are not
+    // held. The check fails open: no answer in four seconds, and the messages show as they are.
+    const heldIds=new Set();
+    function judgeVisible(){
+      const ask=visibleRows().filter(e=>e.kind===1311 && !judgedIds.has(e.id));
+      if(!ask.length || !bridge()?.judge)return;
+      ask.forEach(e=>judgedIds.add(e.id));const token=run;
+      const held=ask.filter(e=>e.pubkey!==account && !bridge().vouched?.(e.pubkey));held.forEach(e=>heldIds.add(e.id));
+      let done=false;
+      const release=ids=>{
+        if(done || token!==run)return;done=true;clearTimeout(timer);
+        if(Array.isArray(ids))for(const id of ids)spamIds.add(id);
+        held.forEach(e=>heldIds.delete(e.id));paint(true);
+      };
+      const timer=held.length?setTimeout(()=>release(null),4000):null;
+      Promise.resolve(bridge().judge(ask)).then(ids=>{
+        if(done){if(token!==run || !Array.isArray(ids))return;let changed=false;for(const id of ids)if(!spamIds.has(id)){spamIds.add(id);changed=true;}if(changed)paint(true);return;}
+        if(held.length || (Array.isArray(ids) && ids.length))release(ids);else done=true;
+      }).catch(()=>release(null));
+    }
     function paint(preservePosition=false){
       if(!model)return;
       const atBottom=!preservePosition && log.scrollHeight-log.scrollTop-log.clientHeight<40,top=log.scrollTop;
       const anchor=[...log.querySelectorAll('article')].find(el=>el.getBoundingClientRect().bottom>log.getBoundingClientRect().top);
       const anchorId=anchor?.id,anchorOffset=anchor?.getBoundingClientRect().top;
       seedProfiles(visibleRows());paintLeaders();
+      judgeVisible();
       log.replaceChildren(older);let day='';const clamps=[];
       for(const event of visibleRows()){
+        if(heldIds.has(event.id))continue;
         const date=new Date(event.created_at*1000),stamp=date.toDateString();
         if(day!==stamp){day=stamp;log.append(el('div','stream-chat-day',SidecarI18n.fmtDate(date,{year:'numeric',month:'short',day:'numeric'})));}
+        if(spamIds.has(event.id) && !revealedIds.has(event.id)){
+          // Folded into a band across the whole list, ruled above and below, so it reads as a
+          // message of its own and not as a note on the one above it. No name or picture.
+          const row=el('div','stream-chat-spam-row'),label=el('span','',t('Likely spam')),open=el('button','stream-chat-spam-show',t('Show message'));
+          row.id='stream-chat-'+event.id;open.type='button';open.onclick=()=>{revealedIds.add(event.id);paint(true);};
+          row.append(label,open);log.append(row);continue;
+        }
         const row=el('article','stream-chat-message'),head=el('div','stream-chat-head'),profile=profiles.get(event.pubkey);
         row.id='stream-chat-'+event.id;
         const author=el('button','stream-chat-author');author.type='button';author.dataset.pubkey=event.pubkey;author.dataset.avatarSlot='message:'+event.id;author.onclick=()=>bridge()?.profile(event.pubkey);author.disabled=!account;
@@ -285,6 +325,23 @@
         const zap=el('button','icon-btn stream-chat-zap-action');zap.type='button';zap.setAttribute('aria-label',(event.kind===9735?t('Zap author'):t('Zap comment')));zap.title=zap.getAttribute('aria-label');
         const bolt=document.getElementById('stream-zap')?.querySelector('svg');if(bolt)zap.append(bolt.cloneNode(true));zap.onclick=()=>{if(allowed())bridge()?.zap(event);};
         const actions=el('div','stream-chat-actions');actions.append(answer,zap);
+        // Mute, from the message: tap, then tap again within four seconds, as in the bell.
+        if(event.kind===1311 && account && event.pubkey!==account){
+          const who=profile?.name || displayName(event.pubkey),mute=el('button','icon-btn stream-chat-mute');mute.type='button';
+          mute.setAttribute('aria-label',t('Mute {{name}}',{name:who}));mute.title=mute.getAttribute('aria-label');
+          mute.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m23 9-6 6M17 9l6 6"/></svg>';
+          // The first tap says so beside the button, in the message's own row, where you are
+          // looking; the row keeps its actions up until the four seconds run out.
+          const armed=el('span','stream-chat-mute-armed',t('Tap again to mute'));armed.setAttribute('role','status');
+          if(muteArmed?.id===event.id)row.classList.add('mute-armed');
+          mute.onclick=async()=>{
+            if(muteArmed?.id!==event.id){disarmMute();muteArmed={id:event.id,timer:setTimeout(disarmMute,4000)};row.classList.add('mute-armed');return;}
+            disarmMute();const by=account;mutingNow.set(event.pubkey,by);paint(true);
+            try{const added=await bridge()?.mute(event.pubkey);setNotice(added===false?t('Already muted'):t('Muted {{name}}',{name:who}),2500);}
+            catch(e){if(mutingNow.get(event.pubkey)===by)mutingNow.delete(event.pubkey);setNotice(e?.message || t('Could not mute'),7000);paint(true);}
+          };
+          actions.append(armed,mute);
+        }
         const reactButton=el('button','icon-btn');reactButton.type='button';reactButton.title=t('React');reactButton.setAttribute('aria-label',t('React'));
         reactButton.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg>';
         reactButton.onclick=()=>{const who=syncAccount()?.pubkey;if(!who || !allowed())return;reactionPicker?.remove();reactionPicker=bridge()?.pickReaction?.(pane,content=>react(event,content,who));};
@@ -313,7 +370,7 @@
         more.onclick=()=>{const open=!expanded.has(event.id);if(open)expanded.add(event.id);else expanded.delete(event.id);row.classList.toggle('is-expanded',open);more.textContent=(open?t('Less'):t('More'));more.setAttribute('aria-expanded',String(open));};
         if(event.kind!==9735){
           const chips=el('div','stream-chat-reactions');
-          for(const group of reactions.groups(event.id,account,e=>bridge()?.muted(e))){
+          for(const group of reactions.groups(event.id,account,e=>bridge()?.muted(e) || mutedHere(e))){
             const chip=el('button','stream-chat-reaction',group.content+' '+SidecarI18n.fmtNum(group.count));chip.type='button';
             chip.setAttribute('aria-pressed',String(group.mine));chip.title=(group.mine?t('You reacted {{reaction}}',{reaction:group.content}):t('React {{reaction}}',{reaction:group.content}));chip.setAttribute('aria-label',chip.title);chip.disabled=group.mine || !account;chip.onclick=()=>react(event,group.content);chips.append(chip);
           }
