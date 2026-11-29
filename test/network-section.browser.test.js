@@ -36,7 +36,7 @@ test('Your network: the sort under Notifications, the network under Network stat
         statusIn: blocks.findIndex((b) => b.querySelector('#wot-status')),
       };
     })()`);
-    assert.deepEqual(layout, { title: 'Your network', heads: ['Notifications', 'Network status'], toggleIn: 0, rebuildIn: 1, statusIn: 1 });
+    assert.deepEqual(layout, { title: 'Your network', heads: ['Notifications', 'Network status', 'Muting'], toggleIn: 0, rebuildIn: 1, statusIn: 1 });
 
     // On by default, so the network block shows and fills in.
     assert.equal(await x.evaluate(`document.getElementById('wotfilter-toggle').checked`), true);

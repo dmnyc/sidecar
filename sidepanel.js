@@ -1262,6 +1262,8 @@
   // Settings → Appearance → Literary quotes. Same shape: on unless turned off.
   let showQuotes = true;
   let notifWotFilter = true;
+  // Settings → Your network → Ask for a reason after muting. On unless turned off.
+  let askMuteReason = true;
   let fiatCurrency = 'USD';   // Settings preference; the "fiat" leg of the denom cycle
   // "Bitcoin only": no local currency anywhere. The tap cycles sats and BTC, the price
   // chart (which is priced in that currency) is hidden, and no rate is fetched.
@@ -1898,6 +1900,7 @@
     // collapsed group you expand, not a reply you never see. Per account, as the network
     // it sorts by is.
     notifWotFilter = wotFilterFor(settings, state.activePubkey);
+    askMuteReason = !(settings && settings.muteReasonPrompt === false);
     // Redrawn now, so the bar and the Settings line drop what belonged to the account before
     // a switch, rather than keeping it up until the new account's build starts below.
     renderWotStatus();
@@ -2976,10 +2979,14 @@
       return !!(_wotPubkey === me && _wotSet && self.SidecarWot && self.SidecarWot.inNetwork(_wotSet, pubkey));
     },
     // Mute from the chat: the bell's writer, for the account on screen.
-    mute: async function(pubkey) {
+    // `noteId` is the chat message it was muted over, kept with the mute so the list can say
+    // why later. Asks for a reason after, as the bell does.
+    mute: async function(pubkey, noteId, name, relay) {
       const me = this.identity()?.pubkey;
       if (!me || !/^[a-f0-9]{64}$/.test(pubkey || '') || pubkey === me) throw new Error(t('Could not mute'));
-      return addPrivateMute(me, ['p', pubkey]);
+      const tag = isEventHex(noteId) ? muteTag('p', pubkey, '', noteId, relay) : ['p', pubkey];
+      // The chat says "Already muted" itself.
+      return muteAndAsk(me, tag, t('Muted {{name}}', { name: name || notifAuthorName(pubkey) }), { quietAlready: true });
     },
     createMentionEditor(options) { return createMentionEditor(options); },
     cachedProfiles(pubkeys) { return new Map(pubkeys.map(key=>[key,cachedProfile(key)]).filter(([,p])=>p)); },
@@ -8919,14 +8926,64 @@
   //
   // Serialized: two quick changes are two read-modify-writes, and run side by side the
   // second would publish a list that lacks the first.
+  // A tag may carry Mutable's context: ['p', <pubkey>, <reason>, <note id>].
   let _muteWrite = Promise.resolve();
-  function changeMute(pubkey, tag, remove) {
-    const run = _muteWrite.then(() => writeMute(pubkey, tag, remove));
+  function changeMute(pubkey, op) {
+    const run = _muteWrite.then(() => writeMute(pubkey, op));
     _muteWrite = run.catch(() => {});
     return run;
   }
-  const addPrivateMute = (pubkey, tag) => changeMute(pubkey, tag, false);
-  const removeMute = (pubkey, tag) => changeMute(pubkey, tag, true);
+  const addPrivateMute = (pubkey, tag) => changeMute(pubkey, { type: 'add', tag }).then((r) => r.changed);
+  const removeMute = (pubkey, tag) => changeMute(pubkey, { type: 'remove', tag }).then((r) => r.changed);
+  // Only a private entry's reason is edited: a public list is never rewritten for one.
+  const setMuteReason = (pubkey, tag, reason) => changeMute(pubkey, { type: 'reason', tag, reason });
+  // Public entries moved into the private part. Never the other way.
+  const makeMutesPrivate = (pubkey, keys) => changeMute(pubkey, { type: 'private', keys });
+
+  // ---- mute reasons ----
+  // MUTABLE'S SHAPE, so the two read each other's lists: the reason is the first extra
+  // field that is neither a relay address nor an event id, and the note is the first that
+  // is an event id. An entry with a note and no reason keeps an empty reason in its place.
+  // The six presets are stored as Mutable's own lowercase words and shown translated; any
+  // other text is shown as written.
+  const MUTE_REASONS = ['spam', 'nsfw', 'scam', 'impersonation', 'bot', 'harassment'];
+  const MUTE_REASON_MAX = 60;
+  function muteReasonLabel(r) {
+    const known = {
+      spam: t('Spam'), nsfw: t('NSFW'), scam: t('Scam'), impersonation: t('Impersonation'),
+      bot: t('Bot'), harassment: t('Harassment'),
+    };
+    return known[String(r || '').toLowerCase()] || String(r || '');
+  }
+  const isEventHex = (v) => /^[0-9a-f]{64}$/.test(v || '');
+  // A RELAY HINT FOR THE NOTE follows the note id: where it was seen, so a link to it can
+  // say where to look. Mutable's parser skips relay addresses for both the reason and the
+  // note, so the extra field reads as nothing there rather than as a reason.
+  const isRelayUrl = (v) => /^wss?:\/\/[^\s]+$/i.test(v || '');
+  function muteTagParts(tag) {
+    const rest = (Array.isArray(tag) ? tag.slice(2) : []).map((x) => String(x == null ? '' : x));
+    const note = rest.find(isEventHex) || '';
+    const after = note ? rest[rest.indexOf(note) + 1] : '';
+    return {
+      reason: rest.find((x) => x && !isRelayUrl(x) && !/^wss?:\/\//i.test(x) && !isEventHex(x)) || '',
+      note,
+      relay: isRelayUrl(after) ? after : '',
+    };
+  }
+  function muteTag(kind, value, reason, note, relay) {
+    const tag = [kind, value];
+    const why = cleanMuteReason(reason);
+    if (why || note) tag.push(why);
+    if (note) {
+      tag.push(note);
+      if (isRelayUrl(relay)) tag.push(relay);
+    }
+    return tag;
+  }
+  // One line of plain text, held to a length a row can show.
+  function cleanMuteReason(r) {
+    return String(r || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MUTE_REASON_MAX);
+  }
 
   // Sign a follow or mute list that takes ONE person out, the one the user tapped.
   //
@@ -8951,8 +9008,177 @@
     }
   }
 
-  async function writeMute(pubkey, tag, remove) {
-    if (!pubkey || state?.activePubkey !== pubkey) throw new Error(t('Switch back to this account first.'));
+  // THE REASON PICKER, in three bands:
+  //   1. the six reasons, short ones first, each row stretched to the full width so the
+  //      edges line up whatever the language;
+  //   2. a row of its own for Other (and No reason, when there is one to clear), which
+  //      becomes the text box and Save in place when Other is tapped, so nothing appears
+  //      underneath and the card does not jump;
+  //   3. nothing else: what the answer is and where it goes is the caller's to say.
+  // `current` is the reason already saved, marked as pressed; `onPick(reason)` gets '' for
+  // No reason.
+  const MUTE_REASON_ORDER = ['spam', 'scam', 'bot', 'nsfw', 'impersonation', 'harassment'];
+  function muteReasonPicker({ current, onPick, clearable }) {
+    const box = h('div', { className: 'mute-reason-picker' });
+    const chips = h('div', { className: 'mute-reason-chips' });
+    const cur = String(current || '').toLowerCase();
+    const known = MUTE_REASONS.includes(cur);
+    let busy = false;
+    const pick = async (r, btn) => {
+      if (busy) return;
+      busy = true;
+      box.querySelectorAll('button, input').forEach((b) => { b.disabled = true; });
+      if (btn) btn.setAttribute('aria-busy', 'true');
+      try { await onPick(r); } finally {
+        busy = false;
+        if (box.isConnected) box.querySelectorAll('button, input').forEach((b) => { b.disabled = false; });
+        if (btn) btn.removeAttribute('aria-busy');
+      }
+    };
+    for (const r of MUTE_REASON_ORDER) {
+      const b = h('button', { type: 'button', className: 'mute-reason-chip', textContent: muteReasonLabel(r) });
+      b.setAttribute('aria-pressed', String(cur === r));
+      b.addEventListener('click', () => pick(r, b));
+      chips.append(b);
+    }
+    // Says what it does: it opens a line to type in, and the pencil says the same.
+    const other = h('button', { type: 'button', className: 'mute-reason-chip mute-reason-other-btn' }, [
+      icon('edit'), h('span', { textContent: t('Enter a reason') }),
+    ]);
+    other.setAttribute('aria-pressed', String(!!cur && !known));
+    const more = h('div', { className: 'mute-reason-more' }, [other]);
+    if (clearable && cur) {
+      const clear = h('button', { type: 'button', className: 'mute-reason-chip ghost', textContent: t('No reason') });
+      clear.addEventListener('click', () => pick('', clear));
+      more.append(clear);
+    }
+    const input = h('input', { type: 'text', className: 'mute-reason-input', maxLength: MUTE_REASON_MAX, placeholder: t('Reason'), dir: 'auto' });
+    if (cur && !known) input.value = current;
+    const save = h('button', { type: 'button', className: 'secondary', textContent: t('Save') });
+    const otherRow = h('div', { className: 'mute-reason-other' }, [input, save]);
+    const typing = (on) => { otherRow.hidden = !on; more.hidden = on; };
+    typing(false);
+    other.addEventListener('click', () => { typing(true); input.focus(); });
+    // Escape puts the Other row back, so the text box is never a dead end.
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); saveOther(); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); typing(false); other.focus(); }
+    });
+    const saveOther = () => { const v = cleanMuteReason(input.value); if (v) pick(v, save); else input.focus(); };
+    save.addEventListener('click', saveOther);
+    box.append(chips, more, otherRow);
+    return box;
+  }
+
+  // AFTER A MUTE, AN OPTIONAL WHY. The mute itself is done by then; this only adds a reason
+  // to it, so ignoring it costs nothing. In the toast stack, where the "Muted" line would
+  // have gone, with its own close and a longer clock that stops while you are in it.
+  let _muteReasonOffer = null;
+  // MUTE, AND ASK WHY AT ONCE. The card opens on the tap that confirms the mute, while the
+  // mute is still being written (a read from the relays, a signature and a publish), not
+  // after: waiting for that made the card arrive seconds late. A reason picked meanwhile is
+  // written after the mute, since mute writes run one at a time in order. If the mute
+  // fails, the card goes and the caller says why; "Already muted" closes it too.
+  async function muteAndAsk(owner, tag, done, opts) {
+    const offer = offerMuteReason(owner, tag, done);
+    try {
+      const added = await addPrivateMute(owner, tag);
+      if (added) offer.confirm();
+      else {
+        offer.cancel();
+        if (!(opts && opts.quietAlready)) toast(t('Already muted'), 'success');
+      }
+      return added;
+    } catch (e) {
+      offer.cancel();
+      throw e;
+    }
+  }
+
+  // Returns { confirm, cancel }: confirm when the mute has been written, cancel when it was
+  // not. With the question off, nothing shows until confirm, which says "Muted".
+  function offerMuteReason(owner, tag, done) {
+    const host = document.getElementById('toasts');
+    // Turned off in Settings, or nowhere to ask: the plain "Muted" line, as before.
+    if (!askMuteReason || !host || !owner || !Array.isArray(tag)) {
+      return { confirm: () => toast(done, 'success', 'volume-x'), cancel: () => {} };
+    }
+    if (_muteReasonOffer) _muteReasonOffer.close();
+    let aborted = false; // the mute failed: a reason picked before then is not reported on
+    // In the toast stack, but not a toast's colors: it holds a question and buttons, so it
+    // wears the theme like the panel's other cards, not the fixed green of a passing notice.
+    const card = h('div', { className: 'toast mute-reason-offer', role: 'group' });
+    card.setAttribute('aria-label', done);
+    const head = h('div', { className: 'mute-reason-head' }, [
+      icon('volume-x'),
+      h('span', { className: 'mute-reason-title', textContent: done }),
+    ]);
+    const x = h('button', { type: 'button', className: 'mute-reason-close', title: t('Close') });
+    x.setAttribute('aria-label', t('Close'));
+    x.append(icon('x'));
+    head.append(x);
+    // The question and what becomes of the answer, together: it is the answer that is
+    // encrypted, so the note sits under the question, not at the foot with the opt-out.
+    const ask = h('div', { className: 'mute-reason-ask' }, [
+      h('div', { className: 'mute-reason-q', textContent: t('Why? (optional)') }),
+      h('div', { className: 'mute-reason-note', textContent: t('Encrypted, so only you can read it.') }),
+    ]);
+    let timer = null;
+    // Leaves the way a sheet does, a little faster than it came.
+    const close = () => {
+      clearTimeout(timer);
+      if (!card.isConnected || card.classList.contains('is-closing')) return;
+      card.classList.add('is-closing');
+      setTimeout(() => card.remove(), 200);
+      if (_muteReasonOffer && _muteReasonOffer.card === card) _muteReasonOffer = null;
+    };
+    const arm = () => { clearTimeout(timer); timer = setTimeout(close, 12000); };
+    const picker = muteReasonPicker({
+      // Gone on the tap, not after the write: the write is the relays' business, and the
+      // toast that follows says how it went.
+      onPick: (reason) => {
+        close();
+        setMuteReason(owner, tag, reason).then(
+          () => { if (!aborted) toast(t('Reason saved'), 'success'); },
+          (e) => { if (!aborted) toast((e && e.message) || t('Something went wrong.'), 'error'); },
+        );
+      },
+    });
+    x.addEventListener('click', close);
+    card.addEventListener('pointerenter', () => clearTimeout(timer));
+    card.addEventListener('pointerleave', () => { if (!card.contains(document.activeElement)) arm(); });
+    card.addEventListener('focusin', () => clearTimeout(timer));
+    card.addEventListener('focusout', () => setTimeout(() => { if (!card.contains(document.activeElement) && !card.matches(':hover')) arm(); }, 0));
+    // Small print: what happens to the answer, and the way to stop being asked without a
+    // trip to Settings (the same switch as Settings → Your network → Muting).
+    const never = h('button', { type: 'button', className: 'mute-reason-never', textContent: t('Don’t ask again') });
+    never.addEventListener('click', async () => {
+      askMuteReason = false;
+      const box = document.getElementById('mute-reason-toggle');
+      if (box) box.checked = false;
+      close();
+      try {
+        await call({ type: 'SIDECAR_SET_SETTINGS', settings: { muteReasonPrompt: false } });
+        toast(t('Turn it back on in Settings, under Your network.'), 'success');
+      } catch (e) {
+        toast((e && e.message) || t('Something went wrong.'), 'error');
+      }
+    });
+    const foot = h('div', { className: 'mute-reason-foot' }, [never]);
+    card.append(head, ask, picker, foot);
+    host.append(card);
+    // Laid out once at its starting size, then told to open, so the transition runs from
+    // there; no frame to wait on, which a panel in the background may never give.
+    void card.getBoundingClientRect();
+    card.classList.add('show');
+    arm();
+    _muteReasonOffer = { card, close };
+    return { confirm: () => {}, cancel: () => { aborted = true; close(); } };
+  }
+
+  // The account's mute list, read for an edit: the event, its private entries, and the
+  // scheme they were encrypted with. Fails closed (see changeMute above).
+  async function readMuteListForEdit(pubkey) {
     const relays = await listRelays(pubkey);
     const { list, profile, settled } = await readOwnList(pubkey, 10000, relays);
     // No list and no profile is a new account only when the relays settled it, and only while
@@ -8975,41 +9201,103 @@
       }
       if (!read) throw new Error(t('Could not read your private mutes, so nothing was changed.'));
     }
-    const same = (x) => Array.isArray(x) && x[0] === tag[0] && x[1] === tag[1];
-    const inPublic = !!list && list.tags.some(same);
-    const inHidden = hidden.some(same);
+    return { list, hidden, nip };
+  }
+
+  async function writeMute(pubkey, op) {
+    if (!pubkey || state?.activePubkey !== pubkey) throw new Error(t('Switch back to this account first.'));
+    const { list, hidden, nip } = await readMuteListForEdit(pubkey);
+    const key = (x) => (Array.isArray(x) ? x[0] + ':' + x[1] : '');
+    const same = (tag) => (x) => Array.isArray(x) && x[0] === tag[0] && x[1] === tag[1];
+    let tags = list ? list.tags.map((x) => x.slice()) : [];
+    let next = hidden.map((x) => (Array.isArray(x) ? x.slice() : x));
     let changed = false;
-    if (remove ? (inPublic || inHidden) : (!inPublic && !inHidden)) {
-      let content = list ? list.content : '';
-      if (!remove || inHidden) {
-        const next = remove ? hidden.filter((x) => !same(x)) : [...hidden, tag];
-        content = await call({ type: 'SIDECAR_OWNER_ENCRYPT', nip, plaintext: JSON.stringify(next), expectedPubkey: pubkey });
+    let rewrite = false; // whether the private part changes, and so is encrypted again
+    let removedPerson = '';
+    let moved = [];
+    const tag = op.tag;
+    if (op.type === 'add') {
+      if (!tags.some(same(tag)) && !next.some(same(tag))) {
+        next.push(tag.slice());
+        changed = rewrite = true;
       }
+    } else if (op.type === 'remove') {
+      if (tags.some(same(tag))) {
+        tags = tags.filter((x) => !same(tag)(x));
+        changed = true;
+        if (tag[0] === 'p') removedPerson = tag[1];
+      }
+      if (next.some(same(tag))) {
+        next = next.filter((x) => !same(tag)(x));
+        changed = rewrite = true;
+      }
+    } else if (op.type === 'reason') {
+      const at = next.findIndex(same(tag));
+      if (at < 0) throw new Error(t('Only a private mute can be given a reason.'));
+      const { reason, note, relay } = muteTagParts(next[at]);
+      const why = cleanMuteReason(op.reason);
+      if (why !== reason) {
+        next[at] = muteTag(tag[0], tag[1], why, note, relay);
+        changed = rewrite = true;
+      }
+    } else if (op.type === 'private') {
+      const want = new Set((op.keys || []).map(key));
+      const leaving = tags.filter((x) => want.has(key(x)) && ['p', 't', 'word', 'e'].includes(x[0]) && x[1]);
+      if (leaving.length) {
+        const inNext = new Set(next.map(key));
+        for (const x of leaving) if (!inNext.has(key(x))) next.push(x.slice());
+        const gone = new Set(leaving.map(key));
+        tags = tags.filter((x) => !gone.has(key(x)));
+        moved = leaving;
+        changed = rewrite = true;
+      }
+    }
+    if (changed) {
+      const content = rewrite
+        ? await call({ type: 'SIDECAR_OWNER_ENCRYPT', nip, plaintext: JSON.stringify(next), expectedPubkey: pubkey })
+        : (list ? list.content : '');
       const event = {
         kind: 10000,
         // Newer than what it replaces even within the same second.
         created_at: Math.max(Math.floor(Date.now() / 1000), list ? list.created_at + 1 : 0),
-        tags: list ? list.tags.filter((x) => !(remove && same(x))).map((x) => x.slice()) : [],
+        tags,
         content,
       };
-      // Unmuting the last person on the public part empties it: see signRemoval.
-      const signed = remove && inPublic && tag[0] === 'p'
-        ? await signRemoval(pubkey, event, list, tag[1])
-        : await call({ type: 'SIDECAR_OWNER_SIGN', expectedPubkey: pubkey, event });
+      let signed;
+      if (removedPerson) {
+        // Unmuting the last person on the public part empties it: see signRemoval.
+        signed = await signRemoval(pubkey, event, list, removedPerson);
+      } else if (moved.length) {
+        // MOVING IS NOT LOSING. The guard counts only the public people, so taking them into
+        // the private part reads as a list shrinking. Let it through only when every person
+        // leaving the public part is in the private part about to be signed.
+        const kept = new Set(next.map(key));
+        const safe = moved.every((x) => kept.has(key(x)));
+        try {
+          signed = await call({ type: 'SIDECAR_OWNER_SIGN', expectedPubkey: pubkey, event });
+        } catch (e) {
+          if (!(e && e.destructive) || !safe) throw e;
+          signed = await call({ type: 'SIDECAR_OWNER_SIGN', expectedPubkey: pubkey, event, confirmedDestructive: true });
+        }
+      } else {
+        signed = await call({ type: 'SIDECAR_OWNER_SIGN', expectedPubkey: pubkey, event });
+      }
       await publishSigned(signed);
       seedBaseline(pubkey, signed);
-      changed = true;
     }
     // Applied here even when nothing needed writing: the row or button that offered it
     // should go the same way either way.
-    const mine = _localMutes.get(pubkey) || new Map();
-    mine.set(tag[0] + ':' + tag[1], { tag, removed: !!remove });
-    _localMutes.set(pubkey, mine);
-    const set = _muteLists.get(pubkey) || emptyMuteSet();
-    applyLocalMutes(new Map([[tag[0] + ':' + tag[1], { tag, removed: !!remove }]]), set);
-    _muteLists.set(pubkey, set);
-    pruneNameMuted(pubkey);
-    return changed;
+    if (op.type === 'add' || op.type === 'remove') {
+      const entry = { tag, removed: op.type === 'remove' };
+      const mine = _localMutes.get(pubkey) || new Map();
+      mine.set(key(tag), entry);
+      _localMutes.set(pubkey, mine);
+      const set = _muteLists.get(pubkey) || emptyMuteSet();
+      applyLocalMutes(new Map([[key(tag), entry]]), set);
+      _muteLists.set(pubkey, set);
+      pruneNameMuted(pubkey);
+    }
+    return { changed, tags, hidden: next };
   }
 
   // Follow or unfollow, which is the same job as the mute list with a worse failure: a
@@ -9221,12 +9509,12 @@
       muted = !was;
       paintMute();
       try {
-        const changed = was
-          ? await removeMute(owner, ['p', c.pubkey])
-          : await addPrivateMute(owner, ['p', c.pubkey]);
-        toast(was
-          ? (changed ? t('Unmuted {{name}}', { name: c.name }) : t('{{name}} is not on your mute list.', { name: c.name }))
-          : (changed ? t('Muted {{name}}', { name: c.name }) : t('Already muted')), 'success');
+        if (was) {
+          const changed = await removeMute(owner, ['p', c.pubkey]);
+          toast(changed ? t('Unmuted {{name}}', { name: c.name }) : t('{{name}} is not on your mute list.', { name: c.name }), 'success');
+        } else {
+          await muteAndAsk(owner, ['p', c.pubkey], t('Muted {{name}}', { name: c.name }));
+        }
       } catch (e) {
         muted = was;
         paintMute();
@@ -9900,7 +10188,10 @@
       if (mt) {
         const personName = mt.person ? notifAuthorName(mt.person) : '';
         const rows = [
-          mt.person && { glyph: 'volume-x', label: t('Mute {{name}}', { name: personName }), done: t('Muted {{name}}', { name: personName }), tag: ['p', mt.person] },
+          // The person carries the note they were muted over, when the row is theirs (a zap
+          // receipt is the wallet's, not theirs), so the list can say why later.
+          mt.person && { glyph: 'volume-x', label: t('Mute {{name}}', { name: personName }), done: t('Muted {{name}}', { name: personName }),
+            tag: mt.source && mt.source.pubkey === mt.person && isEventHex(mt.source.id) ? muteTag('p', mt.person, '', mt.source.id) : ['p', mt.person] },
           mt.note && { glyph: 'volume-x', label: t('Mute this note and replies'), done: t('Note muted'), tag: ['e', mt.note] },
           mt.thread && { glyph: 'volume-x', label: t('Mute the whole thread'), done: t('Thread muted'), tag: ['e', mt.thread] },
         ].filter(Boolean);
@@ -9931,8 +10222,14 @@
             // its menu as it was, so the error has something to point at.
             if (mt.item) mt.item.classList.add('hidden');
             try {
-              const added = await addPrivateMute(mt.pubkey, r.tag);
-              toast(added ? r.done : t('Already muted'), 'success');
+              // Where the note can be found: the account's read relays are where the bell
+              // reads it, and where a reply to the account is sent.
+              let tag = r.tag;
+              if (tag[0] === 'p' && isEventHex(tag[3])) {
+                const relay = ((await readRelayUrls(mt.pubkey).catch(() => [])) || [])[0];
+                tag = muteTag('p', tag[1], '', tag[3], relay);
+              }
+              await muteAndAsk(mt.pubkey, tag, r.done);
               setOpen(false);
             } catch (e2) {
               if (mt.item) mt.item.classList.remove('hidden');
@@ -10156,7 +10453,7 @@
 
       // The ⋮ menu opens directly under the line it came from, not at the foot of a row
       // that may be a note, three thumbnails and an action bar tall.
-      const moreMenu = buildEventMenu(ev, linkTarget, { mute: { ...muteTargets(ev, a.pubkey), pubkey: a.pubkey, item } });
+      const moreMenu = buildEventMenu(ev, linkTarget, { mute: { ...muteTargets(ev, a.pubkey), pubkey: a.pubkey, item, source: ev } });
       item.appendChild(moreMenu.panel);
 
       // A note or a comment can be answered, reacted to and zapped. A reaction, a repost
@@ -14010,6 +14307,7 @@
       const acct = (state.accounts || []).find((a) => a.pubkey === state.activePubkey);
       wotScope.textContent = acct && (state.accounts || []).length > 1 ? t('Notifications for {{name}}', { name: displayName(acct) }) : t('Notifications');
     }
+    $('mute-reason-toggle').checked = settings.muteReasonPrompt !== false; // default on
     renderWotStatus();
     const statusBlock = $('wot-status-block');
     if (statusBlock) statusBlock.classList.toggle('hidden', !notifWotFilter);
@@ -15465,6 +15763,7 @@
     maybeSuggestLud16(lud16Notice, active, content);
 
     renderNip65Section(view, active);
+    renderMuteSection(view, active, () => paintMuteCount(active.pubkey, muteNum, muteStat));
     renderRecoverySection(view, active);
     if (scrollNip65) {
       const block = view.querySelector('.nip65-setting');
@@ -22093,6 +22392,330 @@
     });
   }
 
+  // ---- the mute list, on the Profile tab ----
+  // EVERY MUTE, WITH ITS CONTEXT. New mutes go into the private part only, and a public part
+  // written by another app is never rewritten here except to take entries OUT of it: into
+  // the private part ("Make private"), or off the list (Unmute). Nothing goes the other way.
+  // Each private entry can carry a reason and the note it was muted over, in Mutable's
+  // shape, so the two apps read each other's; Mutable is linked for anything finer.
+  //
+  // CLOSED UNTIL ASKED. The counts above are already loaded; reading the whole list again
+  // takes every relay, and decrypting its private part, so it waits for Review mutes.
+  const MUTABLE_URL = 'https://mutable.top';
+  const MUTE_SHOW = 25;
+  function renderMuteSection(view, active, onChange) {
+    const pubkey = active.pubkey;
+    const setting = h('div', { className: 'setting mute-setting' });
+    const status = h('p', { className: 'hint compact mute-status' });
+    // Laid out like Data recovery beside it: full-width buttons in an export block, and a
+    // centered credit with the app's mark under them.
+    const open = h('button', { className: 'secondary mute-open', textContent: t('Review mutes') });
+    const openRow = h('div', { className: 'mute-open-row' }, [open]);
+    const retry = h('button', { className: 'secondary', textContent: t('Try again') });
+    const retryRow = h('div', { className: 'mute-retry-row' }, [retry]);
+    retryRow.hidden = true;
+    const moveAll = h('button', { className: 'secondary mute-move-all' });
+    const moveRow = h('div', { className: 'mute-move-row' }, [moveAll]);
+    moveRow.hidden = true;
+    const groups = h('div', { className: 'mute-groups' });
+    const mutable = h('a', { className: 'lazarus-credit mutable-credit', href: MUTABLE_URL, target: '_blank', rel: 'noopener noreferrer' });
+    // Mutable's own lockup, inline: its mark and its name as it writes it, lowercase, in the
+    // theme's main ink. The name is not translated; the words around it are.
+    const lockup = h('span', { className: 'mutable-lockup' }, [
+      h('img', { className: 'mutable-mark', src: 'icons/apps/mutable.svg', alt: '' }),
+      h('span', { className: 'mutable-name', textContent: 'mutable' }),
+    ]);
+    mutable.append(h('span', { className: 'mutable-credit-line' }, I18N.fill(t('Manage in {{app}}'), { app: lockup })));
+    const block = h('div', { className: 'export-block mute-block' }, [status, openRow, retryRow, moveRow, groups, mutable]);
+    setting.append(
+      h('h3', { textContent: t('Mute list') }),
+      h('p', { className: 'hint', textContent: t('New mutes are saved privately, so only you can see them. Public mutes stay as they are until you make them private.') }),
+      block
+    );
+    view.append(setting);
+
+    // The summary, from the list the Profile already loaded.
+    readRelayUrls(pubkey).then((relays) => loadMuteList(pubkey, relays)).then((m) => {
+      if (data || !setting.isConnected) return;
+      const bits = [];
+      if (m.pubkeys.size) bits.push(tn('{{count}} person', '{{count}} people', m.pubkeys.size));
+      if (m.hashtags.size) bits.push(tn('{{count}} hashtag', '{{count}} hashtags', m.hashtags.size));
+      if (m.words.length) bits.push(tn('{{count}} word', '{{count}} words', m.words.length));
+      if (m.threads.size) bits.push(tn('{{count}} thread', '{{count}} threads', m.threads.size));
+      status.textContent = bits.length ? bits.join(' · ') : t('Nothing muted yet.');
+    }).catch(() => {});
+
+    let data = null; // { tags, hidden }: the public tags and the private entries, as read
+    let busy = false;
+    const shown = { p: MUTE_SHOW, t: MUTE_SHOW, word: MUTE_SHOW, e: MUTE_SHOW };
+
+    async function load() {
+      open.disabled = true;
+      retryRow.hidden = true;
+      status.textContent = t('Loading…');
+      try {
+        const { list, hidden } = await readMuteListForEdit(pubkey);
+        data = { tags: list ? list.tags : [], hidden };
+        openRow.hidden = true;
+        paint();
+      } catch (e) {
+        status.textContent = (e && e.message) || t('Could not read your mute list.');
+        retryRow.hidden = false;
+      } finally {
+        open.disabled = false;
+      }
+    }
+    open.addEventListener('click', load);
+    retry.addEventListener('click', load);
+
+    // Every change goes through the same guarded writer as a mute from the bell, and the
+    // list is redrawn from what it wrote.
+    async function apply(op, okText) {
+      if (busy) return false;
+      busy = true;
+      try {
+        const r = await changeMute(pubkey, op);
+        data = { tags: r.tags, hidden: r.hidden };
+        paint();
+        if (okText) toast(okText, 'success');
+        if (onChange) onChange();
+        return true;
+      } catch (e) {
+        toast((e && e.message) || t('Something went wrong.'), 'error');
+        return false;
+      } finally {
+        busy = false;
+      }
+    }
+
+    const KINDS = ['p', 't', 'word', 'e'];
+    const keyOf = (x) => x[0] + ':' + x[1];
+    function entries() {
+      const byKey = new Map();
+      // `at` is where the entry sits. Every app appends a new mute, so later is newer, and
+      // the private part is newer than the public one: mutes have been private by default
+      // for years. A mute list carries no dates, so this order is the only "when" there is.
+      data.tags.forEach((x, i) => {
+        if (!Array.isArray(x) || !KINDS.includes(x[0]) || !x[1]) return;
+        byKey.set(keyOf(x), { tag: x, isPublic: true, isPrivate: false, at: i });
+      });
+      data.hidden.forEach((x, i) => {
+        if (!Array.isArray(x) || !KINDS.includes(x[0]) || !x[1]) return;
+        const had = byKey.get(keyOf(x));
+        // The private copy's context wins: it is the one Sidecar writes reasons to.
+        byKey.set(keyOf(x), { tag: x, isPublic: !!had, isPrivate: true, at: 1e6 + i });
+      });
+      return [...byKey.values()];
+    }
+
+    // A two-tap icon, as the mute button on a person card is: the first tap turns it into a
+    // check and says what the next one does, and it falls back after a few seconds.
+    function twoTap(glyph, label, armedLabel, run) {
+      const b = h('button', { type: 'button', className: 'icon-btn sm', title: label });
+      b.setAttribute('aria-label', label);
+      b.append(icon(glyph));
+      let armed = null;
+      const disarm = () => {
+        clearTimeout(armed); armed = null;
+        b.classList.remove('armed'); b.replaceChildren(icon(glyph));
+        b.title = label; b.setAttribute('aria-label', label);
+      };
+      b.addEventListener('click', async () => {
+        if (busy) return;
+        if (!armed) {
+          b.classList.add('armed'); b.replaceChildren(icon('check'));
+          b.title = armedLabel; b.setAttribute('aria-label', armedLabel);
+          toast(armedLabel, 'success', glyph);
+          armed = setTimeout(disarm, 4000);
+          return;
+        }
+        disarm();
+        b.disabled = true;
+        await run();
+        if (b.isConnected) b.disabled = false;
+      });
+      return b;
+    }
+
+    // An nevent, not a bare id: the relay it was seen on and its author, so the client
+    // knows where to look. A chat message lives on its stream's relays, not on general ones.
+    async function openNote(id, relay, author) {
+      try {
+        const client = await preferredClient();
+        const ptr = { id, relays: relay ? [relay] : [] };
+        if (author) ptr.author = author;
+        openInClient(client.url(NT.nip19.neventEncode(ptr)));
+      } catch (_) {}
+    }
+
+    function row(en) {
+      const [kind, value] = en.tag;
+      const { reason, note, relay } = en.isPrivate ? muteTagParts(en.tag) : muteTagParts([]);
+      const item = h('div', { className: 'item mute-item' });
+      const main = h('div', { className: 'item-main' });
+      const label = h('div', { className: 'item-label', dir: 'auto' });
+      if (kind === 'p') {
+        const prof = cachedProfile(value);
+        item.append(avatarEl(prof ? { picture: prof.picture } : null, 'mute-avatar'));
+        // The name is the way in for a keyboard; the rest of the row is for a pointer.
+        const name = h('button', { type: 'button', className: 'mute-name', textContent: notifAuthorName(value) });
+        name.dataset.pubkey = value;
+        label.append(name);
+        item.classList.add('mute-item-person');
+        item.addEventListener('click', (e) => {
+          if (e.target.closest('.item-actions, .mute-item-picker, .mute-view-note')) return;
+          openProfileSheet(value);
+        });
+      }
+      main.append(label);
+      const sub = h('div', { className: 'mute-sub' });
+      if (en.isPublic) sub.append(h('span', { className: 'mute-public', textContent: t('Public') }));
+      if (reason) sub.append(h('span', { className: 'mute-reason', dir: 'auto', textContent: muteReasonLabel(reason) }));
+      const noteId = kind === 'e' ? value : note;
+      if (noteId) {
+        const view = h('button', { type: 'button', className: 'linkish mute-view-note', textContent: t('View note') });
+        // A note kept with a person was theirs; a muted thread's author is not known here.
+        view.addEventListener('click', () => openNote(noteId, kind === 'e' ? '' : relay, kind === 'p' ? value : ''));
+        sub.append(view);
+      }
+      if (sub.childNodes.length) main.append(sub);
+      item.append(main);
+
+      const actions = h('div', { className: 'item-actions' });
+      let picker = null;
+      if (en.isPublic) {
+        actions.append(twoTap('lock', t('Make private'), t('Tap again to make private'),
+          () => apply({ type: 'private', keys: [en.tag] }, t('Moved to private'))));
+      } else {
+        const edit = h('button', { type: 'button', className: 'icon-btn sm', title: t('Reason') });
+        edit.setAttribute('aria-label', t('Reason'));
+        edit.setAttribute('aria-expanded', 'false');
+        edit.append(icon('edit'));
+        edit.addEventListener('click', () => {
+          if (picker) { picker.remove(); picker = null; edit.setAttribute('aria-expanded', 'false'); return; }
+          picker = muteReasonPicker({
+            current: reason,
+            clearable: true,
+            onPick: (r) => apply({ type: 'reason', tag: en.tag, reason: r }, t('Reason saved')),
+          });
+          picker.classList.add('mute-item-picker');
+          item.append(picker);
+          edit.setAttribute('aria-expanded', 'true');
+        });
+        actions.append(edit);
+      }
+      actions.append(twoTap('volume-2', t('Unmute'), t('Tap again to unmute'),
+        () => apply({ type: 'remove', tag: en.tag }, t('Unmuted'))));
+      item.append(actions);
+      return item;
+    }
+
+    // PEOPLE ONLY. Hashtags, words and threads are counted and handed to Mutable, which has
+    // the room to manage them; this list is the people, sorted three ways.
+    let sortBy = 'recent';
+    let namesLoading = false;
+    const asked = new Set(); // people whose names were asked for: once each, found or not
+    const sortLabel = h('label', { className: 'mute-sort' }, [h('span', { textContent: t('Sort') })]);
+    const sortSel = h('select', {}, [
+      h('option', { value: 'recent', textContent: t('Recently added') }),
+      h('option', { value: 'name', textContent: t('Name') }),
+      h('option', { value: 'reason', textContent: t('Reason') }),
+    ]);
+    sortLabel.append(sortSel);
+    sortSel.addEventListener('change', () => { sortBy = sortSel.value; paint(); });
+    const others = h('p', { className: 'hint compact mute-others' });
+    const nameOf = (pk) => (cachedProfile(pk)?.name || notifAuthorName(pk)).toLocaleLowerCase();
+    function sorted(people) {
+      const recent = (a, b) => b.at - a.at;
+      if (sortBy === 'name') return people.slice().sort((a, b) => nameOf(a.tag[1]).localeCompare(nameOf(b.tag[1]), I18N.lang) || recent(a, b));
+      if (sortBy === 'reason') {
+        const why = (en) => (en.isPrivate ? muteReasonLabel(muteTagParts(en.tag).reason) : '').toLocaleLowerCase();
+        // People with a reason first, grouped by it; the rest after, newest first.
+        return people.slice().sort((a, b) => {
+          const x = why(a), y = why(b);
+          if (!x !== !y) return x ? -1 : 1;
+          return x.localeCompare(y, I18N.lang) || recent(a, b);
+        });
+      }
+      return people.slice().sort(recent);
+    }
+
+    function paint() {
+      groups.replaceChildren();
+      const all = entries();
+      const people = all.filter((en) => en.tag[0] === 'p');
+      const count = (k) => all.filter((en) => en.tag[0] === k).length;
+      const rest = [];
+      if (count('t')) rest.push(tn('{{count}} hashtag', '{{count}} hashtags', count('t')));
+      if (count('word')) rest.push(tn('{{count}} word', '{{count}} words', count('word')));
+      if (count('e')) rest.push(tn('{{count}} thread', '{{count}} threads', count('e')));
+      status.textContent = all.length ? '' : t('Nothing muted yet.');
+      status.hidden = !!all.length;
+      moveRow.hidden = !people.some((en) => en.isPublic);
+      moveAll.textContent = t('Make all public mutes private');
+      if (people.length) {
+        const head = h('div', { className: 'mute-group-head' }, [
+          h('h4', { className: 'mute-group-title' }, [
+            h('span', { textContent: t('People') }),
+            h('span', { className: 'modal-tab-count', textContent: I18N.fmtNum(people.length) }),
+          ]),
+          sortLabel,
+        ]);
+        const list = h('div', { className: 'list flat mute-list' });
+        for (const en of sorted(people).slice(0, shown.p)) list.append(row(en));
+        groups.append(head, list);
+        if (people.length > shown.p) {
+          const more = h('button', { type: 'button', className: 'account-list-more', textContent: t('Show all {{count}}', { count: I18N.fmtNum(people.length) }) });
+          more.addEventListener('click', () => { shown.p = Infinity; paint(); });
+          groups.append(more);
+        }
+      }
+      // Said, not hidden: what else is on the list, and where it is managed.
+      others.textContent = rest.length ? t('Also muted: {{list}}. Manage these in Mutable.', { list: rest.join(', ') }) : '';
+      others.hidden = !rest.length;
+      groups.append(others);
+
+      // Names and pictures. Sorting by name needs every name, so it asks for all of them
+      // once and sorts again when they are in; otherwise only the rows shown.
+      const want = sortBy === 'name' ? people.map((en) => en.tag[1]) : [...groups.querySelectorAll('.mute-name')].map((el) => el.dataset.pubkey);
+      const need = want.filter((pk) => !cachedProfile(pk) && !asked.has(pk));
+      if (need.length && !namesLoading) {
+        namesLoading = true;
+        need.forEach((pk) => asked.add(pk));
+        profilesFor(need).then(() => {
+          namesLoading = false;
+          if (!setting.isConnected) return;
+          if (sortBy === 'name') { paint(); return; }
+          for (const el of groups.querySelectorAll('.mute-name')) {
+            const pk = el.dataset.pubkey;
+            el.textContent = notifAuthorName(pk);
+            const prof = cachedProfile(pk);
+            const av = el.closest('.mute-item')?.querySelector('.mute-avatar');
+            if (av && prof) applyAvatar(av, { picture: prof.picture });
+          }
+        }).catch(() => { namesLoading = false; });
+      }
+    }
+
+    // All of them at once: one write, two taps, the label rewritten in place.
+    let moveArmed = null;
+    moveAll.addEventListener('click', async () => {
+      if (busy || !data) return;
+      const keys = entries().filter((en) => en.isPublic && en.tag[0] === 'p').map((en) => en.tag);
+      if (!moveArmed) {
+        moveAll.textContent = t('Tap again to make them private');
+        moveAll.classList.add('armed');
+        moveArmed = setTimeout(() => { moveArmed = null; moveAll.classList.remove('armed'); paint(); }, 4000);
+        return;
+      }
+      clearTimeout(moveArmed); moveArmed = null;
+      moveAll.classList.remove('armed');
+      moveAll.disabled = true;
+      await apply({ type: 'private', keys }, t('Moved to private'));
+      moveAll.disabled = false;
+    });
+  }
+
   function renderNip65Section(view, active) {
     const setting = h('div', { className: 'setting nip65-setting' });
     setting.append(
@@ -28676,6 +29299,11 @@
     const btn = e.target;
     btn.disabled = true;
     try { await rebuildWot(); } finally { btn.disabled = false; }
+  });
+
+  $('mute-reason-toggle').addEventListener('change', async (e) => {
+    askMuteReason = e.target.checked;
+    await call({ type: 'SIDECAR_SET_SETTINGS', settings: { muteReasonPrompt: e.target.checked } });
   });
 
   $('wotfilter-toggle').addEventListener('change', async (e) => {

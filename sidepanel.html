@@ -672,6 +672,15 @@
             </div>
           </div>
 
+          <!-- After a mute, the panel asks why (offerMuteReason). On by default; off, a mute
+               says only "Muted", as it did before. One switch for the panel, not per account:
+               it is about how muting feels, not about whose list it is. -->
+          <div class="setting">
+            <h4 data-i18n="Muting">Muting</h4>
+            <p class="hint" data-i18n="A mute made from a note keeps a link to that note, and the reason if you give one. Only you can see either.">A mute made from a note keeps a link to that note, and the reason if you give one. Only you can see either.</p>
+            <label class="toggle-row"><input type="checkbox" id="mute-reason-toggle" /> <span data-i18n="Ask for a reason after muting">Ask for a reason after muting</span></label>
+          </div>
+
         </div>
       </section>
 

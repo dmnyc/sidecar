@@ -1647,7 +1647,7 @@ html[dir="rtl"] .modal-sheet > .modal-eyebrow { letter-spacing: 0; }
    at equal specificity, so each needs its own. The test reads this file and fails on an
    avatar that sets its image full size after the rule above with no override. */
 .bm-av.avatar-ph img, .site-bound-av.avatar-ph img, .ac-item-av.avatar-ph img,
-.embed-av.avatar-ph img, .peek-avatar.avatar-ph img, .poll-voter-av.avatar-ph img {
+.embed-av.avatar-ph img, .peek-avatar.avatar-ph img, .poll-voter-av.avatar-ph img, .mute-avatar.avatar-ph img {
   width: 60%; height: 60%; margin: 20%; object-fit: contain; opacity: 0.72;
 }
 
@@ -7710,3 +7710,123 @@ a.thread-anc:hover { background: var(--hover-soft); color: var(--text); }
 /* An approval asked from a tab that is not in view (twin of prompt.html's .host-tab). */
 .approval-host-tab { font-size: 12.5px; color: var(--muted); margin: 0 0 4px; }
 .approval-host-tab-show { background: none; border: none; padding: 0; font: inherit; color: var(--lav); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+
+/* ===== the mute list (Profile) and the reason asked after a mute ===== */
+.mute-setting .mute-groups { display: flex; flex-direction: column; gap: 8px; }
+.mute-group-title { display: flex; align-items: center; margin: 10px 0 2px; }
+.mute-item { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.mute-avatar {
+  width: 30px; height: 30px; border-radius: 50%; overflow: hidden; flex-shrink: 0;
+  background: linear-gradient(180deg, var(--av-from), var(--av-to));
+}
+.mute-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Prose: truncates on one line; the facts are each short. */
+.mute-sub {
+  display: flex; align-items: baseline; gap: 8px; margin-top: 2px; min-width: 0;
+  font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden;
+}
+.mute-sub > * { overflow: hidden; text-overflow: ellipsis; }
+.mute-public { color: var(--lav); font-weight: 600; flex-shrink: 0; }
+.mute-reason { min-width: 0; }
+.mute-view-note {
+  background: none; border: none; padding: 0; font: inherit; color: var(--lav);
+  text-decoration: underline; text-underline-offset: 2px; cursor: pointer; flex-shrink: 0;
+}
+/* The picker takes its own full-width row under the entry, never a slot beside it. */
+/* In the toast stack, but drawn like the panel's cards: the theme's surface, border and
+   ink, not a toast's fixed green. It holds a question and buttons, not a passing notice.
+   A column instead of a row, and no tap-anywhere-to-close, since it holds buttons. */
+.toast.mute-reason-offer {
+  flex-direction: column; align-items: stretch; gap: 8px; cursor: default;
+  background: linear-gradient(160deg, var(--velvet-1), var(--velvet-2));
+  border-color: var(--border-strong);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  padding: 14px;
+  gap: 0;
+  /* In and out like the panel's sheets (.modal): a small scale and a fade, on the same
+     timings, leaving faster than it arrives. Grows from its foot, where it sits. */
+  transform-origin: bottom center;
+  transform: scale(var(--modal-scale));
+  opacity: 0;
+  filter: none;
+  transition:
+    transform var(--modal-open-dur) var(--modal-ease),
+    opacity var(--modal-open-dur) var(--modal-ease);
+}
+.toast.mute-reason-offer.show { transform: scale(1); opacity: 1; filter: none; }
+.toast.mute-reason-offer.is-closing {
+  transform: scale(var(--modal-scale-close));
+  opacity: 0;
+  transition:
+    transform var(--modal-close-dur) var(--modal-ease),
+    opacity var(--modal-close-dur) var(--modal-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast.mute-reason-offer { transition: none !important; }
+}
+.mute-reason-head { display: flex; align-items: center; gap: 10px; }
+.mute-reason-head > svg { color: var(--lav); }
+.mute-reason-title { flex: 1; min-width: 0; }
+.mute-reason-close {
+  background: none; border: none; padding: 2px; color: var(--muted); cursor: pointer; display: inline-flex;
+}
+.mute-reason-close svg { width: 16px; height: 16px; }
+
+/* The picker: six reasons in rows that fill the width, then one row for Other. Chips keep
+   their size; each one grows to share its row, so every row ends at the same edge. */
+.mute-reason-picker { display: flex; flex-direction: column; gap: 6px; }
+.mute-reason-chips, .mute-reason-more { display: flex; flex-wrap: wrap; gap: 6px; }
+.mute-reason-chip {
+  flex: 1 1 auto; text-align: center;
+  padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--hover-faint); color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.mute-reason-chip[aria-pressed="true"] { border-color: var(--lav); color: var(--lav); }
+.mute-reason-chip.ghost { background: none; }
+.mute-reason-chip:disabled { opacity: 0.6; cursor: default; }
+.mute-reason-more[hidden], .mute-reason-other[hidden] { display: none; }
+/* Other, typing: the same row's place, the box taking what Save leaves. */
+.mute-reason-other { display: flex; gap: 6px; }
+.mute-reason-other .mute-reason-input { flex: 1; min-width: 0; }
+
+/* The card: a header line, the question with its note, the picker, the opt-out. */
+.mute-reason-ask { margin: 6px 0 12px; }
+.mute-reason-q { font-weight: 600; }
+.mute-reason-note { margin-top: 2px; font-size: 12px; font-weight: 500; color: var(--muted); }
+.mute-reason-foot { display: flex; justify-content: flex-end; margin-top: 10px; }
+.mute-reason-never {
+  background: none; border: none; padding: 2px 0; font: inherit; font-size: 12px; font-weight: 500;
+  color: var(--muted); cursor: pointer; text-decoration: underline; text-underline-offset: 2px;
+}
+/* On the Profile list, under its row. */
+.mute-item-picker { flex-basis: 100%; margin-top: 4px; }
+.mute-reason-other-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.mute-reason-other-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+/* The mute list's block, spaced like Data recovery beside it: the summary, the buttons full
+   width, the groups, then the Mutable credit centered under them with its mark. */
+.mute-block .mute-status { margin: 0 0 10px; }
+.mute-block .mute-status[hidden] { display: none; }
+.mute-block .mute-groups { margin-top: 4px; }
+.mute-block .mute-groups:empty { display: none; }
+.mute-block .mutable-credit { margin-top: 8px; }
+.mutable-credit-line { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 5px; }
+.mutable-lockup { display: inline-flex; align-items: center; gap: 5px; }
+.mutable-mark { width: 16px; height: 16px; display: block; flex: none; }
+.mutable-name { color: var(--text); font-weight: 600; }
+.mutable-credit:hover span { text-decoration: none; }
+.mutable-credit:hover .mutable-credit-line { text-decoration: underline; }
+
+/* People only: a heading with the count, the sort beside it, and rows that open the person. */
+.mute-group-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 2px; }
+.mute-group-head .mute-group-title { margin: 0; }
+.mute-sort { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); flex-shrink: 0; }
+.mute-sort select { width: auto; font-size: 13px; }
+.mute-item-person { cursor: pointer; }
+.mute-name {
+  background: none; border: none; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer;
+  max-width: 100%; text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;
+}
+.mute-others { margin-top: 10px; }
+.mute-others[hidden] { display: none; }

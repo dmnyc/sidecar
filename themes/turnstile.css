@@ -199,6 +199,7 @@
 [data-theme="turnstile"] .site-bound-av:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .compose-author-av:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .ac-item-av:not(.theme-card):not(.theme-card *),
+[data-theme="turnstile"] .mute-avatar:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .embed-av:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .ln-recipient-avatar:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .compose-thumb-x:not(.theme-card):not(.theme-card *),

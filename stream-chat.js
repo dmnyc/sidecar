@@ -337,7 +337,7 @@
           mute.onclick=async()=>{
             if(muteArmed?.id!==event.id){disarmMute();muteArmed={id:event.id,timer:setTimeout(disarmMute,4000)};row.classList.add('mute-armed');return;}
             disarmMute();const by=account;mutingNow.set(event.pubkey,by);paint(true);
-            try{const added=await bridge()?.mute(event.pubkey);setNotice(added===false?t('Already muted'):t('Muted {{name}}',{name:who}),2500);}
+            try{const added=await bridge()?.mute(event.pubkey,event.id,who,sources()[0]);if(added===false)setNotice(t('Already muted'),2500);}
             catch(e){if(mutingNow.get(event.pubkey)===by)mutingNow.delete(event.pubkey);setNotice(e?.message || t('Could not mute'),7000);paint(true);}
           };
           actions.append(armed,mute);
