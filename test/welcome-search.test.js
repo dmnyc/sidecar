@@ -36,7 +36,7 @@ function page(cards = CARDS()) {
   const listeners = {};
   const box = { value: '', addEventListener(type, f) { listeners[type] = f; } };
   const ctx = {
-    document: { querySelectorAll: () => cards, getElementById: (id) => (id === 'no-match' ? none : id === 'search' ? box : null) },
+    document: { querySelector: () => null, querySelectorAll: () => cards, getElementById: (id) => (id === 'no-match' ? none : id === 'search' ? box : null) },
     t: (text, vars) => (vars ? text.replace('{{query}}', vars.query) : text),
   };
   vm.createContext(ctx);
