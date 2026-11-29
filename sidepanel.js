@@ -628,7 +628,9 @@
   //
   // Returns the element either way, with .close() on it, so a caller holding a progress
   // toast can retire it through the same fade the timer would have used.
-  function toast(message, type) {
+  // `glyph` names the icon when the default (a check, or an alert for an error) would say the
+  // wrong thing: a prompt to tap again has not done anything yet.
+  function toast(message, type, glyph) {
     const host = document.getElementById('toasts');
     const holds = type === 'progress';
     const cls = 'toast toast-' + (type === 'error' ? 'error' : holds ? 'progress' : 'success');
@@ -645,7 +647,7 @@
     t.className = cls;
     t.dataset.msg = message;
     if (holds) t.appendChild(h('span', { className: 'toast-spin' }));
-    else t.appendChild(icon(type === 'error' ? 'alert' : 'check'));
+    else t.appendChild(icon(glyph || (type === 'error' ? 'alert' : 'check')));
     const span = document.createElement('span');
     span.textContent = message;
     t.appendChild(span);
@@ -9014,6 +9016,8 @@
     // MUTING AND UNMUTING BOTH TAKE A SECOND TAP, as they do in the bell. An icon has no
     // words to rewrite, so the first tap turns it into a red check and says what the next
     // one does in its tooltip and its screen-reader name; it falls back after a few seconds.
+    // And in a toast: a tooltip shows only on hover, so the red check alone read as a tap
+    // that had done nothing, and it took three tries to find the second tap.
     let muteArmed = null;
     const disarmMute = () => {
       clearTimeout(muteArmed);
@@ -9028,6 +9032,7 @@
         muteBtn.title = label;
         muteBtn.setAttribute('aria-label', label);
         muteBtn.classList.add('armed');
+        toast(label, 'success', muted ? 'volume-2' : 'volume-x');
         muteArmed = setTimeout(disarmMute, 4000);
         return;
       }
