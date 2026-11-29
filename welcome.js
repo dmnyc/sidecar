@@ -787,7 +787,18 @@ function renderGrid() {
   slot.appendChild(slotName);
   slot.appendChild(slotCta);
   grid.appendChild(slot);
+  // Re-measured whenever the grid's width changes (columns, a long translation).
+  // Width only: the slot's own height changes the grid's, and reacting to that would loop.
+  let gridWidth = 0;
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver((entries) => {
+      const w = Math.round(entries[0].contentRect.width);
+      if (w !== gridWidth) { gridWidth = w; sizeSlot(); }
+    }).observe(grid);
+  }
+  sizeSlot();
 }
+
 
 (async () => {
   await I18N.ready;
@@ -805,6 +816,24 @@ function cardMatches(card, cat, words) {
   const text = card.dataset.search || '';
   return words.every(word => text.includes(word));
 }
+// THE OPEN SLOT IS AS TALL AS AN APP CARD WHEREVER IT LANDS. On a row with app cards the
+// grid stretches it to match them; on a row of its own it shrank to its two lines and read
+// as a leftover rather than a place. So, alone on its row, it takes the height of the row
+// above. Measured rather than set in CSS: `grid-auto-rows: 1fr` would also even out every
+// row of app cards, and a fixed height would drift from the card's as the card changes.
+function sizeSlot() {
+  const slot = document.querySelector('.grid .app-slot');
+  if (!slot) return;
+  slot.style.minHeight = '';
+  const cards = [...document.querySelectorAll('.grid .card:not(.app-slot)')].filter(c => c.getClientRects().length);
+  if (!cards.length) return;
+  const top = slot.getBoundingClientRect().top;
+  if (cards.some(c => Math.abs(c.getBoundingClientRect().top - top) < 1)) return; // shares its row
+  const above = cards.filter(c => c.getBoundingClientRect().top < top);
+  const last = above.length ? above[above.length - 1] : null;
+  if (last) slot.style.minHeight = last.getBoundingClientRect().height + 'px';
+}
+
 function applyFilters() {
   let shown = 0;
   // :not(.app-slot) so the open slot survives every filter. It has no data-cat, so
@@ -819,6 +848,7 @@ function applyFilters() {
     none.hidden = shown > 0;
     none.textContent = shown > 0 ? '' : t('No apps match “{{query}}”. Try fewer words, or a different category.', { query: searchWords.join(' ') });
   }
+  sizeSlot();
 }
 document.getElementById('filters').addEventListener('click', e => {
   const btn = e.target.closest('.filter-btn');
