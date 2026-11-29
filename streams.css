@@ -507,6 +507,8 @@ html.stream-chat-active #view-main { justify-content:flex-end; }
 .stream-chat-identity,.stream-chat-status { font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
 .stream-chat-status { margin-inline:10px; }
 .stream-chat-status:empty { display:none; }
+/* The chat's one note, at the end of the message list (stream-chat.js, setNotice). */
+.stream-chat-log > .stream-chat-history { margin:10px 0 6px; text-align:center; font-size:11px; }
 .stream-chat-form { grid-template-columns:minmax(0,1fr) 44px; align-items:stretch; column-gap:0; }
 .stream-chat-identity,.stream-chat-form > .ghost { grid-column:1 / -1; }
 .stream-chat-form > .primary { width:44px; height:64px; margin:0; padding:0; display:grid; place-items:center; }
@@ -573,7 +575,6 @@ html.stream-directory-active :is(#compose-fab,#compose-menu) { display:none; }
 #stream-directory .stream-directory-hide:hover { color:var(--gold); background:var(--hover-soft); }
 #stream-directory .stream-directory-hide:focus-visible { outline:2px solid var(--gold); outline-offset:-3px; }
 
-.stream-chat-form .stream-chat-status { grid-column:1 / -1; margin:0; font-size:12px; }
 
 /* transitions.dev text-state swap; the title keeps its separate marquee transform. */
 :root {
