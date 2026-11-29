@@ -45,6 +45,7 @@ function harness(decide, wallet) {
     invoiceSats: () => 21,
     sget: async () => ({ sidecar_settings: {} }),
     sset: async () => {}, pushPageSettings() {},
+    autoZapMigrated: Promise.resolve(), autoZapOn: () => false,
     autoZapLimits: () => ({ perZap: 0, daily: 0 }), autoZapWindow: async () => ({ spent: 0 }), recordAutoZap: async () => {},
     ZAPREQ: { labelFor: async () => null, claim: async () => false },
     BUDGETS: { covers: async () => false, setBudget: async (pk, host, b) => { calls.budgets.push(['set', pk, host, b.budgetSats]); }, consume: async (pk, host, n) => { calls.budgets.push(['consume', pk, host, n]); } },

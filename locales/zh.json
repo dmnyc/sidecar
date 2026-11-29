@@ -2416,5 +2416,6 @@
   "Network status": "网络状态",
   "No answer from {{relays}}.": "{{relays}} 没有响应。",
   "Show message": "显示消息",
-  "Couldn’t load {{name}}: only plain text under 1 MB.": "无法加载 {{name}}：仅限 1 MB 以下的纯文本。"
+  "Couldn’t load {{name}}: only plain text under 1 MB.": "无法加载 {{name}}：仅限 1 MB 以下的纯文本。",
+  "Auto Zaps for {{name}}": "{{name}} 的自动 zap"
 }

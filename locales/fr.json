@@ -2594,5 +2594,6 @@
   "Network status": "État du réseau",
   "No answer from {{relays}}.": "Aucune réponse de {{relays}}.",
   "Show message": "Afficher le message",
-  "Couldn’t load {{name}}: only plain text under 1 MB.": "Impossible de charger {{name}} : texte brut de moins de 1 Mo uniquement."
+  "Couldn’t load {{name}}: only plain text under 1 MB.": "Impossible de charger {{name}} : texte brut de moins de 1 Mo uniquement.",
+  "Auto Zaps for {{name}}": "Zaps automatiques pour {{name}}"
 }

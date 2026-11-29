@@ -2505,5 +2505,6 @@
   "Network status": "Κατάσταση δικτύου",
   "No answer from {{relays}}.": "Καμία απάντηση από {{relays}}.",
   "Show message": "Εμφάνιση μηνύματος",
-  "Couldn’t load {{name}}: only plain text under 1 MB.": "Δεν ήταν δυνατή η φόρτωση του {{name}}: μόνο απλό κείμενο κάτω από 1 MB."
+  "Couldn’t load {{name}}: only plain text under 1 MB.": "Δεν ήταν δυνατή η φόρτωση του {{name}}: μόνο απλό κείμενο κάτω από 1 MB.",
+  "Auto Zaps for {{name}}": "Αυτόματα Zap για τον λογαριασμό {{name}}"
 }

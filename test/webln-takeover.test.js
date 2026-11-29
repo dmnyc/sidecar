@@ -174,6 +174,7 @@ function pageSettingsReply(saved) {
     KS: { hasNwc: async () => false },
     SidecarSeasons: { resolve: () => '' },
     AUTOZAP_DEFAULT_MAX: 100,
+    autoZapOn: () => false,
     replies,
   });
   vm.runInContext(

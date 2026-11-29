@@ -14028,14 +14028,21 @@
       const acct = (state.accounts || []).find((a) => a.pubkey === state.activePubkey);
       nip65Scope.textContent = acct ? t('Bootstrap relays for {{name}}', { name: displayName(acct) }) : t('Bootstrap relays');
     }
-    $('autozap-toggle').checked = settings.autoZap === true;
-    const azMax = Number(settings.autoZapMaxSats) || AUTOZAP_DEFAULT_MAX;
+    // Auto Zaps for the account on screen: each account's wallet has its own.
+    const azOwn = (settings.autoZapBy && state.activePubkey && settings.autoZapBy[state.activePubkey]) || {};
+    $('autozap-toggle').checked = azOwn.on === true;
+    const azMax = Number(azOwn.perZap) || AUTOZAP_DEFAULT_MAX;
+    const azScope = $('autozap-scope');
+    if (azScope) {
+      const acct = (state.accounts || []).find((a) => a.pubkey === state.activePubkey);
+      azScope.textContent = acct && (state.accounts || []).length > 1 ? t('Auto Zaps for {{name}}', { name: displayName(acct) }) : t('Auto Zaps');
+    }
     // The settable fourth zap preset, for the account on screen. Resolved rather than
     // read, so the field shows the number that would actually be offered — this
     // account's if it has one, otherwise the fallback.
     $('default-zap').value = String(resolveZapDefault(settings, state.activePubkey));
     $('autozap-max').value = String(azMax);
-    $('autozap-daily-max').value = String(Number(settings.autoZapDailyMaxSats) || azMax * AUTOZAP_DAILY_MULT);
+    $('autozap-daily-max').value = String(Number(azOwn.daily) || azMax * AUTOZAP_DAILY_MULT);
     $('autozap-max-row').classList.toggle('hidden', !$('autozap-toggle').checked);
     $('autozap-daily-row').classList.toggle('hidden', !$('autozap-toggle').checked);
 
@@ -29004,6 +29011,17 @@
     });
   });
 
+  // THIS ACCOUNT's Auto Zaps. Its own message, since SIDECAR_SET_SETTINGS merges shallowly
+  // and a panel sending the whole map would overwrite another account's. No account, no
+  // write: during onboarding there is no wallet for them to belong to.
+  async function saveAutoZap({ on, perZap, daily }) {
+    if (!state.activePubkey) return;
+    await call({
+      type: 'SIDECAR_SET_AUTOZAP_FOR', pubkey: state.activePubkey,
+      on: on == null ? $('autozap-toggle').checked : on, perZap, daily,
+    });
+  }
+
   $('autozap-toggle').addEventListener('change', async (e) => {
     const on = e.target.checked;
     $('autozap-max-row').classList.toggle('hidden', !on);
@@ -29012,7 +29030,7 @@
     $('autozap-max').value = String(max);
     const daily = Math.min(AUTOZAP_ABS_DAILY_MAX, Math.max(max, parseInt($('autozap-daily-max').value, 10) || max * AUTOZAP_DAILY_MULT));
     $('autozap-daily-max').value = String(daily);
-    await call({ type: 'SIDECAR_SET_SETTINGS', settings: { autoZap: on, autoZapMaxSats: max, autoZapDailyMaxSats: daily } });
+    await saveAutoZap({ on, perZap: max, daily });
   });
 
   // Clamped on the way in and written back into the field, the same as the autozap caps
@@ -29039,14 +29057,14 @@
     // Keep the daily total at or above the per-zap cap.
     const daily = Math.min(AUTOZAP_ABS_DAILY_MAX, Math.max(max, parseInt($('autozap-daily-max').value, 10) || max * AUTOZAP_DAILY_MULT));
     $('autozap-daily-max').value = String(daily);
-    await call({ type: 'SIDECAR_SET_SETTINGS', settings: { autoZapMaxSats: max, autoZapDailyMaxSats: daily } });
+    await saveAutoZap({ perZap: max, daily });
   });
 
   $('autozap-daily-max').addEventListener('change', async (e) => {
     const perZap = Math.min(AUTOZAP_ABS_MAX, Math.max(1, parseInt($('autozap-max').value, 10) || AUTOZAP_DEFAULT_MAX));
     const daily = Math.min(AUTOZAP_ABS_DAILY_MAX, Math.max(perZap, parseInt(e.target.value, 10) || perZap * AUTOZAP_DAILY_MULT));
     e.target.value = String(daily);
-    await call({ type: 'SIDECAR_SET_SETTINGS', settings: { autoZapDailyMaxSats: daily } });
+    await saveAutoZap({ perZap, daily });
   });
 
   // Adding a relay to the Settings list: normalize what was typed, then ask the relay

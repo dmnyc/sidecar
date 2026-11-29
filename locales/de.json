@@ -2505,5 +2505,6 @@
   "Network status": "Netzwerkstatus",
   "No answer from {{relays}}.": "Keine Antwort von {{relays}}.",
   "Show message": "Nachricht anzeigen",
-  "Couldn’t load {{name}}: only plain text under 1 MB.": "{{name}} konnte nicht geladen werden: nur reiner Text unter 1 MB."
+  "Couldn’t load {{name}}: only plain text under 1 MB.": "{{name}} konnte nicht geladen werden: nur reiner Text unter 1 MB.",
+  "Auto Zaps for {{name}}": "Automatische Zaps für {{name}}"
 }
