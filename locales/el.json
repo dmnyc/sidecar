@@ -1808,7 +1808,6 @@
   "Re-hide 30 seconds after a reveal": "Νέα απόκρυψη 30 δευτερόλεπτα μετά την εμφάνιση",
   "Tap your balance to cycle sats, BTC and this. Rates from mempool.space and Coinbase.": "Πατήστε το υπόλοιπό σας για εναλλαγή μεταξύ sats, BTC και αυτού. Οι τιμές προέρχονται από το mempool.space και το Coinbase.",
   "Default zap amount": "Προεπιλεγμένο ποσό zap",
-  "Offered as a preset wherever you send a zap. Set for the account you are in.": "Προσφέρεται ως προεπιλογή όπου στέλνετε zap. Ορίζεται για τον λογαριασμό στον οποίο βρίσκεστε.",
   "sats": "sats",
   "Auto Zaps": "Αυτόματα Zap",
   "Zaps under these limits need no approval. Capped at 1,000 sats a zap, 100,000 a day.": "Τα zap κάτω από αυτά τα όρια δεν χρειάζονται έγκριση. Μέγιστο 1.000 sats ανά zap, 100.000 ανά ημέρα.",
@@ -2506,6 +2505,8 @@
   "No answer from {{relays}}.": "Καμία απάντηση από {{relays}}.",
   "Show message": "Εμφάνιση μηνύματος",
   "Couldn’t load {{name}}: only plain text under 1 MB.": "Δεν ήταν δυνατή η φόρτωση του {{name}}: μόνο απλό κείμενο κάτω από 1 MB.",
-  "Auto Zaps for {{name}}": "Αυτόματα Zap για τον λογαριασμό {{name}}",
-  "Notifications for {{name}}": "Ειδοποιήσεις για τον λογαριασμό {{name}}"
+  "Notifications for {{name}}": "Ειδοποιήσεις για τον λογαριασμό {{name}}",
+  "Zaps": "Zaps",
+  "Zaps for {{name}}": "Zaps για τον λογαριασμό {{name}}",
+  "Offered as a preset wherever you send a zap.": "Προτείνεται ως προεπιλογή όπου στέλνετε zap."
 }

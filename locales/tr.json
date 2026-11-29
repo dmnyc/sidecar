@@ -1808,7 +1808,6 @@
   "Re-hide 30 seconds after a reveal": "Gösterdikten 30 saniye sonra yeniden gizle",
   "Tap your balance to cycle sats, BTC and this. Rates from mempool.space and Coinbase.": "Sat, BTC ve bu birim arasında geçiş için bakiyenize dokunun. Kurlar mempool.space ve Coinbase’den.",
   "Default zap amount": "Varsayılan zap tutarı",
-  "Offered as a preset wherever you send a zap. Set for the account you are in.": "Zap gönderdiğiniz her yerde hazır ayar olarak sunulur. İçinde bulunduğunuz hesap için ayarlanır.",
   "sats": "sat",
   "Auto Zaps": "Otomatik Zap",
   "Zaps under these limits need no approval. Capped at 1,000 sats a zap, 100,000 a day.": "Bu limitlerin altındaki zap’ler onay gerektirmez. Zap başına en fazla 1.000 sat, günlük 100.000 sat.",
@@ -2506,6 +2505,8 @@
   "No answer from {{relays}}.": "{{relays}} yanıt vermedi.",
   "Show message": "Mesajı göster",
   "Couldn’t load {{name}}: only plain text under 1 MB.": "{{name}} yüklenemedi: yalnızca 1 MB'ın altındaki düz metin.",
-  "Auto Zaps for {{name}}": "{{name}} için Otomatik Zap",
-  "Notifications for {{name}}": "{{name}} için bildirimler"
+  "Notifications for {{name}}": "{{name}} için bildirimler",
+  "Zaps": "Zap’ler",
+  "Zaps for {{name}}": "{{name}} için Zap’ler",
+  "Offered as a preset wherever you send a zap.": "Zap gönderdiğiniz her yerde hazır değer olarak sunulur."
 }

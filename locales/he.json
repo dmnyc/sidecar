@@ -1869,7 +1869,6 @@
   "Re-hide 30 seconds after a reveal": "הסתרה מחדש 30 שניות אחרי הצגה",
   "Tap your balance to cycle sats, BTC and this. Rates from mempool.space and Coinbase.": "הקישו על היתרה כדי לעבור בין sats, BTC והיחידה הזו. שערים מ-mempool.space ו-Coinbase.",
   "Default zap amount": "סכום Zap ברירת מחדל",
-  "Offered as a preset wherever you send a zap. Set for the account you are in.": "מוצע כערך מוגדר מראש בכל מקום ששולחים בו Zap. נקבע לחשבון שבו אתם נמצאים.",
   "sats": "sats",
   "Auto Zaps": "Zaps אוטומטיים",
   "Zaps under these limits need no approval. Capped at 1,000 sats a zap, 100,000 a day.": "Zaps מתחת למגבלות האלה אינם דורשים אישור. תקרה של 1,000 sats ל-Zap ו-100,000 ליום.",
@@ -2595,6 +2594,8 @@
   "No answer from {{relays}}.": "אין תשובה מ־{{relays}}.",
   "Show message": "הצגת ההודעה",
   "Couldn’t load {{name}}: only plain text under 1 MB.": "לא ניתן לטעון את {{name}}: רק טקסט פשוט עד 1 MB.",
-  "Auto Zaps for {{name}}": "Zaps אוטומטיים עבור {{name}}",
-  "Notifications for {{name}}": "התראות עבור {{name}}"
+  "Notifications for {{name}}": "התראות עבור {{name}}",
+  "Zaps": "Zaps",
+  "Zaps for {{name}}": "Zaps עבור {{name}}",
+  "Offered as a preset wherever you send a zap.": "מוצע כברירת מחדל בכל מקום שבו שולחים zap."
 }

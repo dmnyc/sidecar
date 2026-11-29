@@ -1747,7 +1747,6 @@
   "Re-hide 30 seconds after a reveal": "표시 후 30초 뒤에 다시 숨기기",
   "Tap your balance to cycle sats, BTC and this. Rates from mempool.space and Coinbase.": "잔액을 탭하면 sats, BTC, 이 통화가 순서대로 바뀌어요. 환율은 mempool.space와 Coinbase에서 가져와요.",
   "Default zap amount": "기본 Zap 금액",
-  "Offered as a preset wherever you send a zap. Set for the account you are in.": "Zap을 보내는 모든 곳에서 프리셋으로 제공돼요. 지금 사용 중인 계정에 설정돼요.",
   "sats": "sats",
   "Auto Zaps": "자동 Zap",
   "Zaps under these limits need no approval. Capped at 1,000 sats a zap, 100,000 a day.": "이 한도 이하의 Zap은 승인이 필요 없어요. Zap당 최대 1,000 sats, 하루 최대 100,000 sats예요.",
@@ -2417,6 +2416,8 @@
   "No answer from {{relays}}.": "{{relays}}에서 응답이 없습니다.",
   "Show message": "메시지 보기",
   "Couldn’t load {{name}}: only plain text under 1 MB.": "{{name}}을(를) 불러오지 못했습니다: 1MB 미만의 일반 텍스트만 가능합니다.",
-  "Auto Zaps for {{name}}": "{{name}}의 자동 Zap",
-  "Notifications for {{name}}": "{{name}}의 알림"
+  "Notifications for {{name}}": "{{name}}의 알림",
+  "Zaps": "Zap",
+  "Zaps for {{name}}": "{{name}}의 Zap",
+  "Offered as a preset wherever you send a zap.": "Zap을 보낼 때마다 기본값으로 제시됩니다."
 }
