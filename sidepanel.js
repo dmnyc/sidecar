@@ -4606,12 +4606,6 @@
         }
         const t0 = Date.now();
         wotLog('info', wotWho(pubkey) + ': building' + (force ? ' (Rebuild network)' : '') + (mine() ? '' : ' (not on screen)'));
-        _wotState = 'building';
-        // Counts from nothing: the last build's "done of total" (another account's, after a
-        // switch) is not this one's, and showed in the bar until the first batch came back.
-        _wotDone = 0;
-        _wotTotal = 0;
-        renderWotStatus();
         const listTrace = {};
         let follows;
         try {
@@ -4620,6 +4614,24 @@
           const sum = wotTraceSummary(listTrace);
           wotLog(follows ? 'info' : 'error', wotWho(pubkey) + ': own follow list ' + (follows ? follows.length + ' follows' : 'NOT READ') + ' · ' + wotTraceLine(sum), sum);
         }
+        // NO FOLLOWS, NOTHING TO BUILD. A new account has no follow list yet, and the bar at the
+        // foot used to come up for it and end on "No network to sort by yet", over the setup
+        // screens of an account a minute old. It stays down; Settings still says so.
+        if (!follows.length) {
+          if (!mine()) return null;
+          _wotPubkey = pubkey;
+          _wotSet = new Set();
+          _wotState = 'empty';
+          _wotCount = 0;
+          renderWotStatus();
+          return _wotSet;
+        }
+        _wotState = 'building';
+        // Counts from nothing: the last build's "done of total" (another account's, after a
+        // switch) is not this one's, and showed in the bar until the first batch came back.
+        _wotDone = 0;
+        _wotTotal = 0;
+        renderWotStatus();
         const relays = await readRelayUrls(pubkey);
         wotLog('info', wotWho(pubkey) + ': reading ' + follows.length + ' follow lists in batches of 50 from ' + relays.length + ' relays', { relays });
         let batchNo = 0;
@@ -15728,11 +15740,16 @@
   // back to nostr.build.
 
   // ---- image upload (Blossom → nostr.build via NIP-98) ----
+  const UPLOAD_TIMEOUT_MS = 60000;
   async function uploadImage(file, kind, forPubkey) {
     if (!file.type.startsWith('image/')) throw new Error(t('Choose an image file'));
-    if (file.size > 10 * 1024 * 1024) throw new Error(t('Image too large (max {{max}} MB)', { max: I18N.fmtNum(10) }));
     // Profile and banner pictures too: no location or camera metadata leaves with them.
     file = await window.SidecarCore.stripPrivateMetadata(file);
+    // A profile picture is drawn at most a few hundred pixels across and a banner not much
+    // wider, and every client that shows you downloads them again and again: 1 MB for a
+    // picture, 2 MB for a banner. Measured without the metadata, which never leaves anyway.
+    const maxMb = kind === 'profile' ? 1 : 2;
+    if (file.size > maxMb * 1024 * 1024) throw new Error(t('Image too large (max {{max}} MB)', { max: I18N.fmtNum(maxMb) }));
     const forPk = forPubkey || state.activePubkey;
     const blossomUrl = await tryBlossomFirst(file, forPk);
     if (blossomUrl) return blossomUrl;
@@ -15747,7 +15764,15 @@
     const token = 'Nostr ' + btoa(JSON.stringify(signed));
     const form = new FormData();
     form.append('file', file);
-    const resp = await fetch(url, { method: 'POST', headers: { Authorization: token }, body: form });
+    // A server that never answers ends here too, rather than in a spinner that never stops
+    // and buttons held for it (the new account's setup waits on this).
+    let resp;
+    try {
+      resp = await fetch(url, { method: 'POST', headers: { Authorization: token }, body: form, signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS) });
+    } catch (e) {
+      if (e && (e.name === 'TimeoutError' || e.name === 'AbortError')) throw new Error(t('Upload failed ({{status}})', { status: t('timed out') }));
+      throw e;
+    }
     if (!resp.ok) throw new Error(t('Upload failed ({{status}})', { status: resp.status }));
     const json = await resp.json().catch(() => null);
     const u = json && json.data && (Array.isArray(json.data) ? json.data[0] && json.data[0].url : json.data.url);
@@ -18817,10 +18842,14 @@
           prev.addEventListener('click', trigger);
           const caption = h('div', { className: 'upload-caption' }, [capLabel, capHint]);
           caption.addEventListener('click', trigger);
+          // The step's buttons wait for an upload: leaving the step mid-upload dropped the photo.
+          const foot = footer(t('Continue'), () => { step = 3; render(); });
+          const hold = (on) => { for (const b of foot.querySelectorAll('button')) b.disabled = on; };
           fileInput.addEventListener('change', async () => {
             const file = fileInput.files && fileInput.files[0];
             if (!file) return;
             prev.classList.add('uploading');
+            hold(true);
             const before = capLabel.textContent;
             capLabel.textContent = t('Uploading…');
             try {
@@ -18832,12 +18861,13 @@
               toast(e.message, 'error');
             }
             prev.classList.remove('uploading');
+            hold(false);
             fileInput.value = '';
           });
           body.append(
             ...head(t('Add a photo'), t('Optional — a picture helps people recognize you.')),
             h('div', { className: 'upload-row', role: 'button' }, [prev, caption, fileInput]),
-            footer(t('Continue'), () => { step = 3; render(); })
+            foot
           );
         }
 
