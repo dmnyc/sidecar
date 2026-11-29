@@ -361,7 +361,7 @@ test('unfollow takes one tap and unmute takes a second tap to confirm', async ()
   await follow.click();
   await tapTwice(mute);
   assert.deepEqual(plain(w.calls), [['unfollow', ME, BOB], ['unmute', ME, ['p', BOB]]]);
-  assert.deepEqual(plain(w.toasts.map((t) => t[0])), ['Unfollowed Bob', 'Unmuted Bob']);
+  assert.deepEqual(plain(w.toasts.map((t) => t[0])), ['Unfollowed Bob', 'Tap again to unmute', 'Unmuted Bob']);
   assert.equal(iconOf(follow), 'user-plus');
   assert.equal(iconOf(mute), 'volume-2');
 });
@@ -372,7 +372,7 @@ test('an unmute that had nothing to remove says so, never "Unmuted"', async () =
   const [, mute] = w.ctx.actions({ pubkey: BOB, name: 'Bob', tier: 0 }).children;
   await settle();
   await tapTwice(mute);
-  assert.deepEqual(plain(w.toasts), [['Bob is not on your mute list.', 'success']]);
+  assert.deepEqual(plain(w.toasts), [['Tap again to unmute', 'success'], ['Bob is not on your mute list.', 'success']]);
   assert.equal(iconOf(mute), 'volume-2', 'the icon agrees with the list the relays gave back');
 });
 
@@ -390,7 +390,7 @@ test('a mute that found them already muted says so', async () => {
   const [, mute] = w.ctx.actions({ pubkey: BOB, name: 'Bob', tier: 0 }).children;
   await settle();
   await tapTwice(mute);
-  assert.deepEqual(plain(w.toasts), [['Already muted', 'success']]);
+  assert.deepEqual(plain(w.toasts), [['Tap again to mute', 'success'], ['Already muted', 'success']]);
 });
 
 test('the mute button reads the list from the read and the write relays', async () => {
@@ -788,6 +788,9 @@ test('the first tap on mute only arms it: a red check, and a name saying what th
   assert.equal(mute.classList.contains('armed'), true);
   assert.equal(mute.title, 'Tap again to mute');
   assert.equal(mute.attrs['aria-label'], 'Tap again to mute');
+  // Said out loud as well: a tooltip shows only on hover, and a red check alone read as a tap
+  // that had done nothing.
+  assert.deepEqual(plain(w.toasts.slice(-1)), [['Tap again to mute', 'success']]);
   await mute.click();
   assert.deepEqual(plain(w.calls), [['mute', ME, ['p', BOB]]]);
   assert.equal(iconOf(mute), 'volume-x', 'and the icon settles on the new state');
