@@ -22687,7 +22687,10 @@
         label.append(name);
         item.classList.add('mute-item-person');
         item.addEventListener('click', (e) => {
-          if (e.target.closest('.item-actions, .mute-item-picker, .mute-view-note')) return;
+          // The path as it was at the tap: a two-tap button swaps its icon on the first tap,
+          // so the icon that was tapped is out of the page by the time the row hears it, and
+          // asking it where it sat would open the profile over the button.
+          if (e.composedPath().some((n) => n instanceof Element && n.matches('.item-actions, .mute-item-picker, .mute-view-note'))) return;
           openProfileSheet(value);
         });
       }

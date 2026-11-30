@@ -80,6 +80,16 @@ test('Profile: a public mute made private and given a reason, the other left pub
 
     // Calloway is public and offers no reason, only Make private and Unmute.
     assert.equal(await clickIn(x, 'Calloway', 'button[aria-label="Reason"]'), false);
+
+    // Unmute, tapped where a finger lands: on its icon, which the first tap swaps for a
+    // check. The row must not take that tap for its own and open the profile over the button.
+    const tapIcon = (label) => x.evaluate(`(() => { const r = [...document.querySelectorAll('.mute-item')].find((r) => r.textContent.includes('Calloway')); const svg = r && r.querySelector('button[aria-label="${label}"] svg'); if (svg) svg.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); return !!svg; })()`);
+    assert.ok(await tapIcon('Unmute'));
+    await sleep(400);
+    assert.equal(await x.evaluate(`!!document.querySelector('#modal .peek-avatar')`), false, 'the first tap on Unmute opened the profile');
+    assert.ok(await tapIcon('Tap again to unmute'), 'Unmute did not ask for a second tap');
+    await x.waitFor(`![...document.querySelectorAll('.mute-item')].some((r) => r.textContent.includes('Calloway'))`, 20000);
+    assert.equal(await x.evaluate(`!!document.querySelector('#modal .peek-avatar')`), false, 'unmuting opened the profile');
     assert.deepEqual(x.errors, []);
   } finally { x.close(); }
 });
