@@ -64,14 +64,32 @@ test('Profile: a public mute made private and given a reason, the other left pub
     // A reason for Beatrix.
     assert.ok(await clickIn(x, 'Beatrix', 'button[aria-label="Reason"]'));
     await x.waitFor(`!!document.querySelector('.mute-item-picker')`, 5000);
+    // Your own words, in the list: the box takes the row and Save keeps its size beside it.
+    // The list sits in an export block, whose full-width buttons once took the whole row.
+    await x.evaluate(`document.querySelector('.mute-item-picker .mute-reason-other-btn').click()`);
+    const typed = await x.evaluate(`(() => { const i = document.querySelector('.mute-item-picker .mute-reason-input'), s = i.nextElementSibling, row = i.parentElement.getBoundingClientRect(); const w = (e) => e.getBoundingClientRect(); return { box: w(i).width, save: w(s).width, row: row.width }; })()`);
+    assert.ok(typed.box > typed.row / 2, `the reason box got ${Math.round(typed.box)}px of a ${Math.round(typed.row)}px row`);
+    assert.ok(typed.save < typed.row / 3, `Save took ${Math.round(typed.save)}px of a ${Math.round(typed.row)}px row`);
+    await x.evaluate(`(() => { const i = document.querySelector('.mute-item-picker .mute-reason-input'); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); })()`);
     await x.evaluate(`[...document.querySelectorAll('.mute-item-picker .mute-reason-chip')].find((b) => b.textContent === 'Spam').click()`);
     await x.waitFor(`[...document.querySelectorAll('.mute-item .mute-reason')].some((e) => e.textContent === 'Spam')`, 20000);
+    await x.waitFor(`[...document.querySelectorAll('#toasts .toast-success')].some((e) => e.textContent.trim() === 'Reason saved')`, 20000);
     ev = newest10000(x);
     assert.deepEqual(await privatePart(x, ev), [['p', x.bea, 'spam']]);
     assert.deepEqual(ev.tags, [['p', x.cal], ['word', 'giveaway'], ['client', 'another app']], 'a reason rewrote the public part');
 
     // Calloway is public and offers no reason, only Make private and Unmute.
     assert.equal(await clickIn(x, 'Calloway', 'button[aria-label="Reason"]'), false);
+
+    // Unmute, tapped where a finger lands: on its icon, which the first tap swaps for a
+    // check. The row must not take that tap for its own and open the profile over the button.
+    const tapIcon = (label) => x.evaluate(`(() => { const r = [...document.querySelectorAll('.mute-item')].find((r) => r.textContent.includes('Calloway')); const svg = r && r.querySelector('button[aria-label="${label}"] svg'); if (svg) svg.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); return !!svg; })()`);
+    assert.ok(await tapIcon('Unmute'));
+    await sleep(400);
+    assert.equal(await x.evaluate(`!!document.querySelector('#modal .peek-avatar')`), false, 'the first tap on Unmute opened the profile');
+    assert.ok(await tapIcon('Tap again to unmute'), 'Unmute did not ask for a second tap');
+    await x.waitFor(`![...document.querySelectorAll('.mute-item')].some((r) => r.textContent.includes('Calloway'))`, 20000);
+    assert.equal(await x.evaluate(`!!document.querySelector('#modal .peek-avatar')`), false, 'unmuting opened the profile');
     assert.deepEqual(x.errors, []);
   } finally { x.close(); }
 });
@@ -173,5 +191,44 @@ test('the card is up before the mute is written, and goes the moment a reason is
     assert.deepEqual(await privatePart(x, ev), [['p', x.dan, 'bot', NOTE]], 'the reason was not written after the mute');
     await x.waitFor(`[...document.querySelectorAll('#toasts .toast-success')].some((e) => e.textContent.trim() === 'Reason saved')`, 10000);
     assert.deepEqual(x.errors, []);
+  } finally { x.close(); }
+});
+
+test('in the list, a reason shows on the tap while the write is still going, and a failed write puts it back', opts, async (t) => {
+  // Every read of the mute list takes three seconds, as on a slow relay.
+  const delay = (filters) => (filters.some((f) => (f.kinds || []).includes(10000)) ? 3000 : 0);
+  let x;
+  try { x = await startExtension({ relayDelayMs: delay }); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+  try {
+    const now = Math.floor(Date.now() / 1000);
+    x.put({ kind: 0, created_at: now - 900, tags: [], content: JSON.stringify({ name: 'tester' }) }, 'me');
+    x.put({ kind: 0, created_at: now - 900, tags: [], content: JSON.stringify({ name: 'Beatrix' }) }, 'bea');
+    const sealed = await x.message({ type: 'SIDECAR_OWNER_ENCRYPT', nip: 44, plaintext: JSON.stringify([['p', x.bea]]), expectedPubkey: x.me });
+    x.put({ kind: 10000, created_at: now - 600, tags: [], content: sealed && sealed.result != null ? sealed.result : sealed }, 'me');
+    await x.reload();
+    await x.evaluate(`document.querySelector('.tab[data-tab="profile"]').click()`);
+    await x.waitFor(`!!document.querySelector('.mute-setting .mute-open')`, 20000);
+    await x.evaluate(`document.querySelector('.mute-setting .mute-open').click()`);
+    await x.waitFor(`[...document.querySelectorAll('.mute-item .item-label')].some((e) => e.textContent === 'Beatrix')`, 20000);
+    const before = x.relay.events.filter((e) => e.kind === 10000 && e.pubkey === x.me).length;
+
+    assert.ok(await clickIn(x, 'Beatrix', 'button[aria-label="Reason"]'));
+    await x.waitFor(`!!document.querySelector('.mute-item-picker')`, 5000);
+    await x.evaluate(`[...document.querySelectorAll('.mute-item-picker .mute-reason-chip')].find((b) => b.textContent === 'Bot').click()`);
+    // On the tap: the picker closed and the reason in the row, before anything was written.
+    await x.waitFor(`!document.querySelector('.mute-item-picker') && [...document.querySelectorAll('.mute-item .mute-reason')].some((e) => e.textContent === 'Bot')`, 1000);
+    assert.equal(x.relay.events.filter((e) => e.kind === 10000 && e.pubkey === x.me).length, before, 'the write was already done, so this proves nothing');
+    // And then written.
+    await x.waitFor(`[...document.querySelectorAll('#toasts .toast-success')].some((e) => e.textContent.trim() === 'Reason saved')`, 20000);
+    assert.deepEqual(await privatePart(x, newest10000(x)), [['p', x.bea, 'bot']]);
+
+    // A write that fails (locked): the row goes back to the reason it had, and says why.
+    assert.ok(await clickIn(x, 'Beatrix', 'button[aria-label="Reason"]'));
+    await x.waitFor(`!!document.querySelector('.mute-item-picker')`, 5000);
+    await x.message({ type: 'SIDECAR_LOCK' });
+    await x.evaluate(`[...document.querySelectorAll('.mute-item-picker .mute-reason-chip')].find((b) => b.textContent === 'Spam').click()`);
+    await x.waitFor(`[...document.querySelectorAll('.mute-item .mute-reason')].some((e) => e.textContent === 'Spam')`, 1000);
+    await x.waitFor(`[...document.querySelectorAll('#toasts .toast-error')].length > 0`, 20000);
+    await x.waitFor(`[...document.querySelectorAll('.mute-item .mute-reason')].some((e) => e.textContent === 'Bot')`, 2000);
   } finally { x.close(); }
 });

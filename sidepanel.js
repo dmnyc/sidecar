@@ -22582,6 +22582,36 @@
       }
     }
 
+    // A REASON SHOWS ON THE TAP. Writing it means reading the list from every relay, a
+    // signature and a publish: seconds, while the row sat open as if the tap had missed.
+    // The row closes with its new reason at once and the write follows, in turn with any
+    // other change; a write that fails puts that entry back as it was and says why.
+    let reasonSeq = 0;
+    function applyReason(tag, r) {
+      const same = (x) => x[0] === tag[0] && x[1] === tag[1];
+      const at = data.hidden.findIndex(same);
+      if (at < 0) return apply({ type: 'reason', tag, reason: r }, t('Reason saved'));
+      const was = data.hidden[at];
+      const { note, relay } = muteTagParts(was);
+      const hidden = data.hidden.slice();
+      hidden[at] = muteTag(tag[0], tag[1], cleanMuteReason(r), note, relay);
+      data = { tags: data.tags, hidden };
+      paint();
+      const seq = ++reasonSeq;
+      setMuteReason(pubkey, tag, r).then((res) => {
+        // Only the newest reason write redraws from what was written, so two quick
+        // answers don't flash the first one back in between.
+        if (seq === reasonSeq && !busy) { data = { tags: res.tags, hidden: res.hidden }; paint(); }
+        toast(t('Reason saved'), 'success');
+        if (onChange) onChange();
+      }, (e) => {
+        const i = data.hidden.findIndex(same);
+        if (i >= 0) { const back = data.hidden.slice(); back[i] = was; data = { tags: data.tags, hidden: back }; paint(); }
+        toast((e && e.message) || t('Something went wrong.'), 'error');
+      });
+      return true;
+    }
+
     const KINDS = ['p', 't', 'word', 'e'];
     const keyOf = (x) => x[0] + ':' + x[1];
     function entries() {
@@ -22657,7 +22687,10 @@
         label.append(name);
         item.classList.add('mute-item-person');
         item.addEventListener('click', (e) => {
-          if (e.target.closest('.item-actions, .mute-item-picker, .mute-view-note')) return;
+          // The path as it was at the tap: a two-tap button swaps its icon on the first tap,
+          // so the icon that was tapped is out of the page by the time the row hears it, and
+          // asking it where it sat would open the profile over the button.
+          if (e.composedPath().some((n) => n instanceof Element && n.matches('.item-actions, .mute-item-picker, .mute-view-note'))) return;
           openProfileSheet(value);
         });
       }
@@ -22690,7 +22723,7 @@
           picker = muteReasonPicker({
             current: reason,
             clearable: true,
-            onPick: (r) => apply({ type: 'reason', tag: en.tag, reason: r }, t('Reason saved')),
+            onPick: (r) => applyReason(en.tag, r),
           });
           picker.classList.add('mute-item-picker');
           item.append(picker);
