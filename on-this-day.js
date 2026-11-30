@@ -1231,6 +1231,8 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '12-15': [
     { year: 1791, text: "The Bill of Rights was ratified and went into effect as the first ten amendments." },
+    // 1.19.3. The Gone with the Wind (film) article ("December 15, 1939 (Atlanta premiere)").
+    { year: 1939, text: "Gone with the Wind had its premiere in Atlanta." }, // Wikipedia, Gone with the Wind (film)
   ],
   '12-16': [
     { year: 1773, text: "Colonists dumped 342 chests of tea into Boston Harbor." },
@@ -1241,6 +1243,8 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '12-18': [
     { year: 1892, text: "Tchaikovsky's Nutcracker premiered in St. Petersburg to mostly terrible reviews." }, // Mariinsky Theatre
+    // 1.19.3. The Thirteenth Amendment article ("proclaimed on December 18, 1865"; Seward certified it that day).
+    { year: 1865, text: "The Thirteenth Amendment, abolishing slavery in the United States, was certified as ratified." }, // Wikipedia, Thirteenth Amendment
   ],
   '12-19': [
     { year: 1843, text: "Charles Dickens published A Christmas Carol. He paid for the printing himself." }, // London
@@ -1249,6 +1253,8 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '12-20': [
     { year: 1803, text: "The United States formally took control of the Louisiana Purchase from France." }, // New Orleans
+    // 1.19.3. The It's a Wonderful Life article ("premiered at the Globe Theatre in New York City on December 20, 1946").
+    { year: 1946, text: "It's a Wonderful Life premiered at the Globe Theatre in New York City." }, // Wikipedia, It's a Wonderful Life
   ],
   '12-21': [
     { year: 1913, text: "The New York World printed the first crossword puzzle. It was shaped like a diamond." }, // Arthur Wynne, "word-cross"

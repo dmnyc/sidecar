@@ -223,13 +223,6 @@
     "url": "https://nostrhub.io/apple-touch-icon.png",
     "kind": "png"
   },
-  "nostria": {
-    "name": "Nostria",
-    "domain": "nostria.app",
-    "from": "google",
-    "url": "https://www.google.com/s2/favicons?domain=nostria.app&sz=128",
-    "kind": "png"
-  },
   "nostrudel": {
     "name": "noStrudel",
     "domain": "nostrudel.ninja",
