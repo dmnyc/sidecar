@@ -29,6 +29,9 @@ has entries, and that heading becomes the version heading when the release is cu
 - **“Building network…” no longer stays up after a switch** with no build running, and a build that stops moving offers Retry and Cancel in place of its count.
 - **Rebuild network always starts a new build,** setting aside one that has hung, from Settings and from the bell.
 
+### Removed
+- **Nostria leaves the app directory for now.** Its site has shown its host’s “unavailable” page at two releases running. It may return once the site is back.
+
 ## [1.19.2] — 2026-11-28
 
 ### Added
