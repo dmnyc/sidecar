@@ -18,12 +18,15 @@ const css = fs.readFileSync(path.join(ROOT, 'styles.css'), 'utf8');
 
 test('both composers opt into the wider modal', () => {
   // The post composer and the web-comment composer. Two surfaces, and fixing one is not
-  // fixing it.
-  assert.equal((panel.match(/classList\.add\('compose-modal'\)/g) || []).length, 2);
+  // fixing it. And the sheet a reply opens in while its post is looked for (Reply with
+  // Sidecar), which the composer then fills: at the same width, so it does not jump.
+  assert.equal((panel.match(/classList\.add\('compose-modal'\)/g) || []).length, 3);
   const post = panel.slice(panel.indexOf('async function openComposer('));
   assert.match(post, /compose-modal/, 'the post composer');
   const comment = panel.slice(panel.indexOf('function webCommentModal()'));
   assert.match(comment.slice(0, 900), /compose-modal/, 'the comment composer');
+  const loading = panel.slice(panel.indexOf('async function replyToPost('));
+  assert.match(loading.slice(0, 1600), /compose-modal/, 'the reply sheet while it looks');
 });
 
 test('THE VARIANT RESETS, or it leaks into the next modal', () => {

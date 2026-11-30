@@ -41,6 +41,14 @@ const WRAPPERS = [
   panel.match(/const devFetchEventRef = \(ref\) => [\s\S]*?\n  \}\);/)[0],
 ].join('\n').replace(/window\.SidecarCore\./g, '');
 
+// The pool's subscription, as the lookup by id uses it: each relay set asked is recorded, and
+// `answer()` is what they send before closing.
+const subscription = (answer, asked) => (relays, filters, params) => {
+  if (asked) asked.push({ relays: [...relays], filter: filters[0] });
+  Promise.resolve().then(() => { const ev = answer(); if (ev) params.onevent(ev); params.onclose(); });
+  return { close() {} };
+};
+
 function sandbox(extra = {}) {
   const ctx = { NT, String, Set, Promise, setTimeout, ...extra };
   vm.createContext(ctx);
@@ -64,17 +72,19 @@ test('the id is read from hex, note1 and nevent1, and anything else is refused',
 });
 
 test('the event is asked of its hints, the configured relays and its author\'s outbox, and must be the one asked for', async () => {
-  let asked = null;
+  const asked = [];
   let answer = { id: ID, pubkey: AUTHOR, kind: 1, tags: [], content: 'hi' };
   const api = sandbox({
     relayUrls: async () => ['wss://mine.example'],
-    getNip65: async () => ({ write: ['wss://outbox.example'] }),
-    poolGet: async (relays, filter) => { asked = { relays, filter }; return answer; },
+    getNip65: async () => ({ write: ['wss://outbox.example', 'wss://mine.example'] }),
+    poolSubscribeAllEose: subscription(() => answer, asked),
   });
   const got = await api.fetchEventRef({ id: ID, relays: ['wss://hint.example'], author: AUTHOR });
   assert.equal(got.id, ID);
-  assert.deepEqual([...asked.relays], ['wss://hint.example', 'wss://mine.example', 'wss://outbox.example']);
-  assert.deepEqual([...asked.filter.ids], [ID]);
+  await new Promise((r) => setTimeout(r, 0));
+  // The hints and the configured relays at once; the author's own after, without repeats.
+  assert.deepEqual(asked.map((q) => q.relays), [['wss://hint.example', 'wss://mine.example'], ['wss://outbox.example']]);
+  assert.deepEqual([...asked[0].filter.ids], [ID]);
   answer = { id: 'ef'.repeat(32) };
   assert.equal(await api.fetchEventRef({ id: ID, relays: [], author: null }), null, 'another event was accepted');
 });
@@ -96,7 +106,7 @@ test('the button empties the note draft and reopens the composer as a reply, car
     modal: { isConnected: true },
     h: (tag, props) => new El(props), t: (x) => x,
     relayUrls: async () => ['wss://mine.example'], getNip65: async () => null,
-    poolGet: async () => ev,
+    poolSubscribeAllEose: subscription(() => ev),
     flushDraftNow: async () => log.push(['flush', draft.text]),
     closeModal: () => log.push(['close']),
     openComposer: (text, opts) => log.push(['open', text, opts.replyTo, opts.devReplyKind]),

@@ -3865,6 +3865,118 @@ async function invoiceFromQrImage(srcUrl) {
   return invoice;
 }
 
+// Built-in Nostr client hosts (from welcome.js, help.html, and VIEW_CLIENTS) where the
+// page/image/video/selection "Reply with Sidecar" menu item is offered immediately — even
+// before signing in or observing WebSocket frames. Paired sites, custom clients, and any
+// origin where nostr-provider.js observes signed Nostr events are merged in dynamically so
+// non-Nostr sites stay completely clean.
+const BUILTIN_REPLY_HOSTS = [
+  'primal.net', 'iris.to', '*.iris.to', 'jumble.social', 'coracle.social',
+  'nostrudel.ninja', 'zap.cooking', 'yakihonne.com', 'ditto.pub',
+  'nostrvault.app', 'noornote.app', 'snort.social', 'nostter.app',
+  'razr.social', 'grimoire.rocks', 'jank.army', 'mycircl.xyz',
+  'mynostrspace.com', 'nostr-proto.org', 'divine.video', 'nostu.be',
+  'zap.stream', 'nostrhub.io', 'njump.me', 'flotilla.social',
+  '*.flotilla.social', 'nostria.app',
+];
+const NOSTR_HOSTS_KEY = 'sidecar_nostr_hosts';
+const MAX_OBSERVED_NOSTR_HOSTS = 60;
+
+function hostToMatchPattern(raw) {
+  const h = String(raw || '').trim().toLowerCase().replace(/:\d+$/, '');
+  if (!h || !/^(?:\*\.)?[a-z0-9.-]+$/.test(h)) return null;
+  return '*://' + h + '/*';
+}
+
+async function replyPagePatterns() {
+  const set = new Set();
+  for (const h of BUILTIN_REPLY_HOSTS) {
+    const p = hostToMatchPattern(h);
+    if (p) set.add(p);
+  }
+  try {
+    const got = await sget(['sidecar_settings', 'sidecar_permissions', NOSTR_HOSTS_KEY]);
+    const custom = (got.sidecar_settings && got.sidecar_settings.customClients) || {};
+    for (const entry of Object.values(custom)) {
+      try {
+        const p = hostToMatchPattern(new URL(entry && entry.url).hostname);
+        if (p) set.add(p);
+      } catch (_) {}
+    }
+    const perms = got.sidecar_permissions || {};
+    for (const byHost of Object.values(perms)) {
+      if (!byHost || typeof byHost !== 'object') continue;
+      for (const h of Object.keys(byHost)) {
+        const p = hostToMatchPattern(h);
+        if (p) set.add(p);
+      }
+    }
+    const seen = Array.isArray(got[NOSTR_HOSTS_KEY]) ? got[NOSTR_HOSTS_KEY] : [];
+    for (const h of seen) {
+      const p = hostToMatchPattern(h);
+      if (p) set.add(p);
+    }
+  } catch (_) {}
+  return Array.from(set);
+}
+
+function refreshReplyPageMenu() {
+  if (!chrome.contextMenus || typeof chrome.contextMenus.update !== 'function') return;
+  replyPagePatterns().then((patterns) => {
+    try {
+      chrome.contextMenus.update('sidecar-reply-page', { documentUrlPatterns: patterns }, () => void chrome.runtime.lastError);
+    } catch (_) {}
+  }).catch(() => {});
+}
+
+// REPLY WITH SIDECAR, from the right-click menu on any post/reply in a Nostr client or on
+// a link to a post anywhere on the web.
+// The panel is opened FIRST, synchronously inside the click handler: Chrome lets a side
+// panel open only from a user gesture, and Firefox's sidebar only before anything is
+// awaited. We then ask the tab's content script / passive observer for the exact clicked
+// note or thread reply (never falling back to location.href, which would mis-target the
+// wrong note on two-column clients or parent threads), and hand the result to the panel.
+function startReply(info, tab) {
+  try {
+    if (chrome.sidePanel && tab && tab.id != null) chrome.sidePanel.open({ tabId: tab.id }).catch(() => {});
+    else if (typeof browser !== 'undefined' && browser.sidebarAction) browser.sidebarAction.open().catch(() => {});
+  } catch (_) {}
+  const fromPage = info && info.menuItemId === 'sidecar-reply-page';
+  const linkUrl = String((info && info.linkUrl) || '');
+  const mediaUrl = String((info && info.srcUrl) || '');
+  const windowId = tab && tab.windowId != null ? tab.windowId : null;
+  const deliver = (text, event) => {
+    const request = { text: String(text || ''), event: event || null, fromPage, windowId, at: Date.now() };
+    chrome.storage.session.set({ sidecar_reply_request: request }).then(() => {
+      if (panelPort) { try { panelPort.postMessage({ type: 'SIDECAR_REPLY_REQUEST' }); } catch (_) {} }
+    }).catch(() => {});
+  };
+  if (chrome.tabs && typeof chrome.tabs.sendMessage === 'function' && tab && tab.id != null) {
+    let settled = false;
+    const finish = (resp) => {
+      if (settled) return;
+      settled = true;
+      const res = resp && resp.ok && resp.result ? resp.result : null;
+      const text = (res && (res.ref || res.id)) || (!fromPage ? linkUrl : '');
+      const ev = (res && res.event) || null;
+      deliver(text, ev);
+    };
+    const timer = setTimeout(() => finish(null), 600);
+    try {
+      chrome.tabs.sendMessage(tab.id, { type: 'SIDECAR_RESOLVE_REPLY_TARGET', linkUrl, mediaUrl }, (resp) => {
+        void chrome.runtime.lastError;
+        clearTimeout(timer);
+        finish(resp);
+      });
+    } catch (_) {
+      clearTimeout(timer);
+      finish(null);
+    }
+    return;
+  }
+  deliver(!fromPage ? linkUrl : '', null);
+}
+
 function createPayMenu() {
   if (!chrome.contextMenus) return;
   // Failures surface synchronously (throw, Firefox) or via lastError in the
@@ -3894,6 +4006,30 @@ function createPayMenu() {
       create({ id: 'sidecar-pay-qr', title: tSec('Pay QR code with Sidecar'), contexts: ['image'] });
       // NIP-84: quote a selected passage as a kind:9802 highlight.
       create({ id: 'sidecar-highlight', title: t('Highlight with Sidecar'), contexts: ['selection'] });
+      // Links that name a post: a client's note page (/notes/nevent1…, /e/note1…), njump,
+      // a recipe or article by naddr, plus known 64-hex post routes on Nostr clients.
+      const REPLY_URL_PATTERNS = [
+        '*://*/*note1*', '*://*/*nevent1*', '*://*/*naddr1*',
+        '*://nostr-proto.org/thread/*', '*://divine.video/video/*',
+      ];
+      create(
+        { id: 'sidecar-reply-link', title: t('Reply with Sidecar'), contexts: ['link'], targetUrlPatterns: REPLY_URL_PATTERNS },
+        () => create({ id: 'sidecar-reply-link', title: t('Reply with Sidecar'), contexts: ['link'] })
+      );
+      // Anywhere on a Nostr client page (feed cards, comments, replies, photos, videos,
+      // selections) — scoped by documentUrlPatterns to known, paired, custom, and observed
+      // Nostr client hosts so non-Nostr sites stay clean.
+      if (typeof replyPagePatterns === 'function') {
+        replyPagePatterns().then((patterns) => {
+          if (!patterns.length) return;
+          create({
+            id: 'sidecar-reply-page',
+            title: t('Reply with Sidecar'),
+            contexts: ['page', 'image', 'video', 'selection'],
+            documentUrlPatterns: patterns,
+          });
+        }).catch(() => {});
+      }
     });
   });
 }
@@ -4010,6 +4146,10 @@ chrome.contextMenus &&
 
     if (info.menuItemId === 'sidecar-highlight') {
       startHighlight(info, tab);
+      return;
+    }
+    if (info.menuItemId === 'sidecar-reply-link' || info.menuItemId === 'sidecar-reply-page') {
+      startReply(info, tab);
       return;
     }
     if (info.menuItemId === 'sidecar-pay-qr') {
@@ -4758,6 +4898,7 @@ async function handleControl(message, sender, sendResponse) {
         const next = { ...prev, customClients: map };
         if (moved) scrubClientChoice(next, message.replaceKey);
         await sset({ sidecar_settings: next });
+        refreshReplyPageMenu();
         result = { ok: true, key };
         break;
       }
@@ -4768,6 +4909,7 @@ async function handleControl(message, sender, sendResponse) {
         const next = { ...prev, customClients: map };
         scrubClientChoice(next, message.key);
         await sset({ sidecar_settings: next });
+        refreshReplyPageMenu();
         result = { ok: true };
         break;
       }
@@ -5288,6 +5430,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     'SIDECAR_IS_CONNECTED', 'SIDECAR_GET_SETTINGS', 'SIDECAR_SET_SETTINGS',
     // Another wallet holds window.webln on this page (#501). Records an offer; changes nothing.
     'SIDECAR_WEBLN_OTHER_PRESENT',
+    // Passive observer saw signed Nostr events on this page; adds sender's host to reply menu.
+    'SIDECAR_NOSTR_EVENTS_SEEN',
     // The first-time offer's "Pay on any page". Records a question for the panel; changes no setting.
     'SIDECAR_PAY_ANYWHERE_ASK',
     // The pay card's lettering face: a public font file, and nothing else.
@@ -5417,6 +5561,30 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // Another wallet answers Lightning on this page. The person is told once, in the
   // panel, and the answer lands in SIDECAR_WEBLN_OFFER_ANSWER below, which a page
   // cannot send. The host comes from the sender's own URL like the handlers around it.
+  // A tab observed signed Nostr events (WS / Worker / fetch). Take the hostname strictly
+  // from sender.url (never from the page), remember it in a bounded list, and expand the
+  // page-level "Reply with Sidecar" menu to cover that host.
+  if (message.type === 'SIDECAR_NOSTR_EVENTS_SEEN') {
+    let h = '';
+    try {
+      const u = new URL((sender && sender.url) || '');
+      if (u.protocol === 'https:' || u.hostname === 'localhost' || u.hostname === '127.0.0.1') {
+        h = u.hostname.toLowerCase();
+      }
+    } catch (_) {}
+    if (!h || !hostToMatchPattern(h)) { sendResponse({ ok: false }); return false; }
+    sget(NOSTR_HOSTS_KEY).then(async (got) => {
+      const list = Array.isArray(got[NOSTR_HOSTS_KEY]) ? got[NOSTR_HOSTS_KEY] : [];
+      if (!list.includes(h)) {
+        const next = [...list, h].slice(-MAX_OBSERVED_NOSTR_HOSTS);
+        await sset({ [NOSTR_HOSTS_KEY]: next });
+        refreshReplyPageMenu();
+      }
+      sendResponse({ ok: true });
+    }).catch(() => sendResponse({ ok: false }));
+    return true;
+  }
+
   if (message.type === 'SIDECAR_WEBLN_OTHER_PRESENT') {
     let h = '';
     try { h = new URL((sender && sender.url) || '').host; } catch (_) {}

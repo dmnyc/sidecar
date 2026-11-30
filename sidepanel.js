@@ -2252,6 +2252,21 @@
     if (btn) btn.hidden = !(state && state.activePubkey);
   }
   $('compose-fab').addEventListener('click', refreshSavedDraftsItem);
+  // REPLY TO THIS POST, offered when the tab in front is showing one: a client's note page,
+  // a recipe or an article by its address. Asked of the tab each time the menu opens.
+  async function refreshReplyPostItem() {
+    const btn = $('reply-post-btn');
+    if (!btn) return;
+    btn.hidden = true;
+    if (!(state && state.activePubkey)) return;
+    const url = await activeTabUrl();
+    btn.hidden = !window.SidecarCore.findPostRef(url || '', NT);
+  }
+  $('compose-fab').addEventListener('click', refreshReplyPostItem);
+  $('reply-post-btn').addEventListener('click', async () => {
+    if ($('compose-fab').disabled) return;
+    await replyToPost((await activeTabUrl()) || '');
+  });
   $('saved-drafts-btn').addEventListener('click', () => {
     if ($('compose-fab').disabled) return;
     openComposer('', { showDrafts: true });
@@ -6714,8 +6729,205 @@
   const devFetchEventRef = (ref) => window.SidecarCore.fetchEventRef(ref, {
     ownRelays: () => relayUrls(false),
     outboxOf: async (pk) => ((await getNip65(pk)) || {}).write || [],
-    get: (relays, filter) => poolGet(relays, filter),
+    // By id, the first relay that has it is the answer: the pool's own get waits for every
+    // relay to finish, the slowest included, which held a reply up for seconds. By address
+    // (an article, a recipe), every relay is asked and the newest version wins, since an
+    // older one can still be about.
+    get: async (relays, filter) => {
+      if (filter.ids) {
+        return new Promise((resolve) => {
+          let done = false;
+          let sub = null;
+          const finish = (ev) => {
+            if (done) return;
+            done = true;
+            try { if (sub) sub.close(); } catch (_) {}
+            resolve(ev);
+          };
+          sub = poolSubscribeAllEose(relays, [filter], {
+            onevent: (ev) => { if (ev && filter.ids.includes(ev.id)) finish(ev); },
+            onclose: () => finish(null),
+          });
+          if (done) { try { sub.close(); } catch (_) {} }
+        });
+      }
+      const { events } = await poolQueryAnswered(relays, filter);
+      return (events || []).reduce((best, ev) => (!best || ev.created_at > best.created_at ? ev : best), null);
+    },
   });
+
+  // ---- Reply with Sidecar ----
+  //
+  // A REPLY TO A POST YOU FOUND IN A CLIENT, WRITTEN AS THE ACCOUNT IN USE HERE. A client's
+  // own reply box writes as whoever that client is logged in as, which may not be the
+  // account Sidecar is on. "Reply with Sidecar" in the page's right-click menu, or the
+  // composer's offer when the tab shows a post, finds the post and opens this composer
+  // as a reply to it, so the threading, the kind (a note gets a note, anything else a
+  // NIP-22 comment), the draft and the account are the ones every reply here uses.
+  //
+  // The right-click is handled by the worker, which opens the panel and leaves the link
+  // in session storage with the window it came from; the panel takes it when it is ready
+  // (open, unlocked, with an account), so a request made while locked waits for the PIN.
+  const REPLY_REQUEST_KEY = 'sidecar_reply_request';
+  const REPLY_REQUEST_TTL = 2 * 60 * 1000;
+  let replyRequestBusy = false;
+  async function panelWindowId() {
+    try { return (await new Promise((res) => chrome.windows.getCurrent((w) => res(w)))).id; } catch (_) { return null; }
+  }
+  async function takeReplyRequest() {
+    if (replyRequestBusy || !chrome.storage || !chrome.storage.session) return;
+    if (!$('view-lock').classList.contains('hidden')) return; // unlocking calls this again
+    replyRequestBusy = true;
+    try {
+      const got = await chrome.storage.session.get(REPLY_REQUEST_KEY).catch(() => ({}));
+      const req = got && got[REPLY_REQUEST_KEY];
+      if (!req) return;
+      // Another window's panel may be open too: each takes only its own window's request.
+      const win = await panelWindowId();
+      if (req.windowId != null && win != null && req.windowId !== win) return;
+      await chrome.storage.session.remove(REPLY_REQUEST_KEY).catch(() => {});
+      if (!(Date.now() - (req.at || 0) < REPLY_REQUEST_TTL)) return;
+      // Freshly opened, the accounts may still be loading.
+      for (let i = 0; i < 25 && !(state && state.activePubkey); i++) await new Promise((r) => setTimeout(r, 200));
+      await replyToPost(String(req.text || ''), { event: req.event || null, fromPage: !!req.fromPage });
+    } finally {
+      replyRequestBusy = false;
+    }
+  }
+
+  // The post a link or an address names, opened as a reply. THE SHEET FIRST: it opens on
+  // the tap, saying it is looking, and the composer takes its place when the post arrives,
+  // so the wait is on screen rather than a toast and then nothing. A post nobody has is
+  // said there too. Closing the sheet while it looks drops the answer when it comes.
+  let replyLoadingSheet = null;
+  // What a reply can be written to: anything people post, not the records apps keep. Out:
+  // profiles, follow and relay lists, DMs, deletions, reposts, reactions, zaps, wraps, the
+  // replaceable lists (10000s), ephemeral events (20000s), the addressable lists and sets
+  // (30000-30009, 30015, 30030, 30063), app data (30078), feeds (31890), app handlers
+  // (31989, 31990) and starter packs (39089, 39092).
+  const NOT_POSTS = new Set([0, 3, 4, 5, 6, 7, 16, 1059, 9734, 9735, 13194, 30015, 30030, 30063, 30078, 31890, 31989, 31990, 39089, 39092]);
+  function isReplyablePost(ev) {
+    const k = ev && ev.kind;
+    if (typeof k !== 'number' || NOT_POSTS.has(k)) return false;
+    return !((k >= 10000 && k < 30000) || (k >= 30000 && k <= 30009));
+  }
+
+  // A POST IN FLIGHT IS NEVER STOPPED FOR A REPLY. Opening the reply closes whatever sheet
+  // is up, and closing a composer cancels its mine and its review countdown on purpose. So
+  // while a post is being mined (in the composer or minimized), counted down or sent, the
+  // reply waits its turn: a mine on screen is sent to the bar first, exactly as its own
+  // Minimize does, and the reply opens once the post is out (or stopped). One waits at a
+  // time; a newer request takes the place of an older one.
+  function postInProgress() {
+    if (miningStatus) return true;
+    if ($('modal-overlay').classList.contains('hidden')) return false;
+    if ($('modal').querySelector('.mining-mini, .countdown-wrap')) return true;
+    // The composer's dismiss guard answers in words only while its post is going out.
+    const guard = _modalDismissGuard;
+    try { return typeof guard === 'function' && typeof guard() === 'string'; } catch (_) { return false; }
+  }
+  let waitingReply = null;
+  let waitingReplyTimer = null;
+  function replyAfterPost(text, opts) {
+    const mini = $('modal').querySelector('.mining-mini');
+    if (mini && !miningStatus) mini.click();
+    waitingReply = { text, opts: opts || {} };
+    toast(t('Your reply opens as soon as the post in progress is out.'), 'info');
+    if (waitingReplyTimer) return;
+    waitingReplyTimer = setInterval(() => {
+      if (postInProgress()) return;
+      clearInterval(waitingReplyTimer);
+      waitingReplyTimer = null;
+      const next = waitingReply;
+      waitingReply = null;
+      if (next) replyToPost(next.text, next.opts);
+    }, 500);
+  }
+
+  // Verify an event handed over from a page's passive observer before trusting it.
+  // The observer runs in the page world, so only a cryptographically valid event
+  // (matching SHA-256 id and BIP-340 Schnorr signature) is accepted on the 0ms fast path;
+  // anything else is dropped and looked up from relays by ref instead.
+  function verifyHandedEvent(ev) {
+    if (!ev || typeof ev !== 'object') return null;
+    if (typeof ev.id !== 'string' || typeof ev.pubkey !== 'string' || typeof ev.sig !== 'string') return null;
+    if (typeof ev.kind !== 'number' || typeof ev.created_at !== 'number' || typeof ev.content !== 'string') return null;
+    if (!Array.isArray(ev.tags) || !ev.tags.every((t) => Array.isArray(t) && t.every((x) => typeof x === 'string'))) return null;
+    // Construct a fresh plain object so nostr-tools' cached [Symbol(verified)] flag
+    // can never be smuggled across and short-circuit SHA-256 / BIP-340 verification.
+    const clean = {
+      id: ev.id,
+      pubkey: ev.pubkey,
+      created_at: ev.created_at,
+      kind: ev.kind,
+      tags: ev.tags.map((t) => t.slice()),
+      content: ev.content,
+      sig: ev.sig,
+    };
+    try {
+      if (typeof NT.verifyEvent === 'function' && NT.verifyEvent(clean)) return clean;
+    } catch (_) {}
+    return null;
+  }
+
+  async function openHandedReply(handed) {
+    if (!isReplyablePost(handed)) { toast(t('That isn’t a post you can reply to.'), 'error'); return false; }
+    if (!$('modal-overlay').classList.contains('hidden')) closeModal();
+    replyLoadingSheet = null;
+    await openComposer('', { replyTo: { id: handed.id, pubkey: handed.pubkey, kind: handed.kind, tags: handed.tags, content: handed.content } });
+    return true;
+  }
+
+  async function replyToPost(text, opts = {}) {
+    if (!(state && state.activePubkey)) { toast(t('Add an account first'), 'error'); return false; }
+    if (postInProgress()) { replyAfterPost(text, opts); return false; }
+    const handed = verifyHandedEvent(opts && opts.event);
+    if (handed) return openHandedReply(handed);
+    const trimmed = String(text || '').trim();
+    const ref = window.SidecarCore.findPostRef(trimmed, NT)
+      || (/^[0-9a-f]{64}$/i.test(trimmed) ? { id: trimmed.toLowerCase(), relays: [], author: null } : null);
+    if (!ref) {
+      toast(opts && opts.fromPage ? t('Couldn’t find a post where you clicked.') : t('No post found in that link.'), 'error');
+      return false;
+    }
+    // A sheet already up (a composer included) is closed the ordinary way first, so its
+    // own close runs: a composer saves its draft there.
+    if (!$('modal-overlay').classList.contains('hidden')) closeModal();
+    const mark = {};
+    replyLoadingSheet = mark;
+    const line = h('div', { className: 'reply-target-body', textContent: t('Looking for the post…') });
+    const close = h('button', { type: 'button', className: 'secondary', textContent: t('Cancel') });
+    openModal((modal) => {
+      modal.classList.add('compose-modal');
+      modal.append(
+        h('h3', { textContent: t('Reply') }),
+        h('div', { className: 'reply-target reply-loading', role: 'status' }, [line]),
+        h('div', { className: 'actions' }, [close]),
+      );
+    }, () => { if (replyLoadingSheet === mark) replyLoadingSheet = null; });
+    close.addEventListener('click', () => closeModal());
+    const ev = await devFetchEventRef(ref);
+    if (replyLoadingSheet !== mark) return false;
+    if (!ev) {
+      line.textContent = t('Couldn’t find that post on its relays.');
+      close.textContent = t('Close');
+      return false;
+    }
+    // ONLY A POST. An address can name a feed, a list or an app's settings as readily as a
+    // note (a client's feed page is addressed by its feed's own event), and a reply to one
+    // of those is a comment on something nobody reads as a thread.
+    if (!isReplyablePost(ev)) {
+      line.textContent = t('That isn’t a post you can reply to.');
+      close.textContent = t('Close');
+      return false;
+    }
+    replyLoadingSheet = null;
+    // The composer opens in the same sheet, in place, with no second opening.
+    await openComposer('', { replyTo: { id: ev.id, pubkey: ev.pubkey, kind: ev.kind, tags: ev.tags, content: ev.content } });
+    // Written in a tab instead (a preference), or held back: the sheet has nothing left to show.
+    if ($('modal').querySelector('.reply-loading')) closeModal();
+    return true;
+  }
 
   // ---- Polls (NIP-88) ----
   //
@@ -17672,15 +17884,19 @@
       // this exact profile — which is how the face stayed a placeholder. One kind:0,
       // only when there is no picture already, and it paints in when it lands rather
       // than holding up a composer the user is about to type into.
-      if (!prof.picture) {
+      // The name too: a reply started from a client's page (Reply with Sidecar) is often to
+      // someone the panel has never loaded, who otherwise stays an npub while you write.
+      const nameEl = h('span', { className: 'reply-target-name', textContent: notifAuthorName(replyTo.pubkey) });
+      if (!prof.picture || !prof.name) {
         getProfile(replyTo.pubkey, { refresh: true })
-          .then((p) => { if (p && p.picture && av.isConnected) applyAvatar(av, p); })
+          .then((p) => {
+            if (!p) return;
+            if (p.picture && av.isConnected) applyAvatar(av, p);
+            if (nameEl.isConnected) nameEl.textContent = notifAuthorName(replyTo.pubkey);
+          })
           .catch(() => {});
       }
-      const who = h('div', { className: 'reply-target-who' }, [
-        av,
-        h('span', { className: 'reply-target-name', textContent: notifAuthorName(replyTo.pubkey) }),
-      ]);
+      const who = h('div', { className: 'reply-target-who' }, [av, nameEl]);
       const body = h('div', { className: 'reply-target-body' });
       // 240 caps the TEXT, and renderNoteText also renders images and video as block
       // elements — one photo took this to 305px, most of a 360px panel, pushing the
@@ -22690,7 +22906,7 @@
           // The path as it was at the tap: a two-tap button swaps its icon on the first tap,
           // so the icon that was tapped is out of the page by the time the row hears it, and
           // asking it where it sat would open the profile over the button.
-          if (e.composedPath().some((n) => n instanceof Element && n.matches('.item-actions, .mute-item-picker, .mute-view-note'))) return;
+          if (e.composedPath().some((n) => n && n.nodeType === 1 && n.matches('.item-actions, .mute-item-picker, .mute-view-note'))) return;
           openProfileSheet(value);
         });
       }
@@ -31475,7 +31691,7 @@
   $('payanywhere-later').addEventListener('click', () => answerPayAnywhere(false));
   // Unlocking is when a question that arrived behind the lock screen can finally be asked.
   new MutationObserver(() => {
-    if ($('view-lock').classList.contains('hidden')) refreshWeblnOffer();
+    if ($('view-lock').classList.contains('hidden')) { refreshWeblnOffer(); takeReplyRequest(); }
   }).observe($('view-lock'), { attributes: true, attributeFilter: ['class'] });
   async function refreshWeblnOffer() {
     try {
@@ -31530,6 +31746,7 @@
       if (msg && msg.type === 'SIDECAR_QUEUE_UPDATED') refreshApproval();
       if (msg && msg.type === 'SIDECAR_WEBLN_OFFER') renderWeblnOffer(String(msg.host || ''));
       if (msg && msg.type === 'SIDECAR_PAY_ANYWHERE_ASK') renderPayAnywhereAsk(String(msg.host || ''));
+      if (msg && msg.type === 'SIDECAR_REPLY_REQUEST') takeReplyRequest();
       if (msg && msg.type === 'SIDECAR_LOG_UPDATED' && debugPanelRefresh) debugPanelRefresh();
     });
     port.onDisconnect.addListener(() => {
@@ -31544,6 +31761,8 @@
     // Pull authoritative state on (re)connect.
     refreshApproval();
     refreshWeblnOffer();
+    // A right-click that opened this panel left its request waiting for it.
+    takeReplyRequest();
   }
   connectApprovalPort();
 

@@ -2554,5 +2554,13 @@
   "Make {{count}} mute private?_other": "{{count}} sessize alma gizli yapılsın mı?",
   "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar yeni sessize almaları varsayılan olarak gizli kaydeder, başkaları göremez. Herkese açık olanlar siz gizli yapana kadar olduğu gibi kalır.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "Başkaları göremeyecek. Gizli sessize almaları okuyamayan uygulamalar bunu uygulamaz.",
-  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Başkaları göremeyecek. Gizli sessize almaları okuyamayan uygulamalar bunları uygulamaz."
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Başkaları göremeyecek. Gizli sessize almaları okuyamayan uygulamalar bunları uygulamaz.",
+  "Reply with Sidecar": "Sidecar ile yanıtla",
+  "No post found in that link.": "Bu bağlantıda gönderi bulunamadı.",
+  "Couldn’t find that post on its relays.": "Gönderi kendi aktarıcılarında bulunamadı.",
+  "Looking for the post…": "Gönderi aranıyor…",
+  "Reply to this post": "Bu gönderiyi yanıtla",
+  "Your reply opens as soon as the post in progress is out.": "Yanıtın, süren gönderi çıkar çıkmaz açılır.",
+  "That isn’t a post you can reply to.": "Bu, yanıtlayabileceğin bir gönderi değil.",
+  "Couldn’t find a post where you clicked.": "Tıkladığınız yerde bir gönderi bulunamadı."
 }

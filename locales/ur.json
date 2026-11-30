@@ -2554,5 +2554,13 @@
   "Make {{count}} mute private?_other": "{{count}} میوٹ نجی کریں؟",
   "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar نئے میوٹ بطورِ طے شدہ نجی محفوظ کرتا ہے، تاکہ دوسرے انہیں نہ دیکھ سکیں۔ عوامی میوٹ ویسے ہی رہتے ہیں جب تک آپ انہیں نجی نہ کریں۔",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "دوسرے لوگ اسے نہیں دیکھ سکیں گے۔ جو ایپس نجی میوٹ نہیں پڑھتیں وہ اسے لاگو نہیں کریں گی۔",
-  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "دوسرے لوگ انہیں نہیں دیکھ سکیں گے۔ جو ایپس نجی میوٹ نہیں پڑھتیں وہ انہیں لاگو نہیں کریں گی۔"
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "دوسرے لوگ انہیں نہیں دیکھ سکیں گے۔ جو ایپس نجی میوٹ نہیں پڑھتیں وہ انہیں لاگو نہیں کریں گی۔",
+  "Reply with Sidecar": "Sidecar سے جواب دیں",
+  "No post found in that link.": "اس لنک میں کوئی پوسٹ نہیں ملی۔",
+  "Couldn’t find that post on its relays.": "یہ پوسٹ اس کے ریلیز پر نہیں ملی۔",
+  "Looking for the post…": "پوسٹ تلاش کی جا رہی ہے…",
+  "Reply to this post": "اس پوسٹ کا جواب دیں",
+  "Your reply opens as soon as the post in progress is out.": "آپ کا جواب جاری پوسٹ کے جاتے ہی کھل جائے گا۔",
+  "That isn’t a post you can reply to.": "یہ کوئی ایسی پوسٹ نہیں جس کا آپ جواب دے سکیں۔",
+  "Couldn’t find a post where you clicked.": "جہاں آپ نے کلک کیا وہاں کوئی پوسٹ نہیں ملی۔"
 }

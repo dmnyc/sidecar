@@ -2460,5 +2460,13 @@
   "{{count}} of your mutes is public, so anyone can see it._other": "你有 {{count}} 个静音是公开的，任何人都能看到。",
   "Make {{count}} mute private?_other": "将 {{count}} 个静音设为私密？",
   "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar 默认私密保存新的静音，其他人看不到。公开的静音会保持原样，直到你把它们设为私密。",
-  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "其他人将看不到它们。无法读取私密静音的应用不会应用它们。"
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "其他人将看不到它们。无法读取私密静音的应用不会应用它们。",
+  "Reply with Sidecar": "用 Sidecar 回复",
+  "No post found in that link.": "该链接中没有找到帖子。",
+  "Couldn’t find that post on its relays.": "在其中继上找不到该帖子。",
+  "Looking for the post…": "正在查找帖子…",
+  "Reply to this post": "回复此帖子",
+  "Your reply opens as soon as the post in progress is out.": "正在进行的帖子发出后，你的回复就会打开。",
+  "That isn’t a post you can reply to.": "这不是可以回复的帖子。",
+  "Couldn’t find a post where you clicked.": "在您点击的位置找不到帖子。"
 }

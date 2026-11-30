@@ -239,6 +239,17 @@ async function startExtension({ relayDelayMs = 0, settings = {}, bare = false, c
       put: (template, who) => { const e = nt.sign(template, who); relay.events.push(e); return e; },
       // The same, arriving now: open subscriptions are sent it as it happens, as when another device publishes.
       push: (template, who) => { const e = nt.sign(template, who); relay.push(e); return e; },
+      // An expression run in the extension's service worker, for what only a browser's own UI starts there
+      // (a right-click menu item): the test calls the same function the click would.
+      worker: async (expression) => {
+        const { targetInfos } = await chrome.send('Target.getTargets', {});
+        const sw = targetInfos.find((t) => t.type === 'service_worker' && t.url.startsWith(`chrome-extension://${extId}/`));
+        if (!sw) throw new Error('the service worker is not running');
+        const { sessionId } = await chrome.send('Target.attachToTarget', { targetId: sw.targetId, flatten: true });
+        const r = await chrome.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId);
+        if (r.exceptionDetails) throw new Error('worker threw: ' + (r.exceptionDetails.exception && r.exceptionDetails.exception.description || r.exceptionDetails.text));
+        return r.result.value;
+      },
       // A web page in a tab of its own, the extension's content scripts running in it as in any page.
       // `evaluate(expression, { wait })` runs in the page; with wait: false it does not wait for a promise,
       // which is how a page starts a request (window.nostr...) that only ends when a person answers it.

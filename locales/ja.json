@@ -2460,5 +2460,13 @@
   "{{count}} of your mutes is public, so anyone can see it._other": "{{count}}件のミュートが公開されていて、誰でも見られます。",
   "Make {{count}} mute private?_other": "{{count}}件のミュートを非公開にしますか？",
   "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecarは新しいミュートを標準で非公開に保存するため、ほかの人からは見えません。公開ミュートは非公開にするまでそのまま残ります。",
-  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "ほかの人からは見えなくなります。非公開ミュートを読めないアプリでは適用されません。"
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "ほかの人からは見えなくなります。非公開ミュートを読めないアプリでは適用されません。",
+  "Reply with Sidecar": "Sidecarで返信",
+  "No post found in that link.": "このリンクに投稿が見つかりません。",
+  "Couldn’t find that post on its relays.": "その投稿はリレーで見つかりませんでした。",
+  "Looking for the post…": "投稿を探しています…",
+  "Reply to this post": "この投稿に返信",
+  "Your reply opens as soon as the post in progress is out.": "進行中の投稿が送信されしだい、返信が開きます。",
+  "That isn’t a post you can reply to.": "これは返信できる投稿ではありません。",
+  "Couldn’t find a post where you clicked.": "クリックした場所に投稿が見つかりませんでした。"
 }

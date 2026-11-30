@@ -2648,5 +2648,13 @@
   "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar salva i nuovi silenziati in privato per impostazione predefinita, così gli altri non possono vederli. Quelli pubblici restano così finché non li rendi privati.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "Gli altri non potranno vederlo. Le app che non leggono i silenziati privati non lo applicheranno.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Gli altri non potranno vederli. Le app che non leggono i silenziati privati non li applicheranno.",
-  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._many": "Gli altri non potranno vederli. Le app che non leggono i silenziati privati non li applicheranno."
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._many": "Gli altri non potranno vederli. Le app che non leggono i silenziati privati non li applicheranno.",
+  "Reply with Sidecar": "Rispondi con Sidecar",
+  "No post found in that link.": "Nessun post trovato in questo link.",
+  "Couldn’t find that post on its relays.": "Impossibile trovare il post sui suoi relay.",
+  "Looking for the post…": "Ricerca del post…",
+  "Reply to this post": "Rispondi a questo post",
+  "Your reply opens as soon as the post in progress is out.": "La tua risposta si aprirà appena il post in corso sarà pubblicato.",
+  "That isn’t a post you can reply to.": "Questo non è un post a cui puoi rispondere.",
+  "Couldn’t find a post where you clicked.": "Nessun post trovato nel punto in cui hai cliccato."
 }

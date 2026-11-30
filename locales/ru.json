@@ -2742,5 +2742,13 @@
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "Другие люди не смогут её увидеть. Приложения, которые не читают приватные записи, не будут её применять.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._few": "Другие люди не смогут их увидеть. Приложения, которые не читают приватные записи, не будут их применять.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._many": "Другие люди не смогут их увидеть. Приложения, которые не читают приватные записи, не будут их применять.",
-  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Другие люди не смогут их увидеть. Приложения, которые не читают приватные записи, не будут их применять."
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Другие люди не смогут их увидеть. Приложения, которые не читают приватные записи, не будут их применять.",
+  "Reply with Sidecar": "Ответить через Sidecar",
+  "No post found in that link.": "В этой ссылке нет записи.",
+  "Couldn’t find that post on its relays.": "Не удалось найти эту запись на её релеях.",
+  "Looking for the post…": "Ищем запись…",
+  "Reply to this post": "Ответить на эту запись",
+  "Your reply opens as soon as the post in progress is out.": "Ответ откроется, как только текущая запись будет отправлена.",
+  "That isn’t a post you can reply to.": "На это нельзя ответить: это не запись.",
+  "Couldn’t find a post where you clicked.": "В месте клика не найдена публикация."
 }

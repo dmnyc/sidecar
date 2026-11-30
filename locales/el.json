@@ -2554,5 +2554,13 @@
   "Make {{count}} mute private?_other": "Να γίνουν ιδιωτικές {{count}} σιγάσεις;",
   "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Το Sidecar αποθηκεύει τις νέες σιγάσεις ιδιωτικά από προεπιλογή, ώστε οι άλλοι να μην τις βλέπουν. Οι δημόσιες μένουν ως έχουν μέχρι να τις κάνετε ιδιωτικές.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "Οι άλλοι δεν θα μπορούν να τη δουν. Όσες εφαρμογές δεν διαβάζουν ιδιωτικές σιγάσεις δεν θα την εφαρμόζουν.",
-  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Οι άλλοι δεν θα μπορούν να τις δουν. Όσες εφαρμογές δεν διαβάζουν ιδιωτικές σιγάσεις δεν θα τις εφαρμόζουν."
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Οι άλλοι δεν θα μπορούν να τις δουν. Όσες εφαρμογές δεν διαβάζουν ιδιωτικές σιγάσεις δεν θα τις εφαρμόζουν.",
+  "Reply with Sidecar": "Απάντηση με το Sidecar",
+  "No post found in that link.": "Δεν βρέθηκε ανάρτηση σε αυτόν τον σύνδεσμο.",
+  "Couldn’t find that post on its relays.": "Η ανάρτηση δεν βρέθηκε στα relay της.",
+  "Looking for the post…": "Αναζήτηση της ανάρτησης…",
+  "Reply to this post": "Απάντηση σε αυτή την ανάρτηση",
+  "Your reply opens as soon as the post in progress is out.": "Η απάντησή σου θα ανοίξει μόλις φύγει η ανάρτηση που βρίσκεται σε εξέλιξη.",
+  "That isn’t a post you can reply to.": "Αυτό δεν είναι ανάρτηση στην οποία μπορείς να απαντήσεις.",
+  "Couldn’t find a post where you clicked.": "Δεν βρέθηκε ανάρτηση στο σημείο που κάνατε κλικ."
 }

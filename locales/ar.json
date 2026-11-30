@@ -2930,5 +2930,13 @@
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._two": "لن يراهما الآخرون. التطبيقات التي لا تقرأ الكتم الخاص لن تطبّقهما.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._few": "لن يراها الآخرون. التطبيقات التي لا تقرأ الكتم الخاص لن تطبّقها.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._many": "لن يراها الآخرون. التطبيقات التي لا تقرأ الكتم الخاص لن تطبّقها.",
-  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "لن يراها الآخرون. التطبيقات التي لا تقرأ الكتم الخاص لن تطبّقها."
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "لن يراها الآخرون. التطبيقات التي لا تقرأ الكتم الخاص لن تطبّقها.",
+  "Reply with Sidecar": "الرد عبر Sidecar",
+  "No post found in that link.": "لم يُعثر على منشور في هذا الرابط.",
+  "Couldn’t find that post on its relays.": "تعذّر العثور على المنشور في مُرحِّلاته.",
+  "Looking for the post…": "جارٍ البحث عن المنشور…",
+  "Reply to this post": "الرد على هذا المنشور",
+  "Your reply opens as soon as the post in progress is out.": "سيُفتح ردك فور نشر المنشور الجاري.",
+  "That isn’t a post you can reply to.": "هذا ليس منشورًا يمكنك الرد عليه.",
+  "Couldn’t find a post where you clicked.": "تعذر العثور على منشور في موضع النقر."
 }

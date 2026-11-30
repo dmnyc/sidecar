@@ -2648,5 +2648,13 @@
   "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar enregistre par défaut ce que vous masquez en privé, les autres ne le voient pas. Les éléments masqués publiquement restent tels quels jusqu’à ce que vous les rendiez privés.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "Les autres ne pourront pas le voir. Les apps qui ne lisent pas les masquages privés ne l’appliqueront pas.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Les autres ne pourront pas les voir. Les apps qui ne lisent pas les masquages privés ne les appliqueront pas.",
-  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._many": "Les autres ne pourront pas les voir. Les apps qui ne lisent pas les masquages privés ne les appliqueront pas."
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._many": "Les autres ne pourront pas les voir. Les apps qui ne lisent pas les masquages privés ne les appliqueront pas.",
+  "Reply with Sidecar": "Répondre avec Sidecar",
+  "No post found in that link.": "Aucune publication trouvée dans ce lien.",
+  "Couldn’t find that post on its relays.": "Publication introuvable sur ses relais.",
+  "Looking for the post…": "Recherche de la publication…",
+  "Reply to this post": "Répondre à cette publication",
+  "Your reply opens as soon as the post in progress is out.": "Votre réponse s’ouvrira dès que la publication en cours sera partie.",
+  "That isn’t a post you can reply to.": "Ce n’est pas une publication à laquelle vous pouvez répondre.",
+  "Couldn’t find a post where you clicked.": "Aucune publication trouvée à l’endroit où vous avez cliqué."
 }

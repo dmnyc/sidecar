@@ -2742,5 +2742,13 @@
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "Inni nie będą go widzieć. Aplikacje, które nie czytają prywatnych wyciszeń, nie będą go stosować.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._few": "Inni nie będą ich widzieć. Aplikacje, które nie czytają prywatnych wyciszeń, nie będą ich stosować.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._many": "Inni nie będą ich widzieć. Aplikacje, które nie czytają prywatnych wyciszeń, nie będą ich stosować.",
-  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Inni nie będą ich widzieć. Aplikacje, które nie czytają prywatnych wyciszeń, nie będą ich stosować."
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Inni nie będą ich widzieć. Aplikacje, które nie czytają prywatnych wyciszeń, nie będą ich stosować.",
+  "Reply with Sidecar": "Odpowiedz w Sidecar",
+  "No post found in that link.": "W tym linku nie znaleziono wpisu.",
+  "Couldn’t find that post on its relays.": "Nie znaleziono tego wpisu na jego przekaźnikach.",
+  "Looking for the post…": "Szukanie wpisu…",
+  "Reply to this post": "Odpowiedz na ten wpis",
+  "Your reply opens as soon as the post in progress is out.": "Odpowiedź otworzy się, gdy tylko trwający wpis zostanie wysłany.",
+  "That isn’t a post you can reply to.": "To nie jest wpis, na który można odpowiedzieć.",
+  "Couldn’t find a post where you clicked.": "Nie znaleziono posta w miejscu kliknięcia."
 }

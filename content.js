@@ -105,6 +105,27 @@
       return;
     }
 
+    // First valid-shaped Nostr event seen on this page (by nostr-provider.js's passive
+    // observer). Carries nothing: the worker takes the host from sender.url, same as
+    // webln-other-present above, so brand-new or self-hosted clients get the context menu.
+    if (d.kind === 'nostr-events-seen') {
+      if (nostrEventsTold || !extensionAlive()) return;
+      nostrEventsTold = true;
+      try { chrome.runtime.sendMessage({ type: 'SIDECAR_NOSTR_EVENTS_SEEN' }, () => void chrome.runtime.lastError); } catch (_) {}
+      return;
+    }
+
+    // Answer to our on-demand right-click target lookup (SIDECAR_RESOLVE_REPLY_TARGET).
+    // Matched by random one-shot reqId nonce and sanitized before leaving this script.
+    if (d.kind === 'reply-target-result' && typeof d.reqId === 'string') {
+      const resolve = pendingReplyResolves.get(d.reqId);
+      if (resolve) {
+        pendingReplyResolves.delete(d.reqId);
+        resolve(d.result || null);
+      }
+      return;
+    }
+
     if (d.kind !== 'request') return;
     const type = SCOPE_TO_TYPE[d.scope];
     if (!type) return;
@@ -279,7 +300,99 @@
   // passed. The BOLT11's own expiry still applies on top of this; this is only
   // the ceiling on how long a copy counts as a live intent to pay.
   let copiedInvoice = '';
-  let weblnOtherTold = false; // the worker has heard another wallet holds window.webln here
+  let weblnOtherTold = false;
+  let nostrEventsTold = false;
+  const pendingReplyResolves = new Map();
+  let lastIsoCtxTarget = null;
+  let lastIsoCtxAt = 0;
+  try {
+    document.addEventListener('contextmenu', (e) => {
+      lastIsoCtxTarget = e && e.target ? e.target : null;
+      lastIsoCtxAt = Date.now();
+    }, true);
+  } catch (_) {}
+
+  // Validate data coming back from the MAIN-world provider before passing it to the
+  // worker/panel. The panel still cryptographically verifies any event's Schnorr signature.
+  function sanitizeReplyResult(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const out = {};
+    if (typeof raw.ref === 'string' && raw.ref.length >= 16 && raw.ref.length <= 512) {
+      out.ref = raw.ref;
+    }
+    if (typeof raw.id === 'string' && /^[0-9a-f]{64}$/i.test(raw.id)) {
+      out.id = raw.id.toLowerCase();
+    }
+    if (raw.event && typeof raw.event === 'object') {
+      const ev = raw.event;
+      if (
+        typeof ev.id === 'string' && /^[0-9a-f]{64}$/i.test(ev.id) &&
+        typeof ev.pubkey === 'string' && /^[0-9a-f]{64}$/i.test(ev.pubkey) &&
+        typeof ev.sig === 'string' && /^[0-9a-f]{128}$/i.test(ev.sig) &&
+        typeof ev.kind === 'number' &&
+        typeof ev.created_at === 'number' &&
+        typeof ev.content === 'string' && ev.content.length <= 200000 &&
+        Array.isArray(ev.tags) && ev.tags.length <= 500
+      ) {
+        out.event = {
+          id: ev.id,
+          pubkey: ev.pubkey,
+          created_at: ev.created_at,
+          kind: ev.kind,
+          tags: ev.tags,
+          content: ev.content,
+          sig: ev.sig,
+        };
+      }
+    }
+    if (typeof raw.layer === 'string') out.layer = raw.layer.slice(0, 64);
+    if (!out.ref && !out.id && !out.event) return null;
+    return out;
+  }
+
+  // Pure-DOM fallback when nostr-provider.js cannot answer (e.g. a tab that was already
+  // open before Sidecar was installed or updated). Runs L0 (direct link) + L1 (DOM attrs)
+  // + L3 (unique card own permalink), and never guesses from location.href.
+  function fallbackDomResolve(rawTarget, linkUrl) {
+    const BECH32_RE = /(?:^|[^a-z])((?:note|nevent|naddr)1[023456789acdefghjklmnpqrstuvwxyz]{16,})/i;
+    const HEX_ROUTE_RE = /\/(?:e|note|notes|event|thread|post|video|v|status|comment)\/([0-9a-f]{64})(?:[/?#]|$)/i;
+    const HEX_QUERY_RE = /[?&](?:id|note|event|e|thread|post)=([0-9a-f]{64})(?:[&#]|$)/i;
+    const ATTR_BECH32 = ['data-event-bech32', 'data-naddr-ref', 'data-nevent', 'data-note-bech32'];
+    const ATTR_HEX = ['data-event-id', 'data-event', 'data-note-id', 'data-presented-note-id', 'data-highlight-id', 'data-scroll-key', 'data-fresh-row', 'data-id'];
+    const ID_PREFIX_RE = /^(?:post|note|event|chat|slider|comment|reply|item)-([0-9a-f]{64})$/i;
+    const CHROME = new Set(['HEADER', 'NAV', 'FOOTER', 'ASIDE', 'MAIN', 'BODY', 'HTML']);
+    const fromHref = (href) => {
+      if (!href) return null;
+      const bm = String(href).match(BECH32_RE);
+      if (bm) return { ref: bm[1].toLowerCase() };
+      const hm = String(href).match(HEX_ROUTE_RE) || String(href).match(HEX_QUERY_RE);
+      if (hm) return { id: hm[1].toLowerCase() };
+      return null;
+    };
+    const target = rawTarget && rawTarget.nodeType === 3 ? rawTarget.parentElement : rawTarget;
+    const directA = target && target.closest ? target.closest('a[href]') : null;
+    const l0 = (directA && fromHref(directA.getAttribute('href'))) || fromHref(linkUrl);
+    if (l0) return { ...l0, layer: 'iso-L0' };
+    if (!target || target.nodeType !== 1) return null;
+    let cur = target;
+    for (let step = 0; step < 11 && cur && cur.nodeType === 1; step++, cur = cur.parentElement) {
+      if (CHROME.has(cur.tagName)) break;
+      for (const a of ATTR_BECH32) {
+        const v = cur.getAttribute && cur.getAttribute(a);
+        const m = v && v.match(BECH32_RE);
+        if (m) return { ref: m[1].toLowerCase(), layer: 'iso-L1' };
+      }
+      for (const a of ATTR_HEX) {
+        const v = cur.getAttribute && cur.getAttribute(a);
+        if (v && /^[0-9a-f]{64}$/i.test(v.trim())) return { id: v.trim().toLowerCase(), layer: 'iso-L1' };
+      }
+      if (cur.id) {
+        const m = cur.id.match(ID_PREFIX_RE);
+        if (m) return { id: m[1].toLowerCase(), layer: 'iso-L1' };
+      }
+    }
+    return null;
+  } // the worker has heard another wallet holds window.webln here
   let copiedAt = 0;
   const COPIED_TTL_MS = 3 * 60 * 1000;
   let escHandler = null;
@@ -2323,6 +2436,29 @@
     // The worker asking whether this tab has a live copy (reconnectOpenTabs). Only a copy
     // still connected to the extension can hear it, which is the whole question.
     if (msg && msg.type === 'SIDECAR_PING') { sendResponse(true); return; }
+    if (msg && msg.type === 'SIDECAR_RESOLVE_REPLY_TARGET') {
+      const linkUrl = String(msg.linkUrl || '');
+      const mediaUrl = String(msg.mediaUrl || '');
+      const reqId = 'r_' + Math.random().toString(36).slice(2) + '_' + Date.now().toString(36);
+      let settled = false;
+      const done = (raw) => {
+        if (settled) return;
+        settled = true;
+        pendingReplyResolves.delete(reqId);
+        let clean = sanitizeReplyResult(raw);
+        if (!clean) {
+          const t = (lastIsoCtxTarget && Date.now() - lastIsoCtxAt < 15000 && lastIsoCtxTarget.isConnected) ? lastIsoCtxTarget : null;
+          clean = sanitizeReplyResult(fallbackDomResolve(t, linkUrl));
+        }
+        try { sendResponse({ ok: true, result: clean }); } catch (_) {}
+      };
+      pendingReplyResolves.set(reqId, done);
+      setTimeout(() => done(null), 250);
+      try {
+        window.postMessage({ ext: 'sidecar', kind: 'resolve-reply-target', reqId, linkUrl, mediaUrl }, '*');
+      } catch (_) { done(null); }
+      return true;
+    }
     if (!msg || msg.type !== 'SIDECAR_EVENT') return;
     if (msg.event === 'settings') {
       showCard = msg.showPayButton !== false;

@@ -7846,3 +7846,6 @@ a.thread-anc:hover { background: var(--hover-soft); color: var(--text); }
 .mute-offer-actions > button { width: 100%; }
 /* No word left alone on a last line, as elsewhere in the panel. */
 .mute-setting .hint, .mute-offer-line, .mute-confirm p { text-wrap: pretty; }
+
+/* Reply with Sidecar, while the post is looked for: the reply block's frame, holding one line. */
+.reply-target.reply-loading .reply-target-body { color: var(--muted); }

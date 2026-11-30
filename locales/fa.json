@@ -2554,5 +2554,13 @@
   "Make {{count}} mute private?_other": "{{count}} مورد خصوصی شوند؟",
   "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar بی‌صدا کردن‌های تازه را به‌طور پیش‌فرض خصوصی ذخیره می‌کند و دیگران آن‌ها را نمی‌بینند. عمومی‌ها همان‌طور می‌مانند تا وقتی خصوصی‌شان کنید.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "دیگران آن را نمی‌بینند. برنامه‌هایی که بی‌صداشده‌های خصوصی را نمی‌خوانند آن را اعمال نمی‌کنند.",
-  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "دیگران آن‌ها را نمی‌بینند. برنامه‌هایی که بی‌صداشده‌های خصوصی را نمی‌خوانند آن‌ها را اعمال نمی‌کنند."
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "دیگران آن‌ها را نمی‌بینند. برنامه‌هایی که بی‌صداشده‌های خصوصی را نمی‌خوانند آن‌ها را اعمال نمی‌کنند.",
+  "Reply with Sidecar": "پاسخ با Sidecar",
+  "No post found in that link.": "در این پیوند پستی پیدا نشد.",
+  "Couldn’t find that post on its relays.": "این پست در رله‌هایش پیدا نشد.",
+  "Looking for the post…": "در حال جستجوی پست…",
+  "Reply to this post": "پاسخ به این پست",
+  "Your reply opens as soon as the post in progress is out.": "پاسخ شما به محض ارسال پست در حال انجام باز می‌شود.",
+  "That isn’t a post you can reply to.": "این پستی نیست که بتوانید به آن پاسخ دهید.",
+  "Couldn’t find a post where you clicked.": "پستی در محل کلیک شما پیدا نشد."
 }

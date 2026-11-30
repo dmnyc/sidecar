@@ -2554,5 +2554,13 @@
   "Make {{count}} mute private?_other": "{{count}} Stummschaltungen privat machen?",
   "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar speichert neue Stummschaltungen standardmäßig privat, andere können sie nicht sehen. Öffentliche bleiben, wie sie sind, bis du sie privat machst.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "Andere können sie dann nicht sehen. Apps, die private Stummschaltungen nicht lesen können, wenden sie nicht an.",
-  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Andere können sie dann nicht sehen. Apps, die private Stummschaltungen nicht lesen können, wenden sie nicht an."
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Andere können sie dann nicht sehen. Apps, die private Stummschaltungen nicht lesen können, wenden sie nicht an.",
+  "Reply with Sidecar": "Mit Sidecar antworten",
+  "No post found in that link.": "In diesem Link wurde kein Beitrag gefunden.",
+  "Couldn’t find that post on its relays.": "Der Beitrag wurde auf seinen Relays nicht gefunden.",
+  "Looking for the post…": "Beitrag wird gesucht…",
+  "Reply to this post": "Auf diesen Beitrag antworten",
+  "Your reply opens as soon as the post in progress is out.": "Deine Antwort öffnet sich, sobald der laufende Beitrag raus ist.",
+  "That isn’t a post you can reply to.": "Das ist kein Beitrag, auf den du antworten kannst.",
+  "Couldn’t find a post where you clicked.": "An der angeklickten Stelle wurde kein Beitrag gefunden."
 }
