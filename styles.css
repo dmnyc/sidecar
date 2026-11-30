@@ -7789,6 +7789,10 @@ a.thread-anc:hover { background: var(--hover-soft); color: var(--text); }
 /* Other, typing: the same row's place, the box taking what Save leaves. */
 .mute-reason-other { display: flex; gap: 6px; }
 .mute-reason-other .mute-reason-input { flex: 1; min-width: 0; }
+/* In the Profile's mute list the picker sits inside an export block, whose buttons are
+   full-width (.export-block .secondary): Save took the whole row and left the box none.
+   Save keeps its own width here, beside the box. */
+.export-block .mute-reason-other .secondary { width: auto; margin-bottom: 0; flex-shrink: 0; }
 
 /* The card: a header line, the question with its note, the picker, the opt-out. */
 .mute-reason-ask { margin: 6px 0 12px; }

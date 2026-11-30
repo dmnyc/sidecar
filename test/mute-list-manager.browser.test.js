@@ -64,6 +64,13 @@ test('Profile: a public mute made private and given a reason, the other left pub
     // A reason for Beatrix.
     assert.ok(await clickIn(x, 'Beatrix', 'button[aria-label="Reason"]'));
     await x.waitFor(`!!document.querySelector('.mute-item-picker')`, 5000);
+    // Your own words, in the list: the box takes the row and Save keeps its size beside it.
+    // The list sits in an export block, whose full-width buttons once took the whole row.
+    await x.evaluate(`document.querySelector('.mute-item-picker .mute-reason-other-btn').click()`);
+    const typed = await x.evaluate(`(() => { const i = document.querySelector('.mute-item-picker .mute-reason-input'), s = i.nextElementSibling, row = i.parentElement.getBoundingClientRect(); const w = (e) => e.getBoundingClientRect(); return { box: w(i).width, save: w(s).width, row: row.width }; })()`);
+    assert.ok(typed.box > typed.row / 2, `the reason box got ${Math.round(typed.box)}px of a ${Math.round(typed.row)}px row`);
+    assert.ok(typed.save < typed.row / 3, `Save took ${Math.round(typed.save)}px of a ${Math.round(typed.row)}px row`);
+    await x.evaluate(`(() => { const i = document.querySelector('.mute-item-picker .mute-reason-input'); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); })()`);
     await x.evaluate(`[...document.querySelectorAll('.mute-item-picker .mute-reason-chip')].find((b) => b.textContent === 'Spam').click()`);
     await x.waitFor(`[...document.querySelectorAll('.mute-item .mute-reason')].some((e) => e.textContent === 'Spam')`, 20000);
     ev = newest10000(x);
