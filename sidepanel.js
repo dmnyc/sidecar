@@ -43,6 +43,8 @@
   // Attachments held beside the prose and appended at publish, with the reference
   // drawer that says so. See composer-core.js for the shape.
   const { composeNoteContent, stripDraftMediaUrls, buildMediaDrawer, videoThumbCover, primeVideoThumb, takeTrailingQuote, quoteEntriesFromPaste, draftHasWork, shelveNoteDraft, unshelveNoteDraft } = window.SidecarCore;
+  // Saved-draft badge count on the compose FAB and its Saved drafts menu row.
+  const { countLocalDrafts } = window.SidecarCore;
   // A URL pasted on its own can be offered a life as an attachment instead of prose.
   const { loneMediaUrl, removeUrlFromEditor, urlIsVideo } = window.SidecarCore;
 
@@ -1949,6 +1951,7 @@
     [$('view-onboarding'), $('view-lock'), $('view-main'), $('view-settings'), $('view-profile-edit'), $('view-approval')].forEach(hide);
     stopLockClock();
     if (!state.initialized) {
+      clearFabDrafts();
       // Clear any stale PIN left in the inputs (e.g. after a reset) — the panel is
       // an SPA, so values would otherwise persist across the view switch. Setting
       // .value doesn't fire an 'input' event, so the validity checkmarks won't
@@ -1961,6 +1964,7 @@
       show($('view-onboarding'));
       setTimeout(() => $('ob-pin').focus(), 50);
     } else if (state.locked) {
+      clearFabDrafts();
       // Lock is a security boundary and always wins: tear down any open modal
       // (composer, wallet, key backup, …) so nothing sensitive sits over the lock
       // screen. The composer draft is autosaved, so it's offered again on unlock.
@@ -2251,6 +2255,70 @@
     const btn = $('saved-drafts-btn');
     if (btn) btn.hidden = !(state && state.activePubkey);
   }
+  const FAB_DRAFTS_CAP = 99;
+  let _fabDraftSeq = 0;
+  let _fabDraftCount = 0;
+  let _fabDraftPubkey = null;
+
+  function fabDraftsBadgeText(count) {
+    if (count > FAB_DRAFTS_CAP) return t('{{count}}+', { count: I18N.fmtNum(FAB_DRAFTS_CAP) });
+    return I18N.fmtNum(count);
+  }
+
+  function syncFabDraftsLabel() {
+    const fab = $('compose-fab');
+    if (!fab || document.documentElement.classList.contains('mining-locked')) return;
+    const label = _fabDraftCount > 0
+      ? t('Compose') + ' — ' + tn('{{count}} saved draft', '{{count}} saved drafts', _fabDraftCount)
+      : t('Compose');
+    fab.title = label;
+    fab.setAttribute('aria-label', label);
+  }
+
+  function paintFabDrafts(count) {
+    _fabDraftCount = count > 0 ? count : 0;
+    const badge = $('compose-fab-badge');
+    if (badge) {
+      const dot = badge.querySelector('.fab-drafts-dot');
+      // Leave the previous number in place while closing so the pill shrinks intact
+      // instead of flashing blank for the 180ms close transition.
+      if (dot && _fabDraftCount > 0) dot.textContent = fabDraftsBadgeText(_fabDraftCount);
+      badge.dataset.open = _fabDraftCount > 0 ? 'true' : 'false';
+    }
+    const menuCount = $('saved-drafts-menu-count');
+    if (menuCount) {
+      menuCount.textContent = _fabDraftCount > 0 ? fabDraftsBadgeText(_fabDraftCount) : '';
+      menuCount.classList.toggle('hidden', _fabDraftCount === 0);
+    }
+    syncFabDraftsLabel();
+  }
+
+  function clearFabDrafts() {
+    _fabDraftSeq++;
+    _fabDraftPubkey = null;
+    paintFabDrafts(0);
+  }
+
+  async function refreshFabDrafts() {
+    const seq = ++_fabDraftSeq;
+    const pubkey = state && !state.locked ? state.activePubkey : null;
+    if (!pubkey) {
+      _fabDraftPubkey = null;
+      paintFabDrafts(0);
+      return;
+    }
+    if (pubkey !== _fabDraftPubkey) {
+      _fabDraftPubkey = pubkey;
+      paintFabDrafts(0);
+    }
+    const [allDrafts, allLongform] = await Promise.all([
+      call({ type: 'SIDECAR_SECRET_GET', store: 'drafts' }).catch(() => null),
+      call({ type: 'SIDECAR_SECRET_GET', store: 'longform' }).catch(() => null),
+    ]);
+    if (seq !== _fabDraftSeq || !state || state.locked || state.activePubkey !== pubkey) return;
+    paintFabDrafts(countLocalDrafts(allDrafts, allLongform && allLongform[pubkey], pubkey));
+  }
+
   $('compose-fab').addEventListener('click', refreshSavedDraftsItem);
   $('saved-drafts-btn').addEventListener('click', () => {
     if ($('compose-fab').disabled) return;
@@ -11816,6 +11884,7 @@
     // LAST, and after everything above has had its say. See the note by acct-btn.
     if (miningStatus) setComposeLocked(true);
     refreshBell();
+    refreshFabDrafts();
     syncRelax();
     renderPinnedBalanceBar();
 
@@ -15280,6 +15349,9 @@
       refresh();
       return;
     }
+    if (('sidecar_drafts_enc' in changes || 'sidecar_longform_enc' in changes) && state && !state.locked) {
+      refreshFabDrafts();
+    }
     if (!('sidecar_activity' in changes) && !('sidecar_site_accounts' in changes) && !('sidecar_permissions' in changes)) return;
     if (!state || state.locked) return;
     const activeTab = document.querySelector('.tab.active');
@@ -17002,7 +17074,8 @@
     const fab = $('compose-fab');
     if (fab) {
       fab.disabled = locked;
-      fab.title = locked ? t('Mining a post. Stop it first.') : t('Compose');
+      if (locked) fab.title = t('Mining a post. Stop it first.');
+      else syncFabDraftsLabel();
     }
     const acct = $('acct-btn');
     if (acct) {

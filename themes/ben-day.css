@@ -236,8 +236,10 @@
 [data-theme="ben-day"] .switch-track:not(.theme-card):not(.theme-card *)::after {
   border-radius: 50%;
 }
-[data-theme="ben-day"] .notif-badge:not(.theme-card):not(.theme-card *) {
-  border-radius: 8px;
+[data-theme="ben-day"] .notif-badge:not(.theme-card):not(.theme-card *),
+[data-theme="ben-day"] .fab-drafts-dot:not(.theme-card):not(.theme-card *),
+[data-theme="ben-day"] .compose-menu-count:not(.theme-card):not(.theme-card *) {
+  border-radius: 10px;
 }
 
 /* The speech balloons, which are the one drawn shape on a comic page that is never

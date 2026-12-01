@@ -384,8 +384,10 @@
 [data-theme="werkstatte"] .switch-track:not(.theme-card):not(.theme-card *)::after {
   border-radius: 50%;
 }
-[data-theme="werkstatte"] .notif-badge:not(.theme-card):not(.theme-card *) {
-  border-radius: 8px;
+[data-theme="werkstatte"] .notif-badge:not(.theme-card):not(.theme-card *),
+[data-theme="werkstatte"] .fab-drafts-dot:not(.theme-card):not(.theme-card *),
+[data-theme="werkstatte"] .compose-menu-count:not(.theme-card):not(.theme-card *) {
+  border-radius: 10px;
 }
 
 /* THE ACTIVE TAB IS A RULE, not a gradient, and the leaf cannot do this job. The shared

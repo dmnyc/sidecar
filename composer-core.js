@@ -3873,6 +3873,15 @@ window.SidecarCore = (function () {
     // A thread's draft (kept for dev/threads) is not listed: this build has no Thread tab to open it in.
     return out;
   }
+  // Every local draft waiting for this account across both encrypted stores: notes, polls,
+  // shelved notes, and replies (via otherDraftEntries with no active slot) plus any local
+  // article or recipe (via longformDraftItems). Shared by the FAB badge and tests so both
+  // agree with the Saved drafts list on what counts as a draft.
+  function countLocalDrafts(allDrafts, longformEntry, pubkey) {
+    if (!pubkey) return 0;
+    return otherDraftEntries(allDrafts, pubkey, null).length
+      + longformDraftItems(longformEntry, null).length;
+  }
   function buildLongformDraftList(items, opts) {
     if (!items.length) return '';
     const rows = items.map((it) => {
@@ -6965,7 +6974,7 @@ window.SidecarCore = (function () {
     paintSavedState,
     TRACKING_PARAMS, TRACKING_PREFIXES, HOST_TRACKING_PARAMS, isTrackingParam,
     hostTrackingParams, cleanTrackedUrl, trimUrlTail, findTrackedUrls,
-    LIGHT_THEMES, COMPOSE_DARK_BAR_THEMES, PANEL_DARK_BAR_THEMES, logoSrcFor, avatarPhSrc, buildUrlRow, relTime, longformDraftItems, buildLongformDraftList,
+    LIGHT_THEMES, COMPOSE_DARK_BAR_THEMES, PANEL_DARK_BAR_THEMES, logoSrcFor, avatarPhSrc, buildUrlRow, relTime, longformDraftItems, countLocalDrafts, buildLongformDraftList,
     installComposer,
     // Furniture: the same three things every composer needs, wired through installComposer
     // so they read their relays and their profile cache from whichever page installed it.

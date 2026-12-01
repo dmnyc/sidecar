@@ -666,7 +666,9 @@
 /* The unread pill carried #fff on --orange — two grays apart here at 9px bold, the
    worst possible shape for a number someone is meant to act on. Same raised metal,
    same sunk die as every other count in the theme (range chip, End disc). */
-[data-theme="cast-iron"] .notif-badge {
+[data-theme="cast-iron"] .notif-badge,
+[data-theme="cast-iron"] .fab-drafts-dot,
+[data-theme="cast-iron"] .compose-menu-count {
   background: linear-gradient(180deg, #b9b19f, #948c79);
   color: #12100e;
   border-color: rgba(5, 4, 4, 0.9);
