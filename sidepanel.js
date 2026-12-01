@@ -10805,6 +10805,14 @@
             zapBtn.classList.remove('open');
           });
         }
+        // ONE ZAP FORM AT A TIME. Each row has its own, and with two open it was no longer
+        // clear who the next Send would pay. Opening this one puts away any other in the
+        // sheet, and its button with it.
+        if (zapForm.classList.contains('hidden')) {
+          const sheet = zapBtn.closest('#modal') || document;
+          sheet.querySelectorAll('.notif-zap:not(.hidden)').forEach((f) => { if (f !== zapForm) f.classList.add('hidden'); });
+          sheet.querySelectorAll('[data-zap-note].open').forEach((b) => { if (b !== zapBtn) b.classList.remove('open'); });
+        }
         zapForm.classList.toggle('hidden');
         zapBtn.classList.toggle('open', !zapForm.classList.contains('hidden'));
       });
