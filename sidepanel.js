@@ -2490,6 +2490,9 @@
             buildWebComment(target, window.SidecarCore.linkBareRefs(text, NT), withClient),
             commentPubkey
           ));
+          if (!signed || signed.pubkey !== commentPubkey) {
+            throw new Error(t('Signed with the wrong account — reload Sidecar and try again.'));
+          }
           await publishSigned(signed);
           // Only after it's actually out. Dropping the draft on a failed publish would
           // lose the text at the exact moment the user still needs it.
@@ -17857,6 +17860,9 @@
           ? { type: 'SIDECAR_OWNER_SIGN', event: toSign, expectedPubkey: postPubkey, asPubkey: postPubkey }
           : { type: 'SIDECAR_OWNER_SIGN', event: toSign, expectedPubkey: postPubkey }
       );
+      if (!signed || signed.pubkey !== postPubkey) {
+        throw new Error(t('Signed with the wrong account — reload Sidecar and try again.'));
+      }
       // Which relays accepted it, for the banner. Set here, read by finishPublish.
       lastPublishReport = {};
       await publishSigned(signed, lastPublishReport);

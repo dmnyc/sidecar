@@ -1256,6 +1256,7 @@
   async function switchToDraft(want, poll) {
     const toPoll = !want && !!poll;
     if (busy() || (want === replyId && toPoll === pollSlot)) return;
+    const keepAccount = !want && !replyId && toPoll !== pollSlot;
     const leavingReply = !!replyTo && draftHasContent(draft);
     await flushDraft();
     replyId = want;
@@ -1263,7 +1264,7 @@
     // The address follows, so a reload opens the draft on screen rather than the one
     // the tab was first opened on.
     try { history.replaceState(null, '', addressFor()); } catch (_) {}
-    await reopenDraft();
+    await reopenDraft({ keepAccount });
     showTab('write');
     if (leavingReply) toast(t('Your reply is saved.'), 'info');
   }
@@ -1271,19 +1272,21 @@
   // RELOAD FROM WHATEVER SLOT dkey NOW NAMES. The account switch does this inline for
   // its own reasons; this is the same work for the other thing that moves a slot, which
   // is the panel pointing this tab at a different draft.
-  function restorePostAs(saved) {
-    const pick = saved && saved.postAs && (state.accounts || []).some((a) => a.pubkey === saved.postAs)
-      ? saved.postAs : null;
-    postPubkey = pick || (state && state.activePubkey) || null;
+  function restorePostAs(saved, { fallback } = {}) {
+    const accounts = (state && state.accounts) || [];
+    const valid = (pk) => !!(pk && accounts.some((a) => a.pubkey === pk));
+    const pick = saved && valid(saved.postAs) ? saved.postAs : null;
+    postPubkey = pick || (valid(fallback) ? fallback : null) || (state && state.activePubkey) || null;
   }
 
-  async function reopenDraft() {
+  async function reopenDraft({ keepAccount = false } = {}) {
+    const prevPostPk = keepAccount ? activePostPubkey() : null;
     await settleNoteSlot();
     dkey = slotFor(state.activePubkey);
     handoverRelays = null;
     handoverPubkey = null;
     const saved = await loadDraft();
-    restorePostAs(saved);
+    restorePostAs(saved, { fallback: prevPostPk });
     draft.text = SC.stripDraftMediaUrls(saved && saved.text, saved && saved.media);
     draft.media = (saved && Array.isArray(saved.media)) ? saved.media : [];
     replyTo = (saved && saved.replyTo && saved.replyTo.id) ? saved.replyTo : null;
@@ -1564,7 +1567,7 @@
           ...silentP,
           ...body.q,
           ...body.t,
-          ...(asPoll ? SC.buildPollTags(draft.poll, Math.floor(Date.now() / 1000), await targetRelays()) : []),
+          ...(asPoll ? SC.buildPollTags(draft.poll, Math.floor(Date.now() / 1000), await targetRelays(postPk)) : []),
           ...SC.imetaTagsForMedia(draft.media, { videoImeta: settings.videoImeta }),
         ],
         content: SC.composeNoteContent(text, draft.media),
@@ -1593,9 +1596,12 @@
       status.textContent = t('Signing…');
       const signed = await call(
         postPk !== state.activePubkey
-          ? { type: 'SIDECAR_OWNER_SIGN', event: template, asPubkey: postPk }
+          ? { type: 'SIDECAR_OWNER_SIGN', event: template, expectedPubkey: postPk, asPubkey: postPk }
           : { type: 'SIDECAR_OWNER_SIGN', event: template, expectedPubkey: state.activePubkey }
       );
+      if (!signed || signed.pubkey !== postPk) {
+        throw new Error(t('Signed with the wrong account — reload Sidecar and try again.'));
+      }
       status.textContent = t('Publishing…');
       const relays = await targetRelays(postPk);
       if (!relays.length) throw new Error(t('No relays configured (add some in Settings)'));
@@ -1709,6 +1715,9 @@
     try {
       status.textContent = t('Signing…');
       const signed = await call(composer.ownerSignMsg(template, postPk));
+      if (!signed || signed.pubkey !== postPk) {
+        throw new Error(t('Signed with the wrong account — reload Sidecar and try again.'));
+      }
       status.textContent = t('Publishing…');
       const relays = await targetRelays(postPk);
       if (!relays.length) throw new Error(t('No relays configured (add some in Settings)'));
@@ -1959,7 +1968,7 @@
   // not, so a link could send a client to a relay that never had it.
   async function neventFor(signed, accepted) {
     let relays = (accepted || []).slice(0, 2);
-    if (!relays.length) { try { relays = (await targetRelays()).slice(0, 2); } catch (_) {} }
+    if (!relays.length) { try { relays = (await targetRelays(signed && signed.pubkey)).slice(0, 2); } catch (_) {} }
     return NT.nip19.neventEncode({ id: signed.id, author: signed.pubkey, relays });
   }
 

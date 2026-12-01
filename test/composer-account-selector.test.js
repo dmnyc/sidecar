@@ -120,6 +120,8 @@ test('sidepanel.js wires the account picker through composer, web comments, rela
   assert.match(sp, /function composeAuthorStrip\(forPubkey, eyebrowText\)/);
   assert.match(sp, /if \(draft\.postAs && draft\.postAs !== slotOwner\) all\[key\]\.postAs = draft\.postAs;/);
   assert.match(sp, /await handOffToTab\(dkey, replyTo, \{ pubkey: postPubkey \}\)/);
+  assert.match(sp, /if \(!signed \|\| signed\.pubkey !== commentPubkey\)/);
+  assert.match(sp, /if \(!signed \|\| signed\.pubkey !== postPubkey\)/);
 });
 
 test('compose.html and compose.js wire the account picker through notes, longform, uploads, and drafts', () => {
@@ -132,6 +134,13 @@ test('compose.html and compose.js wire the account picker through notes, longfor
   assert.match(js, /pubkey: \(\) => activePostPubkey\(\),/);
   assert.match(js, /if \(postAs && state && postAs !== state\.activePubkey\) all\[dkey\]\.postAs = postAs;/);
   assert.match(js, /params: \{ onauth: signAuthFor\(postPk\) \}/);
+  // Fail-closed: always send expectedPubkey alongside asPubkey so an older worker refuses
+  // rather than silently signing with the active account, and verify signed.pubkey before publishing.
+  assert.match(js, /type: 'SIDECAR_OWNER_SIGN', event: template, expectedPubkey: postPk, asPubkey: postPk/);
+  assert.equal((js.match(/if \(!signed \|\| signed\.pubkey !== postPk\)/g) || []).length, 2, 'doPost and sendLongform both verify signed.pubkey');
+  // Switching between Note and Poll tabs preserves the chosen posting account when the target slot is empty.
+  assert.match(js, /await reopenDraft\(\{ keepAccount \}\);/);
+  assert.match(js, /restorePostAs\(saved, \{ fallback: prevPostPk \}\);/);
 });
 
 test('styles.css and themes/cast-iron.css style .compose-account without breaking Cast Iron scale', () => {
