@@ -27,6 +27,15 @@ test('chat send pins the active signer and refuses a switch while preparing rela
  const s=accountBridge();await s.bridge.send(template(address,'hi'),[],'a');assert.equal(s.signed[0].expectedPubkey,'a');assert.equal(s.published.length,1);
  s.context.postRelays=async()=>{s.context.state.activePubkey='b';return [];};await assert.rejects(s.bridge.send(template(address,'hi'),[],'a'),/Account changed/);assert.equal(s.signed.length,1);
 });
+test('A CHAT MESSAGE NAMES THE STREAM AND THE MESSAGE IT ANSWERS WITH THE RELAY THE CHAT IS READ ON',async()=>{
+ const reply={id:'b'.repeat(64),pubkey:'c'.repeat(64)};
+ assert.deepEqual(template(address,'hi',reply,undefined,'wss://chat.example').tags.slice(0,3),[['a',address,'wss://chat.example'],['e',reply.id,'wss://chat.example'],['p',reply.pubkey]]);
+ assert.deepEqual(template(address,'hi',reply).tags.slice(0,3),[['a',address],['e',reply.id],['p',reply.pubkey]],'no relay, no empty slot');
+ assert.deepEqual(template(address,'hi',reply,undefined,'javascript:x').tags[0],['a',address]);
+ // The panel takes the hint from the stream's relays, the first wss:// one.
+ const s=accountBridge();await s.bridge.send(template(address,'hi',reply),['http://no.example','wss://chat.example'],'a');
+ assert.deepEqual(s.signed[0].event.tags.slice(0,2),[['a',address,'wss://chat.example'],['e',reply.id,'wss://chat.example']]);
+});
 test('chat zaps target the verified message author and event, not the host',()=>{
  const s=accountBridge(),event={...template(address,'hi'),pubkey:'participant',id:'message'};s.bridge.zap(event);assert.equal(s.context.profileArgs[0],'participant');assert.equal(s.context.profileArgs[1].chatEvent,event);assert.equal(s.context.profileArgs[1].streamEvent,undefined);
  s.context.$=()=>({classList:{contains:()=>false}});s.context.profileArgs=null;s.bridge.zap(event);assert.equal(s.context.profileArgs,null);
@@ -122,7 +131,10 @@ test('image-only, HTML-only, and unavailable clipboards insert nothing',()=>{
 test('reactions use kind 7 and reference the chat message and its author',()=>{
  const {reactionTemplate}=require('../stream-chat'),target={kind:1311,id:'b'.repeat(64),pubkey:'c'.repeat(64)};
  const ev=reactionTemplate(target,'🔥');assert.equal(ev.kind,7);assert.equal(ev.content,'🔥');
- assert.deepEqual(ev.tags,[['e',target.id],['p',target.pubkey],['k','1311']]);
+ assert.deepEqual(ev.tags,[['e',target.id,'',target.pubkey],['p',target.pubkey],['k','1311']]);
+ // NIP-25: with a relay, the e tag says where and the p tag carries it too.
+ assert.deepEqual(reactionTemplate(target,'🔥','wss://chat.example').tags,[['e',target.id,'wss://chat.example',target.pubkey],['p',target.pubkey,'wss://chat.example'],['k','1311']]);
+ for(const bad of ['http://chat.example','wss://a b','wss://x"<y>',42])assert.deepEqual(reactionTemplate(target,'🔥',bad).tags[0],['e',target.id,'',target.pubkey],String(bad));
  assert.throws(()=>reactionTemplate({...target,kind:9735},'❤️'));assert.throws(()=>reactionTemplate(target,' '.repeat(2)));
 });
 test('reaction counts verify targets and signatures, deduplicate authors, and follow active account',()=>{

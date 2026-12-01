@@ -205,10 +205,54 @@ test('a query too short to mean anything asks nobody', async () => {
   assert.equal(pool.asked.length, 0);
 });
 
-test('a relay that answers with nothing is "no match", and nobody else is asked', async () => {
+test('a relay that answers with nothing retries unranked once, and no other relay is asked', async () => {
   const pool = scriptedPool(() => []);
   assert.deepEqual(plain(await NS.search('zzzz', deps(pool))), { results: [], failed: false });
-  assert.equal(pool.asked.length, 1, 'an honest empty answer is not a failure to fall back from');
+  assert.equal(pool.asked.length, 2, 'retries the default relay once with include:spam');
+  assert.deepEqual(pool.asked.map((a) => a.relays), [['wss://search.brainstorm.world'], ['wss://search.brainstorm.world']], 'no other relay is asked');
+  assert.equal(pool.asked[0].filter.search, 'zzzz observer:' + NS.HOUSE_OBSERVER);
+  assert.equal(pool.asked[1].filter.search, 'zzzz observer:' + NS.HOUSE_OBSERVER + ' include:spam');
+});
+
+test('when the house observer finds nothing, Brainstorm retries once with include:spam for unranked accounts', async () => {
+  const scrubby = profile(9, { display_name: 'Scrubby' });
+  const pool = scriptedPool((relays, filter) => (
+    filter.search.includes('include:spam') ? [scrubby] : []
+  ));
+  const out = await NS.search('scrubby', deps(pool));
+  assert.equal(pool.asked.length, 2);
+  assert.equal(pool.asked[0].filter.search, 'scrubby observer:' + NS.HOUSE_OBSERVER);
+  assert.equal(pool.asked[1].filter.search, 'scrubby observer:' + NS.HOUSE_OBSERVER + ' include:spam');
+  assert.deepEqual(plain(out.results).map((r) => r.name), ['Scrubby']);
+  assert.equal(out.failed, false);
+});
+
+test('when the house observer returns ranked matches, include:spam is never sent', async () => {
+  const pool = scriptedPool((relays, filter) => (
+    filter.search.includes('include:spam') ? [profile(1, { name: 'Zap Cooking' }), profile(2, { name: 'Fake' })] : [profile(1, { name: 'Zap Cooking' })]
+  ));
+  const out = await NS.search('zapcooking', deps(pool));
+  assert.equal(pool.asked.length, 1);
+  assert.ok(!pool.asked[0].filter.search.includes('include:spam'));
+  assert.deepEqual(plain(out.results).map((r) => r.name), ['Zap Cooking']);
+});
+
+test('custom or account Brainstorm relay retries unranked only if no chosen relay found matches', async () => {
+  const scrubby = profile(9, { display_name: 'Scrubby' });
+  const pool1 = scriptedPool((relays, filter) => (
+    filter.search.includes('include:spam') ? [scrubby] : []
+  ));
+  const customPlan = NS.plan({ nameSearch: 'custom', nameSearchRelay: 'wss://search.brainstorm.world' }, null);
+  const out1 = await NS.search('scrubby', deps(pool1, { plan: customPlan }));
+  assert.equal(pool1.asked.length, 2);
+  assert.deepEqual(plain(out1.results).map((r) => r.name), ['Scrubby']);
+
+  // Companion relay already returned a match: do not retry Brainstorm with include:spam.
+  const pool2 = scriptedPool((relays) => (relays.includes('wss://other.example') ? [scrubby] : []));
+  const acctPlan = NS.plan({ nameSearch: 'account' }, ['wss://search.brainstorm.world', 'wss://other.example']);
+  const out2 = await NS.search('scrubby', deps(pool2, { plan: acctPlan }));
+  assert.equal(pool2.asked.filter((a) => a.filter.search.includes('include:spam')).length, 0);
+  assert.deepEqual(plain(out2.results).map((r) => r.name), ['Scrubby']);
 });
 
 test('forged answers from the search relay are dropped', async () => {

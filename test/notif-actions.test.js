@@ -268,8 +268,9 @@ test('A REACTION IS A KIND 7 WHOSE CONTENT IS THE EMOJI', () => {
   const f = stripComments(lift('async function publishReaction('));
   assert.match(f, /kind: 7/, 'the reaction is not a kind 7');
   assert.match(f, /content: emoji/, 'the emoji is not the content');
-  assert.match(f, /\['e', target\.id\]/, 'nothing says which note');
-  assert.match(f, /\['p', target\.pubkey\]/, 'nothing says whose note');
+  assert.match(f, /\['e', target\.id, hint, target\.pubkey\]/, 'nothing says which note, where, or whose');
+  assert.match(f, /\['p', target\.pubkey, hint\] : \['p', target\.pubkey\]/, 'nothing says whose note');
+  assert.match(f, /const hint = await authorRelayHint\(target\.pubkey\);/, 'the relay hint is not the author\'s');
   assert.match(f, /\['k', String\(target\.kind\)\]/, 'the target kind is not carried');
 });
 

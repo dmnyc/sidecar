@@ -193,6 +193,7 @@
 [data-theme="ben-day"] .relax-status-restart:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .relax-status-x:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .nip65-dot:not(.theme-card):not(.theme-card *),
+[data-theme="ben-day"] .relay-check-dot:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .wallet-pin:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .wallet-chart-btn:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .pinned-balance-btn:not(.theme-card):not(.theme-card *),
@@ -236,8 +237,10 @@
 [data-theme="ben-day"] .switch-track:not(.theme-card):not(.theme-card *)::after {
   border-radius: 50%;
 }
-[data-theme="ben-day"] .notif-badge:not(.theme-card):not(.theme-card *) {
-  border-radius: 8px;
+[data-theme="ben-day"] .notif-badge:not(.theme-card):not(.theme-card *),
+[data-theme="ben-day"] .fab-drafts-dot:not(.theme-card):not(.theme-card *),
+[data-theme="ben-day"] .compose-menu-count:not(.theme-card):not(.theme-card *) {
+  border-radius: 10px;
 }
 
 /* The speech balloons, which are the one drawn shape on a comic page that is never
@@ -342,7 +345,7 @@
   border: none;
   box-shadow: inset 0 0 0 2px #111111;
 }
-[data-theme="ben-day"] .secondary:hover { box-shadow: inset 0 0 0 2px #111111, 0 0 0 3px rgba(17, 17, 17, 0.12); }
+[data-theme="ben-day"] .secondary:hover:not(:disabled) { box-shadow: inset 0 0 0 2px #111111, 0 0 0 3px rgba(17, 17, 17, 0.12); }
 /* "Unlock to post", the full-tab composer's publish button while Sidecar is locked. It is
    disabled on purpose (compose.js, paintPostButton: that page has no way to unlock), so
    it must not take the red that says "press me". It takes the caption yellow instead,
@@ -403,8 +406,53 @@
 [data-theme="ben-day"] .compose-editor-lg:focus { border-color: #111111; box-shadow: 0 0 0 3px #FFD400; }
 [data-theme="ben-day"] .compose-tabs { border-bottom: 2px solid #111111; }
 [data-theme="ben-day"] .compose-tab.active { color: #111111; border-bottom: 3px solid #111111; }
-[data-theme="ben-day"] .mini { border: 2px solid #111111; background: #FFFFFF; }
-[data-theme="ben-day"] .mini:hover { border-color: #111111; background: #FFF4C2; }
+/* Use the same 2px inset keyline as .primary / .ghost so .mini.ghost never stacks a 2px
+   border on top of a 2px inset shadow into a 4px stroke. */
+[data-theme="ben-day"] .mini,
+[data-theme="ben-day"] .mini.ghost {
+  border: none;
+  box-shadow: inset 0 0 0 2px #111111;
+  background: #FFFFFF;
+  color: #111111;
+}
+[data-theme="ben-day"] .mini:hover,
+[data-theme="ben-day"] .mini.ghost:hover {
+  box-shadow: inset 0 0 0 2px #111111;
+  background: #FFF4C2;
+  color: #111111;
+}
+/* Cancel in the expanded composer's review countdown is a plain text link (matching
+   .compose-cancel), not an inked button panel. */
+[data-theme="ben-day"] .compose-countdown .actions .ghost {
+  background: none;
+  box-shadow: none;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-weight: 400;
+  font-size: 14px;
+  letter-spacing: 0;
+}
+[data-theme="ben-day"] .compose-countdown .actions .ghost:hover:not(:disabled) {
+  color: #111111;
+}
+/* The full-tab receipt headline inherits --font-display from styles.css; Bangers is a
+   single-weight narrow face so it stays weight 400 with light tracking and a modest bump.
+   The relay check list takes the 2px keyline, and the receipt's buttons share one height. */
+[data-theme="ben-day"] .compose-done-title {
+  font-weight: 400;
+  font-size: 23px;
+  letter-spacing: 0.04em;
+  color: #111111;
+}
+[data-theme="ben-day"] .compose-done-relays ul {
+  border: 2px solid #111111;
+  background: #FFFFFF;
+}
+[data-theme="ben-day"] .compose-done-open,
+[data-theme="ben-day"] .compose-done-actions .mini {
+  line-height: 1.2;
+  padding: 10px 18px;
+}
 
 /* ---- SWITCHES AND CHECKS --------------------------------------------------------------
    The shared switch draws its track in --border-strong when off and --gold when on, and
@@ -749,22 +797,45 @@
 
 /* The banner after a note goes out ("Your note is live."). Its shared fill is a tint of
    the accent at 8 to 16%, which on this field let the dots straight through the words,
-   so it is a solid yellow caption box, lettered like one. */
+   so it is a solid muted-yellow caption box with inked comic action buttons. */
 [data-theme="ben-day"] .post-banner {
-  background: #FFD400;
+  background: #FFF4C2;
   border: 2.5px solid #111111;
   box-shadow: 3px 3px 0 #111111;
 }
 [data-theme="ben-day"] .post-banner-msg {
-  font-family: var(--font-lettering);
-  font-weight: 700;
-  font-size: 14px;
+  font-weight: 400;
   letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: #111111;
 }
 [data-theme="ben-day"] .post-banner-link,
-[data-theme="ben-day"] .post-banner-x { color: #111111; }
+[data-theme="ben-day"] .post-banner-x,
+[data-theme="ben-day"] .post-banner-check,
+[data-theme="ben-day"] .post-banner-copy:not(.is-copied),
+[data-theme="ben-day"] .post-banner-relays { color: #111111; }
+[data-theme="ben-day"] .post-banner-actions .post-banner-link {
+  border: none;
+  box-shadow: inset 0 0 0 2px #111111;
+  background: #FFFFFF;
+  color: #111111;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+}
+[data-theme="ben-day"] .post-banner-actions .post-banner-link:hover {
+  background: #FFF4C2;
+  text-decoration: none;
+}
+[data-theme="ben-day"] .post-banner-actions a.post-banner-link {
+  background: #C8102E;
+  color: #FFFFFF;
+}
+[data-theme="ben-day"] .post-banner-actions a.post-banner-link:hover {
+  background: #B00D26;
+  color: #FFFFFF;
+}
 
 /* ---- THE ACCOUNT SWITCHER -------------------------------------------------------------
    The menu under the account chip, inked like every other panel: white, the keyline, a

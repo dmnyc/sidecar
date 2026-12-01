@@ -412,21 +412,21 @@ test('A POLL BANNER STACKS, BECAUSE TWO WORDED ACTIONS DO NOT SHARE A ROW', () =
   // full-width row below the content.
   const fn = bare.slice(bare.indexOf('async function showPostBanner'));
   const body = fn.slice(0, fn.indexOf('\n  }'));
-  // A poll stacks, and so does a note some relays refused, which adds the relay row (with
-  // words) under the message: the same rule, for the same reason.
+  // A poll stacks, and so does any banner that adds a relay row or a second worded action
+  // (like Check my note): the same narrow-panel rule, for the same reason.
   assert.match(
     body,
-    /banner\.classList\.toggle\('post-banner-stacked', isPoll \|\| partial\)/,
+    /banner\.classList\.toggle\('post-banner-stacked', isPoll \|\| partial \|\| hasReport \|\| canCheck\)/,
     'a poll banner must become a column rather than a longer row'
   );
   assert.match(body, /className: 'post-banner-head' \}, \[msg, close\]/, 'the message keeps its own line');
   assert.match(
     body,
-    /className: 'post-banner-actions' \}, \[results, open\]/,
-    'both actions belong on the row beneath, not beside the message'
+    /actions\.push\(results\)[\s\S]*actions\.push\(open\)[\s\S]*className: 'post-banner-actions' \}, actions/,
+    'all worded actions belong on the row beneath, not beside the message'
   );
-  // The note banner is untouched: one row, in the original order.
-  assert.match(body, /banner\.append\(msg, open, close\);/, 'a note still posts a single-row banner');
+  // A plain banner with a single worded action stays on one row, in the original order.
+  assert.match(body, /banner\.append\(msg, open, close\);/, 'a single-action note still posts a single-row banner');
 });
 
 test('the stacked actions share the row and wrap rather than overflow', () => {

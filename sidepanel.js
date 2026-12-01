@@ -43,6 +43,8 @@
   // Attachments held beside the prose and appended at publish, with the reference
   // drawer that says so. See composer-core.js for the shape.
   const { composeNoteContent, stripDraftMediaUrls, buildMediaDrawer, videoThumbCover, primeVideoThumb, takeTrailingQuote, quoteEntriesFromPaste, draftHasWork, shelveNoteDraft, unshelveNoteDraft } = window.SidecarCore;
+  // Saved-draft badge count on the compose FAB and its Saved drafts menu row.
+  const { countLocalDrafts } = window.SidecarCore;
   // A URL pasted on its own can be offered a life as an attachment instead of prose.
   const { loneMediaUrl, removeUrlFromEditor, urlIsVideo } = window.SidecarCore;
 
@@ -1949,6 +1951,7 @@
     [$('view-onboarding'), $('view-lock'), $('view-main'), $('view-settings'), $('view-profile-edit'), $('view-approval')].forEach(hide);
     stopLockClock();
     if (!state.initialized) {
+      clearFabDrafts();
       // Clear any stale PIN left in the inputs (e.g. after a reset) — the panel is
       // an SPA, so values would otherwise persist across the view switch. Setting
       // .value doesn't fire an 'input' event, so the validity checkmarks won't
@@ -1961,6 +1964,7 @@
       show($('view-onboarding'));
       setTimeout(() => $('ob-pin').focus(), 50);
     } else if (state.locked) {
+      clearFabDrafts();
       // Lock is a security boundary and always wins: tear down any open modal
       // (composer, wallet, key backup, …) so nothing sensitive sits over the lock
       // screen. The composer draft is autosaved, so it's offered again on unlock.
@@ -2251,6 +2255,70 @@
     const btn = $('saved-drafts-btn');
     if (btn) btn.hidden = !(state && state.activePubkey);
   }
+  const FAB_DRAFTS_CAP = 99;
+  let _fabDraftSeq = 0;
+  let _fabDraftCount = 0;
+  let _fabDraftPubkey = null;
+
+  function fabDraftsBadgeText(count) {
+    if (count > FAB_DRAFTS_CAP) return t('{{count}}+', { count: I18N.fmtNum(FAB_DRAFTS_CAP) });
+    return I18N.fmtNum(count);
+  }
+
+  function syncFabDraftsLabel() {
+    const fab = $('compose-fab');
+    if (!fab || document.documentElement.classList.contains('mining-locked')) return;
+    const label = _fabDraftCount > 0
+      ? t('Compose') + ' — ' + tn('{{count}} saved draft', '{{count}} saved drafts', _fabDraftCount)
+      : t('Compose');
+    fab.title = label;
+    fab.setAttribute('aria-label', label);
+  }
+
+  function paintFabDrafts(count) {
+    _fabDraftCount = count > 0 ? count : 0;
+    const badge = $('compose-fab-badge');
+    if (badge) {
+      const dot = badge.querySelector('.fab-drafts-dot');
+      // Leave the previous number in place while closing so the pill shrinks intact
+      // instead of flashing blank for the 180ms close transition.
+      if (dot && _fabDraftCount > 0) dot.textContent = fabDraftsBadgeText(_fabDraftCount);
+      badge.dataset.open = _fabDraftCount > 0 ? 'true' : 'false';
+    }
+    const menuCount = $('saved-drafts-menu-count');
+    if (menuCount) {
+      menuCount.textContent = _fabDraftCount > 0 ? fabDraftsBadgeText(_fabDraftCount) : '';
+      menuCount.classList.toggle('hidden', _fabDraftCount === 0);
+    }
+    syncFabDraftsLabel();
+  }
+
+  function clearFabDrafts() {
+    _fabDraftSeq++;
+    _fabDraftPubkey = null;
+    paintFabDrafts(0);
+  }
+
+  async function refreshFabDrafts() {
+    const seq = ++_fabDraftSeq;
+    const pubkey = state && !state.locked ? state.activePubkey : null;
+    if (!pubkey) {
+      _fabDraftPubkey = null;
+      paintFabDrafts(0);
+      return;
+    }
+    if (pubkey !== _fabDraftPubkey) {
+      _fabDraftPubkey = pubkey;
+      paintFabDrafts(0);
+    }
+    const [allDrafts, allLongform] = await Promise.all([
+      call({ type: 'SIDECAR_SECRET_GET', store: 'drafts' }).catch(() => null),
+      call({ type: 'SIDECAR_SECRET_GET', store: 'longform' }).catch(() => null),
+    ]);
+    if (seq !== _fabDraftSeq || !state || state.locked || state.activePubkey !== pubkey) return;
+    paintFabDrafts(countLocalDrafts(allDrafts, allLongform && allLongform[pubkey], pubkey));
+  }
+
   $('compose-fab').addEventListener('click', refreshSavedDraftsItem);
   // REPLY TO THIS POST, offered when the tab in front is showing one: a client's note page,
   // a recipe or an article by its address. Asked of the tab each time the menu opens.
@@ -2361,18 +2429,17 @@
       modal.classList.add('compose-modal'); // same reason as the post composer
       const err = h('div', { className: 'error' });
 
-      // Who this posts as. Same block the note composer uses — a public comment
-      // signed by an account you might not have realized was active is exactly the
-      // mistake this prevents.
-      const active = state.accounts.find((a) => a.pubkey === state.activePubkey);
-      const author = h('div', { className: 'compose-author' });
-      author.append(avatarEl(active || {}, 'compose-author-av'));
-      author.append(
-        h('div', { className: 'compose-author-info' }, [
-          h('span', { className: 'compose-author-eyebrow', textContent: t('Commenting as') }),
-          h('span', { className: 'compose-author-name', textContent: active ? displayName(active) : '\u2014' }),
-        ])
-      );
+      // Who this posts as. Same capsule + switcher format the signing card and note
+      // composer use — picking another account signs and publishes the comment as that
+      // account without changing Sidecar's global active account.
+      let commentPubkey = state.activePubkey;
+      const authorPicker = createAccountPicker({
+        eyebrow: t('Commenting as'),
+        accounts: () => state.accounts || [],
+        pubkey: commentPubkey,
+        onChange: (pk) => { commentPubkey = pk; },
+      });
+      const author = authorPicker.el;
 
       const tabWrite = h('button', { className: 'compose-tab active', textContent: t('Write') });
       const tabPreview = h('button', { className: 'compose-tab', textContent: t('Preview') });
@@ -2495,16 +2562,20 @@
       async function doPost() {
         const text = commentEditor.getText().trim();
         showCommentEditor(); // the countdown may have replaced the pane
+        authorPicker.setDisabled(true);
         post.disabled = true;
         post.textContent = t('Posting\u2026');
         try {
           // Same opt-out the note composer honours (Settings → "Show client tag").
           const settings = await call({ type: 'SIDECAR_GET_SETTINGS' });
           const withClient = !(settings && settings.showClientTag === false);
-          const signed = await call({
-            type: 'SIDECAR_OWNER_SIGN',
-            event: buildWebComment(target, window.SidecarCore.linkBareRefs(text, NT), withClient),
-          });
+          const signed = await call(ownerSignMsg(
+            buildWebComment(target, window.SidecarCore.linkBareRefs(text, NT), withClient),
+            commentPubkey
+          ));
+          if (!signed || signed.pubkey !== commentPubkey) {
+            throw new Error(t('Signed with the wrong account — reload Sidecar and try again.'));
+          }
           await publishSigned(signed);
           // Only after it's actually out. Dropping the draft on a failed publish would
           // lose the text at the exact moment the user still needs it.
@@ -2532,6 +2603,7 @@
           toast(t('Comment posted'), 'success');
         } catch (e) {
           err.textContent = (e && e.message) || t('Could not post that comment.');
+          authorPicker.setDisabled(false);
           post.disabled = false;
           post.textContent = t('Post comment');
         }
@@ -2560,7 +2632,7 @@
           modal,
           // Was drawn unconditionally inside the countdown before the strip became a
           // parameter. A comment carries an identity as publicly as a note does.
-          author: composeAuthorStrip(),
+          author: composeAuthorStrip(commentPubkey, t('Commenting as')),
           secs,
           title: t('Posting your comment'),
           hint: t('Check the page and your comment before it posts.'),
@@ -3033,7 +3105,8 @@
     react: async function(target,content,hints,expectedPubkey) {
       const check=()=>{if(this.identity()?.pubkey!==expectedPubkey)throw new Error('Account changed');};
       check();if(!NT.verifyEvent(target))throw new Error('Invalid chat message');
-      const event=window.SidecarStreamChat.reactionTemplate(target,content);
+      // The stream's first relay is where its chat is read, so it is the hint.
+      const event=window.SidecarStreamChat.reactionTemplate(target,content,hints.find(url=>typeof url==='string' && url.startsWith('wss://'))||'');
       const targets=[...new Set([...(await postRelays()),...hints.filter(url=>typeof url==='string' && url.startsWith('wss://')).slice(0,6)])];
       check();const signed=await call({type:'SIDECAR_OWNER_SIGN',event,expectedPubkey});check();
       if(signed.pubkey!==expectedPubkey)throw new Error('Account changed');
@@ -3045,7 +3118,9 @@
       // Rebuild rather than forwarding arbitrary kinds or tags to the signer.
       const replyId = event.tags.find(tag => tag[0] === 'e')?.[1];
       const replyAuthor = event.tags.find(tag => tag[0] === 'p')?.[1];
-      const message = window.SidecarStreamChat.template(address, event.content, replyId ? {id:replyId,pubkey:replyAuthor} : null);
+      // The stream's first relay is where its chat is read, so it is the hint for both.
+      const hint = hints.find(url => typeof url === 'string' && url.startsWith('wss://')) || '';
+      const message = window.SidecarStreamChat.template(address, event.content, replyId ? {id:replyId,pubkey:replyAuthor} : null, undefined, hint);
       const targets = [...new Set([...(await postRelays()), ...hints.filter(url => typeof url === 'string' && url.startsWith('wss://')).slice(0,6)])];
       if (this.identity()?.pubkey !== expectedPubkey) throw new Error('Account changed');
       const signed = await call({type:'SIDECAR_OWNER_SIGN', event:message, expectedPubkey});
@@ -3949,6 +4024,8 @@
   // the order is left exactly as it was, because a blank mark on every row says
   // nothing while a wrong one says something false.
   function trustTier(pubkey, followedSet) {
+    if (state && state.activePubkey && pubkey === state.activePubkey) return 4;
+    if (((state && state.accounts) || []).some((a) => a.pubkey === pubkey)) return 3;
     if (followedSet.has(pubkey)) return 2;
     const warm = _wotSet && _wotPubkey === state.activePubkey && _wotSet.size ? _wotSet : null;
     if (warm && self.SidecarWot && self.SidecarWot.inNetwork(warm, pubkey)) return 1;
@@ -3959,7 +4036,7 @@
     const followedSet = new Set((follows || []).map((c) => c.pubkey));
     const warm = _wotSet && _wotPubkey === state.activePubkey && _wotSet.size;
     items.forEach((c) => { c.tier = trustTier(c.pubkey, followedSet); });
-    if (!warm) return items; // follows already lead; nothing else is known
+    if (!warm && !items.some((c) => c.tier >= 3)) return items; // follows already lead; nothing else is known
     // Stable: equal tiers keep the order the index and the follow match produced.
     return items
       .map((c, i) => [c, i])
@@ -3988,7 +4065,10 @@
       const paintTrust = () => {
         const old = item.querySelector('.ac-item-trust');
         if (old) old.remove();
-        const label = c.tier === 2 ? t('Following') : c.tier === 1 ? t('In your network') : '';
+        const label = c.tier === 4 ? t('You')
+          : c.tier === 3 ? t('Yours')
+          : c.tier === 2 ? t('Following')
+          : c.tier === 1 ? t('Your network') : '';
         if (label) nameEl.after(h('span', { className: 'ac-item-trust', textContent: label }));
       };
       paintTrust();
@@ -4037,33 +4117,38 @@
     if (tag) { renderHashtagResult(tag); return; }
     const seq = ++searchAcSeq;
     const q = raw.toLowerCase();
-    // By name, other name, NIP-05 or lightning address (personAka).
-    const matchFollows = (list) => list.filter((c) => c.name && window.SidecarCore.personMatches(c, q));
+    // Own accounts (active + secondary) and follows, matched by name, other name,
+    // NIP-05 or lightning address (personAka).
+    const ownAccounts = window.SidecarCore.ownAccountCandidates(state && state.accounts, cachedProfile);
+    const matchLocal = (list) => window.SidecarCore.mergeCandidates(ownAccounts, list)
+      .filter((c) => c.name && window.SidecarCore.personMatches(c, q));
 
     let follows = [];
+    let locals = matchLocal([]);
     let globals = [];
     let globalPending = false;
     let askEl = null; // the one-time name-search ask, while the setting is unset
-    // After a "no", the ask comes back only when the follows have nothing to offer: an empty
+    // After a "no", the ask comes back only when local search has nothing to offer: an empty
     // result hides that a wider search exists. Held back until the follows have been read.
     let reAsk = null;
     let followsReady = false;
     const paint = () => {
       if (seq !== searchAcSeq) return;
-      const followed = new Set(follows.map((c) => c.pubkey));
-      const merged = follows.slice();
-      for (const g of globals) { if (!followed.has(g.pubkey)) { followed.add(g.pubkey); merged.push(g); } }
+      const seen = new Set(locals.map((c) => c.pubkey));
+      const merged = locals.slice();
+      for (const g of globals) { if (!seen.has(g.pubkey)) { seen.add(g.pubkey); merged.push(g); } }
       const ask = askEl || (reAsk && followsReady && !merged.length && !searchReAskDismissed ? reAsk : null);
       renderSearchResults(rankByTrust(merged, follows).slice(0, 8), globalPending, ask);
     };
 
     const cached = (followListCache && followListPubkey === state.activePubkey) ? followListCache : null;
-    if (cached) { follows = matchFollows(cached); followsReady = true; }
+    if (cached) { follows = cached; locals = matchLocal(cached); followsReady = true; }
     paint();
     if (!cached) {
       getFollowList().then((list) => {
         if (seq !== searchAcSeq) return;
-        follows = matchFollows(list);
+        follows = list;
+        locals = matchLocal(list);
         followsReady = true;
         paint();
       }).catch(() => { if (seq === searchAcSeq) { followsReady = true; paint(); } });
@@ -5678,7 +5763,7 @@
   const withAuth = (params) => Object.assign({}, params, authParams);
   const poolGet = (relays, filter, params) => getPool().get(relays, filter, withAuth(params));
   const poolQuerySync = (relays, filter, params) => getPool().querySync(relays, filter, withAuth(params));
-  const poolPublish = (relays, event, params) => getPool().publish(relays, event, withAuth(params));
+  const poolPublish = (relays, event, params) => getPool().publish(relays, event, (typeof state !== 'undefined' && event && event.pubkey && state.activePubkey && event.pubkey !== state.activePubkey) ? Object.assign({}, params, { onauth: (tpl) => call({ type: 'SIDECAR_OWNER_SIGN', event: tpl, expectedPubkey: event.pubkey, asPubkey: event.pubkey }) }) : withAuth(params));
   const poolSubscribeMany = (relays, filters, params) => getPool().subscribeMany(relays, filters, withAuth(params));
   const poolSubscribeManyEose = (relays, filters, params) => getPool().subscribeManyEose(relays, filters, withAuth(params));
   // SEVERAL FILTERS, ONE REQ PER RELAY. subscribeMany takes a single filter, so a reader
@@ -6535,9 +6620,10 @@
   // Where this account's posts go. The rule itself is relay-policy.js's relayMap, the same one the background answers a
   // client's getRelays() with (#274): declared plus bootstrap, declared alone with
   // "Use bootstrap relays" off, and the bootstrap set for an account with no list.
-  async function postRelays() {
-    const info = await getNip65Info(state.activePubkey);
-    const nip65Only = await nip65OnlyFor(state.activePubkey);
+  async function postRelays(forPubkey) {
+    const pk = forPubkey || state.activePubkey;
+    const info = await getNip65Info(pk);
+    const nip65Only = await nip65OnlyFor(pk);
     // NIP-65-only means the declared write set IS the answer, so an unresolved lookup
     // has no safe substitute: the configured relays are exactly the ones this account
     // asked to stop using. Publishing there anyway would break the setting; publishing
@@ -6704,7 +6790,7 @@
 
   // Publish an already-signed event to the account's write relays (NIP-65 → configured).
   async function publishSigned(signed, report) {
-    return publishToRelays(await postRelays(), signed, report);
+    return publishToRelays(await postRelays(signed && signed.pubkey), signed, report);
   }
 
   // ---- web comments (NIP-22 kind 1111 over a NIP-73 "web" target) -------------
@@ -7434,14 +7520,36 @@
   // replyTags LIVES IN composer-core NOW, so the expanded tab can build the same
   // threading. Wrapped here rather than changing thirty call sites, and because the
   // active account is the panel's to know: the core must not reach for a global.
-  const replyTags = (target) => SC_replyTags(target, state.activePubkey);
+  const replyTags = (target, hints, asPubkey) => SC_replyTags(target, asPubkey || state.activePubkey, hints);
+
+  // A RELAY HINT FOR EACH NOTE A REPLY NAMES: the first write relay of its author's
+  // kind:10002, from the session cache or a lookup capped at 1.5s like the bell's, so a
+  // slow relay costs the hint and never the post. Called once when a reply opens, to
+  // warm the cache, and again at Post, where it is usually instant.
+  async function replyRelayHints(target) {
+    const hints = {};
+    const authors = target ? window.SidecarCore.replyHintAuthors(target) : [];
+    await Promise.all(authors.map(async (pk) => {
+      const url = await authorRelayHint(pk);
+      if (url) hints[pk] = url;
+    }));
+    return hints;
+  }
+  // One author's first write relay, or '' when none is known within the cap. The same
+  // hint a reaction and a repost give for the note they point at (NIP-25, NIP-18).
+  async function authorRelayHint(pk) {
+    if (!/^[0-9a-f]{64}$/.test(pk || '')) return '';
+    if (!nip65Cache.has(pk)) await Promise.race([getNip65(pk).catch(() => null), new Promise((r) => setTimeout(r, 1500))]);
+    return ((nip65Cache.get(pk) || {}).write || []).find((u) => /^wss:\/\/[^\s"'<>\\]{1,200}$/i.test(u || '')) || '';
+  }
 
   // Unpacked-build fixture authoring only. Production replies always use replyTags. The
   // tags themselves are composer-core's devReplyTags, shared with the expanded tab.
-  async function devComposerReply(target, selectedKind) {
-    if (!isDevBuild() || !selectedKind) return target ? replyTags(target) : null;
-    return window.SidecarCore.devReplyTags(target, selectedKind, state.activePubkey,
-      async (id) => (await fetchNoteById(id))?.pubkey);
+  async function devComposerReply(target, selectedKind, hints, asPubkey) {
+    const pk = asPubkey || state.activePubkey;
+    if (!isDevBuild() || !selectedKind) return target ? replyTags(target, hints, pk) : null;
+    return window.SidecarCore.devReplyTags(target, selectedKind, pk,
+      async (id) => (await fetchNoteById(id))?.pubkey, hints);
   }
 
   // `includeClientTag` comes from the same Settings toggle that governs notes, so
@@ -8504,10 +8612,12 @@
   // A reaction is a kind:7 whose CONTENT is the emoji (NIP-25). The e/p tags say what
   // is being reacted to and whose it is; k carries the target's kind, which lets a
   // client filter reactions without fetching the note.
+  // NIP-25 asks for a relay hint and the author on the e tag, and a relay hint on the p.
   async function publishReaction(target, emoji) {
+    const hint = await authorRelayHint(target.pubkey);
     const tags = [
-      ['e', target.id],
-      ['p', target.pubkey],
+      ['e', target.id, hint, target.pubkey],
+      hint ? ['p', target.pubkey, hint] : ['p', target.pubkey],
       ['k', String(target.kind)],
     ];
     // Read here rather than closed over: there is no panel-wide settings object, and the
@@ -8566,7 +8676,9 @@
   // The content is the stringified original, which is what NIP-18 asks for: it lets a
   // client render the repost without going and finding the note first.
   async function publishRepost(target) {
-    const relay = (await postRelays())[0] || '';
+    // NIP-18 requires a relay here. The author's own write relay is where the note is
+    // likeliest to be; ours, which the repost goes to, is the fallback.
+    const relay = (await authorRelayHint(target.pubkey)) || (await postRelays())[0] || '';
     const isNote = target.kind === 1;
     // Positional: the relay hint has to be present for the tag to be well-formed with
     // anything after it, which is the same care quoteTags takes.
@@ -11027,6 +11139,14 @@
             zapBtn.classList.remove('open');
           });
         }
+        // ONE ZAP FORM AT A TIME. Each row has its own, and with two open it was no longer
+        // clear who the next Send would pay. Opening this one puts away any other in the
+        // sheet, and its button with it.
+        if (zapForm.classList.contains('hidden')) {
+          const sheet = zapBtn.closest('#modal') || document;
+          sheet.querySelectorAll('.notif-zap:not(.hidden)').forEach((f) => { if (f !== zapForm) f.classList.add('hidden'); });
+          sheet.querySelectorAll('[data-zap-note].open').forEach((b) => { if (b !== zapBtn) b.classList.remove('open'); });
+        }
         zapForm.classList.toggle('hidden');
         zapBtn.classList.toggle('open', !zapForm.classList.contains('hidden'));
       });
@@ -12038,6 +12158,7 @@
     // LAST, and after everything above has had its say. See the note by acct-btn.
     if (miningStatus) setComposeLocked(true);
     refreshBell();
+    refreshFabDrafts();
     syncRelax();
     renderPinnedBalanceBar();
 
@@ -15502,6 +15623,9 @@
       refresh();
       return;
     }
+    if (('sidecar_drafts_enc' in changes || 'sidecar_longform_enc' in changes) && state && !state.locked) {
+      refreshFabDrafts();
+    }
     if (!('sidecar_activity' in changes) && !('sidecar_site_accounts' in changes) && !('sidecar_permissions' in changes)) return;
     if (!state || state.locked) return;
     const activeTab = document.querySelector('.tab.active');
@@ -16832,34 +16956,94 @@
     // not. A row with words, so it takes the stacked layout's full width; the banner also stops
     // counting down once it is opened, so it does not vanish while it is being read.
     const partial = !!(report && report.failed && report.failed.length);
-    const relaysRow = partial ? window.SidecarCore.relayReportNode(report) : null;
+    const hasReport = !!(report && report.accepted && report.accepted.length);
+    const checkedRelays = [
+      ...((report && report.accepted) || []),
+      ...((report && report.failed) || []).map((f) => f && f.url),
+    ].filter(Boolean);
+    const canCheck = !!(signed && signed.id && checkedRelays.length
+      && window.SidecarCore && typeof window.SidecarCore.checkPublishedEvent === 'function');
+    let relaysRow = (partial || hasReport) ? window.SidecarCore.relayReportNode(report, 'post-banner-relays-plain') : null;
     if (relaysRow) {
       relaysRow.classList.add('post-banner-relays');
       relaysRow.addEventListener('toggle', () => {
         if (relaysRow.open && _postBannerTimer) { clearTimeout(_postBannerTimer); _postBannerTimer = null; }
       });
     }
-    banner.classList.toggle('post-banner-stacked', isPoll || partial);
-    if (!isPoll && !partial) {
+    banner.classList.toggle('post-banner-stacked', isPoll || partial || hasReport || canCheck);
+    if (!isPoll && !partial && !hasReport && !canCheck) {
       banner.append(msg, open, close);
-    } else if (!isPoll) {
-      banner.append(
-        h('div', { className: 'post-banner-head' }, [msg, close]),
-        relaysRow,
-        h('div', { className: 'post-banner-actions' }, [open])
-      );
     } else {
-      // The results sheet first: it is the thing just made, and the one view the web
-      // client link cannot stand in for.
-      const results = h('button', { className: 'post-banner-link post-banner-btn', textContent: t('See results') });
-      results.addEventListener('click', () => {
-        dismissPostBanner();
-        openPollResults(signed);
-      });
+      const actions = [];
+      if (isPoll) {
+        // The results sheet first: it is the thing just made, and the one view the web
+        // client link cannot stand in for.
+        const results = h('button', { className: 'post-banner-link post-banner-btn', textContent: t('See results') });
+        results.addEventListener('click', () => {
+          dismissPostBanner();
+          openPollResults(signed);
+        });
+        actions.push(results);
+      }
+      actions.push(open);
+      const actionsRow = h('div', { className: 'post-banner-actions' }, actions);
+      const links = [];
+      let linksRow = null;
+      if (canCheck) {
+        const checkNoteBtn = h('button', { className: 'post-banner-check', type: 'button', textContent: t('Check my note') });
+        checkNoteBtn.addEventListener('click', async () => {
+          if (_postBannerTimer) { clearTimeout(_postBannerTimer); _postBannerTimer = null; }
+          checkNoteBtn.disabled = true;
+          checkNoteBtn.textContent = t('Checking…');
+          try {
+            const res = await window.SidecarCore.checkPublishedEvent({
+              subscribe: (url, filter, p) => poolSubscribeMany([url], filter, p),
+              relays: checkedRelays,
+              id: signed.id,
+              normalize: normalizeRelay,
+            });
+            if (typeof banner.contains === 'function' && !banner.contains(checkNoteBtn)) return;
+            const nextRow = window.SidecarCore.relayCheckNode(res);
+            nextRow.classList.add('post-banner-relays');
+            if (relaysRow && typeof relaysRow.replaceWith === 'function') relaysRow.replaceWith(nextRow);
+            else if (relaysRow && relaysRow.parentNode) relaysRow.parentNode.replaceChild(nextRow, relaysRow);
+            else if (linksRow && typeof banner.insertBefore === 'function') banner.insertBefore(nextRow, linksRow);
+            else banner.append(nextRow);
+            relaysRow = nextRow;
+          } finally {
+            checkNoteBtn.disabled = false;
+            checkNoteBtn.textContent = t('Check again');
+          }
+        });
+        links.push(checkNoteBtn);
+      }
+      if (nevent) {
+        const copyBtn = h('button', {
+          className: 'post-banner-copy',
+          type: 'button',
+          textContent: t('Copy event ID'),
+        });
+        let copyResetTimer = null;
+        copyBtn.addEventListener('click', () => {
+          if (typeof navigator === 'undefined' || !navigator.clipboard || !navigator.clipboard.writeText) return;
+          navigator.clipboard.writeText(nevent).then(() => {
+            copyBtn.textContent = t('Copied');
+            copyBtn.classList.add('is-copied');
+            if (copyResetTimer) clearTimeout(copyResetTimer);
+            copyResetTimer = setTimeout(() => {
+              copyBtn.textContent = t('Copy event ID');
+              copyBtn.classList.remove('is-copied');
+            }, 1500);
+          }).catch(() => {});
+        });
+        links.push(copyBtn);
+      }
+      if (links.length) linksRow = h('div', { className: 'post-banner-links' }, links);
       banner.append(
         h('div', { className: 'post-banner-head' }, [msg, close]),
         ...(relaysRow ? [relaysRow] : []),
-        h('div', { className: 'post-banner-actions' }, [results, open])
+        ...(linksRow ? [linksRow] : []),
+        actionsRow
       );
     }
     show(banner);
@@ -16950,6 +17134,7 @@
     powSetting, postCountdownSetting,
     renderNoteText, renderLinkCard, resolveMentions, embedRef, tryBlossomFirst,
     paintCountdownNum, buildQuoteBlock, checkPastedQuote,
+    createAccountPicker, ownerSignMsg,
   } = window.SidecarCore.installComposer({
       NT, applyAvatar, cachedProfile, fetchPreviewProfile, getFollowList,
       // Said when the account's own Blossom servers took none of a file and nostr.build did.
@@ -16966,6 +17151,7 @@
       // so the core never touches this panel's pool and a second page can bring its own.
       call, poolGet, poolQuerySync, relayUrls, cacheProfile,
       activePubkey: () => state.activePubkey,
+      ownAccounts: () => (state && state.accounts) || [],
       onUploadNotice: (message) => toast(message, 'info'),
       // Settings → Reduce motion. The countdown's digits re-enter per glyph, which is
       // exactly the kind of thing that setting is for.
@@ -17028,6 +17214,8 @@
         // threw away a rung the user had just chosen. Written even when off, because off
         // can also be the deliberate choice against an account that mines by default.
         if (draft.pow) all[key].pow = draft.pow;
+        const slotOwner = String(key).split('|')[0];
+        if (draft.postAs && draft.postAs !== slotOwner) all[key].postAs = draft.postAs;
         if (draft.replyTo) {
           const r = draft.replyTo;
           all[key].replyTo = { id: r.id, pubkey: r.pubkey, kind: r.kind, tags: r.tags, content: r.content };
@@ -17088,13 +17276,14 @@
   // Same identity strip the editor carries: who is posting should not be ambiguous at the
   // moment it actually publishes. Built fresh on each call, because a DOM element lives in
   // exactly one place and the editor already has one on screen.
-  function composeAuthorStrip() {
-    const active = state.accounts.find((acc) => acc.pubkey === state.activePubkey);
+  function composeAuthorStrip(forPubkey, eyebrowText) {
+    const pk = forPubkey || state.activePubkey;
+    const active = state.accounts.find((acc) => acc.pubkey === pk);
     const author = h('div', { className: 'compose-author' });
     author.append(avatarEl(active || {}, 'compose-author-av'));
     author.append(
       h('div', { className: 'compose-author-info' }, [
-        h('span', { className: 'compose-author-eyebrow', textContent: t('Posting as') }),
+        h('span', { className: 'compose-author-eyebrow', textContent: eyebrowText || t('Posting as') }),
         h('span', { className: 'compose-author-name', textContent: active ? displayName(active) : '—' }),
       ])
     );
@@ -17224,7 +17413,8 @@
     const fab = $('compose-fab');
     if (fab) {
       fab.disabled = locked;
-      fab.title = locked ? t('Mining a post. Stop it first.') : t('Compose');
+      if (locked) fab.title = t('Mining a post. Stop it first.');
+      else syncFabDraftsLabel();
     }
     const acct = $('acct-btn');
     if (acct) {
@@ -17312,25 +17502,30 @@
   async function handOffToTab(dkey, replyTo, handOff) {
     const showDrafts = !!(handOff && handOff.showDrafts);
     let relays = null;
+    const all = (await call({ type: 'SIDECAR_SECRET_GET', store: 'drafts' })) || {};
+    const handOffPk = (typeof handOff !== 'undefined' && handOff && handOff.pubkey) || (all[dkey] && all[dkey].postAs) || null;
+    const targetPk = handOffPk || (typeof state !== 'undefined' && state && state.activePubkey) || null;
     try {
       // On a freshly opened panel nip65Cache is cold, so postRelays() would wait up to 6s
       // on live kind:10002 relay lookups before the tab even opens. Seed from the worker's
       // persisted relay-policy map immediately (~1ms) and let postRelays() warm the cache
       // in the background; compose.js merges SIDECAR_GET_ACCOUNT_RELAYS fresh at post time.
-      const cold = typeof nip65Cache !== 'undefined' && typeof state !== 'undefined'
-        && state && state.activePubkey && !nip65Cache.has(state.activePubkey);
+      const cold = typeof nip65Cache !== 'undefined' && targetPk && !nip65Cache.has(targetPk);
       if (cold) {
-        postRelays().catch(() => {});
-        const map = await call({ type: 'SIDECAR_GET_ACCOUNT_RELAYS', pubkey: state.activePubkey });
+        (handOffPk ? postRelays(handOffPk) : postRelays()).catch(() => {});
+        const map = await call({ type: 'SIDECAR_GET_ACCOUNT_RELAYS', pubkey: targetPk });
         const list = Object.keys(map || {}).filter((u) => map[u] && map[u].write !== false);
         if (list.length) relays = list;
       } else {
-        relays = await postRelays();
+        relays = handOffPk ? await postRelays(handOffPk) : await postRelays();
       }
     } catch (_) {}
-    const all = (await call({ type: 'SIDECAR_SECRET_GET', store: 'drafts' })) || {};
     if (!all[dkey]) all[dkey] = { text: '', media: [], savedAt: Date.now() };
     if (relays && relays.length) all[dkey].expandRelays = relays;
+    if (typeof handOff !== 'undefined' && handOff && handOff.pubkey) {
+      if (handOff.pubkey !== dkey.split('|')[0]) all[dkey].postAs = handOff.pubkey;
+      else delete all[dkey].postAs;
+    }
     // The target, always. It is the one thing the tab cannot work out for itself and the
     // one thing whose absence is invisible until the reply publishes as a note.
     if (replyTo && replyTo.id) {
@@ -17471,6 +17666,7 @@
     }
 
     const pubkey = state.activePubkey;
+    let postPubkey = pubkey;
     await devBuildReady;
     let devKindEnabled = false;
     let devSilentEnabled = false;
@@ -17494,10 +17690,12 @@
     // `let`, not const: a saved draft can carry its own reply target, and resuming one
     // has to put the composer back into reply mode.
     let replyTo = (opts && opts.replyTo) || null;
+    if (replyTo) replyRelayHints(replyTo).catch(() => {}); // warm the hint for Post
     // Fixed by what you arrived with, never by what a resumed draft turns out to carry:
     // this decides which slot is read and written for the whole session, and a reply must
     // not be able to reach the main composer's draft or overwrite it.
     const dkey = draftKey(pubkey, replyTo);
+    let repaintPowBtn = () => {};
     // `poll` is null for an ordinary note and an object once the poll editor is open.
     // The end time is stored as a DURATION rather than a timestamp, because a draft
     // written on Monday and posted on Thursday should still run its full duration instead
@@ -17525,7 +17723,7 @@
     // decision about this note, not a new preference: at 22 bits a mine is tens of
     // seconds, which is worth opting into for one post without signing up for it on
     // every one. Settings is where the lasting choice lives.
-    let powForThisPost = await powSetting(pubkey);
+    let powForThisPost = await powSetting(postPubkey);
     // MINING TAKES OVER THE MODAL, the way the countdown does, because it is a phase of
     // posting rather than a decoration on the editor.
     //
@@ -17607,6 +17805,8 @@
           // holds the pane's shape; this one is absolute and holds nothing.
           hide(mini);
           stop.disabled = true;
+          note.style.visibility = 'hidden';
+          note.setAttribute('aria-hidden', 'true');
           // Counting, so the wait for the relays is visibly alive. It is bounded now
           // (publishToRelays caps each relay), but a still line read as frozen.
           const postedFrom = Date.now();
@@ -17748,7 +17948,7 @@
         inTab.disabled = true;
         try {
           handedToTab = true;
-          await handOffToTab(dkey, replyTo, { showDrafts: true });
+          await handOffToTab(dkey, replyTo, { showDrafts: true, pubkey: postPubkey });
           closeModal();
         } catch (e) {
           inTab.disabled = false;
@@ -17991,9 +18191,11 @@
       // participants replyTags already added.
       // The switch that chose the kind is read again here, as the kind selector's always was.
       const kindChosen = (devKindEnabled && settings?.devComposerKinds === true) || (devKindForced && settings?.devReplyById === true);
+      const authorPk = typeof postPubkey !== 'undefined' ? postPubkey : (typeof pubkey !== 'undefined' ? pubkey : null);
+      const hints = replyTo ? await replyRelayHints(replyTo) : null;
       const reply = isDevBuild() && kindChosen && devKind
-        ? await devComposerReply(replyTo, devKind)
-        : replyTo ? replyTags(replyTo) : null;
+        ? await devComposerReply(replyTo, devKind, hints, authorPk)
+        : replyTo ? replyTags(replyTo, hints, authorPk) : null;
       const already = new Set((reply ? reply.tags : []).filter((t) => t[0] === 'p').map((t) => t[1]));
       // What the text tags: mentions, quoted authors, and the quotes themselves, deduped
       // against the threading. composer-core's, so the expanded tab tags the same note
@@ -18035,7 +18237,7 @@
         // Where votes should be published. The account's own write relays: this is
         // where the poll itself is about to go, so it is where anyone reading it will
         // already be connected.
-        tags.push(...buildPollTags(draft.poll, now, await relayUrls(true)));
+        tags.push(...buildPollTags(draft.poll, now, await postRelays(postPubkey)));
       }
       const event = {
         kind: asPoll ? POLL_KIND : reply ? reply.kind : 1,
@@ -18050,9 +18252,8 @@
       // invalidate the signature it was mined under.
       //
       // The pubkey has to be the one that will sign, since the id commits to it. That is
-      // the same `pubkey` passed as expectedPubkey below, and ownerSign refuses outright
-      // if the active account moved in between, so a mine can never be spent on one
-      // identity and published under another.
+      // the same `postPubkey` passed as expectedPubkey/asPubkey below, so a mine can never
+      // be spent on one identity and published under another.
       let toSign = event;
       if (powForThisPost.on) {
         // NOT SHOWN INSTANTLY. At 16 bits a mine is about a quarter of a second, and a
@@ -18060,10 +18261,10 @@
         // work; anything finishing before the delay never shows one at all. Past it the
         // wait is long enough that saying nothing is the worse failure.
         let pane = null;
-        const showPane = setTimeout(() => { pane = showMiningPane(powForThisPost.bits, pubkey); }, 300);
+        const showPane = setTimeout(() => { pane = showMiningPane(powForThisPost.bits, postPubkey); }, 300);
         let mined;
         try {
-          mined = await minePow({ ...event, pubkey }, powForThisPost.bits, (p) => {
+          mined = await minePow({ ...event, pubkey: postPubkey }, powForThisPost.bits, (p) => {
             if (miningStatus && p.best > miningStatus.best) { miningStatus.best = p.best; renderMiningStatus(); }
             if (pane) pane.progress(p);
           });
@@ -18079,7 +18280,14 @@
         const { pubkey: _mined, ...rest } = mined.event;
         toSign = rest;
       }
-      const signed = await call({ type: 'SIDECAR_OWNER_SIGN', event: toSign, expectedPubkey: pubkey });
+      const signed = await call(
+        postPubkey !== state.activePubkey
+          ? { type: 'SIDECAR_OWNER_SIGN', event: toSign, expectedPubkey: postPubkey, asPubkey: postPubkey }
+          : { type: 'SIDECAR_OWNER_SIGN', event: toSign, expectedPubkey: postPubkey }
+      );
+      if (!signed || signed.pubkey !== postPubkey) {
+        throw new Error(t('Signed with the wrong account — reload Sidecar and try again.'));
+      }
       // Which relays accepted it, for the banner. Set here, read by finishPublish.
       lastPublishReport = {};
       await publishSigned(signed, lastPublishReport);
@@ -18622,7 +18830,7 @@
         try {
           // The file is read for its type and size while it uploads, not after.
           const info = {};
-          const [url, meta] = await Promise.all([uploadMedia(file, pubkey, { info }), readVideoMeta(file)]);
+          const [url, meta] = await Promise.all([uploadMedia(file, postPubkey, { info }), readVideoMeta(file)]);
           // Into the media slot only. The URL is appended to the content at publish
           // (composeNoteContent), so nothing touches the editor here — and since no
           // input event fires, both the autosave and the Post button (media alone is
@@ -18692,7 +18900,7 @@
         try {
           for (const file of imageFiles) {
             const info = {};
-            const url = await uploadMedia(file, pubkey, { pasted, info });
+            const url = await uploadMedia(file, postPubkey, { pasted, info });
             window.SidecarCore.addMedia(draft.media, { url, isVideo: urlIsVideo(url), ...info });
           }
           scheduleSave();
@@ -18728,6 +18936,7 @@
       function paintPowBtn() {
         powControl.paint(powForThisPost.on ? powLevelFor(powForThisPost.bits) : null);
       }
+      repaintPowBtn = paintPowBtn;
       powBtn.addEventListener('click', () => {
         const order = [null, ...POW_LEVELS.map((l) => l.bits)];
         const at = order.indexOf(powForThisPost.on ? powForThisPost.bits : null);
@@ -18826,7 +19035,7 @@
         closeAltEditor(); // the description commits before the note is snapshotted
         // An http link holds the first press (createHttpOffer); the next one posts it as is.
         if (mentionEditor.holdForHttp(replyTo ? t('Reply') : t('Post'))) return;
-        const fp = await postFingerprint(pubkey, draft, replyTo);
+        const fp = await postFingerprint(postPubkey, draft, replyTo);
         const at = repeatAsked === fp ? 0 : await recentlyPostedAt(fp);
         if (at) {
           repeatAsked = fp;
@@ -18842,6 +19051,7 @@
         if (on) {
           showCountdown(secs);
         } else {
+          authorPicker.setDisabled(true);
           post.disabled = true;
           post.textContent = t('Posting…');
           finishPublish();
@@ -18850,16 +19060,27 @@
       const cancel = h('button', { className: 'ghost', textContent: t('Cancel') });
       cancel.addEventListener('click', closeModal);
 
-      // Show which account is posting so the user is never confused about identity.
-      const active = state.accounts.find((a) => a.pubkey === state.activePubkey);
-      const author = h('div', { className: 'compose-author' });
-      author.append(avatarEl(active || {}, 'compose-author-av'));
-      author.append(
-        h('div', { className: 'compose-author-info' }, [
-          h('span', { className: 'compose-author-eyebrow', textContent: t('Posting as') }),
-          h('span', { className: 'compose-author-name', textContent: active ? displayName(active) : '—' }),
-        ])
-      );
+      // Show which account is posting and let the user pick any account in the keystore
+      // without changing Sidecar's global active account or discarding in-progress text.
+      const authorPicker = createAccountPicker({
+        eyebrow: t('Posting as'),
+        accounts: () => state.accounts || [],
+        pubkey: postPubkey,
+        onChange: (nextPk) => {
+          postPubkey = nextPk;
+          draft.postAs = nextPk !== pubkey ? nextPk : null;
+          if (repeatAsked) { repeatAsked = null; post.textContent = replyTo ? t('Reply') : t('Post'); err.textContent = ''; }
+          if (!draft.pow) {
+            powSetting(postPubkey).then((p) => {
+              if (postPubkey !== nextPk || draft.pow) return;
+              powForThisPost = p;
+              paintPowBtn();
+            }).catch(() => {});
+          }
+          scheduleSave();
+        },
+      });
+      const author = authorPicker.el;
 
       // ---- take this somewhere bigger ----
       //
@@ -18904,7 +19125,7 @@
             // From here the slot belongs to the tab. Set BEFORE closeModal below, whose
             // own close handler would otherwise save, and therefore delete, an empty one.
             handedToTab = true;
-            await handOffToTab(dkey, replyTo);
+            await handOffToTab(dkey, replyTo, { pubkey: postPubkey });
             closeModal();
           } catch (e) {
             expand.disabled = false;
@@ -18964,7 +19185,7 @@
         else if (signed.kind === 1) rememberOwnNote(signed.pubkey, signed.id);
         else if (signed.kind === WEB_COMMENT_KIND) rememberOwnComment(signed.pubkey, signed.id);
         published = true;
-        postFingerprint(pubkey, draft, replyTo).then(rememberPosted).catch(() => {});
+        postFingerprint(postPubkey, draft, replyTo).then(rememberPosted).catch(() => {});
         clearComposeDraft(dkey);
         // A minimized post says it landed before the bar goes, since the panel may be
         // showing something else entirely and a toast is easy to miss.
@@ -19045,7 +19266,7 @@
       }
       countdown = showPostCountdown({
         modal,
-        author: composeAuthorStrip(),
+        author: composeAuthorStrip(postPubkey),
         secs,
         title: draft.poll && !replyTo ? t('Posting your poll') : replyTo ? t('Posting your reply') : t('Posting your note'),
         preview: previewScroll,
@@ -19074,12 +19295,22 @@
         replyTo,
         poll: saved.poll || null,
       };
+      const savedPostAs = saved.postAs && state.accounts.some((a) => a.pubkey === saved.postAs) ? saved.postAs : null;
+      postPubkey = savedPostAs || pubkey;
+      if (savedPostAs && savedPostAs !== pubkey) draft.postAs = savedPostAs;
       // The rung chosen for THIS draft, over the account's standing one. Resuming a
       // note and finding its difficulty reset is the same surprise as finding its
       // reply target reset, which is why that is restored on the line above.
       if (saved.pow && typeof saved.pow.bits === 'number') {
         powForThisPost = { on: !!saved.pow.on, bits: saved.pow.bits };
         draft.pow = powForThisPost;
+      } else if (postPubkey !== pubkey) {
+        const chosenPk = postPubkey;
+        powSetting(chosenPk).then((p) => {
+          if (postPubkey !== chosenPk || draft.pow) return;
+          powForThisPost = p;
+          repaintPowBtn();
+        }).catch(() => {});
       }
       showEditor();
     }
@@ -19111,6 +19342,7 @@
         clearComposeDraft(dkey);
         // The target you ARRIVED with, not the saved one. Discarding an old draft must
         // not also discard the Reply you just tapped to get here.
+        postPubkey = pubkey;
         replyTo = (opts && opts.replyTo) || null;
         draft = { ...seedFrom(initialText), replyTo, poll: null };
         showEditor();
@@ -22931,7 +23163,7 @@
           // The path as it was at the tap: a two-tap button swaps its icon on the first tap,
           // so the icon that was tapped is out of the page by the time the row hears it, and
           // asking it where it sat would open the profile over the button.
-          if (e.composedPath().some((n) => n && n.nodeType === 1 && n.matches('.item-actions, .mute-item-picker, .mute-view-note'))) return;
+          if (e.composedPath().some((n) => n && typeof n.matches === 'function' && n.matches('.item-actions, .mute-item-picker, .mute-view-note'))) return;
           openProfileSheet(value);
         });
       }

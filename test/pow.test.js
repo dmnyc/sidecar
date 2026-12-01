@@ -202,7 +202,7 @@ test('THE COMPOSER MINES FOR THE ACCOUNT IT WILL SIGN AS', () => {
   // active at post time would mine at one identity's setting and publish under another's,
   // which is the same class of mistake the per-site theme lookup had to be fixed for.
   assert.match(bare, /async function powSetting\(pubkey\)/);
-  assert.match(bare, /let powForThisPost = await powSetting\(pubkey\);/);
+  assert.match(bare, /let powForThisPost = await powSetting\(postPubkey\);/);
   assert.doesNotMatch(bare, /powSetting\(state\.activePubkey\)/, 'that is the live account, not the one posting');
 });
 
@@ -220,8 +220,8 @@ test('MINING HAPPENS BEFORE SIGNING, AND THE PUBKEY IT MINED FOR IS THE ONE THAT
   // handed the same one passed as expectedPubkey, which ownerSign refuses to sign under
   // if the active account moved, so work can never be spent on one identity and published
   // under another.
-  assert.match(body, /minePow\(\{ \.\.\.event, pubkey \}/);
-  assert.match(body, /expectedPubkey: pubkey/);
+  assert.match(body, /minePow\(\{ \.\.\.event, pubkey: postPubkey \}/);
+  assert.match(body, /expectedPubkey: postPubkey/);
   // And it is dropped again before sending, so our copy cannot disagree with the signer's.
   assert.match(body, /const \{ pubkey: _mined, \.\.\.rest \} = mined\.event;/);
 });
@@ -359,7 +359,7 @@ test('MINING OWNS THE MODAL, BECAUSE THE COUNTDOWN WIPES IT', () => {
   // appears and vanishes inside that reads as a glitch rather than as work.
   const pub = bare.slice(bare.indexOf('async function doPublish'));
   const pubBody = pub.slice(0, pub.indexOf('\n    }'));
-  assert.match(pubBody, /setTimeout\(\(\) => \{ pane = showMiningPane\(powForThisPost\.bits, pubkey\); \}, 300\)/);
+  assert.match(pubBody, /setTimeout\(\(\) => \{ pane = showMiningPane\(powForThisPost\.bits, postPubkey\); \}, 300\)/);
   assert.match(pubBody, /clearTimeout\(showPane\);/, 'a fast mine must never leave the timer armed');
 });
 
@@ -652,4 +652,30 @@ test('A MINIMIZED MINE THAT IS FOUND SAYS SO, AND ITS STOP STANDS DOWN', () => {
   assert.match(body, /miningStatus\.posted\s*\? t\('Posted\.'\)/);
   assert.match(body, /miningStatus\.posting\s*\? t\('Found it\. Posting…'\)/);
   assert.ok(!/' bits \\u00b7 '/.test(body), 'the line is glued English again');
+});
+
+test('a disabled Stop mining button actually looks disabled, and the stopping hint stands down', () => {
+  // Both composers set stop.disabled = true when the nonce is found, keeping the button
+  // in place so the pane does not jump. Without a .secondary:disabled rule (and with
+  // unguarded :hover rules), Stop mining kept full contrast, a pointer cursor, and a
+  // hover ring after "Found it. Posting…".
+  assert.match(css, /\.secondary:disabled[^{]*\{[^}]*opacity:\s*0\.4;[^}]*cursor:\s*default;/);
+  assert.match(css, /\.secondary:hover:not\(:disabled\)/);
+  assert.doesNotMatch(css, /\.secondary:hover\s*\{/);
+
+  const benDay = fs.readFileSync(path.join(ROOT, 'themes', 'ben-day.css'), 'utf8');
+  assert.match(benDay, /\[data-theme="ben-day"\] \.secondary:hover:not\(:disabled\)/);
+  assert.doesNotMatch(benDay, /\[data-theme="ben-day"\] \.secondary:hover\s*\{/);
+
+  // "Stopping keeps your draft." stops making sense once Stop is disabled; hide it with
+  // visibility: hidden (and aria-hidden) so the pane keeps its exact height.
+  const pane = bare.slice(bare.indexOf('function showMiningPane('));
+  const doneBody = pane.slice(pane.indexOf('done: () => {'), pane.indexOf('\n        },'));
+  assert.match(doneBody, /note\.style\.visibility = 'hidden';/);
+  assert.match(doneBody, /note\.setAttribute\('aria-hidden', 'true'\);/);
+
+  const composeSrc = fs.readFileSync(path.join(ROOT, 'compose.js'), 'utf8');
+  const mineDoneBody = composeSrc.slice(composeSrc.indexOf('function mineDone()'), composeSrc.indexOf('let editorApi'));
+  assert.match(mineDoneBody, /note\.style\.visibility = 'hidden';/);
+  assert.match(mineDoneBody, /note\.setAttribute\('aria-hidden', 'true'\);/);
 });

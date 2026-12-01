@@ -56,7 +56,8 @@ test('the repost says which note, whose, and where to find it', () => {
   const f = stripComments(lift('async function publishRepost('));
   assert.match(f, /\['e', target\.id, relay\]/, 'no relay hint, so the e tag is bare');
   assert.match(f, /\['p', target\.pubkey\]/, 'the author is not credited');
-  assert.match(f, /await postRelays\(\)/, 'the relay hint is invented rather than read');
+  // The author's own write relay first, where the note is likeliest to be; ours after.
+  assert.match(f, /\(await authorRelayHint\(target\.pubkey\)\) \|\| \(await postRelays\(\)\)\[0\]/, 'the relay hint is not the author\'s first');
   // NIP-18: the content is the stringified original, so a client can render the repost
   // without going to find the note first.
   assert.match(f, /content: JSON\.stringify\(target\)/, 'the original is not carried');

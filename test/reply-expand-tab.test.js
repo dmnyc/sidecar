@@ -35,7 +35,7 @@ function replyTags(target, self) {
   vm.createContext(c);
   vm.runInContext(
     core.match(/const WEB_COMMENT_KIND = 1111;/)[0] + '\n' +
-    core.match(/function replyTags\(target, selfPubkey\)[\s\S]*?\n  \}/)[0] +
+    core.match(/function replyTags\(target, selfPubkey, hints\)[\s\S]*?\n  \}/)[0] +
     ';globalThis.f = replyTags;', c);
   const r = c.f(target, self);
   return { kind: r.kind, tags: [...r.tags].map((t) => [...t]) };
@@ -202,7 +202,7 @@ test('AN OPEN TAB IS TOLD TO SWITCH, BECAUSE IT CANNOT BE NAVIGATED', () => {
   // Through switchToDraft, the one path a draft chip takes too.
   assert.match(handler.slice(0, 900), /switchToDraft\(want\)/);
   const sw = page.slice(page.indexOf('async function switchToDraft'));
-  assert.match(sw.slice(0, 900), /await flushDraft\(\);\s*replyId = want;[\s\S]*await reopenDraft\(\);/);
+  assert.match(sw.slice(0, 900), /await flushDraft\(\);\s*replyId = want;[\s\S]*await reopenDraft\((?:\{ keepAccount \})?\);/);
   // And a message naming the draft already open does nothing.
   // (A tab on the poll's own draft is not on the note, so it switches.)
   assert.match(handler.slice(0, 900), /if \(want === replyId && !pollSlot\) return;/);
@@ -351,5 +351,5 @@ test('LEAVING A REPLY WITH SOMETHING IN IT SAYS IT WAS SAVED', () => {
   assert.match(body, /if \(leavingReply\) toast\(t\('Your reply is saved\.'\), 'info'\);/);
   // And the address follows, so a reload opens the draft on screen, on its editor.
   assert.match(body, /history\.replaceState/);
-  assert.match(body, /await reopenDraft\(\);\s*showTab\('write'\);/);
+  assert.match(body, /await reopenDraft\((?:\{ keepAccount \})?\);\s*showTab\('write'\);/);
 });
