@@ -495,6 +495,15 @@
   font-size: 24px;
 }
 
+/* Same short-caps correction on confirmation headlines so hollow Impressed Metal
+   matches the visual weight of solid display faces at 18px / 20px. */
+[data-theme="cast-iron"] .post-banner-msg {
+  font-size: 22px;
+}
+[data-theme="cast-iron"] .compose-done-title {
+  font-size: 24px;
+}
+
 /* ---- the strike: figures arrive stamped ---------------------------------------------
    A press cycle, one glyph at a time, in order, like a mint striking digits into a
    die: each character appears large over its position, slams to size (impact at 55%,

@@ -48,6 +48,14 @@ test('Both receipt and banner "Your note is live." headlines use --font-display 
   assert.ok(bannerMsg, 'expected Ben Day .post-banner-msg rule');
   assert.match(bannerMsg[1], /font-weight:\s*400;/);
   assert.doesNotMatch(bannerMsg[1], /font-size:/);
+
+  const castIronCss = fs.readFileSync(path.join(__dirname, '..', 'themes', 'cast-iron.css'), 'utf8');
+  const ironBanner = castIronCss.match(/\[data-theme="cast-iron"\] \.post-banner-msg \{([^}]+)\}/);
+  assert.ok(ironBanner, 'expected Cast Iron .post-banner-msg size bump');
+  assert.match(ironBanner[1], /font-size:\s*22px;/);
+  const ironReceipt = castIronCss.match(/\[data-theme="cast-iron"\] \.compose-done-title \{([^}]+)\}/);
+  assert.ok(ironReceipt, 'expected Cast Iron .compose-done-title size bump');
+  assert.match(ironReceipt[1], /font-size:\s*24px;/);
 });
 
 test('Ben Day styles .post-banner as an inked white comic panel with red primary + white secondary buttons', () => {
