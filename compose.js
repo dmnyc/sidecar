@@ -1912,12 +1912,16 @@
     try { history.replaceState(null, '', location.pathname + location.search + '#done'); } catch (_) {}
     let href = null;
     let label = null;
-    if (extra) { /* its links come with it */ } else try {
+    let nevent = null;
+    if (signed && signed.id) {
+      try { nevent = await neventFor(signed, report && report.accepted); } catch (_) {}
+    }
+    if (extra) { /* its links come with it */ } else if (nevent) try {
       const settings = await call({ type: 'SIDECAR_GET_SETTINGS' });
       // The account that SIGNED it, not whatever is active by the time this paints. They
       // can differ if the panel switched while the tab was open.
       const client = composer.resolveClient(settings, signed.pubkey || state.activePubkey);
-      href = client.url(await neventFor(signed, report.accepted));
+      href = client.url(nevent);
       label = client.label;
     } catch (_) { /* no link is better than a broken one */ }
 
@@ -1926,37 +1930,34 @@
     // the sheet but the close box, so a receipt painted under it would be invisible.
     sheet.classList.remove('is-mining');
     sheet.classList.add('compose-done');
+    const closeX = h('button', {
+      type: 'button',
+      className: 'modal-x compose-x',
+      id: 'compose-x',
+      title: t('Close this tab'),
+      'aria-label': t('Close this tab'),
+    }, [icon('x')]);
+    closeX.addEventListener('click', () => window.close());
     const mark = h('span', { className: 'compose-done-mark' });
     mark.append(icon('check'));
     // "Published to N relays.", and when not every relay accepted it, a row that opens onto
     // which did and why the others did not. The panel's banner draws the same thing.
     let reportEl = SC.relayReportNode(report, 'compose-done-sub');
     sheet.append(
+      closeX,
       mark,
       h('h2', { className: 'compose-done-title', textContent: extra ? extra.title : what === 'poll' ? t('Your poll is live.')
         : what === 'reply' ? t('Your reply is live.') : t('Your note is live.') }),
       reportEl
     );
 
-    const row = h('div', { className: 'compose-done-actions' });
-    for (const l of (extra && extra.links) || []) {
-      row.append(h('a', { className: (l.primary ? 'primary' : 'mini ghost') + ' compose-done-open', href: l.href, target: '_blank', rel: 'noreferrer noopener', textContent: l.label }));
-    }
-    if (href) {
-      const open = document.createElement('a');
-      open.className = 'primary compose-done-open';
-      open.href = href;
-      open.target = '_blank';
-      open.rel = 'noreferrer noopener';
-      open.textContent = t('Open in {{client}}', { client: label });
-      row.append(open);
-    }
     const checkedRelays = [
       ...((report && report.accepted) || []),
       ...((report && report.failed) || []).map((f) => f && f.url),
     ].filter(Boolean);
+    const doneLinks = [];
     if (signed && signed.id && checkedRelays.length && typeof SC.checkPublishedEvent === 'function') {
-      const checkBtn = h('button', { className: 'mini ghost compose-done-check', type: 'button', textContent: t('Check my note') });
+      const checkBtn = h('button', { className: 'compose-done-check', type: 'button', textContent: t('Check my note') });
       checkBtn.addEventListener('click', async () => {
         checkBtn.disabled = true;
         checkBtn.textContent = t('Checking…');
@@ -1977,18 +1978,51 @@
           checkBtn.textContent = t('Check again');
         }
       });
-      row.append(checkBtn);
+      doneLinks.push(checkBtn);
     }
-    const again = h('button', { className: 'mini ghost', type: 'button', textContent: t('Write another') });
+    if (nevent) {
+      const copyBtn = h('button', {
+        className: 'compose-done-copy',
+        type: 'button',
+        textContent: t('Copy event ID'),
+      });
+      let copyResetTimer = null;
+      copyBtn.addEventListener('click', () => {
+        if (typeof navigator === 'undefined' || !navigator.clipboard || !navigator.clipboard.writeText) return;
+        navigator.clipboard.writeText(nevent).then(() => {
+          copyBtn.textContent = t('Copied');
+          copyBtn.classList.add('is-copied');
+          if (copyResetTimer) clearTimeout(copyResetTimer);
+          copyResetTimer = setTimeout(() => {
+            copyBtn.textContent = t('Copy event ID');
+            copyBtn.classList.remove('is-copied');
+          }, 1500);
+        }).catch(() => {});
+      });
+      doneLinks.push(copyBtn);
+    }
+    if (doneLinks.length) sheet.append(h('div', { className: 'compose-done-links' }, doneLinks));
+
+    const row = h('div', { className: 'compose-done-actions' });
+    for (const l of (extra && extra.links) || []) {
+      row.append(h('a', { className: (l.primary ? 'primary' : 'mini ghost') + ' compose-done-open', href: l.href, target: '_blank', rel: 'noreferrer noopener', textContent: l.label }));
+    }
+    if (href) {
+      const open = document.createElement('a');
+      open.className = 'primary compose-done-open';
+      open.href = href;
+      open.target = '_blank';
+      open.rel = 'noreferrer noopener';
+      open.textContent = t('Open in {{client}}', { client: label });
+      row.append(open);
+    }
+    if (row.children.length) sheet.append(row);
+
+    const again = h('button', { className: 'compose-cancel', type: 'button', textContent: t('Write another') });
     // A NEW NOTE, not this page again. After a reply the address still names the note it
     // answered, and reloading it opened another reply to the same note.
     again.addEventListener('click', () => window.location.replace(location.pathname));
-    row.append(again);
-    sheet.append(row);
-
-    const done = h('button', { className: 'compose-cancel', type: 'button', textContent: t('Close this tab') });
-    done.addEventListener('click', () => window.close());
-    sheet.append(done);
+    sheet.append(again);
   }
 
   // ---- thumbnails for what has been uploaded ----

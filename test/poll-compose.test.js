@@ -416,7 +416,7 @@ test('A POLL BANNER STACKS, BECAUSE TWO WORDED ACTIONS DO NOT SHARE A ROW', () =
   // (like Check my note): the same narrow-panel rule, for the same reason.
   assert.match(
     body,
-    /banner\.classList\.toggle\('post-banner-stacked', isPoll \|\| partial \|\| canCheck\)/,
+    /banner\.classList\.toggle\('post-banner-stacked', isPoll \|\| partial \|\| hasReport \|\| canCheck\)/,
     'a poll banner must become a column rather than a longer row'
   );
   assert.match(body, /className: 'post-banner-head' \}, \[msg, close\]/, 'the message keeps its own line');

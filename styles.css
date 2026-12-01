@@ -4134,7 +4134,33 @@ html.compose-booting .compose-brand { visibility: hidden; }
 .relay-check-row.is-serving .relay-check-status { color: var(--success); }
 .relay-check-row.is-missing .relay-check-status,
 .relay-check-row.is-failed .relay-check-status { color: var(--warn); }
-.post-banner-check:disabled { opacity: 0.6; cursor: default; }
+.post-banner-relays-plain { margin: 0; font-size: 13px; color: var(--muted); text-align: start; }
+.post-banner-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.compose-done-links {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+  gap: 6px 16px; margin-top: 2px;
+}
+.post-banner-check,
+.post-banner-copy,
+.compose-done-check,
+.compose-done-copy {
+  background: none; border: 0; padding: 0;
+  font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1.35;
+  color: var(--gold); cursor: pointer;
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.post-banner-check:hover,
+.post-banner-copy:hover,
+.compose-done-check:hover,
+.compose-done-copy:hover { opacity: 0.85; }
+.post-banner-check:focus-visible,
+.post-banner-copy:focus-visible,
+.compose-done-check:focus-visible,
+.compose-done-copy:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 4px; }
+.post-banner-check:disabled,
+.compose-done-check:disabled { opacity: 0.6; cursor: default; text-decoration: none; }
+.post-banner-copy.is-copied,
+.compose-done-copy.is-copied { color: var(--success); text-decoration: none; }
 .compose-done-actions {
   display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
   gap: 10px; margin-top: 14px;

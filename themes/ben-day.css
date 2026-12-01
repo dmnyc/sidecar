@@ -750,9 +750,9 @@
 
 /* The banner after a note goes out ("Your note is live."). Its shared fill is a tint of
    the accent at 8 to 16%, which on this field let the dots straight through the words,
-   so it is a solid yellow caption box, lettered like one. */
+   so it is a solid muted-yellow caption box, lettered like one. */
 [data-theme="ben-day"] .post-banner {
-  background: #FFD400;
+  background: #FFF4C2;
   border: 2.5px solid #111111;
   box-shadow: 3px 3px 0 #111111;
 }
@@ -765,7 +765,10 @@
   color: #111111;
 }
 [data-theme="ben-day"] .post-banner-link,
-[data-theme="ben-day"] .post-banner-x { color: #111111; }
+[data-theme="ben-day"] .post-banner-x,
+[data-theme="ben-day"] .post-banner-check,
+[data-theme="ben-day"] .post-banner-copy:not(.is-copied),
+[data-theme="ben-day"] .post-banner-relays { color: #111111; }
 
 /* ---- THE ACCOUNT SWITCHER -------------------------------------------------------------
    The menu under the account chip, inked like every other panel: white, the keyline, a

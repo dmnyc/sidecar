@@ -755,7 +755,8 @@ test('the receipt links to the note, in the client this ACCOUNT chose', () => {
   const fn = bare.slice(bare.indexOf('async function showPosted('));
   const body = fn.slice(0, fn.indexOf('\n  }'));
   assert.match(body, /composer\.resolveClient\(settings, signed\.pubkey \|\| state\.activePubkey\)/);
-  assert.match(body, /client\.url\(await neventFor\(signed, report\.accepted\)\)/);
+  assert.match(body, /nevent = await neventFor\(signed, report && report\.accepted\)/);
+  assert.match(body, /client\.url\(nevent\)/);
   assert.match(body, /open\.target = '_blank'/);
   assert.match(body, /open\.rel = 'noreferrer noopener'/);
   // A failure to work out the link leaves the receipt without one rather than breaking it.

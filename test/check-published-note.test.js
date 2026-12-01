@@ -383,9 +383,13 @@ test('full-size composer receipt checks all published relays and swaps report in
     },
   };
 
+  const copied = [];
   const ctx = vm.createContext({
     receiptShown: false,
     document: { querySelector: () => sheet, createElement: (tag) => mkEl(tag) },
+    navigator: { clipboard: { writeText: async (text) => { copied.push(text); } } },
+    setTimeout: () => 1,
+    clearTimeout: () => {},
     state: { activePubkey: 'pk' },
     call: async () => ({}),
     composer: { resolveClient: () => ({ url: (n) => 'https://client.example/' + n, label: 'Client' }) },
@@ -407,10 +411,29 @@ test('full-size composer receipt checks all published relays and swaps report in
     'note'
   );
 
+  const closeX = sheet.children.find((k) => k.classes.has('compose-x'));
+  assert.ok(closeX, 'corner X close button appears on the receipt');
+  assert.equal(closeX.id, 'compose-x');
+  assert.equal(closeX.title, 'Close this tab');
   const actions = sheet.children.find((k) => k.classes.has('compose-done-actions'));
-  const checkBtn = actions.children.find((k) => k.classes.has('compose-done-check'));
-  assert.ok(checkBtn, 'Check my note button appears on the receipt');
+  const againBtn = sheet.children.find((k) => k.classes.has('compose-cancel'));
+  assert.ok(againBtn, 'Write another sits in the bottom subtle link slot');
+  assert.equal(againBtn.textContent, 'Write another');
+  assert.ok(sheet.children.indexOf(actions) < sheet.children.indexOf(againBtn), 'Write another sits below the action buttons');
+  const linksRow = sheet.children.find((k) => k.classes.has('compose-done-links'));
+  assert.ok(linksRow, 'utility links row appears on the receipt');
+  assert.ok(sheet.children.indexOf(linksRow) < sheet.children.indexOf(actions), 'links row sits above the action buttons');
+  const checkBtn = linksRow.children.find((k) => k.classes.has('compose-done-check'));
+  assert.ok(checkBtn, 'Check my note text link appears in the receipt links row');
   assert.equal(checkBtn.textContent, 'Check my note');
+  const copyBtn = linksRow.children.find((k) => k.classes.has('compose-done-copy'));
+  assert.ok(copyBtn, 'Copy event ID text link sits alongside Check my note');
+  assert.equal(copyBtn.textContent, 'Copy event ID');
+  copyBtn.listeners.click();
+  await Promise.resolve();
+  assert.deepEqual(copied, ['nevent1abc']);
+  assert.ok(copyBtn.classes.has('is-copied'));
+  assert.equal(copyBtn.textContent, 'Copied');
 
   await checkBtn.listeners.click();
   assert.equal(checkBtn.disabled, false);
@@ -432,11 +455,12 @@ test('full-size composer receipt checks all published relays and swaps report in
 
 // ---- sidepanel.js showPostBanner wiring ----
 
-test('side panel banner checks note via poolSubscribeMany, pauses auto-dismiss, and renders per-relay results', async () => {
+test('side panel banner shows publish count upfront, places Check and Copy links on one row above Open, and renders per-relay results', async () => {
   const api = loadCoreApi();
   const banner = mkEl('div');
   const timers = { set: 0, cleared: 0 };
   const calls = [];
+  const copied = [];
 
   const ctx = vm.createContext({
     $: (id) => (id === 'post-banner' ? banner : null),
@@ -445,6 +469,7 @@ test('side panel banner checks note via poolSubscribeMany, pauses auto-dismiss, 
     neventFor: async () => 'nevent1xyz',
     h, icon: () => mkEl('svg'), show: () => {}, hide: () => {},
     document: { createElement: (tag) => mkEl(tag) },
+    navigator: { clipboard: { writeText: async (text) => { copied.push(text); } } },
     POLL_KIND: 1068, t: fill, state: { activePubkey: 'pk' },
     dismissPostBanner: () => {}, openPollResults: () => {},
     normalizeRelay: (u) => u,
@@ -469,11 +494,29 @@ test('side panel banner checks note via poolSubscribeMany, pauses auto-dismiss, 
     { accepted: ['wss://ok.example', 'wss://dropped.example'], failed: [], total: 2 }
   );
 
-  assert.ok(banner.classes.has('post-banner-stacked'), 'two worded actions stack in the narrow panel');
+  assert.ok(banner.classes.has('post-banner-stacked'), 'banner stacks to show relay count, links row, and actions');
+  const initialRelayRow = banner.children.find((k) => k.classes.has('post-banner-relays'));
+  assert.ok(initialRelayRow, 'successful publish count is shown before clicking Check');
+  assert.equal(initialRelayRow.textContent, 'Published to 2 relays.');
+
+  const linksRow = banner.children.find((k) => k.classes.has('post-banner-links'));
   const actionsRow = banner.children.find((k) => k.classes.has('post-banner-actions'));
-  const checkBtn = actionsRow.children.find((k) => k.classes.has('post-banner-check'));
-  assert.ok(checkBtn, 'Check my note button is in the actions row');
+  assert.ok(linksRow, 'utility links row sits in the banner');
+  assert.ok(banner.children.indexOf(linksRow) < banner.children.indexOf(actionsRow), 'links row sits above the Open button');
+  assert.ok(!actionsRow.children.some((k) => k.classes.has('post-banner-check') || k.classes.has('post-banner-copy')), 'neither Check nor Copy is in the actions button row');
+
+  const checkBtn = linksRow.children.find((k) => k.classes.has('post-banner-check'));
+  assert.ok(checkBtn, 'Check my note text link is in the links row');
   assert.equal(checkBtn.textContent, 'Check my note');
+
+  const copyBtn = linksRow.children.find((k) => k.classes.has('post-banner-copy'));
+  assert.ok(copyBtn, 'Copy event ID text link sits alongside Check my note');
+  assert.equal(copyBtn.textContent, 'Copy event ID');
+  copyBtn.listeners.click();
+  await Promise.resolve();
+  assert.deepEqual(copied, ['nevent1xyz']);
+  assert.ok(copyBtn.classes.has('is-copied'));
+  assert.equal(copyBtn.textContent, 'Copied');
 
   const clearedBefore = timers.cleared;
   await checkBtn.listeners.click();
@@ -485,8 +528,9 @@ test('side panel banner checks note via poolSubscribeMany, pauses auto-dismiss, 
   const reportEl = banner.children.find((k) => k.classes.has('relay-check-report'));
   assert.ok(reportEl && reportEl.classes.has('post-banner-relays') && reportEl.open);
   assert.equal(reportEl.children[0].textContent, 'Found on 1 of 2 relays.');
-  // Inserted above the actions row, not after it.
-  assert.ok(banner.children.indexOf(reportEl) < banner.children.indexOf(actionsRow));
+  assert.equal(banner.children.filter((k) => k.classes.has('post-banner-relays')).length, 1, 'replaces initial publish count in-place');
+  assert.ok(banner.children.indexOf(reportEl) < banner.children.indexOf(linksRow), 'report stays above links row');
+  assert.ok(banner.children.indexOf(linksRow) < banner.children.indexOf(actionsRow), 'links row stays above actions');
   assert.ok(texts(reportEl).includes('Not found'));
 });
 
@@ -529,8 +573,7 @@ test('side panel banner replaces an existing partial-publish row and ignores sta
     { accepted: ['wss://a'], failed: [{ url: 'wss://b', code: 'timeout', text: '' }], total: 2 }
   );
   assert.equal(banner.children.filter((k) => k.classes.has('post-banner-relays')).length, 1);
-  const actions1 = banner.children.find((k) => k.classes.has('post-banner-actions'));
-  const btn1 = actions1.children.find((k) => k.classes.has('post-banner-check'));
+  const btn1 = banner.children.find((k) => k.classes.has('post-banner-links')).children.find((k) => k.classes.has('post-banner-check'));
   await btn1.listeners.click();
   const relayRows = banner.children.filter((k) => k.classes.has('post-banner-relays'));
   assert.equal(relayRows.length, 1, 'replaces partial-publish details in-place without duplicating');
@@ -543,8 +586,7 @@ test('side panel banner replaces an existing partial-publish row and ignores sta
     false,
     { accepted: ['wss://a'], failed: [], total: 1 }
   );
-  const slowBtn = banner.children.find((k) => k.classes.has('post-banner-actions'))
-    .children.find((k) => k.classes.has('post-banner-check'));
+  const slowBtn = banner.children.find((k) => k.classes.has('post-banner-links')).children.find((k) => k.classes.has('post-banner-check'));
   const pending = slowBtn.listeners.click();
   // Replace banner with a newer note while check is still in flight.
   await ctx.runBanner(
