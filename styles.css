@@ -130,6 +130,18 @@
   --panel-translate-y: 28px;
   --panel-blur: 2px;
   --panel-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --badge-slide-dur: 260ms;
+  --badge-pop-dur: 500ms;
+  --badge-pop-close-dur: 180ms;
+  --badge-fade-dur: 400ms;
+  --badge-fade-close-dur: 180ms;
+  --badge-blur: 2px;
+  --badge-offset-x: -8.2px;
+  --badge-offset-y: 12.4px;
+  --badge-slide-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --badge-pop-ease: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --badge-close-ease: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 * { box-sizing: border-box; }
@@ -437,7 +449,7 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline-of
 .pin-indicator.ok, .pin-indicator.bad { display: flex; }
 .pin-indicator.ok { color: var(--success); }
 .pin-indicator.bad { color: var(--red); }
-.primary:disabled { opacity: 0.4; cursor: default; box-shadow: none; filter: none; }
+.primary:disabled, .secondary:disabled, .danger:disabled, .lav-btn:disabled, .ghost:disabled { opacity: 0.4; cursor: default; box-shadow: none; filter: none; }
 /* A payment button over the most Sidecar pays: drawn as unavailable, the reason under it. */
 .primary[aria-disabled="true"], .secondary[aria-disabled="true"] { opacity: 0.4; cursor: default; box-shadow: none; filter: none; }
 
@@ -810,16 +822,16 @@ button { cursor: pointer; }
     inset 0 0 0 1px var(--btn-lav-ring, transparent),
     0 8px 22px var(--btn-lav-shadow, rgba(167, 139, 250, 0.24));
 }
-.lav-btn:hover { filter: brightness(1.05); transform: translateY(-1px); }
-.lav-btn:active { transform: translateY(0); }
+.lav-btn:hover:not(:disabled) { filter: brightness(1.05); transform: translateY(-1px); }
+.lav-btn:active:not(:disabled) { transform: translateY(0); }
 .primary {
   background: linear-gradient(180deg, var(--btn-primary-top, #f29248), var(--btn-primary-mid, var(--orange)) 55%, var(--btn-primary-bot, #d4621f));
   /* Themed: right on amber, unreadable on a cobalt fill. */
   color: var(--btn-primary-text, #1c0c00);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 22px var(--btn-shadow, rgba(234, 119, 47, 0.28));
 }
-.primary:hover { filter: brightness(1.06); transform: translateY(-1px); }
-.primary:active { transform: translateY(0); }
+.primary:hover:not(:disabled) { filter: brightness(1.06); transform: translateY(-1px); }
+.primary:active:not(:disabled) { transform: translateY(0); }
 /* Its own hooks rather than reading --velvet-* directly: a theme that wants its quiet
    buttons tinted differently from its cards can say so without dragging every card, menu
    and well along with it. Defaults are the old values, so the dark themes are unchanged. */
@@ -829,10 +841,10 @@ button { cursor: pointer; }
   border: 1px solid var(--border);
   box-shadow: var(--sheen);
 }
-.secondary:hover { border-color: var(--gold-soft); box-shadow: var(--sheen), 0 0 0 3px rgba(var(--accent-rgb), 0.1); }
+.secondary:hover:not(:disabled) { border-color: var(--gold-soft); box-shadow: var(--sheen), 0 0 0 3px rgba(var(--accent-rgb), 0.1); }
 .secondary.chosen { border-color: var(--orange); color: var(--orange); }
 .ghost { background: transparent; color: var(--muted); }
-.ghost:hover { color: var(--text); }
+.ghost:hover:not(:disabled) { color: var(--text); }
 .danger {
   background: linear-gradient(180deg, #f0566b, #c4344a);
   color: #fff;
@@ -3266,6 +3278,92 @@ select.bm-pick { width: 100%; margin: 2px 0 6px; font-size: 13px; }
 .fab:not(:disabled):active { transform: scale(0.97); }
 .fab svg { width: 24px; height: 24px; }
 
+/* Notification badge (transitions-dev 03-notification-badge): slides diagonally outward
+   and pops the count pill independently of the FAB so the trigger itself never moves. */
+@keyframes t-badge-slide-in {
+  from { transform: translate(var(--badge-offset-x), var(--badge-offset-y)); }
+  to   { transform: translate(0, 0); }
+}
+.t-badge {
+  position: absolute;
+  top: -3px;
+  inset-inline-end: -3px;
+  z-index: 1;
+  pointer-events: none;
+  will-change: transform;
+}
+html[dir="rtl"] .t-badge { --badge-offset-x: 8.2px; }
+.t-badge[data-open="true"] {
+  animation: t-badge-slide-in var(--badge-slide-dur) var(--badge-slide-ease);
+}
+.t-badge-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: center;
+  transform: scale(1);
+  opacity: 1;
+  filter: blur(0);
+  transition:
+    transform var(--badge-pop-dur)  var(--badge-pop-ease),
+    opacity   var(--badge-fade-dur) var(--badge-pop-ease),
+    filter    var(--badge-pop-dur)  var(--badge-pop-ease);
+  will-change: transform, opacity, filter;
+}
+.t-badge[data-open="false"] .t-badge-dot {
+  transform: scale(0);
+  opacity: 0;
+  filter: blur(var(--badge-blur));
+  transition:
+    transform var(--badge-pop-close-dur)  var(--badge-close-ease),
+    opacity   var(--badge-fade-close-dur) var(--badge-close-ease),
+    filter    var(--badge-pop-close-dur)  var(--badge-close-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .t-badge, .t-badge-dot { animation: none !important; transition: none !important; }
+}
+html.reduce-balance-motion .t-badge,
+html.reduce-balance-motion .t-badge-dot { animation: none !important; transition: none !important; }
+
+/* Local drafts count on the compose FAB. Reuses the theme's --badge-bg / --badge-ink
+   pair (tuned for >= 4.5:1 across all themes on .notif-badge) plus a 2px solid var(--bg)
+   cutout ring so the pill separates cleanly even when --badge-bg and --fab-bg share a hue. */
+.fab-drafts-dot {
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--badge-bg, var(--orange));
+  color: var(--badge-ink, #fff);
+  border: 2px solid var(--bg);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+/* Count pill on "Open saved drafts" inside #compose-menu, connecting the FAB indicator
+   directly to the menu item that opens the drafts list. */
+.compose-menu-count {
+  margin-inline-start: auto;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--badge-bg, var(--orange));
+  color: var(--badge-ink, #fff);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.compose-menu-count.hidden { display: none; }
+
 .compose-author { display: flex; align-items: center; gap: 10px; margin: 2px 0 12px; }
 .compose-author-av { width: 36px; height: 36px; border-radius: 50%; overflow: hidden; flex-shrink: 0;
   background: linear-gradient(180deg, var(--av-from), var(--av-to)); border: 1px solid var(--border); }
@@ -4087,7 +4185,7 @@ html.compose-booting .compose-brand { visibility: hidden; }
   background: color-mix(in srgb, currentColor 14%, transparent);
 }
 .compose-done-mark svg { width: 26px; height: 26px; }
-.compose-done-title { margin: 6px 0 0; font-size: 20px; }
+.compose-done-title { margin: 6px 0 0; font-family: var(--font-display); font-weight: 700; line-height: 1.3; font-size: calc(20px * var(--display-scale, 1)); }
 .compose-done-sub { margin: 0; color: var(--muted); font-size: 13px; }
 /* The relay answer, collapsed: the count is the summary, the relays that took it and the ones
    that did not are inside. No transition, so there is nothing for reduce-motion to switch off. */
@@ -4104,6 +4202,63 @@ html.compose-booting .compose-brand { visibility: hidden; }
 /* The same row in the panel's post banner: left-aligned under the message, the stacked
    banner's full width, the way its other rows sit. */
 .post-banner-relays { margin: 2px 0 4px; text-align: start; }
+/* Per-relay read-back check ("Check my note"): compact list that reads cleanly both
+   centered on the tab's receipt and full-width inside the 300px panel banner. */
+.relay-check-report { width: 100%; max-width: 360px; }
+.post-banner-relays.relay-check-report { max-width: none; }
+.relay-check-list {
+  list-style: none; margin: 8px 0 0; padding: 6px 10px;
+  border: 1px solid var(--border); border-radius: 8px;
+  background: var(--card, transparent);
+  display: flex; flex-direction: column; gap: 5px;
+  text-align: start;
+}
+.relay-check-row {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 12px; line-height: 1.35;
+}
+.relay-check-dot {
+  width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
+  background: var(--muted);
+}
+.relay-check-row.is-serving .relay-check-dot { background: var(--success); }
+.relay-check-row.is-missing .relay-check-dot,
+.relay-check-row.is-failed .relay-check-dot { background: var(--warn); }
+.relay-check-host {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--text); font-family: var(--font-mono); font-size: 11.5px;
+}
+.relay-check-status { flex-shrink: 0; font-weight: 500; color: var(--muted); }
+.relay-check-row.is-serving .relay-check-status { color: var(--success); }
+.relay-check-row.is-missing .relay-check-status,
+.relay-check-row.is-failed .relay-check-status { color: var(--warn); }
+.post-banner-relays-plain { margin: 0; font-size: 13px; color: var(--muted); text-align: start; }
+.post-banner-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.compose-done-links {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+  gap: 6px 16px; margin-top: 2px;
+}
+.post-banner-check,
+.post-banner-copy,
+.compose-done-check,
+.compose-done-copy {
+  background: none; border: 0; padding: 0;
+  font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1.35;
+  color: var(--gold); cursor: pointer;
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.post-banner-check:hover,
+.post-banner-copy:hover,
+.compose-done-check:hover,
+.compose-done-copy:hover { opacity: 0.85; }
+.post-banner-check:focus-visible,
+.post-banner-copy:focus-visible,
+.compose-done-check:focus-visible,
+.compose-done-copy:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 4px; }
+.post-banner-check:disabled,
+.compose-done-check:disabled { opacity: 0.6; cursor: default; text-decoration: none; }
+.post-banner-copy.is-copied,
+.compose-done-copy.is-copied { color: var(--success); text-decoration: none; }
 .compose-done-actions {
   display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
   gap: 10px; margin-top: 14px;
@@ -5093,7 +5248,7 @@ html .balances-hidden .wallet-balance.btc-joke::after { content: none; }
   background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.16), rgba(var(--accent-rgb), 0.08));
   border: 1px solid var(--gold-soft);
 }
-.post-banner-msg { font-size: 13px; color: var(--text); }
+.post-banner-msg { font-family: var(--font-display); font-weight: 700; line-height: 1.3; font-size: calc(18px * var(--display-scale, 1)); color: var(--text); }
 .post-banner-link {
   display: inline-flex; align-items: center; gap: 5px; margin-inline-start: auto;
   color: var(--gold); font-weight: 600; font-size: 13px; text-decoration: none; white-space: nowrap;
@@ -7082,7 +7237,7 @@ button.poll-bar-head {
 .post-banner-btn {
   background: none;
   border: 0;
-  font: inherit;
+  font-family: inherit;
   cursor: pointer;
 }
 
@@ -7104,6 +7259,9 @@ button.poll-bar-head {
 .post-banner-actions .post-banner-link {
   flex: 1 1 auto;
   justify-content: center;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
   /* margin-left: auto is what pushes the single link to the right of a one-row banner.
      In this row the two actions share the width, so it has to go. */
   margin-inline-start: 0;

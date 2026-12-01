@@ -110,6 +110,13 @@ straight from 1.8.0 to 1.10.0. Consequences worth holding onto:
       `scripts/store-screenshots/README.md`), look at every image in `store/screenshots-X.Y.Z/chrome`
       and `/firefox`, and upload them to both stores and the site. No hit, no new set. A pull request
       that changes the interface is not done until this pass can be made from it.
+- [ ] **Size & cleanup audit.** Run `npm run release-audit` (`scripts/release-audit.mjs`).
+      Review oversized directory icons (>128px or >10 KB), heavy help screenshots or theme
+      rasters, unreferenced assets, orphaned locale keys, stale `TODO`/`DEPRECATED` markers,
+      and oversized historical comment blocks. Downsize media where visual quality holds,
+      remove dead code/strings/assets, and condense outdated prose — do **not** minify
+      application JS/CSS (keep shipped source readable for store review, per
+      `docs/theme-asset-size-audit-2026-10-06.md`).
 - [ ] **Directory check.** Run `npm run check-directory` (`scripts/check-directory.js`). Every
       card in the Nostr apps directory and the Wallets list must answer and every logo must draw:
       it fetches each link and logo as a browser asks, judges a logo by its bytes (a bot check

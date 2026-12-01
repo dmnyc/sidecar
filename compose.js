@@ -349,6 +349,18 @@
     return list.filter((u) => /^wss:\/\//.test(u) && !covered.includes(u)).slice(0, OUTBOX_MAX);
   }
 
+  // A RELAY HINT FOR EACH NOTE A REPLY NAMES, as the panel gives one: the first write
+  // relay of its author, from the same cached outbox lookup the previews use, capped at
+  // 1.5s so a slow relay costs the hint and never the post.
+  async function replyRelayHints(target) {
+    const hints = {};
+    await Promise.all(SC.replyHintAuthors(target).map(async (pk) => {
+      const list = await Promise.race([outboxRelaysFor(pk, []).catch(() => []), new Promise((r) => setTimeout(() => r([]), 1500))]);
+      if (list[0]) hints[pk] = list[0];
+    }));
+    return hints;
+  }
+
   function fetchPreviewProfile(pubkey) {
     // A cached entry counts only if it has a name: anything nameless is a miss, asked again.
     const hit = profileCache.get(pubkey);
@@ -577,6 +589,7 @@
     poolQuerySync: (relays, filter, params) => pool().querySync(relays, filter, params),
     relayUrls,
     activePubkey: () => state.activePubkey,
+    ownAccounts: () => (state && state.accounts) || [],
     onUploadNotice: (message) => toast(message, 'info'),
     // Settings → Reduce motion. The countdown's digits re-enter per glyph, which is
     // exactly the kind of thing that setting is for.
@@ -770,6 +783,7 @@
     // The dev controls depend on whether this is a reply, and every path that changes
     // that comes through here.
     paintDevControls();
+    if (replyTo) replyRelayHints(replyTo).catch(() => {}); // warm the hint for Post
     // A REPLY SAYS SO IN THREE PLACES, not one: the quote's label below, the editor's
     // placeholder and the button. The tab used to say "Post" and "What's on your mind?"
     // over an answered note, which is how a reply got mistaken for a new one. A tab that
@@ -1533,9 +1547,10 @@
       const kindOverride = devBuild && devKind && !draft.poll &&
         ((devOn.kind && settings.devComposerKinds === true) || (settings.devReplyById === true && devKindChosenFor(replyTo)));
       const authorPk = typeof postPk !== 'undefined' ? postPk : state.activePubkey;
+      const hints = replyTo ? await replyRelayHints(replyTo) : null;
       const reply = kindOverride
-        ? await SC.devReplyTags(replyTo, devKind, authorPk, devAuthorOf)
-        : replyTo ? SC.replyTags(replyTo, authorPk) : null;
+        ? await SC.devReplyTags(replyTo, devKind, authorPk, devAuthorOf, hints)
+        : replyTo ? SC.replyTags(replyTo, authorPk, hints) : null;
       // WHAT THE TEXT TAGS, the same as the panel: a p tag for everyone mentioned and
       // every author quoted, and a q tag for every note quoted. This page went without
       // them from its first release, so a mention written here never notified anyone
@@ -1948,6 +1963,8 @@
     mineCard._progress = null;
     const stop = mineCard.querySelector('.compose-done-actions button');
     if (stop) stop.disabled = true;
+    const note = mineCard.querySelector('.mining-body .hint');
+    if (note) { note.style.visibility = 'hidden'; note.setAttribute('aria-hidden', 'true'); }
     const line = mineCard.querySelector('.mining-line');
     if (line) line.textContent = t('Found it. Posting…');
   }
@@ -1985,12 +2002,16 @@
     try { history.replaceState(null, '', location.pathname + location.search + '#done'); } catch (_) {}
     let href = null;
     let label = null;
-    if (extra) { /* its links come with it */ } else try {
+    let nevent = null;
+    if (signed && signed.id) {
+      try { nevent = await neventFor(signed, report && report.accepted); } catch (_) {}
+    }
+    if (extra) { /* its links come with it */ } else if (nevent) try {
       const settings = await call({ type: 'SIDECAR_GET_SETTINGS' });
       // The account that SIGNED it, not whatever is active by the time this paints. They
       // can differ if the panel switched while the tab was open.
       const client = composer.resolveClient(settings, signed.pubkey || state.activePubkey);
-      href = client.url(await neventFor(signed, report.accepted));
+      href = client.url(nevent);
       label = client.label;
     } catch (_) { /* no link is better than a broken one */ }
 
@@ -1999,16 +2020,78 @@
     // the sheet but the close box, so a receipt painted under it would be invisible.
     sheet.classList.remove('is-mining');
     sheet.classList.add('compose-done');
+    const closeX = h('button', {
+      type: 'button',
+      className: 'modal-x compose-x',
+      id: 'compose-x',
+      title: t('Close this tab'),
+      'aria-label': t('Close this tab'),
+    }, [icon('x')]);
+    closeX.addEventListener('click', () => window.close());
     const mark = h('span', { className: 'compose-done-mark' });
     mark.append(icon('check'));
+    // "Published to N relays.", and when not every relay accepted it, a row that opens onto
+    // which did and why the others did not. The panel's banner draws the same thing.
+    let reportEl = SC.relayReportNode(report, 'compose-done-sub');
     sheet.append(
+      closeX,
       mark,
       h('h2', { className: 'compose-done-title', textContent: extra ? extra.title : what === 'poll' ? t('Your poll is live.')
         : what === 'reply' ? t('Your reply is live.') : t('Your note is live.') }),
-      // "Published to N relays.", and when not every relay accepted it, a row that opens onto
-      // which did and why the others did not. The panel's banner draws the same thing.
-      SC.relayReportNode(report, 'compose-done-sub')
+      reportEl
     );
+
+    const checkedRelays = [
+      ...((report && report.accepted) || []),
+      ...((report && report.failed) || []).map((f) => f && f.url),
+    ].filter(Boolean);
+    const doneLinks = [];
+    if (signed && signed.id && checkedRelays.length && typeof SC.checkPublishedEvent === 'function') {
+      const checkBtn = h('button', { className: 'compose-done-check', type: 'button', textContent: t('Check my note') });
+      checkBtn.addEventListener('click', async () => {
+        checkBtn.disabled = true;
+        checkBtn.textContent = t('Checking…');
+        try {
+          const res = await SC.checkPublishedEvent({
+            subscribe: (url, filter, p) => pool().subscribeMany([url], filter, Object.assign({}, p, { onauth: signAuth })),
+            relays: checkedRelays,
+            id: signed.id,
+            normalize: (u) => { try { return NT.utils.normalizeURL(u); } catch (_) { return u; } },
+          });
+          const nextEl = SC.relayCheckNode(res);
+          if (reportEl && typeof reportEl.replaceWith === 'function') reportEl.replaceWith(nextEl);
+          else if (reportEl && reportEl.parentNode) reportEl.parentNode.replaceChild(nextEl, reportEl);
+          else sheet.append(nextEl);
+          reportEl = nextEl;
+        } finally {
+          checkBtn.disabled = false;
+          checkBtn.textContent = t('Check again');
+        }
+      });
+      doneLinks.push(checkBtn);
+    }
+    if (nevent) {
+      const copyBtn = h('button', {
+        className: 'compose-done-copy',
+        type: 'button',
+        textContent: t('Copy event ID'),
+      });
+      let copyResetTimer = null;
+      copyBtn.addEventListener('click', () => {
+        if (typeof navigator === 'undefined' || !navigator.clipboard || !navigator.clipboard.writeText) return;
+        navigator.clipboard.writeText(nevent).then(() => {
+          copyBtn.textContent = t('Copied');
+          copyBtn.classList.add('is-copied');
+          if (copyResetTimer) clearTimeout(copyResetTimer);
+          copyResetTimer = setTimeout(() => {
+            copyBtn.textContent = t('Copy event ID');
+            copyBtn.classList.remove('is-copied');
+          }, 1500);
+        }).catch(() => {});
+      });
+      doneLinks.push(copyBtn);
+    }
+    if (doneLinks.length) sheet.append(h('div', { className: 'compose-done-links' }, doneLinks));
 
     const row = h('div', { className: 'compose-done-actions' });
     for (const l of (extra && extra.links) || []) {
@@ -2023,16 +2106,13 @@
       open.textContent = t('Open in {{client}}', { client: label });
       row.append(open);
     }
-    const again = h('button', { className: 'mini ghost', type: 'button', textContent: t('Write another') });
+    if (row.children.length) sheet.append(row);
+
+    const again = h('button', { className: 'compose-cancel', type: 'button', textContent: t('Write another') });
     // A NEW NOTE, not this page again. After a reply the address still names the note it
     // answered, and reloading it opened another reply to the same note.
     again.addEventListener('click', () => window.location.replace(location.pathname));
-    row.append(again);
-    sheet.append(row);
-
-    const done = h('button', { className: 'compose-cancel', type: 'button', textContent: t('Close this tab') });
-    done.addEventListener('click', () => window.close());
-    sheet.append(done);
+    sheet.append(again);
   }
 
   // ---- thumbnails for what has been uploaded ----

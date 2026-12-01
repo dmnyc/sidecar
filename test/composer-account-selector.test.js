@@ -116,7 +116,7 @@ test('sidepanel.js wires the account picker through composer, web comments, rela
   assert.match(sp, /async function publishToRelays\(relays, signed, report\)/);
   assert.match(sp, /onauth: \(tpl\) => call\(\{ type: 'SIDECAR_OWNER_SIGN', event: tpl, expectedPubkey: event\.pubkey, asPubkey: event\.pubkey \}\)/);
   assert.match(sp, /return publishToRelays\(await postRelays\(signed && signed\.pubkey\), signed, report\);/);
-  assert.match(sp, /const replyTags = \(target, asPubkey\) => SC_replyTags\(target, asPubkey \|\| state\.activePubkey\);/);
+  assert.match(sp, /const replyTags = \(target, hints, asPubkey\) => SC_replyTags\(target, asPubkey \|\| state\.activePubkey, hints\);/);
   assert.match(sp, /function composeAuthorStrip\(forPubkey, eyebrowText\)/);
   assert.match(sp, /if \(draft\.postAs && draft\.postAs !== slotOwner\) all\[key\]\.postAs = draft\.postAs;/);
   assert.match(sp, /await handOffToTab\(dkey, replyTo, \{ pubkey: postPubkey \}\)/);

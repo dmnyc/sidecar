@@ -58,7 +58,8 @@ async function panelTags({ text, media = [], replyTo = null, showClientTag = tru
     buildPollTags: SC.buildPollTags, CLIENT_TAG: ['client', 'Sidecar'],
     call: async () => ({ showClientTag, ...settings }),
     isDevBuild: () => false, devKindEnabled: false, devKindForced: false, devSilentEnabled: false, devKind: 0, devSilentInput: null,
-    replyTags: (target) => SC.replyTags(target, ME),
+    replyTags: (target, hints) => SC.replyTags(target, ME, hints),
+    replyRelayHints: async () => HINTS,
     relayUrls: async () => [],
   };
   vm.createContext(ctx);
@@ -81,6 +82,7 @@ async function tabTags({ text, media = [], replyTo = null, showClientTag = true,
     targetRelays: async () => [],
     // A store build: the dev aids are off.
     devBuild: false, devOn: {}, devKind: 0, devSilentText: '', devAuthorOf: async () => null,
+    replyRelayHints: async () => HINTS,
   };
   vm.createContext(ctx);
   await vm.runInContext('(async () => {' + seg + '; globalThis.OUT = { tags: template.tags, content: template.content }; })()', ctx);
@@ -88,6 +90,8 @@ async function tabTags({ text, media = [], replyTo = null, showClientTag = true,
 }
 
 const mention = (pk) => 'nostr:' + NT.nip19.npubEncode(pk);
+// Both composers resolve the same hints, so a reply names its parent's relay the same way.
+const HINTS = { [BOB]: 'wss://bob.example.com' };
 
 const CASES = [
   { name: 'a mention and a quote, client tag on',

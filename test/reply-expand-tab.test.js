@@ -35,7 +35,7 @@ function replyTags(target, self) {
   vm.createContext(c);
   vm.runInContext(
     core.match(/const WEB_COMMENT_KIND = 1111;/)[0] + '\n' +
-    core.match(/function replyTags\(target, selfPubkey\)[\s\S]*?\n  \}/)[0] +
+    core.match(/function replyTags\(target, selfPubkey, hints\)[\s\S]*?\n  \}/)[0] +
     ';globalThis.f = replyTags;', c);
   const r = c.f(target, self);
   return { kind: r.kind, tags: [...r.tags].map((t) => [...t]) };

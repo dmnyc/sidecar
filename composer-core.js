@@ -1336,7 +1336,8 @@ window.SidecarCore = (function () {
       const q = ctx.query.toLowerCase();
       const willSearchGlobal = ctx.query.length >= 2 && deps.naAvailable();
 
-      const matchFollows = (list) => [...new Map([...(opts?.candidates?.() || []),...list].map(c=>[c.pubkey,c])).values()].filter((c) => c.name && personMatches(c, q));
+      const ownList = ownAccountCandidates(deps.ownAccounts ? deps.ownAccounts() : [], deps.cachedProfile);
+      const matchFollows = (list) => mergeCandidates(opts?.candidates?.() || [], ownList, list).filter((c) => c.name && personMatches(c, q));
       let followMatches = matchFollows([]);
       let globals = [];
       let globalPending = false;
@@ -3048,8 +3049,35 @@ window.SidecarCore = (function () {
     return target ? replyTags(target, '').kind : null;
   }
 
-  function replyTags(target, selfPubkey) {
+  // WHERE TO FIND WHAT A REPLY POINTS AT. NIP-10 asks for a relay URL in each e tag and
+  // the referenced note's author in its fifth slot: the relay is the first place a reader
+  // looks, and the author is how an outbox reader finds the note on that author's own write
+  // relays when the relay does not have it. Replies went out with "" and no author, so a
+  // client that had not already loaded the parent had nowhere to start.
+  //
+  // replyTags takes `hints`, a map from an author's pubkey to one of their write relays,
+  // resolved by the caller (the core does no network). These are the authors to look up.
+  function replyHintAuthors(target) {
+    if (!target) return [];
+    const tgTags = target.tags || [];
+    const rootE = tgTags.find((t) => t[0] === 'e' && t[3] === 'root' && t[1]);
+    const rootUpper = tgTags.find((t) => t[0] === 'E' && t[1]);
+    const out = [target.pubkey];
+    if (rootE) out.push(rootE[4]);
+    if (rootUpper) out.push(rootUpper[3]);
+    return [...new Set(out.filter((pk) => /^[0-9a-f]{64}$/.test(pk || '')))];
+  }
+
+  function replyTags(target, selfPubkey, hints) {
     const tags = [];
+    // RELAY HINTS (see replyHintAuthors). Inline, not module-level, because the tests lift
+    // this function by its source. Anything but a plain wss:// URL is no hint: a relay list
+    // is someone else's event, and its strings would end up in our signed note.
+    const isHint = (url) => typeof url === 'string' && /^wss:\/\/[^\s"'<>\\]{1,200}$/i.test(url);
+    const relayHint = (pk) => (pk && hints && Object.prototype.hasOwnProperty.call(hints, pk) && isHint(hints[pk]) ? hints[pk] : '');
+    // A relay already named in someone's tag is kept when it is one; else the author's.
+    const keptHint = (url, pk) => (isHint(url) ? url : relayHint(pk));
+    const isPubkey = (pk) => /^[0-9a-f]{64}$/.test(pk || '');
     const tgTags = (target && target.tags) || [];
     const id = target && target.id;
     const author = target && target.pubkey;
@@ -3083,8 +3111,8 @@ window.SidecarCore = (function () {
         const rootE = tgTags.find((t) => t[0] === 'E' && t[3]);
         if (rootE) tags.push(['P', rootE[3]]);
       }
-      // Parent: the comment being answered.
-      tags.push(['e', id], ['k', String(target.kind)]);
+      // Parent: the comment being answered, with where to find it and who wrote it.
+      tags.push(['e', id, relayHint(author), author], ['k', String(target.kind)]);
       return { kind: WEB_COMMENT_KIND, tags: [...tags, ...people] };
     }
 
@@ -3098,17 +3126,22 @@ window.SidecarCore = (function () {
       const d = kind >= 30000 && kind < 40000 ? ((tgTags.find((t) => t[0] === 'd') || [])[1] || '') : null;
       const address = d !== null ? `${kind}:${author}:${d}` : null;
       if (address) tags.push(['A', address]);
-      tags.push(['E', id, '', author], ['K', String(kind)], ['P', author]);
+      const hint = relayHint(author);
+      tags.push(['E', id, hint, author], ['K', String(kind)], ['P', author]);
       if (address) tags.push(['a', address]);
-      tags.push(['e', id, '', author], ['k', String(kind)]);
+      tags.push(['e', id, hint, author], ['k', String(kind)]);
       return { kind: WEB_COMMENT_KIND, tags: [...tags, ...people] };
     }
 
     // NIP-10. Reuse the target's root when it has one; otherwise the target is the root.
+    // The root keeps the relay and author the parent named for it; a parent that is
+    // itself the root is named by its own author.
     const rootTag = tgTags.find((t) => t[0] === 'e' && t[3] === 'root' && t[1]);
     const root = rootTag ? rootTag[1] : id;
-    tags.push(['e', root, '', 'root']);
-    if (root !== id) tags.push(['e', id, '', 'reply']);
+    const rootAuthor = rootTag ? (isPubkey(rootTag[4] || '') ? rootTag[4] : '') : author;
+    const rootRelay = rootTag ? keptHint(rootTag[2], rootAuthor) : relayHint(author);
+    tags.push(rootAuthor ? ['e', root, rootRelay, 'root', rootAuthor] : ['e', root, rootRelay, 'root']);
+    if (root !== id) tags.push(['e', id, relayHint(author), 'reply', author]);
     return { kind: 1, tags: [...tags, ...people] };
   }
 
@@ -3445,13 +3478,18 @@ window.SidecarCore = (function () {
   // answering anything, so a reader's handling of mixed threads can be tested. 0 (or no
   // choice) is the ordinary reply. authorOf(id) resolves to a note's author, for a
   // comment whose thread root the target names but does not carry the author of.
-  async function devReplyTags(target, selectedKind, selfPubkey, authorOf) {
-    if (!selectedKind) return target ? replyTags(target, selfPubkey) : null;
+  async function devReplyTags(target, selectedKind, selfPubkey, authorOf, hints) {
+    // The same relay-hint rules as replyTags, inline for the same reason.
+    const isHint = (url) => typeof url === 'string' && /^wss:\/\/[^\s"'<>\\]{1,200}$/i.test(url);
+    const relayHint = (pk) => (pk && hints && Object.prototype.hasOwnProperty.call(hints, pk) && isHint(hints[pk]) ? hints[pk] : '');
+    const keptHint = (url, pk) => (isHint(url) ? url : relayHint(pk));
+    const isPubkey = (pk) => /^[0-9a-f]{64}$/.test(pk || '');
+    if (!selectedKind) return target ? replyTags(target, selfPubkey, hints) : null;
     if (!target) {
       if (selectedKind === WEB_COMMENT_KIND) throw new Error(t('Reply to a note to create a kind 1111 comment.'));
       return null;
     }
-    const normal = replyTags(target, selfPubkey);
+    const normal = replyTags(target, selfPubkey, hints);
     if (selectedKind === normal.kind) return normal;
     const people = normal.tags.filter((t) => t[0] === 'p');
     if (selectedKind === WEB_COMMENT_KIND) {
@@ -3463,8 +3501,8 @@ window.SidecarCore = (function () {
       return { kind: WEB_COMMENT_KIND, tags: [
         // K is the root's kind: the event itself when it is the root (an article, a picture,
         // whatever Reply to any event loaded), and a note when it sits in a kind 1 thread.
-        ['E', rootId, rootTag?.[2] || '', rootAuthor], ['K', rootId === target.id ? String(target.kind) : '1'], ['P', rootAuthor],
-        ['e', target.id, '', target.pubkey], ['k', String(target.kind)], ...people,
+        ['E', rootId, keptHint(rootTag?.[2], rootAuthor), rootAuthor], ['K', rootId === target.id ? String(target.kind) : '1'], ['P', rootAuthor],
+        ['e', target.id, relayHint(target.pubkey), target.pubkey], ['k', String(target.kind)], ...people,
       ] };
     }
     // Intentionally nonstandard: useful for testing tolerant readers of mixed threads.
@@ -3474,8 +3512,10 @@ window.SidecarCore = (function () {
     if (rootAuthor && rootAuthor !== selfPubkey && !people.some((t) => t[1] === rootAuthor)) {
       people.push(['p', rootAuthor]);
     }
-    const tags = [['e', rootId, root?.[2] || '', 'root']];
-    if (rootId !== target.id) tags.push(['e', target.id, '', 'reply']);
+    const rootPk = rootId === target.id ? target.pubkey : rootAuthor;
+    const rootRelay = root ? keptHint(root[2], rootPk) : relayHint(rootPk);
+    const tags = [isPubkey(rootPk || '') ? ['e', rootId, rootRelay, 'root', rootPk] : ['e', rootId, rootRelay, 'root']];
+    if (rootId !== target.id) tags.push(['e', target.id, relayHint(target.pubkey), 'reply', target.pubkey]);
     return { kind: 1, tags: [...tags, ...people] };
   }
 
@@ -4042,6 +4082,15 @@ window.SidecarCore = (function () {
     // A thread's draft (kept for dev/threads) is not listed: this build has no Thread tab to open it in.
     return out;
   }
+  // Every local draft waiting for this account across both encrypted stores: notes, polls,
+  // shelved notes, and replies (via otherDraftEntries with no active slot) plus any local
+  // article or recipe (via longformDraftItems). Shared by the FAB badge and tests so both
+  // agree with the Saved drafts list on what counts as a draft.
+  function countLocalDrafts(allDrafts, longformEntry, pubkey) {
+    if (!pubkey) return 0;
+    return otherDraftEntries(allDrafts, pubkey, null).length
+      + longformDraftItems(longformEntry, null).length;
+  }
   function buildLongformDraftList(items, opts) {
     if (!items.length) return '';
     const rows = items.map((it) => {
@@ -4372,7 +4421,13 @@ window.SidecarCore = (function () {
     const author = (HEX64_RE.test(parent[4] || '') && parent[4]) || (people[0] && people[0][1]) || '';
     if (!author) return null;
     const out = { id: parent[1], pubkey: author, kind: 1, tags: people.filter((p) => p[1] !== author), content: '' };
-    if (root[1] !== parent[1]) out.tags.unshift(['e', root[1], '', 'root']);
+    // The root as the draft named it, relay and author included, so a continued reply
+    // threads exactly as the first one would have.
+    if (root[1] !== parent[1]) {
+      const r = ['e', root[1], typeof root[2] === 'string' ? root[2] : '', 'root'];
+      if (HEX64_RE.test(root[4] || '')) r.push(root[4]);
+      out.tags.unshift(r);
+    }
     return out;
   }
 
@@ -7107,6 +7162,126 @@ window.SidecarCore = (function () {
     ]);
   }
 
+  const CHECK_CAP_MS = 6000;
+
+  // Ask each relay directly whether it actually serves the event we just sent it.
+  //
+  // WHY ONE SUBSCRIPTION PER RELAY. SimplePool.subscribeMany(allRelays, …) drops duplicate
+  // event ids across relays, so if relay A answers first, relay B's EVENT is discarded and
+  // we can never tell whether B kept the note or silently dropped it after returning OK.
+  //
+  // WHY `oneose` WAITS A MICROTASK. In nostr-tools' SimplePool, handleClose calls handleEose
+  // synchronously right before params.onclose([reason]) — so a connection error or CLOSED
+  // refusal triggers oneose first. Letting onclose run before settling "missing", and setting
+  // maxWait above capMs so nostr-tools never synthesizes an EOSE before our own timeout fires,
+  // keeps all four answers distinct: serving, missing (EOSE with no event), failed (refused /
+  // could not reach), and timeout.
+  function checkPublishedEvent({ pool, subscribe, relays, id, params, capMs = CHECK_CAP_MS, normalize = (u) => u }) {
+    const targets = [...new Set((relays || []).map((u) => { try { return normalize(u); } catch (_) { return u; } }).filter(Boolean))];
+    if (!targets.length || !id) {
+      return Promise.resolve({ serving: [], missing: [], failed: [], total: 0 });
+    }
+    const openSub = subscribe || ((url, filter, p) => pool.subscribeMany([url], filter, Object.assign({}, params, p)));
+    const filter = { ids: [id], limit: 1 };
+
+    const checkOne = (url) => new Promise((resolve) => {
+      let settled = false;
+      let sub = null;
+      let closingSelf = false;
+      let timer = null;
+      const closeSub = () => {
+        if (!sub || closingSelf) return;
+        closingSelf = true;
+        try { sub.close('checked'); } catch (_) {}
+      };
+      const done = (outcome) => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        closeSub();
+        resolve(outcome);
+      };
+      timer = setTimeout(() => done({ status: 'failed', url, code: 'timeout', text: '' }), capMs);
+      try {
+        sub = openSub(url, filter, {
+          maxWait: capMs + 2000,
+          onevent: (ev) => {
+            if (ev && ev.id === id) done({ status: 'serving', url });
+          },
+          oneose: () => {
+            Promise.resolve().then(() => {
+              if (!settled) done({ status: 'missing', url });
+            });
+          },
+          onclose: (reasons) => {
+            if (settled || closingSelf) return;
+            const raw = Array.isArray(reasons) ? (reasons[0] || '') : (reasons || '');
+            const reason = String(raw);
+            if (!reason || reason === 'checked' || reason === 'closed automatically on eose') {
+              done({ status: 'missing', url });
+              return;
+            }
+            const parsed = publishRefusal({ status: 'fulfilled', value: reason });
+            done({ status: 'failed', url, code: parsed.code, text: parsed.text });
+          },
+        });
+        if (settled) closeSub();
+      } catch (err) {
+        const parsed = publishRefusal({ status: 'rejected', reason: err });
+        done({ status: 'failed', url, code: parsed.code, text: parsed.text });
+      }
+    });
+
+    return Promise.all(targets.map(checkOne)).then((results) => {
+      const serving = [];
+      const missing = [];
+      const failed = [];
+      for (const r of results) {
+        if (r.status === 'serving') serving.push(r.url);
+        else if (r.status === 'missing') missing.push(r.url);
+        else failed.push({ url: r.url, code: r.code, text: r.text || '' });
+      }
+      return { serving, missing, failed, total: targets.length };
+    });
+  }
+
+  // The read-back result, shared by the tab's receipt and the panel's banner: an open
+  // details element with "Found on X of Y relays." and one scannable row per relay.
+  function relayCheckNode(result) {
+    const serving = (result && result.serving) || [];
+    const missing = (result && result.missing) || [];
+    const failed = (result && result.failed) || [];
+    const total = (result && result.total) || (serving.length + missing.length + failed.length);
+    const hostOf = (u) => { try { return new URL(u).host; } catch (_) { return String(u).replace(/^wss?:\/\//, '').replace(/\/$/, ''); } };
+    const failedLabel = (code) => {
+      if (code === 'timeout') return t('Timed out');
+      if (code === 'payment') return t('Payment required');
+      if (code === 'auth') return t('Sign-in required');
+      if (code === 'rate') return t('Rate-limited');
+      if (code === 'refused') return t('Refused');
+      return t('Could not reach');
+    };
+    const row = (url, stateClass, label, detail) => {
+      const statusProps = { className: 'relay-check-status', textContent: label };
+      if (detail) statusProps.title = detail;
+      return h('li', { className: 'relay-check-row ' + stateClass }, [
+        h('span', { className: 'relay-check-dot', 'aria-hidden': 'true' }),
+        h('span', { className: 'relay-check-host', textContent: hostOf(url) }),
+        h('span', statusProps),
+      ]);
+    };
+    const rows = [
+      ...serving.map((u) => row(u, 'is-serving', t('Serving'))),
+      ...missing.map((u) => row(u, 'is-missing', t('Not found'))),
+      ...failed.map((f) => row(f.url, 'is-failed', failedLabel(f.code), f.text)),
+    ];
+    const summary = tn('Found on {{found}} of {{count}} relay.', 'Found on {{found}} of {{count}} relays.', total, { found: serving.length });
+    return h('details', { className: 'compose-done-relays relay-check-report', open: true }, [
+      h('summary', { textContent: summary }),
+      h('ul', { className: 'relay-check-list' }, rows),
+    ]);
+  }
+
   // WHAT A PERSON CAN BE FOUND BY in a search of your follows, besides the name shown:
   // their other name, their NIP-05 and their lightning address. A name drawn in symbols or
   // another script ("★ᗰ卂ᐯ★") can't be typed, and the address is how people know them.
@@ -7128,13 +7303,62 @@ window.SidecarCore = (function () {
       || (Array.isArray(c.aka) && c.aka.some((s) => s.includes(q)));
   }
 
+  // Your own Sidecar accounts as local search / @-mention candidates, enriched with any
+  // cached kind:0 aliases (other name, NIP-05, lightning address) so self-search and
+  // searching your secondary accounts work immediately without relying on a follow list
+  // or a search relay's web-of-trust floor.
+  function ownAccountCandidates(accounts, cachedProfile) {
+    const out = [];
+    const seen = new Set();
+    for (const a of accounts || []) {
+      if (!a || typeof a.pubkey !== 'string' || !a.pubkey || seen.has(a.pubkey)) continue;
+      seen.add(a.pubkey);
+      const prof = typeof cachedProfile === 'function' ? cachedProfile(a.pubkey) : null;
+      const meta = prof && prof.content && typeof prof.content === 'object' ? prof.content : null;
+      const name = (typeof a.name === 'string' && a.name.trim())
+        || (prof && typeof prof.name === 'string' && prof.name.trim())
+        || null;
+      if (!name) continue;
+      const picture = (typeof a.picture === 'string' && a.picture)
+        || (prof && typeof prof.picture === 'string' && prof.picture)
+        || null;
+      const aka = meta ? personAka(meta) : [];
+      out.push({ pubkey: a.pubkey, name, picture, aka });
+    }
+    return out;
+  }
+
+  // Deduplicate candidate lists by pubkey while preserving first-seen order and merging
+  // aliases/pictures when the same account appears in multiple local sources.
+  function mergeCandidates(...lists) {
+    const byPk = new Map();
+    for (const list of lists) {
+      for (const c of list || []) {
+        if (!c || !c.pubkey) continue;
+        const prev = byPk.get(c.pubkey);
+        if (!prev) {
+          byPk.set(c.pubkey, c);
+        } else {
+          const aka = [...new Set([...(prev.aka || []), ...(c.aka || [])])];
+          byPk.set(c.pubkey, {
+            ...prev,
+            name: prev.name || c.name,
+            picture: prev.picture || c.picture,
+            aka,
+          });
+        }
+      }
+    }
+    return [...byPk.values()];
+  }
+
   return {
     show, hide, ICONS, FILLED_ICONS, icon, h,
     NB_PLANS_URL, uploadErrorParts,
     paintSavedState,
     TRACKING_PARAMS, TRACKING_PREFIXES, HOST_TRACKING_PARAMS, isTrackingParam,
     hostTrackingParams, cleanTrackedUrl, trimUrlTail, findTrackedUrls,
-    LIGHT_THEMES, COMPOSE_DARK_BAR_THEMES, PANEL_DARK_BAR_THEMES, logoSrcFor, avatarPhSrc, buildUrlRow, relTime, longformDraftItems, buildLongformDraftList,
+    LIGHT_THEMES, COMPOSE_DARK_BAR_THEMES, PANEL_DARK_BAR_THEMES, logoSrcFor, avatarPhSrc, buildUrlRow, relTime, longformDraftItems, countLocalDrafts, buildLongformDraftList,
     installComposer,
     // Furniture: the same three things every composer needs, wired through installComposer
     // so they read their relays and their profile cache from whichever page installed it.
@@ -7149,7 +7373,7 @@ window.SidecarCore = (function () {
     splitTrailingQuote, takeTrailingQuote, proseWithQuotes, quoteEntriesFromPaste, placeQuote, moveQuoteEntry, buildAttachmentsLabel,
     movePicture, canMovePicture, pictureCount, addMedia, replaceMedia, draftSnippet,
     composeNoteContent, stripDraftMediaUrls, buildMediaDrawer, videoThumbCover, primeVideoThumb,
-    replyTags, replyKind, WEB_COMMENT_KIND, readRef, serializeEditor, textFromHtml, markdownFromHtml, transferText, mentionPTags, quoteTags, noteBodyTags, hashtagTags, linkBareRefs,
+    replyTags, replyKind, replyHintAuthors, WEB_COMMENT_KIND, readRef, serializeEditor, textFromHtml, markdownFromHtml, transferText, mentionPTags, quoteTags, noteBodyTags, hashtagTags, linkBareRefs,
     plainHttpLinks, secureLinks, secureLinksInEditor, createHttpOffer,
     parseSilentTags, parseEventRef, fetchEventRef, devReplyTags,
     renderTextWithCode, makeMediaExpandable, openMediaLightbox,
@@ -7168,7 +7392,7 @@ window.SidecarCore = (function () {
     draftSum, liveRelayDrafts, openRelayDrafts, parsePrivateRelayList, adoptRelayDraft, relayDraftIsLocal,
     queryAnswered, installRelayDrafts, buildRelayDraftsPane,
     publishFailed, publishRefusal, publishToRelays, groupRefusals, PUBLISH_CAP_MS,
-    refusalLines, acceptedLine, relayReportNode,
-    personAka, personMatches,
+    refusalLines, acceptedLine, relayReportNode, CHECK_CAP_MS, checkPublishedEvent, relayCheckNode,
+    personAka, personMatches, ownAccountCandidates, mergeCandidates,
   };
 })();

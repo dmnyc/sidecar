@@ -41,7 +41,7 @@ const ME = 'me'.padEnd(64, '0');
 // LIFTED FROM composer-core NOW, not sidepanel. It moved there so the expanded tab can
 // build the same threading as the panel; these thirty-odd vectors are what says the move
 // changed nothing about what either of them produces.
-function build(target, activePubkey) {
+function build(target, activePubkey, hints) {
   const ctx = {
     console, Set, Array, String,
     WEB_COMMENT_KIND: 1111,
@@ -49,7 +49,7 @@ function build(target, activePubkey) {
   vm.createContext(ctx);
   vm.runInContext(lift('function replyTags(', core) + '\nglobalThis.replyTags = replyTags;', ctx);
   // The self key is an argument now rather than a global the function reaches for.
-  const r = ctx.replyTags(target, activePubkey || ME);
+  const r = ctx.replyTags(target, activePubkey || ME, hints);
   // Spread the OUTER array on the host side too. r.tags.map() runs the vm's
   // Array.prototype.map and returns a vm array, which assert.deepEqual (strict)
   // rejects on prototype identity even when the contents match.
@@ -69,7 +69,7 @@ const pList = (r) => r.tags.filter((t) => t[0] === 'p').map((t) => t[1]);
 test('replying to a root note marks it as the root', () => {
   const r = build({ kind: 1, id: NOTE, pubkey: AUTHOR, tags: [] });
   assert.equal(r.kind, 1);
-  assert.deepEqual(eTags(r), [['e', NOTE, '', 'root']]);
+  assert.deepEqual(eTags(r), [['e', NOTE, '', 'root', AUTHOR]]);
 });
 
 test('A ROOT NOTE GETS NO SEPARATE REPLY TAG', () => {
@@ -86,8 +86,67 @@ test('replying inside a thread keeps the original root and points at the parent'
   });
   assert.deepEqual(eTags(r), [
     ['e', ROOT_ID, '', 'root'],
-    ['e', NOTE, '', 'reply'],
+    ['e', NOTE, '', 'reply', AUTHOR],
   ]);
+});
+
+// ---- NIP-10 relay hints and authors -------------------------------------------------
+//
+// A reader that has not loaded the parent looks first at the relay in the e tag, then on
+// the author's own write relays, which it finds from the pubkey in the fifth slot. Replies
+// went out with neither, so such a reader had nowhere to start.
+
+const RELAY_A = 'wss://relay.example.com';
+const RELAY_O = 'wss://other.example.net/';
+
+test('a reply names each note with its author and a relay where that author writes', () => {
+  const r = build({
+    kind: 1, id: NOTE, pubkey: AUTHOR,
+    tags: [['e', ROOT_ID, '', 'root', OTHER], ['p', OTHER]],
+  }, ME, { [AUTHOR]: RELAY_A, [OTHER]: RELAY_O });
+  assert.deepEqual(eTags(r), [
+    ['e', ROOT_ID, RELAY_O, 'root', OTHER],
+    ['e', NOTE, RELAY_A, 'reply', AUTHOR],
+  ]);
+});
+
+test('a direct reply to a root names the root with its author and relay', () => {
+  const r = build({ kind: 1, id: NOTE, pubkey: AUTHOR, tags: [] }, ME, { [AUTHOR]: RELAY_A });
+  assert.deepEqual(eTags(r), [['e', NOTE, RELAY_A, 'root', AUTHOR]]);
+});
+
+test('THE ROOT KEEPS THE RELAY ITS THREAD ALREADY NAMED', () => {
+  // The parent's own root tag is the better hint: someone found the root there.
+  const r = build({
+    kind: 1, id: NOTE, pubkey: AUTHOR,
+    tags: [['e', ROOT_ID, 'wss://where.it.was/', 'root', OTHER]],
+  }, ME, { [AUTHOR]: RELAY_A, [OTHER]: RELAY_O });
+  assert.deepEqual(eTags(r)[0], ['e', ROOT_ID, 'wss://where.it.was/', 'root', OTHER]);
+});
+
+test('a root with no known author gets no fifth slot, and no guessed relay', () => {
+  const r = build({ kind: 1, id: NOTE, pubkey: AUTHOR, tags: [['e', ROOT_ID, '', 'root']] }, ME, { [AUTHOR]: RELAY_A });
+  assert.deepEqual(eTags(r)[0], ['e', ROOT_ID, '', 'root']);
+});
+
+test('ANYTHING BUT A PLAIN wss:// URL IS NO HINT', () => {
+  // A relay list is someone else's event, and its strings would go into our signed note.
+  for (const bad of ['http://relay.example.com', 'ws://relay.example.com', 'wss://a b', 'wss://x"<y>', 'javascript:alert(1)', 42, null, 'wss://' + 'a'.repeat(300)]) {
+    const r = build({
+      kind: 1, id: NOTE, pubkey: AUTHOR, tags: [['e', ROOT_ID, bad, 'root', OTHER]],
+    }, ME, { [AUTHOR]: bad });
+    assert.deepEqual(eTags(r), [['e', ROOT_ID, '', 'root', OTHER], ['e', NOTE, '', 'reply', AUTHOR]], String(bad));
+  }
+});
+
+test('a hint map does not lend inherited properties', () => {
+  const r = build({ kind: 1, id: 'constructor', pubkey: 'constructor', tags: [] }, ME, {});
+  assert.deepEqual(eTags(r), [['e', 'constructor', '', 'root', 'constructor']]);
+});
+
+test('a comment names its parent with a relay and author too', () => {
+  const r = build({ kind: 1111, id: NOTE, pubkey: AUTHOR, tags: [['I', 'https://example.com/a'], ['K', 'web']] }, ME, { [AUTHOR]: RELAY_A });
+  assert.deepEqual(r.tags.filter((t) => t[0] === 'e'), [['e', NOTE, RELAY_A, AUTHOR]]);
 });
 
 test('everyone in the conversation is carried forward', () => {
@@ -133,7 +192,7 @@ test('an event-rooted comment carries its E scope through', () => {
 
 test('the parent is named in lowercase, with its kind', () => {
   const r = build({ kind: 1111, id: NOTE, pubkey: AUTHOR, tags: [['I', WEB], ['K', 'web']] });
-  assert.deepEqual(r.tags.filter((t) => t[0] === 'e'), [['e', NOTE]]);
+  assert.deepEqual(r.tags.filter((t) => t[0] === 'e'), [['e', NOTE, '', AUTHOR]]);
   assert.deepEqual(r.tags.filter((t) => t[0] === 'k'), [['k', '1111']]);
 });
 
@@ -143,7 +202,7 @@ test('the parent comment’s own lowercase tags are not inherited', () => {
     kind: 1111, id: NOTE, pubkey: AUTHOR,
     tags: [['I', WEB], ['K', 'web'], ['e', 'grandparent'], ['k', '1111']],
   });
-  assert.deepEqual(r.tags.filter((t) => t[0] === 'e'), [['e', NOTE]], 'only the direct parent');
+  assert.deepEqual(r.tags.filter((t) => t[0] === 'e'), [['e', NOTE, '', AUTHOR]], 'only the direct parent');
 });
 
 // ---- the composer -------------------------------------------------------------------

@@ -175,6 +175,7 @@
 [data-theme="turnstile"] .relax-status-restart:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .relax-status-x:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .nip65-dot:not(.theme-card):not(.theme-card *),
+[data-theme="turnstile"] .relay-check-dot:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .wallet-pin:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .wallet-chart-btn:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .pinned-balance-btn:not(.theme-card):not(.theme-card *),
@@ -218,8 +219,10 @@
 [data-theme="turnstile"] .switch-track:not(.theme-card):not(.theme-card *)::after {
   border-radius: 50%;
 }
-[data-theme="turnstile"] .notif-badge:not(.theme-card):not(.theme-card *) {
-  border-radius: 8px;
+[data-theme="turnstile"] .notif-badge:not(.theme-card):not(.theme-card *),
+[data-theme="turnstile"] .fab-drafts-dot:not(.theme-card):not(.theme-card *),
+[data-theme="turnstile"] .compose-menu-count:not(.theme-card):not(.theme-card *) {
+  border-radius: 10px;
 }
 
 /* Every box is an enamel plate: the inset line in the ink, a few pixels in from its edge,

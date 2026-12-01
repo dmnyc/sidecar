@@ -99,7 +99,6 @@
   "View in {{client}}": "{{client}}で表示",
   "Lightning address copied": "Lightningアドレスをコピーしました",
   "Following": "フォロー中",
-  "In your network": "ネットワーク内",
   "Searching more…": "さらに検索中…",
   "Searching Nostr…": "Nostrを検索中…",
   "Dismiss": "閉じる",
@@ -2459,5 +2458,17 @@
   "{{count}} of your mutes is public, so anyone can see it._other": "{{count}}件のミュートが公開されていて、誰でも見られます。",
   "Make {{count}} mute private?_other": "{{count}}件のミュートを非公開にしますか？",
   "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecarは新しいミュートを標準で非公開に保存するため、ほかの人からは見えません。公開ミュートは非公開にするまでそのまま残ります。",
-  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "ほかの人からは見えなくなります。非公開ミュートを読めないアプリでは適用されません。"
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "ほかの人からは見えなくなります。非公開ミュートを読めないアプリでは適用されません。",
+  "You": "あなた",
+  "Yours": "あなたのもの",
+  "Check my note": "投稿を確認",
+  "Serving": "配信中",
+  "Not found": "見つかりません",
+  "Timed out": "タイムアウト",
+  "Payment required": "支払いが必要",
+  "Sign-in required": "サインインが必要",
+  "Rate-limited": "レート制限",
+  "Refused": "拒否されました",
+  "Could not reach": "接続できません",
+  "Found on {{found}} of {{count}} relay._other": "{{count}}件中{{found}}件のリレーで見つかりました。"
 }

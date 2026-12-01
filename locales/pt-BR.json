@@ -94,7 +94,6 @@
   "View in {{client}}": "Ver em {{client}}",
   "Lightning address copied": "Endereço Lightning copiado",
   "Following": "Seguindo",
-  "In your network": "Na sua rede",
   "Searching more…": "Buscando mais…",
   "Searching Nostr…": "Buscando no Nostr…",
   "Dismiss": "Dispensar",
@@ -2647,5 +2646,19 @@
   "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "O Sidecar salva novos silenciados em privado por padrão, então outras pessoas não podem vê-los. Os públicos ficam como estão até você torná-los privados.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "Outras pessoas não poderão vê-lo. Apps que não leem silenciados privados não vão aplicá-lo.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Outras pessoas não poderão vê-los. Apps que não leem silenciados privados não vão aplicá-los.",
-  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._many": "Outras pessoas não poderão vê-los. Apps que não leem silenciados privados não vão aplicá-los."
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._many": "Outras pessoas não poderão vê-los. Apps que não leem silenciados privados não vão aplicá-los.",
+  "You": "Você",
+  "Yours": "Sua",
+  "Check my note": "Verificar minha nota",
+  "Serving": "Disponível",
+  "Not found": "Não encontrada",
+  "Timed out": "Tempo esgotado",
+  "Payment required": "Pagamento necessário",
+  "Sign-in required": "Login necessário",
+  "Rate-limited": "Limite atingido",
+  "Refused": "Recusada",
+  "Could not reach": "Não foi possível conectar",
+  "Found on {{found}} of {{count}} relay._one": "Encontrada em {{found}} de {{count}} relay.",
+  "Found on {{found}} of {{count}} relay._many": "Encontrada em {{found}} de {{count}} relays.",
+  "Found on {{found}} of {{count}} relay._other": "Encontrada em {{found}} de {{count}} relays."
 }

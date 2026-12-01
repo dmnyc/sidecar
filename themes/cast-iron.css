@@ -384,6 +384,8 @@
 [data-theme="cast-iron"] .approval-host,
 [data-theme="cast-iron"] .destructive-warn-title,
 [data-theme="cast-iron"] .recv-success-title,
+[data-theme="cast-iron"] .compose-done-title,
+[data-theme="cast-iron"] .post-banner-msg,
 /* The picker is a specimen wall: only this plate carries the theme's own pose
    (outer attribute = the active page theme, inner = which card). */
 [data-theme="cast-iron"] .theme-card[data-theme="cast-iron"] .theme-name,
@@ -494,6 +496,15 @@
 }
 [data-theme="cast-iron"] .compose-account .aa-label {
   font-size: 19px;
+}
+
+/* Same short-caps correction on confirmation headlines so hollow Impressed Metal
+   matches the visual weight of solid display faces at 18px / 20px. */
+[data-theme="cast-iron"] .post-banner-msg {
+  font-size: 22px;
+}
+[data-theme="cast-iron"] .compose-done-title {
+  font-size: 24px;
 }
 
 /* ---- the strike: figures arrive stamped ---------------------------------------------
@@ -669,7 +680,9 @@
 /* The unread pill carried #fff on --orange — two grays apart here at 9px bold, the
    worst possible shape for a number someone is meant to act on. Same raised metal,
    same sunk die as every other count in the theme (range chip, End disc). */
-[data-theme="cast-iron"] .notif-badge {
+[data-theme="cast-iron"] .notif-badge,
+[data-theme="cast-iron"] .fab-drafts-dot,
+[data-theme="cast-iron"] .compose-menu-count {
   background: linear-gradient(180deg, #b9b19f, #948c79);
   color: #12100e;
   border-color: rgba(5, 4, 4, 0.9);

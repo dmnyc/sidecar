@@ -324,6 +324,7 @@
    this exception list rather than by spotting them one at a time. Small round icon
    buttons read as tiles when squared, and a status dot reads as a pixel. */
 [data-theme="werkstatte"] .nip65-dot:not(.theme-card):not(.theme-card *),
+[data-theme="werkstatte"] .relay-check-dot:not(.theme-card):not(.theme-card *),
 [data-theme="werkstatte"] .wallet-pin:not(.theme-card):not(.theme-card *),
 [data-theme="werkstatte"] .wallet-chart-btn:not(.theme-card):not(.theme-card *),
 [data-theme="werkstatte"] .pinned-balance-btn:not(.theme-card):not(.theme-card *),
@@ -384,8 +385,10 @@
 [data-theme="werkstatte"] .switch-track:not(.theme-card):not(.theme-card *)::after {
   border-radius: 50%;
 }
-[data-theme="werkstatte"] .notif-badge:not(.theme-card):not(.theme-card *) {
-  border-radius: 8px;
+[data-theme="werkstatte"] .notif-badge:not(.theme-card):not(.theme-card *),
+[data-theme="werkstatte"] .fab-drafts-dot:not(.theme-card):not(.theme-card *),
+[data-theme="werkstatte"] .compose-menu-count:not(.theme-card):not(.theme-card *) {
+  border-radius: 10px;
 }
 
 /* THE ACTIVE TAB IS A RULE, not a gradient, and the leaf cannot do this job. The shared
