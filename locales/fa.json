@@ -2555,5 +2555,16 @@
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "دیگران آن را نمی‌بینند. برنامه‌هایی که بی‌صداشده‌های خصوصی را نمی‌خوانند آن را اعمال نمی‌کنند.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "دیگران آن‌ها را نمی‌بینند. برنامه‌هایی که بی‌صداشده‌های خصوصی را نمی‌خوانند آن‌ها را اعمال نمی‌کنند.",
   "You": "شما",
-  "Yours": "مال شما"
+  "Yours": "مال شما",
+  "Check my note": "بررسی یادداشت من",
+  "Serving": "در دسترس",
+  "Not found": "پیدا نشد",
+  "Timed out": "زمان به پایان رسید",
+  "Payment required": "نیاز به پرداخت",
+  "Sign-in required": "نیاز به ورود",
+  "Rate-limited": "محدودیت نرخ",
+  "Refused": "رد شد",
+  "Could not reach": "دسترسی ممکن نشد",
+  "Found on {{found}} of {{count}} relay._one": "در {{found}} از {{count}} ریلی پیدا شد.",
+  "Found on {{found}} of {{count}} relay._other": "در {{found}} از {{count}} ریلی پیدا شد."
 }

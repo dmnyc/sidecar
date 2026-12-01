@@ -1929,12 +1929,16 @@
     try { history.replaceState(null, '', location.pathname + location.search + '#done'); } catch (_) {}
     let href = null;
     let label = null;
-    if (extra) { /* its links come with it */ } else try {
+    let nevent = null;
+    if (signed && signed.id) {
+      try { nevent = await neventFor(signed, report && report.accepted); } catch (_) {}
+    }
+    if (extra) { /* its links come with it */ } else if (nevent) try {
       const settings = await call({ type: 'SIDECAR_GET_SETTINGS' });
       // The account that SIGNED it, not whatever is active by the time this paints. They
       // can differ if the panel switched while the tab was open.
       const client = composer.resolveClient(settings, signed.pubkey || state.activePubkey);
-      href = client.url(await neventFor(signed, report.accepted));
+      href = client.url(nevent);
       label = client.label;
     } catch (_) { /* no link is better than a broken one */ }
 
@@ -1943,16 +1947,78 @@
     // the sheet but the close box, so a receipt painted under it would be invisible.
     sheet.classList.remove('is-mining');
     sheet.classList.add('compose-done');
+    const closeX = h('button', {
+      type: 'button',
+      className: 'modal-x compose-x',
+      id: 'compose-x',
+      title: t('Close this tab'),
+      'aria-label': t('Close this tab'),
+    }, [icon('x')]);
+    closeX.addEventListener('click', () => window.close());
     const mark = h('span', { className: 'compose-done-mark' });
     mark.append(icon('check'));
+    // "Published to N relays.", and when not every relay accepted it, a row that opens onto
+    // which did and why the others did not. The panel's banner draws the same thing.
+    let reportEl = SC.relayReportNode(report, 'compose-done-sub');
     sheet.append(
+      closeX,
       mark,
       h('h2', { className: 'compose-done-title', textContent: extra ? extra.title : what === 'poll' ? t('Your poll is live.')
         : what === 'reply' ? t('Your reply is live.') : t('Your note is live.') }),
-      // "Published to N relays.", and when not every relay accepted it, a row that opens onto
-      // which did and why the others did not. The panel's banner draws the same thing.
-      SC.relayReportNode(report, 'compose-done-sub')
+      reportEl
     );
+
+    const checkedRelays = [
+      ...((report && report.accepted) || []),
+      ...((report && report.failed) || []).map((f) => f && f.url),
+    ].filter(Boolean);
+    const doneLinks = [];
+    if (signed && signed.id && checkedRelays.length && typeof SC.checkPublishedEvent === 'function') {
+      const checkBtn = h('button', { className: 'compose-done-check', type: 'button', textContent: t('Check my note') });
+      checkBtn.addEventListener('click', async () => {
+        checkBtn.disabled = true;
+        checkBtn.textContent = t('Checking…');
+        try {
+          const res = await SC.checkPublishedEvent({
+            subscribe: (url, filter, p) => pool().subscribeMany([url], filter, Object.assign({}, p, { onauth: signAuth })),
+            relays: checkedRelays,
+            id: signed.id,
+            normalize: (u) => { try { return NT.utils.normalizeURL(u); } catch (_) { return u; } },
+          });
+          const nextEl = SC.relayCheckNode(res);
+          if (reportEl && typeof reportEl.replaceWith === 'function') reportEl.replaceWith(nextEl);
+          else if (reportEl && reportEl.parentNode) reportEl.parentNode.replaceChild(nextEl, reportEl);
+          else sheet.append(nextEl);
+          reportEl = nextEl;
+        } finally {
+          checkBtn.disabled = false;
+          checkBtn.textContent = t('Check again');
+        }
+      });
+      doneLinks.push(checkBtn);
+    }
+    if (nevent) {
+      const copyBtn = h('button', {
+        className: 'compose-done-copy',
+        type: 'button',
+        textContent: t('Copy event ID'),
+      });
+      let copyResetTimer = null;
+      copyBtn.addEventListener('click', () => {
+        if (typeof navigator === 'undefined' || !navigator.clipboard || !navigator.clipboard.writeText) return;
+        navigator.clipboard.writeText(nevent).then(() => {
+          copyBtn.textContent = t('Copied');
+          copyBtn.classList.add('is-copied');
+          if (copyResetTimer) clearTimeout(copyResetTimer);
+          copyResetTimer = setTimeout(() => {
+            copyBtn.textContent = t('Copy event ID');
+            copyBtn.classList.remove('is-copied');
+          }, 1500);
+        }).catch(() => {});
+      });
+      doneLinks.push(copyBtn);
+    }
+    if (doneLinks.length) sheet.append(h('div', { className: 'compose-done-links' }, doneLinks));
 
     const row = h('div', { className: 'compose-done-actions' });
     for (const l of (extra && extra.links) || []) {
@@ -1967,16 +2033,13 @@
       open.textContent = t('Open in {{client}}', { client: label });
       row.append(open);
     }
-    const again = h('button', { className: 'mini ghost', type: 'button', textContent: t('Write another') });
+    if (row.children.length) sheet.append(row);
+
+    const again = h('button', { className: 'compose-cancel', type: 'button', textContent: t('Write another') });
     // A NEW NOTE, not this page again. After a reply the address still names the note it
     // answered, and reloading it opened another reply to the same note.
     again.addEventListener('click', () => window.location.replace(location.pathname));
-    row.append(again);
-    sheet.append(row);
-
-    const done = h('button', { className: 'compose-cancel', type: 'button', textContent: t('Close this tab') });
-    done.addEventListener('click', () => window.close());
-    sheet.append(done);
+    sheet.append(again);
   }
 
   // ---- thumbnails for what has been uploaded ----

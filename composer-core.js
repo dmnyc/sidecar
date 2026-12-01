@@ -6993,6 +6993,126 @@ window.SidecarCore = (function () {
     ]);
   }
 
+  const CHECK_CAP_MS = 6000;
+
+  // Ask each relay directly whether it actually serves the event we just sent it.
+  //
+  // WHY ONE SUBSCRIPTION PER RELAY. SimplePool.subscribeMany(allRelays, …) drops duplicate
+  // event ids across relays, so if relay A answers first, relay B's EVENT is discarded and
+  // we can never tell whether B kept the note or silently dropped it after returning OK.
+  //
+  // WHY `oneose` WAITS A MICROTASK. In nostr-tools' SimplePool, handleClose calls handleEose
+  // synchronously right before params.onclose([reason]) — so a connection error or CLOSED
+  // refusal triggers oneose first. Letting onclose run before settling "missing", and setting
+  // maxWait above capMs so nostr-tools never synthesizes an EOSE before our own timeout fires,
+  // keeps all four answers distinct: serving, missing (EOSE with no event), failed (refused /
+  // could not reach), and timeout.
+  function checkPublishedEvent({ pool, subscribe, relays, id, params, capMs = CHECK_CAP_MS, normalize = (u) => u }) {
+    const targets = [...new Set((relays || []).map((u) => { try { return normalize(u); } catch (_) { return u; } }).filter(Boolean))];
+    if (!targets.length || !id) {
+      return Promise.resolve({ serving: [], missing: [], failed: [], total: 0 });
+    }
+    const openSub = subscribe || ((url, filter, p) => pool.subscribeMany([url], filter, Object.assign({}, params, p)));
+    const filter = { ids: [id], limit: 1 };
+
+    const checkOne = (url) => new Promise((resolve) => {
+      let settled = false;
+      let sub = null;
+      let closingSelf = false;
+      let timer = null;
+      const closeSub = () => {
+        if (!sub || closingSelf) return;
+        closingSelf = true;
+        try { sub.close('checked'); } catch (_) {}
+      };
+      const done = (outcome) => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        closeSub();
+        resolve(outcome);
+      };
+      timer = setTimeout(() => done({ status: 'failed', url, code: 'timeout', text: '' }), capMs);
+      try {
+        sub = openSub(url, filter, {
+          maxWait: capMs + 2000,
+          onevent: (ev) => {
+            if (ev && ev.id === id) done({ status: 'serving', url });
+          },
+          oneose: () => {
+            Promise.resolve().then(() => {
+              if (!settled) done({ status: 'missing', url });
+            });
+          },
+          onclose: (reasons) => {
+            if (settled || closingSelf) return;
+            const raw = Array.isArray(reasons) ? (reasons[0] || '') : (reasons || '');
+            const reason = String(raw);
+            if (!reason || reason === 'checked' || reason === 'closed automatically on eose') {
+              done({ status: 'missing', url });
+              return;
+            }
+            const parsed = publishRefusal({ status: 'fulfilled', value: reason });
+            done({ status: 'failed', url, code: parsed.code, text: parsed.text });
+          },
+        });
+        if (settled) closeSub();
+      } catch (err) {
+        const parsed = publishRefusal({ status: 'rejected', reason: err });
+        done({ status: 'failed', url, code: parsed.code, text: parsed.text });
+      }
+    });
+
+    return Promise.all(targets.map(checkOne)).then((results) => {
+      const serving = [];
+      const missing = [];
+      const failed = [];
+      for (const r of results) {
+        if (r.status === 'serving') serving.push(r.url);
+        else if (r.status === 'missing') missing.push(r.url);
+        else failed.push({ url: r.url, code: r.code, text: r.text || '' });
+      }
+      return { serving, missing, failed, total: targets.length };
+    });
+  }
+
+  // The read-back result, shared by the tab's receipt and the panel's banner: an open
+  // details element with "Found on X of Y relays." and one scannable row per relay.
+  function relayCheckNode(result) {
+    const serving = (result && result.serving) || [];
+    const missing = (result && result.missing) || [];
+    const failed = (result && result.failed) || [];
+    const total = (result && result.total) || (serving.length + missing.length + failed.length);
+    const hostOf = (u) => { try { return new URL(u).host; } catch (_) { return String(u).replace(/^wss?:\/\//, '').replace(/\/$/, ''); } };
+    const failedLabel = (code) => {
+      if (code === 'timeout') return t('Timed out');
+      if (code === 'payment') return t('Payment required');
+      if (code === 'auth') return t('Sign-in required');
+      if (code === 'rate') return t('Rate-limited');
+      if (code === 'refused') return t('Refused');
+      return t('Could not reach');
+    };
+    const row = (url, stateClass, label, detail) => {
+      const statusProps = { className: 'relay-check-status', textContent: label };
+      if (detail) statusProps.title = detail;
+      return h('li', { className: 'relay-check-row ' + stateClass }, [
+        h('span', { className: 'relay-check-dot', 'aria-hidden': 'true' }),
+        h('span', { className: 'relay-check-host', textContent: hostOf(url) }),
+        h('span', statusProps),
+      ]);
+    };
+    const rows = [
+      ...serving.map((u) => row(u, 'is-serving', t('Serving'))),
+      ...missing.map((u) => row(u, 'is-missing', t('Not found'))),
+      ...failed.map((f) => row(f.url, 'is-failed', failedLabel(f.code), f.text)),
+    ];
+    const summary = tn('Found on {{found}} of {{count}} relay.', 'Found on {{found}} of {{count}} relays.', total, { found: serving.length });
+    return h('details', { className: 'compose-done-relays relay-check-report', open: true }, [
+      h('summary', { textContent: summary }),
+      h('ul', { className: 'relay-check-list' }, rows),
+    ]);
+  }
+
   // WHAT A PERSON CAN BE FOUND BY in a search of your follows, besides the name shown:
   // their other name, their NIP-05 and their lightning address. A name drawn in symbols or
   // another script ("★ᗰ卂ᐯ★") can't be typed, and the address is how people know them.
@@ -7103,7 +7223,7 @@ window.SidecarCore = (function () {
     draftSum, liveRelayDrafts, openRelayDrafts, parsePrivateRelayList, adoptRelayDraft, relayDraftIsLocal,
     queryAnswered, installRelayDrafts, buildRelayDraftsPane,
     publishFailed, publishRefusal, publishToRelays, groupRefusals, PUBLISH_CAP_MS,
-    refusalLines, acceptedLine, relayReportNode,
+    refusalLines, acceptedLine, relayReportNode, CHECK_CAP_MS, checkPublishedEvent, relayCheckNode,
     personAka, personMatches, ownAccountCandidates, mergeCandidates,
   };
 })();

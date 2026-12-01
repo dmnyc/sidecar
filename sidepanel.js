@@ -16728,34 +16728,94 @@
     // not. A row with words, so it takes the stacked layout's full width; the banner also stops
     // counting down once it is opened, so it does not vanish while it is being read.
     const partial = !!(report && report.failed && report.failed.length);
-    const relaysRow = partial ? window.SidecarCore.relayReportNode(report) : null;
+    const hasReport = !!(report && report.accepted && report.accepted.length);
+    const checkedRelays = [
+      ...((report && report.accepted) || []),
+      ...((report && report.failed) || []).map((f) => f && f.url),
+    ].filter(Boolean);
+    const canCheck = !!(signed && signed.id && checkedRelays.length
+      && window.SidecarCore && typeof window.SidecarCore.checkPublishedEvent === 'function');
+    let relaysRow = (partial || hasReport) ? window.SidecarCore.relayReportNode(report, 'post-banner-relays-plain') : null;
     if (relaysRow) {
       relaysRow.classList.add('post-banner-relays');
       relaysRow.addEventListener('toggle', () => {
         if (relaysRow.open && _postBannerTimer) { clearTimeout(_postBannerTimer); _postBannerTimer = null; }
       });
     }
-    banner.classList.toggle('post-banner-stacked', isPoll || partial);
-    if (!isPoll && !partial) {
+    banner.classList.toggle('post-banner-stacked', isPoll || partial || hasReport || canCheck);
+    if (!isPoll && !partial && !hasReport && !canCheck) {
       banner.append(msg, open, close);
-    } else if (!isPoll) {
-      banner.append(
-        h('div', { className: 'post-banner-head' }, [msg, close]),
-        relaysRow,
-        h('div', { className: 'post-banner-actions' }, [open])
-      );
     } else {
-      // The results sheet first: it is the thing just made, and the one view the web
-      // client link cannot stand in for.
-      const results = h('button', { className: 'post-banner-link post-banner-btn', textContent: t('See results') });
-      results.addEventListener('click', () => {
-        dismissPostBanner();
-        openPollResults(signed);
-      });
+      const actions = [];
+      if (isPoll) {
+        // The results sheet first: it is the thing just made, and the one view the web
+        // client link cannot stand in for.
+        const results = h('button', { className: 'post-banner-link post-banner-btn', textContent: t('See results') });
+        results.addEventListener('click', () => {
+          dismissPostBanner();
+          openPollResults(signed);
+        });
+        actions.push(results);
+      }
+      actions.push(open);
+      const actionsRow = h('div', { className: 'post-banner-actions' }, actions);
+      const links = [];
+      let linksRow = null;
+      if (canCheck) {
+        const checkNoteBtn = h('button', { className: 'post-banner-check', type: 'button', textContent: t('Check my note') });
+        checkNoteBtn.addEventListener('click', async () => {
+          if (_postBannerTimer) { clearTimeout(_postBannerTimer); _postBannerTimer = null; }
+          checkNoteBtn.disabled = true;
+          checkNoteBtn.textContent = t('Checking…');
+          try {
+            const res = await window.SidecarCore.checkPublishedEvent({
+              subscribe: (url, filter, p) => poolSubscribeMany([url], filter, p),
+              relays: checkedRelays,
+              id: signed.id,
+              normalize: normalizeRelay,
+            });
+            if (typeof banner.contains === 'function' && !banner.contains(checkNoteBtn)) return;
+            const nextRow = window.SidecarCore.relayCheckNode(res);
+            nextRow.classList.add('post-banner-relays');
+            if (relaysRow && typeof relaysRow.replaceWith === 'function') relaysRow.replaceWith(nextRow);
+            else if (relaysRow && relaysRow.parentNode) relaysRow.parentNode.replaceChild(nextRow, relaysRow);
+            else if (linksRow && typeof banner.insertBefore === 'function') banner.insertBefore(nextRow, linksRow);
+            else banner.append(nextRow);
+            relaysRow = nextRow;
+          } finally {
+            checkNoteBtn.disabled = false;
+            checkNoteBtn.textContent = t('Check again');
+          }
+        });
+        links.push(checkNoteBtn);
+      }
+      if (nevent) {
+        const copyBtn = h('button', {
+          className: 'post-banner-copy',
+          type: 'button',
+          textContent: t('Copy event ID'),
+        });
+        let copyResetTimer = null;
+        copyBtn.addEventListener('click', () => {
+          if (typeof navigator === 'undefined' || !navigator.clipboard || !navigator.clipboard.writeText) return;
+          navigator.clipboard.writeText(nevent).then(() => {
+            copyBtn.textContent = t('Copied');
+            copyBtn.classList.add('is-copied');
+            if (copyResetTimer) clearTimeout(copyResetTimer);
+            copyResetTimer = setTimeout(() => {
+              copyBtn.textContent = t('Copy event ID');
+              copyBtn.classList.remove('is-copied');
+            }, 1500);
+          }).catch(() => {});
+        });
+        links.push(copyBtn);
+      }
+      if (links.length) linksRow = h('div', { className: 'post-banner-links' }, links);
       banner.append(
         h('div', { className: 'post-banner-head' }, [msg, close]),
         ...(relaysRow ? [relaysRow] : []),
-        h('div', { className: 'post-banner-actions' }, [results, open])
+        ...(linksRow ? [linksRow] : []),
+        actionsRow
       );
     }
     show(banner);

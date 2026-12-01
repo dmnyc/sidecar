@@ -134,9 +134,18 @@ function bannerHarness() {
   return { ctx, banner, timers };
 }
 
-test('when every relay accepted it, the banner is the one row it always was', async () => {
+test('when every relay accepted it, the banner still shows how many relays took it', async () => {
   const b = bannerHarness();
   await b.ctx.runBanner({ kind: 1, pubkey: 'pk' }, true, { accepted: ['wss://a', 'wss://b'], failed: [], total: 2 });
+  assert.ok(b.banner.classes.has('post-banner-stacked'));
+  const row = b.banner.children.find((k) => k.classes.has('post-banner-relays'));
+  assert.ok(row && row.tag === 'p', 'plain publish count line sits under the message');
+  assert.equal(row.textContent, 'Published to 2 relays.');
+});
+
+test('without a relay report, a plain note banner stays on one row', async () => {
+  const b = bannerHarness();
+  await b.ctx.runBanner({ kind: 1, pubkey: 'pk' }, true, null);
   assert.ok(!b.banner.classes.has('post-banner-stacked'));
   assert.deepEqual(b.banner.children.map((k) => k.tag), ['span', 'a', 'button'], 'message, link, dismiss');
 });

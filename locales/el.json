@@ -2555,5 +2555,16 @@
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "Οι άλλοι δεν θα μπορούν να τη δουν. Όσες εφαρμογές δεν διαβάζουν ιδιωτικές σιγάσεις δεν θα την εφαρμόζουν.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Οι άλλοι δεν θα μπορούν να τις δουν. Όσες εφαρμογές δεν διαβάζουν ιδιωτικές σιγάσεις δεν θα τις εφαρμόζουν.",
   "You": "Εσείς",
-  "Yours": "Δικός σας"
+  "Yours": "Δικός σας",
+  "Check my note": "Έλεγχος της σημείωσής μου",
+  "Serving": "Διαθέσιμο",
+  "Not found": "Δεν βρέθηκε",
+  "Timed out": "Έληξε ο χρόνος",
+  "Payment required": "Απαιτείται πληρωμή",
+  "Sign-in required": "Απαιτείται σύνδεση",
+  "Rate-limited": "Όριο ρυθμού",
+  "Refused": "Απορρίφθηκε",
+  "Could not reach": "Αδύνατη πρόσβαση",
+  "Found on {{found}} of {{count}} relay._one": "Βρέθηκε σε {{found}} από {{count}} relay.",
+  "Found on {{found}} of {{count}} relay._other": "Βρέθηκε σε {{found}} από {{count}} relays."
 }

@@ -2555,5 +2555,16 @@
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "Başkaları göremeyecek. Gizli sessize almaları okuyamayan uygulamalar bunu uygulamaz.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Başkaları göremeyecek. Gizli sessize almaları okuyamayan uygulamalar bunları uygulamaz.",
   "You": "Siz",
-  "Yours": "Sizin"
+  "Yours": "Sizin",
+  "Check my note": "Notumu kontrol et",
+  "Serving": "Sunuluyor",
+  "Not found": "Bulunamadı",
+  "Timed out": "Zaman aşımı",
+  "Payment required": "Ödeme gerekli",
+  "Sign-in required": "Giriş gerekli",
+  "Rate-limited": "Hız sınırına takıldı",
+  "Refused": "Reddedildi",
+  "Could not reach": "Ulaşılamadı",
+  "Found on {{found}} of {{count}} relay._one": "{{count}} relay’den {{found}} tanesinde bulundu.",
+  "Found on {{found}} of {{count}} relay._other": "{{count}} relay’den {{found}} tanesinde bulundu."
 }

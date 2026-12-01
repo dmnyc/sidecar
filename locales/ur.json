@@ -2555,5 +2555,16 @@
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "دوسرے لوگ اسے نہیں دیکھ سکیں گے۔ جو ایپس نجی میوٹ نہیں پڑھتیں وہ اسے لاگو نہیں کریں گی۔",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "دوسرے لوگ انہیں نہیں دیکھ سکیں گے۔ جو ایپس نجی میوٹ نہیں پڑھتیں وہ انہیں لاگو نہیں کریں گی۔",
   "You": "آپ",
-  "Yours": "آپ کا"
+  "Yours": "آپ کا",
+  "Check my note": "میرا نوٹ چیک کریں",
+  "Serving": "دستیاب",
+  "Not found": "نہیں ملا",
+  "Timed out": "وقت ختم",
+  "Payment required": "ادائیگی درکار ہے",
+  "Sign-in required": "سائن ان درکار ہے",
+  "Rate-limited": "حد سے تجاوز",
+  "Refused": "مسترد",
+  "Could not reach": "رابطہ نہ ہو سکا",
+  "Found on {{found}} of {{count}} relay._one": "{{count}} میں سے {{found}} ریلے پر مل گیا۔",
+  "Found on {{found}} of {{count}} relay._other": "{{count}} میں سے {{found}} ریلے پر مل گیا۔"
 }

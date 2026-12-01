@@ -2555,5 +2555,16 @@
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "दूसरे लोग इसे नहीं देख पाएँगे। जो ऐप निजी म्यूट नहीं पढ़ते, वे इसे लागू नहीं करेंगे।",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "दूसरे लोग इन्हें नहीं देख पाएँगे। जो ऐप निजी म्यूट नहीं पढ़ते, वे इन्हें लागू नहीं करेंगे।",
   "You": "आप",
-  "Yours": "आपका"
+  "Yours": "आपका",
+  "Check my note": "मेरा नोट जाँचें",
+  "Serving": "उपलब्ध",
+  "Not found": "नहीं मिला",
+  "Timed out": "समय समाप्त",
+  "Payment required": "भुगतान आवश्यक",
+  "Sign-in required": "साइन-इन आवश्यक",
+  "Rate-limited": "दर सीमित",
+  "Refused": "अस्वीकृत",
+  "Could not reach": "पहुँच नहीं हो सकी",
+  "Found on {{found}} of {{count}} relay._one": "{{count}} में से {{found}} रिले पर मिला।",
+  "Found on {{found}} of {{count}} relay._other": "{{count}} में से {{found}} रिले पर मिला।"
 }

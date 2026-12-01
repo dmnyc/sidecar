@@ -2649,5 +2649,17 @@
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Outras pessoas não poderão vê-los. Apps que não leem silenciados privados não vão aplicá-los.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._many": "Outras pessoas não poderão vê-los. Apps que não leem silenciados privados não vão aplicá-los.",
   "You": "Você",
-  "Yours": "Sua"
+  "Yours": "Sua",
+  "Check my note": "Verificar minha nota",
+  "Serving": "Disponível",
+  "Not found": "Não encontrada",
+  "Timed out": "Tempo esgotado",
+  "Payment required": "Pagamento necessário",
+  "Sign-in required": "Login necessário",
+  "Rate-limited": "Limite atingido",
+  "Refused": "Recusada",
+  "Could not reach": "Não foi possível conectar",
+  "Found on {{found}} of {{count}} relay._one": "Encontrada em {{found}} de {{count}} relay.",
+  "Found on {{found}} of {{count}} relay._many": "Encontrada em {{found}} de {{count}} relays.",
+  "Found on {{found}} of {{count}} relay._other": "Encontrada em {{found}} de {{count}} relays."
 }

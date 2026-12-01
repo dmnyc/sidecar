@@ -4202,6 +4202,63 @@ html.compose-booting .compose-brand { visibility: hidden; }
 /* The same row in the panel's post banner: left-aligned under the message, the stacked
    banner's full width, the way its other rows sit. */
 .post-banner-relays { margin: 2px 0 4px; text-align: start; }
+/* Per-relay read-back check ("Check my note"): compact list that reads cleanly both
+   centered on the tab's receipt and full-width inside the 300px panel banner. */
+.relay-check-report { width: 100%; max-width: 360px; }
+.post-banner-relays.relay-check-report { max-width: none; }
+.relay-check-list {
+  list-style: none; margin: 8px 0 0; padding: 6px 10px;
+  border: 1px solid var(--border); border-radius: 8px;
+  background: var(--card, transparent);
+  display: flex; flex-direction: column; gap: 5px;
+  text-align: start;
+}
+.relay-check-row {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 12px; line-height: 1.35;
+}
+.relay-check-dot {
+  width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
+  background: var(--muted);
+}
+.relay-check-row.is-serving .relay-check-dot { background: var(--success); }
+.relay-check-row.is-missing .relay-check-dot,
+.relay-check-row.is-failed .relay-check-dot { background: var(--warn); }
+.relay-check-host {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--text); font-family: var(--font-mono); font-size: 11.5px;
+}
+.relay-check-status { flex-shrink: 0; font-weight: 500; color: var(--muted); }
+.relay-check-row.is-serving .relay-check-status { color: var(--success); }
+.relay-check-row.is-missing .relay-check-status,
+.relay-check-row.is-failed .relay-check-status { color: var(--warn); }
+.post-banner-relays-plain { margin: 0; font-size: 13px; color: var(--muted); text-align: start; }
+.post-banner-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.compose-done-links {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+  gap: 6px 16px; margin-top: 2px;
+}
+.post-banner-check,
+.post-banner-copy,
+.compose-done-check,
+.compose-done-copy {
+  background: none; border: 0; padding: 0;
+  font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1.35;
+  color: var(--gold); cursor: pointer;
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.post-banner-check:hover,
+.post-banner-copy:hover,
+.compose-done-check:hover,
+.compose-done-copy:hover { opacity: 0.85; }
+.post-banner-check:focus-visible,
+.post-banner-copy:focus-visible,
+.compose-done-check:focus-visible,
+.compose-done-copy:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 4px; }
+.post-banner-check:disabled,
+.compose-done-check:disabled { opacity: 0.6; cursor: default; text-decoration: none; }
+.post-banner-copy.is-copied,
+.compose-done-copy.is-copied { color: var(--success); text-decoration: none; }
 .compose-done-actions {
   display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
   gap: 10px; margin-top: 14px;
@@ -7154,7 +7211,7 @@ button.poll-bar-head {
 .post-banner-btn {
   background: none;
   border: 0;
-  font: inherit;
+  font-family: inherit;
   cursor: pointer;
 }
 
@@ -7176,6 +7233,9 @@ button.poll-bar-head {
 .post-banner-actions .post-banner-link {
   flex: 1 1 auto;
   justify-content: center;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
   /* margin-left: auto is what pushes the single link to the right of a one-row banner.
      In this row the two actions share the width, so it has to go. */
   margin-inline-start: 0;

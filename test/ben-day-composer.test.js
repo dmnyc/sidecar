@@ -58,10 +58,10 @@ test('Both receipt and banner "Your note is live." headlines use --font-display 
   assert.match(ironReceipt[1], /font-size:\s*24px;/);
 });
 
-test('Ben Day styles .post-banner as an inked white comic panel with red primary + white secondary buttons', () => {
+test('Ben Day styles .post-banner as an inked muted-yellow caption box with red primary + white secondary buttons', () => {
   const banner = css.match(/\[data-theme="ben-day"\] \.post-banner \{([^}]+)\}/);
   assert.ok(banner, 'expected .post-banner rule');
-  assert.match(banner[1], /background:\s*#FFFFFF;/i);
+  assert.match(banner[1], /background:\s*#FFF4C2;/i);
   assert.doesNotMatch(banner[1], /#FFD400/i);
 
   const actionBtn = css.match(/\[data-theme="ben-day"\] \.post-banner-actions \.post-banner-link \{([^}]+)\}/);

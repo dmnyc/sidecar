@@ -2461,5 +2461,15 @@
   "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar 預設以私人方式儲存新的靜音，其他人看不到。公開的靜音會維持原樣，直到您把它們設為私人。",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "其他人將看不到它們。無法讀取私人靜音的應用程式不會套用它們。",
   "You": "您",
-  "Yours": "您的"
+  "Yours": "您的",
+  "Check my note": "檢查我的貼文",
+  "Serving": "已提供",
+  "Not found": "找不到",
+  "Timed out": "逾時",
+  "Payment required": "需要付費",
+  "Sign-in required": "需要登入",
+  "Rate-limited": "已達頻率限制",
+  "Refused": "已拒絕",
+  "Could not reach": "無法連線",
+  "Found on {{found}} of {{count}} relay._other": "在 {{count}} 個中繼站中的 {{found}} 個找到。"
 }

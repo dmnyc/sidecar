@@ -2555,5 +2555,16 @@
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "Mások nem fogják látni. Azok az appok, amelyek nem tudják olvasni a privát némításokat, nem alkalmazzák.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Mások nem fogják látni őket. Azok az appok, amelyek nem tudják olvasni a privát némításokat, nem alkalmazzák őket.",
   "You": "Te",
-  "Yours": "Saját"
+  "Yours": "Saját",
+  "Check my note": "Bejegyzés ellenőrzése",
+  "Serving": "Elérhető",
+  "Not found": "Nem található",
+  "Timed out": "Időtúllépés",
+  "Payment required": "Fizetés szükséges",
+  "Sign-in required": "Bejelentkezés szükséges",
+  "Rate-limited": "Kérésszám-korlát",
+  "Refused": "Elutasítva",
+  "Could not reach": "Nem érhető el",
+  "Found on {{found}} of {{count}} relay._one": "Megtalálva {{found}} / {{count}} relén.",
+  "Found on {{found}} of {{count}} relay._other": "Megtalálva {{found}} / {{count}} relén."
 }

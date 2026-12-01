@@ -2649,5 +2649,17 @@
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._two": "אחרים לא יוכלו לראות אותן. אפליקציות שלא קוראות השתקות פרטיות לא יחילו אותן.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "אחרים לא יוכלו לראות אותן. אפליקציות שלא קוראות השתקות פרטיות לא יחילו אותן.",
   "You": "אתם",
-  "Yours": "שלכם"
+  "Yours": "שלכם",
+  "Check my note": "בדיקת הפוסט שלי",
+  "Serving": "זמין",
+  "Not found": "לא נמצא",
+  "Timed out": "תם הזמן",
+  "Payment required": "נדרש תשלום",
+  "Sign-in required": "נדרשת התחברות",
+  "Rate-limited": "הוגבל קצב",
+  "Refused": "נדחה",
+  "Could not reach": "לא ניתן להתחבר",
+  "Found on {{found}} of {{count}} relay._one": "נמצא ב-{{found}} מתוך {{count}} ריליי.",
+  "Found on {{found}} of {{count}} relay._two": "נמצא ב-{{found}} מתוך {{count}} ריליים.",
+  "Found on {{found}} of {{count}} relay._other": "נמצא ב-{{found}} מתוך {{count}} ריליים."
 }

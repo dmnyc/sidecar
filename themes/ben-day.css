@@ -193,6 +193,7 @@
 [data-theme="ben-day"] .relax-status-restart:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .relax-status-x:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .nip65-dot:not(.theme-card):not(.theme-card *),
+[data-theme="ben-day"] .relay-check-dot:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .wallet-pin:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .wallet-chart-btn:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .pinned-balance-btn:not(.theme-card):not(.theme-card *),
@@ -794,11 +795,11 @@
     drop-shadow(0.08em 0.08em 0 #C8102E);
 }
 
-/* The banner after a note goes out ("Your note is live."). An inked white comic panel
-   (matching modals, the composer sheet, and cards) so its headline, per-relay green/red
-   status rows, and inked action buttons read cleanly without clashing on solid yellow. */
+/* The banner after a note goes out ("Your note is live."). Its shared fill is a tint of
+   the accent at 8 to 16%, which on this field let the dots straight through the words,
+   so it is a solid muted-yellow caption box with inked comic action buttons. */
 [data-theme="ben-day"] .post-banner {
-  background: #FFFFFF;
+  background: #FFF4C2;
   border: 2.5px solid #111111;
   box-shadow: 3px 3px 0 #111111;
 }
@@ -808,7 +809,10 @@
   color: #111111;
 }
 [data-theme="ben-day"] .post-banner-link,
-[data-theme="ben-day"] .post-banner-x { color: #111111; }
+[data-theme="ben-day"] .post-banner-x,
+[data-theme="ben-day"] .post-banner-check,
+[data-theme="ben-day"] .post-banner-copy:not(.is-copied),
+[data-theme="ben-day"] .post-banner-relays { color: #111111; }
 [data-theme="ben-day"] .post-banner-actions .post-banner-link {
   border: none;
   box-shadow: inset 0 0 0 2px #111111;

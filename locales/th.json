@@ -2461,5 +2461,15 @@
   "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar บันทึกการปิดเสียงใหม่เป็นส่วนตัวโดยค่าเริ่มต้น คนอื่นจึงไม่เห็น ส่วนที่เป็นสาธารณะจะคงไว้จนกว่าคุณจะทำให้เป็นส่วนตัว",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "คนอื่นจะไม่เห็น แอปที่อ่านการปิดเสียงแบบส่วนตัวไม่ได้จะไม่นำไปใช้",
   "You": "คุณ",
-  "Yours": "ของคุณ"
+  "Yours": "ของคุณ",
+  "Check my note": "ตรวจสอบโน้ตของฉัน",
+  "Serving": "พร้อมใช้งาน",
+  "Not found": "ไม่พบ",
+  "Timed out": "หมดเวลา",
+  "Payment required": "ต้องชำระเงิน",
+  "Sign-in required": "ต้องลงชื่อเข้าใช้",
+  "Rate-limited": "ถูกจำกัดอัตรา",
+  "Refused": "ถูกปฏิเสธ",
+  "Could not reach": "เชื่อมต่อไม่ได้",
+  "Found on {{found}} of {{count}} relay._other": "พบบน {{found}} จาก {{count}} รีเลย์"
 }
