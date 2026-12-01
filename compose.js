@@ -569,6 +569,7 @@
     poolQuerySync: (relays, filter, params) => pool().querySync(relays, filter, params),
     relayUrls,
     activePubkey: () => state.activePubkey,
+    ownAccounts: () => (state && state.accounts) || [],
     onUploadNotice: (message) => toast(message, 'info'),
     // Settings → Reduce motion. The countdown's digits re-enter per glyph, which is
     // exactly the kind of thing that setting is for.

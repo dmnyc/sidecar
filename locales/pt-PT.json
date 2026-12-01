@@ -101,7 +101,6 @@
   "View in {{client}}": "Ver em {{client}}",
   "Lightning address copied": "Endereço Lightning copiado",
   "Following": "A seguir",
-  "In your network": "Na tua rede",
   "Searching more…": "A procurar mais…",
   "Searching Nostr…": "A procurar no Nostr…",
   "Dismiss": "Dispensar",
@@ -2648,5 +2647,7 @@
   "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "O Sidecar guarda os novos silenciados em privado por predefinição, por isso as outras pessoas não os podem ver. Os públicos ficam como estão até os tornares privados.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "As outras pessoas não o poderão ver. As apps que não leem silenciados privados não o vão aplicar.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "As outras pessoas não os poderão ver. As apps que não leem silenciados privados não os vão aplicar.",
-  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._many": "As outras pessoas não os poderão ver. As apps que não leem silenciados privados não os vão aplicar."
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._many": "As outras pessoas não os poderão ver. As apps que não leem silenciados privados não os vão aplicar.",
+  "You": "Tu",
+  "Yours": "Tua"
 }
