@@ -2879,8 +2879,35 @@ window.SidecarCore = (function () {
     return target ? replyTags(target, '').kind : null;
   }
 
-  function replyTags(target, selfPubkey) {
+  // WHERE TO FIND WHAT A REPLY POINTS AT. NIP-10 asks for a relay URL in each e tag and
+  // the referenced note's author in its fifth slot: the relay is the first place a reader
+  // looks, and the author is how an outbox reader finds the note on that author's own write
+  // relays when the relay does not have it. Replies went out with "" and no author, so a
+  // client that had not already loaded the parent had nowhere to start.
+  //
+  // replyTags takes `hints`, a map from an author's pubkey to one of their write relays,
+  // resolved by the caller (the core does no network). These are the authors to look up.
+  function replyHintAuthors(target) {
+    if (!target) return [];
+    const tgTags = target.tags || [];
+    const rootE = tgTags.find((t) => t[0] === 'e' && t[3] === 'root' && t[1]);
+    const rootUpper = tgTags.find((t) => t[0] === 'E' && t[1]);
+    const out = [target.pubkey];
+    if (rootE) out.push(rootE[4]);
+    if (rootUpper) out.push(rootUpper[3]);
+    return [...new Set(out.filter((pk) => /^[0-9a-f]{64}$/.test(pk || '')))];
+  }
+
+  function replyTags(target, selfPubkey, hints) {
     const tags = [];
+    // RELAY HINTS (see replyHintAuthors). Inline, not module-level, because the tests lift
+    // this function by its source. Anything but a plain wss:// URL is no hint: a relay list
+    // is someone else's event, and its strings would end up in our signed note.
+    const isHint = (url) => typeof url === 'string' && /^wss:\/\/[^\s"'<>\\]{1,200}$/i.test(url);
+    const relayHint = (pk) => (pk && hints && Object.prototype.hasOwnProperty.call(hints, pk) && isHint(hints[pk]) ? hints[pk] : '');
+    // A relay already named in someone's tag is kept when it is one; else the author's.
+    const keptHint = (url, pk) => (isHint(url) ? url : relayHint(pk));
+    const isPubkey = (pk) => /^[0-9a-f]{64}$/.test(pk || '');
     const tgTags = (target && target.tags) || [];
     const id = target && target.id;
     const author = target && target.pubkey;
@@ -2914,8 +2941,8 @@ window.SidecarCore = (function () {
         const rootE = tgTags.find((t) => t[0] === 'E' && t[3]);
         if (rootE) tags.push(['P', rootE[3]]);
       }
-      // Parent: the comment being answered.
-      tags.push(['e', id], ['k', String(target.kind)]);
+      // Parent: the comment being answered, with where to find it and who wrote it.
+      tags.push(['e', id, relayHint(author), author], ['k', String(target.kind)]);
       return { kind: WEB_COMMENT_KIND, tags: [...tags, ...people] };
     }
 
@@ -2929,17 +2956,22 @@ window.SidecarCore = (function () {
       const d = kind >= 30000 && kind < 40000 ? ((tgTags.find((t) => t[0] === 'd') || [])[1] || '') : null;
       const address = d !== null ? `${kind}:${author}:${d}` : null;
       if (address) tags.push(['A', address]);
-      tags.push(['E', id, '', author], ['K', String(kind)], ['P', author]);
+      const hint = relayHint(author);
+      tags.push(['E', id, hint, author], ['K', String(kind)], ['P', author]);
       if (address) tags.push(['a', address]);
-      tags.push(['e', id, '', author], ['k', String(kind)]);
+      tags.push(['e', id, hint, author], ['k', String(kind)]);
       return { kind: WEB_COMMENT_KIND, tags: [...tags, ...people] };
     }
 
     // NIP-10. Reuse the target's root when it has one; otherwise the target is the root.
+    // The root keeps the relay and author the parent named for it; a parent that is
+    // itself the root is named by its own author.
     const rootTag = tgTags.find((t) => t[0] === 'e' && t[3] === 'root' && t[1]);
     const root = rootTag ? rootTag[1] : id;
-    tags.push(['e', root, '', 'root']);
-    if (root !== id) tags.push(['e', id, '', 'reply']);
+    const rootAuthor = rootTag ? (isPubkey(rootTag[4] || '') ? rootTag[4] : '') : author;
+    const rootRelay = rootTag ? keptHint(rootTag[2], rootAuthor) : relayHint(author);
+    tags.push(rootAuthor ? ['e', root, rootRelay, 'root', rootAuthor] : ['e', root, rootRelay, 'root']);
+    if (root !== id) tags.push(['e', id, relayHint(author), 'reply', author]);
     return { kind: 1, tags: [...tags, ...people] };
   }
 
@@ -3276,13 +3308,18 @@ window.SidecarCore = (function () {
   // answering anything, so a reader's handling of mixed threads can be tested. 0 (or no
   // choice) is the ordinary reply. authorOf(id) resolves to a note's author, for a
   // comment whose thread root the target names but does not carry the author of.
-  async function devReplyTags(target, selectedKind, selfPubkey, authorOf) {
-    if (!selectedKind) return target ? replyTags(target, selfPubkey) : null;
+  async function devReplyTags(target, selectedKind, selfPubkey, authorOf, hints) {
+    // The same relay-hint rules as replyTags, inline for the same reason.
+    const isHint = (url) => typeof url === 'string' && /^wss:\/\/[^\s"'<>\\]{1,200}$/i.test(url);
+    const relayHint = (pk) => (pk && hints && Object.prototype.hasOwnProperty.call(hints, pk) && isHint(hints[pk]) ? hints[pk] : '');
+    const keptHint = (url, pk) => (isHint(url) ? url : relayHint(pk));
+    const isPubkey = (pk) => /^[0-9a-f]{64}$/.test(pk || '');
+    if (!selectedKind) return target ? replyTags(target, selfPubkey, hints) : null;
     if (!target) {
       if (selectedKind === WEB_COMMENT_KIND) throw new Error(t('Reply to a note to create a kind 1111 comment.'));
       return null;
     }
-    const normal = replyTags(target, selfPubkey);
+    const normal = replyTags(target, selfPubkey, hints);
     if (selectedKind === normal.kind) return normal;
     const people = normal.tags.filter((t) => t[0] === 'p');
     if (selectedKind === WEB_COMMENT_KIND) {
@@ -3294,8 +3331,8 @@ window.SidecarCore = (function () {
       return { kind: WEB_COMMENT_KIND, tags: [
         // K is the root's kind: the event itself when it is the root (an article, a picture,
         // whatever Reply to any event loaded), and a note when it sits in a kind 1 thread.
-        ['E', rootId, rootTag?.[2] || '', rootAuthor], ['K', rootId === target.id ? String(target.kind) : '1'], ['P', rootAuthor],
-        ['e', target.id, '', target.pubkey], ['k', String(target.kind)], ...people,
+        ['E', rootId, keptHint(rootTag?.[2], rootAuthor), rootAuthor], ['K', rootId === target.id ? String(target.kind) : '1'], ['P', rootAuthor],
+        ['e', target.id, relayHint(target.pubkey), target.pubkey], ['k', String(target.kind)], ...people,
       ] };
     }
     // Intentionally nonstandard: useful for testing tolerant readers of mixed threads.
@@ -3305,8 +3342,10 @@ window.SidecarCore = (function () {
     if (rootAuthor && rootAuthor !== selfPubkey && !people.some((t) => t[1] === rootAuthor)) {
       people.push(['p', rootAuthor]);
     }
-    const tags = [['e', rootId, root?.[2] || '', 'root']];
-    if (rootId !== target.id) tags.push(['e', target.id, '', 'reply']);
+    const rootPk = rootId === target.id ? target.pubkey : rootAuthor;
+    const rootRelay = root ? keptHint(root[2], rootPk) : relayHint(rootPk);
+    const tags = [isPubkey(rootPk || '') ? ['e', rootId, rootRelay, 'root', rootPk] : ['e', rootId, rootRelay, 'root']];
+    if (rootId !== target.id) tags.push(['e', target.id, relayHint(target.pubkey), 'reply', target.pubkey]);
     return { kind: 1, tags: [...tags, ...people] };
   }
 
@@ -4203,7 +4242,13 @@ window.SidecarCore = (function () {
     const author = (HEX64_RE.test(parent[4] || '') && parent[4]) || (people[0] && people[0][1]) || '';
     if (!author) return null;
     const out = { id: parent[1], pubkey: author, kind: 1, tags: people.filter((p) => p[1] !== author), content: '' };
-    if (root[1] !== parent[1]) out.tags.unshift(['e', root[1], '', 'root']);
+    // The root as the draft named it, relay and author included, so a continued reply
+    // threads exactly as the first one would have.
+    if (root[1] !== parent[1]) {
+      const r = ['e', root[1], typeof root[2] === 'string' ? root[2] : '', 'root'];
+      if (HEX64_RE.test(root[4] || '')) r.push(root[4]);
+      out.tags.unshift(r);
+    }
     return out;
   }
 
@@ -6980,7 +7025,7 @@ window.SidecarCore = (function () {
     splitTrailingQuote, takeTrailingQuote, proseWithQuotes, quoteEntriesFromPaste, placeQuote, moveQuoteEntry, buildAttachmentsLabel,
     movePicture, canMovePicture, pictureCount, addMedia, replaceMedia, draftSnippet,
     composeNoteContent, stripDraftMediaUrls, buildMediaDrawer, videoThumbCover, primeVideoThumb,
-    replyTags, replyKind, WEB_COMMENT_KIND, readRef, serializeEditor, textFromHtml, markdownFromHtml, transferText, mentionPTags, quoteTags, noteBodyTags, hashtagTags, linkBareRefs,
+    replyTags, replyKind, replyHintAuthors, WEB_COMMENT_KIND, readRef, serializeEditor, textFromHtml, markdownFromHtml, transferText, mentionPTags, quoteTags, noteBodyTags, hashtagTags, linkBareRefs,
     plainHttpLinks, secureLinks, secureLinksInEditor, createHttpOffer,
     parseSilentTags, parseEventRef, fetchEventRef, devReplyTags,
     renderTextWithCode, makeMediaExpandable, openMediaLightbox,

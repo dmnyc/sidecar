@@ -72,7 +72,7 @@ function tabCtx(over) {
     },
     $: (id) => (id === 'compose-post' ? post : null),
     t: (s, v) => (v ? s.replace(/\{\{(\w+)\}\}/g, (_, k) => v[k]) : s), h,
-    paintDevControls() {}, applyAvatar() {},
+    paintDevControls() {}, applyAvatar() {}, replyRelayHints: () => Promise.resolve({}),
     composer: { renderNoteText() {} }, SC: { makeMediaExpandable() {}, pollDraftIsPostable: () => true, replyKind },
     fetchPreviewProfile: () => new Promise(() => {}),
     Date,

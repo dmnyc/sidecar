@@ -3018,7 +3018,8 @@
     react: async function(target,content,hints,expectedPubkey) {
       const check=()=>{if(this.identity()?.pubkey!==expectedPubkey)throw new Error('Account changed');};
       check();if(!NT.verifyEvent(target))throw new Error('Invalid chat message');
-      const event=window.SidecarStreamChat.reactionTemplate(target,content);
+      // The stream's first relay is where its chat is read, so it is the hint.
+      const event=window.SidecarStreamChat.reactionTemplate(target,content,hints.find(url=>typeof url==='string' && url.startsWith('wss://'))||'');
       const targets=[...new Set([...(await postRelays()),...hints.filter(url=>typeof url==='string' && url.startsWith('wss://')).slice(0,6)])];
       check();const signed=await call({type:'SIDECAR_OWNER_SIGN',event,expectedPubkey});check();
       if(signed.pubkey!==expectedPubkey)throw new Error('Account changed');
@@ -3030,7 +3031,9 @@
       // Rebuild rather than forwarding arbitrary kinds or tags to the signer.
       const replyId = event.tags.find(tag => tag[0] === 'e')?.[1];
       const replyAuthor = event.tags.find(tag => tag[0] === 'p')?.[1];
-      const message = window.SidecarStreamChat.template(address, event.content, replyId ? {id:replyId,pubkey:replyAuthor} : null);
+      // The stream's first relay is where its chat is read, so it is the hint for both.
+      const hint = hints.find(url => typeof url === 'string' && url.startsWith('wss://')) || '';
+      const message = window.SidecarStreamChat.template(address, event.content, replyId ? {id:replyId,pubkey:replyAuthor} : null, undefined, hint);
       const targets = [...new Set([...(await postRelays()), ...hints.filter(url => typeof url === 'string' && url.startsWith('wss://')).slice(0,6)])];
       if (this.identity()?.pubkey !== expectedPubkey) throw new Error('Account changed');
       const signed = await call({type:'SIDECAR_OWNER_SIGN', event:message, expectedPubkey});
@@ -7212,14 +7215,35 @@
   // replyTags LIVES IN composer-core NOW, so the expanded tab can build the same
   // threading. Wrapped here rather than changing thirty call sites, and because the
   // active account is the panel's to know: the core must not reach for a global.
-  const replyTags = (target) => SC_replyTags(target, state.activePubkey);
+  const replyTags = (target, hints) => SC_replyTags(target, state.activePubkey, hints);
+
+  // A RELAY HINT FOR EACH NOTE A REPLY NAMES: the first write relay of its author's
+  // kind:10002, from the session cache or a lookup capped at 1.5s like the bell's, so a
+  // slow relay costs the hint and never the post. Called once when a reply opens, to
+  // warm the cache, and again at Post, where it is usually instant.
+  async function replyRelayHints(target) {
+    const hints = {};
+    const authors = target ? window.SidecarCore.replyHintAuthors(target) : [];
+    await Promise.all(authors.map(async (pk) => {
+      const url = await authorRelayHint(pk);
+      if (url) hints[pk] = url;
+    }));
+    return hints;
+  }
+  // One author's first write relay, or '' when none is known within the cap. The same
+  // hint a reaction and a repost give for the note they point at (NIP-25, NIP-18).
+  async function authorRelayHint(pk) {
+    if (!/^[0-9a-f]{64}$/.test(pk || '')) return '';
+    if (!nip65Cache.has(pk)) await Promise.race([getNip65(pk).catch(() => null), new Promise((r) => setTimeout(r, 1500))]);
+    return ((nip65Cache.get(pk) || {}).write || []).find((u) => /^wss:\/\/[^\s"'<>\\]{1,200}$/i.test(u || '')) || '';
+  }
 
   // Unpacked-build fixture authoring only. Production replies always use replyTags. The
   // tags themselves are composer-core's devReplyTags, shared with the expanded tab.
-  async function devComposerReply(target, selectedKind) {
-    if (!isDevBuild() || !selectedKind) return target ? replyTags(target) : null;
+  async function devComposerReply(target, selectedKind, hints) {
+    if (!isDevBuild() || !selectedKind) return target ? replyTags(target, hints) : null;
     return window.SidecarCore.devReplyTags(target, selectedKind, state.activePubkey,
-      async (id) => (await fetchNoteById(id))?.pubkey);
+      async (id) => (await fetchNoteById(id))?.pubkey, hints);
   }
 
   // `includeClientTag` comes from the same Settings toggle that governs notes, so
@@ -8282,10 +8306,12 @@
   // A reaction is a kind:7 whose CONTENT is the emoji (NIP-25). The e/p tags say what
   // is being reacted to and whose it is; k carries the target's kind, which lets a
   // client filter reactions without fetching the note.
+  // NIP-25 asks for a relay hint and the author on the e tag, and a relay hint on the p.
   async function publishReaction(target, emoji) {
+    const hint = await authorRelayHint(target.pubkey);
     const tags = [
-      ['e', target.id],
-      ['p', target.pubkey],
+      ['e', target.id, hint, target.pubkey],
+      hint ? ['p', target.pubkey, hint] : ['p', target.pubkey],
       ['k', String(target.kind)],
     ];
     // Read here rather than closed over: there is no panel-wide settings object, and the
@@ -8344,7 +8370,9 @@
   // The content is the stringified original, which is what NIP-18 asks for: it lets a
   // client render the repost without going and finding the note first.
   async function publishRepost(target) {
-    const relay = (await postRelays())[0] || '';
+    // NIP-18 requires a relay here. The author's own write relay is where the note is
+    // likeliest to be; ours, which the repost goes to, is the fallback.
+    const relay = (await authorRelayHint(target.pubkey)) || (await postRelays())[0] || '';
     const isNote = target.kind === 1;
     // Positional: the relay hint has to be present for the tag to be well-formed with
     // anything after it, which is the same care quoteTags takes.
@@ -17257,6 +17285,7 @@
     // `let`, not const: a saved draft can carry its own reply target, and resuming one
     // has to put the composer back into reply mode.
     let replyTo = (opts && opts.replyTo) || null;
+    if (replyTo) replyRelayHints(replyTo).catch(() => {}); // warm the hint for Post
     // Fixed by what you arrived with, never by what a resumed draft turns out to carry:
     // this decides which slot is read and written for the whole session, and a reply must
     // not be able to reach the main composer's draft or overwrite it.
@@ -17750,9 +17779,10 @@
       // participants replyTags already added.
       // The switch that chose the kind is read again here, as the kind selector's always was.
       const kindChosen = (devKindEnabled && settings?.devComposerKinds === true) || (devKindForced && settings?.devReplyById === true);
+      const hints = replyTo ? await replyRelayHints(replyTo) : null;
       const reply = isDevBuild() && kindChosen && devKind
-        ? await devComposerReply(replyTo, devKind)
-        : replyTo ? replyTags(replyTo) : null;
+        ? await devComposerReply(replyTo, devKind, hints)
+        : replyTo ? replyTags(replyTo, hints) : null;
       const already = new Set((reply ? reply.tags : []).filter((t) => t[0] === 'p').map((t) => t[1]));
       // What the text tags: mentions, quoted authors, and the quotes themselves, deduped
       // against the threading. composer-core's, so the expanded tab tags the same note
