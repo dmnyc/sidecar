@@ -349,7 +349,7 @@ test('a reply, a reaction, a fold and the walk down and back all do what they sa
   assert.equal(r.signed.length, 1);
   assert.equal(r.signed[0].kind, 7);
   assert.equal(r.signed[0].content, '🔥');
-  assert.deepEqual(r.signed[0].tags.slice(0, 3), [['e', id('1')], ['p', id('a')], ['k', '1111']]);
+  assert.deepEqual(r.signed[0].tags.slice(0, 3), [['e', id('1'), '', id('a')], ['p', id('a')], ['k', '1111']], 'NIP-25: the e tag names the author; no relay list, so no hint');
   assert.equal(r.published.length, 1);
   assert.deepEqual(r.afterReact, ['heart 1', '🔥 1 mine']);
   assert.equal(r.pickerClosed, true);

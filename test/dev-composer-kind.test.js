@@ -92,7 +92,7 @@ test('forced kind 1 fixtures preserve the mixed thread root and notify its autho
   const result = await setup().devComposerReply(comment, 1);
   assert.equal(result.kind, 1);
   assert.deepEqual(JSON.parse(JSON.stringify(result.tags)), [
-    ['e', 'note', '', 'root'], ['e', 'comment', '', 'reply'], ['p', 'amelia'], ['p', 'gatsby'],
+    ['e', 'note', '', 'root'], ['e', 'comment', '', 'reply', 'amelia'], ['p', 'amelia'], ['p', 'gatsby'],
   ]);
 });
 

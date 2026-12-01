@@ -632,13 +632,17 @@
     ctx.tally.set(target.id, chips);
     repaintChips(target, ctx);
     try {
-      const tags = [['e', target.id], ['p', target.pubkey], ['k', String(target.kind)]];
+      // NIP-25: where the note can be found (its author's first write relay) and whose it
+      // is, on the e tag, and the hint on the p. The list is the one the publish reads anyway.
+      const theirs = await relayList(target.pubkey);
+      const hint = (theirs.write || []).find((u) => /^wss:\/\/[^\s"'<>\\]{1,200}$/i.test(u || '')) || '';
+      const tags = [['e', target.id, hint, target.pubkey], hint ? ['p', target.pubkey, hint] : ['p', target.pubkey], ['k', String(target.kind)]];
       if (settings.showClientTag !== false) tags.push(['client', 'Sidecar']);
       const signed = await call({
         type: 'SIDECAR_OWNER_SIGN', event: { kind: 7, created_at: Math.floor(Date.now() / 1000), tags, content: ch }, expectedPubkey: state.activePubkey,
       });
       // Where it is read: the account's own relays, and the inbox of whoever is reacted to.
-      const relays = TC.relaySet([(await accountRelays()).write, (await relayList(target.pubkey)).read]);
+      const relays = TC.relaySet([(await accountRelays()).write, theirs.read]);
       if (!relays.length) throw new Error(t('No relays configured (add some in Settings)'));
       const report = await SC.publishToRelays({
         pool: pool(), relays, signed, params: { onauth: (tpl) => call({ type: 'SIDECAR_OWNER_SIGN', event: tpl, expectedPubkey: state.activePubkey }) },
