@@ -342,7 +342,7 @@
   border: none;
   box-shadow: inset 0 0 0 2px #111111;
 }
-[data-theme="ben-day"] .secondary:hover { box-shadow: inset 0 0 0 2px #111111, 0 0 0 3px rgba(17, 17, 17, 0.12); }
+[data-theme="ben-day"] .secondary:hover:not(:disabled) { box-shadow: inset 0 0 0 2px #111111, 0 0 0 3px rgba(17, 17, 17, 0.12); }
 /* "Unlock to post", the full-tab composer's publish button while Sidecar is locked. It is
    disabled on purpose (compose.js, paintPostButton: that page has no way to unlock), so
    it must not take the red that says "press me". It takes the caption yellow instead,

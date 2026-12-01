@@ -17378,6 +17378,8 @@
           // holds the pane's shape; this one is absolute and holds nothing.
           hide(mini);
           stop.disabled = true;
+          note.style.visibility = 'hidden';
+          note.setAttribute('aria-hidden', 'true');
           // Counting, so the wait for the relays is visibly alive. It is bounded now
           // (publishToRelays caps each relay), but a still line read as frozen.
           const postedFrom = Date.now();
