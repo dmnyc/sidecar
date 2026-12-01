@@ -432,13 +432,12 @@
 [data-theme="ben-day"] .compose-countdown .actions .ghost:hover:not(:disabled) {
   color: #111111;
 }
-/* The full-tab receipt headline ("Your note is live." / "Mining proof of work") is a
-   title, so it takes Bangers like every other heading; the relay check list takes the
-   2px keyline instead of a hairline; and the receipt's buttons share one height. */
+/* The full-tab receipt headline inherits --font-display from styles.css; Bangers is a
+   single-weight narrow face so it stays weight 400 with light tracking and a modest bump.
+   The relay check list takes the 2px keyline, and the receipt's buttons share one height. */
 [data-theme="ben-day"] .compose-done-title {
-  font-family: var(--font-display);
   font-weight: 400;
-  font-size: 28px;
+  font-size: 23px;
   letter-spacing: 0.04em;
   color: #111111;
 }
@@ -802,9 +801,8 @@
   box-shadow: 3px 3px 0 #111111;
 }
 [data-theme="ben-day"] .post-banner-msg {
-  font-family: var(--font-display);
   font-weight: 400;
-  font-size: 20px;
+  font-size: 17px;
   letter-spacing: 0.04em;
   color: #111111;
 }

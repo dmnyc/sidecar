@@ -384,6 +384,8 @@
 [data-theme="cast-iron"] .approval-host,
 [data-theme="cast-iron"] .destructive-warn-title,
 [data-theme="cast-iron"] .recv-success-title,
+[data-theme="cast-iron"] .compose-done-title,
+[data-theme="cast-iron"] .post-banner-msg,
 /* The picker is a specimen wall: only this plate carries the theme's own pose
    (outer attribute = the active page theme, inner = which card). */
 [data-theme="cast-iron"] .theme-card[data-theme="cast-iron"] .theme-name,

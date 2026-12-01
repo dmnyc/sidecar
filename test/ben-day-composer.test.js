@@ -11,6 +11,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
+const sharedCss = fs.readFileSync(path.join(__dirname, '..', 'styles.css'), 'utf8');
 const css = fs.readFileSync(path.join(__dirname, '..', 'themes', 'ben-day.css'), 'utf8');
 
 test('Ben Day .mini and .mini.ghost use border: none + 2px inset shadow so strokes never double to 4px', () => {
@@ -28,14 +29,25 @@ test('Ben Day keeps .compose-countdown Cancel as a plain text link without a bor
   assert.match(m[1], /font-family:\s*var\(--font-ui\);/);
 });
 
-test('Ben Day sets both receipt and banner "Your note is live." headlines in --font-display', () => {
+test('Both receipt and banner "Your note is live." headlines use --font-display across all themes', () => {
+  const sharedReceipt = sharedCss.match(/\.compose-done-title \{([^}]+)\}/);
+  assert.ok(sharedReceipt, 'expected shared .compose-done-title rule');
+  assert.match(sharedReceipt[1], /font-family:\s*var\(--font-display\);/);
+  assert.match(sharedReceipt[1], /--display-scale/);
+
+  const sharedBanner = sharedCss.match(/\.post-banner-msg \{([^}]+)\}/);
+  assert.ok(sharedBanner, 'expected shared .post-banner-msg rule');
+  assert.match(sharedBanner[1], /font-family:\s*var\(--font-display\);/);
+  assert.match(sharedBanner[1], /15px \* var\(--display-scale, 1\)/);
+
   const receipt = css.match(/\[data-theme="ben-day"\] \.compose-done-title \{([^}]+)\}/);
-  assert.ok(receipt, 'expected .compose-done-title rule');
-  assert.match(receipt[1], /font-family:\s*var\(--font-display\);/);
+  assert.ok(receipt, 'expected Ben Day .compose-done-title rule');
+  assert.match(receipt[1], /font-weight:\s*400;/);
 
   const bannerMsg = css.match(/\[data-theme="ben-day"\] \.post-banner-msg \{([^}]+)\}/);
-  assert.ok(bannerMsg, 'expected .post-banner-msg rule');
-  assert.match(bannerMsg[1], /font-family:\s*var\(--font-display\);/);
+  assert.ok(bannerMsg, 'expected Ben Day .post-banner-msg rule');
+  assert.match(bannerMsg[1], /font-weight:\s*400;/);
+  assert.match(bannerMsg[1], /font-size:\s*17px;/);
 });
 
 test('Ben Day styles .post-banner as an inked white comic panel with red primary + white secondary buttons', () => {
