@@ -5742,7 +5742,7 @@ html:has(#view-approval:not(.hidden)) .toasts {
 /* The capsule IS the account switch when another account can be picked: the toggle
    button covers it (its words stay for screen readers), and a chevron says it opens. */
 .approval-capsule.switchable { cursor: pointer; padding-inline-end: 38px; }
-.approval-capsule.switchable:hover { border-color: var(--gold-soft); }
+.approval-capsule.switchable:not(.disabled):hover { border-color: var(--gold-soft); }
 .approval-capsule.switchable::after {
   content: ''; position: absolute; inset-inline-end: 18px; top: 50%; width: 7px; height: 7px;
   border-inline-end: 2px solid var(--lav); border-bottom: 2px solid var(--lav);
@@ -5753,6 +5753,8 @@ html:has(#view-approval:not(.hidden)) .toasts {
   position: absolute; inset: 0; z-index: 1; margin: 0; padding: 0; border: 0; border-radius: inherit;
   background: none; cursor: pointer; color: transparent; font-size: 0;
 }
+.approval-capsule.disabled .approval-switch-toggle,
+.approval-capsule .approval-switch-toggle:disabled { cursor: default; pointer-events: none; }
 .approval-capsule .approval-switch-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .approval-switch-menu {
   text-align: start;

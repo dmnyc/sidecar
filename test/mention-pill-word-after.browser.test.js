@@ -114,6 +114,8 @@ for (const PAGE of ['compose', 'panel']) {
         await sleep(800);
         await tab.evaluate(`document.getElementById('compose-fab').click()`); await sleep(400);
         await tab.evaluate(`document.getElementById('compose-note-btn').click()`); await sleep(800);
+      } else {
+        await tab.viewport({ width: 1024, height: 820, scale: 1 });
       }
       await until(() => tab.evaluate(`!!document.querySelector('${ED}') && !document.documentElement.classList.contains('compose-booting')`), 'the editor');
       await sleep(600);
