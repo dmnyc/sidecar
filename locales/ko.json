@@ -2470,5 +2470,13 @@
   "Rate-limited": "요청 제한됨",
   "Refused": "거부됨",
   "Could not reach": "연결할 수 없음",
-  "Found on {{found}} of {{count}} relay._other": "릴레이 {{count}}개 중 {{found}}개에서 찾았어요."
+  "Found on {{found}} of {{count}} relay._other": "릴레이 {{count}}개 중 {{found}}개에서 찾았어요.",
+  "Reply with Sidecar": "Sidecar로 답글",
+  "No post found in that link.": "이 링크에서 게시물을 찾지 못했습니다.",
+  "Couldn’t find that post on its relays.": "해당 게시물을 릴레이에서 찾지 못했습니다.",
+  "Looking for the post…": "게시물을 찾는 중…",
+  "Reply to this post": "이 게시물에 답글",
+  "Your reply opens as soon as the post in progress is out.": "진행 중인 게시물이 올라가는 대로 답글이 열립니다.",
+  "That isn’t a post you can reply to.": "답글을 달 수 있는 게시물이 아닙니다.",
+  "Couldn’t find a post where you clicked.": "클릭한 위치에서 게시물을 찾을 수 없습니다."
 }

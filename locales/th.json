@@ -2470,5 +2470,13 @@
   "Rate-limited": "ถูกจำกัดอัตรา",
   "Refused": "ถูกปฏิเสธ",
   "Could not reach": "เชื่อมต่อไม่ได้",
-  "Found on {{found}} of {{count}} relay._other": "พบบน {{found}} จาก {{count}} รีเลย์"
+  "Found on {{found}} of {{count}} relay._other": "พบบน {{found}} จาก {{count}} รีเลย์",
+  "Reply with Sidecar": "ตอบกลับด้วย Sidecar",
+  "No post found in that link.": "ไม่พบโพสต์ในลิงก์นั้น",
+  "Couldn’t find that post on its relays.": "ไม่พบโพสต์นั้นในรีเลย์ของโพสต์",
+  "Looking for the post…": "กำลังค้นหาโพสต์…",
+  "Reply to this post": "ตอบกลับโพสต์นี้",
+  "Your reply opens as soon as the post in progress is out.": "การตอบกลับจะเปิดทันทีที่โพสต์ที่กำลังดำเนินอยู่ถูกส่งออกไป",
+  "That isn’t a post you can reply to.": "นี่ไม่ใช่โพสต์ที่คุณตอบกลับได้",
+  "Couldn’t find a post where you clicked.": "ไม่พบโพสต์ตรงตำแหน่งที่คุณคลิก"
 }

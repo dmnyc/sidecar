@@ -88,8 +88,9 @@ test('every context-menu label waits for the locale, including the unsupported-s
     'Pay Lightning invoice with Sidecar': 'Selection translated',
     'Pay QR code with Sidecar': 'QR translated',
     'Highlight with Sidecar': 'Highlight translated',
+    'Reply with Sidecar': 'Reply translated',
   }]);
   release(); await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual(created.map(item => item.title), ['Invoice translated', 'Selection translated', 'QR translated', 'Highlight translated']);
-  assert.deepEqual(created.map(item => item.id), ['sidecar-pay-link', 'sidecar-pay-selection', 'sidecar-pay-qr', 'sidecar-highlight']);
+  assert.deepEqual(created.map(item => item.title), ['Invoice translated', 'Selection translated', 'QR translated', 'Highlight translated', 'Reply translated']);
+  assert.deepEqual(created.map(item => item.id), ['sidecar-pay-link', 'sidecar-pay-selection', 'sidecar-pay-qr', 'sidecar-highlight', 'sidecar-reply-link']);
 });

@@ -439,9 +439,11 @@ test('a cache miss falls back to one fetch, not a placeholder forever', () => {
   // _profileCache has a 5-minute TTL, so a reply written later than that finds nothing
   // even though the bell fetched this exact profile.
   const fn = lift('function buildReplyBlock(');
-  assert.match(fn, /if \(!prof\.picture\)/, 'only when there is nothing to show');
+  // A missing name too: a reply started from a client's page is often to someone never loaded.
+  assert.match(fn, /if \(!prof\.picture \|\| !prof\.name\)/, 'only when there is something missing');
   assert.match(fn, /getProfile\(replyTo\.pubkey, \{ refresh: true \}\)/);
   assert.match(fn, /av\.isConnected/, 'and not into a composer that has since closed');
+  assert.match(fn, /nameEl\.isConnected\) nameEl\.textContent = notifAuthorName\(replyTo\.pubkey\)/, 'the name is not painted in');
 });
 
 test('the placeholder is contained, not cropped', () => {
@@ -478,4 +480,21 @@ test('the fade only appears when something was cut', () => {
   const css = fs.readFileSync(path.join(ROOT, 'styles.css'), 'utf8');
   assert.match(css, /\.reply-target::after \{[^}]*opacity: 0/, 'off by default');
   assert.match(css, /\.reply-target\.is-clipped::after \{ opacity: 1; \}/);
+});
+
+test('replying to a legacy positional NIP-10 reply preserves its original root', () => {
+  const legacyReply = { id: '33'.repeat(32), pubkey: AUTHOR, kind: 1, tags: [['e', '11'.repeat(32)], ['p', OTHER]] };
+  const r = build(legacyReply);
+  assert.equal(r.kind, 1);
+  assert.deepEqual(r.tags.filter((t) => t[0] === 'e'), [
+    ['e', '11'.repeat(32), '', 'root'],
+    ['e', '33'.repeat(32), '', 'reply', AUTHOR],
+  ]);
+});
+
+test('a root note that only mentions or quotes another note stays its own root', () => {
+  const withMention = { id: '44'.repeat(32), pubkey: AUTHOR, kind: 1, tags: [['e', '99'.repeat(32), '', 'mention'], ['q', '88'.repeat(32)]] };
+  const r = build(withMention);
+  assert.equal(r.kind, 1);
+  assert.deepEqual(r.tags.filter((t) => t[0] === 'e'), [['e', '44'.repeat(32), '', 'root', AUTHOR]]);
 });

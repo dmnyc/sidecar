@@ -2755,5 +2755,13 @@
   "Found on {{found}} of {{count}} relay._one": "Znaleziono na {{found}} z {{count}} przekaźnika.",
   "Found on {{found}} of {{count}} relay._few": "Znaleziono na {{found}} z {{count}} przekaźników.",
   "Found on {{found}} of {{count}} relay._many": "Znaleziono na {{found}} z {{count}} przekaźników.",
-  "Found on {{found}} of {{count}} relay._other": "Znaleziono na {{found}} z {{count}} przekaźników."
+  "Found on {{found}} of {{count}} relay._other": "Znaleziono na {{found}} z {{count}} przekaźników.",
+  "Reply with Sidecar": "Odpowiedz w Sidecar",
+  "No post found in that link.": "W tym linku nie znaleziono wpisu.",
+  "Couldn’t find that post on its relays.": "Nie znaleziono tego wpisu na jego przekaźnikach.",
+  "Looking for the post…": "Szukanie wpisu…",
+  "Reply to this post": "Odpowiedz na ten wpis",
+  "Your reply opens as soon as the post in progress is out.": "Odpowiedź otworzy się, gdy tylko trwający wpis zostanie wysłany.",
+  "That isn’t a post you can reply to.": "To nie jest wpis, na który można odpowiedzieć.",
+  "Couldn’t find a post where you clicked.": "Nie znaleziono posta w miejscu kliknięcia."
 }

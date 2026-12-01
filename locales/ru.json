@@ -2755,5 +2755,13 @@
   "Found on {{found}} of {{count}} relay._one": "Найдено на {{found}} из {{count}} релея.",
   "Found on {{found}} of {{count}} relay._few": "Найдено на {{found}} из {{count}} релеев.",
   "Found on {{found}} of {{count}} relay._many": "Найдено на {{found}} из {{count}} релеев.",
-  "Found on {{found}} of {{count}} relay._other": "Найдено на {{found}} из {{count}} релеев."
+  "Found on {{found}} of {{count}} relay._other": "Найдено на {{found}} из {{count}} релеев.",
+  "Reply with Sidecar": "Ответить через Sidecar",
+  "No post found in that link.": "В этой ссылке нет записи.",
+  "Couldn’t find that post on its relays.": "Не удалось найти эту запись на её релеях.",
+  "Looking for the post…": "Ищем запись…",
+  "Reply to this post": "Ответить на эту запись",
+  "Your reply opens as soon as the post in progress is out.": "Ответ откроется, как только текущая запись будет отправлена.",
+  "That isn’t a post you can reply to.": "На это нельзя ответить: это не запись.",
+  "Couldn’t find a post where you clicked.": "В месте клика не найдена публикация."
 }

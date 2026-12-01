@@ -2565,5 +2565,13 @@
   "Refused": "رد شد",
   "Could not reach": "دسترسی ممکن نشد",
   "Found on {{found}} of {{count}} relay._one": "در {{found}} از {{count}} ریلی پیدا شد.",
-  "Found on {{found}} of {{count}} relay._other": "در {{found}} از {{count}} ریلی پیدا شد."
+  "Found on {{found}} of {{count}} relay._other": "در {{found}} از {{count}} ریلی پیدا شد.",
+  "Reply with Sidecar": "پاسخ با Sidecar",
+  "No post found in that link.": "در این پیوند پستی پیدا نشد.",
+  "Couldn’t find that post on its relays.": "این پست در رله‌هایش پیدا نشد.",
+  "Looking for the post…": "در حال جستجوی پست…",
+  "Reply to this post": "پاسخ به این پست",
+  "Your reply opens as soon as the post in progress is out.": "پاسخ شما به محض ارسال پست در حال انجام باز می‌شود.",
+  "That isn’t a post you can reply to.": "این پستی نیست که بتوانید به آن پاسخ دهید.",
+  "Couldn’t find a post where you clicked.": "پستی در محل کلیک شما پیدا نشد."
 }

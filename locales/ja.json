@@ -2470,5 +2470,13 @@
   "Rate-limited": "レート制限",
   "Refused": "拒否されました",
   "Could not reach": "接続できません",
-  "Found on {{found}} of {{count}} relay._other": "{{count}}件中{{found}}件のリレーで見つかりました。"
+  "Found on {{found}} of {{count}} relay._other": "{{count}}件中{{found}}件のリレーで見つかりました。",
+  "Reply with Sidecar": "Sidecarで返信",
+  "No post found in that link.": "このリンクに投稿が見つかりません。",
+  "Couldn’t find that post on its relays.": "その投稿はリレーで見つかりませんでした。",
+  "Looking for the post…": "投稿を探しています…",
+  "Reply to this post": "この投稿に返信",
+  "Your reply opens as soon as the post in progress is out.": "進行中の投稿が送信されしだい、返信が開きます。",
+  "That isn’t a post you can reply to.": "これは返信できる投稿ではありません。",
+  "Couldn’t find a post where you clicked.": "クリックした場所に投稿が見つかりませんでした。"
 }

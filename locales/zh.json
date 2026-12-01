@@ -2470,5 +2470,13 @@
   "Rate-limited": "已限流",
   "Refused": "已拒绝",
   "Could not reach": "无法连接",
-  "Found on {{found}} of {{count}} relay._other": "在 {{count}} 个 relay 中的 {{found}} 个找到。"
+  "Found on {{found}} of {{count}} relay._other": "在 {{count}} 个 relay 中的 {{found}} 个找到。",
+  "Reply with Sidecar": "用 Sidecar 回复",
+  "No post found in that link.": "该链接中没有找到帖子。",
+  "Couldn’t find that post on its relays.": "在其中继上找不到该帖子。",
+  "Looking for the post…": "正在查找帖子…",
+  "Reply to this post": "回复此帖子",
+  "Your reply opens as soon as the post in progress is out.": "正在进行的帖子发出后，你的回复就会打开。",
+  "That isn’t a post you can reply to.": "这不是可以回复的帖子。",
+  "Couldn’t find a post where you clicked.": "在您点击的位置找不到帖子。"
 }

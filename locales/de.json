@@ -2565,5 +2565,13 @@
   "Refused": "Abgelehnt",
   "Could not reach": "Nicht erreichbar",
   "Found on {{found}} of {{count}} relay._one": "Auf {{found}} von {{count}} Relay gefunden.",
-  "Found on {{found}} of {{count}} relay._other": "Auf {{found}} von {{count}} Relays gefunden."
+  "Found on {{found}} of {{count}} relay._other": "Auf {{found}} von {{count}} Relays gefunden.",
+  "Reply with Sidecar": "Mit Sidecar antworten",
+  "No post found in that link.": "In diesem Link wurde kein Beitrag gefunden.",
+  "Couldn’t find that post on its relays.": "Der Beitrag wurde auf seinen Relays nicht gefunden.",
+  "Looking for the post…": "Beitrag wird gesucht…",
+  "Reply to this post": "Auf diesen Beitrag antworten",
+  "Your reply opens as soon as the post in progress is out.": "Deine Antwort öffnet sich, sobald der laufende Beitrag raus ist.",
+  "That isn’t a post you can reply to.": "Das ist kein Beitrag, auf den du antworten kannst.",
+  "Couldn’t find a post where you clicked.": "An der angeklickten Stelle wurde kein Beitrag gefunden."
 }

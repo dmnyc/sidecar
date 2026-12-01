@@ -3134,9 +3134,15 @@ window.SidecarCore = (function () {
     }
 
     // NIP-10. Reuse the target's root when it has one; otherwise the target is the root.
+    // Older clients sometimes emit positional NIP-10 e-tags without a "root" marker:
+    // when no marked root/reply tag is present, the first non-mention e-tag is the root,
+    // so replying to a legacy reply keeps the thread intact instead of splitting it.
     // The root keeps the relay and author the parent named for it; a parent that is
     // itself the root is named by its own author.
-    const rootTag = tgTags.find((t) => t[0] === 'e' && t[3] === 'root' && t[1]);
+    const eTags = tgTags.filter((t) => t[0] === 'e' && t[1]);
+    const hasMarked = eTags.some((t) => t[3] === 'root' || t[3] === 'reply');
+    const rootTag = eTags.find((t) => t[3] === 'root')
+      || (!hasMarked ? eTags.find((t) => t[3] !== 'mention') : null);
     const root = rootTag ? rootTag[1] : id;
     const rootAuthor = rootTag ? (isPubkey(rootTag[4] || '') ? rootTag[4] : '') : author;
     const rootRelay = rootTag ? keptHint(rootTag[2], rootAuthor) : relayHint(author);
@@ -3455,23 +3461,81 @@ window.SidecarCore = (function () {
     return null;
   }
 
+  // THE POST A LINK OR A PAGE IS ABOUT, for Reply with Sidecar. Clients put the post in
+  // the address in their own ways (/notes/nevent1…, /e/note1…, njump's /nevent1…, a
+  // recipe's /recipe/naddr1…, nostr:nevent1…), so this looks for the first note1,
+  // nevent1 or naddr1 anywhere in the text that decodes, rather than knowing each client.
+  // An naddr is a post by its address (an article, a recipe), found by kind, author and
+  // d tag. A profile (npub, nprofile) is not a post, and gives null.
+  function findPostRef(text, NT) {
+    const s = String(text || '');
+    const re = /(?:note|nevent|naddr)1[023456789acdefghjklmnpqrstuvwxyz]+/gi;
+    let m;
+    while ((m = re.exec(s))) {
+      try {
+        const d = NT.nip19.decode(m[0].toLowerCase());
+        if (d.type === 'note' && typeof d.data === 'string') return { id: d.data, relays: [], author: null };
+        if (d.type === 'nevent' && d.data && d.data.id) {
+          return { id: d.data.id, relays: d.data.relays || [], author: d.data.author || null };
+        }
+        if (d.type === 'naddr' && d.data && typeof d.data.kind === 'number' && d.data.pubkey) {
+          return {
+            address: { kind: d.data.kind, pubkey: d.data.pubkey, identifier: d.data.identifier || '' },
+            relays: d.data.relays || [], author: d.data.pubkey,
+          };
+        }
+      } catch (_) { /* a word that only looks like one; keep looking */ }
+    }
+    // Clients that address posts by raw 64-char hex id on an explicit post route or query
+    // (e.g. Nostr Protocol Forum's /thread/<hex>, Divine's /video/<hex>, /e/<hex>). Only
+    // explicit post paths are accepted so profile hexes (/p/<hex>) and unrelated hashes
+    // (commits, txids) are never mistaken for posts.
+    const hexMatch = s.match(/\/(?:e|note|notes|event|thread|post|video|v|status|comment)\/([0-9a-f]{64})(?:[/?#]|$)/i)
+      || s.match(/[?&](?:id|note|event|e|thread|post)=([0-9a-f]{64})(?:[&#]|$)/i);
+    if (hexMatch) return { id: hexMatch[1].toLowerCase(), relays: [], author: null };
+    return null;
+  }
+
   // The event, from its hints, the page's own read relays and its author's write relays
   // when the reference names one. via: ownRelays() and outboxOf(pubkey) resolve to
   // relay lists, get(relays, filter) to one event. Only an event whose id IS the one
-  // asked for is accepted: a relay is not obliged to honor the filter.
+  // asked for is accepted: a relay is not obliged to honor the filter. A reference by
+  // address takes the event with that kind, author and d tag (get returns the newest).
+  //
+  // AT ONCE, NOT IN TURN. The hints and the page's own relays are asked straight away, while
+  // the author's relay list is looked up; their relays are asked as soon as it lands, minus
+  // any already asked. By id, the first one found is the answer. By address, both answers
+  // are waited for and the newer version wins. Reply with Sidecar waited for the list and
+  // then for the slowest relay before showing anything.
   async function fetchEventRef(ref, via) {
+    const a = ref.address;
+    const filter = () => (a ? { kinds: [a.kind], authors: [a.pubkey], '#d': [a.identifier] } : { ids: [ref.id] });
+    const accept = (ev) => {
+      if (!ev) return false;
+      if (!a) return ev.id === ref.id;
+      const d = ((ev.tags || []).find((x) => x[0] === 'd') || [])[1] || '';
+      return ev.kind === a.kind && ev.pubkey === a.pubkey && d === a.identifier;
+    };
+    const asked = new Set();
+    const ask = (urls) => {
+      const fresh = [...new Set(urls || [])].filter((u) => u && !asked.has(u));
+      fresh.forEach((u) => asked.add(u));
+      if (!fresh.length) return Promise.resolve(null);
+      return Promise.resolve().then(() => via.get(fresh, filter())).then((ev) => (accept(ev) ? ev : null), () => null);
+    };
     const own = await Promise.resolve().then(via.ownRelays).catch(() => []);
-    let outbox = [];
-    if (ref.author) {
-      try { outbox = (await via.outboxOf(ref.author)) || []; } catch (_) {}
-    }
-    const relays = [...new Set([...(ref.relays || []), ...(own || []), ...outbox])];
-    if (!relays.length) return null;
-    const ev = await Promise.race([
-      Promise.resolve().then(() => via.get(relays, { ids: [ref.id] })).catch(() => null),
-      new Promise((res) => setTimeout(() => res(null), 8000)),
-    ]);
-    return ev && ev.id === ref.id ? ev : null;
+    const near = ask([...(ref.relays || []), ...(own || [])]);
+    const far = ref.author
+      ? Promise.resolve().then(() => via.outboxOf(ref.author)).catch(() => []).then(ask)
+      : Promise.resolve(null);
+    const found = a
+      ? Promise.all([near, far]).then((evs) => evs.filter(Boolean).sort((x, y) => y.created_at - x.created_at)[0] || null)
+      : new Promise((resolve) => {
+        let left = 2;
+        const one = (ev) => { if (ev) resolve(ev); else if (--left === 0) resolve(null); };
+        near.then(one); far.then(one);
+      });
+    return Promise.race([found, new Promise((res) => setTimeout(() => res(null), 8000))]);
   }
 
   // A reply's threading with its KIND chosen rather than inherited: kind 1 or kind 1111
@@ -7375,7 +7439,7 @@ window.SidecarCore = (function () {
     composeNoteContent, stripDraftMediaUrls, buildMediaDrawer, videoThumbCover, primeVideoThumb,
     replyTags, replyKind, replyHintAuthors, WEB_COMMENT_KIND, readRef, serializeEditor, textFromHtml, markdownFromHtml, transferText, mentionPTags, quoteTags, noteBodyTags, hashtagTags, linkBareRefs,
     plainHttpLinks, secureLinks, secureLinksInEditor, createHttpOffer,
-    parseSilentTags, parseEventRef, fetchEventRef, devReplyTags,
+    parseSilentTags, parseEventRef, findPostRef, fetchEventRef, devReplyTags,
     renderTextWithCode, makeMediaExpandable, openMediaLightbox,
     POLL_KIND, POLL_SINGLE, POLL_MULTIPLE, POLL_DEFAULT_SECS, POLL_DURATIONS,
     pollOptionId, newPollDraft, pollEndsAtFor, pollDraftOptions, pollDraftIsPostable, buildPollTags,

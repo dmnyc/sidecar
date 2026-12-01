@@ -335,7 +335,7 @@ Sidecar signs whatever event a connected site asks for via NIP-07, so in princip
 ## Author
 
 - Created by The Daniel 🖖
-- Mixed with Claude, GLM, and Astra 🍸
+- Mixed with Claude, GLM, Astra, and Gemini 🍸
 
 ## License
 

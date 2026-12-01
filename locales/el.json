@@ -2565,5 +2565,13 @@
   "Refused": "Απορρίφθηκε",
   "Could not reach": "Αδύνατη πρόσβαση",
   "Found on {{found}} of {{count}} relay._one": "Βρέθηκε σε {{found}} από {{count}} relay.",
-  "Found on {{found}} of {{count}} relay._other": "Βρέθηκε σε {{found}} από {{count}} relays."
+  "Found on {{found}} of {{count}} relay._other": "Βρέθηκε σε {{found}} από {{count}} relays.",
+  "Reply with Sidecar": "Απάντηση με το Sidecar",
+  "No post found in that link.": "Δεν βρέθηκε ανάρτηση σε αυτόν τον σύνδεσμο.",
+  "Couldn’t find that post on its relays.": "Η ανάρτηση δεν βρέθηκε στα relay της.",
+  "Looking for the post…": "Αναζήτηση της ανάρτησης…",
+  "Reply to this post": "Απάντηση σε αυτή την ανάρτηση",
+  "Your reply opens as soon as the post in progress is out.": "Η απάντησή σου θα ανοίξει μόλις φύγει η ανάρτηση που βρίσκεται σε εξέλιξη.",
+  "That isn’t a post you can reply to.": "Αυτό δεν είναι ανάρτηση στην οποία μπορείς να απαντήσεις.",
+  "Couldn’t find a post where you clicked.": "Δεν βρέθηκε ανάρτηση στο σημείο που κάνατε κλικ."
 }

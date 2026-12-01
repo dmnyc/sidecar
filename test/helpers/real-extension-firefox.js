@@ -199,12 +199,19 @@ async function startExtension({ relayDelayMs = 0, settings = {}, bare = false, r
     await sleep(1000);
 
     const nt = nostrTools();
+    const evalInWorker = (expression) => evaluate(`(async () => {
+      const __bg = await browser.runtime.getBackgroundPage();
+      if (!__bg) throw new Error('the background page is not running');
+      with (__bg) { return await (${expression}); }
+    })()`);
+
     const handle = {
-      extId: UUID, relay, errors, nt, me: nt.pubkey('me'), bea: nt.pubkey('bea'), cal: nt.pubkey('cal'), browser: 'firefox',
+      extId: UUID, relay, errors, nt, me: nt.pubkey('me'), bea: nt.pubkey('bea'), cal: nt.pubkey('cal'), dan: nt.pubkey('dan'), browser: 'firefox',
       sleep, evaluate, message, waitFor,
       sign: (template, who) => nt.sign(template, who),
       put: (template, who) => { const e = nt.sign(template, who); relay.events.push(e); return e; },
       push: (template, who) => { const e = nt.sign(template, who); relay.push(e); return e; },
+      worker: evalInWorker,
       openPage: async (url) => {
         const context = await attach(url);
         const at = await browserIdOf(context);

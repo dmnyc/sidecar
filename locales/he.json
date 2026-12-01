@@ -2660,5 +2660,13 @@
   "Could not reach": "לא ניתן להתחבר",
   "Found on {{found}} of {{count}} relay._one": "נמצא ב-{{found}} מתוך {{count}} ריליי.",
   "Found on {{found}} of {{count}} relay._two": "נמצא ב-{{found}} מתוך {{count}} ריליים.",
-  "Found on {{found}} of {{count}} relay._other": "נמצא ב-{{found}} מתוך {{count}} ריליים."
+  "Found on {{found}} of {{count}} relay._other": "נמצא ב-{{found}} מתוך {{count}} ריליים.",
+  "Reply with Sidecar": "תגובה עם Sidecar",
+  "No post found in that link.": "לא נמצא פוסט בקישור הזה.",
+  "Couldn’t find that post on its relays.": "הפוסט לא נמצא בממסרים שלו.",
+  "Looking for the post…": "מחפש את הפוסט…",
+  "Reply to this post": "תגובה לפוסט הזה",
+  "Your reply opens as soon as the post in progress is out.": "התגובה שלך תיפתח ברגע שהפוסט שבדרך יישלח.",
+  "That isn’t a post you can reply to.": "זה לא פוסט שאפשר להגיב עליו.",
+  "Couldn’t find a post where you clicked.": "לא נמצא פוסט במקום שבו לחצת."
 }

@@ -2565,5 +2565,13 @@
   "Refused": "अस्वीकृत",
   "Could not reach": "पहुँच नहीं हो सकी",
   "Found on {{found}} of {{count}} relay._one": "{{count}} में से {{found}} रिले पर मिला।",
-  "Found on {{found}} of {{count}} relay._other": "{{count}} में से {{found}} रिले पर मिला।"
+  "Found on {{found}} of {{count}} relay._other": "{{count}} में से {{found}} रिले पर मिला।",
+  "Reply with Sidecar": "Sidecar से जवाब दें",
+  "No post found in that link.": "इस लिंक में कोई पोस्ट नहीं मिली।",
+  "Couldn’t find that post on its relays.": "यह पोस्ट उसके रिले पर नहीं मिली।",
+  "Looking for the post…": "पोस्ट खोजी जा रही है…",
+  "Reply to this post": "इस पोस्ट का जवाब दें",
+  "Your reply opens as soon as the post in progress is out.": "जारी पोस्ट के जाते ही आपका जवाब खुल जाएगा।",
+  "That isn’t a post you can reply to.": "यह कोई ऐसी पोस्ट नहीं है जिसका आप जवाब दे सकें।",
+  "Couldn’t find a post where you clicked.": "जहाँ आपने क्लिक किया, वहाँ कोई पोस्ट नहीं मिली।"
 }

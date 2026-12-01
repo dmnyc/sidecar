@@ -2660,5 +2660,13 @@
   "Could not reach": "Injoignable",
   "Found on {{found}} of {{count}} relay._one": "Trouvée sur {{found}} sur {{count}} relais.",
   "Found on {{found}} of {{count}} relay._many": "Trouvée sur {{found}} sur {{count}} relais.",
-  "Found on {{found}} of {{count}} relay._other": "Trouvée sur {{found}} sur {{count}} relais."
+  "Found on {{found}} of {{count}} relay._other": "Trouvée sur {{found}} sur {{count}} relais.",
+  "Reply with Sidecar": "Répondre avec Sidecar",
+  "No post found in that link.": "Aucune publication trouvée dans ce lien.",
+  "Couldn’t find that post on its relays.": "Publication introuvable sur ses relais.",
+  "Looking for the post…": "Recherche de la publication…",
+  "Reply to this post": "Répondre à cette publication",
+  "Your reply opens as soon as the post in progress is out.": "Votre réponse s’ouvrira dès que la publication en cours sera partie.",
+  "That isn’t a post you can reply to.": "Ce n’est pas une publication à laquelle vous pouvez répondre.",
+  "Couldn’t find a post where you clicked.": "Aucune publication trouvée à l’endroit où vous avez cliqué."
 }

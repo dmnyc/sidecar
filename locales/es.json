@@ -2660,5 +2660,13 @@
   "Could not reach": "No se pudo conectar",
   "Found on {{found}} of {{count}} relay._one": "Encontrada en {{found}} de {{count}} relay.",
   "Found on {{found}} of {{count}} relay._many": "Encontrada en {{found}} de {{count}} relays.",
-  "Found on {{found}} of {{count}} relay._other": "Encontrada en {{found}} de {{count}} relays."
+  "Found on {{found}} of {{count}} relay._other": "Encontrada en {{found}} de {{count}} relays.",
+  "Reply with Sidecar": "Responder con Sidecar",
+  "No post found in that link.": "No se encontró ninguna publicación en ese enlace.",
+  "Couldn’t find that post on its relays.": "No se encontró esa publicación en sus relays.",
+  "Looking for the post…": "Buscando la publicación…",
+  "Reply to this post": "Responder a esta publicación",
+  "Your reply opens as soon as the post in progress is out.": "Tu respuesta se abrirá en cuanto salga la publicación en curso.",
+  "That isn’t a post you can reply to.": "Eso no es una publicación a la que puedas responder.",
+  "Couldn’t find a post where you clicked.": "No se encontró ninguna publicación donde hiciste clic."
 }

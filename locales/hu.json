@@ -2565,5 +2565,13 @@
   "Refused": "Elutasítva",
   "Could not reach": "Nem érhető el",
   "Found on {{found}} of {{count}} relay._one": "Megtalálva {{found}} / {{count}} relén.",
-  "Found on {{found}} of {{count}} relay._other": "Megtalálva {{found}} / {{count}} relén."
+  "Found on {{found}} of {{count}} relay._other": "Megtalálva {{found}} / {{count}} relén.",
+  "Reply with Sidecar": "Válasz a Sidecarral",
+  "No post found in that link.": "Ebben a linkben nincs bejegyzés.",
+  "Couldn’t find that post on its relays.": "A bejegyzés nem található a relayein.",
+  "Looking for the post…": "Bejegyzés keresése…",
+  "Reply to this post": "Válasz erre a bejegyzésre",
+  "Your reply opens as soon as the post in progress is out.": "A válaszod megnyílik, amint a folyamatban lévő bejegyzés kimegy.",
+  "That isn’t a post you can reply to.": "Ez nem olyan bejegyzés, amelyre válaszolni lehet.",
+  "Couldn’t find a post where you clicked.": "Nem található bejegyzés ott, ahová kattintottál."
 }

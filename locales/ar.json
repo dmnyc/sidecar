@@ -2945,5 +2945,13 @@
   "Found on {{found}} of {{count}} relay._two": "عُثر عليها على {{found}} من مرحّلين.",
   "Found on {{found}} of {{count}} relay._few": "عُثر عليها على {{found}} من {{count}} مرحّلات.",
   "Found on {{found}} of {{count}} relay._many": "عُثر عليها على {{found}} من {{count}} مرحّلًا.",
-  "Found on {{found}} of {{count}} relay._other": "عُثر عليها على {{found}} من {{count}} مرحّل."
+  "Found on {{found}} of {{count}} relay._other": "عُثر عليها على {{found}} من {{count}} مرحّل.",
+  "Reply with Sidecar": "الرد عبر Sidecar",
+  "No post found in that link.": "لم يُعثر على منشور في هذا الرابط.",
+  "Couldn’t find that post on its relays.": "تعذّر العثور على المنشور في مُرحِّلاته.",
+  "Looking for the post…": "جارٍ البحث عن المنشور…",
+  "Reply to this post": "الرد على هذا المنشور",
+  "Your reply opens as soon as the post in progress is out.": "سيُفتح ردك فور نشر المنشور الجاري.",
+  "That isn’t a post you can reply to.": "هذا ليس منشورًا يمكنك الرد عليه.",
+  "Couldn’t find a post where you clicked.": "تعذر العثور على منشور في موضع النقر."
 }
