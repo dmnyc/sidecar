@@ -2742,5 +2742,18 @@
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "Inni nie będą go widzieć. Aplikacje, które nie czytają prywatnych wyciszeń, nie będą go stosować.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._few": "Inni nie będą ich widzieć. Aplikacje, które nie czytają prywatnych wyciszeń, nie będą ich stosować.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._many": "Inni nie będą ich widzieć. Aplikacje, które nie czytają prywatnych wyciszeń, nie będą ich stosować.",
-  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Inni nie będą ich widzieć. Aplikacje, które nie czytają prywatnych wyciszeń, nie będą ich stosować."
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Inni nie będą ich widzieć. Aplikacje, które nie czytają prywatnych wyciszeń, nie będą ich stosować.",
+  "Check my note": "Sprawdź moją notatkę",
+  "Serving": "Dostępna",
+  "Not found": "Nie znaleziono",
+  "Timed out": "Przekroczono czas",
+  "Payment required": "Wymagana płatność",
+  "Sign-in required": "Wymagane logowanie",
+  "Rate-limited": "Limit zapytań",
+  "Refused": "Odrzucono",
+  "Could not reach": "Brak połączenia",
+  "Found on {{found}} of {{count}} relay._one": "Znaleziono na {{found}} z {{count}} przekaźnika.",
+  "Found on {{found}} of {{count}} relay._few": "Znaleziono na {{found}} z {{count}} przekaźników.",
+  "Found on {{found}} of {{count}} relay._many": "Znaleziono na {{found}} z {{count}} przekaźników.",
+  "Found on {{found}} of {{count}} relay._other": "Znaleziono na {{found}} z {{count}} przekaźników."
 }

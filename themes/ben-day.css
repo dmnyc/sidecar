@@ -193,6 +193,7 @@
 [data-theme="ben-day"] .relax-status-restart:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .relax-status-x:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .nip65-dot:not(.theme-card):not(.theme-card *),
+[data-theme="ben-day"] .relay-check-dot:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .wallet-pin:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .wallet-chart-btn:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .pinned-balance-btn:not(.theme-card):not(.theme-card *),

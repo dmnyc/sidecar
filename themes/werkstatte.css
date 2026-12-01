@@ -324,6 +324,7 @@
    this exception list rather than by spotting them one at a time. Small round icon
    buttons read as tiles when squared, and a status dot reads as a pixel. */
 [data-theme="werkstatte"] .nip65-dot:not(.theme-card):not(.theme-card *),
+[data-theme="werkstatte"] .relay-check-dot:not(.theme-card):not(.theme-card *),
 [data-theme="werkstatte"] .wallet-pin:not(.theme-card):not(.theme-card *),
 [data-theme="werkstatte"] .wallet-chart-btn:not(.theme-card):not(.theme-card *),
 [data-theme="werkstatte"] .pinned-balance-btn:not(.theme-card):not(.theme-card *),

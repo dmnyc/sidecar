@@ -1928,13 +1928,14 @@
     sheet.classList.add('compose-done');
     const mark = h('span', { className: 'compose-done-mark' });
     mark.append(icon('check'));
+    // "Published to N relays.", and when not every relay accepted it, a row that opens onto
+    // which did and why the others did not. The panel's banner draws the same thing.
+    let reportEl = SC.relayReportNode(report, 'compose-done-sub');
     sheet.append(
       mark,
       h('h2', { className: 'compose-done-title', textContent: extra ? extra.title : what === 'poll' ? t('Your poll is live.')
         : what === 'reply' ? t('Your reply is live.') : t('Your note is live.') }),
-      // "Published to N relays.", and when not every relay accepted it, a row that opens onto
-      // which did and why the others did not. The panel's banner draws the same thing.
-      SC.relayReportNode(report, 'compose-done-sub')
+      reportEl
     );
 
     const row = h('div', { className: 'compose-done-actions' });
@@ -1949,6 +1950,34 @@
       open.rel = 'noreferrer noopener';
       open.textContent = t('Open in {{client}}', { client: label });
       row.append(open);
+    }
+    const checkedRelays = [
+      ...((report && report.accepted) || []),
+      ...((report && report.failed) || []).map((f) => f && f.url),
+    ].filter(Boolean);
+    if (signed && signed.id && checkedRelays.length && typeof SC.checkPublishedEvent === 'function') {
+      const checkBtn = h('button', { className: 'mini ghost compose-done-check', type: 'button', textContent: t('Check my note') });
+      checkBtn.addEventListener('click', async () => {
+        checkBtn.disabled = true;
+        checkBtn.textContent = t('Checking…');
+        try {
+          const res = await SC.checkPublishedEvent({
+            subscribe: (url, filter, p) => pool().subscribeMany([url], filter, Object.assign({}, p, { onauth: signAuth })),
+            relays: checkedRelays,
+            id: signed.id,
+            normalize: (u) => { try { return NT.utils.normalizeURL(u); } catch (_) { return u; } },
+          });
+          const nextEl = SC.relayCheckNode(res);
+          if (reportEl && typeof reportEl.replaceWith === 'function') reportEl.replaceWith(nextEl);
+          else if (reportEl && reportEl.parentNode) reportEl.parentNode.replaceChild(nextEl, reportEl);
+          else sheet.append(nextEl);
+          reportEl = nextEl;
+        } finally {
+          checkBtn.disabled = false;
+          checkBtn.textContent = t('Check again');
+        }
+      });
+      row.append(checkBtn);
     }
     const again = h('button', { className: 'mini ghost', type: 'button', textContent: t('Write another') });
     // A NEW NOTE, not this page again. After a reply the address still names the note it

@@ -2648,5 +2648,17 @@
   "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar salva i nuovi silenziati in privato per impostazione predefinita, così gli altri non possono vederli. Quelli pubblici restano così finché non li rendi privati.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "Gli altri non potranno vederlo. Le app che non leggono i silenziati privati non lo applicheranno.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Gli altri non potranno vederli. Le app che non leggono i silenziati privati non li applicheranno.",
-  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._many": "Gli altri non potranno vederli. Le app che non leggono i silenziati privati non li applicheranno."
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._many": "Gli altri non potranno vederli. Le app che non leggono i silenziati privati non li applicheranno.",
+  "Check my note": "Verifica la mia nota",
+  "Serving": "Disponibile",
+  "Not found": "Non trovata",
+  "Timed out": "Tempo scaduto",
+  "Payment required": "Pagamento richiesto",
+  "Sign-in required": "Accesso richiesto",
+  "Rate-limited": "Limite raggiunto",
+  "Refused": "Rifiutata",
+  "Could not reach": "Non raggiungibile",
+  "Found on {{found}} of {{count}} relay._one": "Trovata su {{found}} di {{count}} relay.",
+  "Found on {{found}} of {{count}} relay._many": "Trovata su {{found}} di {{count}} relay.",
+  "Found on {{found}} of {{count}} relay._other": "Trovata su {{found}} di {{count}} relay."
 }

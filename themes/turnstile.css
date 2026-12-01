@@ -175,6 +175,7 @@
 [data-theme="turnstile"] .relax-status-restart:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .relax-status-x:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .nip65-dot:not(.theme-card):not(.theme-card *),
+[data-theme="turnstile"] .relay-check-dot:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .wallet-pin:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .wallet-chart-btn:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .pinned-balance-btn:not(.theme-card):not(.theme-card *),
