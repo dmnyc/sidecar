@@ -4005,6 +4005,8 @@
   // the order is left exactly as it was, because a blank mark on every row says
   // nothing while a wrong one says something false.
   function trustTier(pubkey, followedSet) {
+    if (state && state.activePubkey && pubkey === state.activePubkey) return 4;
+    if (((state && state.accounts) || []).some((a) => a.pubkey === pubkey)) return 3;
     if (followedSet.has(pubkey)) return 2;
     const warm = _wotSet && _wotPubkey === state.activePubkey && _wotSet.size ? _wotSet : null;
     if (warm && self.SidecarWot && self.SidecarWot.inNetwork(warm, pubkey)) return 1;
@@ -4015,7 +4017,7 @@
     const followedSet = new Set((follows || []).map((c) => c.pubkey));
     const warm = _wotSet && _wotPubkey === state.activePubkey && _wotSet.size;
     items.forEach((c) => { c.tier = trustTier(c.pubkey, followedSet); });
-    if (!warm) return items; // follows already lead; nothing else is known
+    if (!warm && !items.some((c) => c.tier >= 3)) return items; // follows already lead; nothing else is known
     // Stable: equal tiers keep the order the index and the follow match produced.
     return items
       .map((c, i) => [c, i])
@@ -4044,7 +4046,10 @@
       const paintTrust = () => {
         const old = item.querySelector('.ac-item-trust');
         if (old) old.remove();
-        const label = c.tier === 2 ? t('Following') : c.tier === 1 ? t('In your network') : '';
+        const label = c.tier === 4 ? t('You')
+          : c.tier === 3 ? t('Yours')
+          : c.tier === 2 ? t('Following')
+          : c.tier === 1 ? t('Your network') : '';
         if (label) nameEl.after(h('span', { className: 'ac-item-trust', textContent: label }));
       };
       paintTrust();
@@ -4093,33 +4098,38 @@
     if (tag) { renderHashtagResult(tag); return; }
     const seq = ++searchAcSeq;
     const q = raw.toLowerCase();
-    // By name, other name, NIP-05 or lightning address (personAka).
-    const matchFollows = (list) => list.filter((c) => c.name && window.SidecarCore.personMatches(c, q));
+    // Own accounts (active + secondary) and follows, matched by name, other name,
+    // NIP-05 or lightning address (personAka).
+    const ownAccounts = window.SidecarCore.ownAccountCandidates(state && state.accounts, cachedProfile);
+    const matchLocal = (list) => window.SidecarCore.mergeCandidates(ownAccounts, list)
+      .filter((c) => c.name && window.SidecarCore.personMatches(c, q));
 
     let follows = [];
+    let locals = matchLocal([]);
     let globals = [];
     let globalPending = false;
     let askEl = null; // the one-time name-search ask, while the setting is unset
-    // After a "no", the ask comes back only when the follows have nothing to offer: an empty
+    // After a "no", the ask comes back only when local search has nothing to offer: an empty
     // result hides that a wider search exists. Held back until the follows have been read.
     let reAsk = null;
     let followsReady = false;
     const paint = () => {
       if (seq !== searchAcSeq) return;
-      const followed = new Set(follows.map((c) => c.pubkey));
-      const merged = follows.slice();
-      for (const g of globals) { if (!followed.has(g.pubkey)) { followed.add(g.pubkey); merged.push(g); } }
+      const seen = new Set(locals.map((c) => c.pubkey));
+      const merged = locals.slice();
+      for (const g of globals) { if (!seen.has(g.pubkey)) { seen.add(g.pubkey); merged.push(g); } }
       const ask = askEl || (reAsk && followsReady && !merged.length && !searchReAskDismissed ? reAsk : null);
       renderSearchResults(rankByTrust(merged, follows).slice(0, 8), globalPending, ask);
     };
 
     const cached = (followListCache && followListPubkey === state.activePubkey) ? followListCache : null;
-    if (cached) { follows = matchFollows(cached); followsReady = true; }
+    if (cached) { follows = cached; locals = matchLocal(cached); followsReady = true; }
     paint();
     if (!cached) {
       getFollowList().then((list) => {
         if (seq !== searchAcSeq) return;
-        follows = matchFollows(list);
+        follows = list;
+        locals = matchLocal(list);
         followsReady = true;
         paint();
       }).catch(() => { if (seq === searchAcSeq) { followsReady = true; paint(); } });
@@ -16852,6 +16862,7 @@
       // so the core never touches this panel's pool and a second page can bring its own.
       call, poolGet, poolQuerySync, relayUrls, cacheProfile,
       activePubkey: () => state.activePubkey,
+      ownAccounts: () => (state && state.accounts) || [],
       onUploadNotice: (message) => toast(message, 'info'),
       // Settings → Reduce motion. The countdown's digits re-enter per glyph, which is
       // exactly the kind of thing that setting is for.

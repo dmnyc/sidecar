@@ -101,7 +101,6 @@
   "View in {{client}}": "הצגה ב-{{client}}",
   "Lightning address copied": "כתובת Lightning הועתקה",
   "Following": "במעקב",
-  "In your network": "ברשת שלך",
   "Searching more…": "מחפש עוד…",
   "Searching Nostr…": "מחפש ב-Nostr…",
   "Dismiss": "סגירה",
@@ -2648,5 +2647,7 @@
   "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar שומר השתקות חדשות באופן פרטי כברירת מחדל, כך שאחרים לא רואים אותן. השתקות ציבוריות נשארות כמו שהן עד שתהפכו אותן לפרטיות.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "אחרים לא יוכלו לראות אותה. אפליקציות שלא קוראות השתקות פרטיות לא יחילו אותה.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._two": "אחרים לא יוכלו לראות אותן. אפליקציות שלא קוראות השתקות פרטיות לא יחילו אותן.",
-  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "אחרים לא יוכלו לראות אותן. אפליקציות שלא קוראות השתקות פרטיות לא יחילו אותן."
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "אחרים לא יוכלו לראות אותן. אפליקציות שלא קוראות השתקות פרטיות לא יחילו אותן.",
+  "You": "אתם",
+  "Yours": "שלכם"
 }

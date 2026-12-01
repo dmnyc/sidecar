@@ -1167,7 +1167,8 @@ window.SidecarCore = (function () {
       const q = ctx.query.toLowerCase();
       const willSearchGlobal = ctx.query.length >= 2 && deps.naAvailable();
 
-      const matchFollows = (list) => [...new Map([...(opts?.candidates?.() || []),...list].map(c=>[c.pubkey,c])).values()].filter((c) => c.name && personMatches(c, q));
+      const ownList = ownAccountCandidates(deps.ownAccounts ? deps.ownAccounts() : [], deps.cachedProfile);
+      const matchFollows = (list) => mergeCandidates(opts?.candidates?.() || [], ownList, list).filter((c) => c.name && personMatches(c, q));
       let followMatches = matchFollows([]);
       let globals = [];
       let globalPending = false;
@@ -7013,6 +7014,55 @@ window.SidecarCore = (function () {
       || (Array.isArray(c.aka) && c.aka.some((s) => s.includes(q)));
   }
 
+  // Your own Sidecar accounts as local search / @-mention candidates, enriched with any
+  // cached kind:0 aliases (other name, NIP-05, lightning address) so self-search and
+  // searching your secondary accounts work immediately without relying on a follow list
+  // or a search relay's web-of-trust floor.
+  function ownAccountCandidates(accounts, cachedProfile) {
+    const out = [];
+    const seen = new Set();
+    for (const a of accounts || []) {
+      if (!a || typeof a.pubkey !== 'string' || !a.pubkey || seen.has(a.pubkey)) continue;
+      seen.add(a.pubkey);
+      const prof = typeof cachedProfile === 'function' ? cachedProfile(a.pubkey) : null;
+      const meta = prof && prof.content && typeof prof.content === 'object' ? prof.content : null;
+      const name = (typeof a.name === 'string' && a.name.trim())
+        || (prof && typeof prof.name === 'string' && prof.name.trim())
+        || null;
+      if (!name) continue;
+      const picture = (typeof a.picture === 'string' && a.picture)
+        || (prof && typeof prof.picture === 'string' && prof.picture)
+        || null;
+      const aka = meta ? personAka(meta) : [];
+      out.push({ pubkey: a.pubkey, name, picture, aka });
+    }
+    return out;
+  }
+
+  // Deduplicate candidate lists by pubkey while preserving first-seen order and merging
+  // aliases/pictures when the same account appears in multiple local sources.
+  function mergeCandidates(...lists) {
+    const byPk = new Map();
+    for (const list of lists) {
+      for (const c of list || []) {
+        if (!c || !c.pubkey) continue;
+        const prev = byPk.get(c.pubkey);
+        if (!prev) {
+          byPk.set(c.pubkey, c);
+        } else {
+          const aka = [...new Set([...(prev.aka || []), ...(c.aka || [])])];
+          byPk.set(c.pubkey, {
+            ...prev,
+            name: prev.name || c.name,
+            picture: prev.picture || c.picture,
+            aka,
+          });
+        }
+      }
+    }
+    return [...byPk.values()];
+  }
+
   return {
     show, hide, ICONS, FILLED_ICONS, icon, h,
     NB_PLANS_URL, uploadErrorParts,
@@ -7054,6 +7104,6 @@ window.SidecarCore = (function () {
     queryAnswered, installRelayDrafts, buildRelayDraftsPane,
     publishFailed, publishRefusal, publishToRelays, groupRefusals, PUBLISH_CAP_MS,
     refusalLines, acceptedLine, relayReportNode,
-    personAka, personMatches,
+    personAka, personMatches, ownAccountCandidates, mergeCandidates,
   };
 })();

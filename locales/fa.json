@@ -100,7 +100,6 @@
   "View in {{client}}": "مشاهده در {{client}}",
   "Lightning address copied": "نشانی Lightning کپی شد",
   "Following": "دنبال می‌کنید",
-  "In your network": "در شبکهٔ شما",
   "Searching more…": "جستجوی بیشتر…",
   "Searching Nostr…": "در حال جستجو در Nostr…",
   "Dismiss": "رد کردن",
@@ -2554,5 +2553,7 @@
   "Make {{count}} mute private?_other": "{{count}} مورد خصوصی شوند؟",
   "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar بی‌صدا کردن‌های تازه را به‌طور پیش‌فرض خصوصی ذخیره می‌کند و دیگران آن‌ها را نمی‌بینند. عمومی‌ها همان‌طور می‌مانند تا وقتی خصوصی‌شان کنید.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "دیگران آن را نمی‌بینند. برنامه‌هایی که بی‌صداشده‌های خصوصی را نمی‌خوانند آن را اعمال نمی‌کنند.",
-  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "دیگران آن‌ها را نمی‌بینند. برنامه‌هایی که بی‌صداشده‌های خصوصی را نمی‌خوانند آن‌ها را اعمال نمی‌کنند."
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "دیگران آن‌ها را نمی‌بینند. برنامه‌هایی که بی‌صداشده‌های خصوصی را نمی‌خوانند آن‌ها را اعمال نمی‌کنند.",
+  "You": "شما",
+  "Yours": "مال شما"
 }

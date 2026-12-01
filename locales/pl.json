@@ -102,7 +102,6 @@
   "View in {{client}}": "Zobacz w {{client}}",
   "Lightning address copied": "Skopiowano adres Lightning",
   "Following": "Obserwujesz",
-  "In your network": "W twojej sieci",
   "Searching more…": "Szukanie dalej…",
   "Searching Nostr…": "Przeszukiwanie Nostr…",
   "Dismiss": "Ukryj",
@@ -2742,5 +2741,7 @@
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "Inni nie będą go widzieć. Aplikacje, które nie czytają prywatnych wyciszeń, nie będą go stosować.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._few": "Inni nie będą ich widzieć. Aplikacje, które nie czytają prywatnych wyciszeń, nie będą ich stosować.",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._many": "Inni nie będą ich widzieć. Aplikacje, które nie czytają prywatnych wyciszeń, nie będą ich stosować.",
-  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Inni nie będą ich widzieć. Aplikacje, które nie czytają prywatnych wyciszeń, nie będą ich stosować."
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "Inni nie będą ich widzieć. Aplikacje, które nie czytają prywatnych wyciszeń, nie będą ich stosować.",
+  "You": "Ty",
+  "Yours": "Twoje"
 }

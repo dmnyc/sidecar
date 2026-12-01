@@ -209,15 +209,24 @@
   }
 
   // One question to the chosen relays. The default relay is asked the way it wants (a viewpoint
-  // named, which it requires); any other relay is asked the text alone. { events, answered }.
-  async function askChosen(pool, relays, q) {
+  // named, which it requires); any other relay is asked the text alone. When the default relay
+  // answered with no verified matches anywhere (a new, quiet, or test account below its trust
+  // floor), retry it once with `include:spam` so the name is still reachable without weakening
+  // ranked queries. { events, answered }.
+  async function askChosen(pool, relays, q, verify) {
     const main = relays.filter((r) => sameRelay(r, SEARCH_RELAY));
     const rest = relays.filter((r) => !sameRelay(r, SEARCH_RELAY));
     const asks = [];
     if (main.length) asks.push(ask(pool, main, { kinds: [0], search: q + ' observer:' + HOUSE_OBSERVER, limit: LIMIT }, ASK_MS));
     if (rest.length) asks.push(ask(pool, rest, { kinds: [0], search: q, limit: LIMIT }, ASK_MS));
     const got = await Promise.all(asks);
-    return { events: got.flatMap((g) => g.events), answered: got.some((g) => g.answered) };
+    const events = got.flatMap((g) => g.events);
+    const answered = got.some((g) => g.answered);
+    if (main.length && got[0].answered && !profiles(events, verify).length) {
+      const unranked = await ask(pool, main, { kinds: [0], search: q + ' observer:' + HOUSE_OBSERVER + ' include:spam', limit: LIMIT }, ASK_MS);
+      return { events: unranked.events, answered: true };
+    }
+    return { events, answered };
   }
 
   // When the default relay last failed. For a minute after, a search goes straight to the
@@ -240,12 +249,19 @@
     if (p.mode !== 'on') return { results: [], failed: false };
     if (p.source !== 'default') {
       // The user's own choice: those relays, and no others.
-      const r = await askChosen(pool, p.relays.slice(0, 3), q);
+      const r = await askChosen(pool, p.relays.slice(0, 3), q, verify);
       return { results: profiles(r.events, verify), failed: !r.answered };
     }
     if (Date.now() >= downUntil) {
       const r = await ask(pool, [SEARCH_RELAY], { kinds: [0], search: q + ' observer:' + HOUSE_OBSERVER, limit: LIMIT }, ASK_MS);
-      if (r.answered) return { results: profiles(r.events, verify), failed: false };
+      if (r.answered) {
+        const ranked = profiles(r.events, verify);
+        if (ranked.length) return { results: ranked, failed: false };
+        // Below the house observer's trust floor (new, quiet, or test accounts): retry once
+        // without the spam floor so the search does not come up blank.
+        const unranked = await ask(pool, [SEARCH_RELAY], { kinds: [0], search: q + ' observer:' + HOUSE_OBSERVER + ' include:spam', limit: LIMIT }, ASK_MS);
+        return { results: profiles(unranked.events, verify), failed: false };
+      }
       downUntil = Date.now() + DOWN_MS;
     }
     const own = (await accountSearchRelays(pool, deps.pubkey, deps.readRelays || (async () => []))).filter((u) => !sameRelay(u, SEARCH_RELAY));

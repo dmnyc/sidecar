@@ -100,7 +100,6 @@
   "View in {{client}}": "{{client}} में देखें",
   "Lightning address copied": "लाइटनिंग एड्रेस कॉपी हो गया",
   "Following": "फ़ॉलो कर रहे हैं",
-  "In your network": "आपके नेटवर्क में",
   "Searching more…": "और खोजा जा रहा है…",
   "Searching Nostr…": "Nostr में खोजा जा रहा है…",
   "Dismiss": "हटाएँ",
@@ -2554,5 +2553,7 @@
   "Make {{count}} mute private?_other": "{{count}} म्यूट निजी करें?",
   "Sidecar saves new mutes privately by default, so other people can’t see them. Public mutes stay as they are until you make them private.": "Sidecar नए म्यूट डिफ़ॉल्ट रूप से निजी सहेजता है, ताकि दूसरे लोग उन्हें न देख सकें। सार्वजनिक म्यूट तब तक वैसे ही रहते हैं जब तक आप उन्हें निजी न करें।",
   "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._one": "दूसरे लोग इसे नहीं देख पाएँगे। जो ऐप निजी म्यूट नहीं पढ़ते, वे इसे लागू नहीं करेंगे।",
-  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "दूसरे लोग इन्हें नहीं देख पाएँगे। जो ऐप निजी म्यूट नहीं पढ़ते, वे इन्हें लागू नहीं करेंगे।"
+  "Other people won’t be able to see it. Any apps that can’t read private mutes won’t apply it._other": "दूसरे लोग इन्हें नहीं देख पाएँगे। जो ऐप निजी म्यूट नहीं पढ़ते, वे इन्हें लागू नहीं करेंगे।",
+  "You": "आप",
+  "Yours": "आपका"
 }
