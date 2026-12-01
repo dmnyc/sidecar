@@ -6788,7 +6788,7 @@
       await chrome.storage.session.remove(REPLY_REQUEST_KEY).catch(() => {});
       if (!(Date.now() - (req.at || 0) < REPLY_REQUEST_TTL)) return;
       // Freshly opened, the accounts may still be loading.
-      for (let i = 0; i < 25 && !(state && state.activePubkey); i++) await new Promise((r) => setTimeout(r, 200));
+      for (let i = 0; i < 200 && !(state && state.activePubkey); i++) await new Promise((r) => setTimeout(r, 25));
       await replyToPost(String(req.text || ''), { event: req.event || null, fromPage: !!req.fromPage });
     } finally {
       replyRequestBusy = false;
@@ -17302,7 +17302,22 @@
   async function handOffToTab(dkey, replyTo, handOff) {
     const showDrafts = !!(handOff && handOff.showDrafts);
     let relays = null;
-    try { relays = await postRelays(); } catch (_) {}
+    try {
+      // On a freshly opened panel nip65Cache is cold, so postRelays() would wait up to 6s
+      // on live kind:10002 relay lookups before the tab even opens. Seed from the worker's
+      // persisted relay-policy map immediately (~1ms) and let postRelays() warm the cache
+      // in the background; compose.js merges SIDECAR_GET_ACCOUNT_RELAYS fresh at post time.
+      const cold = typeof nip65Cache !== 'undefined' && typeof state !== 'undefined'
+        && state && state.activePubkey && !nip65Cache.has(state.activePubkey);
+      if (cold) {
+        postRelays().catch(() => {});
+        const map = await call({ type: 'SIDECAR_GET_ACCOUNT_RELAYS', pubkey: state.activePubkey });
+        const list = Object.keys(map || {}).filter((u) => map[u] && map[u].write !== false);
+        if (list.length) relays = list;
+      } else {
+        relays = await postRelays();
+      }
+    } catch (_) {}
     const all = (await call({ type: 'SIDECAR_SECRET_GET', store: 'drafts' })) || {};
     if (!all[dkey]) all[dkey] = { text: '', media: [], savedAt: Date.now() };
     if (relays && relays.length) all[dkey].expandRelays = relays;

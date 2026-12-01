@@ -654,3 +654,42 @@ test('a forged or tampered event handed over from a page is rejected by verifyHa
     assert.deepEqual(x.errors, []);
   } finally { x.close(); }
 });
+
+test('with full-size composer (composeInTab) on a cold panel, a reply opens compose.html immediately without waiting on slow NIP-65 relays', opts, async (t) => {
+  // Simulate slow public relays answering kind:10002 (5s) so blocking on postRelays() fails the timing assertion.
+  const delay = (filters) => (filters.some((f) => Array.isArray(f.kinds) && f.kinds.includes(10002)) ? 5000 : 0);
+  let x;
+  try { x = await startExtension({ relayDelayMs: delay, settings: { composeInTab: true } }); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+  try {
+    const now = Math.floor(Date.now() / 1000);
+    const note = x.put({ kind: 1, created_at: now - 120, tags: [], content: 'Cold panel full-size tab reply test.' }, 'bea');
+    await x.evaluate(`chrome.storage.session.set({ sidecar_reply_request: { text: ${JSON.stringify(note.id)}, event: ${JSON.stringify(note)}, fromPage: true, windowId: null, at: Date.now() } }).then(() => true)`);
+    const t0 = Date.now();
+    // Reload the panel so nip65Cache is completely cold, just like opening a closed panel.
+    await x.evaluate('void location.reload()');
+    let composeTab = null;
+    for (let i = 0; i < 60 && !composeTab; i++) {
+      composeTab = await x.worker(`(async () => {
+        const needle = 'compose.html?reply=' + ${JSON.stringify(note.id)};
+        if (chrome.runtime && typeof chrome.runtime.getContexts === 'function') {
+          const ctxs = await chrome.runtime.getContexts({ contextTypes: ['TAB'] });
+          const hit = (ctxs || []).find((c) => (c.documentUrl || '').includes(needle));
+          if (hit) return { id: hit.tabId, url: hit.documentUrl };
+        }
+        const tabs = await chrome.tabs.query({});
+        const hit = tabs.find((tab) => (tab.url || '').includes(needle));
+        return hit ? { id: hit.id, url: hit.url } : null;
+      })()`).catch(() => null);
+      if (!composeTab) await sleep(50);
+    }
+    const elapsed = Date.now() - t0;
+    assert.ok(composeTab, 'compose.html tab never opened');
+    assert.ok(elapsed < 3000, 'compose.html waited on the 5s cold NIP-65 lookup (' + elapsed + 'ms)');
+    const drafts = await x.message({ type: 'SIDECAR_SECRET_GET', store: 'drafts' });
+    const store = (drafts && drafts.result) || drafts;
+    const slot = store && store[x.me + '|r:' + note.id];
+    assert.ok(slot && slot.replyTo && slot.replyTo.id === note.id, 'draft slot missing replyTo');
+    assert.ok(Array.isArray(slot.expandRelays) && slot.expandRelays.length > 0, 'draft slot missing expandRelays');
+    assert.deepEqual(x.errors, []);
+  } finally { x.close(); }
+});
