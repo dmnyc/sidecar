@@ -6785,10 +6785,20 @@
       // Another window's panel may be open too: each takes only its own window's request.
       const win = await panelWindowId();
       if (req.windowId != null && win != null && req.windowId !== win) return;
+      if (!(Date.now() - (req.at || 0) < REPLY_REQUEST_TTL)) {
+        await chrome.storage.session.remove(REPLY_REQUEST_KEY).catch(() => {});
+        return;
+      }
+      // Freshly opened, boot()/refresh() may still be waiting on I18N.ready or DOM setup.
+      // Ask the worker for state directly before consuming the request: if the keystore is
+      // locked, keep the request parked so unlocking picks it up; if unlocked, seed state
+      // immediately so the reply composer (or full-size composer tab) opens without waiting.
+      if (!(state && state.activePubkey)) {
+        const s = await call({ type: 'SIDECAR_GET_STATE' }).catch(() => null);
+        if (s && s.locked) return;
+        if (s && !state) state = s;
+      }
       await chrome.storage.session.remove(REPLY_REQUEST_KEY).catch(() => {});
-      if (!(Date.now() - (req.at || 0) < REPLY_REQUEST_TTL)) return;
-      // Freshly opened, the accounts may still be loading.
-      for (let i = 0; i < 200 && !(state && state.activePubkey); i++) await new Promise((r) => setTimeout(r, 25));
       await replyToPost(String(req.text || ''), { event: req.event || null, fromPage: !!req.fromPage });
     } finally {
       replyRequestBusy = false;

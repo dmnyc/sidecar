@@ -299,3 +299,89 @@ test('by id, the first relay that has it is the answer, not the slowest', async 
   assert.equal(got, note);
   assert.ok(Date.now() - t0 < 1000, 'it waited for the author’s relay list');
 });
+
+test('decodeNostrEventId decodes note1 and nevent1 to 64-hex and rejects non-event or invalid bech32', () => {
+  const prov = fs.readFileSync(path.join(ROOT, 'nostr-provider.js'), 'utf8');
+  const ctx = {};
+  vm.createContext(ctx);
+  vm.runInContext([
+    prov.match(/    const BECH32_ALPHABET = [^\n]*\n/)[0],
+    prov.match(/    const BECH32_GEN = [^\n]*\n/)[0],
+    lift('function decodeNostrEventId(bech)', prov),
+    'globalThis.decode = decodeNostrEventId;',
+  ].join('\n'), ctx);
+
+  const note = NT.nip19.noteEncode(ID);
+  const neventBare = NT.nip19.neventEncode({ id: ID });
+  const neventFull = NT.nip19.neventEncode({ id: ID, relays: ['wss://relay.example', 'wss://two.example'], author: AUTHOR, kind: 1 });
+  const naddr = NT.nip19.naddrEncode({ kind: 30023, pubkey: AUTHOR, identifier: 'hello' });
+  const npub = NT.nip19.npubEncode(AUTHOR);
+
+  assert.equal(ctx.decode(note), ID);
+  assert.equal(ctx.decode(note.toUpperCase()), ID);
+  assert.equal(ctx.decode(neventBare), ID);
+  assert.equal(ctx.decode(neventFull), ID);
+  assert.equal(ctx.decode(naddr), null, 'naddr must return null');
+  assert.equal(ctx.decode(npub), null, 'npub must return null');
+  // Flip one data character to corrupt the checksum
+  const flipped = note.slice(0, -1) + (note.endsWith('q') ? 'p' : 'q');
+  assert.equal(ctx.decode(flipped), null, 'corrupted checksum must be rejected');
+  assert.equal(ctx.decode(''), null);
+  assert.equal(ctx.decode('not-bech32'), null);
+});
+
+test('replyPagePatterns caches host patterns across tab switches and invalidates on refreshReplyPageMenu', async () => {
+  const bg = fs.readFileSync(path.join(ROOT, 'background.js'), 'utf8');
+  let storageReads = 0;
+  let observedHosts = ['zap.stream'];
+  const menuUpdates = [];
+  const ctx = {
+    BUILTIN_REPLY_HOSTS: ['primal.net'],
+    NOSTR_HOSTS_KEY: 'sidecar_nostr_hosts',
+    FIREFOX_MENUS: null,
+    sget: async () => {
+      storageReads++;
+      return { sidecar_settings: {}, sidecar_permissions: {}, sidecar_nostr_hosts: observedHosts.slice() };
+    },
+    chrome: {
+      contextMenus: {
+        update: (id, props, cb) => { menuUpdates.push({ id, props }); if (cb) cb(); },
+      },
+      runtime: { lastError: null },
+    },
+    syncReplyLinkMenuForActiveTab: () => {},
+    URL, String, Promise, Set, Array, Object,
+  };
+  vm.createContext(ctx);
+  vm.runInContext([
+    lift('function hostToMatchPattern(raw)', bg),
+    'let _replyPagePatternsCache = null;',
+    lift('async function replyPagePatterns()', bg),
+    lift('function urlMatchesReplyPatterns(url, patterns)', bg),
+    'let _replyLinkMenuVisible = null;',
+    lift('function syncReplyLinkMenuForUrl(url, patternsPromise)', bg),
+    lift('function refreshReplyPageMenu()', bg),
+    'globalThis.sync = syncReplyLinkMenuForUrl; globalThis.refresh = refreshReplyPageMenu;',
+  ].join('\n'), ctx);
+
+  // First call populates the cache from storage.
+  ctx.sync('https://zap.stream/');
+  await new Promise((r) => setImmediate(r));
+  assert.equal(storageReads, 1);
+  assert.deepEqual(plain(menuUpdates), [{ id: 'sidecar-reply-link', props: { visible: false } }]);
+
+  // Subsequent tab switches run synchronously from memory with zero extra storage reads.
+  ctx.sync('https://news.ycombinator.com/');
+  assert.equal(storageReads, 1, 'cached tab switch should not re-read storage');
+  assert.equal(menuUpdates.length, 2, 'cached tab switch should update synchronously');
+  assert.deepEqual(plain(menuUpdates[1]), { id: 'sidecar-reply-link', props: { visible: true } });
+
+  // refreshReplyPageMenu invalidates the cache and picks up newly observed hosts.
+  observedHosts = ['zap.stream', 'freshclient.example'];
+  ctx.refresh();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(storageReads, 2);
+  ctx.sync('https://freshclient.example/home');
+  assert.equal(storageReads, 2);
+  assert.deepEqual(plain(menuUpdates[menuUpdates.length - 1]), { id: 'sidecar-reply-link', props: { visible: false } });
+});

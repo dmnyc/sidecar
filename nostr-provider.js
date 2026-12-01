@@ -459,16 +459,23 @@
         if (obj.length < 40 || obj.length > 500000) return;
         const c = obj.charCodeAt(0);
         if (c !== 91 && c !== 123) return; // "[" or "{"
-        if (obj.indexOf("\"sig\"") === -1 && obj.indexOf("\"EVENT\"") === -1) return;
+        const firstSig = obj.indexOf("\"sig\"");
+        if (firstSig === -1 && obj.indexOf("\"EVENT\"") === -1) return;
+        // Skip JSON.parse on single huge non-article events (e.g. 150-450KB kind:3 follow lists),
+        // while keeping long-form articles (kind:30023/30024) and multi-event REST arrays.
+        if (obj.length > 120000 && !/"kind"\s*:\s*3002[34]\b/.test(obj)) {
+          if (firstSig === -1 || obj.indexOf("\"sig\"", firstSig + 6) === -1) return;
+        }
         try { scanPayload(JSON.parse(obj), depth + 1); } catch (_) {}
         return;
       }
+      if (typeof ArrayBuffer === "function" && (obj instanceof ArrayBuffer || ArrayBuffer.isView(obj))) return;
       if (Array.isArray(obj)) {
         if (obj[0] === "EVENT" && obj.length >= 3 && obj[2] && typeof obj[2] === "object") {
           recordEvent(obj[2]);
           return;
         }
-        if (obj.length <= 200) {
+        if (obj.length <= 100) {
           for (let i = 0; i < obj.length; i++) scanPayload(obj[i], depth + 1);
         }
         return;
@@ -504,13 +511,17 @@
     } catch (_) {}
 
     // 2. Worker & MessagePort passive observer (Iris, NoorNote)
+    const onPortMsg = (e) => {
+      const d = e && e.data;
+      if (d != null && (typeof d === "object" || typeof d === "string")) scanPayload(d, 0);
+    };
     try {
       if (typeof window.Worker === "function" && typeof Proxy === "function") {
         const OrigW = window.Worker;
         window.Worker = new Proxy(OrigW, {
           construct(Target, args, newTarget) {
             const w = Reflect.construct(Target, args, newTarget);
-            try { w.addEventListener("message", (e) => { if (e) scanPayload(e.data, 0); }); } catch (_) {}
+            try { w.addEventListener("message", onPortMsg); } catch (_) {}
             return w;
           },
         });
@@ -525,7 +536,7 @@
           MessagePort.prototype.addEventListener = function (type, fn, opts) {
             if (type === "message" && !this[HOOKED]) {
               this[HOOKED] = true;
-              try { origAdd.call(this, "message", (e) => { if (e) scanPayload(e.data, 0); }); } catch (_) {}
+              try { origAdd.call(this, "message", onPortMsg); } catch (_) {}
             }
             return origAdd.call(this, type, fn, opts);
           };
@@ -536,7 +547,7 @@
             set(fn) {
               if (!this[HOOKED] && typeof origAdd === "function") {
                 this[HOOKED] = true;
-                try { origAdd.call(this, "message", (e) => { if (e) scanPayload(e.data, 0); }); } catch (_) {}
+                try { origAdd.call(this, "message", onPortMsg); } catch (_) {}
               }
               return desc.set.call(this, fn);
             },
@@ -548,20 +559,53 @@
     } catch (_) {}
 
     // 3. fetch() JSON passive observer (REST/API-backed Nostr clients like Divine)
+    const MAX_FETCH_BYTES = 400000;
+    function readCappedText(clone) {
+      if (clone.body && typeof clone.body.getReader === "function" && typeof TextDecoder === "function") {
+        const reader = clone.body.getReader();
+        const dec = new TextDecoder();
+        let total = 0;
+        let out = "";
+        function step() {
+          return reader.read().then((r) => {
+            if (!r || r.done) {
+              out += dec.decode();
+              return out;
+            }
+            const v = r.value;
+            const n = v ? v.byteLength : 0;
+            total += n;
+            if (total > MAX_FETCH_BYTES) {
+              try { reader.cancel().catch(() => {}); } catch (_) {}
+              return null;
+            }
+            if (n) out += dec.decode(v, { stream: true });
+            return step();
+          });
+        }
+        return step();
+      }
+      return clone.text().then((txt) => (txt && txt.length <= MAX_FETCH_BYTES ? txt : null));
+    }
     try {
       if (typeof window.fetch === "function") {
         const origFetch = window.fetch;
         window.fetch = function () {
           return origFetch.apply(this, arguments).then((res) => {
             try {
-              const ct = (res && res.headers && res.headers.get("content-type")) || "";
-              if (ct.indexOf("json") !== -1 && typeof res.clone === "function") {
-                res.clone().text().then((txt) => {
-                  if (txt && txt.length < 400000 && txt.indexOf("\"pubkey\"") !== -1 && txt.indexOf("\"sig\"") !== -1) {
-                    scanPayload(txt, 0);
-                  }
-                }).catch(() => {});
+              if (!res || !res.ok || res.type === "opaque" || typeof res.clone !== "function") return res;
+              const ct = (res.headers && res.headers.get("content-type")) || "";
+              if (ct.indexOf("json") === -1) return res;
+              const clRaw = res.headers && res.headers.get("content-length");
+              if (clRaw !== null && clRaw !== "") {
+                const cl = Number(clRaw);
+                if (isFinite(cl) && (cl <= 0 || cl > MAX_FETCH_BYTES)) return res;
               }
+              readCappedText(res.clone()).then((txt) => {
+                if (txt && txt.indexOf("\"pubkey\"") !== -1 && txt.indexOf("\"sig\"") !== -1) {
+                  scanPayload(txt, 0);
+                }
+              }).catch(() => {});
             } catch (_) {}
             return res;
           });
@@ -610,6 +654,57 @@
       return null;
     }
 
+    const BECH32_ALPHABET = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+    const BECH32_GEN = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
+    function decodeNostrEventId(bech) {
+      const s = String(bech || "").toLowerCase();
+      const sep = s.lastIndexOf("1");
+      if (sep < 4 || sep + 7 > s.length) return null;
+      const hrp = s.slice(0, sep);
+      if (hrp !== "note" && hrp !== "nevent") return null;
+      let chk = 1;
+      const step = (v) => {
+        const b = chk >>> 25;
+        chk = ((chk & 0x1ffffff) << 5) ^ v;
+        for (let j = 0; j < 5; j++) if ((b >>> j) & 1) chk ^= BECH32_GEN[j];
+      };
+      for (let i = 0; i < hrp.length; i++) step(hrp.charCodeAt(i) >>> 5);
+      step(0);
+      for (let i = 0; i < hrp.length; i++) step(hrp.charCodeAt(i) & 31);
+      const dataLen = s.length - sep - 1;
+      const bytes = [];
+      let acc = 0, bits = 0;
+      for (let i = 0; i < dataLen; i++) {
+        const v = BECH32_ALPHABET.indexOf(s[sep + 1 + i]);
+        if (v === -1) return null;
+        step(v);
+        if (i < dataLen - 6) {
+          acc = (acc << 5) | v;
+          bits += 5;
+          while (bits >= 8) {
+            bits -= 8;
+            bytes.push((acc >>> bits) & 255);
+          }
+        }
+      }
+      if (chk !== 1 || bits >= 5 || ((acc << (8 - bits)) & 255) !== 0) return null;
+      const hexAt = (off) => {
+        let out = "";
+        for (let i = 0; i < 32; i++) out += bytes[off + i].toString(16).padStart(2, "0");
+        return out;
+      };
+      if (hrp === "note") return bytes.length === 32 ? hexAt(0) : null;
+      let i = 0;
+      while (i + 2 <= bytes.length) {
+        const t = bytes[i], l = bytes[i + 1];
+        i += 2;
+        if (i + l > bytes.length) return null;
+        if (t === 0 && l === 32) return hexAt(i);
+        i += l;
+      }
+      return null;
+    }
+
     function resolveHexWithCache(hex, layer) {
       hex = String(hex || "").toLowerCase();
       if (repostInnerById.has(hex)) {
@@ -620,12 +715,26 @@
       return { layer, id: hex, event: rec ? rec.ev : null };
     }
 
+    function resolveBech32WithCache(ref, layer) {
+      ref = String(ref || "").toLowerCase();
+      const hex = decodeNostrEventId(ref);
+      if (hex) {
+        if (repostInnerById.has(hex)) {
+          const inner = repostInnerById.get(hex);
+          return { layer: layer + "+repost-unwrap", id: inner.id.toLowerCase(), event: inner };
+        }
+        const rec = eventsById.get(hex);
+        if (rec) return { layer, id: hex, ref, event: rec.ev };
+      }
+      return { layer, ref, event: null };
+    }
+
     function checkExplicitAttr(el) {
       if (!el || !el.getAttribute) return null;
       for (let i = 0; i < ATTR_BECH32.length; i++) {
         const v = el.getAttribute(ATTR_BECH32[i]);
         const m = v && v.match(BECH32_RE);
-        if (m) return { layer: "L1-attr-bech32:" + ATTR_BECH32[i], ref: m[1].toLowerCase(), event: null };
+        if (m) return resolveBech32WithCache(m[1], "L1-attr-bech32:" + ATTR_BECH32[i]);
       }
       for (let i = 0; i < ATTR_HEX.length; i++) {
         const v = el.getAttribute(ATTR_HEX[i]);
@@ -690,16 +799,13 @@
       return false;
     }
 
-    function hasStandaloneShortProse(prose, container, tText) {
+    function hasStandaloneShortProse(prose, cText, getLeafTexts, tText) {
       if (!prose || /^\d+$/.test(prose)) return false;
       if (tText === prose) return true;
-      const leaves = container.querySelectorAll ? container.querySelectorAll("p, div, span") : [];
-      for (let i = 0; i < leaves.length; i++) {
-        if (leaves[i].children.length === 0 && cleanProse(leaves[i].textContent) === prose) return true;
-      }
+      if (getLeafTexts().has(prose)) return true;
       if (prose.length >= 3) {
         const re = new RegExp("(?:^|\\s)" + escapeRe(prose) + "(?:$|\\s)", "i");
-        return re.test(cleanProse(container.innerText || container.textContent || ""));
+        return re.test(cText);
       }
       return false;
     }
@@ -709,27 +815,28 @@
       const kids = cur.children || [];
       for (let i = 0; i < kids.length; i++) {
         const ch = kids[i];
+        const chText = ch.textContent || "";
         if (ch === target || (ch.contains && ch.contains(target))) {
-          parts.push(ch.innerText || ch.textContent || "");
+          parts.push(chText);
           continue;
         }
-        const isNestedCard = ch.children && ch.children.length >= 2 && ch.querySelector && ch.querySelector("button, time") && (ch.innerText || "").length >= 25;
-        if (!isNestedCard) parts.push(ch.innerText || ch.textContent || "");
+        const isNestedCard = ch.children && ch.children.length >= 2 && ch.querySelector && ch.querySelector("button, time") && chText.trim().length >= 25;
+        if (!isNestedCard) parts.push(chText);
       }
       return cleanProse(parts.join(" "));
     }
 
-    function scoreEvent(rec, cur, cText, cImgs, cTimes, tText, tImgs, tTimes, tEl, step, shallowText) {
+    function scoreEvent(rec, cText, cImgSet, cTimes, tText, tImgSet, tTimes, tEl, step, shallowText, getLeafTexts) {
       const ev = rec.ev, prose = rec.prose, title = rec.title, media = rec.media;
       const prof = profilesByPk.get(ev.pubkey.toLowerCase()) || { names: [], avatars: [] };
       const authorNameC = prof.names.some((n) => cText.indexOf(n) !== -1);
       const authorNameT = prof.names.some((n) => tText === n || (n.length >= 3 && tText.indexOf(n) !== -1));
-      const avatarC = prof.avatars.some((k) => cImgs.indexOf(k) !== -1);
-      const avatarT = prof.avatars.some((k) => tImgs.indexOf(k) !== -1);
+      const avatarC = prof.avatars.some((k) => cImgSet.has(k));
+      const avatarT = prof.avatars.some((k) => tImgSet.has(k));
       const timeHitC = cTimes.some((ts) => Math.abs(ts - ev.created_at) <= 65);
       const timeHitT = tTimes.some((ts) => Math.abs(ts - ev.created_at) <= 65);
-      const mediaC = media.length > 0 && media.some((k) => cImgs.indexOf(k) !== -1);
-      const mediaT = media.length > 0 && media.some((k) => tImgs.indexOf(k) !== -1);
+      const mediaC = media.length > 0 && media.some((k) => cImgSet.has(k));
+      const mediaT = media.length > 0 && media.some((k) => tImgSet.has(k));
 
       let score = 0, strong = false;
       const sigs = [];
@@ -743,13 +850,15 @@
       let proseHit = false;
       if (prose && prose.length >= 16) {
         const open = prose.slice(0, Math.min(36, prose.length));
-        const cov = wordCoverage(prose.slice(0, 140), cText);
-        if (cText.indexOf(open) !== -1 && cov >= 0.55) {
-          proseHit = true; strong = true; score += 70 + Math.round(cov * 25); sigs.push("opening");
-          if (shallowText && shallowText.indexOf(open) !== -1) { score += 35; sigs.push("own"); }
+        if (cText.indexOf(open) !== -1) {
+          const cov = wordCoverage(prose.slice(0, 140), cText);
+          if (cov >= 0.55) {
+            proseHit = true; strong = true; score += 70 + Math.round(cov * 25); sigs.push("opening");
+            if (shallowText && shallowText.indexOf(open) !== -1) { score += 35; sigs.push("own"); }
+          }
         }
       } else if (prose && prose.length >= 1) {
-        if (hasStandaloneShortProse(prose, cur, tText) && (authorNameC || avatarC || timeHitC || mediaC)) {
+        if ((authorNameC || avatarC || timeHitC || mediaC) && hasStandaloneShortProse(prose, cText, getLeafTexts, tText)) {
           proseHit = true; score += 45; sigs.push("short");
           if (shallowText && shallowText.indexOf(prose) !== -1) score += 20;
         }
@@ -802,13 +911,13 @@
       const directA = target && target.closest ? target.closest("a[href]") : null;
       const directRef = (directA && extractLinkRefFromHref(directA.getAttribute("href"))) || extractLinkRefFromHref(linkUrl);
       if (directRef) {
-        if (directRef.kind === "bech32") return { layer: "L0-direct-link-bech32", ref: directRef.ref, event: null };
+        if (directRef.kind === "bech32") return resolveBech32WithCache(directRef.ref, "L0-direct-link-bech32");
         return resolveHexWithCache(directRef.hex, "L0-direct-link-hex");
       }
 
       if (!target || target.nodeType !== 1) return null;
       const tText = cleanProse(target.innerText || target.textContent || "");
-      const tImgs = elementImgKeys(target);
+      const tImgSet = new Set(elementImgKeys(target));
       const tTimes = elementTimestamps(target);
 
       // Find nearest explicit L1 DOM attribute within 11 steps
@@ -831,11 +940,26 @@
           const cImgs = elementImgKeys(cur);
           if (!cText && !cImgs.length) continue;
           if (cText.length > 5000) break;
+          const cImgSet = new Set(cImgs);
           const cTimes = elementTimestamps(cur);
           const sText = shallowCardText(cur, target);
+          let leafTexts = null;
+          const nodeCur = cur;
+          const getLeafTexts = () => {
+            if (leafTexts) return leafTexts;
+            leafTexts = new Set();
+            const nodes = nodeCur.querySelectorAll ? nodeCur.querySelectorAll("p, div, span") : [];
+            for (let i = 0; i < nodes.length; i++) {
+              if (nodes[i].children.length === 0) {
+                const lt = cleanProse(nodes[i].textContent);
+                if (lt) leafTexts.add(lt);
+              }
+            }
+            return leafTexts;
+          };
           const hits = [];
           eventsById.forEach((rec) => {
-            const sc = scoreEvent(rec, cur, cText, cImgs, cTimes, tText, tImgs, tTimes, target, step, sText);
+            const sc = scoreEvent(rec, cText, cImgSet, cTimes, tText, tImgSet, tTimes, target, step, sText, getLeafTexts);
             if (sc) hits.push(sc);
           });
           if (hits.length === 1) {
@@ -881,7 +1005,7 @@
         if (refs.size === 1) {
           const only = refs.values().next().value;
           return only.kind === "bech32"
-            ? { layer: "L3-card-unique-link", ref: only.ref, event: null }
+            ? resolveBech32WithCache(only.ref, "L3-card-unique-link")
             : resolveHexWithCache(only.hex, "L3-card-unique-hex");
         }
         if (refs.size > 1) break;

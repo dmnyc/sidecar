@@ -3888,7 +3888,11 @@ function hostToMatchPattern(raw) {
   return '*://' + h + '/*';
 }
 
+let _replyPagePatternsCache = null;
 async function replyPagePatterns() {
+  if (typeof _replyPagePatternsCache !== 'undefined' && Array.isArray(_replyPagePatternsCache)) {
+    return _replyPagePatternsCache;
+  }
   const set = new Set();
   for (const h of BUILTIN_REPLY_HOSTS) {
     const p = hostToMatchPattern(h);
@@ -3917,7 +3921,9 @@ async function replyPagePatterns() {
       if (p) set.add(p);
     }
   } catch (_) {}
-  return Array.from(set);
+  const out = Array.from(set);
+  if (typeof _replyPagePatternsCache !== 'undefined') _replyPagePatternsCache = out;
+  return out;
 }
 
 function urlMatchesReplyPatterns(url, patterns) {
@@ -3950,14 +3956,19 @@ const FIREFOX_MENUS =
 let _replyLinkMenuVisible = null;
 function syncReplyLinkMenuForUrl(url, patternsPromise) {
   if (FIREFOX_MENUS || !chrome.contextMenus || typeof chrome.contextMenus.update !== 'function') return;
-  (patternsPromise || replyPagePatterns()).then((patterns) => {
+  const apply = (patterns) => {
     const visible = !urlMatchesReplyPatterns(url, patterns);
     if (visible === _replyLinkMenuVisible) return;
     _replyLinkMenuVisible = visible;
     try {
       chrome.contextMenus.update('sidecar-reply-link', { visible }, () => void chrome.runtime.lastError);
     } catch (_) {}
-  }).catch(() => {});
+  };
+  if (!patternsPromise && typeof _replyPagePatternsCache !== 'undefined' && Array.isArray(_replyPagePatternsCache)) {
+    apply(_replyPagePatternsCache);
+    return;
+  }
+  (patternsPromise || replyPagePatterns()).then(apply).catch(() => {});
 }
 
 function syncReplyLinkMenuForActiveTab(patternsPromise) {
@@ -3972,6 +3983,7 @@ function syncReplyLinkMenuForActiveTab(patternsPromise) {
 }
 
 function refreshReplyPageMenu() {
+  if (typeof _replyPagePatternsCache !== 'undefined') _replyPagePatternsCache = null;
   if (!chrome.contextMenus || typeof chrome.contextMenus.update !== 'function') return;
   const p = replyPagePatterns();
   p.then((patterns) => {
@@ -4072,6 +4084,7 @@ function createPayMenu() {
       // Anywhere on a Nostr client page (feed cards, comments, replies, photos, videos,
       // selections) — scoped by documentUrlPatterns to known, paired, custom, and observed
       // Nostr client hosts so non-Nostr sites stay clean.
+      if (typeof _replyPagePatternsCache !== 'undefined') _replyPagePatternsCache = null;
       if (typeof _replyLinkMenuVisible !== 'undefined') _replyLinkMenuVisible = null;
       if (typeof _replyLinkHiddenByOnShown !== 'undefined') _replyLinkHiddenByOnShown = false;
       if (typeof replyPagePatterns === 'function') {
@@ -4240,6 +4253,13 @@ function installReplyMenuDedup() {
   }
 }
 installReplyMenuDedup();
+if (chrome.storage && chrome.storage.onChanged) {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes && changes.sidecar_permissions) {
+      refreshReplyPageMenu();
+    }
+  });
+}
 
 chrome.contextMenus &&
   chrome.contextMenus.onClicked.addListener((info, tab) => {

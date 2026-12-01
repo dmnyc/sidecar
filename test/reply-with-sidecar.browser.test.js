@@ -514,11 +514,13 @@ test('multi-level thread intent: parent-attr shadowing, nested L1/L2 replies, in
       let gotId = resp && resp.ok && resp.result ? (resp.result.id || (resp.result.event && resp.result.event.id) || resp.result.ref) : null;
       if (gotId && /^(?:note|nevent)1/i.test(gotId)) { const d = NT.nip19.decode(gotId.toLowerCase()); gotId = d.type === 'note' ? d.data : d.data.id; }
       assert.equal(gotId, expectedId, label + ' (got ' + JSON.stringify(resp) + ')');
+      return resp;
     };
 
     await expectTarget('#root-prose', root.id, 'root prose');
     await expectTarget('#r1-prose', reply1.id, 'L1 reply must override parent data-event=ROOT');
-    await expectTarget('#inline-mention', mentioned.id, 'direct right-click on inline nostr:nevent link', { linkUrl: 'nostr:' + mentionedNevent });
+    const mentionResp = await expectTarget('#inline-mention', mentioned.id, 'direct right-click on inline nostr:nevent link', { linkUrl: 'nostr:' + mentionedNevent });
+    assert.equal(mentionResp && mentionResp.result && mentionResp.result.event && mentionResp.result.event.id, mentioned.id, 'direct nevent1 link should resolve cached event on 0ms fast path');
     await expectTarget('#r2-prose', reply2.id, 'double-nested L2 reply must not be shadowed by L1 or Replying-to link');
     await expectTarget('#fire-cal-prose', fireCal.id, 'identical short reply #1 disambiguated by Calvin avatar/time');
     await expectTarget('#fire-dan-prose', fireDan.id, 'identical short reply #2 disambiguated by Dana avatar/time');
