@@ -3920,12 +3920,65 @@ async function replyPagePatterns() {
   return Array.from(set);
 }
 
+function urlMatchesReplyPatterns(url, patterns) {
+  let host = '';
+  try {
+    const u = new URL(url);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
+    host = u.hostname.toLowerCase();
+  } catch (_) { return false; }
+  if (!host) return false;
+  for (const pat of patterns) {
+    const m = pat.match(/^\*:\/\/([^/]+)\/\*$/);
+    if (!m) continue;
+    const h = m[1];
+    if (h.startsWith('*.')) {
+      const base = h.slice(2);
+      if (host === base || host.endsWith('.' + base)) return true;
+    } else if (host === h) {
+      return true;
+    }
+  }
+  return false;
+}
+
+const FIREFOX_MENUS =
+  (typeof browser !== 'undefined' && browser.contextMenus && browser.contextMenus.onShown && typeof browser.contextMenus.refresh === 'function')
+    ? browser.contextMenus
+    : (chrome.contextMenus && chrome.contextMenus.onShown && typeof chrome.contextMenus.refresh === 'function' ? chrome.contextMenus : null);
+
+let _replyLinkMenuVisible = null;
+function syncReplyLinkMenuForUrl(url, patternsPromise) {
+  if (FIREFOX_MENUS || !chrome.contextMenus || typeof chrome.contextMenus.update !== 'function') return;
+  (patternsPromise || replyPagePatterns()).then((patterns) => {
+    const visible = !urlMatchesReplyPatterns(url, patterns);
+    if (visible === _replyLinkMenuVisible) return;
+    _replyLinkMenuVisible = visible;
+    try {
+      chrome.contextMenus.update('sidecar-reply-link', { visible }, () => void chrome.runtime.lastError);
+    } catch (_) {}
+  }).catch(() => {});
+}
+
+function syncReplyLinkMenuForActiveTab(patternsPromise) {
+  if (FIREFOX_MENUS || !chrome.tabs || typeof chrome.tabs.query !== 'function') return;
+  try {
+    chrome.tabs.query({ active: true, lastFocusedWindow: true }, (tabs) => {
+      void chrome.runtime.lastError;
+      const tab = Array.isArray(tabs) ? tabs[0] : null;
+      syncReplyLinkMenuForUrl(tab && tab.url, patternsPromise);
+    });
+  } catch (_) {}
+}
+
 function refreshReplyPageMenu() {
   if (!chrome.contextMenus || typeof chrome.contextMenus.update !== 'function') return;
-  replyPagePatterns().then((patterns) => {
+  const p = replyPagePatterns();
+  p.then((patterns) => {
     try {
       chrome.contextMenus.update('sidecar-reply-page', { documentUrlPatterns: patterns }, () => void chrome.runtime.lastError);
     } catch (_) {}
+    syncReplyLinkMenuForActiveTab(Promise.resolve(patterns));
   }).catch(() => {});
 }
 
@@ -3957,7 +4010,7 @@ function startReply(info, tab) {
       if (settled) return;
       settled = true;
       const res = resp && resp.ok && resp.result ? resp.result : null;
-      const text = (res && (res.ref || res.id)) || (!fromPage ? linkUrl : '');
+      const text = (res && (res.ref || res.id)) || linkUrl || '';
       const ev = (res && res.event) || null;
       deliver(text, ev);
     };
@@ -3974,7 +4027,7 @@ function startReply(info, tab) {
     }
     return;
   }
-  deliver(!fromPage ? linkUrl : '', null);
+  deliver(linkUrl || '', null);
 }
 
 function createPayMenu() {
@@ -4019,15 +4072,20 @@ function createPayMenu() {
       // Anywhere on a Nostr client page (feed cards, comments, replies, photos, videos,
       // selections) — scoped by documentUrlPatterns to known, paired, custom, and observed
       // Nostr client hosts so non-Nostr sites stay clean.
+      if (typeof _replyLinkMenuVisible !== 'undefined') _replyLinkMenuVisible = null;
+      if (typeof _replyLinkHiddenByOnShown !== 'undefined') _replyLinkHiddenByOnShown = false;
       if (typeof replyPagePatterns === 'function') {
         replyPagePatterns().then((patterns) => {
           if (!patterns.length) return;
           create({
             id: 'sidecar-reply-page',
             title: t('Reply with Sidecar'),
-            contexts: ['page', 'image', 'video', 'selection'],
+            contexts: ['page', 'link', 'image', 'video', 'selection'],
             documentUrlPatterns: patterns,
           });
+          if (typeof syncReplyLinkMenuForActiveTab === 'function') {
+            syncReplyLinkMenuForActiveTab(Promise.resolve(patterns));
+          }
         }).catch(() => {});
       }
     });
@@ -4129,6 +4187,59 @@ async function openHighlight(info, tab, t) {
   );
 }
 chrome.runtime.onStartup && chrome.runtime.onStartup.addListener(createPayMenu);
+
+// Prevent duplicate "Reply with Sidecar" entries when a Nostr client renders a linked
+// image/video/selection (e.g. zap.stream cards: <a href="/naddr1..."><img></a>), which
+// matches both sidecar-reply-page (host-scoped) and sidecar-reply-link (web-wide link).
+// Firefox exposes contextMenus.onShown + refresh() for exact per-menu deduplication;
+// Chrome hides sidecar-reply-link whenever the active tab is already a Nostr client host
+// (where sidecar-reply-page covers page, link, image, video, and selection as one item).
+let _replyLinkHiddenByOnShown = false;
+function installReplyMenuDedup() {
+  if (FIREFOX_MENUS) {
+    FIREFOX_MENUS.onShown.addListener((info) => {
+      const ids = Array.isArray(info && info.menuIds) ? info.menuIds : [];
+      if (ids.includes('sidecar-reply-page') && ids.includes('sidecar-reply-link')) {
+        _replyLinkHiddenByOnShown = true;
+        try { Promise.resolve(FIREFOX_MENUS.update('sidecar-reply-link', { visible: false })).catch(() => {}); } catch (_) {}
+        try { Promise.resolve(FIREFOX_MENUS.refresh()).catch(() => {}); } catch (_) {}
+      } else if (_replyLinkHiddenByOnShown && !ids.includes('sidecar-reply-page')) {
+        _replyLinkHiddenByOnShown = false;
+        try { Promise.resolve(FIREFOX_MENUS.update('sidecar-reply-link', { visible: true })).catch(() => {}); } catch (_) {}
+        try { Promise.resolve(FIREFOX_MENUS.refresh()).catch(() => {}); } catch (_) {}
+      }
+    });
+    if (FIREFOX_MENUS.onHidden) {
+      FIREFOX_MENUS.onHidden.addListener(() => {
+        if (!_replyLinkHiddenByOnShown) return;
+        _replyLinkHiddenByOnShown = false;
+        try { Promise.resolve(FIREFOX_MENUS.update('sidecar-reply-link', { visible: true })).catch(() => {}); } catch (_) {}
+      });
+    }
+    return;
+  }
+  if (chrome.tabs) {
+    chrome.tabs.onActivated && chrome.tabs.onActivated.addListener(({ tabId }) => {
+      try {
+        chrome.tabs.get(tabId, (tab) => {
+          void chrome.runtime.lastError;
+          if (tab) syncReplyLinkMenuForUrl(tab.url);
+        });
+      } catch (_) {}
+    });
+    chrome.tabs.onUpdated && chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+      if (tab && tab.active && (changeInfo.url || changeInfo.status === 'loading')) {
+        syncReplyLinkMenuForUrl(changeInfo.url || tab.url);
+      }
+    });
+  }
+  if (chrome.windows && chrome.windows.onFocusChanged) {
+    chrome.windows.onFocusChanged.addListener((winId) => {
+      if (winId !== chrome.windows.WINDOW_ID_NONE) syncReplyLinkMenuForActiveTab();
+    });
+  }
+}
+installReplyMenuDedup();
 
 chrome.contextMenus &&
   chrome.contextMenus.onClicked.addListener((info, tab) => {

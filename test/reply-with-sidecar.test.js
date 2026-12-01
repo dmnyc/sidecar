@@ -126,7 +126,7 @@ test('an open panel is told at once', async () => {
 
 test('the menu offers link replies across the web and page replies strictly scoped to Nostr client hosts', () => {
   assert.match(bg, /id: 'sidecar-reply-link', title: t\('Reply with Sidecar'\), contexts: \['link'\], targetUrlPatterns: REPLY_URL_PATTERNS/);
-  assert.match(bg, /id: 'sidecar-reply-page',[\s\S]*?contexts: \['page', 'image', 'video', 'selection'\],[\s\S]*?documentUrlPatterns: patterns/);
+  assert.match(bg, /id: 'sidecar-reply-page',[\s\S]*?contexts: \['page', 'link', 'image', 'video', 'selection'\],[\s\S]*?documentUrlPatterns: patterns/);
   // hostToMatchPattern strips ports (required by Chrome/Firefox match patterns) and rejects invalid hosts
   const ctx = { String };
   vm.createContext(ctx);
@@ -170,6 +170,84 @@ test('page right-clicks resolve via the tab and never fall back to pageUrl when 
   assert.equal(miss.w.stored.sidecar_reply_request.text, '');
   assert.equal(miss.w.stored.sidecar_reply_request.event, null);
   assert.equal(miss.w.stored.sidecar_reply_request.fromPage, true);
+});
+
+
+test('duplicate Reply with Sidecar entries are prevented on linked cards in both Firefox (onShown) and Chrome (active-tab host)', async () => {
+  // 1. Firefox: contextMenus.onShown hides sidecar-reply-link whenever sidecar-reply-page is also shown
+  let onShownCb = null;
+  let onHiddenCb = null;
+  const ffUpdates = [];
+  let ffRefreshes = 0;
+  const ffMenus = {
+    onShown: { addListener: (cb) => { onShownCb = cb; } },
+    onHidden: { addListener: (cb) => { onHiddenCb = cb; } },
+    update: (id, props) => { ffUpdates.push({ id, props }); return Promise.resolve(); },
+    refresh: () => { ffRefreshes++; return Promise.resolve(); },
+  };
+  const ffCtx = {
+    browser: { contextMenus: ffMenus },
+    chrome: { contextMenus: ffMenus, runtime: {} },
+    Array, Promise,
+  };
+  vm.createContext(ffCtx);
+  vm.runInContext([
+    'const FIREFOX_MENUS = browser.contextMenus; let _replyLinkHiddenByOnShown = false;',
+    lift('function installReplyMenuDedup()', bg),
+    'installReplyMenuDedup();',
+  ].join('\n'), ffCtx);
+  assert.equal(typeof onShownCb, 'function', 'Firefox onShown listener not installed');
+  // zap.stream card (<a href="/naddr1..."><img></a>) activates both link and image -> both items in menuIds
+  onShownCb({ menuIds: ['sidecar-pay-qr', 'sidecar-reply-link', 'sidecar-reply-page'] });
+  assert.deepEqual(plain(ffUpdates), [{ id: 'sidecar-reply-link', props: { visible: false } }]);
+  assert.equal(ffRefreshes, 1);
+  // Closing the menu restores sidecar-reply-link for non-Nostr sites
+  onHiddenCb();
+  assert.deepEqual(plain(ffUpdates), [
+    { id: 'sidecar-reply-link', props: { visible: false } },
+    { id: 'sidecar-reply-link', props: { visible: true } },
+  ]);
+  // Non-Nostr site link only has sidecar-reply-link -> untouched
+  onShownCb({ menuIds: ['sidecar-reply-link'] });
+  assert.equal(ffUpdates.length, 2);
+  assert.equal(ffRefreshes, 1);
+
+  // 2. Chrome (no onShown): hides sidecar-reply-link on Nostr client tabs, restores on non-Nostr tabs
+  const chUpdates = [];
+  const chCtx = {
+    chrome: {
+      contextMenus: { update: (id, props, cb) => { chUpdates.push({ id, props }); if (cb) cb(); } },
+      runtime: { lastError: null },
+    },
+    URL, String, Promise,
+    replyPagePatterns: async () => ['*://zap.stream/*', '*://*.flotilla.social/*', '*://primal.net/*'],
+  };
+  vm.createContext(chCtx);
+  vm.runInContext([
+    'const FIREFOX_MENUS = null; let _replyLinkMenuVisible = null;',
+    lift('function urlMatchesReplyPatterns(url, patterns)', bg),
+    lift('function syncReplyLinkMenuForUrl(url, patternsPromise)', bg),
+    'globalThis.matchUrl = urlMatchesReplyPatterns; globalThis.sync = syncReplyLinkMenuForUrl;',
+  ].join('\n'), chCtx);
+  assert.equal(chCtx.matchUrl('https://zap.stream/', ['*://zap.stream/*']), true);
+  assert.equal(chCtx.matchUrl('https://group.flotilla.social/spaces', ['*://*.flotilla.social/*']), true);
+  assert.equal(chCtx.matchUrl('https://flotilla.social/', ['*://*.flotilla.social/*']), true);
+  assert.equal(chCtx.matchUrl('https://github.com/org/repo', ['*://zap.stream/*']), false);
+
+  chCtx.sync('https://zap.stream/');
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(plain(chUpdates), [{ id: 'sidecar-reply-link', props: { visible: false } }]);
+  // Same visibility state is a no-op
+  chCtx.sync('https://primal.net/home');
+  await new Promise((r) => setImmediate(r));
+  assert.equal(chUpdates.length, 1);
+  // Switching to a non-Nostr tab restores link replies across the web
+  chCtx.sync('https://news.ycombinator.com/');
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(plain(chUpdates), [
+    { id: 'sidecar-reply-link', props: { visible: false } },
+    { id: 'sidecar-reply-link', props: { visible: true } },
+  ]);
 });
 
 test('findPostRef decodes post-shaped 64-hex routes while refusing profile hexes and unrelated hashes', () => {
