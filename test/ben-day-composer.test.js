@@ -38,7 +38,7 @@ test('Both receipt and banner "Your note is live." headlines use --font-display 
   const sharedBanner = sharedCss.match(/\.post-banner-msg \{([^}]+)\}/);
   assert.ok(sharedBanner, 'expected shared .post-banner-msg rule');
   assert.match(sharedBanner[1], /font-family:\s*var\(--font-display\);/);
-  assert.match(sharedBanner[1], /15px \* var\(--display-scale, 1\)/);
+  assert.match(sharedBanner[1], /18px \* var\(--display-scale, 1\)/);
 
   const receipt = css.match(/\[data-theme="ben-day"\] \.compose-done-title \{([^}]+)\}/);
   assert.ok(receipt, 'expected Ben Day .compose-done-title rule');
@@ -47,7 +47,7 @@ test('Both receipt and banner "Your note is live." headlines use --font-display 
   const bannerMsg = css.match(/\[data-theme="ben-day"\] \.post-banner-msg \{([^}]+)\}/);
   assert.ok(bannerMsg, 'expected Ben Day .post-banner-msg rule');
   assert.match(bannerMsg[1], /font-weight:\s*400;/);
-  assert.match(bannerMsg[1], /font-size:\s*17px;/);
+  assert.doesNotMatch(bannerMsg[1], /font-size:/);
 });
 
 test('Ben Day styles .post-banner as an inked white comic panel with red primary + white secondary buttons', () => {
