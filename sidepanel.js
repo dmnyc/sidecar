@@ -2346,18 +2346,17 @@
       modal.classList.add('compose-modal'); // same reason as the post composer
       const err = h('div', { className: 'error' });
 
-      // Who this posts as. Same block the note composer uses — a public comment
-      // signed by an account you might not have realized was active is exactly the
-      // mistake this prevents.
-      const active = state.accounts.find((a) => a.pubkey === state.activePubkey);
-      const author = h('div', { className: 'compose-author' });
-      author.append(avatarEl(active || {}, 'compose-author-av'));
-      author.append(
-        h('div', { className: 'compose-author-info' }, [
-          h('span', { className: 'compose-author-eyebrow', textContent: t('Commenting as') }),
-          h('span', { className: 'compose-author-name', textContent: active ? displayName(active) : '\u2014' }),
-        ])
-      );
+      // Who this posts as. Same capsule + switcher format the signing card and note
+      // composer use — picking another account signs and publishes the comment as that
+      // account without changing Sidecar's global active account.
+      let commentPubkey = state.activePubkey;
+      const authorPicker = createAccountPicker({
+        eyebrow: t('Commenting as'),
+        accounts: () => state.accounts || [],
+        pubkey: commentPubkey,
+        onChange: (pk) => { commentPubkey = pk; },
+      });
+      const author = authorPicker.el;
 
       const tabWrite = h('button', { className: 'compose-tab active', textContent: t('Write') });
       const tabPreview = h('button', { className: 'compose-tab', textContent: t('Preview') });
@@ -2480,16 +2479,17 @@
       async function doPost() {
         const text = commentEditor.getText().trim();
         showCommentEditor(); // the countdown may have replaced the pane
+        authorPicker.setDisabled(true);
         post.disabled = true;
         post.textContent = t('Posting\u2026');
         try {
           // Same opt-out the note composer honours (Settings → "Show client tag").
           const settings = await call({ type: 'SIDECAR_GET_SETTINGS' });
           const withClient = !(settings && settings.showClientTag === false);
-          const signed = await call({
-            type: 'SIDECAR_OWNER_SIGN',
-            event: buildWebComment(target, window.SidecarCore.linkBareRefs(text, NT), withClient),
-          });
+          const signed = await call(ownerSignMsg(
+            buildWebComment(target, window.SidecarCore.linkBareRefs(text, NT), withClient),
+            commentPubkey
+          ));
           await publishSigned(signed);
           // Only after it's actually out. Dropping the draft on a failed publish would
           // lose the text at the exact moment the user still needs it.
@@ -2517,6 +2517,7 @@
           toast(t('Comment posted'), 'success');
         } catch (e) {
           err.textContent = (e && e.message) || t('Could not post that comment.');
+          authorPicker.setDisabled(false);
           post.disabled = false;
           post.textContent = t('Post comment');
         }
@@ -2545,7 +2546,7 @@
           modal,
           // Was drawn unconditionally inside the countdown before the strip became a
           // parameter. A comment carries an identity as publicly as a note does.
-          author: composeAuthorStrip(),
+          author: composeAuthorStrip(commentPubkey, t('Commenting as')),
           secs,
           title: t('Posting your comment'),
           hint: t('Check the page and your comment before it posts.'),
@@ -5663,7 +5664,7 @@
   const withAuth = (params) => Object.assign({}, params, authParams);
   const poolGet = (relays, filter, params) => getPool().get(relays, filter, withAuth(params));
   const poolQuerySync = (relays, filter, params) => getPool().querySync(relays, filter, withAuth(params));
-  const poolPublish = (relays, event, params) => getPool().publish(relays, event, withAuth(params));
+  const poolPublish = (relays, event, params) => getPool().publish(relays, event, (typeof state !== 'undefined' && event && event.pubkey && state.activePubkey && event.pubkey !== state.activePubkey) ? Object.assign({}, params, { onauth: (tpl) => call({ type: 'SIDECAR_OWNER_SIGN', event: tpl, expectedPubkey: event.pubkey, asPubkey: event.pubkey }) }) : withAuth(params));
   const poolSubscribeMany = (relays, filters, params) => getPool().subscribeMany(relays, filters, withAuth(params));
   const poolSubscribeManyEose = (relays, filters, params) => getPool().subscribeManyEose(relays, filters, withAuth(params));
   // SEVERAL FILTERS, ONE REQ PER RELAY. subscribeMany takes a single filter, so a reader
@@ -6520,9 +6521,10 @@
   // Where this account's posts go. The rule itself is relay-policy.js's relayMap, the same one the background answers a
   // client's getRelays() with (#274): declared plus bootstrap, declared alone with
   // "Use bootstrap relays" off, and the bootstrap set for an account with no list.
-  async function postRelays() {
-    const info = await getNip65Info(state.activePubkey);
-    const nip65Only = await nip65OnlyFor(state.activePubkey);
+  async function postRelays(forPubkey) {
+    const pk = forPubkey || state.activePubkey;
+    const info = await getNip65Info(pk);
+    const nip65Only = await nip65OnlyFor(pk);
     // NIP-65-only means the declared write set IS the answer, so an unresolved lookup
     // has no safe substitute: the configured relays are exactly the ones this account
     // asked to stop using. Publishing there anyway would break the setting; publishing
@@ -6689,7 +6691,7 @@
 
   // Publish an already-signed event to the account's write relays (NIP-65 → configured).
   async function publishSigned(signed, report) {
-    return publishToRelays(await postRelays(), signed, report);
+    return publishToRelays(await postRelays(signed && signed.pubkey), signed, report);
   }
 
   // ---- web comments (NIP-22 kind 1111 over a NIP-73 "web" target) -------------
@@ -7212,13 +7214,14 @@
   // replyTags LIVES IN composer-core NOW, so the expanded tab can build the same
   // threading. Wrapped here rather than changing thirty call sites, and because the
   // active account is the panel's to know: the core must not reach for a global.
-  const replyTags = (target) => SC_replyTags(target, state.activePubkey);
+  const replyTags = (target, asPubkey) => SC_replyTags(target, asPubkey || state.activePubkey);
 
   // Unpacked-build fixture authoring only. Production replies always use replyTags. The
   // tags themselves are composer-core's devReplyTags, shared with the expanded tab.
-  async function devComposerReply(target, selectedKind) {
-    if (!isDevBuild() || !selectedKind) return target ? replyTags(target) : null;
-    return window.SidecarCore.devReplyTags(target, selectedKind, state.activePubkey,
+  async function devComposerReply(target, selectedKind, asPubkey) {
+    const pk = asPubkey || state.activePubkey;
+    if (!isDevBuild() || !selectedKind) return target ? replyTags(target, pk) : null;
+    return window.SidecarCore.devReplyTags(target, selectedKind, pk,
       async (id) => (await fetchNoteById(id))?.pubkey);
   }
 
@@ -16728,6 +16731,7 @@
     powSetting, postCountdownSetting,
     renderNoteText, renderLinkCard, resolveMentions, embedRef, tryBlossomFirst,
     paintCountdownNum, buildQuoteBlock, checkPastedQuote,
+    createAccountPicker, ownerSignMsg,
   } = window.SidecarCore.installComposer({
       NT, applyAvatar, cachedProfile, fetchPreviewProfile, getFollowList,
       // Said when the account's own Blossom servers took none of a file and nostr.build did.
@@ -16806,6 +16810,8 @@
         // threw away a rung the user had just chosen. Written even when off, because off
         // can also be the deliberate choice against an account that mines by default.
         if (draft.pow) all[key].pow = draft.pow;
+        const slotOwner = String(key).split('|')[0];
+        if (draft.postAs && draft.postAs !== slotOwner) all[key].postAs = draft.postAs;
         if (draft.replyTo) {
           const r = draft.replyTo;
           all[key].replyTo = { id: r.id, pubkey: r.pubkey, kind: r.kind, tags: r.tags, content: r.content };
@@ -16866,13 +16872,14 @@
   // Same identity strip the editor carries: who is posting should not be ambiguous at the
   // moment it actually publishes. Built fresh on each call, because a DOM element lives in
   // exactly one place and the editor already has one on screen.
-  function composeAuthorStrip() {
-    const active = state.accounts.find((acc) => acc.pubkey === state.activePubkey);
+  function composeAuthorStrip(forPubkey, eyebrowText) {
+    const pk = forPubkey || state.activePubkey;
+    const active = state.accounts.find((acc) => acc.pubkey === pk);
     const author = h('div', { className: 'compose-author' });
     author.append(avatarEl(active || {}, 'compose-author-av'));
     author.append(
       h('div', { className: 'compose-author-info' }, [
-        h('span', { className: 'compose-author-eyebrow', textContent: t('Posting as') }),
+        h('span', { className: 'compose-author-eyebrow', textContent: eyebrowText || t('Posting as') }),
         h('span', { className: 'compose-author-name', textContent: active ? displayName(active) : '—' }),
       ])
     );
@@ -17090,10 +17097,15 @@
   async function handOffToTab(dkey, replyTo, handOff) {
     const showDrafts = !!(handOff && handOff.showDrafts);
     let relays = null;
-    try { relays = await postRelays(); } catch (_) {}
     const all = (await call({ type: 'SIDECAR_SECRET_GET', store: 'drafts' })) || {};
+    const handOffPk = (typeof handOff !== 'undefined' && handOff && handOff.pubkey) || (all[dkey] && all[dkey].postAs) || null;
+    try { relays = handOffPk ? await postRelays(handOffPk) : await postRelays(); } catch (_) {}
     if (!all[dkey]) all[dkey] = { text: '', media: [], savedAt: Date.now() };
     if (relays && relays.length) all[dkey].expandRelays = relays;
+    if (typeof handOff !== 'undefined' && handOff && handOff.pubkey) {
+      if (handOff.pubkey !== dkey.split('|')[0]) all[dkey].postAs = handOff.pubkey;
+      else delete all[dkey].postAs;
+    }
     // The target, always. It is the one thing the tab cannot work out for itself and the
     // one thing whose absence is invisible until the reply publishes as a note.
     if (replyTo && replyTo.id) {
@@ -17234,6 +17246,7 @@
     }
 
     const pubkey = state.activePubkey;
+    let postPubkey = pubkey;
     await devBuildReady;
     let devKindEnabled = false;
     let devSilentEnabled = false;
@@ -17261,6 +17274,7 @@
     // this decides which slot is read and written for the whole session, and a reply must
     // not be able to reach the main composer's draft or overwrite it.
     const dkey = draftKey(pubkey, replyTo);
+    let repaintPowBtn = () => {};
     // `poll` is null for an ordinary note and an object once the poll editor is open.
     // The end time is stored as a DURATION rather than a timestamp, because a draft
     // written on Monday and posted on Thursday should still run its full duration instead
@@ -17288,7 +17302,7 @@
     // decision about this note, not a new preference: at 22 bits a mine is tens of
     // seconds, which is worth opting into for one post without signing up for it on
     // every one. Settings is where the lasting choice lives.
-    let powForThisPost = await powSetting(pubkey);
+    let powForThisPost = await powSetting(postPubkey);
     // MINING TAKES OVER THE MODAL, the way the countdown does, because it is a phase of
     // posting rather than a decoration on the editor.
     //
@@ -17511,7 +17525,7 @@
         inTab.disabled = true;
         try {
           handedToTab = true;
-          await handOffToTab(dkey, replyTo, { showDrafts: true });
+          await handOffToTab(dkey, replyTo, { showDrafts: true, pubkey: postPubkey });
           closeModal();
         } catch (e) {
           inTab.disabled = false;
@@ -17750,9 +17764,10 @@
       // participants replyTags already added.
       // The switch that chose the kind is read again here, as the kind selector's always was.
       const kindChosen = (devKindEnabled && settings?.devComposerKinds === true) || (devKindForced && settings?.devReplyById === true);
+      const authorPk = typeof postPubkey !== 'undefined' ? postPubkey : (typeof pubkey !== 'undefined' ? pubkey : null);
       const reply = isDevBuild() && kindChosen && devKind
-        ? await devComposerReply(replyTo, devKind)
-        : replyTo ? replyTags(replyTo) : null;
+        ? await devComposerReply(replyTo, devKind, authorPk)
+        : replyTo ? replyTags(replyTo, authorPk) : null;
       const already = new Set((reply ? reply.tags : []).filter((t) => t[0] === 'p').map((t) => t[1]));
       // What the text tags: mentions, quoted authors, and the quotes themselves, deduped
       // against the threading. composer-core's, so the expanded tab tags the same note
@@ -17794,7 +17809,7 @@
         // Where votes should be published. The account's own write relays: this is
         // where the poll itself is about to go, so it is where anyone reading it will
         // already be connected.
-        tags.push(...buildPollTags(draft.poll, now, await relayUrls(true)));
+        tags.push(...buildPollTags(draft.poll, now, await postRelays(postPubkey)));
       }
       const event = {
         kind: asPoll ? POLL_KIND : reply ? reply.kind : 1,
@@ -17809,9 +17824,8 @@
       // invalidate the signature it was mined under.
       //
       // The pubkey has to be the one that will sign, since the id commits to it. That is
-      // the same `pubkey` passed as expectedPubkey below, and ownerSign refuses outright
-      // if the active account moved in between, so a mine can never be spent on one
-      // identity and published under another.
+      // the same `postPubkey` passed as expectedPubkey/asPubkey below, so a mine can never
+      // be spent on one identity and published under another.
       let toSign = event;
       if (powForThisPost.on) {
         // NOT SHOWN INSTANTLY. At 16 bits a mine is about a quarter of a second, and a
@@ -17819,10 +17833,10 @@
         // work; anything finishing before the delay never shows one at all. Past it the
         // wait is long enough that saying nothing is the worse failure.
         let pane = null;
-        const showPane = setTimeout(() => { pane = showMiningPane(powForThisPost.bits, pubkey); }, 300);
+        const showPane = setTimeout(() => { pane = showMiningPane(powForThisPost.bits, postPubkey); }, 300);
         let mined;
         try {
-          mined = await minePow({ ...event, pubkey }, powForThisPost.bits, (p) => {
+          mined = await minePow({ ...event, pubkey: postPubkey }, powForThisPost.bits, (p) => {
             if (miningStatus && p.best > miningStatus.best) { miningStatus.best = p.best; renderMiningStatus(); }
             if (pane) pane.progress(p);
           });
@@ -17838,7 +17852,11 @@
         const { pubkey: _mined, ...rest } = mined.event;
         toSign = rest;
       }
-      const signed = await call({ type: 'SIDECAR_OWNER_SIGN', event: toSign, expectedPubkey: pubkey });
+      const signed = await call(
+        postPubkey !== state.activePubkey
+          ? { type: 'SIDECAR_OWNER_SIGN', event: toSign, expectedPubkey: postPubkey, asPubkey: postPubkey }
+          : { type: 'SIDECAR_OWNER_SIGN', event: toSign, expectedPubkey: postPubkey }
+      );
       // Which relays accepted it, for the banner. Set here, read by finishPublish.
       lastPublishReport = {};
       await publishSigned(signed, lastPublishReport);
@@ -18381,7 +18399,7 @@
         try {
           // The file is read for its type and size while it uploads, not after.
           const info = {};
-          const [url, meta] = await Promise.all([uploadMedia(file, pubkey, { info }), readVideoMeta(file)]);
+          const [url, meta] = await Promise.all([uploadMedia(file, postPubkey, { info }), readVideoMeta(file)]);
           // Into the media slot only. The URL is appended to the content at publish
           // (composeNoteContent), so nothing touches the editor here — and since no
           // input event fires, both the autosave and the Post button (media alone is
@@ -18451,7 +18469,7 @@
         try {
           for (const file of imageFiles) {
             const info = {};
-            const url = await uploadMedia(file, pubkey, { pasted, info });
+            const url = await uploadMedia(file, postPubkey, { pasted, info });
             window.SidecarCore.addMedia(draft.media, { url, isVideo: urlIsVideo(url), ...info });
           }
           scheduleSave();
@@ -18487,6 +18505,7 @@
       function paintPowBtn() {
         powControl.paint(powForThisPost.on ? powLevelFor(powForThisPost.bits) : null);
       }
+      repaintPowBtn = paintPowBtn;
       powBtn.addEventListener('click', () => {
         const order = [null, ...POW_LEVELS.map((l) => l.bits)];
         const at = order.indexOf(powForThisPost.on ? powForThisPost.bits : null);
@@ -18585,7 +18604,7 @@
         closeAltEditor(); // the description commits before the note is snapshotted
         // An http link holds the first press (createHttpOffer); the next one posts it as is.
         if (mentionEditor.holdForHttp(replyTo ? t('Reply') : t('Post'))) return;
-        const fp = await postFingerprint(pubkey, draft, replyTo);
+        const fp = await postFingerprint(postPubkey, draft, replyTo);
         const at = repeatAsked === fp ? 0 : await recentlyPostedAt(fp);
         if (at) {
           repeatAsked = fp;
@@ -18601,6 +18620,7 @@
         if (on) {
           showCountdown(secs);
         } else {
+          authorPicker.setDisabled(true);
           post.disabled = true;
           post.textContent = t('Posting…');
           finishPublish();
@@ -18609,16 +18629,27 @@
       const cancel = h('button', { className: 'ghost', textContent: t('Cancel') });
       cancel.addEventListener('click', closeModal);
 
-      // Show which account is posting so the user is never confused about identity.
-      const active = state.accounts.find((a) => a.pubkey === state.activePubkey);
-      const author = h('div', { className: 'compose-author' });
-      author.append(avatarEl(active || {}, 'compose-author-av'));
-      author.append(
-        h('div', { className: 'compose-author-info' }, [
-          h('span', { className: 'compose-author-eyebrow', textContent: t('Posting as') }),
-          h('span', { className: 'compose-author-name', textContent: active ? displayName(active) : '—' }),
-        ])
-      );
+      // Show which account is posting and let the user pick any account in the keystore
+      // without changing Sidecar's global active account or discarding in-progress text.
+      const authorPicker = createAccountPicker({
+        eyebrow: t('Posting as'),
+        accounts: () => state.accounts || [],
+        pubkey: postPubkey,
+        onChange: (nextPk) => {
+          postPubkey = nextPk;
+          draft.postAs = nextPk !== pubkey ? nextPk : null;
+          if (repeatAsked) { repeatAsked = null; post.textContent = replyTo ? t('Reply') : t('Post'); err.textContent = ''; }
+          if (!draft.pow) {
+            powSetting(postPubkey).then((p) => {
+              if (postPubkey !== nextPk || draft.pow) return;
+              powForThisPost = p;
+              paintPowBtn();
+            }).catch(() => {});
+          }
+          scheduleSave();
+        },
+      });
+      const author = authorPicker.el;
 
       // ---- take this somewhere bigger ----
       //
@@ -18663,7 +18694,7 @@
             // From here the slot belongs to the tab. Set BEFORE closeModal below, whose
             // own close handler would otherwise save, and therefore delete, an empty one.
             handedToTab = true;
-            await handOffToTab(dkey, replyTo);
+            await handOffToTab(dkey, replyTo, { pubkey: postPubkey });
             closeModal();
           } catch (e) {
             expand.disabled = false;
@@ -18723,7 +18754,7 @@
         else if (signed.kind === 1) rememberOwnNote(signed.pubkey, signed.id);
         else if (signed.kind === WEB_COMMENT_KIND) rememberOwnComment(signed.pubkey, signed.id);
         published = true;
-        postFingerprint(pubkey, draft, replyTo).then(rememberPosted).catch(() => {});
+        postFingerprint(postPubkey, draft, replyTo).then(rememberPosted).catch(() => {});
         clearComposeDraft(dkey);
         // A minimized post says it landed before the bar goes, since the panel may be
         // showing something else entirely and a toast is easy to miss.
@@ -18804,7 +18835,7 @@
       }
       countdown = showPostCountdown({
         modal,
-        author: composeAuthorStrip(),
+        author: composeAuthorStrip(postPubkey),
         secs,
         title: draft.poll && !replyTo ? t('Posting your poll') : replyTo ? t('Posting your reply') : t('Posting your note'),
         preview: previewScroll,
@@ -18833,12 +18864,22 @@
         replyTo,
         poll: saved.poll || null,
       };
+      const savedPostAs = saved.postAs && state.accounts.some((a) => a.pubkey === saved.postAs) ? saved.postAs : null;
+      postPubkey = savedPostAs || pubkey;
+      if (savedPostAs && savedPostAs !== pubkey) draft.postAs = savedPostAs;
       // The rung chosen for THIS draft, over the account's standing one. Resuming a
       // note and finding its difficulty reset is the same surprise as finding its
       // reply target reset, which is why that is restored on the line above.
       if (saved.pow && typeof saved.pow.bits === 'number') {
         powForThisPost = { on: !!saved.pow.on, bits: saved.pow.bits };
         draft.pow = powForThisPost;
+      } else if (postPubkey !== pubkey) {
+        const chosenPk = postPubkey;
+        powSetting(chosenPk).then((p) => {
+          if (postPubkey !== chosenPk || draft.pow) return;
+          powForThisPost = p;
+          repaintPowBtn();
+        }).catch(() => {});
       }
       showEditor();
     }
@@ -18870,6 +18911,7 @@
         clearComposeDraft(dkey);
         // The target you ARRIVED with, not the saved one. Discarding an old draft must
         // not also discard the Reply you just tapped to get here.
+        postPubkey = pubkey;
         replyTo = (opts && opts.replyTo) || null;
         draft = { ...seedFrom(initialText), replyTo, poll: null };
         showEditor();

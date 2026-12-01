@@ -1878,7 +1878,6 @@
   "Search apps": "ऐप खोजें",
   "Suggest an app to add →": "जोड़ने के लिए कोई ऐप सुझाएँ →",
   "Write in Sidecar": "Sidecar में लिखें",
-  "Writing as this account": "इस अकाउंट के रूप में लिख रहे हैं",
   "Find a wallet for Sidecar": "Sidecar के लिए वॉलेट खोजें",
   "Pick a Lightning wallet.": "कोई Lightning वॉलेट चुनें।",
   "Sidecar connects to any wallet that supports Nostr Wallet Connect (NWC). Choose one below, create a connection string in it, then paste that into Sidecar's Wallet tab. Sidecar never holds your funds.": "Sidecar हर उस वॉलेट से कनेक्ट होता है जो Nostr Wallet Connect (NWC) को समर्थन देता है। नीचे से एक चुनें, उसमें कनेक्शन स्ट्रिंग बनाएँ, फिर उसे Sidecar के वॉलेट टैब में पेस्ट करें। Sidecar आपके पैसे कभी अपने पास नहीं रखता।",

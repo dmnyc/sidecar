@@ -78,9 +78,9 @@ test('THE PAGE DOES NOT GUESS WHERE TO PUBLISH', () => {
   // the page must not re-derive it: publishing a NIP-65-only account to the configured
   // list is exactly what the setting exists to stop. The panel already knows how, so it
   // decides at expand time and leaves the answer with the draft.
-  assert.match(panelBare, /relays = await postRelays\(\)/);
+  assert.match(panelBare, /relays = handOffPk \? await postRelays\(handOffPk\) : await postRelays\(\)/);
   assert.match(panelBare, /all\[dkey\]\.expandRelays = relays;/);
-  assert.match(bare, /if \(saved && Array\.isArray\(saved\.expandRelays\)\) handoverRelays = saved\.expandRelays;/);
+  assert.match(bare, /if \(saved && Array\.isArray\(saved\.expandRelays\)\) \{\s*handoverRelays = saved\.expandRelays;/);
   // The page still does not re-derive the rule. It asks the worker, which answers by
   // relay-policy.js, the rule the panel posts by (declared relays, plus the bootstrap set
   // unless the account turned it off, and nothing for NIP-65-only with no list), and merges
@@ -89,7 +89,7 @@ test('THE PAGE DOES NOT GUESS WHERE TO PUBLISH', () => {
   const fn = bare.slice(bare.indexOf('async function targetRelays()'));
   const targetBody = fn.slice(0, fn.indexOf('\n  }'));
   assert.match(targetBody, /type: 'SIDECAR_GET_ACCOUNT_RELAYS'/);
-  assert.match(targetBody, /if \(handoverRelays && handoverRelays\.length\) add\(handoverRelays\);/);
+  assert.match(targetBody, /if \(handoverRelays && handoverRelays\.length && \(!hPk \|\| pk === hPk\)\) add\(handoverRelays\);/);
   assert.doesNotMatch(targetBody, /relayUrls\(/, 'targetRelays fell back to the configured list again');
 
   // READING IS NOT PUBLISHING. relayUrls(false) means every configured relay, read-only
@@ -141,7 +141,7 @@ test('A REPLY IS OFFERED THE TAB, AND ARRIVES AS A REPLY', () => {
   // 4. And publishing runs it through the shared builder.
   // (Through the dev kind override first, which only a dev build with its switch on
   //  takes; every other build reaches the shared builder.)
-  assert.match(pageBare, /const reply = kindOverride\s*\n\s*\? await SC\.devReplyTags\(replyTo, devKind, state\.activePubkey, devAuthorOf\)\s*\n\s*: replyTo \? SC\.replyTags\(replyTo, state\.activePubkey\) : null;/);
+  assert.match(pageBare, /const reply = kindOverride\s*\n\s*\? await SC\.devReplyTags\(replyTo, devKind, authorPk, devAuthorOf\)\s*\n\s*: replyTo \? SC\.replyTags\(replyTo, authorPk\) : null;/);
   assert.match(pageBare, /const kindOverride = devBuild && devKind && !draft\.poll &&\s*\n\s*\(\(devOn\.kind && settings\.devComposerKinds === true\) \|\| \(settings\.devReplyById === true && devKindChosenFor\(replyTo\)\)\);/);
   // A poll is its own kind and is never a reply, so the ternary has a third arm now.
   assert.match(pageBare, /kind: asPoll \? SC\.POLL_KIND : reply \? reply\.kind : 1,/);
@@ -374,7 +374,7 @@ test('THE FURNITURE IS THE PANEL\u2019S, NOT A SECOND SET', () => {
     assert.ok(!new RegExp('function ' + name + '\\(').test(panel), 'sidepanel.js kept a copy of ' + name);
   }
   assert.match(bare, /composer\.renderNotePreview\(box, body\)/);
-  assert.match(bare, /composer\.uploadMedia\(file, state\.activePubkey, \{ pasted, info \}\)/);
+  assert.match(bare, /composer\.uploadMedia\(file, activePostPubkey\(\), \{ pasted, info \}\)/);
   // Its relay reads go through this page's own pool, so the core never learns which
   // sockets it is using and cannot reach the panel's.
   assert.match(bare, /poolGet: \(relays, filter, params\) => pool\(\)\.get\(/);
@@ -390,7 +390,7 @@ test('THE DIFFICULTY TRAVELS WITH THE NOTE, AND FALLS BACK TO THE ACCOUNT', () =
   const seed = bare.slice(bare.indexOf('async function seedPow(saved)'));
   const sbody = seed.slice(0, seed.indexOf('\n  }'));
   assert.match(sbody, /if \(saved && saved\.pow && typeof saved\.pow\.bits === 'number'\)/);
-  assert.match(sbody, /return composer\.powSetting\(state\.activePubkey\);/);
+  assert.match(sbody, /return composer\.powSetting\(activePostPubkey\(\)\);/);
   assert.match(bare, /powForThisPost = await seedPow\(saved\);/);
 
   // Written on every cycle of the button, on both sides, so the slot holds the rung the
@@ -465,7 +465,7 @@ test('THE REVIEW COUNTDOWN IS HONORED HERE TOO', () => {
   // its own header up, and a second face and name six lines under the first is the same
   // sentence twice.
   assert.ok(!/author,/.test(bare), 'the card header already says who');
-  assert.match(panelBare, /author: composeAuthorStrip\(\)/);
+  assert.match(panelBare, /author: composeAuthorStrip\(postPubkey\)/);
 
   // AND THE SAME ROW AS THE FOOTER IT REPLACES. .actions is only styled under .modal,
   // where it is a column with the primary on top; with no modal above it the buttons fell
@@ -488,7 +488,7 @@ test('THE REVIEW COUNTDOWN IS HONORED HERE TOO', () => {
   // The strip that says who is posting became a parameter for this, so the countdown no
   // longer reaches into the panel's own state to build it. Both panel call sites pass it,
   // including the page-comment one, which drew it before the change.
-  assert.equal((panelBare.match(/author: composeAuthorStrip\(\)/g) || []).length, 2);
+  assert.equal((panelBare.match(/author: composeAuthorStrip\(/g) || []).length, 2);
   assert.ok(core.includes('function showPostCountdown(opts)'), 'the core should own it');
   assert.ok(!panel.includes('function showPostCountdown(opts)'), 'sidepanel.js kept a copy');
 });
@@ -815,7 +815,7 @@ test('ONE COMPOSER PER ACCOUNT, BECAUSE THERE IS ONE DRAFT SLOT PER ACCOUNT', ()
   assert.match(head, /chrome\.tabs\.create\(\{ url \}\)/);
   // And Expand still goes through it rather than keeping its own copy.
   const expand = panelBare.slice(panelBare.indexOf("expand.addEventListener('click'"), panelBare.indexOf('if (expand) tabBar.append(expand);'));
-  assert.match(expand, /await handOffToTab\(dkey, replyTo\)/);
+  assert.match(expand, /await handOffToTab\(dkey, replyTo, \{ pubkey: postPubkey \}\)/);
 });
 
 test('WHO THIS IS WRITTEN AS CAN CHANGE UNDER THE TAB', () => {

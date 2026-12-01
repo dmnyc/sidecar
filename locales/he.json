@@ -1939,7 +1939,6 @@
   "Search apps": "חיפוש אפליקציות",
   "Suggest an app to add →": "הציעו אפליקציה להוספה ←",
   "Write in Sidecar": "כתיבה ב-Sidecar",
-  "Writing as this account": "כתיבה בתור החשבון הזה",
   "Find a wallet for Sidecar": "מציאת ארנק עבור Sidecar",
   "Pick a Lightning wallet.": "בחרו ארנק Lightning.",
   "Sidecar connects to any wallet that supports Nostr Wallet Connect (NWC). Choose one below, create a connection string in it, then paste that into Sidecar's Wallet tab. Sidecar never holds your funds.": "Sidecar מתחבר לכל ארנק שתומך ב-Nostr Wallet Connect (NWC). בחרו אחד למטה, צרו בו מחרוזת חיבור, והדביקו אותה בלשונית הארנק של Sidecar. Sidecar לעולם לא מחזיק את הכספים שלכם.",

@@ -1878,7 +1878,6 @@
   "Search apps": "Alkalmazások keresése",
   "Suggest an app to add →": "Ajánljon egy hozzáadandó alkalmazást →",
   "Write in Sidecar": "Írás a Sidecarban",
-  "Writing as this account": "Írás ezzel a fiókkal",
   "Find a wallet for Sidecar": "Tárca keresése a Sidecarhoz",
   "Pick a Lightning wallet.": "Válasszon Lightning-tárcát.",
   "Sidecar connects to any wallet that supports Nostr Wallet Connect (NWC). Choose one below, create a connection string in it, then paste that into Sidecar's Wallet tab. Sidecar never holds your funds.": "A Sidecar minden olyan tárcához csatlakozik, amely támogatja a Nostr Wallet Connectet (NWC). Válasszon alább egyet, hozzon létre benne kapcsolati karakterláncot, majd illessze be a Sidecar Tárca lapjára. A Sidecar sosem tárolja a pénzt.",

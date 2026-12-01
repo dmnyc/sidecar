@@ -4553,7 +4553,7 @@ async function handleControl(message, sender, sendResponse) {
         // and the panel is handed the finding to confirm against. A caller that
         // means it comes back with confirmedDestructive.
         if (!message.confirmedDestructive) {
-          const ownerPk = message.expectedPubkey || (await KS.getActivePubkey());
+          const ownerPk = message.asPubkey || message.expectedPubkey || (await KS.getActivePubkey());
           const finding = await BASELINE.check(ownerPk, message.event);
           if (finding) {
             const err = new Error(finding.message);
@@ -4562,9 +4562,11 @@ async function handleControl(message, sender, sendResponse) {
           }
         }
 
-        // expectedPubkey (when the caller supplies it) makes this fail closed if
-        // the active account changed out from under the caller — see KS.ownerSign.
-        result = await KS.ownerSign(message.event, message.expectedPubkey);
+        // asPubkey signs as an explicitly selected keystore account (composer account
+        // picker); expectedPubkey keeps the active-account fail-closed guard (KS.ownerSign).
+        result = message.asPubkey
+          ? await KS.ownerSignAs(message.event, message.asPubkey)
+          : await KS.ownerSign(message.event, message.expectedPubkey);
         // The panel's relay editor signs here. Saving it now keeps a client's next
         // getRelays() current without waiting for the panel's next lookup.
         if (result && result.kind === 10002) await rememberSignedRelayList(result);

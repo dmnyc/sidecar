@@ -1780,7 +1780,6 @@
   "Sign in to any of these apps — no password, just your key. Click the Sidecar icon in your toolbar whenever a site asks.": "Inicia sesión en cualquiera de estas apps: sin contraseña, solo con tu clave. Haz clic en el icono de Sidecar en la barra de herramientas cuando un sitio lo solicite.",
   "Suggest an app to add →": "Sugerir una app →",
   "Write in Sidecar": "Escribir en Sidecar",
-  "Writing as this account": "Escribiendo con esta cuenta",
   "Find a wallet for Sidecar": "Encontrar una billetera para Sidecar",
   "Pick a Lightning wallet.": "Elige una billetera Lightning.",
   "Sidecar connects to any wallet that supports Nostr Wallet Connect (NWC). Choose one below, create a connection string in it, then paste that into Sidecar's Wallet tab. Sidecar never holds your funds.": "Sidecar se conecta a cualquier billetera compatible con Nostr Wallet Connect (NWC). Elige una abajo, crea una cadena de conexión en ella y pégala en la pestaña Billetera de Sidecar. Sidecar nunca custodia tus fondos.",

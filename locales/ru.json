@@ -2000,7 +2000,6 @@
   "Search apps": "Поиск приложений",
   "Suggest an app to add →": "Предложить приложение →",
   "Write in Sidecar": "Писать в Sidecar",
-  "Writing as this account": "Запись от имени этого аккаунта",
   "Find a wallet for Sidecar": "Подберите кошелёк для Sidecar",
   "Pick a Lightning wallet.": "Выберите кошелёк Lightning.",
   "Sidecar connects to any wallet that supports Nostr Wallet Connect (NWC). Choose one below, create a connection string in it, then paste that into Sidecar's Wallet tab. Sidecar never holds your funds.": "Sidecar подключается к любому кошельку, поддерживающему Nostr Wallet Connect (NWC). Выберите один из списка ниже, создайте в нём строку подключения и вставьте её на вкладке «Кошелёк» в Sidecar. Sidecar никогда не хранит ваши средства.",

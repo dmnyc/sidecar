@@ -63,15 +63,7 @@
            Write / Preview row never does. Hidden while there is nothing else saved. -->
       <button type="button" class="modal-x compose-drafts-btn hidden" id="compose-drafts-btn" title="Saved drafts" data-i18n-title="Saved drafts"><span class="compose-drafts-count" id="compose-drafts-count" aria-hidden="true"></span></button>
 
-      <header class="compose-head">
-        <div class="compose-who">
-          <span class="avatar compose-av" id="compose-av"></span>
-          <span class="compose-who-text">
-            <span class="compose-name" id="compose-name" data-i18n="Loading…">Loading…</span>
-            <span class="compose-sub" id="compose-sub" data-i18n="Writing as this account">Writing as this account</span>
-          </span>
-        </div>
-      </header>
+      <header class="compose-head" id="compose-head"></header>
 
       <!-- What is being answered, when this tab was opened from a reply. Above the tabs,
            not inside a pane: it is the subject, so switching to Preview must not hide it.

@@ -492,6 +492,9 @@
 .theme-card[data-theme="cast-iron"] .theme-name {
   font-size: 24px;
 }
+[data-theme="cast-iron"] .compose-account .aa-label {
+  font-size: 19px;
+}
 
 /* ---- the strike: figures arrive stamped ---------------------------------------------
    A press cycle, one glyph at a time, in order, like a mint striking digits into a

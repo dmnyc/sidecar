@@ -640,6 +640,18 @@
     return root.NostrTools.finalizeEvent(event, await getPrivkey(pk));
   }
 
+  // Sign an event as an EXPLICITLY chosen keystore account (used when the composer's
+  // "Posting as" selector picks an account other than the active one). Unlike
+  // ownerSign(event, expectedPubkey) — which binds to the active account and fails closed
+  // if another window switched it — this signs with the exact account the user picked,
+  // and fails closed if the keystore is locked or the account no longer exists.
+  async function ownerSignAs(event, pubkey) {
+    requireUnlocked();
+    if (!pubkey || !/^[0-9a-f]{64}$/.test(pubkey)) throw new Error('Invalid account');
+    if (!(await hasAccount(pubkey))) throw new Error('Account not found');
+    return root.NostrTools.finalizeEvent(event, await getPrivkey(pubkey));
+  }
+
   // Change the PIN.
   //
   // Under v2 this re-wraps the DEK and touches nothing else — 32 bytes move, no
@@ -768,6 +780,7 @@
     hasAccount,
     getPrivkey,
     ownerSign,
+    ownerSignAs,
     // The NWC store is a separate key but the same read-modify-write shape, and
     // removeAccount also deletes from it — so it shares the chain rather than
     // getting a second one.

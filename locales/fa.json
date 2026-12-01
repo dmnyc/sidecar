@@ -1878,7 +1878,6 @@
   "Search apps": "جستجوی برنامه‌ها",
   "Suggest an app to add →": "پیشنهاد یک برنامه برای افزودن ←",
   "Write in Sidecar": "نوشتن در Sidecar",
-  "Writing as this account": "نوشتن با این حساب",
   "Find a wallet for Sidecar": "یافتن کیف پول برای Sidecar",
   "Pick a Lightning wallet.": "یک کیف پول Lightning انتخاب کنید.",
   "Sidecar connects to any wallet that supports Nostr Wallet Connect (NWC). Choose one below, create a connection string in it, then paste that into Sidecar's Wallet tab. Sidecar never holds your funds.": "Sidecar به هر کیف پولی که از Nostr Wallet Connect (NWC) پشتیبانی کند وصل می‌شود. یکی را در زیر انتخاب کنید، در آن یک رشتهٔ اتصال بسازید و آن را در برگهٔ کیف پول Sidecar جای‌گذاری کنید. Sidecar هرگز وجوه شما را نگه نمی‌دارد.",

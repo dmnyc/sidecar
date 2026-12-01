@@ -1817,7 +1817,6 @@
   "Search apps": "搜索应用",
   "Suggest an app to add →": "推荐要添加的应用 →",
   "Write in Sidecar": "在 Sidecar 中撰写",
-  "Writing as this account": "以此账户撰写",
   "Find a wallet for Sidecar": "为 Sidecar 找一个钱包",
   "Pick a Lightning wallet.": "选择一个 Lightning 钱包。",
   "Sidecar connects to any wallet that supports Nostr Wallet Connect (NWC). Choose one below, create a connection string in it, then paste that into Sidecar's Wallet tab. Sidecar never holds your funds.": "Sidecar 可连接任何支持 Nostr Wallet Connect（NWC）的钱包。在下方选择一个，在其中创建连接字符串，然后粘贴到 Sidecar 的“钱包”标签页。Sidecar 从不持有你的资金。",

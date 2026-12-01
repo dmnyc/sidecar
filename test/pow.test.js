@@ -202,7 +202,7 @@ test('THE COMPOSER MINES FOR THE ACCOUNT IT WILL SIGN AS', () => {
   // active at post time would mine at one identity's setting and publish under another's,
   // which is the same class of mistake the per-site theme lookup had to be fixed for.
   assert.match(bare, /async function powSetting\(pubkey\)/);
-  assert.match(bare, /let powForThisPost = await powSetting\(pubkey\);/);
+  assert.match(bare, /let powForThisPost = await powSetting\(postPubkey\);/);
   assert.doesNotMatch(bare, /powSetting\(state\.activePubkey\)/, 'that is the live account, not the one posting');
 });
 
@@ -220,8 +220,8 @@ test('MINING HAPPENS BEFORE SIGNING, AND THE PUBKEY IT MINED FOR IS THE ONE THAT
   // handed the same one passed as expectedPubkey, which ownerSign refuses to sign under
   // if the active account moved, so work can never be spent on one identity and published
   // under another.
-  assert.match(body, /minePow\(\{ \.\.\.event, pubkey \}/);
-  assert.match(body, /expectedPubkey: pubkey/);
+  assert.match(body, /minePow\(\{ \.\.\.event, pubkey: postPubkey \}/);
+  assert.match(body, /expectedPubkey: postPubkey/);
   // And it is dropped again before sending, so our copy cannot disagree with the signer's.
   assert.match(body, /const \{ pubkey: _mined, \.\.\.rest \} = mined\.event;/);
 });
@@ -359,7 +359,7 @@ test('MINING OWNS THE MODAL, BECAUSE THE COUNTDOWN WIPES IT', () => {
   // appears and vanishes inside that reads as a glitch rather than as work.
   const pub = bare.slice(bare.indexOf('async function doPublish'));
   const pubBody = pub.slice(0, pub.indexOf('\n    }'));
-  assert.match(pubBody, /setTimeout\(\(\) => \{ pane = showMiningPane\(powForThisPost\.bits, pubkey\); \}, 300\)/);
+  assert.match(pubBody, /setTimeout\(\(\) => \{ pane = showMiningPane\(powForThisPost\.bits, postPubkey\); \}, 300\)/);
   assert.match(pubBody, /clearTimeout\(showPane\);/, 'a fast mine must never leave the timer armed');
 });
 

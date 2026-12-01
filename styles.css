@@ -5772,6 +5772,30 @@ html:has(#view-approval:not(.hidden)) .toasts {
 /* center the capsule's avatar + text as a group */
 .approval-capsule { margin-bottom: 0; justify-content: center; }
 .approval-capsule .aa-info { text-align: center; }
+/* Composer "Posting as" / "Commenting as" account selector — shares the signing card's
+   capsule and switch-menu format (.active-account.approval-capsule + .approval-switch-menu)
+   at a compact scale so the editor stays visible above the fold. */
+.compose-account { margin: 2px 0 12px; }
+.compose-account .approval-as { text-align: start; margin-bottom: 6px; }
+.compose-account .approval-capsule {
+  justify-content: flex-start; gap: 10px; padding: 9px 12px; border-radius: 12px;
+}
+.compose-account .approval-capsule.switchable { padding-inline-end: 36px; }
+.compose-account .approval-capsule.switchable::after { inset-inline-end: 14px; }
+.compose-account .aa-avatar { width: 36px; height: 36px; }
+.compose-account .aa-info { text-align: start; flex: 1; min-width: 0; }
+.compose-account .aa-label {
+  font-size: calc(15px * var(--display-scale, 1));
+  line-height: 1.25;
+}
+.compose-account .aa-npub {
+  font-size: 11px; margin-top: 2px; word-break: normal;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.compose-account .approval-switch-menu { margin: 6px 0 0; max-height: 220px; overflow-y: auto; }
+.compose-account .approval-capsule.disabled { cursor: default; opacity: 0.72; }
+.compose-account .approval-capsule.disabled::after { opacity: 0.4; }
+.compose-head .compose-account { flex: 1; max-width: 340px; margin: 0; }
 /* Breathing room so the PIN field doesn't crowd the Unlock/Allow buttons. */
 #approval-unlock { margin-bottom: 14px; }
 .approval-actions { display: flex; flex-direction: column; gap: 8px; }

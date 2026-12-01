@@ -486,6 +486,175 @@ window.SidecarCore = (function () {
       // panel's scope for free.
       renderNoteText, renderLinkCard, resolveMentions, embedRef, tryBlossomFirst,
       paintCountdownNum, buildQuoteBlock, checkPastedQuote,
+      createAccountPicker, ownerSignMsg,
+    };
+  }
+
+  // Build a SIDECAR_OWNER_SIGN message for `forPubkey`. Uses `asPubkey` when signing as an
+  // explicitly picked account other than the active one, and `expectedPubkey` otherwise so
+  // stale-window fail-closed protection stays intact on the default active-account path.
+  function ownerSignMsg(event, forPubkey) {
+    const active = deps && typeof deps.activePubkey === 'function' ? deps.activePubkey() : null;
+    const pk = forPubkey || active;
+    if (forPubkey && active && forPubkey !== active) {
+      return { type: 'SIDECAR_OWNER_SIGN', event, expectedPubkey: pk, asPubkey: pk };
+    }
+    return { type: 'SIDECAR_OWNER_SIGN', event, expectedPubkey: pk };
+  }
+
+  // Composer "Posting as" / "Commenting as" account selector — shares the signing card's
+  // capsule and dropdown menu format (.active-account.approval-capsule + .approval-switch-menu)
+  // so every theme styles it identically and any keystore account can be chosen for a post.
+  function createAccountPicker({ eyebrow, accounts, pubkey, onChange, toggleLabel } = {}) {
+    const getList = () => {
+      const raw = typeof accounts === 'function' ? accounts() : accounts;
+      return Array.isArray(raw) ? raw : [];
+    };
+    const npubOf = (a) => {
+      if (!a) return '';
+      if (a.npub) return a.npub;
+      if (a.pubkey && deps && deps.NT && deps.NT.nip19) {
+        try { return deps.NT.nip19.npubEncode(a.pubkey); } catch (_) {}
+      }
+      return '';
+    };
+    const shortOf = (a) => {
+      const np = npubOf(a);
+      if (!np) return '';
+      return deps && deps.shortNpub ? deps.shortNpub(np) : np.slice(0, 12) + '\u2026' + np.slice(-6);
+    };
+    const labelOf = (a) => (a && a.name) || shortOf(a) || '\u2014';
+
+    let chosenPubkey = pubkey || null;
+    let disabled = false;
+    let open = false;
+
+    const wrap = h('div', { className: 'compose-account' });
+    const eyebrowEl = eyebrow ? h('div', { className: 'approval-as', textContent: eyebrow }) : null;
+    const capsule = h('div', { className: 'active-account approval-capsule' });
+    const menu = h('div', { className: 'approval-switch-menu hidden' });
+    const toggle = h('button', {
+      type: 'button',
+      className: 'approval-switch-toggle hidden',
+      textContent: toggleLabel || t('Use a different account'),
+    });
+    toggle.setAttribute('aria-expanded', 'false');
+    if (eyebrowEl) wrap.append(eyebrowEl);
+    wrap.append(capsule, menu);
+
+    function closeMenu(refocus) {
+      if (!open) return;
+      open = false;
+      hide(menu);
+      capsule.classList.remove('open');
+      toggle.setAttribute('aria-expanded', 'false');
+      if (refocus && toggle.isConnected) toggle.focus();
+    }
+
+    function onDocClick(e) {
+      if (!wrap.isConnected) { document.removeEventListener('click', onDocClick, true); return; }
+      if (open && !wrap.contains(e.target)) closeMenu(false);
+    }
+    function onDocKey(e) {
+      if (!wrap.isConnected) { document.removeEventListener('keydown', onDocKey, true); return; }
+      if (open && e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        closeMenu(true);
+      }
+    }
+    document.addEventListener('click', onDocClick, true);
+    document.addEventListener('keydown', onDocKey, true);
+
+    function buildMenu(list, chosen) {
+      menu.innerHTML = '';
+      list.forEach((a) => {
+        const isChosen = !!(chosen && a.pubkey === chosen.pubkey);
+        const row = h('button', { type: 'button', className: 'acct-row' + (isChosen ? ' active' : '') });
+        const av = document.createElement('span');
+        av.className = 'acct-row-av';
+        if (deps && deps.applyAvatar) deps.applyAvatar(av, a);
+        const info = h('div', { className: 'acct-row-info' }, [
+          h('div', { className: 'acct-row-name', textContent: labelOf(a) }),
+          h('div', { className: 'acct-row-npub', textContent: shortOf(a) }),
+        ]);
+        row.append(av, info);
+        if (isChosen) {
+          const c = icon('check');
+          c.classList.add('acct-row-check');
+          row.append(c);
+        }
+        row.addEventListener('click', () => {
+          const changed = a.pubkey !== chosenPubkey;
+          chosenPubkey = a.pubkey;
+          closeMenu(false);
+          paint();
+          if (changed && onChange) onChange(a.pubkey, a);
+        });
+        menu.append(row);
+      });
+    }
+
+    toggle.addEventListener('click', () => {
+      if (disabled) return;
+      const list = getList();
+      if (list.length <= 1) return;
+      if (open) {
+        closeMenu(false);
+      } else {
+        const chosen = list.find((a) => a.pubkey === chosenPubkey) || list[0];
+        buildMenu(list, chosen);
+        open = true;
+        show(menu);
+        capsule.classList.add('open');
+        toggle.setAttribute('aria-expanded', 'true');
+      }
+    });
+
+    function paint() {
+      const list = getList();
+      const chosen = list.find((a) => a.pubkey === chosenPubkey) || list[0] || null;
+      if (chosen && (!chosenPubkey || !list.some((a) => a.pubkey === chosenPubkey))) chosenPubkey = chosen.pubkey;
+      const canSwitch = list.length > 1;
+      capsule.innerHTML = '';
+      const av = document.createElement('div');
+      av.className = 'aa-avatar';
+      if (deps && deps.applyAvatar) deps.applyAvatar(av, chosen || {});
+      const info = h('div', { className: 'aa-info' }, [
+        h('div', { className: 'aa-label', textContent: labelOf(chosen) }),
+        h('div', { className: 'aa-npub', textContent: shortOf(chosen) }),
+      ]);
+      capsule.append(av, info);
+      capsule.classList.toggle('switchable', canSwitch);
+      capsule.classList.toggle('disabled', canSwitch && disabled);
+      capsule.classList.toggle('open', open && canSwitch && !disabled);
+      if (canSwitch) {
+        show(toggle);
+        toggle.disabled = disabled;
+        capsule.append(toggle);
+      } else {
+        hide(toggle);
+        closeMenu(false);
+      }
+    }
+
+    paint();
+
+    return {
+      el: wrap,
+      getPubkey: () => chosenPubkey,
+      setPubkey: (pk) => {
+        chosenPubkey = pk || null;
+        closeMenu(false);
+        paint();
+      },
+      refresh: () => paint(),
+      setDisabled: (val) => {
+        disabled = !!val;
+        if (disabled) closeMenu(false);
+        paint();
+      },
+      closeMenu: () => closeMenu(false),
     };
   }
 
@@ -1975,7 +2144,7 @@ window.SidecarCore = (function () {
       tags: [['t', 'upload'], ['x', hash], ['expiration', String(now + 300)]],
       content: 'Upload file',
     };
-    const signed = await deps.call({ type: 'SIDECAR_OWNER_SIGN', event: authEvent, expectedPubkey: forPubkey });
+    const signed = await deps.call(ownerSignMsg(authEvent, forPubkey));
     const authorization = 'Nostr ' + btoa(JSON.stringify(signed));
     let lastError;
     for (const server of servers) {
@@ -2398,7 +2567,7 @@ window.SidecarCore = (function () {
       tags: [['u', url], ['method', 'POST']],
       content: '',
     };
-    const signed = await deps.call({ type: 'SIDECAR_OWNER_SIGN', event: authEvent, expectedPubkey: forPk });
+    const signed = await deps.call(ownerSignMsg(authEvent, forPk));
     const token = 'Nostr ' + btoa(JSON.stringify(signed));
     const form = new FormData();
     form.append('file', file);

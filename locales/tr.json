@@ -1878,7 +1878,6 @@
   "Search apps": "Uygulama ara",
   "Suggest an app to add →": "Eklenecek bir uygulama öner →",
   "Write in Sidecar": "Sidecar’da yaz",
-  "Writing as this account": "Bu hesapla yazılıyor",
   "Find a wallet for Sidecar": "Sidecar için bir cüzdan bul",
   "Pick a Lightning wallet.": "Bir Lightning cüzdanı seçin.",
   "Sidecar connects to any wallet that supports Nostr Wallet Connect (NWC). Choose one below, create a connection string in it, then paste that into Sidecar's Wallet tab. Sidecar never holds your funds.": "Sidecar, Nostr Wallet Connect (NWC) destekleyen her cüzdana bağlanır. Aşağıdan birini seçin, içinde bir bağlantı dizesi oluşturun, ardından onu Sidecar’ın Cüzdan sekmesine yapıştırın. Sidecar paranızı asla tutmaz.",

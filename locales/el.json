@@ -1878,7 +1878,6 @@
   "Search apps": "Αναζήτηση εφαρμογών",
   "Suggest an app to add →": "Προτείνετε μια εφαρμογή για προσθήκη →",
   "Write in Sidecar": "Γράψτε στο Sidecar",
-  "Writing as this account": "Γράφετε ως αυτός ο λογαριασμός",
   "Find a wallet for Sidecar": "Βρείτε ένα πορτοφόλι για το Sidecar",
   "Pick a Lightning wallet.": "Επιλέξτε ένα πορτοφόλι Lightning.",
   "Sidecar connects to any wallet that supports Nostr Wallet Connect (NWC). Choose one below, create a connection string in it, then paste that into Sidecar's Wallet tab. Sidecar never holds your funds.": "Το Sidecar συνδέεται με οποιοδήποτε πορτοφόλι υποστηρίζει Nostr Wallet Connect (NWC). Επιλέξτε ένα παρακάτω, δημιουργήστε σε αυτό μια συμβολοσειρά σύνδεσης και επικολλήστε την στην καρτέλα Πορτοφόλι του Sidecar. Το Sidecar δεν κρατά ποτέ τα χρήματά σας.",
