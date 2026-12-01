@@ -341,6 +341,18 @@
     return list.filter((u) => /^wss:\/\//.test(u) && !covered.includes(u)).slice(0, OUTBOX_MAX);
   }
 
+  // A RELAY HINT FOR EACH NOTE A REPLY NAMES, as the panel gives one: the first write
+  // relay of its author, from the same cached outbox lookup the previews use, capped at
+  // 1.5s so a slow relay costs the hint and never the post.
+  async function replyRelayHints(target) {
+    const hints = {};
+    await Promise.all(SC.replyHintAuthors(target).map(async (pk) => {
+      const list = await Promise.race([outboxRelaysFor(pk, []).catch(() => []), new Promise((r) => setTimeout(() => r([]), 1500))]);
+      if (list[0]) hints[pk] = list[0];
+    }));
+    return hints;
+  }
+
   function fetchPreviewProfile(pubkey) {
     // A cached entry counts only if it has a name: anything nameless is a miss, asked again.
     const hit = profileCache.get(pubkey);
@@ -569,6 +581,7 @@
     poolQuerySync: (relays, filter, params) => pool().querySync(relays, filter, params),
     relayUrls,
     activePubkey: () => state.activePubkey,
+    ownAccounts: () => (state && state.accounts) || [],
     onUploadNotice: (message) => toast(message, 'info'),
     // Settings → Reduce motion. The countdown's digits re-enter per glyph, which is
     // exactly the kind of thing that setting is for.
@@ -759,6 +772,7 @@
     // The dev controls depend on whether this is a reply, and every path that changes
     // that comes through here.
     paintDevControls();
+    if (replyTo) replyRelayHints(replyTo).catch(() => {}); // warm the hint for Post
     // A REPLY SAYS SO IN THREE PLACES, not one: the quote's label below, the editor's
     // placeholder and the button. The tab used to say "Post" and "What's on your mind?"
     // over an answered note, which is how a reply got mistaken for a new one. A tab that
@@ -1474,9 +1488,10 @@
       // any event's for the event it loaded.
       const kindOverride = devBuild && devKind && !draft.poll &&
         ((devOn.kind && settings.devComposerKinds === true) || (settings.devReplyById === true && devKindChosenFor(replyTo)));
+      const hints = replyTo ? await replyRelayHints(replyTo) : null;
       const reply = kindOverride
-        ? await SC.devReplyTags(replyTo, devKind, state.activePubkey, devAuthorOf)
-        : replyTo ? SC.replyTags(replyTo, state.activePubkey) : null;
+        ? await SC.devReplyTags(replyTo, devKind, state.activePubkey, devAuthorOf, hints)
+        : replyTo ? SC.replyTags(replyTo, state.activePubkey, hints) : null;
       // WHAT THE TEXT TAGS, the same as the panel: a p tag for everyone mentioned and
       // every author quoted, and a q tag for every note quoted. This page went without
       // them from its first release, so a mention written here never notified anyone
@@ -1875,6 +1890,8 @@
     mineCard._progress = null;
     const stop = mineCard.querySelector('.compose-done-actions button');
     if (stop) stop.disabled = true;
+    const note = mineCard.querySelector('.mining-body .hint');
+    if (note) { note.style.visibility = 'hidden'; note.setAttribute('aria-hidden', 'true'); }
     const line = mineCard.querySelector('.mining-line');
     if (line) line.textContent = t('Found it. Posting…');
   }

@@ -2,10 +2,13 @@
 (function (root) {
   'use strict';
   const addressOK = value => /^30311:[a-f0-9]{64}:.*$/.test(value || '');
-  function template(address, content, reply, decode=root.NostrTools?.nip19.decode) {
+  // A relay hint is kept only when it is a plain wss:// URL: it goes into a signed event.
+  const hintOK = value => typeof value === 'string' && /^wss:\/\/[^\s"'<>\\]{1,200}$/i.test(value);
+  function template(address, content, reply, decode=root.NostrTools?.nip19.decode, relay='') {
     if (!addressOK(address) || typeof content !== 'string' || !content.trim() || content.length > 4000) throw new Error('Invalid chat message');
-    const tags = [['a', address]];
-    if (reply && /^[a-f0-9]{64}$/.test(reply.id) && /^[a-f0-9]{64}$/.test(reply.pubkey)) tags.push(['e', reply.id], ['p', reply.pubkey]);
+    const hint = hintOK(relay) ? relay : '';
+    const tags = [hint ? ['a', address, hint] : ['a', address]];
+    if (reply && /^[a-f0-9]{64}$/.test(reply.id) && /^[a-f0-9]{64}$/.test(reply.pubkey)) tags.push(hint ? ['e', reply.id, hint] : ['e', reply.id], ['p', reply.pubkey]);
     if(decode)for(const part of contentParts(content,decode))if(part.pubkey && !tags.some(tag=>tag[0]==='p' && tag[1]===part.pubkey))tags.push(['p',part.pubkey]);
     return {kind:1311, created_at:Math.floor(Date.now()/1000), content:content.trim(), tags};
   }
@@ -19,9 +22,11 @@
     }
     rows() { return [...this.events.values()].sort((a,b)=>a.created_at-b.created_at || a.id.localeCompare(b.id)); }
   }
-  function reactionTemplate(target,content){
+  // NIP-25: a relay hint and the author on the e tag, the hint on the p.
+  function reactionTemplate(target,content,relay=''){
     if(target?.kind!==1311 || !/^[a-f0-9]{64}$/.test(target.id) || !/^[a-f0-9]{64}$/.test(target.pubkey) || typeof content!=='string' || !content.trim() || content.length>64)throw new Error('Invalid reaction');
-    return {kind:7,created_at:Math.floor(Date.now()/1000),content:content.trim(),tags:[['e',target.id],['p',target.pubkey],['k','1311']]};
+    const hint=hintOK(relay)?relay:'';
+    return {kind:7,created_at:Math.floor(Date.now()/1000),content:content.trim(),tags:[['e',target.id,hint,target.pubkey],hint?['p',target.pubkey,hint]:['p',target.pubkey],['k','1311']]};
   }
   class Reactions {
     constructor(){this.events=new Map();}

@@ -137,7 +137,7 @@ test('a reply with pictures, a described image and a video comes back with its t
   const draft = { text: 'Look at these', media, replyTo: target };
   const ev = plain(SC.draftToEvent(draft, { selfPubkey: PK, NT, now: 9 }));
   assert.equal(ev.kind, 1);
-  assert.deepEqual(ev.tags.slice(0, 2), [['e', ROOT_ID, '', 'root'], ['e', NOTE, '', 'reply']], 'threading leads');
+  assert.deepEqual(ev.tags.slice(0, 2), [['e', ROOT_ID, '', 'root'], ['e', NOTE, '', 'reply', ALICE]], 'threading leads');
   assert.ok(ev.tags.some((tg) => tg[0] === 'imeta' && tg.includes('alt a cat on a mat')));
   assert.ok(ev.tags.some((tg) => tg[0] === 'q' && tg[1] === 'c'.repeat(64)));
   assert.equal(ev.content, SC.composeNoteContent('Look at these', media));
@@ -150,7 +150,7 @@ test('a reply with pictures, a described image and a video comes back with its t
   // And it threads the way it did: Post would build the same reply tags from it.
   const rebuilt = plain(SC.replyTags(back.replyTo, PK));
   assert.equal(rebuilt.kind, 1);
-  assert.deepEqual(rebuilt.tags.filter((tg) => tg[0] === 'e'), [['e', ROOT_ID, '', 'root'], ['e', NOTE, '', 'reply']]);
+  assert.deepEqual(rebuilt.tags.filter((tg) => tg[0] === 'e'), [['e', ROOT_ID, '', 'root'], ['e', NOTE, '', 'reply', ALICE]]);
   assert.deepEqual(new Set(rebuilt.tags.filter((tg) => tg[0] === 'p').map((tg) => tg[1])), new Set([ALICE, BOB]));
 });
 

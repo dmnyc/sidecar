@@ -59,7 +59,7 @@ test('a comment on something that is not addressable has no address', () => {
 
 test('a reply to a note is still a note, and so is one to an event that names no kind', () => {
   const note = { id: '3'.repeat(64), pubkey: BEA, kind: 1, tags: [] };
-  assert.deepEqual(plain(ctx.replyTags(note, ME)), { kind: 1, tags: [['e', note.id, '', 'root'], ['p', BEA]] });
+  assert.deepEqual(plain(ctx.replyTags(note, ME)), { kind: 1, tags: [['e', note.id, '', 'root', BEA], ['p', BEA]] });
   const old = { id: '4'.repeat(64), pubkey: BEA, tags: [] };
   assert.equal(ctx.replyTags(old, ME).kind, 1, 'a target saved before kinds were kept is a note, as it always was');
 });

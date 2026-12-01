@@ -713,13 +713,21 @@ function renderWorld() {
 }
 const classes = (n) => String(n.className).split(/\s+/);
 
-test('a result draws its mark from its tier: Following, In your network, or nothing for a stranger', () => {
+test('a result draws its mark from its tier: You, Yours, Following, Your network, or nothing for a stranger', () => {
   const { ctx, box } = renderWorld();
-  ctx.render([{ pubkey: BOB, name: 'B', tier: 2 }, { pubkey: CAL, name: 'C', tier: 1 }, { pubkey: DAN, name: 'D', tier: 0 }], false, null);
+  ctx.render([
+    { pubkey: BOB, name: 'B', tier: 4 },
+    { pubkey: CAL, name: 'C', tier: 3 },
+    { pubkey: BOB, name: 'B2', tier: 2 },
+    { pubkey: CAL, name: 'C2', tier: 1 },
+    { pubkey: DAN, name: 'D', tier: 0 },
+  ], false, null);
   const marks = box.children.map((row) => row.children.find((x) => classes(x).includes('ac-item-trust')));
-  assert.equal(marks[0].textContent, 'Following');
-  assert.equal(marks[1].textContent, 'In your network');
-  assert.equal(marks[2], undefined, 'absence of a vouch is not labeled');
+  assert.equal(marks[0].textContent, 'You');
+  assert.equal(marks[1].textContent, 'Yours');
+  assert.equal(marks[2].textContent, 'Following');
+  assert.equal(marks[3].textContent, 'Your network');
+  assert.equal(marks[4], undefined, 'absence of a vouch is not labeled');
 });
 
 test('the mark sits between the name and the buttons, and is redrawn in place when the tier changes', () => {
@@ -734,7 +742,7 @@ test('the mark sits between the name and the buttons, and is redrawn in place wh
   assert.equal(row.children[2].textContent, 'Following');
   c.tier = 1; rows[BOB].opts.onTier();
   assert.equal(row.children.filter((x) => classes(x).includes('ac-item-trust')).length, 1, 'one mark, never two');
-  assert.equal(row.children[2].textContent, 'In your network');
+  assert.equal(row.children[2].textContent, 'Your network');
   c.tier = 0; rows[BOB].opts.onTier();
   assert.deepEqual(order(), ['ac-item-av', 'ac-item-name', 'ac-item-actions'], 'gone again on unfollow');
 });

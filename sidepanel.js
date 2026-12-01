@@ -43,6 +43,8 @@
   // Attachments held beside the prose and appended at publish, with the reference
   // drawer that says so. See composer-core.js for the shape.
   const { composeNoteContent, stripDraftMediaUrls, buildMediaDrawer, videoThumbCover, primeVideoThumb, takeTrailingQuote, quoteEntriesFromPaste, draftHasWork, shelveNoteDraft, unshelveNoteDraft } = window.SidecarCore;
+  // Saved-draft badge count on the compose FAB and its Saved drafts menu row.
+  const { countLocalDrafts } = window.SidecarCore;
   // A URL pasted on its own can be offered a life as an attachment instead of prose.
   const { loneMediaUrl, removeUrlFromEditor, urlIsVideo } = window.SidecarCore;
 
@@ -1949,6 +1951,7 @@
     [$('view-onboarding'), $('view-lock'), $('view-main'), $('view-settings'), $('view-profile-edit'), $('view-approval')].forEach(hide);
     stopLockClock();
     if (!state.initialized) {
+      clearFabDrafts();
       // Clear any stale PIN left in the inputs (e.g. after a reset) — the panel is
       // an SPA, so values would otherwise persist across the view switch. Setting
       // .value doesn't fire an 'input' event, so the validity checkmarks won't
@@ -1961,6 +1964,7 @@
       show($('view-onboarding'));
       setTimeout(() => $('ob-pin').focus(), 50);
     } else if (state.locked) {
+      clearFabDrafts();
       // Lock is a security boundary and always wins: tear down any open modal
       // (composer, wallet, key backup, …) so nothing sensitive sits over the lock
       // screen. The composer draft is autosaved, so it's offered again on unlock.
@@ -2251,6 +2255,70 @@
     const btn = $('saved-drafts-btn');
     if (btn) btn.hidden = !(state && state.activePubkey);
   }
+  const FAB_DRAFTS_CAP = 99;
+  let _fabDraftSeq = 0;
+  let _fabDraftCount = 0;
+  let _fabDraftPubkey = null;
+
+  function fabDraftsBadgeText(count) {
+    if (count > FAB_DRAFTS_CAP) return t('{{count}}+', { count: I18N.fmtNum(FAB_DRAFTS_CAP) });
+    return I18N.fmtNum(count);
+  }
+
+  function syncFabDraftsLabel() {
+    const fab = $('compose-fab');
+    if (!fab || document.documentElement.classList.contains('mining-locked')) return;
+    const label = _fabDraftCount > 0
+      ? t('Compose') + ' — ' + tn('{{count}} saved draft', '{{count}} saved drafts', _fabDraftCount)
+      : t('Compose');
+    fab.title = label;
+    fab.setAttribute('aria-label', label);
+  }
+
+  function paintFabDrafts(count) {
+    _fabDraftCount = count > 0 ? count : 0;
+    const badge = $('compose-fab-badge');
+    if (badge) {
+      const dot = badge.querySelector('.fab-drafts-dot');
+      // Leave the previous number in place while closing so the pill shrinks intact
+      // instead of flashing blank for the 180ms close transition.
+      if (dot && _fabDraftCount > 0) dot.textContent = fabDraftsBadgeText(_fabDraftCount);
+      badge.dataset.open = _fabDraftCount > 0 ? 'true' : 'false';
+    }
+    const menuCount = $('saved-drafts-menu-count');
+    if (menuCount) {
+      menuCount.textContent = _fabDraftCount > 0 ? fabDraftsBadgeText(_fabDraftCount) : '';
+      menuCount.classList.toggle('hidden', _fabDraftCount === 0);
+    }
+    syncFabDraftsLabel();
+  }
+
+  function clearFabDrafts() {
+    _fabDraftSeq++;
+    _fabDraftPubkey = null;
+    paintFabDrafts(0);
+  }
+
+  async function refreshFabDrafts() {
+    const seq = ++_fabDraftSeq;
+    const pubkey = state && !state.locked ? state.activePubkey : null;
+    if (!pubkey) {
+      _fabDraftPubkey = null;
+      paintFabDrafts(0);
+      return;
+    }
+    if (pubkey !== _fabDraftPubkey) {
+      _fabDraftPubkey = pubkey;
+      paintFabDrafts(0);
+    }
+    const [allDrafts, allLongform] = await Promise.all([
+      call({ type: 'SIDECAR_SECRET_GET', store: 'drafts' }).catch(() => null),
+      call({ type: 'SIDECAR_SECRET_GET', store: 'longform' }).catch(() => null),
+    ]);
+    if (seq !== _fabDraftSeq || !state || state.locked || state.activePubkey !== pubkey) return;
+    paintFabDrafts(countLocalDrafts(allDrafts, allLongform && allLongform[pubkey], pubkey));
+  }
+
   $('compose-fab').addEventListener('click', refreshSavedDraftsItem);
   $('saved-drafts-btn').addEventListener('click', () => {
     if ($('compose-fab').disabled) return;
@@ -3018,7 +3086,8 @@
     react: async function(target,content,hints,expectedPubkey) {
       const check=()=>{if(this.identity()?.pubkey!==expectedPubkey)throw new Error('Account changed');};
       check();if(!NT.verifyEvent(target))throw new Error('Invalid chat message');
-      const event=window.SidecarStreamChat.reactionTemplate(target,content);
+      // The stream's first relay is where its chat is read, so it is the hint.
+      const event=window.SidecarStreamChat.reactionTemplate(target,content,hints.find(url=>typeof url==='string' && url.startsWith('wss://'))||'');
       const targets=[...new Set([...(await postRelays()),...hints.filter(url=>typeof url==='string' && url.startsWith('wss://')).slice(0,6)])];
       check();const signed=await call({type:'SIDECAR_OWNER_SIGN',event,expectedPubkey});check();
       if(signed.pubkey!==expectedPubkey)throw new Error('Account changed');
@@ -3030,7 +3099,9 @@
       // Rebuild rather than forwarding arbitrary kinds or tags to the signer.
       const replyId = event.tags.find(tag => tag[0] === 'e')?.[1];
       const replyAuthor = event.tags.find(tag => tag[0] === 'p')?.[1];
-      const message = window.SidecarStreamChat.template(address, event.content, replyId ? {id:replyId,pubkey:replyAuthor} : null);
+      // The stream's first relay is where its chat is read, so it is the hint for both.
+      const hint = hints.find(url => typeof url === 'string' && url.startsWith('wss://')) || '';
+      const message = window.SidecarStreamChat.template(address, event.content, replyId ? {id:replyId,pubkey:replyAuthor} : null, undefined, hint);
       const targets = [...new Set([...(await postRelays()), ...hints.filter(url => typeof url === 'string' && url.startsWith('wss://')).slice(0,6)])];
       if (this.identity()?.pubkey !== expectedPubkey) throw new Error('Account changed');
       const signed = await call({type:'SIDECAR_OWNER_SIGN', event:message, expectedPubkey});
@@ -3934,6 +4005,8 @@
   // the order is left exactly as it was, because a blank mark on every row says
   // nothing while a wrong one says something false.
   function trustTier(pubkey, followedSet) {
+    if (state && state.activePubkey && pubkey === state.activePubkey) return 4;
+    if (((state && state.accounts) || []).some((a) => a.pubkey === pubkey)) return 3;
     if (followedSet.has(pubkey)) return 2;
     const warm = _wotSet && _wotPubkey === state.activePubkey && _wotSet.size ? _wotSet : null;
     if (warm && self.SidecarWot && self.SidecarWot.inNetwork(warm, pubkey)) return 1;
@@ -3944,7 +4017,7 @@
     const followedSet = new Set((follows || []).map((c) => c.pubkey));
     const warm = _wotSet && _wotPubkey === state.activePubkey && _wotSet.size;
     items.forEach((c) => { c.tier = trustTier(c.pubkey, followedSet); });
-    if (!warm) return items; // follows already lead; nothing else is known
+    if (!warm && !items.some((c) => c.tier >= 3)) return items; // follows already lead; nothing else is known
     // Stable: equal tiers keep the order the index and the follow match produced.
     return items
       .map((c, i) => [c, i])
@@ -3973,7 +4046,10 @@
       const paintTrust = () => {
         const old = item.querySelector('.ac-item-trust');
         if (old) old.remove();
-        const label = c.tier === 2 ? t('Following') : c.tier === 1 ? t('In your network') : '';
+        const label = c.tier === 4 ? t('You')
+          : c.tier === 3 ? t('Yours')
+          : c.tier === 2 ? t('Following')
+          : c.tier === 1 ? t('Your network') : '';
         if (label) nameEl.after(h('span', { className: 'ac-item-trust', textContent: label }));
       };
       paintTrust();
@@ -4022,33 +4098,38 @@
     if (tag) { renderHashtagResult(tag); return; }
     const seq = ++searchAcSeq;
     const q = raw.toLowerCase();
-    // By name, other name, NIP-05 or lightning address (personAka).
-    const matchFollows = (list) => list.filter((c) => c.name && window.SidecarCore.personMatches(c, q));
+    // Own accounts (active + secondary) and follows, matched by name, other name,
+    // NIP-05 or lightning address (personAka).
+    const ownAccounts = window.SidecarCore.ownAccountCandidates(state && state.accounts, cachedProfile);
+    const matchLocal = (list) => window.SidecarCore.mergeCandidates(ownAccounts, list)
+      .filter((c) => c.name && window.SidecarCore.personMatches(c, q));
 
     let follows = [];
+    let locals = matchLocal([]);
     let globals = [];
     let globalPending = false;
     let askEl = null; // the one-time name-search ask, while the setting is unset
-    // After a "no", the ask comes back only when the follows have nothing to offer: an empty
+    // After a "no", the ask comes back only when local search has nothing to offer: an empty
     // result hides that a wider search exists. Held back until the follows have been read.
     let reAsk = null;
     let followsReady = false;
     const paint = () => {
       if (seq !== searchAcSeq) return;
-      const followed = new Set(follows.map((c) => c.pubkey));
-      const merged = follows.slice();
-      for (const g of globals) { if (!followed.has(g.pubkey)) { followed.add(g.pubkey); merged.push(g); } }
+      const seen = new Set(locals.map((c) => c.pubkey));
+      const merged = locals.slice();
+      for (const g of globals) { if (!seen.has(g.pubkey)) { seen.add(g.pubkey); merged.push(g); } }
       const ask = askEl || (reAsk && followsReady && !merged.length && !searchReAskDismissed ? reAsk : null);
       renderSearchResults(rankByTrust(merged, follows).slice(0, 8), globalPending, ask);
     };
 
     const cached = (followListCache && followListPubkey === state.activePubkey) ? followListCache : null;
-    if (cached) { follows = matchFollows(cached); followsReady = true; }
+    if (cached) { follows = cached; locals = matchLocal(cached); followsReady = true; }
     paint();
     if (!cached) {
       getFollowList().then((list) => {
         if (seq !== searchAcSeq) return;
-        follows = matchFollows(list);
+        follows = list;
+        locals = matchLocal(list);
         followsReady = true;
         paint();
       }).catch(() => { if (seq === searchAcSeq) { followsReady = true; paint(); } });
@@ -7212,14 +7293,35 @@
   // replyTags LIVES IN composer-core NOW, so the expanded tab can build the same
   // threading. Wrapped here rather than changing thirty call sites, and because the
   // active account is the panel's to know: the core must not reach for a global.
-  const replyTags = (target) => SC_replyTags(target, state.activePubkey);
+  const replyTags = (target, hints) => SC_replyTags(target, state.activePubkey, hints);
+
+  // A RELAY HINT FOR EACH NOTE A REPLY NAMES: the first write relay of its author's
+  // kind:10002, from the session cache or a lookup capped at 1.5s like the bell's, so a
+  // slow relay costs the hint and never the post. Called once when a reply opens, to
+  // warm the cache, and again at Post, where it is usually instant.
+  async function replyRelayHints(target) {
+    const hints = {};
+    const authors = target ? window.SidecarCore.replyHintAuthors(target) : [];
+    await Promise.all(authors.map(async (pk) => {
+      const url = await authorRelayHint(pk);
+      if (url) hints[pk] = url;
+    }));
+    return hints;
+  }
+  // One author's first write relay, or '' when none is known within the cap. The same
+  // hint a reaction and a repost give for the note they point at (NIP-25, NIP-18).
+  async function authorRelayHint(pk) {
+    if (!/^[0-9a-f]{64}$/.test(pk || '')) return '';
+    if (!nip65Cache.has(pk)) await Promise.race([getNip65(pk).catch(() => null), new Promise((r) => setTimeout(r, 1500))]);
+    return ((nip65Cache.get(pk) || {}).write || []).find((u) => /^wss:\/\/[^\s"'<>\\]{1,200}$/i.test(u || '')) || '';
+  }
 
   // Unpacked-build fixture authoring only. Production replies always use replyTags. The
   // tags themselves are composer-core's devReplyTags, shared with the expanded tab.
-  async function devComposerReply(target, selectedKind) {
-    if (!isDevBuild() || !selectedKind) return target ? replyTags(target) : null;
+  async function devComposerReply(target, selectedKind, hints) {
+    if (!isDevBuild() || !selectedKind) return target ? replyTags(target, hints) : null;
     return window.SidecarCore.devReplyTags(target, selectedKind, state.activePubkey,
-      async (id) => (await fetchNoteById(id))?.pubkey);
+      async (id) => (await fetchNoteById(id))?.pubkey, hints);
   }
 
   // `includeClientTag` comes from the same Settings toggle that governs notes, so
@@ -8282,10 +8384,12 @@
   // A reaction is a kind:7 whose CONTENT is the emoji (NIP-25). The e/p tags say what
   // is being reacted to and whose it is; k carries the target's kind, which lets a
   // client filter reactions without fetching the note.
+  // NIP-25 asks for a relay hint and the author on the e tag, and a relay hint on the p.
   async function publishReaction(target, emoji) {
+    const hint = await authorRelayHint(target.pubkey);
     const tags = [
-      ['e', target.id],
-      ['p', target.pubkey],
+      ['e', target.id, hint, target.pubkey],
+      hint ? ['p', target.pubkey, hint] : ['p', target.pubkey],
       ['k', String(target.kind)],
     ];
     // Read here rather than closed over: there is no panel-wide settings object, and the
@@ -8344,7 +8448,9 @@
   // The content is the stringified original, which is what NIP-18 asks for: it lets a
   // client render the repost without going and finding the note first.
   async function publishRepost(target) {
-    const relay = (await postRelays())[0] || '';
+    // NIP-18 requires a relay here. The author's own write relay is where the note is
+    // likeliest to be; ours, which the repost goes to, is the fallback.
+    const relay = (await authorRelayHint(target.pubkey)) || (await postRelays())[0] || '';
     const isNote = target.kind === 1;
     // Positional: the relay hint has to be present for the tag to be well-formed with
     // anything after it, which is the same care quoteTags takes.
@@ -10805,6 +10911,14 @@
             zapBtn.classList.remove('open');
           });
         }
+        // ONE ZAP FORM AT A TIME. Each row has its own, and with two open it was no longer
+        // clear who the next Send would pay. Opening this one puts away any other in the
+        // sheet, and its button with it.
+        if (zapForm.classList.contains('hidden')) {
+          const sheet = zapBtn.closest('#modal') || document;
+          sheet.querySelectorAll('.notif-zap:not(.hidden)').forEach((f) => { if (f !== zapForm) f.classList.add('hidden'); });
+          sheet.querySelectorAll('[data-zap-note].open').forEach((b) => { if (b !== zapBtn) b.classList.remove('open'); });
+        }
         zapForm.classList.toggle('hidden');
         zapBtn.classList.toggle('open', !zapForm.classList.contains('hidden'));
       });
@@ -11816,6 +11930,7 @@
     // LAST, and after everything above has had its say. See the note by acct-btn.
     if (miningStatus) setComposeLocked(true);
     refreshBell();
+    refreshFabDrafts();
     syncRelax();
     renderPinnedBalanceBar();
 
@@ -15280,6 +15395,9 @@
       refresh();
       return;
     }
+    if (('sidecar_drafts_enc' in changes || 'sidecar_longform_enc' in changes) && state && !state.locked) {
+      refreshFabDrafts();
+    }
     if (!('sidecar_activity' in changes) && !('sidecar_site_accounts' in changes) && !('sidecar_permissions' in changes)) return;
     if (!state || state.locked) return;
     const activeTab = document.querySelector('.tab.active');
@@ -16804,6 +16922,7 @@
       // so the core never touches this panel's pool and a second page can bring its own.
       call, poolGet, poolQuerySync, relayUrls, cacheProfile,
       activePubkey: () => state.activePubkey,
+      ownAccounts: () => (state && state.accounts) || [],
       onUploadNotice: (message) => toast(message, 'info'),
       // Settings → Reduce motion. The countdown's digits re-enter per glyph, which is
       // exactly the kind of thing that setting is for.
@@ -17062,7 +17181,8 @@
     const fab = $('compose-fab');
     if (fab) {
       fab.disabled = locked;
-      fab.title = locked ? t('Mining a post. Stop it first.') : t('Compose');
+      if (locked) fab.title = t('Mining a post. Stop it first.');
+      else syncFabDraftsLabel();
     }
     const acct = $('acct-btn');
     if (acct) {
@@ -17317,6 +17437,7 @@
     // `let`, not const: a saved draft can carry its own reply target, and resuming one
     // has to put the composer back into reply mode.
     let replyTo = (opts && opts.replyTo) || null;
+    if (replyTo) replyRelayHints(replyTo).catch(() => {}); // warm the hint for Post
     // Fixed by what you arrived with, never by what a resumed draft turns out to carry:
     // this decides which slot is read and written for the whole session, and a reply must
     // not be able to reach the main composer's draft or overwrite it.
@@ -17430,6 +17551,8 @@
           // holds the pane's shape; this one is absolute and holds nothing.
           hide(mini);
           stop.disabled = true;
+          note.style.visibility = 'hidden';
+          note.setAttribute('aria-hidden', 'true');
           // Counting, so the wait for the relays is visibly alive. It is bounded now
           // (publishToRelays caps each relay), but a still line read as frozen.
           const postedFrom = Date.now();
@@ -17810,9 +17933,10 @@
       // participants replyTags already added.
       // The switch that chose the kind is read again here, as the kind selector's always was.
       const kindChosen = (devKindEnabled && settings?.devComposerKinds === true) || (devKindForced && settings?.devReplyById === true);
+      const hints = replyTo ? await replyRelayHints(replyTo) : null;
       const reply = isDevBuild() && kindChosen && devKind
-        ? await devComposerReply(replyTo, devKind)
-        : replyTo ? replyTags(replyTo) : null;
+        ? await devComposerReply(replyTo, devKind, hints)
+        : replyTo ? replyTags(replyTo, hints) : null;
       const already = new Set((reply ? reply.tags : []).filter((t) => t[0] === 'p').map((t) => t[1]));
       // What the text tags: mentions, quoted authors, and the quotes themselves, deduped
       // against the threading. composer-core's, so the expanded tab tags the same note
@@ -22750,7 +22874,7 @@
           // The path as it was at the tap: a two-tap button swaps its icon on the first tap,
           // so the icon that was tapped is out of the page by the time the row hears it, and
           // asking it where it sat would open the profile over the button.
-          if (e.composedPath().some((n) => n instanceof Element && n.matches('.item-actions, .mute-item-picker, .mute-view-note'))) return;
+          if (e.composedPath().some((n) => typeof n.matches === 'function' && n.matches('.item-actions, .mute-item-picker, .mute-view-note'))) return;
           openProfileSheet(value);
         });
       }
