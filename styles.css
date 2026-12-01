@@ -7087,7 +7087,7 @@ button.poll-bar-head {
 .post-banner-btn {
   background: none;
   border: 0;
-  font: inherit;
+  font-family: inherit;
   cursor: pointer;
 }
 
@@ -7109,6 +7109,9 @@ button.poll-bar-head {
 .post-banner-actions .post-banner-link {
   flex: 1 1 auto;
   justify-content: center;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
   /* margin-left: auto is what pushes the single link to the right of a one-row banner.
      In this row the two actions share the width, so it has to go. */
   margin-inline-start: 0;
