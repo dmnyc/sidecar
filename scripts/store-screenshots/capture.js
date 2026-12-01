@@ -195,7 +195,10 @@ async function capturePanels({ outDir, vaultAccounts, client = 'client.example',
     chromeArgsFor: (relay) => ['--ignore-certificate-errors', '--host-resolver-rules=' + hosts.map((h) => `MAP ${h} 127.0.0.1:${relay.port}`).join(', ')],
   });
   const hideBalloon = () => x.evaluate(`(() => { const b = document.getElementById('first-post-balloon'); if (b) b.classList.add('hidden'); })()`);
-  const shot = async (name, { balloon = false } = {}) => { if (!wants(name)) return; if (!(await x.evaluate(PIN_ON_THIS_DAY))) throw new Error(`The pinned On this day entry (${PINNED_ON_THIS_DAY.date}, ${PINNED_ON_THIS_DAY.year}) is not in on-this-day.js`); await x.sleep(300); if (!balloon) await hideBalloon(); await x.evaluate(FADE_VERSION); await x.sleep(FADE_VERSION_MS); const f = path.join(outDir, name + '.png'); await x.screenshot(f, PANEL); shots[name] = f; log('captured ' + name); };
+  // The network bar at the foot of the panel says a build finished, for five seconds: true then,
+  // and noise in a photograph of something else. Waited out, so the panel is as it then stands.
+  const hideNetworkBar = () => x.waitFor(`(() => { const n = document.getElementById('network-status'); return !n || n.classList.contains('hidden'); })()`, 15000).then(() => x.sleep(600)).catch(() => {});
+  const shot = async (name, { balloon = false } = {}) => { if (!wants(name)) return; if (!(await x.evaluate(PIN_ON_THIS_DAY))) throw new Error(`The pinned On this day entry (${PINNED_ON_THIS_DAY.date}, ${PINNED_ON_THIS_DAY.year}) is not in on-this-day.js`); await x.sleep(300); if (!balloon) await hideBalloon(); await hideNetworkBar(); await x.evaluate(FADE_VERSION); await x.sleep(FADE_VERSION_MS); const f = path.join(outDir, name + '.png'); await x.screenshot(f, PANEL); shots[name] = f; log('captured ' + name); };
   try {
     // 1. First run: a PIN typed into both fields. Reloaded first, so the settings written
     // before the keystore existed (no dev badge) are the ones the screen was drawn with.
