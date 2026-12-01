@@ -384,6 +384,8 @@
 [data-theme="cast-iron"] .approval-host,
 [data-theme="cast-iron"] .destructive-warn-title,
 [data-theme="cast-iron"] .recv-success-title,
+[data-theme="cast-iron"] .compose-done-title,
+[data-theme="cast-iron"] .post-banner-msg,
 /* The picker is a specimen wall: only this plate carries the theme's own pose
    (outer attribute = the active page theme, inner = which card). */
 [data-theme="cast-iron"] .theme-card[data-theme="cast-iron"] .theme-name,
@@ -490,6 +492,15 @@
 
 /* Same short-caps correction on this theme's picker tile. */
 .theme-card[data-theme="cast-iron"] .theme-name {
+  font-size: 24px;
+}
+
+/* Same short-caps correction on confirmation headlines so hollow Impressed Metal
+   matches the visual weight of solid display faces at 18px / 20px. */
+[data-theme="cast-iron"] .post-banner-msg {
+  font-size: 22px;
+}
+[data-theme="cast-iron"] .compose-done-title {
   font-size: 24px;
 }
 
