@@ -1999,7 +1999,6 @@
   "Search apps": "Szukaj aplikacji",
   "Suggest an app to add →": "Zaproponuj aplikację do dodania →",
   "Write in Sidecar": "Pisz w Sidecar",
-  "Writing as this account": "Pisanie jako to konto",
   "Find a wallet for Sidecar": "Znajdź portfel dla Sidecar",
   "Pick a Lightning wallet.": "Wybierz portfel Lightning.",
   "Sidecar connects to any wallet that supports Nostr Wallet Connect (NWC). Choose one below, create a connection string in it, then paste that into Sidecar's Wallet tab. Sidecar never holds your funds.": "Sidecar łączy się z dowolnym portfelem obsługującym Nostr Wallet Connect (NWC). Wybierz jeden poniżej, utwórz w nim ciąg połączenia, a potem wklej go na karcie Portfel w Sidecar. Sidecar nigdy nie przechowuje twoich środków.",

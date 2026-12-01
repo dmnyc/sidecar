@@ -89,7 +89,7 @@ test('ONE HANDOFF, SHARED WITH EXPAND', () => {
   assert.match(bare, /async function handOffToTab\(dkey, replyTo(, handOff)?\)/);
   assert.match(composer, /await handOffToTab\(dk,/);
   const expand = bare.slice(bare.indexOf("expand.addEventListener('click'"));
-  assert.match(expand.slice(0, 900), /await handOffToTab\(dkey, replyTo\)/);
+  assert.match(expand.slice(0, 900), /await handOffToTab\(dkey, replyTo(?:, \{[^}]*\})?\)/);
 });
 
 test('a settings read that fails leaves you in the panel', () => {

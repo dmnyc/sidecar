@@ -494,6 +494,9 @@
 .theme-card[data-theme="cast-iron"] .theme-name {
   font-size: 24px;
 }
+[data-theme="cast-iron"] .compose-account .aa-label {
+  font-size: 19px;
+}
 
 /* Same short-caps correction on confirmation headlines so hollow Impressed Metal
    matches the visual weight of solid display faces at 18px / 20px. */

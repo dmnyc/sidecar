@@ -37,8 +37,8 @@ test('BOTH PUBLISH THE SAME KIND, FROM THE SAME TAG BUILDER', () => {
   // ordinary client shows as a poll.
   assert.match(panel, /kind: asPoll \? POLL_KIND :/);
   assert.match(page, /kind: asPoll \? SC\.POLL_KIND :/);
-  assert.match(panel, /buildPollTags\(draft\.poll, now, await relayUrls\(true\)\)/);
-  assert.match(page, /SC\.buildPollTags\(draft\.poll, Math\.floor\(Date\.now\(\) \/ 1000\), await targetRelays\(\)\)/);
+  assert.match(panel, /buildPollTags\(draft\.poll, now, await postRelays\(postPubkey\)\)/);
+  assert.match(page, /SC\.buildPollTags\(draft\.poll, Math\.floor\(Date\.now\(\) \/ 1000\), await targetRelays\(postPk\)\)/);
 
   // A POLL IS NEVER A REPLY, in either. A 1068 answering a note is not a shape anything
   // threads, which is also why the editor's own button hides on a reply.

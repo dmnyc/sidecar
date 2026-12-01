@@ -1816,7 +1816,6 @@
   "Search apps": "アプリを検索",
   "Suggest an app to add →": "追加するアプリを提案 →",
   "Write in Sidecar": "Sidecarで書く",
-  "Writing as this account": "このアカウントで書き込み中",
   "Find a wallet for Sidecar": "Sidecar用のウォレットを探す",
   "Pick a Lightning wallet.": "Lightningウォレットを選んでください。",
   "Sidecar connects to any wallet that supports Nostr Wallet Connect (NWC). Choose one below, create a connection string in it, then paste that into Sidecar's Wallet tab. Sidecar never holds your funds.": "SidecarはNostr Wallet Connect（NWC）に対応したあらゆるウォレットに接続できます。下から1つ選んでそこで接続文字列を作成し、Sidecarのウォレットタブに貼り付けてください。Sidecarがあなたの資金を預かることはありません。",
