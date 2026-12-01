@@ -653,3 +653,29 @@ test('A MINIMIZED MINE THAT IS FOUND SAYS SO, AND ITS STOP STANDS DOWN', () => {
   assert.match(body, /miningStatus\.posting\s*\? t\('Found it\. Posting…'\)/);
   assert.ok(!/' bits \\u00b7 '/.test(body), 'the line is glued English again');
 });
+
+test('a disabled Stop mining button actually looks disabled, and the stopping hint stands down', () => {
+  // Both composers set stop.disabled = true when the nonce is found, keeping the button
+  // in place so the pane does not jump. Without a .secondary:disabled rule (and with
+  // unguarded :hover rules), Stop mining kept full contrast, a pointer cursor, and a
+  // hover ring after "Found it. Posting…".
+  assert.match(css, /\.secondary:disabled[^{]*\{[^}]*opacity:\s*0\.4;[^}]*cursor:\s*default;/);
+  assert.match(css, /\.secondary:hover:not\(:disabled\)/);
+  assert.doesNotMatch(css, /\.secondary:hover\s*\{/);
+
+  const benDay = fs.readFileSync(path.join(ROOT, 'themes', 'ben-day.css'), 'utf8');
+  assert.match(benDay, /\[data-theme="ben-day"\] \.secondary:hover:not\(:disabled\)/);
+  assert.doesNotMatch(benDay, /\[data-theme="ben-day"\] \.secondary:hover\s*\{/);
+
+  // "Stopping keeps your draft." stops making sense once Stop is disabled; hide it with
+  // visibility: hidden (and aria-hidden) so the pane keeps its exact height.
+  const pane = bare.slice(bare.indexOf('function showMiningPane('));
+  const doneBody = pane.slice(pane.indexOf('done: () => {'), pane.indexOf('\n        },'));
+  assert.match(doneBody, /note\.style\.visibility = 'hidden';/);
+  assert.match(doneBody, /note\.setAttribute\('aria-hidden', 'true'\);/);
+
+  const composeSrc = fs.readFileSync(path.join(ROOT, 'compose.js'), 'utf8');
+  const mineDoneBody = composeSrc.slice(composeSrc.indexOf('function mineDone()'), composeSrc.indexOf('let editorApi'));
+  assert.match(mineDoneBody, /note\.style\.visibility = 'hidden';/);
+  assert.match(mineDoneBody, /note\.setAttribute\('aria-hidden', 'true'\);/);
+});

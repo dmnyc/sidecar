@@ -1875,6 +1875,8 @@
     mineCard._progress = null;
     const stop = mineCard.querySelector('.compose-done-actions button');
     if (stop) stop.disabled = true;
+    const note = mineCard.querySelector('.mining-body .hint');
+    if (note) { note.style.visibility = 'hidden'; note.setAttribute('aria-hidden', 'true'); }
     const line = mineCard.querySelector('.mining-line');
     if (line) line.textContent = t('Found it. Posting…');
   }
