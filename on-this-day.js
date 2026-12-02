@@ -1236,6 +1236,8 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '12-16': [
     { year: 1773, text: "Colonists dumped 342 chests of tea into Boston Harbor." },
+    // 1.19.4. The Symphony No. 9 (Dvorak) and Carnegie Hall articles (December 16, 1893, first world premiere at Carnegie Hall).
+    { year: 1893, text: "Dvorak's New World Symphony premiered at Carnegie Hall, the first world premiere held there." }, // Wikipedia, Symphony No. 9 (Dvorak)
   ],
   '12-17': [
     { year: 1903, text: "The Wright brothers flew at Kitty Hawk. The longest of the four flights lasted 59 seconds." },
@@ -1258,9 +1260,13 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '12-21': [
     { year: 1913, text: "The New York World printed the first crossword puzzle. It was shaped like a diamond." }, // Arthur Wynne, "word-cross"
+    // 1.19.4. The Snow White and the Seven Dwarfs (1937 film) article ("premiered at the Carthay Circle Theatre in Los Angeles on December 21, 1937").
+    { year: 1937, text: "Snow White and the Seven Dwarfs premiered at the Carthay Circle Theatre in Los Angeles." }, // Wikipedia, Snow White and the Seven Dwarfs
   ],
   '12-22': [
     { year: 1894, text: "Alfred Dreyfus was wrongly convicted of treason in France, beginning a decade-long scandal." },
+    // 1.19.4. The Symphony No. 5 (Beethoven) and Beethoven concert of 22 December 1808 articles (Theater an der Wien, Vienna).
+    { year: 1808, text: "Beethoven's Fifth and Sixth symphonies both premiered at a four-hour concert in Vienna." }, // Wikipedia, Symphony No. 5 (Beethoven)
   ],
   '12-23': [
     { year: 1947, text: "Bell Labs showed off the transistor to its own executives, and kept quiet about it for six months." },

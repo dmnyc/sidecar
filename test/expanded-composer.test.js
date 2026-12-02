@@ -810,7 +810,7 @@ test('ONE COMPOSER PER ACCOUNT, BECAUSE THERE IS ONE DRAFT SLOT PER ACCOUNT', ()
   // The handoff itself moved into handOffToTab, shared with the always-expanded setting:
   // two copies of it drifted once already, and a missing reply target was the result.
   const handoff = panelBare.slice(panelBare.indexOf('async function handOffToTab('));
-  const head = handoff.slice(0, 2400);
+  const head = handoff.slice(0, handoff.indexOf('\n  }'));
   assert.match(head, /if \(open\) \{/);
   assert.match(head, /SIDECAR_COMPOSE_OPEN/, 'an open tab is never told to switch drafts');
   assert.match(head, /chrome\.tabs\.create\(\{ url \}\)/);

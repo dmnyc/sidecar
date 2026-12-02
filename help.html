@@ -538,7 +538,7 @@
 
       <figure class="shot">
         <div class="shot-frame">
-          <img src="screenshots/notifications.webp" width="644" height="1128" alt="The Sidecar notifications sheet headed Notifications with the account name Gatsby: one reply from Amelia with a Reply button and the reply text, then a collapsed row reading 1 from outside your network">
+          <img src="screenshots/notifications.webp" width="680" height="948" alt="The Sidecar notifications sheet headed Notifications with the account name Gatsby: one reply from Amelia with the reply text and reply, react, repost, zap, and mute actions, then a collapsed row reading 1 from outside your network above Your network: 480 people">
         </div>
         <figcaption>One reply in network, one sender grouped below it.</figcaption>
       </figure>
@@ -573,7 +573,7 @@
 
       <figure class="shot">
         <div class="shot-frame">
-          <img src="screenshots/reply-from-tab.webp" width="720" height="604" alt="The Sidecar compose menu open above the compose button with its draft indicator dot: Compose a note, Open saved drafts with count 2, Reply to this post, and Comment on this page">
+          <img src="screenshots/reply-from-tab.webp" width="720" height="588" alt="The Sidecar compose menu open above the compose button with its draft indicator dot: Compose a note, Open saved drafts with count 2, Reply to this post, and Comment on this page">
         </div>
         <figcaption>With a post open in the active tab, Reply to this post appears right in the compose menu.</figcaption>
       </figure>
@@ -953,6 +953,12 @@
       <p>If you don't have a wallet that speaks NWC yet, the
       <a href="wallets.html">wallet directory</a> has good options for every taste,
       custodial to self-custodial.</p>
+      <figure class="shot">
+        <div class="shot-frame">
+          <img src="screenshots/wallet.webp" width="720" height="1214" alt="The Sidecar Wallet tab showing a balance of 206,845 sats, Send and Receive buttons, the Lightning address gatsby@sidecar.top, and Recent transactions listing an incoming zap from Nick, an outgoing zap to Amelia, and an incoming invoice payment">
+        </div>
+        <figcaption>Balance, Send and Receive, your Lightning address, and recent zaps and payments.</figcaption>
+      </figure>
 
       <h3>Sending and receiving</h3>
       <p><strong>Send</strong> takes a Lightning invoice or a Lightning address.
@@ -1137,6 +1143,15 @@
          linked below. -->
     <section class="guide-section" id="whats-new">
       <h2>What's new</h2>
+      <p class="whatsnew-version">Version 1.19.4</p>
+      <ul class="whatsnew-list">
+        <li><strong>Reply to the post open in your browser tab.</strong> Open the compose menu while reading a note or thread reply in a Nostr web client and choose <strong>Reply to this post</strong> to answer from Sidecar with full thread tags filled in.</li>
+        <li><strong>Switch accounts right inside any composer,</strong> for notes, replies, page comments, polls, articles, and recipes, without losing what you wrote.</li>
+        <li><strong>“Check my note” after publishing</strong> checks which of your write relays actually have your note, right from the post banner or full-size receipt.</li>
+        <li><strong>A saved-drafts dot on the compose button</strong> whenever the active account has unsent local drafts, with the exact count beside <strong>Open saved drafts</strong> in the menu.</li>
+        <li><strong>Search includes your own Sidecar accounts,</strong> and falls back to unranked Brainstorm results when a ranked search comes back empty.</li>
+        <li><strong>Reply, reaction, repost, and chat tags now carry relay hints and author pubkeys</strong> (thanks to <code>npub1ty3ftnetpxnlj42lgwkmwdxta69gfm5f9mfljvmwdgymvsf6pkuswhxq4p</code> for the report), only one zap form stays open at a time in the bell, and Ben Day’s composer countdown, receipt, and post banner match its comic-panel style.</li>
+      </ul>
       <p class="whatsnew-version">Version 1.19.3</p>
       <ul class="whatsnew-list">
         <li><strong>Your mute list on the Profile tab,</strong> with a reason and the note behind each mute, and an offer to make public mutes private.</li>

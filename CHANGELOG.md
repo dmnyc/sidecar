@@ -9,6 +9,26 @@ Update that section alongside this file as part of every release. The newest hea
 always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
 has entries, and that heading becomes the version heading when the release is cut.
 
+## [1.19.4] — 2026-12-01
+
+### Added
+- **Reply to the post open in your browser tab.** When you are reading a note or thread reply in a Nostr web client (Primal, Coracle, Damus, Snort, Jumble, Iris, noStrudel, YakiHonne, Habla, Zap Cooking, and more), the compose button’s menu offers **Reply to this post** — opening the reply composer with the post quoted and the full NIP-10 root and reply tags filled in.
+- **Switch accounts right inside any composer.** Choose which of your Sidecar accounts publishes a note, reply, page comment, poll, article, or recipe without leaving the editor. Switching keeps what you have written and reloads that account’s drafts, relays, and mention suggestions.
+- **“Check my note” after publishing.** Both the panel’s post banner and the full-size composer’s receipt let you verify which of your write relays actually have your published note, with one-click copy of its link.
+- **A saved-drafts dot on the compose button.** A small circular dot sits on the floating compose button whenever the active account has unsent local drafts, tuned for contrast across all twenty-two themes, while the exact draft count appears beside **Open saved drafts** in the menu.
+- **Search finds your own Sidecar accounts.** People search lists your own accounts alongside people you follow (marked as yours, with no self-follow or self-mute button). When Brainstorm’s ranked search returns no matches, Sidecar retries unranked once so newer accounts can still be found.
+
+### Changed
+- **Reply, reaction, repost, and live-chat tags now carry relay hints and author pubkeys.** Outgoing `e` tags include a write-relay hint and the target author’s pubkey in the fifth slot per NIP-10, so other clients can resolve threads more reliably. Thanks to `npub1ty3ftnetpxnlj42lgwkmwdxta69gfm5f9mfljvmwdgymvsf6pkuswhxq4p` for reporting the missing reply relay hints.
+- **Updated Help guide and screenshots** covering replying from a browser tab, composer account switching, Check my note, searching your own accounts, and the Profile mute list.
+- **Ben Day’s review countdown, full-size receipt, and post banner** match its comic-panel style, and confirmation headlines use each theme’s display face consistently (bumped in Cast Iron for legibility).
+- **Updated Par Avion’s lock screen** with a new engraved postage stamp and a cleaner lower-left **PAR AVION** handstamp layout.
+
+### Fixed
+- **Only one zap form stays open at a time in the bell.** Opening a zap form on a notification closes any other open zap form first.
+- **Disabled secondary buttons read as disabled across themes,** and the proof-of-work stopping hint clears as soon as work finishes.
+- **Tapping a mute row on the Profile tab** uses `node.matches` instead of `instanceof Element` so row actions never miss across contexts.
+
 ## [1.19.3] — 2026-11-29
 
 ### Added

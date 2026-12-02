@@ -300,14 +300,15 @@ r = random.Random(7)
 tot += wrap('themes/par-avion-mark-air.svg', 'The PAR AVION handstamp, in airmail blue.',
             176, 44, -6.5, air_box(r, 176, 44), 'mab', random.Random(70))
 r = random.Random(9)
-tot += wrap('themes/par-avion-mark-oval.svg', "The receiving clerk's violet oval.",
+tot += wrap('docs/par-avion/par-avion-mark-oval.svg', "The receiving clerk's violet oval.",
             # 88x54, not 80x44: the ellipse is rx 41 / ry 24, which did not fit the
             # half-width of the box it was nominally drawn in. wrap() pads for the
             # tilt, not for content that overflows before it is even rotated.
             88, 54, 4.5, clerk_oval(r, 44, 27), 'mov', random.Random(90))
 # Aged cream paper, sepia engraving, orange garnish. The cancel that lands on it is the
 # red one, so the stamp itself keeps out of that hue entirely — a red mark on a red
-# stamp is a mark you cannot see.
-tot += paper_stamp('themes/par-avion-stamp-a.svg', 'The garnish, engraved on aged cream.',
+# stamp is a mark you cannot see. Kept in docs/par-avion/ as the vector reference now
+# that themes/par-avion-stamp-a.avif carries the shipped raster postage stamp.
+tot += paper_stamp('docs/par-avion/par-avion-stamp-a.svg', 'The garnish, engraved on aged cream.',
                    garnish, STAMP_INK, STAMP_PAPER, SIDECAR_ORANGE, -9.5, 21)
-print('five files,', tot, 'bytes')
+print('four files,', tot, 'bytes')
