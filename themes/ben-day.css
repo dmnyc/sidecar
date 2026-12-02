@@ -228,7 +228,8 @@
 [data-theme="ben-day"] .compose-done-mark:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .dev-badge:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .media-lightbox-x:not(.theme-card):not(.theme-card *),
-[data-theme="ben-day"] .fab:not(.theme-card):not(.theme-card *) {
+[data-theme="ben-day"] .fab:not(.theme-card):not(.theme-card *),
+[data-theme="ben-day"] .fab-drafts-dot:not(.theme-card):not(.theme-card *) {
   border-radius: 50%;
 }
 [data-theme="ben-day"] .switch-track:not(.theme-card):not(.theme-card *) {
@@ -238,7 +239,6 @@
   border-radius: 50%;
 }
 [data-theme="ben-day"] .notif-badge:not(.theme-card):not(.theme-card *),
-[data-theme="ben-day"] .fab-drafts-dot:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .compose-menu-count:not(.theme-card):not(.theme-card *) {
   border-radius: 10px;
 }

@@ -376,7 +376,8 @@
    on a surface, so it has no edge of its own to agree with and a squared one reads as a
    sticker stuck on the picture. */
 [data-theme="werkstatte"] .media-lightbox-x:not(.theme-card):not(.theme-card *),
-[data-theme="werkstatte"] .fab:not(.theme-card):not(.theme-card *) {
+[data-theme="werkstatte"] .fab:not(.theme-card):not(.theme-card *),
+[data-theme="werkstatte"] .fab-drafts-dot:not(.theme-card):not(.theme-card *) {
   border-radius: 50%;
 }
 [data-theme="werkstatte"] .switch-track:not(.theme-card):not(.theme-card *) {
@@ -386,7 +387,6 @@
   border-radius: 50%;
 }
 [data-theme="werkstatte"] .notif-badge:not(.theme-card):not(.theme-card *),
-[data-theme="werkstatte"] .fab-drafts-dot:not(.theme-card):not(.theme-card *),
 [data-theme="werkstatte"] .compose-menu-count:not(.theme-card):not(.theme-card *) {
   border-radius: 10px;
 }

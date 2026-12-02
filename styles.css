@@ -3279,15 +3279,15 @@ select.bm-pick { width: 100%; margin: 2px 0 6px; font-size: 13px; }
 .fab svg { width: 24px; height: 24px; }
 
 /* Notification badge (transitions-dev 03-notification-badge): slides diagonally outward
-   and pops the count pill independently of the FAB so the trigger itself never moves. */
+   and pops the indicator dot independently of the FAB so the trigger itself never moves. */
 @keyframes t-badge-slide-in {
   from { transform: translate(var(--badge-offset-x), var(--badge-offset-y)); }
   to   { transform: translate(0, 0); }
 }
 .t-badge {
   position: absolute;
-  top: -3px;
-  inset-inline-end: -3px;
+  top: 0;
+  inset-inline-end: 0;
   z-index: 1;
   pointer-events: none;
   will-change: transform;
@@ -3297,9 +3297,7 @@ html[dir="rtl"] .t-badge { --badge-offset-x: 8.2px; }
   animation: t-badge-slide-in var(--badge-slide-dur) var(--badge-slide-ease);
 }
 .t-badge-dot {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
   transform-origin: center;
   transform: scale(1);
   opacity: 1;
@@ -3325,23 +3323,16 @@ html[dir="rtl"] .t-badge { --badge-offset-x: 8.2px; }
 html.reduce-balance-motion .t-badge,
 html.reduce-balance-motion .t-badge-dot { animation: none !important; transition: none !important; }
 
-/* Local drafts count on the compose FAB. Reuses the theme's --badge-bg / --badge-ink
-   pair (tuned for >= 4.5:1 across all themes on .notif-badge) plus a 2px solid var(--bg)
-   cutout ring so the pill separates cleanly even when --badge-bg and --fab-bg share a hue. */
+/* Local drafts indicator dot on the compose FAB. Reuses the theme's --badge-bg plus
+   a 2px solid var(--bg) cutout ring so the dot separates cleanly even when --badge-bg
+   and --fab-bg share a hue. The exact count sits beside "Open saved drafts" in the menu. */
 .fab-drafts-dot {
-  min-width: 19px;
-  height: 19px;
-  padding: 0 5px;
-  border-radius: 10px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
   background: var(--badge-bg, var(--orange));
-  color: var(--badge-ink, #fff);
   border: 2px solid var(--bg);
-  font-family: var(--font-ui);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
 }
 /* Count pill on "Open saved drafts" inside #compose-menu, connecting the FAB indicator
    directly to the menu item that opens the drafts list. */
