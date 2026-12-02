@@ -47,6 +47,16 @@ html { scroll-behavior: smooth; }
   letter-spacing: -0.01em;
 }
 
+.guide-section > h3 {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.3;
+  letter-spacing: -0.005em;
+  margin: 28px 0 10px;
+}
+
 .guide-section p {
   font-size: 15px;
   color: var(--text-2);
@@ -91,7 +101,9 @@ html { scroll-behavior: smooth; }
 /* Swap the .shot-frame contents for an <img> when screenshots are ready;
    the frame keeps its shape either way. */
 
-.shot { margin: 20px 0 6px; }
+.shot { margin: 24px 0 22px; }
+.guide-section > .shot:last-child { margin-bottom: 0; }
+.client-card .shot { margin: 16px 0 0; }
 
 .shot-frame {
   display: flex;
@@ -221,7 +233,7 @@ html { scroll-behavior: smooth; }
 /* ===== What's new (release-notes list; mirrors the CHANGELOG.md highlights) ===== */
 
 .guide-section .whatsnew-version { color: var(--gold); font-size: 15px; margin-bottom: 4px; }
-.whatsnew-list { margin: 0 0 14px; padding-inline-start: 22px; }
+.whatsnew-list { margin: 0 0 20px; padding-inline-start: 22px; }
 .whatsnew-list li { font-size: 15px; color: var(--text-2); line-height: 1.7; margin: 8px 0; }
 
 /* ===== Resources grid (reuses welcome.css .card) ===== */
