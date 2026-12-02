@@ -64,14 +64,14 @@ test('recipe categories show translated and are filed under their English names'
     const picked = await tab.evaluate(`window.SidecarLongform.state.recipe.categories.slice()`);
     assert.equal(picked.length, 1);
     assert.match(picked[0], /^[A-Z][A-Za-z -]+$/, 'the stored category is not the English name');
-    assert.match(await tab.evaluate(`document.querySelector('.lf-chip span').textContent`), /^(\S+ )?\[.*\]$/u, 'the chosen chip shows the English name');
+    assert.match(await tab.evaluate(`document.querySelector('.lf-recipe .lf-chip span').textContent`), /^(\S+ )?\[.*\]$/u, 'the chosen chip shows the English name');
     // Typing the translated name finds the category, and adding it files the English one.
     const label = await tab.evaluate(`window.SidecarI18n.t('Turkey')`);
     assert.notEqual(label, 'Turkey', 'Turkey has no translated name to type');
     const part = label.replace(/^\[/, '').slice(0, 4);
     const found = await tab.evaluate(`window.SidecarLongform.matchingCategories(${JSON.stringify(part)})`);
     assert.ok(found.includes('Turkey'), `typing ${part} did not find Turkey: ${JSON.stringify(found)}`);
-    await tab.evaluate(`(() => { const i = document.querySelector('.lf-chip-input'); i.value = ${JSON.stringify(label)}; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`);
+    await tab.evaluate(`(() => { const i = document.querySelector('.lf-recipe .lf-chip-input'); i.value = ${JSON.stringify(label)}; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`);
     await sleep(200);
     assert.ok((await tab.evaluate(`window.SidecarLongform.state.recipe.categories.slice()`)).includes('Turkey'), 'the typed translated name was not filed as Turkey');
     assert.deepEqual(x.errors, []);

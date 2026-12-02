@@ -344,6 +344,9 @@
     // The Gift of the Magi: "Which instigates the moral reflection that life is made up of
     // sobs, sniffles, and smiles, with sniffles predominating." A writer the list did not have.
     { text: '…life is made up of sobs, sniffles, and smiles, with sniffles predominating.', who: 'O. Henry, 1905' },
+    // 1.19.4. Checked against the Standard Ebooks text of The Time Machine (1895), Epilogue.
+    // A writer the list did not already have.
+    { text: 'If that is so, it remains for us to live as though it were not so.', who: 'H. G. Wells, 1895' },
   ];
 
   // NEVER THE SAME ONE TWICE RUNNING. Independent draws from a short list collide often
