@@ -97,6 +97,7 @@
      is var(--gold), so it has to be restated rather than pointed at. Same two stops the
      default produced before the ink moved. */
   --fab-bg: linear-gradient(160deg, #f4b860, #C5A059);
+  --fab-dot-bg: #CE5826; /* bright burnt copper, lighter than --orange while clearing eggshell contrast */
   /* De-purpled: deco is an eggshell-and-bronze theme, and two lavenders left over
      from Speakeasy were the only cool notes in it. Names kept — they're shared with
      the other themes and used in ~46 places — but the values are bronze here.

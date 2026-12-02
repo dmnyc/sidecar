@@ -16,9 +16,12 @@ async function badgeState(x) {
     const badge = document.getElementById('compose-fab-badge');
     const dot = badge && badge.querySelector('.fab-drafts-dot');
     const menuCount = document.getElementById('saved-drafts-menu-count');
+    const dotRect = dot ? dot.getBoundingClientRect() : null;
     return {
       open: badge ? badge.dataset.open : null,
       text: dot ? dot.textContent.trim() : null,
+      dotW: dotRect ? Math.round(dotRect.width * 10) / 10 : null,
+      dotH: dotRect ? Math.round(dotRect.height * 10) / 10 : null,
       menuText: menuCount ? menuCount.textContent.trim() : null,
       menuHidden: menuCount ? menuCount.classList.contains('hidden') : null,
       title: fab ? fab.title : null,
@@ -31,6 +34,7 @@ test('FAB draft badge tracks local drafts live across stores and accounts', opts
   let x;
   try { x = await startExtension(); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
   try {
+    await x.front();
     await x.reload();
 
     // Initially no drafts -> badge closed, menu count hidden, plain Compose label.
@@ -40,15 +44,17 @@ test('FAB draft badge tracks local drafts live across stores and accounts', opts
     assert.equal(st.menuHidden, true);
     assert.equal(st.title, 'Compose');
 
-    // Save a note draft via the encrypted store -> badge updates live without reload.
+    // Save a note draft via the encrypted store -> dot opens live without reload, menu count shows 1.
     await x.message({
       type: 'SIDECAR_SECRET_SET',
       store: 'drafts',
       value: { [x.me]: { text: 'Draft one', media: [], savedAt: Date.now() } },
     });
-    await x.waitFor(`document.getElementById('compose-fab-badge')?.dataset.open === 'true' && document.querySelector('.fab-drafts-dot')?.textContent.trim() === '1'`);
+    await x.waitFor(`document.getElementById('compose-fab-badge')?.dataset.open === 'true' && document.getElementById('saved-drafts-menu-count')?.textContent.trim() === '1'`);
+    await x.waitFor(`(() => { const r = document.querySelector('.fab-drafts-dot')?.getBoundingClientRect(); return r && r.width >= 12 && Math.abs(r.width - r.height) < 0.5; })()`, 3000);
     st = await badgeState(x);
-    assert.equal(st.text, '1');
+    assert.equal(st.text, '');
+    assert.ok(st.dotW > 0 && st.dotW <= 15 && Math.abs(st.dotW - st.dotH) < 0.5, `expected small circle dot, got ${st.dotW}x${st.dotH}`);
     assert.equal(st.menuHidden, false);
     assert.equal(st.menuText, '1');
     assert.match(st.title, /1 saved draft/);
@@ -68,13 +74,14 @@ test('FAB draft badge tracks local drafts live across stores and accounts', opts
       store: 'longform',
       value: { [x.me]: { article: { title: 'Longform', body: 'Words', savedAt: Date.now() } } },
     });
-    await x.waitFor(`document.querySelector('.fab-drafts-dot')?.textContent.trim() === '3'`);
+    await x.waitFor(`document.getElementById('saved-drafts-menu-count')?.textContent.trim() === '3'`);
     st = await badgeState(x);
     assert.equal(st.open, 'true');
+    assert.equal(st.text, '');
     assert.equal(st.menuText, '3');
     assert.match(st.title, /3 saved drafts/);
 
-    // Switch to a second account with 0 drafts -> badge hides immediately.
+    // Switch to a second account with 0 drafts -> dot hides immediately.
     const added = await x.message({ type: 'SIDECAR_ADD_ACCOUNT', generate: true, name: 'Second' });
     const otherPk = added && added.result && added.result.pubkey;
     assert.ok(otherPk, 'generated second account');
@@ -85,11 +92,11 @@ test('FAB draft badge tracks local drafts live across stores and accounts', opts
     assert.equal(st.menuHidden, true);
     assert.equal(st.title, 'Compose');
 
-    // Switch back to first account -> badge returns with 3.
+    // Switch back to first account -> dot returns and menu count is 3.
     await x.message({ type: 'SIDECAR_SET_ACTIVE', pubkey: x.me });
-    await x.waitFor(`document.getElementById('compose-fab-badge')?.dataset.open === 'true' && document.querySelector('.fab-drafts-dot')?.textContent.trim() === '3'`);
+    await x.waitFor(`document.getElementById('compose-fab-badge')?.dataset.open === 'true' && document.getElementById('saved-drafts-menu-count')?.textContent.trim() === '3'`);
 
-    // Clear all local drafts -> badge closes and label resets.
+    // Clear all local drafts -> dot closes and label resets.
     await x.message({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: {} });
     await x.message({ type: 'SIDECAR_SECRET_SET', store: 'longform', value: {} });
     await x.waitFor(`document.getElementById('compose-fab-badge')?.dataset.open === 'false'`);

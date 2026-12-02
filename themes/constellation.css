@@ -59,6 +59,7 @@
      for the accents. --gold is an ink as well as a fill (7.73:1 on the lighter card). */
   --orange: #C9AA6C;
   --badge-ink: #16110A;
+  --fab-dot-bg: #C95244; /* deep Betelgeuse red, distinct from the gold-leaf FAB */
   --amber: #E3C98C;
   --gold: #C9AA6C;
   --gold-soft: rgba(201, 170, 108, 0.5);

@@ -1127,3 +1127,45 @@ test('EVERY THEME DECLARES THE UPDATE CARD\'S COLORS', () => {
   const missing = THEMES.filter((t) => !t.vars['--news'] || !t.vars['--news-ink']).map((t) => t.name);
   assert.deepEqual(missing, []);
 });
+
+test('the compose FAB draft dot clears 3:1 on --bg and separates from the FAB in every theme', () => {
+  // The dot sits right on the compose FAB's rim with a 2px --bg cutout ring: if its fill
+  // matches --fab-bg (Departures yellow-on-yellow, Jazz Age red-on-red, Film Noir silver-
+  // on-silver) it blends into the button, and if it is too light on a light ground
+  // (Ukiyo-e's yellow-green --badge-bg on washi paper: 1.35:1) its outer arc disappears.
+  const body = rule(css, '.fab-drafts-dot');
+  assert.match(body, /background:\s*var\(--fab-dot-bg,\s*var\(--badge-bg,\s*var\(--orange\)\)\)/);
+  const fabRule = rule(css, '.fab');
+  const fabDefault = /background:\s*var\(--fab-bg,\s*([^;]+)\)/.exec(fabRule);
+  assert.ok(fabDefault, '.fab must declare --fab-bg fallback');
+
+  const rgbDist = (a, b) => {
+    const [r1, g1, b1] = toRgb(a);
+    const [r2, g2, b2] = toRgb(b);
+    return Math.hypot(r1 - r2, g1 - g2, b1 - b2);
+  };
+
+  for (const theme of THEMES) {
+    // Cast Iron repaints .fab-drafts-dot directly with its metallic die gradient.
+    const dotHex = theme.name === 'cast-iron'
+      ? '#948c79'
+      : resolve(theme.vars['--fab-dot-bg'] || theme.vars['--badge-bg'] || theme.vars['--orange'], theme.vars);
+    const bgHex = resolve('var(--bg)', theme.vars);
+    const bgRatio = contrast(dotHex, bgHex);
+    assert.ok(
+      bgRatio >= 3.0,
+      `${theme.name}: FAB draft dot (${dotHex}) on --bg (${bgHex}) is ${bgRatio.toFixed(2)}:1, needs >= 3.0`
+    );
+
+    const fabRaw = theme.vars['--fab-bg'] || fabDefault[1];
+    const fabStops = stopsOf(fabRaw, theme.vars)
+      .map((s) => resolve(s, theme.vars))
+      .filter((s) => /^#[0-9a-f]{3,6}$/i.test(s || ''));
+    assert.ok(fabStops.length > 0, `${theme.name}: could not resolve --fab-bg stops (${fabRaw})`);
+    const minDist = Math.min(...fabStops.map((s) => rgbDist(dotHex, s)));
+    assert.ok(
+      minDist >= 60,
+      `${theme.name}: FAB draft dot (${dotHex}) is too close to --fab-bg (${fabStops.join(', ')}, min RGB dist ${minDist.toFixed(1)})`
+    );
+  }
+});

@@ -210,7 +210,8 @@
 [data-theme="turnstile"] .compose-done-mark:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .dev-badge:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .media-lightbox-x:not(.theme-card):not(.theme-card *),
-[data-theme="turnstile"] .fab:not(.theme-card):not(.theme-card *) {
+[data-theme="turnstile"] .fab:not(.theme-card):not(.theme-card *),
+[data-theme="turnstile"] .fab-drafts-dot:not(.theme-card):not(.theme-card *) {
   border-radius: 50%;
 }
 [data-theme="turnstile"] .switch-track:not(.theme-card):not(.theme-card *) {
@@ -220,7 +221,6 @@
   border-radius: 50%;
 }
 [data-theme="turnstile"] .notif-badge:not(.theme-card):not(.theme-card *),
-[data-theme="turnstile"] .fab-drafts-dot:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .compose-menu-count:not(.theme-card):not(.theme-card *) {
   border-radius: 10px;
 }

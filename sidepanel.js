@@ -2279,10 +2279,6 @@
     _fabDraftCount = count > 0 ? count : 0;
     const badge = $('compose-fab-badge');
     if (badge) {
-      const dot = badge.querySelector('.fab-drafts-dot');
-      // Leave the previous number in place while closing so the pill shrinks intact
-      // instead of flashing blank for the 180ms close transition.
-      if (dot && _fabDraftCount > 0) dot.textContent = fabDraftsBadgeText(_fabDraftCount);
       badge.dataset.open = _fabDraftCount > 0 ? 'true' : 'false';
     }
     const menuCount = $('saved-drafts-menu-count');

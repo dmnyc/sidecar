@@ -141,6 +141,7 @@
      6.49:1. */
   --fab-bg: #1D4674;
   --fab-icon: #DCD78C;
+  --fab-dot-bg: #9E2A1F; /* vermilion seal red: clears paper contrast where yellow-green --badge-bg fades */
   --float-shadow: rgba(20, 45, 70, 0.2);
   --float-shadow-strong: rgba(20, 45, 70, 0.28);
 }
