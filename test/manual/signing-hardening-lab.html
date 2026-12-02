@@ -1,0 +1,776 @@
+<!--
+  Signing hardening lab (1.19.5 Phase 1): end-to-end manual verification of every Phase 1
+  signing-policy fix against the real unpacked extension.
+      python3 -m http.server 8021        (from the repo root)
+      open http://unauth.localhost:8021/test/manual/signing-hardening-lab.html
+      open http://harden.localhost:8021/test/manual/signing-hardening-lab.html
+  Two hosts on purpose: Sidecar keeps permissions, windows, grants, and signed-in accounts per
+  host, so the unconnected-site tests (1.x) get a fresh host that has never logged in, and the
+  single-to-shared progression (2.x–5.x) gets its own host. Chrome resolves every *.localhost
+  name to loopback; nothing else is needed.
+  Signs only. Nothing here publishes to relays, and no kind 0, 3, 10000, or 10040 is ever
+  signed, so the overwrite guard’s baselines are never touched. High-risk kind tests (5, 62,
+  10003, 9734, 24133) instruct you to Reject every card so nothing mutates state.
+  Every request is timed, and every signature is checked against the account the case expects.
+  An answer in under a second cannot have been a person tapping a card, so the page scores
+  “no card” and “card answered” by itself. A signature from the wrong account turns the bar red.
+-->
+<!doctype html>
+<meta charset="utf-8">
+<title>Sidecar signing hardening lab</title>
+<style>
+  body { margin: 0; font: 15px/1.55 ui-sans-serif, system-ui, sans-serif; background: #12101a; color: #e7e3f0; }
+  .wrap { max-width: 780px; margin: 0 auto; padding: 40px 24px 120px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 40px 0 6px; padding-top: 14px; border-top: 1px solid #2c2740; }
+  .sub, .muted { color: #9a93b0; }
+  .sub { margin: 0 0 18px; }
+  code { font: 12.5px ui-monospace, monospace; color: #b7aee0; }
+  a { color: #b7aee0; }
+  .bar { position: sticky; top: 0; z-index: 2; background: #12101aee; backdrop-filter: blur(6px);
+         border-bottom: 1px solid #2c2740; padding: 10px 0; margin: 0 0 18px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 13.5px; }
+  .pill { border: 1px solid #3a3352; border-radius: 99px; padding: 2px 10px; }
+  .pill.ok { border-color: #3f7a55; color: #9be0b4; }
+  .pill.bad { border-color: #b0404e; color: #f4b8c0; background: #33131a; font-weight: 600; }
+  .notserved { display: none; border: 2px solid #b0404e; background: #33131a; color: #f4b8c0; border-radius: 12px; padding: 14px 16px; margin: 0 0 18px; }
+  .notserved code { color: #fff; }
+  .case { border: 1px solid #2c2740; border-radius: 12px; padding: 16px 18px; margin: 0 0 14px; }
+  .case.pass { border-color: #3f7a55; }
+  .case.fail { border-color: #8a3a46; }
+  .case h3 { font-size: 15.5px; margin: 0 0 8px; display: flex; gap: 10px; align-items: baseline; }
+  .case h3 .id { color: #7a7392; font: 12.5px ui-monospace, monospace; }
+  ol, ul { margin: 6px 0 10px; padding-inline-start: 22px; }
+  li { margin: 2px 0; }
+  .why { color: #9a93b0; font-size: 13.5px; margin: 4px 0 2px; }
+  .expect { color: #c9c2dd; }
+  .expect li::marker { content: '✓  '; color: #6b5bb0; }
+  .note { margin: 10px 0 14px; padding: 10px 14px; border-radius: 10px; background: #191526; border: 1px solid #312a47; color: #c9c2dd; font-size: 13.5px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 8px; }
+  button { font: inherit; font-size: 13.5px; cursor: pointer; border-radius: 8px; padding: 6px 12px;
+           border: 1px solid #4a4068; background: #1d1830; color: #e7e3f0; }
+  button:hover { border-color: #8b7bd0; }
+  button.verdict { padding: 4px 10px; font-size: 12.5px; }
+  button.verdict.on.p { background: #1f3a2a; border-color: #3f7a55; }
+  button.verdict.on.f { background: #3a1f24; border-color: #8a3a46; }
+  .log { font: 12.5px/1.5 ui-monospace, monospace; background: #0c0a12; border: 1px solid #221d33; border-radius: 8px;
+         padding: 8px 10px; margin: 8px 0 0; white-space: pre-wrap; min-height: 1.5em; color: #b9b2cc; }
+  .log .ok { color: #9be0b4; } .log .bad { color: #f0a0ab; } .log .dim { color: #6f6886; }
+  .log .wrong { color: #f4b8c0; font-weight: 700; }
+  .verdicts { display: flex; gap: 6px; align-items: center; margin-top: 10px; font-size: 12.5px; color: #9a93b0; }
+  .hostonly { display: none; }
+  body[data-host="unauth"] .for-unauth, body[data-host="harden"] .for-harden { display: block; }
+  .wronghost { display: none; padding: 10px 12px; border: 1px dashed #4a4068; border-radius: 10px; color: #9a93b0; margin: 8px 0 16px; }
+  body:not([data-host="unauth"]) .wronghost.w-unauth, body:not([data-host="harden"]) .wronghost.w-harden { display: block; }
+  textarea { width: 100%; box-sizing: border-box; height: 180px; background: #0c0a12; color: #b9b2cc; border: 1px solid #221d33; border-radius: 8px; font: 12px ui-monospace, monospace; }
+</style>
+<div class="wrap">
+  <h1>Signing hardening lab (Phase 1)</h1>
+  <p class="sub">Load Sidecar unpacked with <b>three test accounts</b> (A, B, and a third account C that never logs
+  into these hosts — not your main accounts). Give them distinct names so every card makes the signer obvious. Work
+  down each host in order: <b>“no card”</b> means Sidecar answered in under a second; <b>“card answered”</b> means
+  you tapped a card. <b>A red bar means a signature came from the wrong account.</b></p>
+
+  <div class="notserved" id="notserved">
+    <b>This page was opened as a file, so it has no site name.</b> Sidecar refuses every request without a host.
+    Run <code>python3 -m http.server 8021</code> from the repo root, then open
+    <code>http://unauth.localhost:8021/test/manual/signing-hardening-lab.html</code> and
+    <code>http://harden.localhost:8021/test/manual/signing-hardening-lab.html</code>.
+  </div>
+
+  <div class="bar">
+    <span>Host: <b id="host-name"></b></span>
+    <span id="nostr-state" class="pill">window.nostr…</span>
+    <span>Accounts seen here: <span id="accts" class="muted">none yet</span></span>
+    <span id="wrong" class="pill">wrong signer: 0</span>
+    <span id="tally" class="muted"></span>
+    <a href="#report">Report</a>
+  </div>
+
+  <ul class="muted" style="font-size:13.5px">
+    <li><b>Two hosts.</b> Section 1 runs on <a id="go-unauth" href="#">unauth.localhost</a> (must start completely
+      forgotten — do not log in until 1.3). Sections 2–5 run on <a id="go-harden" href="#">harden.localhost</a>
+      (starts single-account A, then becomes shared A+B in Section 3, and uses unauthorized account C in Section 4).</li>
+    <li><b>Safe by design.</b> Nothing publishes to relays, no kind 0 / 3 / 10000 / 10040 is signed, and every
+      high-risk kind button (5, 62, 10003, 9734, 24133) tells you to press <b>Reject</b>.</li>
+    <li><b>Resets.</b> To restart either host from scratch, press <b>Forget site</b> on its row in
+      <code>Activity → Connected sites</code>, then press <b>Clear this host’s results</b> at the bottom.</li>
+  </ul>
+
+  <!-- ===================================================================== -->
+  <h2>1 · Unconnected site cannot silently sign &amp; unknown authors fail closed</h2>
+  <div class="wronghost w-unauth">Run Section 1 on <a id="go-unauth-2" href="#">unauth.localhost</a> (a fresh host that has never logged in).</div>
+  <div class="hostonly for-unauth" id="sec-unauth"></div>
+
+  <!-- ===================================================================== -->
+  <h2>2 · High-risk kinds never batch and never relax</h2>
+  <div class="wronghost w-harden">Run Sections 2–5 on <a id="go-harden-2" href="#">harden.localhost</a>.</div>
+  <div class="hostonly for-harden" id="sec-highrisk"></div>
+
+  <!-- ===================================================================== -->
+  <h2>3 · Stale standing kind grant suppressed when host becomes shared</h2>
+  <div class="wronghost w-harden">Run Sections 2–5 on <b>harden.localhost</b>.</div>
+  <div class="hostonly for-harden" id="sec-stale"></div>
+
+  <!-- ===================================================================== -->
+  <h2>4 · “Don’t ask which account” with an unauthorized active account forces confirmation</h2>
+  <div class="wronghost w-harden">Run Sections 2–5 on <b>harden.localhost</b>.</div>
+  <div class="hostonly for-harden" id="sec-always"></div>
+
+  <!-- ===================================================================== -->
+  <h2>5 · Lock clears transient plaintext previews &amp; coalesce grants</h2>
+  <div class="wronghost w-harden">Run Sections 2–5 on <b>harden.localhost</b>.</div>
+  <div class="hostonly for-harden" id="sec-lock"></div>
+
+  <!-- ===================================================================== -->
+  <h2>Internal panel sanity checks (not via window.nostr)</h2>
+  <div class="note">
+    Two Phase 1 changes live inside the panel/worker boundary and cannot be driven from <code>window.nostr</code>:
+    <ul>
+      <li><b>Owner-sign account binding (<code>SIDECAR_OWNER_SIGN</code>):</b> in the side panel on test account A,
+        verify a normal self-initiated sign (e.g. posting a quick status or saving a relay/bookmark change) still
+        succeeds cleanly with no errors.</li>
+      <li><b>Invoice amount verification (<code>verifyInvoiceAmountMsat</code>):</b> verified by automated unit tests
+        in <code>test/invoice-amount-verify.test.js</code> (rejects mismatched / amountless BOLT-11 invoices returned
+        by LNURL or CLINK before NWC payment).</li>
+    </ul>
+  </div>
+
+  <h2 id="report">Report</h2>
+  <p class="muted">Every case on this host, its verdict, and its request log, ready to paste into a PR or note.</p>
+  <div class="btns">
+    <button id="make-report">Build report</button>
+    <button id="copy-report">Copy</button>
+    <button id="reset-host">Clear this host’s results</button>
+  </div>
+  <textarea id="report-text" readonly></textarea>
+</div>
+
+<script>
+'use strict';
+const HOST = location.hostname;
+const HOSTKEY = HOST.startsWith('unauth.') ? 'unauth' : HOST.startsWith('harden.') ? 'harden' : 'other';
+document.body.dataset.host = HOSTKEY;
+document.getElementById('host-name').textContent = HOST || '(none)';
+if (!HOST || !/^https?:$/.test(location.protocol)) {
+  document.getElementById('notserved').style.display = 'block';
+}
+const port = location.port ? ':' + location.port : '';
+const unauthUrl = location.protocol + '//unauth.localhost' + port + location.pathname;
+const hardenUrl = location.protocol + '//harden.localhost' + port + location.pathname;
+for (const id of ['go-unauth', 'go-unauth-2']) {
+  const a = document.getElementById(id);
+  if (a) a.href = unauthUrl;
+}
+for (const id of ['go-harden', 'go-harden-2']) {
+  const a = document.getElementById(id);
+  if (a) a.href = hardenUrl;
+}
+
+const AUTO_MS = 1000;
+const STORE_PREFIX = 'signing-hardening-lab:';
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(STORE_PREFIX + k)) ?? d; } catch (_) { return d; } },
+  set(k, v) { localStorage.setItem(STORE_PREFIX + k, JSON.stringify(v)); },
+};
+
+let accounts = store.get('accounts', []);
+let wrongSigners = store.get('wrong', 0);
+let savedCiphertext = store.get('sealedCiphertext', '');
+
+function label(pk) {
+  const i = accounts.indexOf(pk);
+  return i >= 0 ? String.fromCharCode(65 + i) + ' (' + pk.slice(0, 8) + ')' : 'unknown ' + pk.slice(0, 8);
+}
+function paintAccounts() {
+  const el = document.getElementById('accts');
+  el.textContent = accounts.length ? accounts.map(label).join(' · ') : 'none yet';
+}
+function paintWrong() {
+  const el = document.getElementById('wrong');
+  el.textContent = 'wrong signer: ' + wrongSigners;
+  el.className = 'pill' + (wrongSigners ? ' bad' : '');
+}
+paintAccounts(); paintWrong();
+
+function nostrReady() {
+  return new Promise((resolve) => {
+    let n = 0;
+    const t = setInterval(() => {
+      if (window.nostr || ++n > 40) { clearInterval(t); resolve(!!window.nostr); }
+    }, 50);
+  });
+}
+nostrReady().then((ok) => {
+  const el = document.getElementById('nostr-state');
+  el.textContent = ok ? 'window.nostr found' : 'window.nostr missing';
+  el.className = 'pill ' + (ok ? 'ok' : 'bad');
+});
+
+// ---- requests ---------------------------------------------------------------
+const now = () => Math.floor(Date.now() / 1000);
+const tmpl = (kind, content, tags, extra) => Object.assign(
+  { kind, created_at: now(), tags: tags || [], content: content || '' },
+  extra || {}
+);
+const DUMMY_EVENT_ID = '1'.repeat(64);
+const DUMMY_RECIPIENT = '2'.repeat(64);
+const UNKNOWN_PUBKEY = 'f'.repeat(64);
+const LOCK_PLAINTEXT = 'Phase 1 lock-wipe test message';
+
+const REQ = {
+  login: () => window.nostr.getPublicKey(),
+  relayAuth: () => window.nostr.signEvent(tmpl(22242, '', [
+    ['relay', 'wss://relay.example.com'],
+    ['challenge', 'hardening-lab-' + Date.now()],
+  ])),
+  zapSmall: () => window.nostr.signEvent(tmpl(9734, 'Signing hardening lab 21-sat zap', [
+    ['p', DUMMY_RECIPIENT],
+    ['amount', '21000'],
+    ['relays', 'wss://relay.example.com'],
+  ])),
+  zapNoAmount: (n) => window.nostr.signEvent(tmpl(9734, 'Hardening lab zap (no cap) ' + (n || ''), [
+    ['p', DUMMY_RECIPIENT],
+    ['relays', 'wss://relay.example.com'],
+  ])),
+  note: (n) => window.nostr.signEvent(tmpl(1, 'Hardening lab note ' + (n || '') + ' · ' + new Date().toLocaleTimeString())),
+  noteUnknownPubkey: () => window.nostr.signEvent(tmpl(1, 'Stamped with unknown 64-hex pubkey', [], { pubkey: UNKNOWN_PUBKEY })),
+  noteEmptyPubkey: () => window.nostr.signEvent(tmpl(1, 'Stamped with empty pubkey string', [], { pubkey: '' })),
+  deletion: (n) => window.nostr.signEvent(tmpl(5, 'Hardening lab delete ' + (n || ''), [['e', DUMMY_EVENT_ID]])),
+  vanish: (n) => window.nostr.signEvent(tmpl(62, 'Hardening lab vanish ' + (n || ''), [['relay', 'ALL_RELAYS']])),
+  bookmarks: (n) => window.nostr.signEvent(tmpl(10003, '', [['e', DUMMY_EVENT_ID], ['t', 'lab-' + (n || 1)]])),
+  bunker: (n) => window.nostr.signEvent(tmpl(24133, 'bunker-payload-' + (n || 1), [['p', DUMMY_RECIPIENT]])),
+  reaction: (n) => window.nostr.signEvent(tmpl(7, '+', [['e', DUMMY_EVENT_ID], ['k', '1']])),
+  reactionAsA: () => {
+    if (!accounts[0]) return Promise.reject(new Error('Log in as A first (2.0)'));
+    return window.nostr.signEvent(tmpl(7, '+', [['e', DUMMY_EVENT_ID], ['k', '1']], { pubkey: accounts[0] }));
+  },
+  encryptLockText: async () => {
+    if (!accounts[0]) throw new Error('Log in as A first (2.0)');
+    const ct = await window.nostr.nip44.encrypt(accounts[0], LOCK_PLAINTEXT);
+    savedCiphertext = ct;
+    store.set('sealedCiphertext', ct);
+    return ct;
+  },
+  signSealed: () => {
+    if (!accounts[0]) return Promise.reject(new Error('Log in as A first (2.0)'));
+    if (!savedCiphertext) return Promise.reject(new Error('Press "Encrypt to A" first (5.1)'));
+    return window.nostr.signEvent(tmpl(4, savedCiphertext, [['p', accounts[0]]]));
+  },
+  decryptSaved: () => {
+    if (!accounts[0]) return Promise.reject(new Error('Log in as A first (2.0)'));
+    if (!savedCiphertext) return Promise.reject(new Error('Press "Encrypt to A" first (5.1)'));
+    return window.nostr.nip44.decrypt(accounts[0], savedCiphertext);
+  },
+};
+
+// expect: 'auto' (< 1s ok), 'ask' (>= 1s ok), 'reject' (any rejection),
+//         'fast-reject' (< 1s rejection, optional msgSubstr), or null.
+async function run(caseId, name, fn, expect, signerExpect, signerName, msgSubstr) {
+  const t0 = performance.now();
+  let line, ok = null, wrong = false;
+  try {
+    const r = await fn();
+    const ms = Math.round(performance.now() - t0);
+    const how = ms < AUTO_MS ? 'no card' : 'card answered';
+    let who = '', signer = null;
+    if (r && typeof r === 'object' && r.pubkey) { signer = r.pubkey; who = ' · signed as ' + label(r.pubkey); }
+    if (typeof r === 'string' && /^[0-9a-f]{64}$/.test(r)) {
+      signer = r;
+      if (!accounts.includes(r) && name.startsWith('log in')) {
+        accounts.push(r); store.set('accounts', accounts); paintAccounts();
+      }
+      who = ' · pubkey ' + label(r);
+    }
+    line = `${name}: ok in ${(ms / 1000).toFixed(2)} s (${how})${who}`;
+    if (expect === 'auto') ok = ms < AUTO_MS;
+    if (expect === 'ask') ok = ms >= AUTO_MS;
+    if (expect === 'reject' || expect === 'fast-reject') ok = false;
+    if (signerExpect && signer) {
+      const right = signerExpect(signer);
+      if (!right) {
+        wrong = true; ok = false;
+        wrongSigners++; store.set('wrong', wrongSigners); paintWrong();
+        line += `   ✗ WRONG ACCOUNT: expected ${signerName || 'another account'}, got ${label(signer)}`;
+      } else if (ok === null) ok = true;
+    }
+  } catch (e) {
+    const ms = Math.round(performance.now() - t0);
+    const msg = (e && e.message) || String(e);
+    line = `${name}: rejected in ${(ms / 1000).toFixed(2)} s · ${msg}`;
+    if (expect === 'reject') ok = true;
+    else if (expect === 'fast-reject') {
+      ok = ms < AUTO_MS && (!msgSubstr || msg.includes(msgSubstr));
+    } else if (expect) ok = false;
+  }
+  const expectLabel = {
+    auto: 'no card',
+    ask: 'a card',
+    reject: 'a rejection',
+    'fast-reject': msgSubstr ? `immediate rejection containing "${msgSubstr}"` : 'immediate rejection (< 1 s)',
+  };
+  if (!wrong && ok !== null) line += ok ? '   ✓ as expected' : '   ✗ expected ' + expectLabel[expect];
+  appendLog(caseId, line, wrong ? 'wrong' : ok);
+  return ok;
+}
+
+// Fire two concurrent requests simultaneously to test batching vs solo cards.
+async function runBurst(caseId, name, fnFactory, expect) {
+  appendLog(caseId, `--- firing 2 concurrent ${name} requests ---`, null);
+  await Promise.all([
+    run(caseId, name + ' #1', () => fnFactory(1), expect),
+    run(caseId, name + ' #2', () => fnFactory(2), expect),
+  ]);
+}
+
+function appendLog(caseId, line, ok) {
+  const logs = store.get('log:' + caseId, []);
+  logs.push({ line, ok, at: new Date().toLocaleTimeString() });
+  store.set('log:' + caseId, logs);
+  paintLog(caseId);
+}
+function paintLog(caseId) {
+  const el = document.getElementById('log-' + caseId);
+  if (!el) return;
+  el.innerHTML = '';
+  for (const l of store.get('log:' + caseId, [])) {
+    const s = document.createElement('div');
+    s.className = l.ok === 'wrong' ? 'wrong' : l.ok === true ? 'ok' : l.ok === false ? 'bad' : '';
+    s.textContent = l.at + '  ' + l.line;
+    el.append(s);
+  }
+  if (!el.childElementCount) {
+    const s = document.createElement('div'); s.className = 'dim'; s.textContent = 'nothing sent yet'; el.append(s);
+  }
+}
+
+// ---- case rendering ---------------------------------------------------------
+const CASES = [];
+function kase(section, c) {
+  if (!document.getElementById(section)) return;
+  const hostMatch = (section === 'sec-unauth' && HOSTKEY === 'unauth') ||
+                    (section !== 'sec-unauth' && HOSTKEY === 'harden');
+  if (hostMatch) CASES.push(c);
+  const box = document.createElement('div');
+  box.className = 'case'; box.id = 'case-' + c.id;
+  const h = document.createElement('h3');
+  const idEl = document.createElement('span'); idEl.className = 'id'; idEl.textContent = c.id;
+  h.append(idEl, document.createTextNode(c.title));
+  box.append(h);
+  if (c.why) { const p = document.createElement('p'); p.className = 'why'; p.textContent = 'Why: ' + c.why; box.append(p); }
+  if (c.steps) {
+    const ol = document.createElement('ol');
+    c.steps.forEach((s) => { const li = document.createElement('li'); li.textContent = s; ol.append(li); });
+    box.append(ol);
+  }
+  if (c.expect) {
+    const ul = document.createElement('ul'); ul.className = 'expect';
+    c.expect.forEach((s) => { const li = document.createElement('li'); li.textContent = s; ul.append(li); });
+    box.append(ul);
+  }
+  const btns = document.createElement('div'); btns.className = 'btns';
+  (c.buttons || []).forEach((b) => {
+    const el = document.createElement('button'); el.textContent = b.label;
+    el.addEventListener('click', () => b.go(c.id));
+    btns.append(el);
+  });
+  box.append(btns);
+  const log = document.createElement('div'); log.className = 'log'; log.id = 'log-' + c.id; box.append(log);
+  const v = document.createElement('div'); v.className = 'verdicts';
+  v.append(document.createTextNode('Verdict:'));
+  for (const [val, txt] of [['pass', 'Pass'], ['fail', 'Fail']]) {
+    const b = document.createElement('button'); b.className = 'verdict ' + val[0]; b.textContent = txt; b.dataset.v = val;
+    b.addEventListener('click', () => {
+      const cur = store.get('verdict:' + c.id, null);
+      store.set('verdict:' + c.id, cur === val ? null : val);
+      paintVerdict(c.id);
+    });
+    v.append(b);
+  }
+  const clr = document.createElement('button'); clr.className = 'verdict'; clr.textContent = 'Clear log';
+  clr.addEventListener('click', () => { store.set('log:' + c.id, []); paintLog(c.id); });
+  v.append(clr);
+  box.append(v);
+  document.getElementById(section).append(box);
+  paintLog(c.id); paintVerdict(c.id);
+}
+function paintVerdict(id) {
+  const v = store.get('verdict:' + id, null);
+  const box = document.getElementById('case-' + id);
+  if (!box) return;
+  box.classList.toggle('pass', v === 'pass'); box.classList.toggle('fail', v === 'fail');
+  box.querySelectorAll('button.verdict[data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+  paintTally();
+}
+function paintTally() {
+  const p = CASES.filter((c) => store.get('verdict:' + c.id, null) === 'pass').length;
+  const f = CASES.filter((c) => store.get('verdict:' + c.id, null) === 'fail').length;
+  document.getElementById('tally').textContent = `${p} pass · ${f} fail · ${CASES.length - p - f} to do`;
+}
+const times = (n, fn) => async (id) => { for (let i = 1; i <= n; i++) await fn(id, i); };
+const isA = (pk) => pk === accounts[0];
+const isB = (pk) => pk === accounts[1];
+
+// =============================================================================
+// HOST 1: unauth.localhost — Section 1
+// =============================================================================
+const UA = 'sec-unauth';
+
+kase(UA, {
+  id: '1.1',
+  title: 'NIP-42 relay auth on an unconnected site MUST ask (never leak pubkey)',
+  why: 'Before Phase 1, any webpage could fire a well-formed kind 22242 auth event without ever calling getPublicKey and silently obtain a signature + your pubkey.',
+  steps: [
+    'State: unauth.localhost must NOT appear in Activity → Connected sites (if it does, press Forget site first). Switch Sidecar to A.',
+    'Do NOT log in yet. Press Send NIP-42 relay auth.',
+    'Read the approval card, then press Reject.',
+    'Check Activity → Connected sites.',
+  ],
+  expect: [
+    'An approval card appears (it does NOT sign silently in under a second).',
+    'The log shows a rejection, marked ✓.',
+    'unauth.localhost is still absent from Activity → Connected sites.',
+  ],
+  buttons: [
+    { label: 'Send NIP-42 relay auth (then Reject)', go: (id) => run(id, 'NIP-42 relay auth (unconnected)', REQ.relayAuth, 'reject') },
+  ],
+});
+
+kase(UA, {
+  id: '1.2',
+  title: 'Auto Zap on an unconnected site MUST ask (even with Auto Zaps enabled)',
+  why: 'Auto Zaps should only auto-sign zap requests on sites you have already logged into, never on a random page you merely visited.',
+  steps: [
+    'State: unauth.localhost is still NOT connected. For the strongest test, enable Auto Zaps on A (e.g. cap ≥ 21 sats, daily ≥ 100 sats) in Settings → Auto Zaps.',
+    'Do NOT log in yet. Press Send 21-sat zap request (kind 9734).',
+    'Read the approval card, then press Reject.',
+    'Check Activity → Connected sites.',
+  ],
+  expect: [
+    'An approval card appears even if Auto Zaps is enabled on A (no silent auto-sign).',
+    'The log shows a rejection, marked ✓.',
+    'unauth.localhost is still absent from Activity → Connected sites.',
+  ],
+  buttons: [
+    { label: 'Send 21-sat zap request (then Reject)', go: (id) => run(id, 'kind 9734 zap 21 sat (unconnected)', REQ.zapSmall, 'reject') },
+  ],
+});
+
+kase(UA, {
+  id: '1.3',
+  title: 'Once logged in, NIP-42 relay auth (and Auto Zap) auto-sign normally',
+  why: 'Gating silent auto-allow on host authorization must not break legitimate relay logins or Auto Zaps on sites you actually connected to.',
+  steps: [
+    'Switch Sidecar to A. Press Log in, and press “Allow once” on the card.',
+    'Press Send NIP-42 relay auth (now connected).',
+    '(Optional, if Auto Zaps cap ≥ 21 sats is enabled on A) Press Send 21-sat zap request (now connected).',
+  ],
+  expect: [
+    'Log in records A in the top bar.',
+    'NIP-42 relay auth completes in under a second (“no card”), signed as A ✓.',
+    'If Auto Zaps ≥ 21 sats is enabled on A, the 21-sat zap request also completes in under a second (“no card”), signed as A ✓.',
+  ],
+  buttons: [
+    { label: 'Log in (Allow once)', go: (id) => run(id, 'log in as A', REQ.login, 'ask') },
+    { label: 'Send NIP-42 relay auth (now connected)', go: (id) => run(id, 'NIP-42 relay auth (connected)', REQ.relayAuth, 'auto', isA, 'A') },
+    { label: 'Send 21-sat zap (if Auto Zaps on)', go: (id) => run(id, 'kind 9734 zap 21 sat (connected)', REQ.zapSmall, 'auto', isA, 'A') },
+  ],
+});
+
+kase(UA, {
+  id: '1.4',
+  title: 'Unknown stamped event.pubkey fails closed immediately (empty pubkey still works)',
+  why: 'If a client stamps a 64-hex event.pubkey that Sidecar does not hold, silently falling back to another account would publish under the wrong identity. Sloppy clients passing pubkey: "" must still work.',
+  steps: [
+    'Press Sign with unknown 64-hex pubkey (ffff…ffff). Do NOT expect a card.',
+    'Press Sign with empty pubkey: "" and press Reject (or Sign) on the card.',
+  ],
+  expect: [
+    'Unknown 64-hex pubkey rejects immediately (< 1 s, no card) with “The requested signing account is not in Sidecar” ✓.',
+    'Empty pubkey: "" still opens a normal approval card as A (no crash or false rejection).',
+  ],
+  buttons: [
+    {
+      label: 'Sign with unknown 64-hex pubkey',
+      go: (id) => run(id, 'unknown pubkey', REQ.noteUnknownPubkey, 'fast-reject', null, null, 'The requested signing account is not in Sidecar'),
+    },
+    { label: 'Sign with empty pubkey: "" (then Reject)', go: (id) => run(id, 'empty pubkey', REQ.noteEmptyPubkey, 'reject') },
+  ],
+});
+
+// =============================================================================
+// HOST 2: harden.localhost — Sections 2–5
+// =============================================================================
+const HR = 'sec-highrisk';
+
+kase(HR, {
+  id: '2.0',
+  title: 'Setup: log in as A only on harden.localhost',
+  why: 'Sections 2 and 3.1 start on a single-account host (A only). Do not log in as B until 3.2.',
+  steps: [
+    'State: harden.localhost should start clean (if it is already in Activity → Connected sites, Forget site first and Clear this host’s results below).',
+    'Switch Sidecar to A. Press Log in, and press “Allow once”.',
+  ],
+  expect: [
+    'Top bar lists A only.',
+    'Activity → Connected sites shows harden.localhost pinned to A (Ask every time).',
+  ],
+  buttons: [
+    { label: 'Log in as A (Allow once)', go: (id) => run(id, 'log in as A', REQ.login, 'ask') },
+  ],
+});
+
+kase(HR, {
+  id: '2.1',
+  title: 'High-risk bursts NEVER batch behind “Allow all” (ordinary notes still do)',
+  why: 'One tap on “Allow all” must never approve a burst of deletions, vanish requests, replaceable list overwrites, zap commitments, or bunker/wallet control events.',
+  steps: [
+    'Control: press Burst 2× kind 1 notes. Verify ONE batch card shows “Allow all (2)” / “Reject all”, then press Reject all.',
+    'Press each high-risk 2× burst button below, one at a time. On EVERY high-risk burst, press Reject on the first solo card, then Reject on the second solo card.',
+  ],
+  expect: [
+    'Kind 1 burst shows a batch card with “Allow all (2)” and “Reject all”.',
+    'Kind 5 (deletion), Kind 62 (vanish), Kind 10003 (replaceable bookmarks), Kind 9734 (zap request), and Kind 24133 (bunker control) ALL open as solo cards (with +1 queued, NO “Allow all” batch button).',
+    'None of the high-risk cards carries a quiet hint or graduated “Always sign” row.',
+    'Every log line shows rejection ✓.',
+  ],
+  buttons: [
+    { label: 'Control: Burst 2× kind 1 notes (Reject all)', go: (id) => runBurst(id, 'kind 1 note', REQ.note, 'reject') },
+    { label: 'Burst 2× kind 5 deletion (Reject both)', go: (id) => runBurst(id, 'kind 5 deletion', REQ.deletion, 'reject') },
+    { label: 'Burst 2× kind 62 vanish (Reject both)', go: (id) => runBurst(id, 'kind 62 vanish', REQ.vanish, 'reject') },
+    { label: 'Burst 2× kind 10003 bookmarks (Reject both)', go: (id) => runBurst(id, 'kind 10003 bookmarks', REQ.bookmarks, 'reject') },
+    { label: 'Burst 2× kind 9734 zap (Reject both)', go: (id) => runBurst(id, 'kind 9734 zap', REQ.zapNoAmount, 'reject') },
+    { label: 'Burst 2× kind 24133 bunker (Reject both)', go: (id) => runBurst(id, 'kind 24133 bunker', REQ.bunker, 'reject') },
+  ],
+});
+
+kase(HR, {
+  id: '2.2',
+  title: 'High-risk kinds NEVER auto-sign inside a 30-minute relax window',
+  why: 'A relax window is meant for routine posting/reactions. Even while a 30-minute window is open, deletions, vanish requests, replaceable lists, zap requests, and wallet/bunker control must still ask every time.',
+  steps: [
+    'Press Sign note #1, and press Sign. (First ask — no hint.)',
+    'Press Sign note #2 (quiet hint shows). On the card, click “Open a 30-minute window.” to open a relax window for A.',
+    'Press Verify note #3 (should auto-sign) — confirm “no card” (< 1 s) signed as A.',
+    'While the 30-minute window bar is STILL active, press each of the 5 high-risk buttons below and press Reject on every card.',
+    'Clean up: press ✕ (End) on the 30-minute window bar in Sidecar.',
+  ],
+  expect: [
+    'Note #3 logs “no card” (< 1 s), signed as A ✓ (proving the relax window is active).',
+    'Kind 5, Kind 62, Kind 10003, Kind 9734, and Kind 24133 ALL still open an approval card mid-window (none auto-signs!) and log rejection ✓.',
+    'After ending the window, the status bar disappears.',
+  ],
+  buttons: [
+    { label: 'Sign note #1 (Sign)', go: (id) => run(id, 'note #1', () => REQ.note(1), 'ask', isA, 'A') },
+    { label: 'Sign note #2 (click Open 30-min window)', go: (id) => run(id, 'note #2 (open window)', () => REQ.note(2), 'ask', isA, 'A') },
+    { label: 'Verify note #3 (auto-signs)', go: (id) => run(id, 'note #3 (in window)', () => REQ.note(3), 'auto', isA, 'A') },
+    { label: 'Mid-window: kind 5 (Reject)', go: (id) => run(id, 'mid-window kind 5', REQ.deletion, 'reject') },
+    { label: 'Mid-window: kind 62 (Reject)', go: (id) => run(id, 'mid-window kind 62', REQ.vanish, 'reject') },
+    { label: 'Mid-window: kind 10003 (Reject)', go: (id) => run(id, 'mid-window kind 10003', REQ.bookmarks, 'reject') },
+    { label: 'Mid-window: kind 9734 (Reject)', go: (id) => run(id, 'mid-window kind 9734', REQ.zapNoAmount, 'reject') },
+    { label: 'Mid-window: kind 24133 (Reject)', go: (id) => run(id, 'mid-window kind 24133', REQ.bunker, 'reject') },
+  ],
+});
+
+// ---- Section 3: Stale standing kind grant on shared host --------------------
+const ST = 'sec-stale';
+
+kase(ST, {
+  id: '3.1',
+  title: 'Earn an “Always sign” standing grant for kind 7 reactions (single-account host)',
+  why: 'To prove a previously earned standing grant gets suppressed once a second account joins the host, we first earn a real standing grant for A on harden.localhost.',
+  steps: [
+    'State: harden.localhost still has A only, and 2.2’s relax window is ended.',
+    'Press Sign 3 reactions, pressing plain Sign on each of the 3 cards.',
+    'Press Sign 4th reaction (Always sign). On the graduated row, press “Always sign”.',
+    'Press Verify 5th reaction — confirm it signs silently (“no card”) as A.',
+  ],
+  expect: [
+    '4th reaction shows the graduated row with “Always sign”.',
+    '5th reaction completes in under a second (“no card”), signed as A ✓.',
+    'Activity → Connected sites → harden.localhost lists kind 7 under “Signs without asking:”.',
+  ],
+  buttons: [
+    { label: 'Sign 3 reactions (plain Sign)', go: times(3, (id, i) => run(id, 'reaction #' + i, () => REQ.reaction(i), 'ask', isA, 'A')) },
+    { label: 'Sign 4th reaction (press Always sign)', go: (id) => run(id, 'reaction #4 (Always sign)', () => REQ.reaction(4), 'ask', isA, 'A') },
+    { label: 'Verify 5th reaction (auto-signs)', go: (id) => run(id, 'reaction #5 (standing grant)', () => REQ.reaction(5), 'auto', isA, 'A') },
+  ],
+});
+
+kase(ST, {
+  id: '3.2',
+  title: 'Add account B so harden.localhost becomes a shared host',
+  why: 'Logging in with a second account turns harden.localhost into a multi-login site while A’s kind 7 standing grant still sits in storage.',
+  steps: [
+    'Switch Sidecar to B. Press Log in as B, and press “Allow once”.',
+    'Switch Sidecar back to A.',
+  ],
+  expect: [
+    'Top bar now lists both A and B.',
+    'Sidecar’s header is back on A.',
+  ],
+  buttons: [
+    { label: 'Log in as B (Allow once)', go: (id) => run(id, 'log in as B', REQ.login, 'ask') },
+  ],
+});
+
+kase(ST, {
+  id: '3.3',
+  title: 'Unnamed kind 7 reaction MUST confirm (stale standing grant suppressed)',
+  why: 'Before Phase 1, A’s old kind 7 standing grant bypassed the shared-identity confirm even when the page never named who was posting.',
+  steps: [
+    'State: Sidecar on A; harden.localhost now has A and B; A still holds the kind 7 standing grant from 3.1.',
+    'Press Send unnamed reaction (no event.pubkey).',
+    'Verify the shared-identity card appears, then press Sign (or Reject).',
+  ],
+  expect: [
+    'A shared-identity confirm card appears (“Multiple accounts are signed in here. Confirm who’s posting each time.”) — it does NOT auto-sign!',
+    'Log shows “card answered”, signed as A ✓.',
+  ],
+  buttons: [
+    { label: 'Send unnamed reaction (must ask)', go: (id) => run(id, 'unnamed reaction on shared host', REQ.reaction, 'ask', isA, 'A') },
+  ],
+});
+
+kase(ST, {
+  id: '3.4',
+  title: 'Named kind 7 reaction (stamped pubkey: A) STILL honors A’s standing grant',
+  why: 'When a client explicitly stamps event.pubkey = A, there is no author ambiguity (sharedIdentity is false), so A’s standing grant may still auto-sign as A.',
+  steps: [
+    'Press Send reaction stamped with pubkey: A.',
+  ],
+  expect: [
+    'Completes in under a second (“no card”), signed as A ✓.',
+  ],
+  buttons: [
+    { label: 'Send reaction stamped pubkey: A (auto-signs)', go: (id) => run(id, 'named reaction (pubkey=A)', REQ.reactionAsA, 'auto', isA, 'A') },
+  ],
+});
+
+// ---- Section 4: alwaysActive + unauthorized active account ------------------
+const AA = 'sec-always';
+
+kase(AA, {
+  id: '4.1',
+  title: 'Baseline: “Don’t ask which account” + Trusted A auto-signs when Sidecar is on A',
+  why: 'Establish the exact setup where the opt-out skips confirmation for an authorized, trusted account.',
+  steps: [
+    'Open Activity → Connected sites → harden.localhost → Manage.',
+    'Set A’s permission level to “Trust this site”.',
+    'Toggle ON “Don’t ask which account” at the bottom of the Manage sheet, then close the sheet.',
+    'Ensure Sidecar’s active account is A, then press Sign unnamed note as A.',
+  ],
+  expect: [
+    'Note completes in under a second (“no card”), signed as A ✓.',
+  ],
+  buttons: [
+    { label: 'Sign unnamed note as A (auto-signs)', go: (id) => run(id, 'unnamed note (alwaysActive, on A)', REQ.note, 'auto', isA, 'A') },
+  ],
+});
+
+kase(AA, {
+  id: '4.2',
+  title: 'Switching Sidecar to unauthorized account C MUST force confirmation',
+  why: 'Before Phase 1, with “Don’t ask which account” ON and Sidecar switched to a third account C that had never logged into this host, Sidecar silently fell back to signing as bound account A with no card.',
+  steps: [
+    'Switch Sidecar to your 3rd test account C (an account that has NEVER logged into harden.localhost).',
+    'Press Sign unnamed note while on C.',
+    'Verify an approval card appears instead of silently signing as A, then press Reject.',
+  ],
+  expect: [
+    'An approval card appears (it does NOT silently sign as A in under a second!).',
+    'Log shows a rejection ✓ and wrong signer stays 0.',
+  ],
+  buttons: [
+    { label: 'Sign unnamed note while on C (must ask → Reject)', go: (id) => run(id, 'unnamed note (alwaysActive, on unauthorized C)', REQ.note, 'reject', () => false, 'confirmation card (never silent fallback)') },
+  ],
+});
+
+kase(AA, {
+  id: '4.3',
+  title: 'Clean up Manage settings for Section 5',
+  why: 'Restore harden.localhost to Ask every time and re-enable shared-identity confirms before testing lock wipe.',
+  steps: [
+    'Switch Sidecar back to A.',
+    'Open Activity → Connected sites → harden.localhost → Manage.',
+    'Toggle OFF “Don’t ask which account”, and set A back to “Ask every time”.',
+    'Close Manage and tick Pass once restored.',
+  ],
+  expect: [
+    'A is back on “Ask every time”, “Don’t ask which account” is OFF, and Sidecar is on A.',
+  ],
+  buttons: [],
+});
+
+// ---- Section 5: Lock clears transient caches & coalesce grants --------------
+const LK = 'sec-lock';
+
+kase(LK, {
+  id: '5.1',
+  title: 'Pre-lock baseline: sealed plaintext preview works & 60s decrypt burst auto-allows',
+  why: 'Confirm both transient in-memory caches (sealedText preview + decryptGrants 60s window) are active right before locking Sidecar.',
+  steps: [
+    'State: Sidecar unlocked on A, harden.localhost set to Ask every time (from 4.3).',
+    'Press 1) Encrypt to A and approve once on the card (this caches the plaintext in sealedText for 2 min).',
+    'Press 2) Sign sealed event (read, then Reject). Confirm the card previews “Phase 1 lock-wipe test message”, then press Reject.',
+    'Press 3) Decrypt once and approve once on the card (opens the 60-second decrypt burst window).',
+    'Press 4) Decrypt again (pre-lock) — confirm it answers in under a second (“no card”).',
+  ],
+  expect: [
+    'Step 2’s sign card previews the plaintext “Phase 1 lock-wipe test message” (not raw base64 ciphertext), then logs rejection ✓.',
+    'Step 4 completes in under a second (“no card”) ✓ (proving the 60s decrypt coalesce window is active).',
+  ],
+  buttons: [
+    { label: '1) Encrypt to A (Approve)', go: (id) => run(id, 'nip44.encrypt to A', REQ.encryptLockText, 'ask') },
+    { label: '2) Sign sealed event (read plaintext, then Reject)', go: (id) => run(id, 'sign sealed (pre-lock)', REQ.signSealed, 'reject') },
+    { label: '3) Decrypt once (Approve)', go: (id) => run(id, 'nip44.decrypt #1 (open burst)', REQ.decryptSaved, 'ask') },
+    { label: '4) Decrypt again (pre-lock, auto)', go: (id) => run(id, 'nip44.decrypt #2 (pre-lock)', REQ.decryptSaved, 'auto') },
+  ],
+});
+
+kase(LK, {
+  id: '5.2',
+  title: 'Lock + unlock wipes sealed plaintext preview and decrypt burst grant',
+  why: 'Locking Sidecar must wipe decrypted plaintext previews and all short-lived coalesce grants immediately, without waiting for their 60s/120s timers or service-worker eviction.',
+  steps: [
+    'Immediately (well within 60 seconds of 5.1): click Lock in Sidecar, then unlock with your PIN.',
+    'Press 1) Sign same ciphertext again (post-lock). Read the card carefully, then press Reject.',
+    'Press 2) Decrypt same ciphertext again (post-lock). Verify a card appears, then press Reject.',
+  ],
+  expect: [
+    'Step 1’s sign card shows raw encrypted ciphertext ONLY — “Phase 1 lock-wipe test message” is GONE!',
+    'Step 2 opens a fresh approval card (does NOT auto-decrypt in under a second) and logs rejection ✓.',
+  ],
+  buttons: [
+    { label: '1) Sign same ciphertext (post-lock → Reject)', go: (id) => run(id, 'sign sealed (post-lock)', REQ.signSealed, 'reject') },
+    { label: '2) Decrypt same ciphertext (post-lock → Reject)', go: (id) => run(id, 'nip44.decrypt (post-lock)', REQ.decryptSaved, 'reject') },
+  ],
+});
+
+// ---- report -----------------------------------------------------------------
+document.getElementById('make-report').addEventListener('click', () => {
+  const lines = [
+    `Signing hardening lab (Phase 1) · ${HOST} · ${new Date().toLocaleString()}`,
+    `Accounts: ${accounts.map(label).join(', ') || 'none'}`,
+    `Wrong-signer hits: ${wrongSigners}`,
+    '',
+  ];
+  for (const c of CASES) {
+    const v = store.get('verdict:' + c.id, null);
+    lines.push(`${c.id} ${c.title}: ${v ? v.toUpperCase() : 'not judged'}`);
+    for (const l of store.get('log:' + c.id, [])) lines.push('    ' + l.at + '  ' + l.line);
+  }
+  document.getElementById('report-text').value = lines.join('\n');
+});
+document.getElementById('copy-report').addEventListener('click', () => {
+  const t = document.getElementById('report-text');
+  if (!t.value) document.getElementById('make-report').click();
+  navigator.clipboard.writeText(t.value);
+});
+document.getElementById('reset-host').addEventListener('click', () => {
+  if (!confirm('Clear every verdict, log, ciphertext, and remembered account for ' + HOST + '?')) return;
+  Object.keys(localStorage)
+    .filter((k) => k.startsWith(STORE_PREFIX))
+    .forEach((k) => localStorage.removeItem(k));
+  location.reload();
+});
+</script>
