@@ -300,7 +300,7 @@ r = random.Random(7)
 tot += wrap('themes/par-avion-mark-air.svg', 'The PAR AVION handstamp, in airmail blue.',
             176, 44, -6.5, air_box(r, 176, 44), 'mab', random.Random(70))
 r = random.Random(9)
-tot += wrap('themes/par-avion-mark-oval.svg', "The receiving clerk's violet oval.",
+tot += wrap('docs/par-avion/par-avion-mark-oval.svg', "The receiving clerk's violet oval.",
             # 88x54, not 80x44: the ellipse is rx 41 / ry 24, which did not fit the
             # half-width of the box it was nominally drawn in. wrap() pads for the
             # tilt, not for content that overflows before it is even rotated.

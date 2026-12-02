@@ -437,12 +437,13 @@
 }
 
 /* ---- the lock screen is franked -------------------------------------------------
-   Four markings, all different objects: one paper stamp at the top right with the
-   machine cancel struck beside it, and at the foot the PAR AVION handstamp and the
-   receiving clerk's violet oval. Each is its own file (themes/par-avion-stamp-a.avif,
-   par-avion-cancel.svg, par-avion-mark-air|oval.svg) because CSS cannot rotate a
+   Three markings, all different objects: one paper stamp at the top right with the
+   machine cancel struck beside it, and at the lower left the PAR AVION airmail
+   handstamp. Each is its own file (themes/par-avion-stamp-a.avif,
+   par-avion-cancel.svg, par-avion-mark-air.svg) because CSS cannot rotate a
    background image, so every angle has to be baked in — and because they are not one
-   object repeated.
+   object repeated. (The earlier violet SIGNED ON DEVICE oval and vector stamp live in
+   docs/par-avion/ as references.)
 
    ONE CANCEL, ONE STAMP. Both paper stamps used to wear a transit mark of their own on
    top of the machine cancel beside them, which put two rings within an inch of each
@@ -452,52 +453,30 @@
    THE VARIETY IS THE POINT, and it is the thing three earlier passes got wrong. A
    repeating strip of identical stamps read as wallpaper. Small ones read as clip art.
    Identical cancels on each read as printed, because a rubber stamp is not a printed
-   circle: different offices, different pads, different inks — sooty black on the
-   canceller, postal red on the handstamp, aniline violet on the clerk's oval, faded
-   blue-black on the transit mark. scripts/gen-par-avion-stamps.py has the drawing, and
-   the note at the top of any of the SVGs has the method.
+   circle: different offices, different pads, different inks — postal red on the
+   canceller, airmail blue on the PAR AVION handstamp. scripts/gen-par-avion-stamps.py
+   has the drawing, and the note at the top of any of the SVGs has the method.
 
    This is the screen with the most bare paper on it: .screen centers a short form in a
    full-height column, so there is a dead band above the wordmark and a wider one below
    the Forgot link. Bare paper on an envelope is where the post office writes.
 
-   ALL FOUR ARE BACKGROUND LAYERS, not a ::after. Backgrounds paint BEHIND content,
+   The foot stays a BACKGROUND layer, not a ::after. Backgrounds paint BEHIND content,
    which is what makes this safe on the onboarding screen, whose form is tall enough to
    reach the foot: the worst case there is a marking partly behind a button, where a
-   pseudo-element would have painted over the button.
-
-   Clipped to the CONTENT box, so .screen's 30/24px inset keeps everything clear of the
-   chevron down each side. Sized by height, at four different sizes, because a hand
-   does not reach for a matched set. The four-value background-position syntax hangs
-   the top pair from the top edge and the bottom pair from the bottom, so they hold at
-   any panel height. */
-/* The foot of the envelope. These two stay BACKGROUND layers on the section, which
-   means they paint behind everything — the right answer down here, where the onboarding
-   form is tall enough to reach them and the worst case must be a marking behind a
-   button rather than over one. */
+   pseudo-element would have painted over the button. */
+/* The foot of the envelope: the blue PAR AVION cachet anchors the lower-left corner,
+   balancing the postage stamp diagonally across the envelope while staying clear of
+   both the airmail border and the centered version footer (bottom 10..33px). */
 [data-theme="par-avion"] #view-lock,
 [data-theme="par-avion"] #view-onboarding {
   position: relative;
-  background-image:
-    url(par-avion-mark-air.svg),
-    url(par-avion-mark-oval.svg);
-  background-repeat: no-repeat, no-repeat;
+  background-image: url(par-avion-mark-air.svg);
+  background-repeat: no-repeat;
   background-origin: padding-box;
   background-clip: padding-box;
-  /* Offsets and sizes both account for the padding wrap() now adds — see the note on
-     the cancel below. Same marks, same size on screen, in boxes big enough to hold
-     them. */
-  /* Both marks sit 10px higher than they used to. At the oval's original `bottom 8px`
-     its lower edge ran through the version footer, which is fixed to the bottom 10px and
-     stands about 21px tall. The first attempt at this lifted it to 44px, which cleared
-     the footer and broke the composition: these two marks are staggered diagonally, the
-     cachet high-left and the oval low-right, and at 44px the oval came up level with the
-     cachet and the airplane ran into it. Both marks then moved up together by 10px —
-     the pair keeps its relationship, and the oval sits clear of the footer. */
-  background-position:
-    left 10px bottom 87px,
-    right 8px bottom 26px;
-  background-size: auto 80px, auto 104px;
+  background-position: left 20px bottom 46px;
+  background-size: auto 76px;
 }
 
 /* The head of it is a LAYER instead, and the reason is short windows. As a background
