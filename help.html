@@ -57,6 +57,7 @@
         <a href="#erasing">Erasing data</a>
         <a href="#notifications">Notifications</a>
         <a href="#library">Your library</a>
+        <a href="#composing">Writing &amp; publishing</a>
         <a href="#drafts">Drafts</a>
         <a href="#uploads">Photos and video</a>
         <a href="#finding-people">Finding people</a>
@@ -143,8 +144,9 @@
       <strong>active</strong> account, marked with a checkmark on the Accounts tab.
       Click another to switch.</p>
       <p>The active account is the one Sidecar offers when you sign in somewhere new,
-      and the one used when you post from Sidecar's own composer. Think of it as the
-      account currently "at the wheel."</p>
+      and the default when you open a composer &mdash; though every composer also lets you
+      pick another account right in its header without changing who is active. Think of the
+      active account as the one currently "at the wheel."</p>
 
       <!-- screenshot: the Accounts tab listing accounts, the active one checkmarked -->
       <figure class="shot">
@@ -154,9 +156,15 @@
         <figcaption>Your accounts on the Accounts tab. The checkmark marks the active one; click another to switch, or add more.</figcaption>
       </figure>
 
+      <p>With three or more accounts, the Accounts tab shows the active one and the next,
+      with a button for the rest that folds back after thirty seconds unused; drag to reorder
+      while it is open. Removing an account asks for your PIN and offers its printable key
+      sheet first, plain or encrypted.</p>
+
       <p>An account with no profile picture or banner can add one from the Profile tab: the
       empty banner and the default avatar are the upload buttons. A picked file uploads and
-      the profile is published on the spot, each image merged into what you already have.
+      the profile is published on the spot, each image merged into what you already have
+      (profile pictures up to 1 MB, banners up to 2 MB).
       Publishing a profile edit does not ask for your PIN again, since the key is already
       unlocked to be on that screen.</p>
     </section>
@@ -539,13 +547,15 @@
       <p>Replies and comments carry a <strong>Reply</strong> button that opens the
       composer with the note you're answering shown above the editor, where it stays
       through Preview and through the review countdown. The last screen before something
-      publishes is the wrong place to lose sight of what it's a reply to.</p>
+      publishes is the wrong place to lose sight of what it's a reply to. Once you've
+      replied, reacted, reposted, or zapped a note, that button stays lit so you can see
+      at a glance what you've already answered.</p>
 
       <figure class="shot">
         <div class="shot-frame">
-          <img src="screenshots/reply-composer.webp" width="644" height="1216" alt="The Sidecar reply composer: Posting as Gatsby, then Amelia's note quoted in a bordered block above the Write and Preview tabs, with a reply typed underneath and Post and Cancel buttons">
+          <img src="screenshots/reply-composer.webp" width="680" height="1356" alt="The Sidecar reply composer: a Posting as Gatsby account selector above Amelia's note quoted in a bordered block, Write and Preview tabs, a reply typed underneath, and Post and Cancel buttons">
         </div>
-        <figcaption>What you're answering stays on screen while you answer it.</figcaption>
+        <figcaption>What you're answering stays on screen while you answer it — and with more than one account, you can switch who posts right at the top.</figcaption>
       </figure>
 
       <p>Reactions, reposts, and zaps get no Reply button, because there's no thread to
@@ -561,9 +571,30 @@
       the client is logged in as. A note or reply is answered in its thread, and an article,
       a recipe or anything else with a NIP-22 comment, which is how those are answered.</p>
 
+      <figure class="shot">
+        <div class="shot-frame">
+          <img src="screenshots/reply-from-tab.webp" width="720" height="604" alt="The Sidecar compose menu open above the compose button with its draft indicator dot: Compose a note, Open saved drafts with count 2, Reply to this post, and Comment on this page">
+        </div>
+        <figcaption>With a post open in the active tab, Reply to this post appears right in the compose menu.</figcaption>
+      </figure>
+
       <h3>Muting and following</h3>
       <p>The ⋮ menu on a notification can <strong>Mute</strong> the person, <strong>Mute this note and replies</strong>, or <strong>Mute the whole thread</strong>. A zap offers only the person who sent it. Each takes a second tap to confirm, the notification leaves at once, and the mute goes into the encrypted part of your mute list, so nobody reading the list can see who you muted.</p>
       <p>Search results, and the profile card they open, have follow and mute buttons drawn as icons. Following takes one tap. Muting and unmuting take two. Unmuting removes a person wherever they are on your list, including mutes made in other clients.</p>
+
+      <h3>Your mute list</h3>
+      <p>Open <strong>Mute list</strong> on the Profile tab to see everyone you have muted
+      for that account — both private (encrypted) and public entries — along with any reason
+      you recorded (in Mutable's format) and a link to the note behind the mute when one was
+      saved. If you have public mutes left over from another client, <strong>Make all public
+      mutes private</strong> moves them into the encrypted part of your list in one step.</p>
+
+      <figure class="shot">
+        <div class="shot-frame">
+          <img src="screenshots/mute-list.webp" width="720" height="924" alt="The Sidecar Profile tab with Mute list expanded: a private muted account showing a Spam reason pill and a note link, a public muted account, a Make all public mutes private button, and a Mutable footer note">
+        </div>
+        <figcaption>Your mute list on the Profile tab, with reasons, note links, and a one-step move to private.</figcaption>
+      </figure>
 
       <h3>Why strangers are grouped, not hidden</h3>
       <p>Reply spam arrives from keys made minutes ago, which is what makes muting a
@@ -595,18 +626,20 @@
         <figcaption>The network is built from your follow list and theirs, and can be rebuilt on demand.</figcaption>
       </figure>
 
-      <p class="fine-note">Building the network reads the follow list of everyone you
-      follow, so the first run takes a moment and shows a progress bar. If it fails, or
-      if you follow nobody yet, the sort is skipped entirely and everything shows —
-      failing toward seeing too much rather than too little. Mute lists still apply on
-      top: anyone you've muted in your client is dropped here as well.</p>
+      <p class="fine-note">Each account keeps its own network and its own sort setting.
+      Building the network reads the follow list of everyone you follow, so the first run
+      takes a moment and shows a progress bar; if a build stalls, it offers <strong>Retry</strong>
+      and <strong>Cancel</strong>. If it fails, or if you follow nobody yet, the sort is
+      skipped entirely and everything shows — failing toward seeing too much rather than
+      too little. Mute lists still apply on top: anyone you've muted in your client is
+      dropped here as well.</p>
     </section>
 
     <!-- ===== Your library ===== -->
     <section class="guide-section" id="library">
       <h2>Your library</h2>
       <p>The book in the top bar opens everything you have kept or put into the world through
-      Nostr, in one sheet with four tabs: <strong>Bookmarks</strong>,
+      Nostr, in one sheet with five tabs: <strong>Bookmarks</strong>, <strong>Reads</strong>,
       <strong>Highlights</strong>, <strong>Comments</strong> and <strong>Reactions</strong>.
       Each is read from your own relays, so it is the same list your other clients show, and
       the number on a tab counts what is in it. Here's why it lives in the panel and not in a
@@ -615,7 +648,9 @@
 
       <p>Tap a row and it opens in your client, the same one the rest of Sidecar uses. A
       comment is the exception, since many clients draw a comment on a web page nowhere at
-      all, so Sidecar opens it on a page of its own.</p>
+      all, so Sidecar opens it on a page of its own. Every list&rsquo;s &#8942; menu offers
+      <strong>Copy link</strong>, which copies the address a tap on the row opens (private
+      bookmarks included).</p>
 
       <h3>Bookmarks</h3>
       <p>What you have saved, newest first: notes, but also articles and recipes, web addresses
@@ -632,6 +667,12 @@
       Your main list can be neither renamed nor deleted. A row has no trash can: its &#8942; menu ends with
       <strong>Remove bookmark</strong>. The first tap turns it red and asks for a second, and a tap
       anywhere else, or Escape, lets go. It removes the bookmark from your list and never touches the note.</p>
+
+      <h3>Reads</h3>
+      <p>Your own published articles and recipes, newest first, with a picker for either. Tapping
+      a row opens the piece in your client (a recipe in Zap Cooking); its &#8942; menu copies the
+      link or address, and deletes it in two taps. A piece with comments shows how many, leaving
+      out people and words you&rsquo;ve muted.</p>
 
       <h3>Highlights</h3>
       <p>The passages you highlighted, each headed by where it came from: the page&rsquo;s site,
@@ -654,23 +695,63 @@
       client can look a note up by its id.</p>
 
       <h3>Fresh, and what it keeps</h3>
-      <p>Once the library has been opened, a new reaction, highlight, comment or bookmark, or a
-      deletion, shows up in its list as it happens, including ones you make from another
-      device. The lists are held in memory and nowhere else, so closing the panel lets go of
+      <p>Once the library has been opened, a new reaction, highlight, comment, article, recipe or
+      bookmark, or a deletion, shows up in its list as it happens, including ones you make from
+      another device. The lists are held in memory and nowhere else, so closing the panel lets go of
       them and the next open reads your relays again. Highlights, comments and reactions show
       thirty at a time; <strong>Show more</strong> reaches the end of what was read and then asks
       your relays for older ones, so nothing you saved is out of reach.</p>
     </section>
 
+    <!-- ===== Writing & publishing ===== -->
+    <section class="guide-section" id="composing">
+      <h2>Writing &amp; publishing</h2>
+      <p>The compose button in the panel opens a note composer right beside whatever page
+      you're reading, without switching tabs or signing in to a client. You can drop a
+      <code>.txt</code> or <code>.md</code> file onto either composer to load its words,
+      and if you paste a link starting with <code>http://</code>, Sidecar offers under the
+      editor to upgrade it to <code>https://</code> before you post.</p>
+
+      <h3>Choosing who posts</h3>
+      <p>When you keep more than one account, the <strong>Posting as</strong> bar at the top
+      of the composer — in the panel, in replies, and in the full-size tab — is a picker.
+      Tap it to switch which account signs the note without losing what you've typed and
+      without changing the active account in the rest of Sidecar.</p>
+
+      <h3>Full-size composer, articles, and recipes</h3>
+      <p>Tap <strong>More options</strong> in the panel composer (or the expand icon in the
+      corner) to open the full-size composer in its own tab. Alongside notes and polls, it
+      writes long-form <strong>articles</strong> (NIP-23) in a word-processor editor and
+      <strong>recipes</strong> in Zap Cooking's format so they open there cleanly. Both
+      walk through a <strong>Review</strong> step before they publish, and anything you
+      publish appears in your Library's <strong>Reads</strong> tab.</p>
+
+      <h3>Checking that your note landed</h3>
+      <p>Right after a note or reply publishes, the confirmation banner offers
+      <strong>Copy event ID</strong> and <strong>Check my note</strong>. Tapping
+      <strong>Check my note</strong> queries your write relays to confirm the signed event
+      is actually there and serving, naming each relay that has it and any that don't, with
+      <strong>Check again</strong> if a relay is still catching up.</p>
+
+      <figure class="shot">
+        <div class="shot-frame">
+          <img src="screenshots/check-my-note.webp" width="720" height="771" alt="The Sidecar post confirmation card after clicking Check my note: Your note is live, Found on 3 of 4 relays listing three relays as Serving and one as Not found, above Check again, Copy event ID, and Open in Primal buttons">
+        </div>
+        <figcaption>Verify which of your relays are actually serving a note you just published, or copy its event ID straight from the banner.</figcaption>
+      </figure>
+    </section>
+
     <!-- ===== Drafts ===== -->
     <section class="guide-section" id="drafts">
       <h2>Drafts</h2>
-      <p>What you are writing is saved on this device as you go, for each account. Close the
-      composer and Sidecar offers the note back the next time you open it. <strong>Saved
-      drafts</strong> in the composer lists every one, and the
-      compose menu has <em>Open saved drafts</em>, which goes straight to the list, in the
-      panel or in the full-size composer tab. Opening a draft sets your note in progress
-      aside in that list instead of writing over it.</p>
+      <p>What you are writing is saved on this device as you go, for each account &mdash; notes,
+      replies, polls, articles and recipes alike. Close the composer and Sidecar offers the draft
+      back the next time you open it. When the active account has saved drafts on this device, a
+      small dot on the compose button signals they are there, and a count beside
+      <em>Open saved drafts</em> in its menu shows how many are waiting. <strong>Saved drafts</strong> in the composer lists every one, and
+      <em>Open saved drafts</em> goes straight to the list, in the panel or in the full-size
+      composer tab. Opening a draft sets your note in progress aside in that list instead of
+      writing over it.</p>
 
       <h3>Keeping a draft on your relays</h3>
       <p>The cloud on a draft saves it to your private relays as an encrypted draft (NIP-37),
@@ -713,9 +794,22 @@
     <section class="guide-section" id="finding-people">
       <h2>Finding people</h2>
       <p>The magnifier in the top bar, and the <strong>@</strong> in the composer, look
-      through the people you follow first. That part is instant and never leaves your
+      through your own Sidecar accounts and the people you follow first — matching by name,
+      NIP-05 handle, or lightning address. That part is instant and never leaves your
       device. To open anyone directly, paste their npub or NIP-05 name into the search
       box. Type a hashtag, such as <strong>#myfirstnote</strong>, to open it in your client.</p>
+
+      <p>Results are labeled so you can tell who is who at a glance: <strong>You</strong>
+      for the account you are using now, <strong>Yours</strong> for your other accounts in
+      Sidecar, <strong>Following</strong> for people you follow, and <strong>Your network</strong>
+      for people your follows follow.</p>
+
+      <figure class="shot">
+        <div class="shot-frame">
+          <img src="screenshots/search-own-accounts.webp" width="720" height="534" alt="Sidecar search results for sidecar showing three accounts with relationship labels: Gatsby labeled You, Amelia labeled Yours, and Nick labeled Following">
+        </div>
+        <figcaption>Your own accounts and the people you follow appear first, clearly labeled.</figcaption>
+      </figure>
 
       <h3>Names beyond your follows</h3>
       <p>Your relays only know the names they have seen, so a name search that stops there
@@ -746,11 +840,12 @@
         <figcaption>Choosing where names beyond your follows are looked up.</figcaption>
       </figure>
 
-      <p class="fine-note">Brainstorm ranks people through a web of trust, so it finds accounts
-      others have scored. A brand-new account may not show up until it has followers. If it
-      does not answer, Sidecar asks the search relays you have published instead, when you have
-      any. A relay you chose is never swapped for another: if it does not answer, you get no
-      names from it.</p>
+      <p class="fine-note">Brainstorm ranks people through a web of trust first, so well-known
+      accounts rise to the top. If a ranked search finds no matches — for a brand-new account,
+      say — Sidecar automatically tries Brainstorm without the trust filter so newer accounts
+      can still turn up. If Brainstorm does not answer at all, Sidecar asks the search relays
+      you have published instead, when you have any. A relay you chose is never swapped for
+      another: if it does not answer, you get no names from it.</p>
     </section>
 
     <!-- ===== Relays ===== -->
@@ -866,8 +961,10 @@
 
       <h3>Zaps</h3>
       <p>A zap is a payment that publishes a public receipt naming you and the amount,
-      which is what clients count zap totals from. <strong>Auto Zaps</strong> (Settings →
-      Wallet &amp; payments) let zaps you start in a client go through without a card,
+      which is what clients count zap totals from. When you send a zap in Sidecar, it runs
+      in the background from the moment you press <strong>Send</strong> so you can keep
+      moving. <strong>Auto Zaps</strong> (Settings → Wallet &amp; payments) belong to each
+      account separately and let zaps you start in a client go through without a card,
       under a limit per zap and per day that you set, capped at 1,000 sats a zap and
       100,000 a day.</p>
 
@@ -888,8 +985,10 @@
       <h3>Backing up the connection</h3>
       <p>The Backup card on the Wallet tab encrypts your wallet connection to your own
       key and stores it on your relays, so you can restore it on another device or after
-      a reset. <em>Delete backup</em> replaces that copy with an empty one and asks your
-      relays to forget it; the wallet itself stays connected.</p>
+      a reset — and Sidecar can also restore an encrypted wallet backup that Wisp or
+      Zap Cooking saved for the same account. <em>Delete backup</em> replaces that copy
+      with an empty one and asks your relays to forget it; the wallet itself stays
+      connected.</p>
 
       <h3>When another wallet extension is installed</h3>
       <p>Sidecar offers <code>window.webln</code> to pages only when no other Lightning
@@ -988,7 +1087,7 @@
       <p>Click <strong>LIVE</strong> at the top left of the player to show or hide the list. The title beside it opens <strong>About stream</strong>, and the streamer’s name and picture open their profile card.</p>
 
       <h3>Chat and zaps</h3>
-      <p>The chat button opens the stream’s chat. Replies, mentions and reactions are signed by the account you choose in the composer, like any other note. The bolt zaps the stream from your own wallet, and every comment has a bolt of its own to zap whoever wrote it. Press the bolt again, or any other control in the player bar, and the zap sheet closes. It also puts itself away once a payment is on its way, because nothing is left to decide on it. The toast “Zapping” and then “Zapped” carries the rest.</p>
+      <p>The chat button opens the stream’s chat. Replies, mentions and reactions are signed by the account you choose in the composer, like any other note. Likely spam from strangers folds away behind a tap (checked locally on your computer with the same <strong>nspam</strong> model the bell uses), and muting someone from the chat takes a second tap to confirm. The bolt zaps the stream from your own wallet, and every comment has a bolt of its own to zap whoever wrote it. Press the bolt again, or any other control in the player bar, and the zap sheet closes. It also puts itself away once a payment is on its way, because nothing is left to decide on it. The toast “Zapping” and then “Zapped” carries the rest.</p>
       <p>The number beside the bolt is the stream’s verified zap total. It pulses while Sidecar counts and can keep growing for a few seconds as it reads more relays. A plus means at least this much, and appears only when the total is hard to pin down. Sidecar counts only receipts it can verify against the host’s own Lightning provider, so the number can read lower than a site that counts every receipt.</p>
 
       <h3>What it contacts</h3>
