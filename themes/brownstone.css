@@ -71,6 +71,7 @@
   --brownstone-button-metal: linear-gradient(116deg, #B48A48 0%, #D7B574 18%, #F1D9A4 35%, #B58C4C 49%, #C9A260 64%, #E4C587 83%, #B18A4C 100%);
   --fab-bg: var(--brownstone-button-metal);
   --fab-icon: var(--btn-primary-text);
+  --fab-dot-bg: #EC6C4A; /* bright terracotta, lighter than --badge-bg on the dark stone ground */
 
   /* ink — warm ivory, the color of the limestone trim, never pure white */
   --text: #F2E7DD;
