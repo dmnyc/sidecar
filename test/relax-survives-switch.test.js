@@ -78,7 +78,7 @@ test('posting on a site as another account ends its windows by default, and keep
         setSiteAccount: async (h, pk) => { binds.push(h + '|' + pk); },
       };
       vm.createContext(ctx);
-      const block = liftBlock("if (method === 'getPublicKey' || authorSwitched || (sharedIdentity && !pickedSwitch) ||\n        !(await getSiteAccount(host))) {");
+      const block = liftBlock("if (method === 'getPublicKey' || authorSwitched || (sharedIdentity && !pickedSwitch) ||\n          !(await getSiteAccount(host))) {");
       await vm.runInContext('(async () => { ' + block + ' })()', ctx);
       assert.deepEqual(binds, ['shared.example|B'], method + ': the site was not rebound');
       assert.deepEqual(calls, perAccount ? [] : ['revokeForHost:shared.example'], method + ', per account ' + perAccount);
@@ -105,7 +105,7 @@ test('a pick on a shared card is one-shot: it does not move the binding or end a
       setSiteAccount: async (h, pk) => { binds.push(h + '|' + pk); },
     };
     vm.createContext(ctx);
-    const block = liftBlock("if (method === 'getPublicKey' || authorSwitched || (sharedIdentity && !pickedSwitch) ||\n        !(await getSiteAccount(host))) {");
+    const block = liftBlock("if (method === 'getPublicKey' || authorSwitched || (sharedIdentity && !pickedSwitch) ||\n          !(await getSiteAccount(host))) {");
     await vm.runInContext('(async () => { ' + block + ' })()', ctx);
     assert.deepEqual(binds, [], 'a one-shot pick rebound the site');
     assert.deepEqual(calls, [], 'a one-shot pick ended a window');

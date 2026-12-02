@@ -3622,6 +3622,7 @@
             zap: JSON.stringify(signed),
             payerData: { pubkey: state.activePubkey },
           });
+          if (paying > 0) verifyInvoiceAmountMsat(bolt11, paying * 1000);
           offerPay.textContent = tSec('Paying…');
           flight = beginPaymentFlight(paying ? tSec('Paying {{amount}} sats', { amount: fmtSats(paying) }) : tSec('Paying'));
           await client.payInvoice(bolt11);
@@ -7605,7 +7606,7 @@
       return r.write ? ['r', r.url, 'write'] : ['r', r.url, 'read'];
     });
     const event = { kind: 10002, created_at: Math.floor(Date.now() / 1000), tags, content: '' };
-    const signed = await call({ type: 'SIDECAR_OWNER_SIGN', event });
+    const signed = await call({ type: 'SIDECAR_OWNER_SIGN', event, expectedPubkey: pubkey });
 
     // Publish to the union of: relays that already carry the account's prior
     // list (so anyone relying on it still sees the update), the relays now
@@ -7676,8 +7677,9 @@
   }
 
   async function publishStatus(fields) {
+    const author = state.activePubkey;
     const event = statusEvent(fields);
-    const signed = await call({ type: 'SIDECAR_OWNER_SIGN', event });
+    const signed = await call({ type: 'SIDECAR_OWNER_SIGN', event, expectedPubkey: author });
     await publishSigned(signed);
     return readStatus(signed);
   }
@@ -8028,14 +8030,33 @@
   // amount at all. Matching the digits directly would read the separator as a value.
   const BOLT11_MSAT = { m: 1e8, u: 1e5, n: 1e2, p: 1e-1 }; // per BTC-fraction unit
   function msatsFromBolt11(pr) {
-    const s = String(pr || '').toLowerCase();
+    const s = String(pr || '').trim().replace(/^lightning:/i, '').toLowerCase();
     const sep = s.lastIndexOf('1');
     if (sep < 1) return 0;
     const m = /^ln(?:bc|tb|bcrt|tbs|sb)(\d*)([munp]?)$/.exec(s.slice(0, sep));
     if (!m || !m[1]) return 0; // no digits ⇒ amountless invoice
     const n = parseInt(m[1], 10);
     if (!Number.isFinite(n) || n <= 0) return 0;
+    // Pico-BTC is 1/10 msat; dividing by 10 avoids IEEE-754 drift from `* 0.1`.
+    if (m[2] === 'p') return n / 10;
     return n * (m[2] ? BOLT11_MSAT[m[2]] : 1e11); // no multiplier ⇒ whole BTC
+  }
+
+  // Verify a server-returned BOLT11 invoice carries the exact amount we asked for.
+  // A compromised LNURL endpoint or CLINK responder can return an invoice for more
+  // sats than requested (or an amountless invoice); refuse before it ever reaches NWC.
+  function verifyInvoiceAmountMsat(pr, expectedMsats) {
+    if (!(expectedMsats > 0)) return;
+    const got = msatsFromBolt11(pr);
+    if (!(got > 0)) {
+      throw new Error(t('The returned invoice has no amount and was not paid.'));
+    }
+    if (got !== expectedMsats) {
+      throw new Error(tSec('The returned invoice is for {{got}}, not {{expected}}, and was not paid.', {
+        got: zapAmountText(got),
+        expected: zapAmountText(expectedMsats),
+      }));
+    }
   }
 
   // "21 sats", "1 sat", "1,234 sats" — and "<1 sat" rather than "0 sats", because
@@ -20591,6 +20612,7 @@
     // its owner, and a signer that rewrites the field it cannot read deletes them.
     const signed = await call({
       type: 'SIDECAR_OWNER_SIGN',
+      expectedPubkey: pubkey,
       event: {
         kind: 10003,
         created_at: Math.floor(Date.now() / 1000),
@@ -21787,17 +21809,18 @@
     if (!mine.length) throw new Error(t('Could not read your bookmarks, so nothing was published.'));
     return mine[0];
   }
-  const ownListsSign = (event) => call({ type: 'SIDECAR_OWNER_SIGN', event });
+  const ownListsSign = (event, expectedPubkey) => call({ type: 'SIDECAR_OWNER_SIGN', event, expectedPubkey });
   // The list with a new title and everything else as it was: its d tag, notes, description, cover
   // and any encrypted private items in its content. The title goes right after the d tag so a client
   // that takes the first name it finds takes this one.
   async function renameBookmarkList(sec, name) {
     const base = await latestOwnList(sec.ev.kind, sec.d);
+    const author = base.pubkey || state.activePubkey;
     const rest = base.tags.filter((tg) => tg[0] !== 'title');
     const at = rest.findIndex((tg) => tg[0] === 'd');
     const tags = rest.map((tg) => (tg[0] === 'name' ? ['name', name] : tg.slice()));
     tags.splice(at + 1, 0, ['title', name]);
-    const signed = await ownListsSign({ kind: base.kind, created_at: Math.max(Math.floor(Date.now() / 1000), base.created_at + 1), tags, content: base.content || '' });
+    const signed = await ownListsSign({ kind: base.kind, created_at: Math.max(Math.floor(Date.now() / 1000), base.created_at + 1), tags, content: base.content || '' }, author);
     await publishSigned(signed);
     return signed;
   }
@@ -21807,15 +21830,16 @@
   // Nothing about the notes themselves is touched.
   async function deleteBookmarkList(sec) {
     const base = await latestOwnList(sec.ev.kind, sec.d);
+    const author = base.pubkey || state.activePubkey;
     const at = Math.max(Math.floor(Date.now() / 1000), base.created_at + 1);
-    const empty = await ownListsSign({ kind: base.kind, created_at: at, tags: [['d', sec.d]], content: '' });
+    const empty = await ownListsSign({ kind: base.kind, created_at: at, tags: [['d', sec.d]], content: '' }, author);
     await publishSigned(empty);
     try {
       const request = await ownListsSign({
         kind: 5, created_at: at,
-        tags: [['a', base.kind + ':' + state.activePubkey + ':' + sec.d], ['e', base.id], ['e', empty.id], ['k', String(base.kind)]],
+        tags: [['a', base.kind + ':' + author + ':' + sec.d], ['e', base.id], ['e', empty.id], ['k', String(base.kind)]],
         content: '',
-      });
+      }, author);
       await publishSigned(request);
     } catch (_) { /* the empty list already says it: the request only asks relays to forget the old copies */ }
     return empty;
@@ -22153,7 +22177,8 @@
         // this entry's tags are filtered), so the category stays the same replaceable stream.
         const tags = parent.tags.filter((tg) => !(tg[0] === en.type && (en.type === 't' ? String(tg[1]).toLowerCase() === en.value.toLowerCase() : tg[1] === en.value)));
         try {
-          const signed = await call({ type: 'SIDECAR_OWNER_SIGN', event: { kind: parent.kind, created_at: Math.floor(Date.now() / 1000), tags, content: parent.content || '' } });
+          const author = (parent && parent.pubkey) || state.activePubkey;
+          const signed = await call({ type: 'SIDECAR_OWNER_SIGN', expectedPubkey: author, event: { kind: parent.kind, created_at: Math.floor(Date.now() / 1000), tags, content: parent.content || '' } });
           await publishSigned(signed);
           parent.tags = tags; // keep the in-memory copy honest for this session
           item.remove();
@@ -22322,14 +22347,15 @@
     // The encryption runs in the service worker against the stored string, so
     // the raw connection never crosses to a page just to be re-encrypted. No
     // NIP-04 fallback there either — see the worker-side rationale.
-    const { ciphertext, algo } = await call({ type: 'SIDECAR_NWC_BACKUP_CIPHERTEXT' });
+    const author = state.activePubkey;
+    const { ciphertext, algo } = await call({ type: 'SIDECAR_NWC_BACKUP_CIPHERTEXT', expectedPubkey: author });
     const event = {
       kind: 30078,
       created_at: Math.floor(Date.now() / 1000),
       tags: [['d', NWC_BACKUP_DTAG], ['encryption', algo]],
       content: ciphertext,
     };
-    const signed = await call({ type: 'SIDECAR_OWNER_SIGN', event });
+    const signed = await call({ type: 'SIDECAR_OWNER_SIGN', event, expectedPubkey: author });
     await publishSigned(signed);
   }
 
@@ -29384,6 +29410,7 @@
     cb.searchParams.set('nostr', JSON.stringify(signed));
     const body = await lnurlInvoiceBody(cb);
     if (!body || !body.pr) throw new Error(body && body.reason ? body.reason : t('The lightning address did not return an invoice'));
+    verifyInvoiceAmountMsat(body.pr, msats);
     return body.pr;
   }
 
@@ -29406,6 +29433,7 @@
     if (comment && meta.commentAllowed > 0) cb.searchParams.set('comment', comment.slice(0, meta.commentAllowed));
     const res = await lnurlInvoiceBody(cb);
     if (!res.pr) throw new Error(res.reason || t('No invoice returned'));
+    verifyInvoiceAmountMsat(res.pr, msats);
     return res.pr;
   }
 

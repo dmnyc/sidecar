@@ -44,7 +44,7 @@ test('IT SUPPRESSES THE CONFIRM AND NOTHING ELSE', () => {
   // The trap, and it was live in the first cut of this: sharedHost drives BOTH the
   // shared-identity confirm and appDataAutoAllow. Clearing sharedHost would make app-data
   // signs start asking, which is more prompts rather than fewer, exactly backwards.
-  assert.match(bgBare, /const appDataAutoAllow = appDataExempt && sharedHost;/);
+  assert.match(bgBare, /const appDataAutoAllow = appDataExempt && sharedHost && hostAuthorized;/);
   const block = bgBare.slice(bgBare.indexOf('let sharedHost = false;'), bgBare.indexOf('const appDataAutoAllow'));
   assert.match(block, /sharedIdentity = !alwaysActive;/, 'the opt-out must gate sharedIdentity');
   assert.ok(!/sharedHost = false;/.test(block.slice(block.indexOf('alwaysActive'))),

@@ -1,0 +1,199 @@
+// Sidecar — canonical signing policy & kind-risk rules (isolated module).
+//
+// Single source of truth for:
+//   1. Which Nostr event kinds are high-risk and must NEVER be covered by a timed
+//      relax window, a standing per-kind grant, or a multi-event batch card.
+//   2. Author-hint validation (`event.pubkey`): honoring a known keystore account,
+//      failing closed when a client explicitly names a 64-hex pubkey not in Sidecar.
+//   3. Host authorization & multi-login safeguards: gating silent auto-allow paths
+//      (NIP-42 relay auth, Auto Zaps, shared-host app-data sync) on an already-
+//      authorized (host, account) pair, suppressing stale standing grants when a
+//      host becomes shared, and forcing confirmation on `alwaysActive` hosts when
+//      the globally active account is not authorized on that host.
+//
+// Loaded BEFORE relax-grants.js, kind-grants.js, and replaceable-baseline.js in both
+// background.js (importScripts) and manifest.json (background.scripts). Zero runtime
+// dependencies so it can be unit-tested directly in a bare VM context.
+
+(function () {
+  'use strict';
+
+  // Account / wallet control kinds (NIP-46 bunker, NWC request/response).
+  const CONTROL_KINDS = new Set([24133, 23194, 23195]);
+
+  // Replaceable kinds watched by replaceable-baseline.js (profile, follows, mutes,
+  // NIP-85 trust providers). Kept aligned with SidecarBaseline.TRACKED.
+  const BASELINE_REPLACEABLE_KINDS = new Set([0, 3, 10000, 10040]);
+
+  // Deletion & vanish kinds: NIP-09 (5) and NIP-62 Request to Vanish (62).
+  // Both ask relays to permanently drop events (kind 62 asks for ALL of them).
+  const DELETION_KINDS = new Set([5, 62]);
+
+  // Spend-commitment kinds: NIP-57 zap request (9734). Auto Zaps carry explicit
+  // per-zap and daily caps; relax windows, standing grants, and batches carry none.
+  const PAYMENT_KINDS = new Set([9734]);
+
+  // Relay authentication: NIP-42 (22242). Well-formed auth on an already-authorized
+  // host is auto-allowed directly; malformed or unauthorized auth must confirm.
+  const AUTH_KINDS = new Set([22242]);
+
+  const HEX64 = /^[0-9a-f]{64}$/i;
+
+  function isValidPubkeyHex(value) {
+    return typeof value === 'string' && HEX64.test(value.trim());
+  }
+
+  function normalizePubkeyHex(value) {
+    return isValidPubkeyHex(value) ? value.trim().toLowerCase() : null;
+  }
+
+  function isControlKind(kind) {
+    return kind != null && CONTROL_KINDS.has(kind);
+  }
+
+  // Every replaceable kind (0, 3, and the whole NIP-01 replaceable range 10000-19999:
+  // mutes, relay lists, bookmarks, DM relays, blossom servers, trust providers, etc.)
+  // wholly replaces the previous version with no merge and no undo.
+  function isReplaceableKind(kind) {
+    return kind != null && (BASELINE_REPLACEABLE_KINDS.has(kind) || (kind >= 10000 && kind < 20000));
+  }
+
+  function isDeletionKind(kind) {
+    return kind != null && DELETION_KINDS.has(kind);
+  }
+
+  function isPaymentKind(kind) {
+    return kind != null && PAYMENT_KINDS.has(kind);
+  }
+
+  function isAuthKind(kind) {
+    return kind != null && AUTH_KINDS.has(kind);
+  }
+
+  function isHighRiskKind(kind) {
+    return kind != null && (
+      CONTROL_KINDS.has(kind) ||
+      isReplaceableKind(kind) ||
+      DELETION_KINDS.has(kind) ||
+      PAYMENT_KINDS.has(kind) ||
+      AUTH_KINDS.has(kind)
+    );
+  }
+
+  // Timed relax windows (relax-grants.js): encrypt/decrypt carry kind == null and
+  // stay relaxable; any high-risk signEvent kind never relaxes.
+  function neverRelaxes(kind) {
+    return isHighRiskKind(kind);
+  }
+
+  // Standing per-kind grants (kind-grants.js): signEvent kinds only, never high-risk.
+  function isGrantableKind(kind) {
+    return kind != null && !isHighRiskKind(kind);
+  }
+
+  // Multi-event batch cards (background.js isBatchableEntry): signEvent kinds must
+  // never batch when high-risk — one tap on "Allow all" must never sign a deletion,
+  // vanish, replaceable list overwrite, control message, zap commitment, or auth.
+  function isBatchableKind(kind) {
+    return kind != null && !isHighRiskKind(kind);
+  }
+
+  // True when `pubkey` has already been authorized on `host` (present in the host's
+  // authorized account list or currently pinned as the host's bound account).
+  // Silent auto-allow paths (NIP-42 relay auth, Auto Zaps, shared-host app-data sync)
+  // require this so an arbitrary website the user never logged into cannot silently
+  // obtain a signature or learn the user's pubkey.
+  function isHostAuthorized(authorizedAccounts, boundPubkey, pubkey) {
+    if (!pubkey) return false;
+    if (boundPubkey && boundPubkey === pubkey) return true;
+    return Array.isArray(authorizedAccounts) && authorizedAccounts.includes(pubkey);
+  }
+
+  // Decide whether a silent auto-allow path may skip the interactive approval prompt
+  // for this request. Pure function over already-resolved booleans so every combination
+  // can be exhaustively unit-tested without mocking chrome.storage.
+  function evaluateAutoAllow(ctx) {
+    const hostAuthorized = !!ctx.hostAuthorized;
+    const destructive = !!ctx.destructive;
+    const sharedIdentity = !!ctx.sharedIdentity;
+
+    // Destructive overwrites (wipe / suspicious follow-list growth) override EVERY
+    // silent skip — including trusted sites, relax windows, and standing grants.
+    if (destructive) {
+      return {
+        relayAuthAutoAllow: false,
+        appDataAutoAllow: false,
+        zapAutoSign: false,
+        kindGrantActive: false,
+        needApproval: true,
+      };
+    }
+
+    // Silent auto-allow paths that bypass the ask tier on an unconnected site would
+    // leak the user's pubkey or sign spend commitments for any page they visit.
+    // Every one of them requires the host to already be authorized for this account.
+    const relayAuthAutoAllow = !!ctx.isRelayAuth && hostAuthorized;
+    const appDataAutoAllow = !!ctx.appDataExempt && !!ctx.sharedHost && hostAuthorized;
+    const zapAutoSign = !!ctx.zapAutoEligible && hostAuthorized;
+
+    // A standing per-kind grant saved BEFORE a host became shared (2+ accounts) must
+    // never silently bypass the shared-identity confirm when the client did not name
+    // the author (sharedIdentity is true).
+    const kindGrantActive = !!ctx.kindGrantHas && !sharedIdentity;
+
+    const autoAllowed =
+      !!ctx.coalesced ||
+      appDataAutoAllow ||
+      !!ctx.decryptCoalesced ||
+      !!ctx.pubkeyCoalesced ||
+      !!ctx.relaxActive ||
+      zapAutoSign ||
+      kindGrantActive;
+
+    const needApproval = autoAllowed
+      ? false
+      : ((ctx.status === 'ask' && !relayAuthAutoAllow) || sharedIdentity);
+
+    return {
+      relayAuthAutoAllow,
+      appDataAutoAllow,
+      zapAutoSign,
+      kindGrantActive,
+      needApproval,
+    };
+  }
+
+  // On a shared host with the "Always sign as active account" opt-out enabled,
+  // if the globally active account has NEVER been authorized on this host, we must
+  // NOT silently fall back to a different account's binding. Force confirmation so
+  // the user sees who would sign (and can detach/switch via the escape control).
+  function shouldForceConfirmForAlwaysActive(alwaysActive, authorizedAccounts, globalActive) {
+    if (!alwaysActive) return false;
+    return !(Array.isArray(authorizedAccounts) && globalActive && authorizedAccounts.includes(globalActive));
+  }
+
+  const api = {
+    CONTROL_KINDS,
+    BASELINE_REPLACEABLE_KINDS,
+    DELETION_KINDS,
+    PAYMENT_KINDS,
+    AUTH_KINDS,
+    isValidPubkeyHex,
+    normalizePubkeyHex,
+    isControlKind,
+    isReplaceableKind,
+    isDeletionKind,
+    isPaymentKind,
+    isAuthKind,
+    isHighRiskKind,
+    neverRelaxes,
+    isGrantableKind,
+    isBatchableKind,
+    isHostAuthorized,
+    evaluateAutoAllow,
+    shouldForceConfirmForAlwaysActive,
+  };
+
+  if (typeof self !== 'undefined') self.SidecarSigningPolicy = api;
+  if (typeof globalThis !== 'undefined') globalThis.SidecarSigningPolicy = api;
+})();

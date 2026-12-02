@@ -85,7 +85,8 @@ test('background.js SIDECAR_OWNER_SIGN checks baseline for asPubkey and dispatch
   const start = bg.indexOf("case 'SIDECAR_OWNER_SIGN': {");
   const end = bg.indexOf('\n      case ', start + 1);
   const block = bg.slice(start, end);
-  assert.match(block, /const ownerPk = message\.asPubkey \|\| message\.expectedPubkey \|\| \(await KS\.getActivePubkey\(\)\);/);
+  assert.match(block, /const ownerPk = message\.asPubkey \|\| message\.expectedPubkey;/);
+  assert.match(block, /if \(!ownerPk\) throw new Error\(/);
   const baseAt = block.indexOf('BASELINE.check(ownerPk, message.event)');
   const signAsAt = block.indexOf('KS.ownerSignAs(message.event, message.asPubkey)');
   const signAt = block.indexOf('KS.ownerSign(message.event, message.expectedPubkey)');
