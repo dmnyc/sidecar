@@ -63,6 +63,7 @@
   /* brand — the moon is the accent ink, the pumpkin is the fill. */
   --orange: #E48A32;
   --badge-ink: #1A0E05;
+  --fab-dot-bg: #CDC7E3; /* moonlit mist, distinct from the moon-gold FAB */
   --amber: #F4C98A;
   --gold: #EBB867;
   --gold-soft: rgba(235, 184, 103, 0.5);

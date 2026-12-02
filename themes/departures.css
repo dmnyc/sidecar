@@ -132,6 +132,7 @@
   /* The compose button is a yellow flap with a black quill. */
   --fab-bg: #F5C400;
   --fab-icon: #0E0E0D;
+  --fab-dot-bg: #FF8A70; /* salmon, not the yellow --badge-bg that matches the FAB */
   --float-shadow: rgba(0, 0, 0, 0.55);
   --float-shadow-strong: rgba(0, 0, 0, 0.7);
 }

@@ -118,6 +118,7 @@
   /* Not a plain token — the shared rule's fallback is a whole gradient whose second
      stop is var(--gold), so it has to be restated rather than pointed at. */
   --fab-bg: linear-gradient(160deg, #EBC97A, #A8843C);
+  --fab-dot-bg: #E66152; /* vermilion, distinct from the brass FAB */
 
   /* Speakeasy's lavenders, re-pointed to brass. Names kept — they are shared with
      the other themes and read in ~46 places — but nothing in a soot-and-brass theme

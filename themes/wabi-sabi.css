@@ -48,6 +48,7 @@
      for the badge: 6.29:1. */
   --orange: #C98A4B;
   --badge-ink: #16110A;
+  --fab-dot-bg: #C94D3E; /* iron-red seal glaze, distinct from the kintsugi gold FAB */
   /* The gold is the kintsugi. It is an ink here as well as a fill — 7.42:1 on the
      lightest card — so it can carry the accents the way Speakeasy's gold does. */
   --amber: #E8C170;

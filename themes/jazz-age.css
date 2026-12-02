@@ -135,6 +135,7 @@
      where the lamp is brightest; at #D42A42 it is 4.58:1 there. */
   --fab-bg: linear-gradient(180deg, #D42A42, #B3122E 55%, #8E0B22);
   --fab-icon: #FFF4E2;
+  --fab-dot-bg: #FFB14A; /* marquee amber, distinct from the crimson lamp FAB */
   --float-shadow: rgba(0, 0, 0, 0.6);
   --float-shadow-strong: rgba(0, 0, 0, 0.75);
 }

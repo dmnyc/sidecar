@@ -3323,14 +3323,15 @@ html[dir="rtl"] .t-badge { --badge-offset-x: 8.2px; }
 html.reduce-balance-motion .t-badge,
 html.reduce-balance-motion .t-badge-dot { animation: none !important; transition: none !important; }
 
-/* Local drafts indicator dot on the compose FAB. Reuses the theme's --badge-bg plus
-   a 2px solid var(--bg) cutout ring so the dot separates cleanly even when --badge-bg
-   and --fab-bg share a hue. The exact count sits beside "Open saved drafts" in the menu. */
+/* Local drafts indicator dot on the compose FAB. Reuses --fab-dot-bg when a theme's
+   badge and FAB share a hue (or when --badge-bg is too close to --bg), falling back to
+   --badge-bg / --orange, with a 2px solid var(--bg) cutout ring. The exact count sits
+   beside "Open saved drafts" in the menu. */
 .fab-drafts-dot {
   width: 13px;
   height: 13px;
   border-radius: 50%;
-  background: var(--badge-bg, var(--orange));
+  background: var(--fab-dot-bg, var(--badge-bg, var(--orange)));
   border: 2px solid var(--bg);
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
 }

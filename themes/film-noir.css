@@ -86,6 +86,7 @@
   --input-bg: linear-gradient(180deg, rgba(0, 0, 0, 0.55), rgba(20, 20, 20, 0.6));
   --fab-bg: linear-gradient(160deg, #ffffff, #cfcfcf);
   --fab-icon: #0a0a0a;
+  --fab-dot-bg: #787878; /* mid-gray, distinct from both the bright silver FAB and dark ground */
   --chip-ink: #0a0a0a;
   --add-badge-ink: #0a0a0a;
   --btn-accent-top: #ffffff;
