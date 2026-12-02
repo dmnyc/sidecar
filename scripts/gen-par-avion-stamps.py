@@ -307,7 +307,8 @@ tot += wrap('themes/par-avion-mark-oval.svg', "The receiving clerk's violet oval
             88, 54, 4.5, clerk_oval(r, 44, 27), 'mov', random.Random(90))
 # Aged cream paper, sepia engraving, orange garnish. The cancel that lands on it is the
 # red one, so the stamp itself keeps out of that hue entirely — a red mark on a red
-# stamp is a mark you cannot see.
-tot += paper_stamp('themes/par-avion-stamp-a.svg', 'The garnish, engraved on aged cream.',
+# stamp is a mark you cannot see. Kept in docs/par-avion/ as the vector reference now
+# that themes/par-avion-stamp-a.avif carries the shipped raster postage stamp.
+tot += paper_stamp('docs/par-avion/par-avion-stamp-a.svg', 'The garnish, engraved on aged cream.',
                    garnish, STAMP_INK, STAMP_PAPER, SIDECAR_ORANGE, -9.5, 21)
-print('five files,', tot, 'bytes')
+print('four files,', tot, 'bytes')

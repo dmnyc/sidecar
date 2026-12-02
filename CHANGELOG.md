@@ -22,6 +22,7 @@ has entries, and that heading becomes the version heading when the release is cu
 - **Reply, reaction, repost, and live-chat tags now carry relay hints and author pubkeys.** Outgoing `e` tags include a write-relay hint and the target author’s pubkey in the fifth slot per NIP-10, so other clients can resolve threads more reliably. Thanks to `npub1ty3ftnetpxnlj42lgwkmwdxta69gfm5f9mfljvmwdgymvsf6pkuswhxq4p` for reporting the missing reply relay hints.
 - **Updated Help guide and screenshots** covering replying from a browser tab, composer account switching, Check my note, searching your own accounts, and the Profile mute list.
 - **Ben Day’s review countdown, full-size receipt, and post banner** match its comic-panel style, and confirmation headlines use each theme’s display face consistently (bumped in Cast Iron for legibility).
+- **Updated Par Avion’s lock-screen postage stamp** with new engraved artwork.
 
 ### Fixed
 - **Only one zap form stays open at a time in the bell.** Opening a zap form on a notification closes any other open zap form first.

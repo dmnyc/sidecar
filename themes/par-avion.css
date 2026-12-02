@@ -439,7 +439,7 @@
 /* ---- the lock screen is franked -------------------------------------------------
    Four markings, all different objects: one paper stamp at the top right with the
    machine cancel struck beside it, and at the foot the PAR AVION handstamp and the
-   receiving clerk's violet oval. Each is its own file (themes/par-avion-stamp-a.svg,
+   receiving clerk's violet oval. Each is its own file (themes/par-avion-stamp-a.avif,
    par-avion-cancel.svg, par-avion-mark-air|oval.svg) because CSS cannot rotate a
    background image, so every angle has to be baked in — and because they are not one
    object repeated.
@@ -530,12 +530,14 @@
   pointer-events: none;
   background-image:
     url(par-avion-cancel.svg),
-    url(par-avion-stamp-a.svg);
+    url(par-avion-stamp-a.avif);
   background-repeat: no-repeat, no-repeat;
   /* Neither offset is round, and neither matches the other. The two used to sit at a
      tidy 30/6 with matching tilts, and a stamp and a cancel that agree on anything look
      placed rather than applied — they are two hands on two different days. The stamp
-     leans 9.5deg against the canceller's 1.5.
+     leans 9.5deg against the canceller's 1.5 (the original vector reference lives at
+     docs/par-avion/par-avion-stamp-a.svg; the shipped AVIF preserves its 94:106 padded
+     frame and -9.5deg tilt).
 
      The cancel's own top is the sensitive number: at 38px the dial dropped far enough
      that the bars only grazed the stamp's corner, and bars that miss are not killer
