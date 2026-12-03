@@ -856,13 +856,10 @@
       call({ type: 'SIDECAR_GET_SETTINGS' }).then((settings) => {
         if (!foot.isConnected) return;
         const client = composer.resolveClient(settings, activePostPubkey());
-        foot.append(h('a', {
-          className: 'reply-target-open',
-          href: client.url(entity),
-          target: '_blank',
-          rel: 'noreferrer noopener',
-          textContent: t('Open in {{client}}', { client: client.label }),
-        }));
+        const open = h('a', { className: 'reply-target-open', href: client.url(entity), target: '_blank', rel: 'noreferrer noopener' });
+        // The name in a box of its own, so a long one is cut at its end (core).
+        SC.fillOpenInClient(open, client.label);
+        foot.append(open);
       }).catch(() => {});
     }
 

@@ -18178,11 +18178,9 @@
         preferredClient(postPubkey).then((client) => {
           if (!client || !foot.isConnected) return;
           const url = client.url(entity);
-          const open = h('button', {
-            type: 'button',
-            className: 'reply-target-open',
-            textContent: t('Open in {{client}}', { client: client.label }),
-          });
+          // The name in a box of its own, so a long one is cut at its end (core).
+          const open = h('button', { type: 'button', className: 'reply-target-open' });
+          window.SidecarCore.fillOpenInClient(open, client.label);
           open.addEventListener('click', () => openInClient(url));
           foot.append(open);
         }).catch(() => {});

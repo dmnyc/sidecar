@@ -75,7 +75,7 @@ test('a junk author or kind is left out rather than breaking the link', () => {
 });
 
 test('both composers use it, and the core exports it', () => {
-  assert.match(core, /replyHintAuthors, replyTargetEntity, WEB_COMMENT_KIND/);
+  assert.match(core, /replyHintAuthors, replyTargetEntity, fillOpenInClient, WEB_COMMENT_KIND/);
   const panel = fs.readFileSync(path.join(ROOT, 'sidepanel.js'), 'utf8');
   const tab = fs.readFileSync(path.join(ROOT, 'compose.js'), 'utf8');
   assert.match(panel, /window\.SidecarCore\.replyTargetEntity\(replyTo, NT\.nip19\)/);

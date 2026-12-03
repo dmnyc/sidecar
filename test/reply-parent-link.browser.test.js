@@ -65,7 +65,17 @@ const footLayout = `(() => {
     inside: o.left >= block.left - 1 && o.right <= block.right + 1 && m.left >= block.left - 1 && m.right <= block.right + 1,
     apart: o.left >= m.right || m.left >= o.right, sameRow: Math.abs(o.top - m.top) < 4,
     moreFirst: getComputedStyle(foot).direction === 'rtl' ? m.left > o.left : m.left < o.left,
-    clipped: open.scrollWidth > open.clientWidth + 1, moreWhole: more.scrollWidth <= more.clientWidth + 1 };
+    clipped: (() => { const n = open.querySelector('.open-in-name'); return n.scrollWidth > n.clientWidth + 1; })(),
+    moreWhole: more.scrollWidth <= more.clientWidth + 1,
+    words: [...open.querySelectorAll('.open-in-words')].every((w) => w.scrollWidth <= w.clientWidth + 1),
+    title: open.title, nameStartShown: (() => {
+      // The first letter of the client's name is inside the link's box: a cut name loses its
+      // end, never the start that says which client it is.
+      const node = open.querySelector('.open-in-name').firstChild;
+      const r = document.createRange(); r.setStart(node, 0); r.setEnd(node, 1);
+      const g = r.getBoundingClientRect(), b = open.getBoundingClientRect();
+      return g.width > 0 && g.left >= b.left - 1 && g.right <= b.right + 1;
+    })() };
 })()`;
 
 test('a reply from the bell links to the note it answers, in the chosen client', opts, async (t) => {
@@ -82,7 +92,7 @@ test('a reply from the bell links to the note it answers, in the chosen client',
       const body = document.querySelector('#modal .reply-target-body').getBoundingClientRect();
       const o = open.getBoundingClientRect();
       const block = document.querySelector('#modal .reply-target').getBoundingClientRect();
-      return { text: open.textContent, more: more ? more.textContent : null,
+      return { text: open.textContent, title: open.title, more: more ? more.textContent : null,
         sameRow: more ? Math.abs(more.getBoundingClientRect().top - o.top) < 4 : null,
         below: o.top >= body.bottom - 1, insideRight: o.right <= block.right + 1,
         // The cut is faded on the text, so the controls under it stay at full strength.
@@ -91,6 +101,7 @@ test('a reply from the bell links to the note it answers, in the chosen client',
           && getComputedStyle(foot).webkitMaskImage === 'none' };
     })()`);
     assert.equal(panel.text, 'Open in Primal', 'the link does not name the chosen client');
+    assert.equal(panel.title, panel.text, 'the full label is not the tooltip');
     assert.equal(panel.more, 'Show more', 'a long note lost its Show more');
     assert.ok(panel.sameRow, 'Show more and the link are not on one row');
     assert.ok(panel.below, 'the link is not under the quote');
@@ -127,8 +138,9 @@ test('a reply from the bell links to the note it answers, in the chosen client',
     } });
     const tab = await x.openPage(`chrome-extension://${x.extId}/compose.html?reply=${fromBea.id}`);
     await until(tab, `!!document.querySelector('#compose-reply-target .reply-target-open')`);
-    const link = await tab.evaluate(`(() => { const a = document.querySelector('#compose-reply-target .reply-target-open'); return { text: a.textContent, href: a.href, target: a.target, count: document.querySelectorAll('#compose-reply-target .reply-target-open').length }; })()`);
+    const link = await tab.evaluate(`(() => { const a = document.querySelector('#compose-reply-target .reply-target-open'); return { text: a.textContent, title: a.title, href: a.href, target: a.target, count: document.querySelectorAll('#compose-reply-target .reply-target-open').length }; })()`);
     assert.equal(link.text, 'Open in Primal');
+    assert.equal(link.title, link.text, 'the full label is not the tooltip');
     assert.equal(link.target, '_blank');
     assert.equal(link.count, 1, 'the link was drawn more than once');
     const tabCode = link.href.match(/(nevent1[02-9ac-hj-np-z]+|note1[02-9ac-hj-np-z]+)/);
@@ -160,6 +172,9 @@ test('the footer holds at panel width: right to left, the pseudo-locale, a long 
       assert.ok(f.moreFirst, language + ': Show more is not at the start of the row');
       assert.ok(f.clipped, language + ': the long name was not ellipsized');
       assert.ok(f.moreWhole, language + ': Show more was squeezed');
+      assert.ok(f.words, language + ': the words around the name were cut');
+      assert.ok(f.nameStartShown, language + ': the cut hid the start of the client name');
+      assert.equal(f.title, f.text, language + ': the full label is not the tooltip');
       if (SHOTS) await x.screenshot(path.join(SHOTS, 'panel-' + language + '.png'));
       assert.deepEqual(x.errors, []);
     } finally { x.close(); }
