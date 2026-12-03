@@ -478,8 +478,9 @@ test('the fade only appears when something was cut', () => {
   assert.match(fn, /body\.scrollHeight > body\.clientHeight/);
   assert.match(fn, /requestAnimationFrame/, 'measured after layout, or scrollHeight is 0');
   const css = fs.readFileSync(path.join(ROOT, 'styles.css'), 'utf8');
-  assert.match(css, /\.reply-target::after \{[^}]*opacity: 0/, 'off by default');
-  assert.match(css, /\.reply-target\.is-clipped::after \{ opacity: 1; \}/);
+  // Only a clipped block's text is masked; nothing fades by default.
+  assert.match(css, /\.reply-target\.is-clipped \.reply-target-body \{[^}]*mask-image: linear-gradient/);
+  assert.doesNotMatch(css, /^\.reply-target-body \{[^}]*mask-image/m, 'off by default');
 });
 
 test('replying to a legacy positional NIP-10 reply preserves its original root', () => {

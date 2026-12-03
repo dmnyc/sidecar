@@ -73,7 +73,9 @@ function tabCtx(over) {
     $: (id) => (id === 'compose-post' ? post : null),
     t: (s, v) => (v ? s.replace(/\{\{(\w+)\}\}/g, (_, k) => v[k]) : s), h,
     paintDevControls() {}, applyAvatar() {}, replyRelayHints: () => Promise.resolve({}),
-    composer: { renderNoteText() {} }, SC: { makeMediaExpandable() {}, pollDraftIsPostable: () => true, replyKind },
+    composer: { renderNoteText() {} }, SC: { makeMediaExpandable() {}, pollDraftIsPostable: () => true, replyKind, replyTargetEntity: () => '' },
+    // The link to the thread has its own tests (reply-target-entity, reply-parent-link.browser).
+    NT: { nip19: {} },
     fetchPreviewProfile: () => new Promise(() => {}),
     Date,
   }, over));
@@ -117,7 +119,7 @@ test('the panel composer labels the quote it is answering', () => {
   const replyTo = Object.assign({}, NOTE, { content: 'a short note' });
   const ctx = vm.createContext({
     replyTo, h, t: (s, v) => (v ? s.replace(/\{\{(\w+)\}\}/g, (_, k) => v[k]) : s),
-    isDevBuild: () => false, devKindEnabled: false, devKind: 0, window: { SidecarCore: { replyKind } },
+    isDevBuild: () => false, devKindEnabled: false, devKind: 0, window: { SidecarCore: { replyKind, replyTargetEntity: () => '' } }, NT: { nip19: {} },
     cachedProfile: () => ({ picture: 'x' }), avatarEl: () => el('span'), notifAuthorName: () => 'Bob',
     getProfile: () => Promise.resolve({}), applyAvatar() {}, renderNoteText() {}, makeMediaExpandable() {},
     requestAnimationFrame() {},
