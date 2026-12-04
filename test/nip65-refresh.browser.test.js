@@ -1,0 +1,134 @@
+'use strict';
+
+// NIP-65 relay list refresh against the REAL extension:
+//   - manual refresh in the Profile tab's Relays editor picks up external kind:10002 edits
+//   - opening the Profile tab fetches fresh so edits made elsewhere aren't overwritten
+//   - Overview drawer's refresh button forces a live NIP-65 lookup and repaints the count
+//   - signing a kind:10002 through the background (as a web client does) syncs the open
+//     panel's cache and Overview relay count immediately via storage.onChanged
+//   - the Relays heading + refresh button row fits cleanly in English, Arabic (RTL), and en-XA
+//
+// NIP65_SHOTS=<dir> writes PNG screenshots at panel width (360px) for visual inspection.
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { startExtension, CHROME, sleep } = require('./helpers/real-extension');
+
+const opts = { skip: CHROME ? false : 'no Chrome found', timeout: 120000 };
+const SHOTS = process.env.NIP65_SHOTS || '';
+
+const click = (sel) => `(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false; e.click(); return true; })()`;
+
+test('NIP-65 external edits refresh from the editor, overview refresh, and background signs', opts, async (t) => {
+  let x;
+  try { x = await startExtension(); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+  const shot = async (name) => {
+    if (!SHOTS) return;
+    fs.mkdirSync(SHOTS, { recursive: true });
+    await x.evaluate(`document.querySelector('.nip65-setting')?.scrollIntoView({ block: 'start' })`);
+    await sleep(150);
+    await x.screenshot(path.join(SHOTS, name + '.png'));
+  };
+  try {
+    const t0 = Math.floor(Date.now() / 1000);
+    // v1: one declared relay on the mock relay before the panel loads.
+    x.put({ kind: 10002, created_at: t0, tags: [['r', 'wss://v1.example.com']], content: '' }, 'me');
+    await x.reload();
+
+    // Overview drawer shows 1 declared relay.
+    await x.waitFor(`document.querySelectorAll('.account-stat-num')[2]?.textContent === '1'`, 15000);
+
+    // Open Profile tab -> Relays editor loads v1 and shows the Refresh button.
+    assert.ok(await x.evaluate(click('.tab[data-tab=profile]')));
+    await x.waitFor(`[...document.querySelectorAll('.nip65-url')].map((e) => e.textContent).join(',') === 'wss://v1.example.com'`, 15000);
+    await shot('relays-default');
+
+    // External edit (v2): another client publishes a newer list with two relays.
+    x.put({
+      kind: 10002,
+      created_at: t0 + 10,
+      tags: [['r', 'wss://v1.example.com'], ['r', 'wss://v2.example.com', 'write']],
+      content: '',
+    }, 'me');
+
+    // Click the Relays refresh icon button -> editor picks up v2 in place.
+    assert.ok(await x.evaluate(click('.nip65-refresh')));
+    await x.waitFor(`[...document.querySelectorAll('.nip65-url')].map((e) => e.textContent).join(',') === 'wss://v1.example.com,wss://v2.example.com'`, 15000);
+
+    // Back on Overview: the relay count already repainted to 2 (from the updated cache).
+    assert.ok(await x.evaluate(click('.tab[data-tab=accounts]')));
+    await x.waitFor(`document.querySelectorAll('.account-stat-num')[2]?.textContent === '2'`, 15000);
+
+    // External edit (v3): three relays -> Overview drawer's Refresh button forces a live lookup.
+    x.put({
+      kind: 10002,
+      created_at: t0 + 20,
+      tags: [
+        ['r', 'wss://v1.example.com'],
+        ['r', 'wss://v2.example.com'],
+        ['r', 'wss://v3.example.com', 'read'],
+      ],
+      content: '',
+    }, 'me');
+    assert.ok(await x.evaluate(click('.account-stats-refresh')));
+    await x.waitFor(`document.querySelectorAll('.account-stat-num')[2]?.textContent === '3'`, 15000);
+
+    // External edit (v4): opening the Profile tab fetches fresh without reloading the panel.
+    x.put({
+      kind: 10002,
+      created_at: t0 + 30,
+      tags: [['r', 'wss://v4-a.example.com'], ['r', 'wss://v4-b.example.com']],
+      content: '',
+    }, 'me');
+    assert.ok(await x.evaluate(click('.tab[data-tab=profile]')));
+    await x.waitFor(`[...document.querySelectorAll('.nip65-url')].map((e) => e.textContent).join(',') === 'wss://v4-a.example.com,wss://v4-b.example.com'`, 15000);
+
+    // Back on Overview, sign a kind:10002 through the background (as a web client would):
+    // storage.onChanged updates the open panel's cache and Overview count immediately.
+    assert.ok(await x.evaluate(click('.tab[data-tab=accounts]')));
+    await x.waitFor(`document.querySelectorAll('.account-stat-num')[2]?.textContent === '2'`, 15000);
+    const signed = await x.message({
+      type: 'SIDECAR_OWNER_SIGN',
+      event: {
+        kind: 10002,
+        created_at: t0 + 40,
+        tags: [
+          ['r', 'wss://web-1.example.com'],
+          ['r', 'wss://web-2.example.com'],
+          ['r', 'wss://web-3.example.com'],
+          ['r', 'wss://web-4.example.com'],
+        ],
+        content: '',
+      },
+    });
+    assert.ok(signed && signed.ok, 'background signed kind:10002');
+    await x.waitFor(`document.querySelectorAll('.account-stat-num')[2]?.textContent === '4'`, 15000);
+
+    // Check heading + refresh layout across English, Arabic (RTL), and pseudo-locale (en-XA).
+    for (const [locale, rtl] of [['en', false], ['ar', true], ['en-XA', false]]) {
+      await x.message({ type: 'SIDECAR_SET_SETTINGS', settings: { language: locale } });
+      await x.reload();
+      assert.ok(await x.evaluate(click('.tab[data-tab=profile]')));
+      await x.waitFor(`!!document.querySelector('.nip65-title-row .nip65-refresh')`, 15000);
+      await x.waitFor(`!document.querySelector('.nip65-refresh').classList.contains('spinning')`, 15000);
+      const geom = await x.evaluate(`(() => {
+        const rect = (sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; };
+        const aria = document.querySelector('.nip65-refresh').getAttribute('aria-label');
+        return { setting: rect('.nip65-setting'), row: rect('.nip65-title-row'), h3: rect('.nip65-title-row h3'), btn: rect('.nip65-refresh'), aria, dir: document.documentElement.dir };
+      })()`);
+      assert.ok(geom.aria && geom.aria.length > 0, `${locale}: refresh button has an accessible name`);
+      assert.ok(geom.btn.width >= 24 && geom.btn.height >= 24, `${locale}: refresh button keeps its metrics`);
+      assert.ok(geom.btn.left >= geom.setting.left - 1 && geom.btn.right <= geom.setting.right + 1, `${locale}: refresh button inside setting`);
+      assert.ok(geom.h3.left >= geom.setting.left - 1 && geom.h3.right <= geom.setting.right + 1, `${locale}: heading inside setting`);
+      if (rtl) {
+        assert.equal(geom.dir, 'rtl');
+        assert.ok(geom.btn.right <= geom.h3.left + 1, 'Arabic: refresh button sits to the left of the heading without overlapping');
+      } else {
+        assert.ok(geom.h3.right <= geom.btn.left + 1, `${locale}: refresh button sits to the right of the heading without overlapping`);
+      }
+      if (locale !== 'en') await shot('relays-' + locale);
+    }
+  } finally { x.close(); }
+});

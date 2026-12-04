@@ -2625,6 +2625,20 @@ a.notif-clickable:hover .notif-link { color: var(--lav); }
 .status-input { width: 100%; margin-top: 8px; }
 
 .nip65-setting { margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--border); }
+.nip65-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.nip65-title-row h3 { margin: 0; min-width: 0; }
+.nip65-refresh {
+  flex-shrink: 0; width: 28px; height: 28px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: none; border: none; border-radius: 8px; color: var(--muted); cursor: pointer;
+}
+.nip65-refresh:hover { color: var(--lav); background: var(--hover-medium); }
+.nip65-refresh:disabled { cursor: default; }
+.nip65-refresh svg { width: 17px; height: 17px; display: block; }
+.nip65-refresh.spinning svg { animation: spin 0.8s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .nip65-refresh.spinning svg { animation: none; opacity: 0.5; }
+}
 .nip65-status { color: var(--muted); } /* read, not decoration: --faint was under 3:1 in two themes */
 .nip65-status.done { color: var(--gold); }
 .nip65-warn:empty { display: none; }
