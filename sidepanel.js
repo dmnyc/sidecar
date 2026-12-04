@@ -6361,12 +6361,38 @@
   }
 
   // ---- NIP-65 (kind 10002) relay list, cached per account ----
+  const NIP65_TTL = 10 * 60 * 1000;
   const nip65Cache = new Map(); // pubkey -> { read:[], write:[] } | null
+  const nip65FetchedAt = new Map(); // pubkey -> Date.now() when nip65Cache.get(pubkey) was last confirmed
   // pubkey -> the lookup already running for it. Opening the overview asks for the same
   // account's list from three places at once (relay count, profile read, follow count),
   // and before the first answer landed each of them ran its own lookup: three identical
   // kind:10002 REQs per relay. They now share one.
   const nip65Inflight = new Map();
+
+  function sameNip65List(a, b) {
+    if (a === b) return true;
+    if (!a || !b) return false;
+    if (a.read.length !== b.read.length || a.write.length !== b.write.length) return false;
+    for (let i = 0; i < a.read.length; i++) if (a.read[i] !== b.read[i]) return false;
+    for (let i = 0; i < a.write.length; i++) if (a.write[i] !== b.write[i]) return false;
+    return true;
+  }
+
+  function isNip65Fresh(pubkey) {
+    if (!nip65Cache.has(pubkey)) return false;
+    const at = nip65FetchedAt.get(pubkey);
+    return at == null || Date.now() - at < NIP65_TTL;
+  }
+
+  const nip65Repainters = new Set();
+  function registerNip65Repainter(el, fn) { nip65Repainters.add({ el, fn }); }
+  function repaintNip65() {
+    for (const r of [...nip65Repainters]) {
+      if (!r.el.isConnected) { nip65Repainters.delete(r); continue; }
+      try { r.fn(); } catch (_) {}
+    }
+  }
 
   // LAST KNOWN GOOD, on disk, per account.
   //
@@ -6426,6 +6452,7 @@
 
   function forgetNip65(pubkey) {
     nip65Cache.delete(pubkey);
+    nip65FetchedAt.delete(pubkey);
     nip65Inflight.delete(pubkey); // a retry must not join the lookup it is retrying
     return rememberNip65(pubkey, null);
   }
@@ -6455,9 +6482,10 @@
     }
   }
 
-  async function getNip65Info(pubkey) {
+  async function getNip65Info(pubkey, opts) {
     if (!pubkey) return { list: null, resolved: true, stale: false };
-    if (nip65Cache.has(pubkey)) return { list: nip65Cache.get(pubkey), resolved: true, stale: false };
+    const force = !!(opts && opts.force);
+    if (!force && isNip65Fresh(pubkey)) return { list: nip65Cache.get(pubkey), resolved: true, stale: false };
     if (nip65Inflight.has(pubkey)) return nip65Inflight.get(pubkey);
     const p = lookupNip65Info(pubkey).finally(() => {
       // Only its own entry: forgetNip65 may already have made room for a newer lookup.
@@ -6546,8 +6574,15 @@
     // error leaves the cache cold so the next call retries instead of locking
     // in a null that readRelayUrls/postRelays would treat as "no list."
     if (gotEvent) {
+      const hadPrev = nip65Cache.has(pubkey);
+      const prev = nip65Cache.get(pubkey);
       nip65Cache.set(pubkey, parsed);
+      nip65FetchedAt.set(pubkey, Date.now());
       rememberNip65(pubkey, parsed); // best-effort; not awaited, nothing reads it this tick
+      if (hadPrev && !sameNip65List(prev, parsed) && state && !state.locked && pubkey === state.activePubkey) {
+        if (typeof refreshAuthRelays === 'function') refreshAuthRelays(pubkey).catch(() => {});
+        if (typeof repaintNip65 === 'function') repaintNip65();
+      }
       return { list: parsed, resolved: true, stale: false };
     }
     // The relays never answered. Anything we say now is from memory, and it has to be
@@ -6556,9 +6591,66 @@
     return { list: remembered ? { read: remembered.read, write: remembered.write } : null, resolved: false, stale: !!remembered, at: remembered ? remembered.at : 0 };
   }
 
-  async function getNip65(pubkey) {
-    return (await getNip65Info(pubkey)).list;
+  async function getNip65(pubkey, opts) {
+    return (await getNip65Info(pubkey, opts)).list;
   }
+
+  // Keep the open panel's in-memory NIP-65 cache in sync when background.js writes
+  // sidecar_nip65 after signing a kind:10002 for a web client.
+  function syncNip65FromStorage(prevAll, nextAll) {
+    const prev = prevAll && typeof prevAll === 'object' ? prevAll : {};
+    const next = nextAll && typeof nextAll === 'object' ? nextAll : {};
+    const keys = new Set([...Object.keys(prev), ...Object.keys(next)]);
+    for (const pk of keys) {
+      const nextRec = next[pk];
+      const prevRec = prev[pk];
+      const validNext = nextRec && Array.isArray(nextRec.read) && Array.isArray(nextRec.write);
+      if (validNext) {
+        const nextList = { read: nextRec.read, write: nextRec.write };
+        const at = typeof nextRec.at === 'number' ? nextRec.at : Date.now();
+        const cachedAt = nip65FetchedAt.get(pk);
+        if (cachedAt != null && cachedAt > at) continue;
+        const changed = !nip65Cache.has(pk) || !sameNip65List(nip65Cache.get(pk), nextList);
+        nip65Cache.set(pk, nextList);
+        nip65FetchedAt.set(pk, at);
+        if (changed && state && !state.locked && pk === state.activePubkey) {
+          if (typeof refreshAuthRelays === 'function') refreshAuthRelays(pk).catch(() => {});
+          if (typeof repaintNip65 === 'function') repaintNip65();
+        }
+      } else if (prevRec && Array.isArray(prevRec.read) && Array.isArray(prevRec.write)) {
+        const prevList = { read: prevRec.read, write: prevRec.write };
+        if (nip65Cache.has(pk) && sameNip65List(nip65Cache.get(pk), prevList)) {
+          nip65Cache.delete(pk);
+          nip65FetchedAt.delete(pk);
+          if (state && !state.locked && pk === state.activePubkey) {
+            if (typeof refreshAuthRelays === 'function') refreshAuthRelays(pk).catch(() => {});
+            if (typeof repaintNip65 === 'function') repaintNip65();
+          }
+        }
+      }
+    }
+  }
+
+  // Periodic + on-visibility re-check of the active account's NIP-65 list, matching
+  // refreshStaleFollowCounts above on a longer TTL. An edit made in another client
+  // lands here without reloading the panel, while hidden tabs and inactive accounts
+  // are left alone.
+  let nip65RefreshInFlight = false;
+  function refreshStaleNip65() {
+    if (nip65RefreshInFlight || document.visibilityState === 'hidden') return;
+    if (!state || state.locked || !state.activePubkey) return;
+    const pk = state.activePubkey;
+    const at = nip65FetchedAt.get(pk);
+    if (at == null || Date.now() - at < NIP65_TTL) return;
+    nip65RefreshInFlight = true;
+    getNip65Info(pk)
+      .catch(() => {})
+      .finally(() => { nip65RefreshInFlight = false; });
+  }
+  setInterval(refreshStaleNip65, 60 * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refreshStaleNip65();
+  });
 
   // Where to publish the active account's events: its NIP-65 write relays UNION the
   // relays configured in Settings.
@@ -7059,7 +7151,7 @@
     writeRelays: () => postRelays(),
     // A list the panel already holds for the account, even a stale one, is a list that exists.
     knownRelayList: async (pubkey) => (await getNip65Info(pubkey)).list || null,
-    relayListChanged: (pubkey) => { nip65Cache.delete(pubkey); refreshAuthRelays(pubkey).catch(() => {}); },
+    relayListChanged: (pubkey) => { nip65Cache.delete(pubkey); nip65FetchedAt.delete(pubkey); refreshAuthRelays(pubkey).catch(() => {}); },
     trust: (urls) => urls.forEach((u) => authRelays.add(normalizeRelay(u))),
     fetchEvent: (id) => fetchNoteById(id),
     warn: (message) => toast(message, 'info'),
@@ -7617,6 +7709,7 @@
     const targets = [...new Set([...(prior ? prior.write : []), ...newWrite, ...fallback])];
     const ok = await publishToRelays(targets, signed);
     nip65Cache.delete(pubkey); // invalidate so getNip65()/postRelays() refetch fresh
+    nip65FetchedAt.delete(pubkey);
     refreshAuthRelays(pubkey).catch(() => {});
     return ok;
   }
@@ -12697,6 +12790,52 @@
       }
     }
 
+    let relayRun = 0;
+    function paintRelays(force = false) {
+      const rRun = ++relayRun;
+      // This number has to say WHICH relays, because it was misleading in both
+      // directions when it didn't. It counted only the declared NIP-65 set, so an
+      // account that had never published a relay list showed 0 while happily reading
+      // and writing through the bootstrap relays — 0 reads as broken. And a user with
+      // a declared list saw a count that didn't match the one in Settings, with
+      // nothing on either screen saying they measure different sets.
+      Promise.all([force ? getNip65(pubkey, { force: true }) : getNip65(pubkey), nip65OnlyFor(pubkey)]).then(async ([nip65, only]) => {
+        if (rRun !== relayRun) return;
+        const declared = nip65 ? new Set([...nip65.read, ...nip65.write]).size : 0;
+        let count = declared;
+        let label = t('Relays');
+        let warn = false;
+        let title = null;
+        if (!declared) {
+          if (only) {
+            // Fail-closed with nothing declared: this account genuinely cannot
+            // publish. 0 is accurate here, but it's a fault to flag, not a neutral
+            // zero to dim — the same failure the per-account fix was about.
+            warn = true;
+            title = t('Bootstrap relays are off for this account, but it has no published relay list, so it can’t publish. Publish a relay list from the Profile tab, or turn bootstrap relays back on in Settings.');
+          } else {
+            // Bootstrap relays are what this account is actually using. Naming them
+            // keeps the number honest instead of silently reporting a different set.
+            count = (await relayUrls(false)).length;
+            if (rRun !== relayRun) return;
+            label = t('Bootstrap');
+            title = t('Using Sidecar’s bootstrap relays. Publish a relay list from the Profile tab to use your own.');
+          }
+        }
+        relayNum.textContent = String(count);
+        relayNum.classList.add('account-stat-num');
+        // Every state is set from this run's answer: a refresh paints into the same
+        // elements, so a warning, a dim or an explanation left by an earlier run
+        // would outlive the condition that earned it.
+        relayNum.classList.toggle('account-stat-warn', warn);
+        relayNum.classList.toggle('account-stat-dim', !warn && !count);
+        if (title) relayBlock.title = title;
+        else relayBlock.removeAttribute('title');
+        relayLabel.textContent = label;
+      });
+    }
+    if (typeof registerNip65Repainter === 'function') registerNip65Repainter(relayNum, () => paintRelays(false));
+
     // Same rule for the wallet cell, which paints in two steps around an await: the
     // clear happens before the backup read and the badge after it, so two overlapping
     // runs each cleared once and then each appended a badge.
@@ -12718,44 +12857,7 @@
       // an earlier zero put there.
       notifNum.classList.toggle('account-stat-dim', !unseen);
 
-      // This number has to say WHICH relays, because it was misleading in both
-      // directions when it didn't. It counted only the declared NIP-65 set, so an
-      // account that had never published a relay list showed 0 while happily reading
-      // and writing through the bootstrap relays — 0 reads as broken. And a user with
-      // a declared list saw a count that didn't match the one in Settings, with
-      // nothing on either screen saying they measure different sets.
-      Promise.all([getNip65(pubkey), nip65OnlyFor(pubkey)]).then(async ([nip65, only]) => {
-        const declared = nip65 ? new Set([...nip65.read, ...nip65.write]).size : 0;
-        let count = declared;
-        let label = t('Relays');
-        let warn = false;
-        let title = null;
-        if (!declared) {
-          if (only) {
-            // Fail-closed with nothing declared: this account genuinely cannot
-            // publish. 0 is accurate here, but it's a fault to flag, not a neutral
-            // zero to dim — the same failure the per-account fix was about.
-            warn = true;
-            title = t('Bootstrap relays are off for this account, but it has no published relay list, so it can’t publish. Publish a relay list from the Profile tab, or turn bootstrap relays back on in Settings.');
-          } else {
-            // Bootstrap relays are what this account is actually using. Naming them
-            // keeps the number honest instead of silently reporting a different set.
-            count = (await relayUrls(false)).length;
-            label = t('Bootstrap');
-            title = t('Using Sidecar’s bootstrap relays. Publish a relay list from the Profile tab to use your own.');
-          }
-        }
-        relayNum.textContent = String(count);
-        relayNum.classList.add('account-stat-num');
-        // Every state is set from this run's answer: a refresh paints into the same
-        // elements, so a warning, a dim or an explanation left by an earlier run
-        // would outlive the condition that earned it.
-        relayNum.classList.toggle('account-stat-warn', warn);
-        relayNum.classList.toggle('account-stat-dim', !warn && !count);
-        if (title) relayBlock.title = title;
-        else relayBlock.removeAttribute('title');
-        relayLabel.textContent = label;
-      });
+      paintRelays(force);
 
       loadIdentity();
 
@@ -14750,7 +14852,7 @@
     rlist.innerHTML = '';
     Object.keys(relays).forEach((url) => {
       const row = h('div', { className: 'item' });
-      row.append(h('div', { className: 'item-main' }, [h('div', { className: 'item-sub', textContent: url })]));
+      row.append(h('div', { className: 'item-main' }, [relayUrlButton(url, 'item-sub')]));
       const rm = iconButton(t('Remove'), 'trash', async () => {
         const next = { ...relays };
         delete next[url];
@@ -15621,6 +15723,9 @@
         && changes.sidecar_active_pubkey.newValue !== state.activePubkey) {
       refresh();
       return;
+    }
+    if (NIP65_STORE in changes) {
+      syncNip65FromStorage(changes[NIP65_STORE].oldValue, changes[NIP65_STORE].newValue);
     }
     if (('sidecar_drafts_enc' in changes || 'sidecar_longform_enc' in changes) && state && !state.locked) {
       refreshFabDrafts();
@@ -17509,7 +17614,7 @@
       // on live kind:10002 relay lookups before the tab even opens. Seed from the worker's
       // persisted relay-policy map immediately (~1ms) and let postRelays() warm the cache
       // in the background; compose.js merges SIDECAR_GET_ACCOUNT_RELAYS fresh at post time.
-      const cold = typeof nip65Cache !== 'undefined' && targetPk && !nip65Cache.has(targetPk);
+      const cold = typeof nip65Cache !== 'undefined' && targetPk && (typeof isNip65Fresh === 'function' ? !isNip65Fresh(targetPk) : !nip65Cache.has(targetPk));
       if (cold) {
         (handOffPk ? postRelays(handOffPk) : postRelays()).catch(() => {});
         const map = await call({ type: 'SIDECAR_GET_ACCOUNT_RELAYS', pubkey: targetPk });
@@ -22631,8 +22736,8 @@
   // is one setting shared by every account (background.js, sidecar_relays), so switching
   // accounts while the lookup timed out showed another account's relays as if they were
   // yours — and Publish would then have signed those defaults over your real list.
-  async function loadNip65Editor(pubkey) {
-    const info = await getNip65Info(pubkey);
+  async function loadNip65Editor(pubkey, opts) {
+    const info = await getNip65Info(pubkey, opts);
     if (info.list) {
       const n = info.list;
       const urls = [...new Set([...n.read, ...n.write])];
@@ -22806,6 +22911,34 @@
       }, () => {});
     }
     return wrap;
+  }
+
+  // Click-to-copy relay URL for both Profile -> Relays and Settings -> Relays.
+  // The URL text itself is the button so narrow rows stay clean without an extra icon.
+  function relayUrlButton(url, className) {
+    const btn = h('button', {
+      type: 'button',
+      className: className + ' relay-url-copy',
+      textContent: url,
+      title: t('Copy'),
+    });
+    btn.setAttribute('aria-label', t('Copy {{what}}', { what: url }));
+    let timer = null;
+    btn.addEventListener('click', async () => {
+      try {
+        await copyPlain(url);
+        const copied = t('Copied ✓');
+        btn.textContent = copied;
+        btn.classList.add('is-copied');
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => {
+          timer = null;
+          if (btn.textContent === copied) btn.textContent = url;
+          btn.classList.remove('is-copied');
+        }, 1200);
+      } catch (_) {}
+    });
+    return btn;
   }
 
   // The status editor. A modal rather than a section on the Profile tab: setting a
@@ -23305,8 +23438,17 @@
 
   function renderNip65Section(view, active) {
     const setting = h('div', { className: 'setting nip65-setting' });
+    const refreshBtn = h('button', {
+      type: 'button',
+      className: 'nip65-refresh',
+      title: t('Refresh'),
+      'aria-label': t('Refresh'),
+    }, [icon('refresh')]);
     setting.append(
-      h('h3', { textContent: t('Relays') }),
+      h('div', { className: 'nip65-title-row' }, [
+        h('h3', { textContent: t('Relays') }),
+        refreshBtn,
+      ]),
       h('p', {
         className: 'hint',
         textContent:
@@ -23319,7 +23461,11 @@
     const warn = h('p', { className: 'hint warn nip65-warn' });
     const addInput = h('input', { type: 'text', placeholder: 'wss://relay.example.com' });
     const addBtn = h('button', { className: 'secondary', textContent: t('Add') });
-    const err = h('div', { className: 'error' });
+    const err = h('div', { className: 'error', role: 'alert' });
+    const setErr = (msg, isWarn = false) => {
+      err.classList.toggle('warn', isWarn);
+      err.textContent = msg;
+    };
 
     // "Add anyway?" for a relay that failed the add-time probe. The message on its own
     // full-width line, the answers stretched beneath — a question with words never
@@ -23367,12 +23513,18 @@
     view.append(setting);
 
     let relayList = [];
+    let loaded = false;
+    let loadState = '';
     // url -> result | 'checking'. Session-lived and keyed by URL rather than by index so
     // it survives adds, removes and reorders — the row a verdict belongs to is the one
     // with that URL, not the one that was third when the probe started.
     const health = new Map();
 
     function updateWarn() {
+      // Nothing to warn about before the first load lands or when the list is empty
+      // (a truly empty list already says so, and a failed load says to retry rather than
+      // claiming no write relays are selected).
+      if (!loaded || !relayList.length) { warn.textContent = ''; return; }
       // ws:// first: it's the one of these three that leaks plaintext to the network,
       // and it can arrive from a PUBLISHED list as easily as from the input below —
       // this check covers both, which is why it doesn't live in the Add handler.
@@ -23523,7 +23675,8 @@
 
     function renderRows() {
       if (!relayList.length) {
-        listState(list, t('No relays yet — add one below.'));
+        if (!loaded || loadState === 'unknown') list.innerHTML = '';
+        else listState(list, t('No relays yet — add one below.'));
         updateWarn();
         return;
       }
@@ -23550,7 +23703,7 @@
           // than pushing it out of the row.
           h('div', { className: 'nip65-head' }, [
             relayIconEl(r.url),
-            h('div', { className: 'nip65-url', textContent: r.url }),
+            relayUrlButton(r.url, 'nip65-url'),
           ]),
           h('div', { className: 'nip65-controls' }, [
             h('label', { className: 'nip65-chip' }, [readCb, document.createTextNode(t('Read'))]),
@@ -23584,14 +23737,17 @@
       if (!addInput.value.trim()) return;
       addPending = '';
       addConfirmRow.hidden = true;
-      err.textContent = '';
+      setErr('');
 
       const n = RH.normalizeRelayUrl(addInput.value);
-      if (!n.ok) { err.textContent = t("That doesn't look like a relay URL."); return; }
+      if (!n.ok) { setErr(t("That doesn't look like a relay URL.")); return; }
       // The clamped value, written back into the field — a silent change to what was
       // typed would sit on screen looking like what the user entered (see default-zap).
       addInput.value = n.url;
-      if (relayList.some((r) => r.url === n.url)) { addInput.value = ''; return; }
+      if (RH.hasRelay(relayList.map((r) => r.url), n.url)) {
+        setErr(t('That relay is already in your list.'), true);
+        return;
+      }
 
       addBtn.disabled = true;
       addBtn.textContent = t('Checking…');
@@ -23620,6 +23776,7 @@
     // A field edit means the question on screen is about a URL that is no longer in the
     // field; "Add anyway" must not add something other than what the user is looking at.
     addInput.addEventListener('input', () => {
+      setErr('');
       if (addConfirmRow.hidden) return;
       addPending = '';
       addConfirmRow.hidden = true;
@@ -23627,9 +23784,15 @@
 
     addConfirmYes.addEventListener('click', () => {
       if (!addPending) { addConfirmRow.hidden = true; return; }
-      relayList.push({ url: addPending, read: true, write: true });
+      const url = addPending;
       addPending = '';
       addConfirmRow.hidden = true;
+      const RH = self.SidecarRelayHealth;
+      if (RH && RH.hasRelay(relayList.map((r) => r.url), url)) {
+        setErr(t('That relay is already in your list.'), true);
+        return;
+      }
+      relayList.push({ url, read: true, write: true });
       addInput.value = '';
       renderRows();
     });
@@ -23639,10 +23802,10 @@
     });
 
     publishBtn.addEventListener('click', async () => {
-      err.textContent = '';
-      if (!relayList.length) { err.textContent = t('Add at least one relay first.'); return; }
+      setErr('');
+      if (!relayList.length) { setErr(t('Add at least one relay first.')); return; }
       if (!relayList.some((r) => r.read || r.write)) {
-        err.textContent = t('Check Read or Write on at least one relay first.');
+        setErr(t('Check Read or Write on at least one relay first.'));
         return;
       }
       publishBtn.disabled = true;
@@ -23657,7 +23820,7 @@
           maybeOfferNip65Only(active.pubkey);
         }
       } catch (e) {
-        err.textContent = e.message;
+        setErr(e.message);
         toast(e.message, 'error');
       }
       publishBtn.disabled = false;
@@ -23669,11 +23832,17 @@
     // stays disabled until a retry succeeds, because a kind:10002 is replaceable — one
     // click from here would replace a perfectly good published list with whatever was
     // left on screen.
+    let loading = false;
     function applyLoad(res) {
+      loaded = true;
+      loadState = res.state;
       relayList = res.relays;
+      addPending = '';
+      addConfirmRow.hidden = true;
       const failed = res.state === 'unknown';
       publishBtn.disabled = failed;
       retryRow.hidden = !failed && res.state !== 'remembered';
+      status.classList.remove('done');
       status.classList.toggle('warn', failed || res.state === 'remembered');
       if (res.state === 'published') status.textContent = t('Loaded from your published relay list.');
       else if (res.state === 'remembered') status.textContent = t('Relays did not answer — showing your last known list.');
@@ -23682,20 +23851,39 @@
       renderRows();
     }
 
-    function loadEditor() {
-      status.classList.remove('warn');
-      loadRelayIcons().then(renderRows, () => {}); // cached icons, then repaint with them
+    function loadEditor(force = false) {
+      if (loading) return;
+      loading = true;
+      if (!loaded) publishBtn.disabled = true;
+      refreshBtn.disabled = true;
+      refreshBtn.classList.add('spinning');
+      status.classList.remove('warn', 'done');
+      // Cached icons resolve from storage before the relay query answers — only repaint
+      // once the list has loaded so we never flash "No relays yet" / empty-list warnings.
+      loadRelayIcons().then(() => { if (loaded) renderRows(); }, () => {});
       status.textContent = t('Loading your relay list…');
       retryRow.hidden = true;
-      loadNip65Editor(active.pubkey)
+      return loadNip65Editor(active.pubkey, { force })
         .then(applyLoad)
-        .catch(() => applyLoad({ state: 'unknown', relays: [] }));
+        .catch(() => applyLoad({ state: 'unknown', relays: [] }))
+        .finally(() => {
+          loading = false;
+          refreshBtn.disabled = false;
+          refreshBtn.classList.remove('spinning');
+        });
     }
 
-    retryBtn.addEventListener('click', () => {
-      forgetNip65(active.pubkey).then(loadEditor, loadEditor);
+    refreshBtn.addEventListener('click', () => {
+      setErr('');
+      loadEditor(true);
     });
-    loadEditor();
+    retryBtn.addEventListener('click', () => {
+      setErr('');
+      // Drop any hung in-flight lookup without erasing the remembered fallback on disk.
+      nip65Inflight.delete(active.pubkey);
+      loadEditor(true);
+    });
+    loadEditor(true);
   }
 
   // After the user publishes a NIP-65 relay list, offer to stop using Sidecar's
@@ -24214,6 +24402,7 @@
       const lists = lazarusRelayTags(signed.tags);
       const parsed = lists.read.length || lists.write.length ? lists : null;
       nip65Cache.set(pubkey, parsed);
+      if (typeof nip65FetchedAt !== 'undefined') nip65FetchedAt.set(pubkey, Date.now());
       rememberNip65(pubkey, parsed);
       // No argument: the allowlist belongs to whoever is active NOW, which is
       // not necessarily the account this restore was for.
@@ -30317,8 +30506,20 @@
     relayAddConfirm.classList.add('hidden');
   }
 
+  function setRelayAddError(msg, isWarn = false) {
+    const el = $('relay-add-error');
+    el.classList.toggle('warn', isWarn);
+    el.textContent = msg;
+  }
+
   async function saveRelayAdd(url) {
     const relays = await call({ type: 'SIDECAR_GET_RELAYS' });
+    const RH = self.SidecarRelayHealth;
+    if (RH && RH.hasRelay(Object.keys(relays || {}), url)) {
+      setRelayAddError(t('That relay is already in your list.'), true);
+      hideRelayAddConfirm();
+      return;
+    }
     relays[url] = { read: true, write: true };
     await call({ type: 'SIDECAR_SET_RELAYS', relays });
     refreshAuthRelays().catch(() => {});
@@ -30331,7 +30532,7 @@
   // leaving it up would let "Add anyway" add something other than what the user is now
   // looking at.
   $('relay-input').addEventListener('input', () => {
-    $('relay-add-error').textContent = '';
+    setRelayAddError('');
     hideRelayAddConfirm();
   });
 
@@ -30340,19 +30541,22 @@
     const addBtn = $('relay-add');
     if (addBtn.disabled) return; // a probe from the previous click is still out
     if (!input.value.trim()) return;
-    $('relay-add-error').textContent = '';
+    setRelayAddError('');
     hideRelayAddConfirm();
 
     const RH = self.SidecarRelayHealth;
     if (!RH) return; // the module is on every panel load; without it Add does nothing, like Check
     const n = RH.normalizeRelayUrl(input.value);
-    if (!n.ok) { $('relay-add-error').textContent = t("That doesn't look like a relay URL."); return; }
+    if (!n.ok) { setRelayAddError(t("That doesn't look like a relay URL.")); return; }
     // The clamped value, written back into the field — a silent change to what was
     // typed would sit on screen looking like what the user entered (see default-zap).
     input.value = n.url;
 
     const relays = await call({ type: 'SIDECAR_GET_RELAYS' });
-    if (relays[n.url]) { input.value = ''; return; } // already saved, silently like the NIP-65 editor
+    if (RH.hasRelay(Object.keys(relays || {}), n.url)) {
+      setRelayAddError(t('That relay is already in your list.'), true);
+      return;
+    }
 
     addBtn.disabled = true;
     addBtn.textContent = t('Checking…');

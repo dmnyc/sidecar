@@ -2573,5 +2573,6 @@
   "Reply to this post": "پاسخ به این پست",
   "Your reply opens as soon as the post in progress is out.": "پاسخ شما به محض ارسال پست در حال انجام باز می‌شود.",
   "That isn’t a post you can reply to.": "این پستی نیست که بتوانید به آن پاسخ دهید.",
-  "Couldn’t find a post where you clicked.": "پستی در محل کلیک شما پیدا نشد."
+  "Couldn’t find a post where you clicked.": "پستی در محل کلیک شما پیدا نشد.",
+  "That relay is already in your list.": "این ریلی از قبل در فهرست شما است."
 }

@@ -2573,5 +2573,6 @@
   "Reply to this post": "Bu gönderiyi yanıtla",
   "Your reply opens as soon as the post in progress is out.": "Yanıtın, süren gönderi çıkar çıkmaz açılır.",
   "That isn’t a post you can reply to.": "Bu, yanıtlayabileceğin bir gönderi değil.",
-  "Couldn’t find a post where you clicked.": "Tıkladığınız yerde bir gönderi bulunamadı."
+  "Couldn’t find a post where you clicked.": "Tıkladığınız yerde bir gönderi bulunamadı.",
+  "That relay is already in your list.": "Bu relay zaten listenizde."
 }

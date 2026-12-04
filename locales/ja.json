@@ -2478,5 +2478,6 @@
   "Reply to this post": "この投稿に返信",
   "Your reply opens as soon as the post in progress is out.": "進行中の投稿が送信されしだい、返信が開きます。",
   "That isn’t a post you can reply to.": "これは返信できる投稿ではありません。",
-  "Couldn’t find a post where you clicked.": "クリックした場所に投稿が見つかりませんでした。"
+  "Couldn’t find a post where you clicked.": "クリックした場所に投稿が見つかりませんでした。",
+  "That relay is already in your list.": "そのリレーはすでにリストにあります。"
 }

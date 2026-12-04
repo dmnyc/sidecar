@@ -2573,5 +2573,6 @@
   "Reply to this post": "Απάντηση σε αυτή την ανάρτηση",
   "Your reply opens as soon as the post in progress is out.": "Η απάντησή σου θα ανοίξει μόλις φύγει η ανάρτηση που βρίσκεται σε εξέλιξη.",
   "That isn’t a post you can reply to.": "Αυτό δεν είναι ανάρτηση στην οποία μπορείς να απαντήσεις.",
-  "Couldn’t find a post where you clicked.": "Δεν βρέθηκε ανάρτηση στο σημείο που κάνατε κλικ."
+  "Couldn’t find a post where you clicked.": "Δεν βρέθηκε ανάρτηση στο σημείο που κάνατε κλικ.",
+  "That relay is already in your list.": "Αυτό το relay βρίσκεται ήδη στη λίστα σας."
 }

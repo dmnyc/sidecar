@@ -2478,5 +2478,6 @@
   "Reply to this post": "回复此帖子",
   "Your reply opens as soon as the post in progress is out.": "正在进行的帖子发出后，你的回复就会打开。",
   "That isn’t a post you can reply to.": "这不是可以回复的帖子。",
-  "Couldn’t find a post where you clicked.": "在您点击的位置找不到帖子。"
+  "Couldn’t find a post where you clicked.": "在您点击的位置找不到帖子。",
+  "That relay is already in your list.": "这个 relay 已经在你的列表中。"
 }

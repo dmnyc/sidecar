@@ -2668,5 +2668,6 @@
   "Reply to this post": "תגובה לפוסט הזה",
   "Your reply opens as soon as the post in progress is out.": "התגובה שלך תיפתח ברגע שהפוסט שבדרך יישלח.",
   "That isn’t a post you can reply to.": "זה לא פוסט שאפשר להגיב עליו.",
-  "Couldn’t find a post where you clicked.": "לא נמצא פוסט במקום שבו לחצת."
+  "Couldn’t find a post where you clicked.": "לא נמצא פוסט במקום שבו לחצת.",
+  "That relay is already in your list.": "הריליי הזה כבר נמצא ברשימה שלכם."
 }

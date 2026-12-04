@@ -61,9 +61,16 @@ function liftLine(pattern, label) {
 const { withI18n } = require('./helpers/i18n.js');
 function harness(deps = {}) {
   const store = deps.stored ? { sidecar_nip65: deps.stored } : {};
+  const authRefreshes = [];
+  let repaints = 0;
+  let fakeNow = deps.now || null;
+  const Clock = fakeNow ? { now: () => fakeNow() } : Date;
   const ctx = {
     console,
-    Date,
+    Date: Clock,
+    document: deps.document || { visibilityState: 'visible' },
+    refreshAuthRelays: async (pk) => { authRefreshes.push(pk); },
+    repaintNip65: () => { repaints++; },
     Promise,
     Array,
     Set,
@@ -113,10 +120,14 @@ function harness(deps = {}) {
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'relay-policy.js'), 'utf8'), ctx);
   vm.runInContext(
     [
+      liftLine(/const NIP65_TTL = [^;]+;/, 'NIP65_TTL'),
       liftLine(/const NIP65_STORE = '[^']*';/, 'NIP65_STORE'),
       liftLine(/const NIP65_TIMED_OUT = Symbol\([^)]*\);/, 'NIP65_TIMED_OUT'),
       liftLine(/const nip65Cache = new Map\(\);[^\n]*/, 'nip65Cache'),
+      liftLine(/const nip65FetchedAt = new Map\(\);[^\n]*/, 'nip65FetchedAt'),
       liftLine(/const nip65Inflight = new Map\(\);/, 'nip65Inflight'),
+      lift('function sameNip65List('),
+      lift('function isNip65Fresh('),
       lift('async function loadNip65Store('),
       liftLine(/let nip65Writes = Promise\.resolve\(\);/, 'nip65Writes'),
       lift('function rememberNip65('),
@@ -125,20 +136,30 @@ function harness(deps = {}) {
       lift('async function getNip65Info('),
       lift('async function lookupNip65Info('),
       lift('async function getNip65('),
+      lift('function syncNip65FromStorage('),
+      liftLine(/let nip65RefreshInFlight = false;/, 'nip65RefreshInFlight'),
+      lift('function refreshStaleNip65('),
       lift('class RelayListUnavailable'),
       lift('async function postRelays('),
       lift('async function loadNip65Editor('),
+      'globalThis.NIP65_TTL = NIP65_TTL;',
+      'globalThis.nip65Cache = nip65Cache;',
+      'globalThis.nip65FetchedAt = nip65FetchedAt;',
       'globalThis.getNip65Info = getNip65Info;',
       'globalThis.getNip65 = getNip65;',
       'globalThis.postRelays = postRelays;',
       'globalThis.loadNip65Editor = loadNip65Editor;',
       'globalThis.recallNip65 = recallNip65;',
       'globalThis.forgetNip65 = forgetNip65;',
+      'globalThis.syncNip65FromStorage = syncNip65FromStorage;',
+      'globalThis.refreshStaleNip65 = refreshStaleNip65;',
       'globalThis.__store = () => store;',
     ].join('\n'),
     ctx
   );
   ctx.__rawStore = store;
+  ctx.__authRefreshes = authRefreshes;
+  ctx.__repaints = () => repaints;
   return ctx;
 }
 
@@ -553,4 +574,154 @@ test('two accounts resolving at once do not clobber each other in the store', as
   await Promise.all([ctx.getNip65Info(A), ctx.getNip65Info(B)]);
   assert.notEqual(await ctx.recallNip65(A), null, 'account A was dropped by account B');
   assert.notEqual(await ctx.recallNip65(B), null, 'account B was dropped by account A');
+});
+
+// ---- TTL expiry, forced refresh, periodic re-check, and storage sync -----------
+
+test('A CACHED LIST EXPIRES AFTER NIP65_TTL AND PICKS UP EXTERNAL EDITS', async () => {
+  let now = 1_000_000;
+  const ctx = harness({ now: () => now });
+  let current = listEvent;
+  let queries = 0;
+  ctx.poolQueryAnswered = async () => { queries++; return { events: [current], answered: true }; };
+
+  const first = await ctx.getNip65Info(PK);
+  assert.deepEqual([...first.list.write], ['wss://declared-both', 'wss://declared-write']);
+  assert.equal(queries, 1);
+
+  // Within TTL: served from cache without touching the relays.
+  now += ctx.NIP65_TTL - 1000;
+  current = { ...listEvent, created_at: 2, tags: [['r', 'wss://external-edit']] };
+  const cached = await ctx.getNip65Info(PK);
+  assert.equal(queries, 1, 'still fresh within NIP65_TTL');
+  assert.deepEqual([...cached.list.write], ['wss://declared-both', 'wss://declared-write']);
+
+  // Past TTL: queries relays again, adopts the external edit, and updates auth relays & UI.
+  now += 2000;
+  const refreshed = await ctx.getNip65Info(PK);
+  assert.equal(refreshed.resolved, true);
+  assert.deepEqual([...refreshed.list.write], ['wss://external-edit']);
+  assert.ok(queries >= 2, 'queried relays after TTL expired');
+  assert.deepEqual(ctx.__authRefreshes, [PK], 'active account auth allowlist refreshed on change');
+  assert.equal(ctx.__repaints(), 1, 'registered relay repainters notified on change');
+});
+
+test('force:true bypasses a fresh cache for both getNip65Info and loadNip65Editor', async () => {
+  let now = 1_000_000;
+  const ctx = harness({ now: () => now });
+  let current = listEvent;
+  ctx.poolQueryAnswered = async () => ({ events: [current], answered: true });
+
+  await ctx.getNip65Info(PK);
+  current = { ...listEvent, created_at: 5, tags: [['r', 'wss://fresh-from-other-client']] };
+
+  const editorRes = await ctx.loadNip65Editor(PK, { force: true });
+  assert.equal(editorRes.state, 'published');
+  assert.deepEqual([...editorRes.relays.map((r) => r.url)], ['wss://fresh-from-other-client']);
+});
+
+test('A FAILED REFRESH AFTER EXPIRY KEEPS THE REMEMBERED LIST INTACT', async () => {
+  let now = 1_000_000;
+  const ctx = harness({ now: () => now });
+  ctx.poolQueryAnswered = async () => ({ events: [listEvent], answered: true });
+
+  await ctx.getNip65Info(PK);
+  now += ctx.NIP65_TTL + 1000;
+  // Go offline during the refresh.
+  ctx.poolQueryAnswered = async () => ({ events: [], answered: false });
+
+  const info = await ctx.getNip65Info(PK);
+  assert.equal(info.resolved, false);
+  assert.equal(info.stale, true);
+  assert.deepEqual([...info.list.write], ['wss://declared-both', 'wss://declared-write']);
+  assert.notEqual(await ctx.recallNip65(PK), null, 'remembered list stays on disk');
+
+  const ed = await ctx.loadNip65Editor(PK, { force: true });
+  assert.equal(ed.state, 'remembered', 'editor shows last known list rather than unknown');
+});
+
+test('a changed list for ANOTHER pubkey never overwrites the active account auth allowlist', async () => {
+  let now = 1_000_000;
+  const OTHER = 'b'.repeat(64);
+  const ctx = harness({ now: () => now });
+  let current = { ...listEvent, pubkey: OTHER, created_at: 1 };
+  ctx.poolQueryAnswered = async () => ({ events: [current], answered: true });
+
+  await ctx.getNip65Info(OTHER);
+  now += ctx.NIP65_TTL + 1000;
+  current = { ...listEvent, pubkey: OTHER, created_at: 2, tags: [['r', 'wss://theirs-new']] };
+  await ctx.getNip65Info(OTHER);
+  assert.deepEqual(ctx.__authRefreshes, [], 'must not touch authRelays for a non-active pubkey');
+  assert.equal(ctx.__repaints(), 0);
+});
+
+test('refreshStaleNip65 re-reads only when visible, unlocked, active, and expired', async () => {
+  let now = 1_000_000;
+  const doc = { visibilityState: 'hidden' };
+  const ctx = harness({ now: () => now, document: doc });
+  let current = listEvent;
+  let queries = 0;
+  ctx.poolQueryAnswered = async () => { queries++; return { events: [current], answered: true }; };
+
+  await ctx.getNip65Info(PK);
+  const before = queries;
+  now += ctx.NIP65_TTL + 1000;
+  current = { ...listEvent, created_at: 2, tags: [['r', 'wss://updated-elsewhere']] };
+
+  // Hidden: must skip.
+  ctx.refreshStaleNip65();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(queries, before, 'no polling while hidden');
+
+  // Locked: must skip.
+  doc.visibilityState = 'visible';
+  ctx.state.locked = true;
+  ctx.refreshStaleNip65();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(queries, before, 'no polling while locked');
+
+  // Visible + unlocked + expired: refreshes and picks up the new list.
+  ctx.state.locked = false;
+  ctx.refreshStaleNip65();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.ok(queries > before, 'polled once expired and visible');
+  assert.deepEqual([...ctx.nip65Cache.get(PK).write], ['wss://updated-elsewhere']);
+
+  // Immediately fresh again: next tick is a no-op.
+  const after = queries;
+  ctx.refreshStaleNip65();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(queries, after, 'fresh entry is not polled again');
+});
+
+test('syncNip65FromStorage updates nip65Cache immediately when background signs a kind:10002', () => {
+  let now = 2_000_000;
+  const ctx = harness({ now: () => now });
+  ctx.nip65Cache.set(PK, { read: ['wss://old'], write: ['wss://old'] });
+  ctx.nip65FetchedAt.set(PK, now - 10_000);
+
+  // Background writes a newer list to sidecar_nip65.
+  ctx.syncNip65FromStorage(
+    { [PK]: { read: ['wss://old'], write: ['wss://old'], at: now - 10_000 } },
+    { [PK]: { read: ['wss://signed-in-web-client'], write: ['wss://signed-in-web-client'], at: now } }
+  );
+  assert.deepEqual([...ctx.nip65Cache.get(PK).write], ['wss://signed-in-web-client']);
+  assert.equal(ctx.nip65FetchedAt.get(PK), now);
+  assert.deepEqual(ctx.__authRefreshes, [PK]);
+  assert.equal(ctx.__repaints(), 1);
+
+  // Older storage echo must not overwrite a newer in-memory resolution.
+  ctx.syncNip65FromStorage(
+    {},
+    { [PK]: { read: ['wss://stale-echo'], write: ['wss://stale-echo'], at: now - 5_000 } }
+  );
+  assert.deepEqual([...ctx.nip65Cache.get(PK).write], ['wss://signed-in-web-client']);
+
+  // Deleting an entry (e.g. an empty kind:10002 signed elsewhere) invalidates the cache.
+  ctx.syncNip65FromStorage(
+    { [PK]: { read: ['wss://signed-in-web-client'], write: ['wss://signed-in-web-client'], at: now } },
+    {}
+  );
+  assert.equal(ctx.nip65Cache.has(PK), false);
+  assert.equal(ctx.nip65FetchedAt.has(PK), false);
 });

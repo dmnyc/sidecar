@@ -67,6 +67,19 @@
     return { ok: true, url: u.protocol + '//' + u.host + u.pathname.replace(/\/+$/, '') + u.search };
   }
 
+  // Whether a relay URL is already in a list, comparing normalized forms so a published
+  // entry with a trailing slash or mixed-case host ("wss://Relay.Damus.io/") still
+  // matches what normalizeRelayUrl() produces ("wss://relay.damus.io").
+  function hasRelay(urls, url) {
+    const target = normalizeRelayUrl(url);
+    if (!target.ok) return false;
+    for (const u of urls || []) {
+      const n = normalizeRelayUrl(u);
+      if (n.ok ? n.url === target.url : u === target.url) return true;
+    }
+    return false;
+  }
+
   // NIP-11 relay information document. This is what makes write-safety knowable: it
   // reports payment/auth/write gating that a read probe cannot see, so a subscriber-only
   // relay is not misread as simply healthy.
@@ -333,7 +346,7 @@
     });
   }
 
-  const api = { CONNECT_TIMEOUT, READ_TIMEOUT, CONCURRENCY, httpFromWss, normalizeRelayUrl, nip11, probe, classify, blocksAdd, audit };
+  const api = { CONNECT_TIMEOUT, READ_TIMEOUT, CONCURRENCY, httpFromWss, normalizeRelayUrl, hasRelay, nip11, probe, classify, blocksAdd, audit };
   if (typeof self !== 'undefined') self.SidecarRelayHealth = api;
   if (typeof globalThis !== 'undefined') globalThis.SidecarRelayHealth = api;
 })();

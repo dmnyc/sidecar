@@ -747,6 +747,8 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline-of
 
 .error { color: var(--red); font-size: 13px; min-height: 18px; margin: 4px 0; }
 .error:empty { display: none; }
+/* Non-destructive notice in an inline feedback slot — warm amber instead of red. */
+.error.warn { color: var(--warn); }
 /* urgent unlock warning as failed attempts near the auto-erase threshold */
 .error.unlock-danger { font-weight: 700; }
 /* A wallet notice isn't a mistake to correct, just an explanation — gold, not red. */
@@ -2625,6 +2627,20 @@ a.notif-clickable:hover .notif-link { color: var(--lav); }
 .status-input { width: 100%; margin-top: 8px; }
 
 .nip65-setting { margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--border); }
+.nip65-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.nip65-title-row h3 { margin: 0; min-width: 0; }
+.nip65-refresh {
+  flex-shrink: 0; width: 28px; height: 28px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: none; border: none; border-radius: 8px; color: var(--muted); cursor: pointer;
+}
+.nip65-refresh:hover { color: var(--lav); background: var(--hover-medium); }
+.nip65-refresh:disabled { cursor: default; }
+.nip65-refresh svg { width: 17px; height: 17px; display: block; }
+.nip65-refresh.spinning svg { animation: spin 0.8s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .nip65-refresh.spinning svg { animation: none; opacity: 0.5; }
+}
 .nip65-status { color: var(--muted); } /* read, not decoration: --faint was under 3:1 in two themes */
 .nip65-status.done { color: var(--gold); }
 .nip65-warn:empty { display: none; }
@@ -2633,6 +2649,25 @@ a.notif-clickable:hover .notif-link { color: var(--lav); }
 /* min-width: 0 so break-all can actually shrink this flex child. Without it the URL
    refuses to wrap and shoves the icon out of the row. */
 .nip65-url { min-width: 0; flex: 1; font-family: var(--font-mono); font-size: 12px; color: var(--muted); word-break: break-all; line-height: 1.4; }
+/* Click-to-copy relay URLs (Profile -> Relays and Settings -> Relays). Resets button
+   chrome so the monospace URL keeps its plain metrics while gaining hover/focus
+   affordance and keyboard activation. */
+.relay-url-copy {
+  display: block;
+  max-width: 100%;
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: start;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: color 0.15s ease;
+}
+.relay-url-copy:hover { color: var(--lav); }
+.relay-url-copy.is-copied { color: var(--success); }
+@media (prefers-reduced-motion: reduce) {
+  .relay-url-copy { transition: none; }
+}
 /* The glyph sits underneath from the start and the image covers it once it loads, so a
    row never flashes empty while a 404 is in flight. */
 .relay-icon {
