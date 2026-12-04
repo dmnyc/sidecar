@@ -188,3 +188,40 @@ test('NIP-65 external edits refresh from the editor, overview refresh, and backg
     }
   } finally { x.close(); }
 });
+
+test('landing on Profile -> Relays shows no empty-list or missing-write-relay warning while loading', opts, async (t) => {
+  let x;
+  try { x = await startExtension({ relayDelayMs: 600 }); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+  try {
+    const t0 = Math.floor(Date.now() / 1000);
+    x.put({ kind: 10002, created_at: t0, tags: [['r', 'wss://slow-load.example.com']], content: '' }, 'me');
+    await x.reload();
+
+    // Open Profile tab while the relay lookup takes 600ms — long enough for loadRelayIcons()
+    // (local storage) to resolve first, which previously triggered renderRows() on an empty array.
+    assert.ok(await x.evaluate(click('.tab[data-tab=profile]')));
+    await x.waitFor(`!!document.querySelector('.nip65-setting')`, 15000);
+    await sleep(150);
+
+    const mid = await x.evaluate(`(() => ({
+      spinning: document.querySelector('.nip65-refresh')?.classList.contains('spinning') || false,
+      status: document.querySelector('.nip65-status')?.textContent || '',
+      listText: document.querySelector('.nip65-list')?.textContent?.trim() || '',
+      warnText: document.querySelector('.nip65-warn')?.textContent?.trim() || '',
+      publishDisabled: document.querySelector('.nip65-publish button')?.disabled ?? null,
+    }))()`);
+    assert.equal(mid.spinning, true, 'lookup should still be in flight during the check');
+    assert.equal(mid.listText, '', 'must not flash "No relays yet" while loading');
+    assert.equal(mid.warnText, '', 'must not flash "No write relays selected" while loading');
+    assert.equal(mid.publishDisabled, true, 'Publish stays disabled until initial load finishes');
+
+    // Once the relay answers, the rows appear cleanly and Publish enables.
+    await x.waitFor(`[...document.querySelectorAll('.nip65-url')].map((e) => e.textContent).join(',') === 'wss://slow-load.example.com'`, 15000);
+    const done = await x.evaluate(`(() => ({
+      warnText: document.querySelector('.nip65-warn')?.textContent?.trim() || '',
+      publishDisabled: document.querySelector('.nip65-publish button')?.disabled ?? null,
+    }))()`);
+    assert.equal(done.warnText, '');
+    assert.equal(done.publishDisabled, false);
+  } finally { x.close(); }
+});

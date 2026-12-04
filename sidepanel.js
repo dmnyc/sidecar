@@ -23481,12 +23481,18 @@
     view.append(setting);
 
     let relayList = [];
+    let loaded = false;
+    let loadState = '';
     // url -> result | 'checking'. Session-lived and keyed by URL rather than by index so
     // it survives adds, removes and reorders — the row a verdict belongs to is the one
     // with that URL, not the one that was third when the probe started.
     const health = new Map();
 
     function updateWarn() {
+      // Nothing to warn about before the first load lands or when the list is empty
+      // (a truly empty list already says so, and a failed load says to retry rather than
+      // claiming no write relays are selected).
+      if (!loaded || !relayList.length) { warn.textContent = ''; return; }
       // ws:// first: it's the one of these three that leaks plaintext to the network,
       // and it can arrive from a PUBLISHED list as easily as from the input below —
       // this check covers both, which is why it doesn't live in the Add handler.
@@ -23637,7 +23643,8 @@
 
     function renderRows() {
       if (!relayList.length) {
-        listState(list, t('No relays yet — add one below.'));
+        if (!loaded || loadState === 'unknown') list.innerHTML = '';
+        else listState(list, t('No relays yet — add one below.'));
         updateWarn();
         return;
       }
@@ -23795,6 +23802,8 @@
     // left on screen.
     let loading = false;
     function applyLoad(res) {
+      loaded = true;
+      loadState = res.state;
       relayList = res.relays;
       addPending = '';
       addConfirmRow.hidden = true;
@@ -23813,10 +23822,13 @@
     function loadEditor(force = false) {
       if (loading) return;
       loading = true;
+      if (!loaded) publishBtn.disabled = true;
       refreshBtn.disabled = true;
       refreshBtn.classList.add('spinning');
       status.classList.remove('warn', 'done');
-      loadRelayIcons().then(renderRows, () => {}); // cached icons, then repaint with them
+      // Cached icons resolve from storage before the relay query answers — only repaint
+      // once the list has loaded so we never flash "No relays yet" / empty-list warnings.
+      loadRelayIcons().then(() => { if (loaded) renderRows(); }, () => {});
       status.textContent = t('Loading your relay list…');
       retryRow.hidden = true;
       return loadNip65Editor(active.pubkey, { force })
