@@ -201,9 +201,10 @@
     await Promise.all([...new Set(sources)].map(url=>relayPage(pool,url,{kinds:[0],authors:[...wanted],limit:Math.max(100,wanted.size)},signal,timeout,accept)));
     // Some relays let old versions of one profile crowd out other authors.
     // Two fallback reads at a time, and paint every result as soon as it arrives.
+    const indexers=(typeof globalThis!=='undefined' && globalThis.SidecarRelayPolicy && globalThis.SidecarRelayPolicy.INDEXER_RELAYS) || ['wss://purplepag.es'];
     const missing=[...wanted].filter(key=>!found.has(key));let next=0;
     await Promise.all(Array.from({length:Math.min(2,missing.length)},async()=>{
-      while(next<missing.length && !signal?.aborted){const key=missing[next++];await relayPage(pool,'wss://purplepag.es',{kinds:[0],authors:[key],limit:1},signal,2500,accept);}
+      while(next<missing.length && !signal?.aborted){const key=missing[next++];await Promise.all(indexers.map(url=>relayPage(pool,url,{kinds:[0],authors:[key],limit:1},signal,2500,accept)));}
     }));
     return found;
   }

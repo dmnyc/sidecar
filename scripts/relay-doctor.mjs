@@ -16,8 +16,25 @@
 //   node scripts/relay-doctor.mjs <npub-or-hex>            audit the current list
 //   node scripts/relay-doctor.mjs <npub> --candidates      also probe the candidate pool
 //   node scripts/relay-doctor.mjs <npub> --json            machine-readable
+//   node scripts/relay-doctor.mjs --defaults [--json]      pre-release check of relay-policy.js
 //
 // Dev-only: scripts/ is stripped from the packaged extension by scripts/package.sh.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+function loadRelayPolicy() {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'relay-policy.js'), 'utf8');
+  const ctx = { self: {}, globalThis: {} };
+  ctx.globalThis = ctx;
+  ctx.self = ctx;
+  vm.runInNewContext(src, ctx);
+  return ctx.SidecarRelayPolicy;
+}
+const POLICY = loadRelayPolicy();
 
 const CONNECT_TIMEOUT = 6000;
 const READ_TIMEOUT = 7000;
@@ -26,13 +43,10 @@ const CONCURRENCY = 8;
 
 // Bootstrap relays used only to FIND the kind:10002. Broad on purpose: if the list
 // itself is unreachable we still need to read it from somewhere.
-const BOOTSTRAP = [
-  'wss://purplepag.es',
-  'wss://relay.damus.io',
-  'wss://nos.lol',
-  'wss://nostr21.com',
-  'wss://relay.primal.net',
-];
+const BOOTSTRAP = [...new Set([
+  ...POLICY.NIP65_INDEXER_RELAYS,
+  ...Object.keys(POLICY.DEFAULT_RELAYS),
+])];
 
 // Reach tiers. Latency is a terrible sole ranking for a WRITE relay: what matters is
 // how many people's clients read from it. A 55ms fediverse bridge is a worse write
@@ -147,7 +161,7 @@ async function nip11(url) {
 // Open a socket, ask for one event, and time how long until EOSE. Proves the relay
 // both accepts a connection and actually serves queries — a relay can complete the
 // handshake and then never answer, which reads as "up" to a naive connect check.
-function probe(url, authorHex) {
+function probe(url, authorHex, kinds = [1]) {
   return new Promise((resolve) => {
     const started = Date.now();
     let ws, settled = false, sawEvent = false, opened = 0;
@@ -173,7 +187,7 @@ function probe(url, authorHex) {
         () => done({ up: true, served: false, connectMs: opened - started, reason: 'no EOSE' }),
         READ_TIMEOUT
       );
-      const filter = authorHex ? { kinds: [1], authors: [authorHex], limit: 1 } : { kinds: [1], limit: 1 };
+      const filter = authorHex ? { kinds, authors: [authorHex], limit: 1 } : { kinds, limit: 1 };
       try { ws.send(JSON.stringify(['REQ', 'rd', filter])); } catch (_) {}
     };
     ws.onmessage = (m) => {
@@ -274,9 +288,9 @@ function classify(p, n11) {
   return { verdict: 'healthy', writeSafe: true, why: '' };
 }
 
-async function audit(urls, authorHex) {
+async function audit(urls, authorHex, kinds = [1]) {
   return mapLimited(urls, CONCURRENCY, async (url) => {
-    const [p, n11] = await Promise.all([probe(url, authorHex), nip11(url)]);
+    const [p, n11] = await Promise.all([probe(url, authorHex, kinds), nip11(url)]);
     return { url, probe: p, nip11: n11, ...classify(p, n11) };
   });
 }
@@ -320,10 +334,85 @@ function parseCheckSpec(spec) {
     });
 }
 
+async function auditDefaults(asJson) {
+  const defaultEntries = Object.entries(POLICY.DEFAULT_RELAYS).map(([url, flags]) => ({
+    url,
+    read: flags.read !== false,
+    write: flags.write !== false,
+  }));
+  const starterUrls = [...POLICY.STARTER_RELAYS];
+  const profileIndexers = [...POLICY.INDEXER_RELAYS];
+  const nip65Indexers = [...POLICY.NIP65_INDEXER_RELAYS];
+
+  // Indexers are queried by author (replaceable kind:0 / kind:10002), not unscoped feeds.
+  // Probing a ubiquitous public key verifies both liveness AND that the relay actually serves that kind.
+  const INDEXER_PROBE_PUBKEY = '82341f882b6eabcd2ba7f1ef90aad961cf074af15b9ef44a09f9d2a8fbfbe6a2';
+  const [defaultRes, profileIdxRes, nip65IdxRes] = await Promise.all([
+    audit(defaultEntries.map((d) => d.url), null, [1]),
+    audit(profileIndexers, INDEXER_PROBE_PUBKEY, [0]),
+    audit(nip65Indexers, INDEXER_PROBE_PUBKEY, [10002]),
+  ]);
+
+  const byDefault = new Map(defaultRes.map((r) => [r.url, r]));
+  const failures = [];
+  for (const d of defaultEntries) {
+    const r = byDefault.get(d.url);
+    const ok = d.write ? r.writeSafe : (r.probe.up && r.probe.served && !r.probe.authChallenge);
+    if (!ok) failures.push({ group: 'default', url: d.url, verdict: r.verdict, why: r.why });
+  }
+  for (const url of starterUrls) {
+    const r = byDefault.get(url) || (await audit([url], null, [1]))[0];
+    if (!r.writeSafe) failures.push({ group: 'starter', url, verdict: r.verdict, why: r.why });
+  }
+  for (const r of profileIdxRes) {
+    const ok = r.probe.up && r.probe.served && !r.probe.authChallenge && r.probe.hasAuthorData;
+    if (!ok) failures.push({ group: 'indexer(kind:0)', url: r.url, verdict: r.verdict, why: r.why || (!r.probe.hasAuthorData ? 'returned 0 kind:0 events' : '') });
+  }
+  for (const r of nip65IdxRes) {
+    const ok = r.probe.up && r.probe.served && !r.probe.authChallenge && r.probe.hasAuthorData;
+    if (!ok) failures.push({ group: 'indexer(kind:10002)', url: r.url, verdict: r.verdict, why: r.why || (!r.probe.hasAuthorData ? 'returned 0 kind:10002 events' : '') });
+  }
+
+  if (asJson) {
+    console.log(JSON.stringify({
+      ok: failures.length === 0,
+      defaults: defaultRes,
+      starters: starterUrls,
+      profileIndexers: profileIdxRes,
+      nip65Indexers: nip65IdxRes,
+      failures,
+    }, null, 2));
+  } else {
+    console.log('\nrelay-doctor --defaults (relay-policy.js pre-release check)\n');
+    console.log('Bootstrap & starter relays (kind:1 probe):');
+    for (const d of defaultEntries) {
+      const tag = starterUrls.includes(d.url) ? '[starter]' : (d.write ? '[rw]' : '[read-only]');
+      console.log(`${line(byDefault.get(d.url))}  ${tag}`);
+    }
+    console.log('\nProfile/follow indexers (kind:0 probe):');
+    for (const r of profileIdxRes) console.log(line(r));
+    console.log('\nNIP-65 relay-list indexers (kind:10002 probe):');
+    for (const r of nip65IdxRes) console.log(line(r));
+    if (failures.length) {
+      console.log(`\n✗ ${failures.length} built-in relay check${failures.length === 1 ? '' : 's'} failed:`);
+      for (const f of failures) console.log(`  - [${f.group}] ${f.url}: ${f.verdict}${f.why ? ` (${f.why})` : ''}`);
+      console.log('\nUpdate relay-policy.js and PRIVACY.md if a built-in relay is dead or gated.\n');
+    } else {
+      console.log('\n✓ All built-in bootstrap, starter, and indexer relays are live and serving.\n');
+    }
+  }
+  if (failures.length) process.exit(1);
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const wantCandidates = args.includes('--candidates');
+  const wantDefaults = args.includes('--defaults');
   const asJson = args.includes('--json');
+  if (wantDefaults) {
+    await auditDefaults(asJson);
+    return;
+  }
   const checkIdx = args.indexOf('--check');
   const checkSpec = checkIdx !== -1 ? args[checkIdx + 1] : null;
   // Skip --check's value when looking for the pubkey, or it gets taken as the npub.
@@ -334,6 +423,7 @@ async function main() {
   if (!who && !checkSpec) {
     console.error('Usage: node scripts/relay-doctor.mjs <npub-or-hex> [--candidates] [--json]');
     console.error('       node scripts/relay-doctor.mjs --check "wss://a,wss://b=write,wss://c=read" [<npub>]');
+    console.error('       node scripts/relay-doctor.mjs --defaults [--json]');
     process.exit(1);
   }
   const hex = who ? toHexPubkey(who) : null;

@@ -723,7 +723,6 @@
   "Relay list published": "ریلے فہرست شائع ہو گئی",
   "Loaded from your published relay list.": "آپ کی شائع شدہ ریلے فہرست سے لوڈ کیا گیا۔",
   "Relays did not answer — showing your last known list.": "ریلے نے جواب نہیں دیا — آپ کی آخری معلوم فہرست دکھائی جا رہی ہے۔",
-  "Not published yet — starting from your configured relays.": "ابھی شائع نہیں ہوئی — آپ کے ترتیب دیے ہوئے ریلے سے شروع کیا جا رہا ہے۔",
   "Could not load your relay list. Retry before publishing.": "آپ کی ریلے فہرست لوڈ نہیں ہو سکی۔ شائع کرنے سے پہلے دوبارہ کوشش کریں۔",
   "Loading your relay list…": "آپ کی ریلے فہرست لوڈ ہو رہی ہے…",
   "Switch to your relay list?": "اپنی ریلے فہرست پر منتقل ہوں؟",
@@ -2573,5 +2572,13 @@
   "Reply to this post": "اس پوسٹ کا جواب دیں",
   "Your reply opens as soon as the post in progress is out.": "آپ کا جواب جاری پوسٹ کے جاتے ہی کھل جائے گا۔",
   "That isn’t a post you can reply to.": "یہ کوئی ایسی پوسٹ نہیں جس کا آپ جواب دے سکیں۔",
-  "Couldn’t find a post where you clicked.": "جہاں آپ نے کلک کیا وہاں کوئی پوسٹ نہیں ملی۔"
+  "Couldn’t find a post where you clicked.": "جہاں آپ نے کلک کیا وہاں کوئی پوسٹ نہیں ملی۔",
+  "Reset to default relays": "ڈیفالٹ ریلے پر ری سیٹ کریں",
+  "Bootstrap relays reset to defaults": "بوٹ اسٹریپ ریلے ڈیفالٹ پر ری سیٹ ہو گئے",
+  "Your starter relays": "آپ کے ابتدائی ریلے",
+  "Nostr apps use your relay list to find your profile and deliver replies. Sidecar can publish a reliable starter list now — you can edit it anytime on your Profile tab.": "Nostr ایپس آپ کی پروفائل تلاش کرنے اور جوابات پہنچانے کے لیے آپ کی ریلے فہرست استعمال کرتی ہیں۔ Sidecar ابھی ایک قابلِ اعتماد ابتدائی فہرست شائع کر سکتا ہے — آپ اسے پروفائل ٹیب میں کسی بھی وقت تبدیل کر سکتے ہیں۔",
+  "Publish starter relay list": "ابتدائی ریلے فہرست شائع کریں",
+  "Profile and relay list saved": "پروفائل اور ریلے فہرست محفوظ ہو گئی",
+  "Starter relay list published": "ابتدائی ریلے فہرست شائع ہو گئی",
+  "Not published yet — starting from recommended starter relays.": "ابھی شائع نہیں ہوئی — تجویز کردہ ابتدائی ریلے سے شروع کیا جا رہا ہے۔"
 }

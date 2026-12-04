@@ -3084,7 +3084,8 @@
     cachedProfiles(pubkeys) { return new Map(pubkeys.map(key=>[key,cachedProfile(key)]).filter(([,p])=>p)); },
     profiles: async function(pubkeys,onProfile,signal) {
       if(!this.readable() || signal?.aborted)return new Map();
-      const sources=[...new Set(['wss://purplepag.es',...await relayUrls(false).catch(()=>[])])];
+      const indexers=(self.SidecarRelayPolicy && self.SidecarRelayPolicy.INDEXER_RELAYS) || ['wss://purplepag.es'];
+      const sources=[...new Set([...indexers,...await relayUrls(false).catch(()=>[])])];
       if(!this.readable() || signal?.aborted)return new Map();
       return window.SidecarStreams.profileBatch({pool:getPool(),sources,keys:pubkeys,signal,verify:NT.verifyEvent,onProfile:(key,p)=>{
         if(signal?.aborted)return;cacheProfile(key,p.content);onProfile?.(key,p);
@@ -3989,7 +3990,8 @@
         cacheProfile(pubkey, c);
         if (modal.isConnected) paint(c);
       };
-      poolGetProfile(['wss://purplepag.es'], pubkey).then(land).catch(() => {});
+      const indexers = (typeof self !== 'undefined' && self.SidecarRelayPolicy && self.SidecarRelayPolicy.INDEXER_RELAYS) || ['wss://purplepag.es'];
+      poolGetProfile(indexers, pubkey).then(land).catch(() => {});
       relayUrls(false).then((relays) => poolGetProfile(relays, pubkey)).then(land).catch(() => {});
       getNip65(pubkey).then((list) => {
         const write = (list && list.write) || [];
@@ -5998,9 +6000,10 @@
   async function readRelayUrls(pubkey) {
     const nip65 = await getNip65(pubkey);
     const declared = nip65 ? nip65.read : [];
-    // Always include purplepag.es — it's a read-only aggregator, not a relay the
-    // user publishes to, so it can't serve stale data the way a gossip relay can.
-    const base = [...declared, 'wss://purplepag.es'];
+    // Always include the public metadata indexers — read-only aggregators for
+    // kind:0/3/10002, not relays the user publishes notes to.
+    const indexers = (typeof self !== 'undefined' && self.SidecarRelayPolicy && self.SidecarRelayPolicy.INDEXER_RELAYS) || ['wss://purplepag.es'];
+    const base = [...declared, ...indexers];
     // Fail closed when this account opted out of bootstrap relays: an empty list
     // (genuinely absent, or a fetch that failed) must NOT silently fall back to the
     // relays the user excluded — that's the wrong failure direction for a privacy
@@ -6212,7 +6215,8 @@
     const own = new Set(((state && state.accounts) || []).map((a) => a.pubkey));
     const need = opts && opts.offline ? [] : all.filter((pk) => !own.has(pk) && !cachedProfile(pk));
     if (need.length) {
-      const relays = [...new Set([...(await relayUrls(false).catch(() => [])), 'wss://purplepag.es'])];
+      const indexers = (typeof self !== 'undefined' && self.SidecarRelayPolicy && self.SidecarRelayPolicy.INDEXER_RELAYS) || ['wss://purplepag.es'];
+      const relays = [...new Set([...(await relayUrls(false).catch(() => [])), ...indexers])];
       for (let i = 0; i < need.length; i += 100) {
         const evs = await Promise.race([
           poolQuerySync(relays, { kinds: [0], authors: need.slice(i, i + 100) }, { maxWait: 6000 }),
@@ -6234,7 +6238,7 @@
       const missed = need.filter((pk) => !cachedProfile(pk)).slice(0, 12);
       await Promise.all(missed.map(async (pk) => {
         const ev = await Promise.race([
-          poolGetProfile(['wss://purplepag.es'], pk),
+          poolGetProfile(indexers, pk),
           new Promise((r) => setTimeout(() => r(null), 4000)),
         ]).catch(() => null);
         if (ev) { try { cacheProfile(pk, JSON.parse(ev.content) || {}); } catch (_) {} }
@@ -6284,7 +6288,8 @@
         // zap recipients, and widening those would mean a kind:10002 lookup (and a disk
         // write) per stranger, and connecting to relays other people chose.
         const own = ((state && state.accounts) || []).some((a) => a.pubkey === pubkey);
-        const relays = own ? await readRelayUrls(pubkey) : [...new Set([...(await relayUrls(false)), 'wss://purplepag.es'])];
+        const indexers = (typeof self !== 'undefined' && self.SidecarRelayPolicy && self.SidecarRelayPolicy.INDEXER_RELAYS) || ['wss://purplepag.es'];
+        const relays = own ? await readRelayUrls(pubkey) : [...new Set([...(await relayUrls(false)), ...indexers])];
         if (!relays.length) return null;
         const res = await Promise.race([
           poolGetProfileInfo(relays, pubkey, { maxWait: PROFILE_MAX_WAIT }),
@@ -6335,10 +6340,13 @@
   async function zapRecipientProfile(pubkey) {
     const miss = { ev: null, answered: false };
     const read = (relays) => (relays.length ? poolGetProfileInfo(relays, pubkey, ZAP_LOOKUP) : Promise.resolve(miss));
-    const wide = relayUrls(false).catch(() => []).then((relays) => [...new Set([...relays, 'wss://purplepag.es'])]);
+    const indexers = (typeof self !== 'undefined' && self.SidecarRelayPolicy && self.SidecarRelayPolicy.INDEXER_RELAYS) || ['wss://purplepag.es'];
+    const nip65Indexers = (typeof self !== 'undefined' && self.SidecarRelayPolicy && self.SidecarRelayPolicy.NIP65_INDEXER_RELAYS) || indexers;
+    const wide = relayUrls(false).catch(() => []).then((relays) => [...new Set([...relays, ...indexers])]);
+    const listRelays = relayUrls(false).catch(() => []).then((relays) => [...new Set([...relays, ...nip65Indexers])]);
     const list = nip65Cache.has(pubkey)
       ? Promise.resolve(nip65Cache.get(pubkey))
-      : wide.then((relays) => poolQueryAnswered(relays, { kinds: [10002], authors: [pubkey], limit: 1 }, ZAP_LOOKUP))
+      : listRelays.then((relays) => poolQueryAnswered(relays, { kinds: [10002], authors: [pubkey], limit: 1 }, ZAP_LOOKUP))
         .then(({ events }) => {
           const ev = events.filter((e) => e && e.pubkey === pubkey).sort((x, y) => y.created_at - x.created_at)[0];
           return ev ? self.SidecarRelayPolicy.listFromTags(ev.tags) : null;
@@ -6502,9 +6510,11 @@
       // always acted on. The remembered half can only ADD an event. Whichever event is
       // newer wins.
       const configured = await relayUrls(false);
+      const nip65Indexers = ((typeof self !== 'undefined' && self.SidecarRelayPolicy && self.SidecarRelayPolicy.NIP65_INDEXER_RELAYS) || [])
+        .filter((u) => !configured.includes(u));
       const seed = await recallNip65(pubkey);
       const extra = [...new Set([...((seed && seed.read) || []), ...((seed && seed.write) || [])])]
-        .filter((u) => !configured.includes(u));
+        .filter((u) => !configured.includes(u) && !nip65Indexers.includes(u));
       //
       // A half where no relay answered counts as timed out, not as "no list". Offline,
       // every connection fails in milliseconds and the pool resolves empty well inside
@@ -6533,10 +6543,10 @@
           new Promise((res) => setTimeout(() => res(NIP65_TIMED_OUT), 6000)),
         ])
         : Promise.resolve(NIP65_TIMED_OUT);
-      const [fromConfigured, fromRemembered] = await Promise.all([lookup(configured), lookup(extra)]);
-      const events = [fromConfigured, fromRemembered].filter((e) => e && e !== NIP65_TIMED_OUT);
+      const [fromConfigured, fromIndexers, fromRemembered] = await Promise.all([lookup(configured), lookup(nip65Indexers), lookup(extra)]);
+      const events = [fromConfigured, fromIndexers, fromRemembered].filter((e) => e && e !== NIP65_TIMED_OUT);
       const ev = events.sort((a, b) => b.created_at - a.created_at)[0] || null;
-      if (fromConfigured !== NIP65_TIMED_OUT || ev) gotEvent = true;
+      if (ev || (configured.length ? fromConfigured !== NIP65_TIMED_OUT : fromIndexers !== NIP65_TIMED_OUT)) gotEvent = true;
       // Parsed by the same function the background uses on a list it signs, so the two
       // stores of one account's list cannot disagree about what it says.
       if (gotEvent && ev) parsed = self.SidecarRelayPolicy.listFromTags(ev.tags);
@@ -7598,7 +7608,7 @@
   // [{ url, read, write }]. A relay with both markers gets a plain ['r', url]
   // tag (per spec, no marker = both); otherwise the single applicable marker.
   // Relays with neither checked are dropped instead of leaking a stray marker.
-  async function publishNip65(pubkey, relayList) {
+  async function publishNip65(pubkey, relayList, opts) {
     const active = relayList.filter((r) => r.read || r.write);
     const tags = active.map((r) => {
       if (r.read && r.write) return ['r', r.url];
@@ -7610,11 +7620,15 @@
     // Publish to the union of: relays that already carry the account's prior
     // list (so anyone relying on it still sees the update), the relays now
     // marked write in the NEW list (so it lands where the account claims to
-    // write), and the app's configured relays as a safety net.
+    // write), and unless NIP-65-only is on, the app's configured relays plus
+    // the NIP-65 indexers so other clients discover the list immediately.
     const prior = nip65Cache.get(pubkey);
     const newWrite = active.filter((r) => r.write).map((r) => r.url);
-    const fallback = await relayUrls(true);
-    const targets = [...new Set([...(prior ? prior.write : []), ...newWrite, ...fallback])];
+    const nip65Only = await nip65OnlyFor(pubkey);
+    const includeIndexers = opts && typeof opts.includeIndexers === 'boolean' ? opts.includeIndexers : !nip65Only;
+    const fallback = nip65Only ? [] : await relayUrls(true);
+    const nip65Indexers = (self.SidecarRelayPolicy && self.SidecarRelayPolicy.NIP65_INDEXER_RELAYS) || [];
+    const targets = [...new Set([...(prior ? prior.write : []), ...newWrite, ...fallback, ...(includeIndexers ? nip65Indexers : [])])];
     const ok = await publishToRelays(targets, signed);
     nip65Cache.delete(pubkey); // invalidate so getNip65()/postRelays() refetch fresh
     refreshAuthRelays(pubkey).catch(() => {});
@@ -11869,7 +11883,7 @@
         // well, a few each and a cap on the whole, since a page can name many people.
         const theirs = await Promise.all((authors || []).slice(0, 25).map((pk) =>
           Promise.race([readRelayUrls(pk), new Promise((r) => setTimeout(() => r([]), 3000))])
-            .then((list) => (list || []).filter((u) => u !== 'wss://purplepag.es').slice(0, 3))
+            .then((list) => (list || []).filter((u) => !(self.SidecarRelayPolicy && self.SidecarRelayPolicy.isIndexerUrl ? self.SidecarRelayPolicy.isIndexerUrl(u) : u === 'wss://purplepag.es')).slice(0, 3))
             .catch(() => [])));
         const zapWhere = [...new Set([...where, ...theirs.flat().map(normalizeRelay)])].slice(0, 30);
         // And your replies, reposts and quotes of them, from the same relays as your
@@ -14765,6 +14779,10 @@
     // reason: warn, don't reject — local and Tor relays are legitimate ws:// users.
     // Toggled here rather than in the Add handler so removals clear it too.
     $('relay-ws-warn').classList.toggle('hidden', !Object.keys(relays).some((url) => url.startsWith('ws://')));
+    const resetRow = $('relay-reset-row');
+    if (resetRow && self.SidecarRelayPolicy && self.SidecarRelayPolicy.sameRelayMap) {
+      resetRow.classList.toggle('hidden', self.SidecarRelayPolicy.sameRelayMap(relays, self.SidecarRelayPolicy.DEFAULT_RELAYS));
+    }
   }
 
   // The saved list under "Your added clients". Empty draws nothing: the hint above and
@@ -16392,7 +16410,8 @@
     const ids = [...new Set((missingPubkeys || []).filter(isHex64).map((p) => p.toLowerCase()))].slice(0, 500);
     if (!ids.length) return;
     let events = [];
-    try { events = (await poolQuerySync(['wss://purplepag.es'], { kinds: [0], authors: ids }, { maxWait: 8000 })) || []; } catch (_) { return; }
+    const indexers = (typeof self !== 'undefined' && self.SidecarRelayPolicy && self.SidecarRelayPolicy.INDEXER_RELAYS) || ['wss://purplepag.es'];
+    try { events = (await poolQuerySync(indexers, { kinds: [0], authors: ids }, { maxWait: 8000 })) || []; } catch (_) { return; }
     const newest = new Map();
     for (const ev of events) {
       if (!ev || ev.kind !== 0 || !isHex64(ev.pubkey)) continue;
@@ -19699,14 +19718,15 @@
   // onDone runs after the wizard commits, whichever way it exits (finish, "later",
   // or the X) — commit() is the single exit for all three.
   function profileSetupWizard(newPubkey, onDone) {
-    const draft = { display_name: '', picture: '', about: '' };
-    const STEPS = 3;
+    const draft = { display_name: '', picture: '', about: '', publishRelays: true };
+    const STEPS = 4;
     let step = 1;
     let committing = false;
 
-    async function commit() {
+    async function commit(finished) {
       if (committing) return;
       committing = true;
+      const shouldPublishRelays = finished === true && draft.publishRelays && !!newPubkey;
       // Only send fields the user actually filled in. publishProfile deletes any
       // empty field it's handed, so passing blanks would wipe metadata rather
       // than leave it untouched — keep this purely additive.
@@ -19719,24 +19739,43 @@
       // publish if the active account is still the one this wizard was opened
       // for — never risk overwriting a different account's profile.
       const targetOk = !newPubkey || state.activePubkey === newPubkey;
-      if (hasContent && !targetOk) {
+      let relaysSaved = false;
+      let profileSaved = false;
+      if ((hasContent || shouldPublishRelays) && !targetOk) {
         toast(t('Profile setup skipped — active account changed.'), 'error');
-      } else if (hasContent) {
+      } else if (hasContent || shouldPublishRelays) {
         const primaryBtn = $('modal').querySelector('button.primary');
         if (primaryBtn) { primaryBtn.disabled = true; primaryBtn.textContent = t('Saving…'); }
+        // Publish the starter NIP-65 list first so the profile and future posts
+        // land on the account's declared relays right away.
+        if (shouldPublishRelays) {
+          try {
+            const starter = self.SidecarRelayPolicy.starterRelayList();
+            await publishNip65(newPubkey, starter, { includeIndexers: true });
+            await call({ type: 'SIDECAR_SET_NIP65_ONLY', pubkey: newPubkey, on: true });
+            relaysSaved = true;
+          } catch (e) {
+            toast(e.message, 'error');
+          }
+        }
         // Publish and wait for the store to update BEFORE navigating/closing, so
         // the Profile tab renders the chosen name, not the interim cocktail name.
-        try {
-          await publishProfile(fields, null); // keystore unlocked → no step-up PIN
-        } catch (e) {
-          toast(e.message, 'error');
+        if (hasContent) {
+          try {
+            await publishProfile(fields, null); // keystore unlocked → no step-up PIN
+            profileSaved = true;
+          } catch (e) {
+            toast(e.message, 'error');
+          }
         }
       }
       const tab = document.querySelector('.tab[data-tab="profile"]');
       if (tab) tab.click();
       renderMain();
       closeModal();
-      if (hasContent && targetOk) toast(t('Profile saved'), 'success');
+      if (profileSaved && relaysSaved) toast(t('Profile and relay list saved'), 'success');
+      else if (relaysSaved) toast(t('Starter relay list published'), 'success');
+      else if (profileSaved) toast(t('Profile saved'), 'success');
       // Deferred a tick for the same reason nsecModal defers: closeModal clears
       // #modal right after this returns, and onDone opens another modal.
       if (onDone) setTimeout(onDone, 0);
@@ -19746,7 +19785,7 @@
       (modal) => {
         const xBtn = h('button', { className: 'modal-x', title: t('Skip') });
         xBtn.appendChild(icon('x'));
-        xBtn.addEventListener('click', commit);
+        xBtn.addEventListener('click', () => commit(false));
         const body = h('div', { className: 'setup-modal' });
         modal.append(xBtn, body);
 
@@ -19770,7 +19809,7 @@
           primary.addEventListener('click', onPrimary);
           row.append(primary);
           const later = h('button', { className: 'setup-skip', textContent: t('I’ll do this later') });
-          later.addEventListener('click', commit);
+          later.addEventListener('click', () => commit(false));
           return h('div', {}, [row, later]);
         };
 
@@ -19778,7 +19817,8 @@
           body.innerHTML = '';
           if (step === 1) renderName();
           else if (step === 2) renderPhoto();
-          else renderBio();
+          else if (step === 3) renderBio();
+          else renderRelays();
         }
 
         function renderName() {
@@ -19859,14 +19899,34 @@
             ...head(t('Write a short bio'), t('Optional — you can flesh out your profile next.')),
             h('label', { className: 'field-label', textContent: t('About') }),
             ta,
-            footer(t('Finish'), commit)
+            footer(t('Continue'), () => { step = 4; render(); })
           );
           autosizeTextarea(ta); // after append — see the helper
         }
 
+        function renderRelays() {
+          const starter = (self.SidecarRelayPolicy && self.SidecarRelayPolicy.STARTER_RELAYS) || [];
+          const list = h('ul', { className: 'setup-relay-list' }, starter.map((u) =>
+            h('li', { className: 'setup-relay-item', textContent: u })
+          ));
+          const cb = h('input', { type: 'checkbox' });
+          cb.checked = draft.publishRelays;
+          cb.addEventListener('change', () => { draft.publishRelays = cb.checked; });
+          const toggle = h('label', { className: 'toggle-row' }, [
+            cb,
+            h('span', { textContent: t('Publish starter relay list') }),
+          ]);
+          body.append(
+            ...head(t('Your starter relays'), t('Nostr apps use your relay list to find your profile and deliver replies. Sidecar can publish a reliable starter list now — you can edit it anytime on your Profile tab.')),
+            list,
+            toggle,
+            footer(t('Finish'), () => commit(true))
+          );
+        }
+
         render();
       },
-      commit
+      () => commit(false)
     );
   }
 
@@ -22643,8 +22703,12 @@
       };
     }
     if (!info.resolved) return { state: 'unknown', relays: [] };
-    // Genuinely nothing published. Seeding from the configured relays is a real
-    // convenience here — there is no list to overwrite — but the caller must say so.
+    // Genuinely nothing published. Seeding from Sidecar's vetted starter relays
+    // gives new accounts reliable open read+write relays instead of whatever stale
+    // bootstrap overrides may sit in global storage — and the caller says so.
+    if (typeof self !== 'undefined' && self.SidecarRelayPolicy && self.SidecarRelayPolicy.starterRelayList) {
+      return { state: 'none', relays: self.SidecarRelayPolicy.starterRelayList() };
+    }
     const configured = await call({ type: 'SIDECAR_GET_RELAYS' });
     return {
       state: 'none',
@@ -23677,7 +23741,7 @@
       status.classList.toggle('warn', failed || res.state === 'remembered');
       if (res.state === 'published') status.textContent = t('Loaded from your published relay list.');
       else if (res.state === 'remembered') status.textContent = t('Relays did not answer — showing your last known list.');
-      else if (res.state === 'none') status.textContent = t('Not published yet — starting from your configured relays.');
+      else if (res.state === 'none') status.textContent = t('Not published yet — starting from recommended starter relays.');
       else status.textContent = t('Could not load your relay list. Retry before publishing.');
       renderRows();
     }
@@ -24000,7 +24064,8 @@
     let saved = nip65Cache.get(pubkey) || null;
     if (!saved) { try { saved = await recallNip65(pubkey); } catch (_) {} }
     const savedUrls = saved ? [...saved.read, ...saved.write] : [];
-    const ask = lazarusRelaySet([...configured, ...savedUrls, 'wss://purplepag.es']);
+    const nip65Indexers = (typeof self !== 'undefined' && self.SidecarRelayPolicy && self.SidecarRelayPolicy.NIP65_INDEXER_RELAYS) || ['wss://purplepag.es'];
+    const ask = lazarusRelaySet([...configured, ...savedUrls, ...nip65Indexers]);
     const results = await lazarusQueryAll(ask, { kinds: [10002], authors: [pubkey], limit: 1 }, session);
     let newest = null;
     results.forEach((res) => res.events.forEach((ev) => {
@@ -30374,6 +30439,13 @@
     else hideRelayAddConfirm();
   });
   $('relay-add-cancel').addEventListener('click', hideRelayAddConfirm);
+  $('relay-reset-btn')?.addEventListener('click', async () => {
+    await call({ type: 'SIDECAR_SET_RELAYS', relays: null });
+    hideRelayAddConfirm();
+    refreshAuthRelays().catch(() => {});
+    renderSettings();
+    toast(t('Bootstrap relays reset to defaults'), 'success');
+  });
 
   if (typeof chrome.runtime.requestUpdateCheck === 'function') {
     $('check-update-btn').addEventListener('click', () => {

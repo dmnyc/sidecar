@@ -721,7 +721,6 @@
   "Relay list published": "릴레이 목록을 게시했어요",
   "Loaded from your published relay list.": "게시된 릴레이 목록에서 불러왔어요.",
   "Relays did not answer — showing your last known list.": "릴레이가 응답하지 않아서 마지막으로 알려진 목록을 표시해요.",
-  "Not published yet — starting from your configured relays.": "아직 게시되지 않았어요 — 설정한 릴레이로 시작해요.",
   "Could not load your relay list. Retry before publishing.": "릴레이 목록을 불러오지 못했어요. 게시하기 전에 다시 시도하세요.",
   "Loading your relay list…": "릴레이 목록을 불러오는 중…",
   "Switch to your relay list?": "내 릴레이 목록으로 전환할까요?",
@@ -2478,5 +2477,13 @@
   "Reply to this post": "이 게시물에 답글",
   "Your reply opens as soon as the post in progress is out.": "진행 중인 게시물이 올라가는 대로 답글이 열립니다.",
   "That isn’t a post you can reply to.": "답글을 달 수 있는 게시물이 아닙니다.",
-  "Couldn’t find a post where you clicked.": "클릭한 위치에서 게시물을 찾을 수 없습니다."
+  "Couldn’t find a post where you clicked.": "클릭한 위치에서 게시물을 찾을 수 없습니다.",
+  "Reset to default relays": "기본 릴레이로 재설정",
+  "Bootstrap relays reset to defaults": "부트스트랩 릴레이를 기본값으로 되돌렸어요",
+  "Your starter relays": "시작 릴레이",
+  "Nostr apps use your relay list to find your profile and deliver replies. Sidecar can publish a reliable starter list now — you can edit it anytime on your Profile tab.": "Nostr 앱은 릴레이 목록을 보고 프로필을 찾고 답글을 전달해요. Sidecar가 지금 안정적인 시작 목록을 게시해 드릴 수 있어요 — 프로필 탭에서 언제든 수정할 수 있어요.",
+  "Publish starter relay list": "시작 릴레이 목록 게시",
+  "Profile and relay list saved": "프로필과 릴레이 목록을 저장했어요",
+  "Starter relay list published": "시작 릴레이 목록을 게시했어요",
+  "Not published yet — starting from recommended starter relays.": "아직 게시되지 않았어요 — 추천 시작 릴레이로 시작해요."
 }

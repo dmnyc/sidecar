@@ -725,7 +725,6 @@
   "Relay list published": "Lista de relays publicada",
   "Loaded from your published relay list.": "Carregada a partir da tua lista de relays publicada.",
   "Relays did not answer — showing your last known list.": "Os relays não responderam — a mostrar a tua última lista conhecida.",
-  "Not published yet — starting from your configured relays.": "Ainda não publicada — a partir dos teus relays configurados.",
   "Could not load your relay list. Retry before publishing.": "Não foi possível carregar a tua lista de relays. Tenta novamente antes de publicar.",
   "Loading your relay list…": "A carregar a tua lista de relays…",
   "Switch to your relay list?": "Mudar para a tua lista de relays?",
@@ -2668,5 +2667,13 @@
   "Reply to this post": "Responder a esta publicação",
   "Your reply opens as soon as the post in progress is out.": "A sua resposta abre assim que a publicação em curso sair.",
   "That isn’t a post you can reply to.": "Isso não é uma publicação a que possa responder.",
-  "Couldn’t find a post where you clicked.": "Não foi encontrada nenhuma publicação onde clicou."
+  "Couldn’t find a post where you clicked.": "Não foi encontrada nenhuma publicação onde clicou.",
+  "Reset to default relays": "Repor relays predefinidos",
+  "Bootstrap relays reset to defaults": "Relays iniciais repostos para a predefinição",
+  "Your starter relays": "Os teus relays iniciais",
+  "Nostr apps use your relay list to find your profile and deliver replies. Sidecar can publish a reliable starter list now — you can edit it anytime on your Profile tab.": "As apps Nostr usam a tua lista de relays para encontrar o teu perfil e entregar respostas. O Sidecar pode publicar agora uma lista inicial fiável — podes editá-la a qualquer momento no separador Perfil.",
+  "Publish starter relay list": "Publicar lista inicial de relays",
+  "Profile and relay list saved": "Perfil e lista de relays guardados",
+  "Starter relay list published": "Lista inicial de relays publicada",
+  "Not published yet — starting from recommended starter relays.": "Ainda não publicada — a partir dos relays iniciais recomendados."
 }

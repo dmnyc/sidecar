@@ -723,7 +723,6 @@
   "Relay list published": "فهرست ریلی منتشر شد",
   "Loaded from your published relay list.": "از فهرست ریلی منتشرشدهٔ شما بارگیری شد.",
   "Relays did not answer — showing your last known list.": "ریلی‌ها پاسخ ندادند — آخرین فهرست شناخته‌شدهٔ شما نمایش داده می‌شود.",
-  "Not published yet — starting from your configured relays.": "هنوز منتشر نشده — از ریلی‌های تنظیم‌شدهٔ شما شروع می‌شود.",
   "Could not load your relay list. Retry before publishing.": "فهرست ریلی شما بارگیری نشد. پیش از انتشار دوباره تلاش کنید.",
   "Loading your relay list…": "در حال بارگیری فهرست ریلی شما…",
   "Switch to your relay list?": "به فهرست ریلی خودتان تغییر کنید؟",
@@ -2573,5 +2572,13 @@
   "Reply to this post": "پاسخ به این پست",
   "Your reply opens as soon as the post in progress is out.": "پاسخ شما به محض ارسال پست در حال انجام باز می‌شود.",
   "That isn’t a post you can reply to.": "این پستی نیست که بتوانید به آن پاسخ دهید.",
-  "Couldn’t find a post where you clicked.": "پستی در محل کلیک شما پیدا نشد."
+  "Couldn’t find a post where you clicked.": "پستی در محل کلیک شما پیدا نشد.",
+  "Reset to default relays": "بازنشانی به ریلی‌های پیش‌فرض",
+  "Bootstrap relays reset to defaults": "ریلی‌های راه‌انداز به پیش‌فرض بازنشانی شدند",
+  "Your starter relays": "ریلی‌های آغازین شما",
+  "Nostr apps use your relay list to find your profile and deliver replies. Sidecar can publish a reliable starter list now — you can edit it anytime on your Profile tab.": "اپ‌های Nostr از فهرست ریلی‌های شما برای پیدا کردن نمایه و رساندن پاسخ‌ها استفاده می‌کنند. Sidecar می‌تواند اکنون یک فهرست آغازین مطمئن منتشر کند — هر زمان می‌توانید آن را در زبانهٔ نمایه ویرایش کنید.",
+  "Publish starter relay list": "انتشار فهرست ریلی‌های آغازین",
+  "Profile and relay list saved": "نمایه و فهرست ریلی ذخیره شد",
+  "Starter relay list published": "فهرست ریلی‌های آغازین منتشر شد",
+  "Not published yet — starting from recommended starter relays.": "هنوز منتشر نشده — از ریلی‌های آغازین پیشنهادی شروع می‌شود."
 }

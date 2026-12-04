@@ -299,11 +299,15 @@ test('a remembered list is offered but marked as remembered', async () => {
   assert.equal(res.relays.length, 2);
 });
 
-test('a genuinely unpublished account is seeded from configured relays, and says so', async () => {
+test('a genuinely unpublished account is seeded from vetted starter relays, and says so', async () => {
   const ctx = harness({ event: null });
   const res = await ctx.loadNip65Editor(PK);
   assert.equal(res.state, 'none', 'there is no list to overwrite, so seeding is safe here');
-  assert.equal(res.relays[0].url, 'wss://configured');
+  assert.deepEqual(
+    [...res.relays].map((r) => r.url),
+    [...ctx.SidecarRelayPolicy.STARTER_RELAYS]
+  );
+  assert.ok(res.relays.every((r) => r.read && r.write));
 });
 
 test('read and write markers survive the round trip into editor rows', async () => {
@@ -354,32 +358,66 @@ function sweep(ctx, byFirst) {
 
 const newer = { ...listEvent, created_at: 2, tags: [['r', 'wss://newer']] };
 
-test('a fresh session sweeps the relays it remembered, read AND write, as a SEPARATE lookup', async () => {
+test('a fresh session sweeps configured, NIP-65 indexers, and remembered relays as SEPARATE lookups', async () => {
   const ctx = harness({ stored: { [PK]: REMEMBERED } });
   const seen = sweep(ctx, {});
   await ctx.getNip65Info(PK);
-  assert.deepEqual(seen, [['wss://configured'], ['wss://old-read', 'wss://old-write']]);
+  const indexers = [...ctx.SidecarRelayPolicy.NIP65_INDEXER_RELAYS];
+  assert.deepEqual(seen, [['wss://configured'], indexers, ['wss://old-read', 'wss://old-write']]);
 });
 
-test('with nothing remembered the sweep is the configured set alone', async () => {
+test('with nothing remembered the sweep asks configured and NIP-65 indexers separately', async () => {
   const ctx = harness();
   const seen = sweep(ctx, {});
   await ctx.getNip65Info(PK);
-  assert.deepEqual(seen, [['wss://configured']]);
+  const indexers = [...ctx.SidecarRelayPolicy.NIP65_INDEXER_RELAYS];
+  assert.deepEqual(seen, [['wss://configured'], indexers]);
 });
 
 test('another account\'s remembered list stays out of this lookup', async () => {
   const ctx = harness({ stored: { ['b'.repeat(64)]: REMEMBERED } });
   const seen = sweep(ctx, {});
   await ctx.getNip65Info(PK);
-  assert.deepEqual(seen, [['wss://configured']]);
+  const indexers = [...ctx.SidecarRelayPolicy.NIP65_INDEXER_RELAYS];
+  assert.deepEqual(seen, [['wss://configured'], indexers]);
 });
 
 test('a remembered relay that is also configured is asked once, in the configured half', async () => {
   const ctx = harness({ stored: { [PK]: { read: ['wss://configured'], write: ['wss://old-write'], at: 1 } } });
   const seen = sweep(ctx, {});
   await ctx.getNip65Info(PK);
-  assert.deepEqual(seen, [['wss://configured'], ['wss://old-write']]);
+  const indexers = [...ctx.SidecarRelayPolicy.NIP65_INDEXER_RELAYS];
+  assert.deepEqual(seen, [['wss://configured'], indexers, ['wss://old-write']]);
+});
+
+test('a list findable ONLY on the NIP-65 indexers is found even when configured relays hang', async () => {
+  const ctx = harness();
+  const firstIndexer = ctx.SidecarRelayPolicy.NIP65_INDEXER_RELAYS[0];
+  sweep(ctx, { 'wss://configured': 'hang', [firstIndexer]: listEvent });
+  const info = await ctx.getNip65Info(PK);
+  assert.equal(info.resolved, true);
+  assert.equal(info.stale, false);
+  assert.deepEqual([...info.list.write], ['wss://declared-both', 'wss://declared-write']);
+  assert.notEqual(await ctx.recallNip65(PK), null);
+});
+
+test('a hanging indexer half never blocks an answer from configured relays', async () => {
+  const ctx = harness();
+  const firstIndexer = ctx.SidecarRelayPolicy.NIP65_INDEXER_RELAYS[0];
+  sweep(ctx, { 'wss://configured': listEvent, [firstIndexer]: 'hang' });
+  const info = await ctx.getNip65Info(PK);
+  assert.equal(info.resolved, true);
+  assert.deepEqual([...info.list.read], ['wss://declared-both', 'wss://declared-read']);
+});
+
+test('empty indexers never declare "no list" when configured relays hang', async () => {
+  const ctx = harness({ stored: { [PK]: REMEMBERED } });
+  const firstIndexer = ctx.SidecarRelayPolicy.NIP65_INDEXER_RELAYS[0];
+  sweep(ctx, { 'wss://configured': 'hang', [firstIndexer]: null, 'wss://old-read': null });
+  const info = await ctx.getNip65Info(PK);
+  assert.equal(info.resolved, false);
+  assert.equal(info.stale, true);
+  assert.deepEqual([...info.list.read], ['wss://old-read']);
 });
 
 test('A HANGING REMEMBERED RELAY CANNOT SINK A LOOKUP THE CONFIGURED SET ANSWERED', async () => {
@@ -470,7 +508,7 @@ test('CONCURRENT CALLERS SHARE ONE LOOKUP', async () => {
   let queries = 0;
   ctx.poolQueryAnswered = async () => { queries++; return { events: [listEvent], answered: true }; };
   const all = await Promise.all([ctx.getNip65Info(PK), ctx.getNip65Info(PK), ctx.getNip65Info(PK)]);
-  assert.equal(queries, 1, 'one lookup (configured half only, nothing remembered), not three');
+  assert.equal(queries, 2, 'one lookup (configured + indexer halves, nothing remembered), not six');
   for (const info of all) assert.equal(info.resolved, true);
 });
 
@@ -480,20 +518,24 @@ test('a finished lookup is not reused: the next miss asks again', async () => {
   ctx.poolQueryAnswered = async () => { queries++; return { events: [], answered: false }; };
   await ctx.getNip65Info(PK);
   await ctx.getNip65Info(PK);
-  assert.equal(queries, 2, 'an unresolved lookup is never cached, in flight or otherwise');
+  assert.equal(queries, 4, 'an unresolved lookup is never cached, in flight or otherwise');
 });
 
 test('a retry after forgetNip65 starts its own lookup instead of joining the old one', async () => {
   const ctx = harness();
   let queries = 0;
-  let release;
-  ctx.poolQueryAnswered = () => { queries++; return queries === 1 ? new Promise((r) => { release = r; }) : Promise.resolve({ events: [listEvent], answered: true }); };
+  const releases = [];
+  ctx.poolQueryAnswered = () => {
+    queries++;
+    if (queries <= 2) return new Promise((r) => { releases.push(r); });
+    return Promise.resolve({ events: [listEvent], answered: true });
+  };
   const first = ctx.getNip65Info(PK);
   await ctx.forgetNip65(PK);
   const second = await ctx.getNip65Info(PK);
-  assert.equal(queries, 2);
+  assert.equal(queries, 4);
   assert.equal(second.resolved, true);
-  release({ events: [], answered: false });
+  for (const release of releases) release({ events: [], answered: false });
   await first;
 });
 

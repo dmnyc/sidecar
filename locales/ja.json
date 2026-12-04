@@ -721,7 +721,6 @@
   "Relay list published": "リレーリストを公開しました",
   "Loaded from your published relay list.": "公開済みのリレーリストから読み込みました。",
   "Relays did not answer — showing your last known list.": "リレーから応答がありません。最後に確認できたリストを表示しています。",
-  "Not published yet — starting from your configured relays.": "まだ公開されていません。設定済みのリレーから始めます。",
   "Could not load your relay list. Retry before publishing.": "リレーリストを読み込めませんでした。公開する前に再試行してください。",
   "Loading your relay list…": "リレーリストを読み込み中…",
   "Switch to your relay list?": "リレーリストに切り替えますか？",
@@ -2478,5 +2477,13 @@
   "Reply to this post": "この投稿に返信",
   "Your reply opens as soon as the post in progress is out.": "進行中の投稿が送信されしだい、返信が開きます。",
   "That isn’t a post you can reply to.": "これは返信できる投稿ではありません。",
-  "Couldn’t find a post where you clicked.": "クリックした場所に投稿が見つかりませんでした。"
+  "Couldn’t find a post where you clicked.": "クリックした場所に投稿が見つかりませんでした。",
+  "Reset to default relays": "デフォルトのリレーに戻す",
+  "Bootstrap relays reset to defaults": "ブートストラップリレーをデフォルトに戻しました",
+  "Your starter relays": "スターターリレー",
+  "Nostr apps use your relay list to find your profile and deliver replies. Sidecar can publish a reliable starter list now — you can edit it anytime on your Profile tab.": "Nostrアプリはリレーリストを使ってプロフィールを見つけ、返信を届けます。Sidecarが信頼性の高いスターターリストを今すぐ公開できます。プロフィールタブからいつでも編集できます。",
+  "Publish starter relay list": "スターターリレーリストを公開",
+  "Profile and relay list saved": "プロフィールとリレーリストを保存しました",
+  "Starter relay list published": "スターターリレーリストを公開しました",
+  "Not published yet — starting from recommended starter relays.": "まだ公開されていません。おすすめのスターターリレーから始めます。"
 }

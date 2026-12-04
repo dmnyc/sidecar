@@ -723,7 +723,6 @@
   "Relay list published": "Η λίστα relay δημοσιεύτηκε",
   "Loaded from your published relay list.": "Φορτώθηκε από τη δημοσιευμένη λίστα relay σας.",
   "Relays did not answer — showing your last known list.": "Τα relay δεν απάντησαν — εμφανίζεται η τελευταία γνωστή λίστα σας.",
-  "Not published yet — starting from your configured relays.": "Δεν έχει δημοσιευτεί ακόμη — ξεκινά από τα ρυθμισμένα relay σας.",
   "Could not load your relay list. Retry before publishing.": "Δεν ήταν δυνατή η φόρτωση της λίστας relay σας. Δοκιμάστε ξανά πριν δημοσιεύσετε.",
   "Loading your relay list…": "Φόρτωση της λίστας relay σας…",
   "Switch to your relay list?": "Μετάβαση στη λίστα relay σας;",
@@ -2573,5 +2572,13 @@
   "Reply to this post": "Απάντηση σε αυτή την ανάρτηση",
   "Your reply opens as soon as the post in progress is out.": "Η απάντησή σου θα ανοίξει μόλις φύγει η ανάρτηση που βρίσκεται σε εξέλιξη.",
   "That isn’t a post you can reply to.": "Αυτό δεν είναι ανάρτηση στην οποία μπορείς να απαντήσεις.",
-  "Couldn’t find a post where you clicked.": "Δεν βρέθηκε ανάρτηση στο σημείο που κάνατε κλικ."
+  "Couldn’t find a post where you clicked.": "Δεν βρέθηκε ανάρτηση στο σημείο που κάνατε κλικ.",
+  "Reset to default relays": "Επαναφορά στα προεπιλεγμένα relay",
+  "Bootstrap relays reset to defaults": "Τα relay εκκίνησης επαναφέρθηκαν στις προεπιλογές",
+  "Your starter relays": "Τα αρχικά σας relay",
+  "Nostr apps use your relay list to find your profile and deliver replies. Sidecar can publish a reliable starter list now — you can edit it anytime on your Profile tab.": "Οι εφαρμογές Nostr χρησιμοποιούν τη λίστα relay σας για να βρίσκουν το προφίλ σας και να παραδίδουν απαντήσεις. Το Sidecar μπορεί να δημοσιεύσει τώρα μια αξιόπιστη αρχική λίστα — μπορείτε να την επεξεργαστείτε ανά πάσα στιγμή στην καρτέλα Προφίλ.",
+  "Publish starter relay list": "Δημοσίευση αρχικής λίστας relay",
+  "Profile and relay list saved": "Το προφίλ και η λίστα relay αποθηκεύτηκαν",
+  "Starter relay list published": "Η αρχική λίστα relay δημοσιεύτηκε",
+  "Not published yet — starting from recommended starter relays.": "Δεν έχει δημοσιευτεί ακόμη — ξεκινά από τα προτεινόμενα αρχικά relay."
 }
