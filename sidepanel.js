@@ -23433,7 +23433,7 @@
     const warn = h('p', { className: 'hint warn nip65-warn' });
     const addInput = h('input', { type: 'text', placeholder: 'wss://relay.example.com' });
     const addBtn = h('button', { className: 'secondary', textContent: t('Add') });
-    const err = h('div', { className: 'error' });
+    const err = h('div', { className: 'error', role: 'alert' });
 
     // "Add anyway?" for a relay that failed the add-time probe. The message on its own
     // full-width line, the answers stretched beneath — a question with words never
@@ -23705,7 +23705,10 @@
       // The clamped value, written back into the field — a silent change to what was
       // typed would sit on screen looking like what the user entered (see default-zap).
       addInput.value = n.url;
-      if (relayList.some((r) => r.url === n.url)) { addInput.value = ''; return; }
+      if (RH.hasRelay(relayList.map((r) => r.url), n.url)) {
+        err.textContent = t('That relay is already in your list.');
+        return;
+      }
 
       addBtn.disabled = true;
       addBtn.textContent = t('Checking…');
@@ -23734,6 +23737,7 @@
     // A field edit means the question on screen is about a URL that is no longer in the
     // field; "Add anyway" must not add something other than what the user is looking at.
     addInput.addEventListener('input', () => {
+      err.textContent = '';
       if (addConfirmRow.hidden) return;
       addPending = '';
       addConfirmRow.hidden = true;
@@ -23741,9 +23745,15 @@
 
     addConfirmYes.addEventListener('click', () => {
       if (!addPending) { addConfirmRow.hidden = true; return; }
-      relayList.push({ url: addPending, read: true, write: true });
+      const url = addPending;
       addPending = '';
       addConfirmRow.hidden = true;
+      const RH = self.SidecarRelayHealth;
+      if (RH && RH.hasRelay(relayList.map((r) => r.url), url)) {
+        err.textContent = t('That relay is already in your list.');
+        return;
+      }
+      relayList.push({ url, read: true, write: true });
       addInput.value = '';
       renderRows();
     });
@@ -23786,6 +23796,8 @@
     let loading = false;
     function applyLoad(res) {
       relayList = res.relays;
+      addPending = '';
+      addConfirmRow.hidden = true;
       const failed = res.state === 'unknown';
       publishBtn.disabled = failed;
       retryRow.hidden = !failed && res.state !== 'remembered';
@@ -30452,6 +30464,12 @@
 
   async function saveRelayAdd(url) {
     const relays = await call({ type: 'SIDECAR_GET_RELAYS' });
+    const RH = self.SidecarRelayHealth;
+    if (RH && RH.hasRelay(Object.keys(relays || {}), url)) {
+      $('relay-add-error').textContent = t('That relay is already in your list.');
+      hideRelayAddConfirm();
+      return;
+    }
     relays[url] = { read: true, write: true };
     await call({ type: 'SIDECAR_SET_RELAYS', relays });
     refreshAuthRelays().catch(() => {});
@@ -30485,7 +30503,10 @@
     input.value = n.url;
 
     const relays = await call({ type: 'SIDECAR_GET_RELAYS' });
-    if (relays[n.url]) { input.value = ''; return; } // already saved, silently like the NIP-65 editor
+    if (RH.hasRelay(Object.keys(relays || {}), n.url)) {
+      $('relay-add-error').textContent = t('That relay is already in your list.');
+      return;
+    }
 
     addBtn.disabled = true;
     addBtn.textContent = t('Checking…');

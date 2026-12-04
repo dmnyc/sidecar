@@ -76,14 +76,70 @@ test('NIP-65 external edits refresh from the editor, overview refresh, and backg
     await x.waitFor(`document.querySelectorAll('.account-stat-num')[2]?.textContent === '3'`, 15000);
 
     // External edit (v4): opening the Profile tab fetches fresh without reloading the panel.
+    // Include a trailing slash on one tag (common in kind:10002 events from other clients)
+    // to verify duplicate detection normalizes both sides.
     x.put({
       kind: 10002,
       created_at: t0 + 30,
-      tags: [['r', 'wss://v4-a.example.com'], ['r', 'wss://v4-b.example.com']],
+      tags: [['r', 'wss://v4-a.example.com/'], ['r', 'wss://v4-b.example.com']],
       content: '',
     }, 'me');
     assert.ok(await x.evaluate(click('.tab[data-tab=profile]')));
-    await x.waitFor(`[...document.querySelectorAll('.nip65-url')].map((e) => e.textContent).join(',') === 'wss://v4-a.example.com,wss://v4-b.example.com'`, 15000);
+    await x.waitFor(`[...document.querySelectorAll('.nip65-url')].map((e) => e.textContent).join(',') === 'wss://v4-a.example.com/,wss://v4-b.example.com'`, 15000);
+
+    // Trying to add a relay already in the NIP-65 list warns instead of silently clearing,
+    // including when the published entry had a trailing slash and the user types a bare host.
+    const dupNip65 = await x.evaluate(`(() => {
+      const s = document.querySelector('.nip65-setting');
+      const inp = s.querySelector('input[type="text"]');
+      const btn = s.querySelector('.row-actions button');
+      inp.value = 'v4-a.example.com';
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      btn.click();
+      return {
+        err: s.querySelector('.error')?.textContent || '',
+        val: inp.value,
+        count: s.querySelectorAll('.nip65-url').length,
+      };
+    })()`);
+    assert.equal(dupNip65.err, 'That relay is already in your list.');
+    assert.equal(dupNip65.val, 'wss://v4-a.example.com');
+    assert.equal(dupNip65.count, 2, 'no duplicate row added');
+    await shot('relays-duplicate-warn');
+
+    // Editing the input clears the warning immediately.
+    const clearedErr = await x.evaluate(`(() => {
+      const s = document.querySelector('.nip65-setting');
+      const inp = s.querySelector('input[type="text"]');
+      inp.value = 'wss://brand-new.example.com';
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      return s.querySelector('.error')?.textContent || '';
+    })()`);
+    assert.equal(clearedErr, '', 'warning clears when the user edits the field');
+
+    // Settings bootstrap relays also warn on duplicate relay add.
+    assert.ok(await x.evaluate(click('#settings-btn')));
+    await x.waitFor(`!document.getElementById('view-settings').classList.contains('hidden')`, 15000);
+    await x.evaluate(`document.querySelectorAll('#view-settings .settings-section').forEach((s) => s.classList.add('open'))`);
+    await x.waitFor(`document.querySelectorAll('#relay-list .item').length > 0`, 15000);
+    const dupSettings = await x.evaluate(`(async () => {
+      const existing = document.querySelector('#relay-list .item-sub')?.textContent?.trim();
+      const before = document.querySelectorAll('#relay-list .item').length;
+      const inp = document.getElementById('relay-input');
+      inp.value = existing + '/';
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      document.getElementById('relay-add').click();
+      for (let i = 0; i < 40; i++) {
+        const text = document.getElementById('relay-add-error')?.textContent || '';
+        if (text) return { err: text, before, after: document.querySelectorAll('#relay-list .item').length };
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      return { err: document.getElementById('relay-add-error')?.textContent || '', before, after: document.querySelectorAll('#relay-list .item').length };
+    })()`);
+    assert.equal(dupSettings.err, 'That relay is already in your list.');
+    assert.equal(dupSettings.after, dupSettings.before, 'Settings does not add a duplicate relay');
+    assert.ok(await x.evaluate(click('#settings-close')));
+    await x.waitFor(`document.getElementById('view-settings').classList.contains('hidden')`, 15000);
 
     // Back on Overview, sign a kind:10002 through the background (as a web client would):
     // storage.onChanged updates the open panel's cache and Overview count immediately.

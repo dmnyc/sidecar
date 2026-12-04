@@ -2763,5 +2763,6 @@
   "Reply to this post": "Odpowiedz na ten wpis",
   "Your reply opens as soon as the post in progress is out.": "Odpowiedź otworzy się, gdy tylko trwający wpis zostanie wysłany.",
   "That isn’t a post you can reply to.": "To nie jest wpis, na który można odpowiedzieć.",
-  "Couldn’t find a post where you clicked.": "Nie znaleziono posta w miejscu kliknięcia."
+  "Couldn’t find a post where you clicked.": "Nie znaleziono posta w miejscu kliknięcia.",
+  "That relay is already in your list.": "Ten przekaźnik jest już na twojej liście."
 }

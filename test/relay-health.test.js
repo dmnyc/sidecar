@@ -235,6 +235,18 @@ test('the relays that are none of the above still get in', () => {
   assert.equal(RH.normalizeRelayUrl('wss://relay.example.com/nostr').url, 'wss://relay.example.com/nostr', 'path kept');
 });
 
+test('hasRelay spots duplicates across trailing slashes, schemes, and case', () => {
+  const existing = ['wss://relay.damus.io/', 'WSS://Nos.Lol/', 'wss://relay.example.com/nostr/'];
+  assert.equal(RH.hasRelay(existing, 'wss://relay.damus.io'), true, 'trailing slash on existing');
+  assert.equal(RH.hasRelay(existing, 'relay.damus.io'), true, 'bare host');
+  assert.equal(RH.hasRelay(existing, 'https://RELAY.DAMUS.IO///'), true, 'https + uppercase + slashes');
+  assert.equal(RH.hasRelay(existing, 'wss://nos.lol'), true, 'mixed-case existing');
+  assert.equal(RH.hasRelay(existing, 'wss://relay.example.com/nostr'), true, 'path with trailing slash');
+  assert.equal(RH.hasRelay(existing, 'wss://relay.example.com'), false, 'different path is not a duplicate');
+  assert.equal(RH.hasRelay(existing, 'wss://other.example.com'), false, 'new relay');
+  assert.equal(RH.hasRelay(existing, 'not a url'), false, 'invalid candidate');
+});
+
 // ---- blocksAdd: the add-time gate --------------------------------------------------
 
 test('a relay that answered, or that demanded sign-in, joins without a question', async () => {

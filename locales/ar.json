@@ -2953,5 +2953,6 @@
   "Reply to this post": "الرد على هذا المنشور",
   "Your reply opens as soon as the post in progress is out.": "سيُفتح ردك فور نشر المنشور الجاري.",
   "That isn’t a post you can reply to.": "هذا ليس منشورًا يمكنك الرد عليه.",
-  "Couldn’t find a post where you clicked.": "تعذر العثور على منشور في موضع النقر."
+  "Couldn’t find a post where you clicked.": "تعذر العثور على منشور في موضع النقر.",
+  "That relay is already in your list.": "هذا المرحّل موجود بالفعل في قائمتك."
 }
