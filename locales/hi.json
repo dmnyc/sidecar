@@ -723,7 +723,6 @@
   "Relay list published": "रिले सूची प्रकाशित हो गई",
   "Loaded from your published relay list.": "आपकी प्रकाशित रिले सूची से लोड किया गया।",
   "Relays did not answer — showing your last known list.": "रिले ने जवाब नहीं दिया — आपकी आखिरी ज्ञात सूची दिखाई जा रही है।",
-  "Not published yet — starting from your configured relays.": "अभी प्रकाशित नहीं हुई — आपके कॉन्फ़िगर किए गए रिले से शुरू हो रहा है।",
   "Could not load your relay list. Retry before publishing.": "आपकी रिले सूची लोड नहीं हो सकी। प्रकाशित करने से पहले फिर कोशिश करें।",
   "Loading your relay list…": "आपकी रिले सूची लोड हो रही है…",
   "Switch to your relay list?": "अपनी रिले सूची पर स्विच करें?",
@@ -2573,5 +2572,13 @@
   "Reply to this post": "इस पोस्ट का जवाब दें",
   "Your reply opens as soon as the post in progress is out.": "जारी पोस्ट के जाते ही आपका जवाब खुल जाएगा।",
   "That isn’t a post you can reply to.": "यह कोई ऐसी पोस्ट नहीं है जिसका आप जवाब दे सकें।",
-  "Couldn’t find a post where you clicked.": "जहाँ आपने क्लिक किया, वहाँ कोई पोस्ट नहीं मिली।"
+  "Couldn’t find a post where you clicked.": "जहाँ आपने क्लिक किया, वहाँ कोई पोस्ट नहीं मिली।",
+  "Reset to default relays": "डिफ़ॉल्ट रिले पर रीसेट करें",
+  "Bootstrap relays reset to defaults": "बूटस्ट्रैप रिले डिफ़ॉल्ट पर रीसेट हो गए",
+  "Your starter relays": "आपके शुरुआती रिले",
+  "Nostr apps use your relay list to find your profile and deliver replies. Sidecar can publish a reliable starter list now — you can edit it anytime on your Profile tab.": "Nostr ऐप्स आपकी प्रोफ़ाइल ढूँढने और जवाब पहुँचाने के लिए आपकी रिले सूची का उपयोग करते हैं। Sidecar अभी एक विश्वसनीय शुरुआती सूची प्रकाशित कर सकता है — आप इसे कभी भी प्रोफ़ाइल टैब में संपादित कर सकते हैं।",
+  "Publish starter relay list": "शुरुआती रिले सूची प्रकाशित करें",
+  "Profile and relay list saved": "प्रोफ़ाइल और रिले सूची सहेज ली गई",
+  "Starter relay list published": "शुरुआती रिले सूची प्रकाशित हो गई",
+  "Not published yet — starting from recommended starter relays.": "अभी प्रकाशित नहीं हुई — अनुशंसित शुरुआती रिले से शुरू हो रहा है।"
 }

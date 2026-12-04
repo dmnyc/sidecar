@@ -731,7 +731,6 @@
   "Relay list published": "تم نشر قائمة المرحّلات",
   "Loaded from your published relay list.": "تم التحميل من قائمة مرحّلاتك المنشورة.",
   "Relays did not answer — showing your last known list.": "لم تستجب المرحّلات — يتم عرض آخر قائمة معروفة لديك.",
-  "Not published yet — starting from your configured relays.": "لم تُنشر بعد — يبدأ العرض من المرحّلات التي أعددتها.",
   "Could not load your relay list. Retry before publishing.": "تعذّر تحميل قائمة المرحّلات. أعد المحاولة قبل النشر.",
   "Loading your relay list…": "جارٍ تحميل قائمة المرحّلات…",
   "Switch to your relay list?": "هل تريد التبديل إلى قائمة مرحّلاتك؟",
@@ -2953,5 +2952,13 @@
   "Reply to this post": "الرد على هذا المنشور",
   "Your reply opens as soon as the post in progress is out.": "سيُفتح ردك فور نشر المنشور الجاري.",
   "That isn’t a post you can reply to.": "هذا ليس منشورًا يمكنك الرد عليه.",
-  "Couldn’t find a post where you clicked.": "تعذر العثور على منشور في موضع النقر."
+  "Couldn’t find a post where you clicked.": "تعذر العثور على منشور في موضع النقر.",
+  "Reset to default relays": "إعادة التعيين إلى المرحّلات الافتراضية",
+  "Bootstrap relays reset to defaults": "تمت إعادة تعيين مرحّلات البدء إلى الإعدادات الافتراضية",
+  "Your starter relays": "مرحّلات البداية الخاصة بك",
+  "Nostr apps use your relay list to find your profile and deliver replies. Sidecar can publish a reliable starter list now — you can edit it anytime on your Profile tab.": "تستخدم تطبيقات Nostr قائمة المرحّلات للعثور على ملفك الشخصي وإيصال الردود. يمكن لـ Sidecar نشر قائمة بداية موثوقة الآن — ويمكنك تعديلها في أي وقت من علامة تبويب الملف الشخصي.",
+  "Publish starter relay list": "نشر قائمة مرحّلات البداية",
+  "Profile and relay list saved": "تم حفظ الملف الشخصي وقائمة المرحّلات",
+  "Starter relay list published": "تم نشر قائمة مرحّلات البداية",
+  "Not published yet — starting from recommended starter relays.": "لم تُنشر بعد — يبدأ العرض من مرحّلات البداية الموصى بها."
 }

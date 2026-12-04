@@ -6,6 +6,7 @@
     "dev": "echo 'Load this folder as an unpacked extension at chrome://extensions'",
     "test": "node --test test/*.test.js",
     "check-directory": "node scripts/check-directory.js",
+    "check-relays": "node scripts/relay-doctor.mjs --defaults",
     "release-audit": "node scripts/release-audit.mjs",
     "update-vendor": "scripts/update-vendor.sh",
     "verify-vendor": "sha256sum -c scripts/vendor-hashes.sha256"

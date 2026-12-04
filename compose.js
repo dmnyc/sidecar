@@ -281,7 +281,8 @@
   // A pubkey's write relays from its kind 10002: for a name lookup, and for an nevent that
   // names its author.
   async function outboxOf(pubkey) {
-    const relays = [...new Set([...(await relayUrls(false).catch(() => [])), 'wss://purplepag.es'])];
+    const nip65Indexers = (typeof self !== 'undefined' && self.SidecarRelayPolicy && self.SidecarRelayPolicy.NIP65_INDEXER_RELAYS) || ['wss://purplepag.es'];
+    const relays = [...new Set([...(await relayUrls(false).catch(() => [])), ...nip65Indexers])];
     const ev = await pool().get(relays, { kinds: [10002], authors: [pubkey] }).catch(() => null);
     if (!ev || ev.pubkey !== pubkey) return [];
     return ev.tags.filter((tg) => tg[0] === 'r' && tg[1] && (!tg[2] || tg[2] === 'write')).map((tg) => tg[1]);
@@ -374,7 +375,8 @@
     if (profileInflight.has(pubkey)) return profileInflight.get(pubkey);
     const run = (async () => {
       try {
-        const wide = [...new Set([...(await relayUrls(false).catch(() => [])), 'wss://purplepag.es'])];
+        const indexers = (typeof self !== 'undefined' && self.SidecarRelayPolicy && self.SidecarRelayPolicy.INDEXER_RELAYS) || ['wss://purplepag.es'];
+        const wide = [...new Set([...(await relayUrls(false).catch(() => [])), ...indexers])];
         const general = readProfileEvent(wide, pubkey);
         const theirs = outboxRelaysFor(pubkey, wide).then((relays) => readProfileEvent(relays, pubkey));
         const parse = (ev) => { try { return JSON.parse(ev.content) || {}; } catch (_) { return {}; } };

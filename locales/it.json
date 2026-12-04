@@ -725,7 +725,6 @@
   "Relay list published": "Lista dei relay pubblicata",
   "Loaded from your published relay list.": "Caricato dalla tua lista dei relay pubblicata.",
   "Relays did not answer — showing your last known list.": "I relay non hanno risposto: viene mostrata l’ultima lista nota.",
-  "Not published yet — starting from your configured relays.": "Non ancora pubblicato: si parte dai relay configurati.",
   "Could not load your relay list. Retry before publishing.": "Impossibile caricare la tua lista dei relay. Riprova prima di pubblicare.",
   "Loading your relay list…": "Caricamento della tua lista dei relay…",
   "Switch to your relay list?": "Passare alla tua lista dei relay?",
@@ -2668,5 +2667,13 @@
   "Reply to this post": "Rispondi a questo post",
   "Your reply opens as soon as the post in progress is out.": "La tua risposta si aprirà appena il post in corso sarà pubblicato.",
   "That isn’t a post you can reply to.": "Questo non è un post a cui puoi rispondere.",
-  "Couldn’t find a post where you clicked.": "Nessun post trovato nel punto in cui hai cliccato."
+  "Couldn’t find a post where you clicked.": "Nessun post trovato nel punto in cui hai cliccato.",
+  "Reset to default relays": "Ripristina i relay predefiniti",
+  "Bootstrap relays reset to defaults": "Relay di bootstrap ripristinati ai valori predefiniti",
+  "Your starter relays": "I tuoi relay iniziali",
+  "Nostr apps use your relay list to find your profile and deliver replies. Sidecar can publish a reliable starter list now — you can edit it anytime on your Profile tab.": "Le app Nostr usano la tua lista di relay per trovare il tuo profilo e recapitare le risposte. Sidecar può pubblicare ora una lista iniziale affidabile: potrai modificarla in qualsiasi momento dalla scheda Profilo.",
+  "Publish starter relay list": "Pubblica lista iniziale dei relay",
+  "Profile and relay list saved": "Profilo e lista dei relay salvati",
+  "Starter relay list published": "Lista iniziale dei relay pubblicata",
+  "Not published yet — starting from recommended starter relays.": "Non ancora pubblicato: si parte dai relay iniziali consigliati."
 }
