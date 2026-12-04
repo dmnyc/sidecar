@@ -843,6 +843,26 @@
     box.append(body);
     box.classList.add('is-open');
 
+    // THE WAY TO THE THREAD, as the panel's reply block has it: the conversation around
+    // the note is the client's to show. A link rather than the panel's openInClient,
+    // because this page is already a tab and a new one beside it is where it belongs.
+    // The posting account's client, since each account can choose its own.
+    const entity = SC.replyTargetEntity(replyTo, NT.nip19);
+    if (entity) {
+      // The row goes in now and fills when settings arrive, so a repaint in between
+      // (which empties the box) leaves the old row detached instead of adding a second.
+      const foot = h('div', { className: 'reply-target-foot' });
+      box.append(foot);
+      call({ type: 'SIDECAR_GET_SETTINGS' }).then((settings) => {
+        if (!foot.isConnected) return;
+        const client = composer.resolveClient(settings, activePostPubkey());
+        const open = h('a', { className: 'reply-target-open', href: client.url(entity), target: '_blank', rel: 'noreferrer noopener' });
+        // The name in a box of its own, so a long one is cut at its end (core).
+        SC.fillOpenInClient(open, client.label);
+        foot.append(open);
+      }).catch(() => {});
+    }
+
     fetchPreviewProfile(replyTo.pubkey).then((p) => {
       if (!box.isConnected) return;
       if (p && p.name) name.textContent = p.name;

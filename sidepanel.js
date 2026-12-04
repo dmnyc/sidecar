@@ -18165,12 +18165,33 @@
       // Fade and toggle only when something was actually cut, so a short note has no
       // phantom edge and no control that does nothing. After layout, because
       // scrollHeight is 0 until it has one.
+      // THE WAY TO THE THREAD. A reply started from the bell shows the one note being
+      // answered, and the conversation around it is the client's to show (Sidecar is a
+      // companion). Its own row under the quote, beside Show more, rather than beside the
+      // name: words do not go in a row's inline slot at this width. Drawn once the client
+      // is known, so the label names where it opens; no client, no link.
+      const foot = h('div', { className: 'reply-target-foot' });
+      block.append(foot);
+      const entity = window.SidecarCore.replyTargetEntity(replyTo, NT.nip19);
+      if (entity) {
+        // The posting account's client: each account can choose its own.
+        preferredClient(postPubkey).then((client) => {
+          if (!client || !foot.isConnected) return;
+          const url = client.url(entity);
+          // The name in a box of its own, so a long one is cut at its end (core).
+          const open = h('button', { type: 'button', className: 'reply-target-open' });
+          window.SidecarCore.fillOpenInClient(open, client.label);
+          open.addEventListener('click', () => openInClient(url));
+          foot.append(open);
+        }).catch(() => {});
+      }
+
       let wasClipped = false;
       requestAnimationFrame(() => {
         wasClipped = body.scrollHeight > body.clientHeight + 1 || full.length > 240;
         if (!wasClipped) return;
         block.classList.add('is-clipped');
-        block.append(toggle);
+        foot.prepend(toggle);
       });
       return block;
     }

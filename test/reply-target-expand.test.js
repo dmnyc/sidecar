@@ -56,7 +56,8 @@ test('NO CONTROL WHEN THERE IS NOTHING TO OPEN', () => {
   // A short note gets no toggle and no fade. A control that does nothing reads as
   // broken software, and a phantom gradient reads as a rendering fault.
   assert.match(body, /if \(!wasClipped\) return;/);
-  assert.match(body, /block\.append\(toggle\)/);
+  // Into the foot row under the quote, which it shares with the way to the thread.
+  assert.match(body, /foot\.prepend\(toggle\)/);
   // Measured after layout, because scrollHeight is 0 until the block has one. The
   // length check is the other half: a note under the CSS height can still be over 240
   // characters and therefore still truncated.
@@ -68,7 +69,7 @@ test('NO CONTROL WHEN THERE IS NOTHING TO OPEN', () => {
 test('the fade goes away once it scrolls', () => {
   // The gradient means "there is more below". Over a scrollable region the scrollbar
   // says that already, and the fade only obscures the line being read.
-  assert.match(css, /\.reply-target\.is-open::after \{ opacity: 0; \}/);
+  assert.match(css, /\.reply-target\.is-open \.reply-target-body \{ -webkit-mask-image: none; mask-image: none; \}/);
   assert.match(body, /block\.classList\.toggle\('is-clipped', !expanded && wasClipped\)/);
 });
 

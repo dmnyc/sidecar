@@ -3068,6 +3068,44 @@ window.SidecarCore = (function () {
     return [...new Set(out.filter((pk) => /^[0-9a-f]{64}$/.test(pk || '')))];
   }
 
+  // WHERE THE NOTE BEING ANSWERED LIVES, as the address a client opens. The reply block
+  // links to it so the thread is one click away while the reply is being written: a reply
+  // started from the bell shows one note, and the conversation it sits in is the client's
+  // to show. An article or other addressable note goes by its naddr, so the link opens it
+  // as it stands now rather than the revision that was answered. '' when the event has no
+  // usable id, and the caller then draws no link. nip19 is passed in: the core does no I/O
+  // and the tests lift this by its source.
+  function replyTargetEntity(target, nip19) {
+    if (!target || !/^[0-9a-f]{64}$/i.test(target.id || '')) return '';
+    const author = /^[0-9a-f]{64}$/i.test(target.pubkey || '') ? target.pubkey.toLowerCase() : undefined;
+    const kind = Number.isInteger(target.kind) && target.kind >= 0 ? target.kind : undefined;
+    try {
+      if (author && kind >= 30000 && kind < 40000) {
+        const d = (target.tags || []).find((t) => Array.isArray(t) && t[0] === 'd');
+        if (d) return nip19.naddrEncode({ kind, pubkey: author, identifier: String(d[1] == null ? '' : d[1]), relays: [] });
+      }
+      return nip19.neventEncode({ id: target.id.toLowerCase(), author, kind, relays: [] });
+    } catch (_) { return ''; }
+  }
+
+  // "Open in <client>", drawn into `el` with the client's name in a box of its own. The name
+  // is whatever a custom client's owner typed, so it can be long, and when the row is too
+  // narrow it is the NAME that is cut, at its own end: one ellipsis on the whole label cut
+  // at the line's end, which in a right-to-left language is where a Latin name STARTS, so
+  // the part saying which client it is went first. Still one translated sentence, split at
+  // the name, so each language keeps its own word order. The whole label is the tooltip.
+  function fillOpenInClient(el, label) {
+    const MARK = '\uE000';
+    const parts = t('Open in {{client}}', { client: MARK }).split(MARK);
+    const whole = t('Open in {{client}}', { client: label });
+    el.textContent = '';
+    el.title = whole;
+    if (parts.length !== 2) { el.textContent = whole; return; }
+    if (parts[0]) el.append(h('span', { className: 'open-in-words', textContent: parts[0] }));
+    el.append(h('span', { className: 'open-in-name', dir: 'auto', textContent: label }));
+    if (parts[1]) el.append(h('span', { className: 'open-in-words', textContent: parts[1] }));
+  }
+
   function replyTags(target, selfPubkey, hints) {
     const tags = [];
     // RELAY HINTS (see replyHintAuthors). Inline, not module-level, because the tests lift
@@ -7437,7 +7475,7 @@ window.SidecarCore = (function () {
     splitTrailingQuote, takeTrailingQuote, proseWithQuotes, quoteEntriesFromPaste, placeQuote, moveQuoteEntry, buildAttachmentsLabel,
     movePicture, canMovePicture, pictureCount, addMedia, replaceMedia, draftSnippet,
     composeNoteContent, stripDraftMediaUrls, buildMediaDrawer, videoThumbCover, primeVideoThumb,
-    replyTags, replyKind, replyHintAuthors, WEB_COMMENT_KIND, readRef, serializeEditor, textFromHtml, markdownFromHtml, transferText, mentionPTags, quoteTags, noteBodyTags, hashtagTags, linkBareRefs,
+    replyTags, replyKind, replyHintAuthors, replyTargetEntity, fillOpenInClient, WEB_COMMENT_KIND, readRef, serializeEditor, textFromHtml, markdownFromHtml, transferText, mentionPTags, quoteTags, noteBodyTags, hashtagTags, linkBareRefs,
     plainHttpLinks, secureLinks, secureLinksInEditor, createHttpOffer,
     parseSilentTags, parseEventRef, findPostRef, fetchEventRef, devReplyTags,
     renderTextWithCode, makeMediaExpandable, openMediaLightbox,
