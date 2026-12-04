@@ -14852,7 +14852,7 @@
     rlist.innerHTML = '';
     Object.keys(relays).forEach((url) => {
       const row = h('div', { className: 'item' });
-      row.append(h('div', { className: 'item-main' }, [h('div', { className: 'item-sub', textContent: url })]));
+      row.append(h('div', { className: 'item-main' }, [relayUrlButton(url, 'item-sub')]));
       const rm = iconButton(t('Remove'), 'trash', async () => {
         const next = { ...relays };
         delete next[url];
@@ -22913,6 +22913,34 @@
     return wrap;
   }
 
+  // Click-to-copy relay URL for both Profile -> Relays and Settings -> Relays.
+  // The URL text itself is the button so narrow rows stay clean without an extra icon.
+  function relayUrlButton(url, className) {
+    const btn = h('button', {
+      type: 'button',
+      className: className + ' relay-url-copy',
+      textContent: url,
+      title: t('Copy'),
+    });
+    btn.setAttribute('aria-label', t('Copy {{what}}', { what: url }));
+    let timer = null;
+    btn.addEventListener('click', async () => {
+      try {
+        await copyPlain(url);
+        const copied = t('Copied ✓');
+        btn.textContent = copied;
+        btn.classList.add('is-copied');
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => {
+          timer = null;
+          if (btn.textContent === copied) btn.textContent = url;
+          btn.classList.remove('is-copied');
+        }, 1200);
+      } catch (_) {}
+    });
+    return btn;
+  }
+
   // The status editor. A modal rather than a section on the Profile tab: setting a
   // status is an occasional act, and a permanent form for it made the profile read
   // like a settings screen (see the balloon in renderProfile).
@@ -23675,7 +23703,7 @@
           // than pushing it out of the row.
           h('div', { className: 'nip65-head' }, [
             relayIconEl(r.url),
-            h('div', { className: 'nip65-url', textContent: r.url }),
+            relayUrlButton(r.url, 'nip65-url'),
           ]),
           h('div', { className: 'nip65-controls' }, [
             h('label', { className: 'nip65-chip' }, [readCb, document.createTextNode(t('Read'))]),

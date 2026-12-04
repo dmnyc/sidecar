@@ -120,11 +120,57 @@ test('NIP-65 external edits refresh from the editor, overview refresh, and backg
     })()`);
     assert.equal(clearedErr, '', 'warning clears when the user edits the field');
 
-    // Settings bootstrap relays also warn on duplicate relay add.
+    // Relay URLs in Profile -> Relays click to copy without polluting the system clipboard.
+    await x.evaluate(`(() => {
+      window.__copiedRelays = [];
+      navigator.clipboard.writeText = (s) => { window.__copiedRelays.push(s); return Promise.resolve(); };
+    })()`);
+    const copyNip65 = await x.evaluate(`(async () => {
+      const btn = document.querySelector('.nip65-url');
+      const before = btn.textContent;
+      const aria = btn.getAttribute('aria-label');
+      btn.click();
+      await new Promise((r) => setTimeout(r, 30));
+      return {
+        tag: btn.tagName,
+        before,
+        aria,
+        during: btn.textContent,
+        copiedClass: btn.classList.contains('is-copied'),
+        clipboard: window.__copiedRelays.slice(),
+      };
+    })()`);
+    assert.equal(copyNip65.tag, 'BUTTON');
+    assert.equal(copyNip65.before, 'wss://v4-a.example.com/');
+    assert.equal(copyNip65.aria, 'Copy wss://v4-a.example.com/');
+    assert.equal(copyNip65.during, 'Copied ✓');
+    assert.equal(copyNip65.copiedClass, true);
+    assert.deepEqual(copyNip65.clipboard, ['wss://v4-a.example.com/']);
+    await x.waitFor(`document.querySelector('.nip65-url')?.textContent === 'wss://v4-a.example.com/'`, 4000);
+
+    // Settings bootstrap relays also warn on duplicate relay add and click to copy.
     assert.ok(await x.evaluate(click('#settings-btn')));
     await x.waitFor(`!document.getElementById('view-settings').classList.contains('hidden')`, 15000);
     await x.evaluate(`document.querySelectorAll('#view-settings .settings-section').forEach((s) => s.classList.add('open'))`);
     await x.waitFor(`document.querySelectorAll('#relay-list .item').length > 0`, 15000);
+    const copySettings = await x.evaluate(`(async () => {
+      const btn = document.querySelector('#relay-list .relay-url-copy');
+      const before = btn.textContent;
+      btn.click();
+      await new Promise((r) => setTimeout(r, 30));
+      return {
+        tag: btn.tagName,
+        before,
+        during: btn.textContent,
+        copiedClass: btn.classList.contains('is-copied'),
+        lastCopied: window.__copiedRelays[window.__copiedRelays.length - 1],
+      };
+    })()`);
+    assert.equal(copySettings.tag, 'BUTTON');
+    assert.equal(copySettings.during, 'Copied ✓');
+    assert.equal(copySettings.copiedClass, true);
+    assert.equal(copySettings.lastCopied, copySettings.before);
+    await x.waitFor(`document.querySelector('#relay-list .relay-url-copy')?.textContent === ${JSON.stringify(copySettings.before)}`, 4000);
     const dupSettings = await x.evaluate(`(async () => {
       const existing = document.querySelector('#relay-list .item-sub')?.textContent?.trim();
       const before = document.querySelectorAll('#relay-list .item').length;

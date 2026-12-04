@@ -2649,6 +2649,25 @@ a.notif-clickable:hover .notif-link { color: var(--lav); }
 /* min-width: 0 so break-all can actually shrink this flex child. Without it the URL
    refuses to wrap and shoves the icon out of the row. */
 .nip65-url { min-width: 0; flex: 1; font-family: var(--font-mono); font-size: 12px; color: var(--muted); word-break: break-all; line-height: 1.4; }
+/* Click-to-copy relay URLs (Profile -> Relays and Settings -> Relays). Resets button
+   chrome so the monospace URL keeps its plain metrics while gaining hover/focus
+   affordance and keyboard activation. */
+.relay-url-copy {
+  display: block;
+  max-width: 100%;
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: start;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: color 0.15s ease;
+}
+.relay-url-copy:hover { color: var(--lav); }
+.relay-url-copy.is-copied { color: var(--success); }
+@media (prefers-reduced-motion: reduce) {
+  .relay-url-copy { transition: none; }
+}
 /* The glyph sits underneath from the start and the image covers it once it loads, so a
    row never flashes empty while a 404 is in flight. */
 .relay-icon {
