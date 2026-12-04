@@ -23434,6 +23434,10 @@
     const addInput = h('input', { type: 'text', placeholder: 'wss://relay.example.com' });
     const addBtn = h('button', { className: 'secondary', textContent: t('Add') });
     const err = h('div', { className: 'error', role: 'alert' });
+    const setErr = (msg, isWarn = false) => {
+      err.classList.toggle('warn', isWarn);
+      err.textContent = msg;
+    };
 
     // "Add anyway?" for a relay that failed the add-time probe. The message on its own
     // full-width line, the answers stretched beneath — a question with words never
@@ -23705,15 +23709,15 @@
       if (!addInput.value.trim()) return;
       addPending = '';
       addConfirmRow.hidden = true;
-      err.textContent = '';
+      setErr('');
 
       const n = RH.normalizeRelayUrl(addInput.value);
-      if (!n.ok) { err.textContent = t("That doesn't look like a relay URL."); return; }
+      if (!n.ok) { setErr(t("That doesn't look like a relay URL.")); return; }
       // The clamped value, written back into the field — a silent change to what was
       // typed would sit on screen looking like what the user entered (see default-zap).
       addInput.value = n.url;
       if (RH.hasRelay(relayList.map((r) => r.url), n.url)) {
-        err.textContent = t('That relay is already in your list.');
+        setErr(t('That relay is already in your list.'), true);
         return;
       }
 
@@ -23744,7 +23748,7 @@
     // A field edit means the question on screen is about a URL that is no longer in the
     // field; "Add anyway" must not add something other than what the user is looking at.
     addInput.addEventListener('input', () => {
-      err.textContent = '';
+      setErr('');
       if (addConfirmRow.hidden) return;
       addPending = '';
       addConfirmRow.hidden = true;
@@ -23757,7 +23761,7 @@
       addConfirmRow.hidden = true;
       const RH = self.SidecarRelayHealth;
       if (RH && RH.hasRelay(relayList.map((r) => r.url), url)) {
-        err.textContent = t('That relay is already in your list.');
+        setErr(t('That relay is already in your list.'), true);
         return;
       }
       relayList.push({ url, read: true, write: true });
@@ -23770,10 +23774,10 @@
     });
 
     publishBtn.addEventListener('click', async () => {
-      err.textContent = '';
-      if (!relayList.length) { err.textContent = t('Add at least one relay first.'); return; }
+      setErr('');
+      if (!relayList.length) { setErr(t('Add at least one relay first.')); return; }
       if (!relayList.some((r) => r.read || r.write)) {
-        err.textContent = t('Check Read or Write on at least one relay first.');
+        setErr(t('Check Read or Write on at least one relay first.'));
         return;
       }
       publishBtn.disabled = true;
@@ -23788,7 +23792,7 @@
           maybeOfferNip65Only(active.pubkey);
         }
       } catch (e) {
-        err.textContent = e.message;
+        setErr(e.message);
         toast(e.message, 'error');
       }
       publishBtn.disabled = false;
@@ -23842,11 +23846,11 @@
     }
 
     refreshBtn.addEventListener('click', () => {
-      err.textContent = '';
+      setErr('');
       loadEditor(true);
     });
     retryBtn.addEventListener('click', () => {
-      err.textContent = '';
+      setErr('');
       // Drop any hung in-flight lookup without erasing the remembered fallback on disk.
       nip65Inflight.delete(active.pubkey);
       loadEditor(true);
@@ -30474,11 +30478,17 @@
     relayAddConfirm.classList.add('hidden');
   }
 
+  function setRelayAddError(msg, isWarn = false) {
+    const el = $('relay-add-error');
+    el.classList.toggle('warn', isWarn);
+    el.textContent = msg;
+  }
+
   async function saveRelayAdd(url) {
     const relays = await call({ type: 'SIDECAR_GET_RELAYS' });
     const RH = self.SidecarRelayHealth;
     if (RH && RH.hasRelay(Object.keys(relays || {}), url)) {
-      $('relay-add-error').textContent = t('That relay is already in your list.');
+      setRelayAddError(t('That relay is already in your list.'), true);
       hideRelayAddConfirm();
       return;
     }
@@ -30494,7 +30504,7 @@
   // leaving it up would let "Add anyway" add something other than what the user is now
   // looking at.
   $('relay-input').addEventListener('input', () => {
-    $('relay-add-error').textContent = '';
+    setRelayAddError('');
     hideRelayAddConfirm();
   });
 
@@ -30503,20 +30513,20 @@
     const addBtn = $('relay-add');
     if (addBtn.disabled) return; // a probe from the previous click is still out
     if (!input.value.trim()) return;
-    $('relay-add-error').textContent = '';
+    setRelayAddError('');
     hideRelayAddConfirm();
 
     const RH = self.SidecarRelayHealth;
     if (!RH) return; // the module is on every panel load; without it Add does nothing, like Check
     const n = RH.normalizeRelayUrl(input.value);
-    if (!n.ok) { $('relay-add-error').textContent = t("That doesn't look like a relay URL."); return; }
+    if (!n.ok) { setRelayAddError(t("That doesn't look like a relay URL.")); return; }
     // The clamped value, written back into the field — a silent change to what was
     // typed would sit on screen looking like what the user entered (see default-zap).
     input.value = n.url;
 
     const relays = await call({ type: 'SIDECAR_GET_RELAYS' });
     if (RH.hasRelay(Object.keys(relays || {}), n.url)) {
-      $('relay-add-error').textContent = t('That relay is already in your list.');
+      setRelayAddError(t('That relay is already in your list.'), true);
       return;
     }
 

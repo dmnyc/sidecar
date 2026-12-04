@@ -747,6 +747,8 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline-of
 
 .error { color: var(--red); font-size: 13px; min-height: 18px; margin: 4px 0; }
 .error:empty { display: none; }
+/* Non-destructive notice in an inline feedback slot — warm amber instead of red. */
+.error.warn { color: var(--warn); }
 /* urgent unlock warning as failed attempts near the auto-erase threshold */
 .error.unlock-danger { font-weight: 700; }
 /* A wallet notice isn't a mistake to correct, just an explanation — gold, not red. */

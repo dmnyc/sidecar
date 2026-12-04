@@ -93,16 +93,19 @@ test('NIP-65 external edits refresh from the editor, overview refresh, and backg
       const s = document.querySelector('.nip65-setting');
       const inp = s.querySelector('input[type="text"]');
       const btn = s.querySelector('.row-actions button');
+      const errEl = s.querySelector('.error');
       inp.value = 'v4-a.example.com';
       inp.dispatchEvent(new Event('input', { bubbles: true }));
       btn.click();
       return {
-        err: s.querySelector('.error')?.textContent || '',
+        err: errEl?.textContent || '',
+        warn: errEl?.classList.contains('warn') || false,
         val: inp.value,
         count: s.querySelectorAll('.nip65-url').length,
       };
     })()`);
     assert.equal(dupNip65.err, 'That relay is already in your list.');
+    assert.equal(dupNip65.warn, true, 'duplicate notice uses warn tone, not destructive red');
     assert.equal(dupNip65.val, 'wss://v4-a.example.com');
     assert.equal(dupNip65.count, 2, 'no duplicate row added');
     await shot('relays-duplicate-warn');
@@ -126,17 +129,19 @@ test('NIP-65 external edits refresh from the editor, overview refresh, and backg
       const existing = document.querySelector('#relay-list .item-sub')?.textContent?.trim();
       const before = document.querySelectorAll('#relay-list .item').length;
       const inp = document.getElementById('relay-input');
+      const errEl = document.getElementById('relay-add-error');
       inp.value = existing + '/';
       inp.dispatchEvent(new Event('input', { bubbles: true }));
       document.getElementById('relay-add').click();
       for (let i = 0; i < 40; i++) {
-        const text = document.getElementById('relay-add-error')?.textContent || '';
-        if (text) return { err: text, before, after: document.querySelectorAll('#relay-list .item').length };
+        const text = errEl?.textContent || '';
+        if (text) return { err: text, warn: errEl.classList.contains('warn'), before, after: document.querySelectorAll('#relay-list .item').length };
         await new Promise((r) => setTimeout(r, 25));
       }
-      return { err: document.getElementById('relay-add-error')?.textContent || '', before, after: document.querySelectorAll('#relay-list .item').length };
+      return { err: errEl?.textContent || '', warn: errEl?.classList.contains('warn') || false, before, after: document.querySelectorAll('#relay-list .item').length };
     })()`);
     assert.equal(dupSettings.err, 'That relay is already in your list.');
+    assert.equal(dupSettings.warn, true, 'Settings duplicate notice uses warn tone');
     assert.equal(dupSettings.after, dupSettings.before, 'Settings does not add a duplicate relay');
     assert.ok(await x.evaluate(click('#settings-close')));
     await x.waitFor(`document.getElementById('view-settings').classList.contains('hidden')`, 15000);
