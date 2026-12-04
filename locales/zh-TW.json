@@ -721,7 +721,6 @@
   "Relay list published": "中繼站清單已發布",
   "Loaded from your published relay list.": "已從您發布的中繼站清單載入。",
   "Relays did not answer — showing your last known list.": "中繼站沒有回應，顯示您最後已知的清單。",
-  "Not published yet — starting from your configured relays.": "尚未發布，將從您設定的中繼站開始。",
   "Could not load your relay list. Retry before publishing.": "無法載入您的中繼站清單。請重試後再發布。",
   "Loading your relay list…": "正在載入您的中繼站清單…",
   "Switch to your relay list?": "要切換到您的中繼站清單嗎？",
@@ -2479,5 +2478,13 @@
   "Your reply opens as soon as the post in progress is out.": "進行中的貼文送出後，你的回覆就會開啟。",
   "That isn’t a post you can reply to.": "這不是可以回覆的貼文。",
   "Couldn’t find a post where you clicked.": "在您點擊的位置找不到貼文。",
-  "That relay is already in your list.": "這個中繼站已經在您的清單中。"
+  "That relay is already in your list.": "這個中繼站已經在您的清單中。",
+  "Reset to default relays": "重設為預設中繼站",
+  "Bootstrap relays reset to defaults": "引導中繼站已重設為預設值",
+  "Your starter relays": "您的初始中繼站",
+  "Nostr apps use your relay list to find your profile and deliver replies. Sidecar can publish a reliable starter list now — you can edit it anytime on your Profile tab.": "Nostr 應用程式會透過您的中繼站清單尋找個人檔案並傳遞回覆。Sidecar 現在可以為您發布一份可靠的初始清單，之後隨時都能在「個人檔案」分頁中編輯。",
+  "Publish starter relay list": "發布初始中繼站清單",
+  "Profile and relay list saved": "個人檔案與中繼站清單已儲存",
+  "Starter relay list published": "初始中繼站清單已發布",
+  "Not published yet — starting from recommended starter relays.": "尚未發布，將從推薦的初始中繼站開始。"
 }

@@ -723,7 +723,6 @@
   "Relay list published": "Relay listesi yayınlandı",
   "Loaded from your published relay list.": "Yayınlanmış relay listenizden yüklendi.",
   "Relays did not answer — showing your last known list.": "Relay’ler yanıt vermedi — bilinen son listeniz gösteriliyor.",
-  "Not published yet — starting from your configured relays.": "Henüz yayınlanmadı — yapılandırdığınız relay’lerden başlanıyor.",
   "Could not load your relay list. Retry before publishing.": "Relay listeniz yüklenemedi. Yayınlamadan önce yeniden deneyin.",
   "Loading your relay list…": "Relay listeniz yükleniyor…",
   "Switch to your relay list?": "Relay listenize geçilsin mi?",
@@ -2574,5 +2573,13 @@
   "Your reply opens as soon as the post in progress is out.": "Yanıtın, süren gönderi çıkar çıkmaz açılır.",
   "That isn’t a post you can reply to.": "Bu, yanıtlayabileceğin bir gönderi değil.",
   "Couldn’t find a post where you clicked.": "Tıkladığınız yerde bir gönderi bulunamadı.",
-  "That relay is already in your list.": "Bu relay zaten listenizde."
+  "That relay is already in your list.": "Bu relay zaten listenizde.",
+  "Reset to default relays": "Varsayılan relay’lere sıfırla",
+  "Bootstrap relays reset to defaults": "Bootstrap relay’leri varsayılanlara sıfırlandı",
+  "Your starter relays": "Başlangıç relay’leriniz",
+  "Nostr apps use your relay list to find your profile and deliver replies. Sidecar can publish a reliable starter list now — you can edit it anytime on your Profile tab.": "Nostr uygulamaları profilinizi bulmak ve yanıtları iletmek için relay listenizi kullanır. Sidecar şimdi güvenilir bir başlangıç listesi yayınlayabilir — bunu istediğiniz zaman Profil sekmesinden düzenleyebilirsiniz.",
+  "Publish starter relay list": "Başlangıç relay listesini yayınla",
+  "Profile and relay list saved": "Profil ve relay listesi kaydedildi",
+  "Starter relay list published": "Başlangıç relay listesi yayınlandı",
+  "Not published yet — starting from recommended starter relays.": "Henüz yayınlanmadı — önerilen başlangıç relay’lerinden başlanıyor."
 }

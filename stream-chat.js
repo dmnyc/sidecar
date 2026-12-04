@@ -407,7 +407,8 @@
         const batch=[...profileQueue].slice(0,12),pending=profilePending,activePool=pool,signal=abort.signal;
         batch.forEach(k=>{profileQueue.delete(k);pending.add(k);profileAttempts.set(k,(profileAttempts.get(k) || 0)+1);});profileWorkers++;
         const onProfile=(key,p)=>receivedProfile(key,p,token);
-        const request=bridge()?.profiles?bridge().profiles(batch,onProfile,signal):SidecarStreams.profileBatch({pool:activePool,sources:['wss://purplepag.es',...sources()],keys:batch,signal,verify:NostrTools.verifyEvent,onProfile});
+        const indexers=(typeof self!=='undefined' && self.SidecarRelayPolicy && self.SidecarRelayPolicy.INDEXER_RELAYS) || ['wss://purplepag.es'];
+        const request=bridge()?.profiles?bridge().profiles(batch,onProfile,signal):SidecarStreams.profileBatch({pool:activePool,sources:[...indexers,...sources()],keys:batch,signal,verify:NostrTools.verifyEvent,onProfile});
         Promise.resolve(request).then(found=>{if(token===run)for(const [key,p] of found || [])if(p)onProfile(key,p);}).catch(()=>{}).finally(()=>{
           batch.forEach(k=>pending.delete(k));if(token!==run)return;profileWorkers--;
           drainProfiles(token);

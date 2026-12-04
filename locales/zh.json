@@ -721,7 +721,6 @@
   "Relay list published": "relay 列表已发布",
   "Loaded from your published relay list.": "已从你已发布的 relay 列表加载。",
   "Relays did not answer — showing your last known list.": "relay 没有响应，显示的是你最近一次已知的列表。",
-  "Not published yet — starting from your configured relays.": "尚未发布，将从你已配置的 relay 开始。",
   "Could not load your relay list. Retry before publishing.": "无法加载你的 relay 列表。请重试后再发布。",
   "Loading your relay list…": "正在加载你的 relay 列表……",
   "Switch to your relay list?": "切换到你的 relay 列表？",
@@ -2479,5 +2478,13 @@
   "Your reply opens as soon as the post in progress is out.": "正在进行的帖子发出后，你的回复就会打开。",
   "That isn’t a post you can reply to.": "这不是可以回复的帖子。",
   "Couldn’t find a post where you clicked.": "在您点击的位置找不到帖子。",
-  "That relay is already in your list.": "这个 relay 已经在你的列表中。"
+  "That relay is already in your list.": "这个 relay 已经在你的列表中。",
+  "Reset to default relays": "重置为默认 relay",
+  "Bootstrap relays reset to defaults": "引导 relay 已重置为默认值",
+  "Your starter relays": "你的初始 relay",
+  "Nostr apps use your relay list to find your profile and deliver replies. Sidecar can publish a reliable starter list now — you can edit it anytime on your Profile tab.": "Nostr 应用会通过你的 relay 列表查找个人资料并送达回复。Sidecar 现在可以为你发布一份可靠的初始列表，之后随时可在“个人资料”标签页中编辑。",
+  "Publish starter relay list": "发布初始 relay 列表",
+  "Profile and relay list saved": "个人资料和 relay 列表已保存",
+  "Starter relay list published": "初始 relay 列表已发布",
+  "Not published yet — starting from recommended starter relays.": "尚未发布，将从推荐的初始 relay 开始。"
 }

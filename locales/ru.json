@@ -727,7 +727,6 @@
   "Relay list published": "Список релеев опубликован",
   "Loaded from your published relay list.": "Загружено из вашего опубликованного списка релеев.",
   "Relays did not answer — showing your last known list.": "Релеи не ответили — показан последний известный список.",
-  "Not published yet — starting from your configured relays.": "Ещё не опубликован — начинаем с настроенных релеев.",
   "Could not load your relay list. Retry before publishing.": "Не удалось загрузить список релеев. Повторите попытку перед публикацией.",
   "Loading your relay list…": "Загрузка списка релеев…",
   "Switch to your relay list?": "Перейти на ваш список релеев?",
@@ -2764,5 +2763,13 @@
   "Your reply opens as soon as the post in progress is out.": "Ответ откроется, как только текущая запись будет отправлена.",
   "That isn’t a post you can reply to.": "На это нельзя ответить: это не запись.",
   "Couldn’t find a post where you clicked.": "В месте клика не найдена публикация.",
-  "That relay is already in your list.": "Этот релей уже есть в вашем списке."
+  "That relay is already in your list.": "Этот релей уже есть в вашем списке.",
+  "Reset to default relays": "Сбросить к релеям по умолчанию",
+  "Bootstrap relays reset to defaults": "Стартовые релеи сброшены к значениям по умолчанию",
+  "Your starter relays": "Ваши стартовые релеи",
+  "Nostr apps use your relay list to find your profile and deliver replies. Sidecar can publish a reliable starter list now — you can edit it anytime on your Profile tab.": "Приложения Nostr используют ваш список релеев, чтобы находить профиль и доставлять ответы. Sidecar может сейчас опубликовать надёжный стартовый список — вы сможете изменить его в любой момент на вкладке «Профиль».",
+  "Publish starter relay list": "Опубликовать стартовый список релеев",
+  "Profile and relay list saved": "Профиль и список релеев сохранены",
+  "Starter relay list published": "Стартовый список релеев опубликован",
+  "Not published yet — starting from recommended starter relays.": "Ещё не опубликован — начинаем с рекомендованных стартовых релеев."
 }

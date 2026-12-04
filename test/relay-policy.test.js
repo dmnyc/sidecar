@@ -241,3 +241,55 @@ test('the uploader message uses the requested account and preserves its relay po
   assert.equal(result['wss://mine-write'].write, true);
   assert.deepEqual(plain(await dispatch({ type: 'SIDECAR_GET_ACCOUNT_RELAYS' }, b.relaysForAccount, KS)), CONFIGURED);
 });
+
+// ---- built-in relay sets, indexers, starter relays, reset-to-defaults ------------------
+
+test('indexer, starter, and default relay helpers enforce single source of truth', () => {
+  assert.ok(P.INDEXER_RELAYS.includes('wss://purplepag.es'));
+  assert.ok(P.INDEXER_RELAYS.includes('wss://profiles.nostr1.com'));
+  assert.ok(P.INDEXER_RELAYS.includes('wss://user.kindpag.es'));
+  assert.ok(!P.INDEXER_RELAYS.includes('wss://indexer.coracle.social'),
+    'indexer.coracle.social serves kind:10002 only, not kind:0 profiles');
+  assert.ok(P.NIP65_INDEXER_RELAYS.includes('wss://indexer.coracle.social'));
+  for (const u of P.INDEXER_RELAYS) assert.ok(P.NIP65_INDEXER_RELAYS.includes(u));
+  for (const u of P.NIP65_INDEXER_RELAYS) {
+    assert.equal(P.isIndexerUrl(u), true);
+    assert.equal(P.isIndexerUrl(u.toUpperCase() + '/'), true);
+  }
+  assert.equal(P.isIndexerUrl('wss://relay.primal.net'), false);
+
+  const starters = P.starterRelayList();
+  assert.deepEqual([...starters].map((r) => r.url), [...P.STARTER_RELAYS]);
+  assert.ok(starters.every((r) => r.read === true && r.write === true));
+
+  const m1 = P.defaultRelayMap();
+  const m2 = P.defaultRelayMap();
+  assert.notEqual(m1, m2, 'defaultRelayMap returns a fresh mutable copy');
+  assert.equal(P.sameRelayMap(m1, P.DEFAULT_RELAYS), true);
+  m2['wss://relay.primal.net'].write = false;
+  assert.equal(P.sameRelayMap(m1, m2), false);
+  assert.equal(P.sameRelayMap(
+    { 'WSS://Relay.Primal.Net/': { read: true, write: true } },
+    { 'wss://relay.primal.net': { read: true, write: true } }
+  ), true);
+});
+
+test('SIDECAR_SET_RELAYS with relays: null clears custom override so maintained defaults apply', () => {
+  const start = bg.indexOf("case 'SIDECAR_SET_RELAYS':");
+  assert.ok(start > 0);
+  const handler = bg.slice(start, bg.indexOf("break;", start) + 6);
+  assert.match(handler, /message\.relays === null/);
+  assert.match(handler, /chrome\.storage\.local\.remove\('sidecar_relays'/);
+  assert.match(handler, /defaultRelayMap\(\)/);
+});
+
+test('new-account profile wizard offers starter kind:10002 relay list and enables nip65Only when published', () => {
+  const sp = read('sidepanel.js');
+  const start = sp.indexOf('function profileSetupWizard(');
+  assert.ok(start > 0);
+  const wiz = sp.slice(start, start + 14000);
+  assert.match(wiz, /starterRelayList\(\)/);
+  assert.match(wiz, /Publish starter relay list/);
+  assert.match(wiz, /publishNip65\(/);
+  assert.match(wiz, /SIDECAR_SET_NIP65_ONLY/);
+});

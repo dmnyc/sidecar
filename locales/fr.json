@@ -684,7 +684,6 @@
   "Relay list published": "Liste de relais publiée",
   "Loaded from your published relay list.": "Chargé depuis votre liste de relais publiée.",
   "Relays did not answer — showing your last known list.": "Les relais n’ont pas répondu — votre dernière liste connue est affichée.",
-  "Not published yet — starting from your configured relays.": "Pas encore publiée — vos relais configurés servent de point de départ.",
   "Could not load your relay list. Retry before publishing.": "Impossible de charger votre liste de relais. Réessayez avant de publier.",
   "Loading your relay list…": "Chargement de votre liste de relais…",
   "Switch to your relay list?": "Passer à votre liste de relais ?",
@@ -2669,5 +2668,13 @@
   "Your reply opens as soon as the post in progress is out.": "Votre réponse s’ouvrira dès que la publication en cours sera partie.",
   "That isn’t a post you can reply to.": "Ce n’est pas une publication à laquelle vous pouvez répondre.",
   "Couldn’t find a post where you clicked.": "Aucune publication trouvée à l’endroit où vous avez cliqué.",
-  "That relay is already in your list.": "Ce relais est déjà dans votre liste."
+  "That relay is already in your list.": "Ce relais est déjà dans votre liste.",
+  "Reset to default relays": "Rétablir les relais par défaut",
+  "Bootstrap relays reset to defaults": "Relais d’amorçage rétablis par défaut",
+  "Your starter relays": "Vos relais de départ",
+  "Nostr apps use your relay list to find your profile and deliver replies. Sidecar can publish a reliable starter list now — you can edit it anytime on your Profile tab.": "Les applications Nostr utilisent votre liste de relais pour trouver votre profil et acheminer les réponses. Sidecar peut publier dès maintenant une liste de départ fiable — vous pourrez la modifier à tout moment dans l’onglet Profil.",
+  "Publish starter relay list": "Publier la liste de relais de départ",
+  "Profile and relay list saved": "Profil et liste de relais enregistrés",
+  "Starter relay list published": "Liste de relais de départ publiée",
+  "Not published yet — starting from recommended starter relays.": "Pas encore publiée — les relais de départ recommandés servent de point de départ."
 }

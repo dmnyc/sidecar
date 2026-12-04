@@ -1,6 +1,6 @@
 # Sidecar Privacy Policy
 
-_Last updated: 2026-11-20_
+_Last updated: 2026-12-03_
 
 Sidecar is a browser extension that acts as a Nostr signer (NIP-07) and a
 Lightning wallet client (Nostr Wallet Connect / NIP-47). It is designed so that
@@ -15,7 +15,8 @@ what it sends, and what it does not do.
   rest and used only locally to produce signatures.
 - Sidecar collects **no analytics, no telemetry, and no tracking** of any kind.
 - The only servers Sidecar contacts are ones tied to an action you take: the
-  **Nostr relays you configure**, **your own Lightning wallet** (via the Nostr
+  **Nostr relays you configure** (or the default bootstrap relays and public
+  metadata indexers named below), **your own Lightning wallet** (via the Nostr
   Wallet Connect string you provide), and a few services described below (link
   previews, media uploads, live video, and @-mention search). Nothing is sent to
   the developer.
@@ -62,7 +63,23 @@ Sidecar only talks to services **you choose**:
 
 - **Nostr relays** — to read your profile/metadata and to publish events you
   sign (e.g. your kind 0 profile, or backups you choose to store). You control
-  the relay list.
+  the relay list. For an account that has not yet configured or published its
+  own relay list, Sidecar starts with five default bootstrap relays:
+  **relay.primal.net**, **relay.ditto.pub**, **relay.nostr.net**, and
+  **nostr.data.haus** (read and write), plus **relay.nos.social** (read-only).
+  During new-account setup, Sidecar offers to publish those four open
+  read/write relays as your starter NIP-65 (`kind:10002`) relay list so other
+  Nostr apps can find your profile and deliver replies. You can edit or replace
+  your relays at any time on the Profile tab or in Settings.
+- **Public metadata indexers** — to discover NIP-65 (`kind:10002`) relay
+  lists, profiles (`kind:0`), and follow lists (`kind:3`) reliably across
+  accounts, Sidecar queries a small set of public Nostr indexers:
+  **purplepag.es**, **profiles.nostr1.com**, and **user.kindpag.es** (for
+  profiles, follow lists, and relay lists), plus **indexer.coracle.social**
+  (for `kind:10002` relay lists). When you publish a relay list, Sidecar also
+  sends that `kind:10002` event to those NIP-65 indexers so other clients can
+  discover your relays, unless you turn off **Use bootstrap relays** for that
+  account.
 - **Your Lightning wallet** — payments and invoices go to the wallet you connect
   via Nostr Wallet Connect. Sidecar never holds your funds. One thing worth
   naming: a Podcasting 2.0 boost carries the message you write and the name you
@@ -108,7 +125,8 @@ Sidecar only talks to services **you choose**:
   address in the announcement, so that host sees your IP address and which stream
   you are watching, as with any video link; stream artwork and host pictures load
   from their own addresses the same way, with no referrer. A stream's zap total is
-  read from public relays (those three, the stream's own, and purplepag.es,
+  read from public relays (those three, the stream's own, the public profile
+  indexers purplepag.es, profiles.nostr1.com, and user.kindpag.es, plus
   nostr.wine and relay.snort.social), then, once the player is up, from up to ten
   more: nostr21.com, relay.ditto.pub, nostr-01.yakihonne.com, relay.nostr.net,
   soloco.nl, and the five most requested in the zap receipts already read. Each
@@ -131,8 +149,9 @@ Sidecar only talks to services **you choose**:
   Sidecar checks before showing them. If the default does not answer, Sidecar asks the
   search relays on your own list instead, when you have one; a relay you chose is never
   replaced by another. Names your relays did not
-  return for people you follow are asked of purplepag.es, the profile aggregator
-  Sidecar reads from everywhere else.
+  return for people you follow are asked of the public profile indexers
+  (purplepag.es, profiles.nostr1.com, and user.kindpag.es) Sidecar reads from
+  everywhere else.
 
 - **Bitcoin price** — to show your balance in a local currency, and the price
   chart, Sidecar asks **mempool.space** or **Coinbase** for the price, whichever

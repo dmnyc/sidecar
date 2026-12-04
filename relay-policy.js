@@ -11,9 +11,89 @@
 // the panel alike, because the failure it fixes was two copies of one rule, and a second
 // copy of the fix would drift the same way.
 //
-// Pure: no storage, no network. Callers bring the three inputs.
+// All built-in relay sets live here too — bootstrap defaults, new-account starter relays,
+// and public metadata/NIP-65 indexers — so the worker, panel, composer, thread view,
+// streams, relay-doctor, and the PRIVACY.md drift test all read one source of truth.
+//
+// Pure: no storage, no network. Callers bring the inputs.
 
 (function () {
+  // Public relays that index replaceable identity/list kinds (kind:0 profiles, kind:3
+  // follow lists, kind:10002 relay lists). Queried for metadata discovery so a single
+  // indexer outage never breaks profile or follow-list loading.
+  const INDEXER_RELAYS = Object.freeze([
+    'wss://purplepag.es',
+    'wss://profiles.nostr1.com',
+    'wss://user.kindpag.es',
+  ]);
+
+  // Indexers queried specifically for NIP-65 (kind:10002) relay-list discovery and
+  // publication. Adds Coracle's dedicated NIP-65/NIP-51 indexer alongside the general
+  // metadata indexers above.
+  const NIP65_INDEXER_RELAYS = Object.freeze([
+    'wss://purplepag.es',
+    'wss://indexer.coracle.social',
+    'wss://profiles.nostr1.com',
+    'wss://user.kindpag.es',
+  ]);
+
+  // Vetted open read+write relays offered as a starter NIP-65 (kind:10002) relay list
+  // for brand-new accounts (within NIP-65's 2–4 relay recommendation).
+  const STARTER_RELAYS = Object.freeze([
+    'wss://relay.primal.net',
+    'wss://relay.ditto.pub',
+    'wss://relay.nostr.net',
+    'wss://nostr.data.haus',
+  ]);
+
+  // Default bootstrap relays used before an account publishes its own NIP-65 list (or
+  // while "Use bootstrap relays" is on). Measured for liveness and follow-list retention;
+  // relay.nos.social keeps lists reliably so it is read-only.
+  const DEFAULT_RELAYS = Object.freeze({
+    'wss://relay.primal.net': Object.freeze({ read: true, write: true }),
+    'wss://relay.ditto.pub': Object.freeze({ read: true, write: true }),
+    'wss://relay.nostr.net': Object.freeze({ read: true, write: true }),
+    'wss://nostr.data.haus': Object.freeze({ read: true, write: true }),
+    'wss://relay.nos.social': Object.freeze({ read: true, write: false }),
+  });
+
+  function normUrl(url) {
+    return String(url || '').trim().replace(/\/+$/, '').toLowerCase();
+  }
+
+  const INDEXER_SET = new Set(NIP65_INDEXER_RELAYS.map(normUrl));
+  function isIndexerUrl(url) {
+    return INDEXER_SET.has(normUrl(url));
+  }
+
+  function starterRelayList() {
+    return STARTER_RELAYS.map((url) => ({ url, read: true, write: true }));
+  }
+
+  function defaultRelayMap() {
+    const out = {};
+    for (const [url, flags] of Object.entries(DEFAULT_RELAYS)) {
+      out[url] = { read: flags.read, write: flags.write };
+    }
+    return out;
+  }
+
+  function sameRelayMap(a, b) {
+    const ak = Object.keys(a || {}).map(normUrl).sort();
+    const bk = Object.keys(b || {}).map(normUrl).sort();
+    if (ak.length !== bk.length) return false;
+    const am = new Map(Object.entries(a || {}).map(([u, f]) => [normUrl(u), f || {}]));
+    const bm = new Map(Object.entries(b || {}).map(([u, f]) => [normUrl(u), f || {}]));
+    for (let i = 0; i < ak.length; i++) {
+      if (ak[i] !== bk[i]) return false;
+      const fa = am.get(ak[i]);
+      const fb = bm.get(bk[i]);
+      if ((fa.read !== false) !== (fb.read !== false)) return false;
+      if ((fa.write !== false) !== (fb.write !== false)) return false;
+    }
+    return true;
+  }
+
   // A kind:10002's r tags as { read, write }, or null when it names no relay. An r tag
   // with no marker is both.
   function listFromTags(tags) {
@@ -102,7 +182,21 @@
     return false;
   }
 
-  const api = { listFromTags, relayMap, writeRelays, readRelays, isPrivateAddress };
+  const api = {
+    INDEXER_RELAYS,
+    NIP65_INDEXER_RELAYS,
+    STARTER_RELAYS,
+    DEFAULT_RELAYS,
+    isIndexerUrl,
+    starterRelayList,
+    defaultRelayMap,
+    sameRelayMap,
+    listFromTags,
+    relayMap,
+    writeRelays,
+    readRelays,
+    isPrivateAddress,
+  };
   if (typeof self !== 'undefined') self.SidecarRelayPolicy = api;
   if (typeof globalThis !== 'undefined') globalThis.SidecarRelayPolicy = api;
 })();
