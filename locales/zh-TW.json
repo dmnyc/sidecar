@@ -617,7 +617,6 @@
   "A sentence or two about you.": "用一兩句話介紹自己。",
   "Write a short bio": "寫一段簡短自介",
   "Optional — you can flesh out your profile next.": "選填：接下來可以再補充您的個人檔案。",
-  "Finish": "完成",
   "No polls yet. The composer can post one.": "還沒有投票。可以在撰寫區發布一個。",
   "Looking for your polls…": "正在尋找您的投票…",
   "This poll carries no options.": "此投票沒有任何選項。",
@@ -2481,11 +2480,9 @@
   "That relay is already in your list.": "這個中繼站已經在您的清單中。",
   "Reset to default relays": "重設為預設中繼站",
   "Bootstrap relays reset to defaults": "引導中繼站已重設為預設值",
-  "Your starter relays": "您的初始中繼站",
   "Profile and relay list saved": "個人檔案與中繼站清單已儲存",
   "Starter relay list published": "初始中繼站清單已發布",
   "Not published yet — starting from recommended starter relays.": "尚未發布，將從推薦的初始中繼站開始。",
-  "Other apps find your profile and send you replies through these.": "其他應用程式會透過這些中繼站找到您的個人檔案並傳送回覆給您。",
   "Keep at least two relays.": "請至少保留兩個中繼站。",
   "Publish starter relays": "發布初始中繼站",
   "Review the list": "檢視清單",
@@ -2497,5 +2494,10 @@
   "Uploads when you post": "發佈時上傳",
   "Upload the pictures before saving this draft to your relays.": "請先上傳圖片，再將這份草稿儲存到您的中繼站。",
   "Uploading the pictures first, so other devices can see them.": "正在先上傳圖片，讓其他裝置也能看到。",
-  "Upload media now": "立即上傳"
+  "Upload media now": "立即上傳",
+  "Publish your profile": "發布您的個人檔案",
+  "Publish your relay list": "發布您的中繼站清單",
+  "Your relays": "您的中繼站",
+  "Up to four relays.": "最多四個中繼站。",
+  "Published as your public relay list. Sidecar posts here instead of its default relays.": "發布為您的公開中繼站清單。Sidecar 會發到這裡，而不是它的預設中繼站。"
 }

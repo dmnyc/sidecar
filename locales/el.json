@@ -619,7 +619,6 @@
   "A sentence or two about you.": "Μία-δύο προτάσεις για εσάς.",
   "Write a short bio": "Γράψτε ένα σύντομο βιογραφικό",
   "Optional — you can flesh out your profile next.": "Προαιρετικό — μπορείτε να συμπληρώσετε το προφίλ σας στη συνέχεια.",
-  "Finish": "Ολοκλήρωση",
   "No polls yet. The composer can post one.": "Δεν υπάρχουν ακόμη δημοσκοπήσεις. Μπορείτε να δημοσιεύσετε μία από το πεδίο σύνταξης.",
   "Looking for your polls…": "Αναζήτηση των δημοσκοπήσεών σας…",
   "This poll carries no options.": "Αυτή η δημοσκόπηση δεν έχει επιλογές.",
@@ -2576,11 +2575,9 @@
   "That relay is already in your list.": "Αυτό το relay βρίσκεται ήδη στη λίστα σας.",
   "Reset to default relays": "Επαναφορά στα προεπιλεγμένα relay",
   "Bootstrap relays reset to defaults": "Τα relay εκκίνησης επαναφέρθηκαν στις προεπιλογές",
-  "Your starter relays": "Τα αρχικά σας relay",
   "Profile and relay list saved": "Το προφίλ και η λίστα relay αποθηκεύτηκαν",
   "Starter relay list published": "Η αρχική λίστα relay δημοσιεύτηκε",
   "Not published yet — starting from recommended starter relays.": "Δεν έχει δημοσιευτεί ακόμη — ξεκινά από τα προτεινόμενα αρχικά relay.",
-  "Other apps find your profile and send you replies through these.": "Μέσα από αυτά τα relay οι άλλες εφαρμογές βρίσκουν το προφίλ σας και σας στέλνουν απαντήσεις.",
   "Keep at least two relays.": "Κρατήστε τουλάχιστον δύο relay.",
   "Publish starter relays": "Δημοσίευση αρχικών relay",
   "Review the list": "Έλεγχος της λίστας",
@@ -2593,5 +2590,10 @@
   "Uploads when you post": "Μεταφορτώνεται κατά τη δημοσίευση",
   "Upload the pictures before saving this draft to your relays.": "Μεταφορτώστε τις εικόνες πριν αποθηκεύσετε αυτό το πρόχειρο στα relay σας.",
   "Uploading the pictures first, so other devices can see them.": "Πρώτα μεταφορτώνονται οι εικόνες, ώστε να τις βλέπουν και άλλες συσκευές.",
-  "Upload media now": "Μεταφόρτωση τώρα"
+  "Upload media now": "Μεταφόρτωση τώρα",
+  "Publish your profile": "Δημοσιεύστε το προφίλ σας",
+  "Publish your relay list": "Δημοσιεύστε τη λίστα relay σας",
+  "Your relays": "Τα relay σας",
+  "Up to four relays.": "Έως τέσσερα relay.",
+  "Published as your public relay list. Sidecar posts here instead of its default relays.": "Δημοσιεύεται ως η δημόσια λίστα relay σας. Το Sidecar δημοσιεύει εδώ αντί για τα προεπιλεγμένα relay του."
 }

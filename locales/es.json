@@ -584,7 +584,6 @@
   "A sentence or two about you.": "Una o dos frases sobre ti.",
   "Write a short bio": "Escribe una biografía breve",
   "Optional — you can flesh out your profile next.": "Opcional — después puedes completar tu perfil.",
-  "Finish": "Finalizar",
   "No polls yet. The composer can post one.": "Aún no hay encuestas. Puedes publicar una desde el editor.",
   "Looking for your polls…": "Buscando tus encuestas…",
   "This poll carries no options.": "Esta encuesta no contiene opciones.",
@@ -2671,11 +2670,9 @@
   "That relay is already in your list.": "Ese relay ya está en tu lista.",
   "Reset to default relays": "Restablecer relays predeterminados",
   "Bootstrap relays reset to defaults": "Relays de arranque restablecidos a los valores predeterminados",
-  "Your starter relays": "Tus relays iniciales",
   "Profile and relay list saved": "Perfil y lista de relays guardados",
   "Starter relay list published": "Lista inicial de relays publicada",
   "Not published yet — starting from recommended starter relays.": "Aún no está publicada — se parte de los relays iniciales recomendados.",
-  "Other apps find your profile and send you replies through these.": "Otras apps encuentran tu perfil y te envían respuestas a través de estos.",
   "Keep at least two relays.": "Mantén al menos dos relays.",
   "Publish starter relays": "Publicar relays iniciales",
   "Review the list": "Revisar la lista",
@@ -2689,5 +2686,10 @@
   "Uploads when you post": "Se sube al publicar",
   "Upload the pictures before saving this draft to your relays.": "Sube las imágenes antes de guardar este borrador en tus relays.",
   "Uploading the pictures first, so other devices can see them.": "Primero se suben las imágenes, para que otros dispositivos puedan verlas.",
-  "Upload media now": "Subir ahora"
+  "Upload media now": "Subir ahora",
+  "Publish your profile": "Publica tu perfil",
+  "Publish your relay list": "Publica tu lista de relays",
+  "Your relays": "Tus relays",
+  "Up to four relays.": "Hasta cuatro relays.",
+  "Published as your public relay list. Sidecar posts here instead of its default relays.": "Se publica como tu lista pública de relays. Sidecar publica aquí en lugar de en sus relays predeterminados."
 }

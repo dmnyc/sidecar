@@ -617,7 +617,6 @@
   "A sentence or two about you.": "나를 소개하는 한두 문장.",
   "Write a short bio": "짧은 소개 작성",
   "Optional — you can flesh out your profile next.": "선택 사항 — 다음에 프로필을 더 채울 수 있어요.",
-  "Finish": "완료",
   "No polls yet. The composer can post one.": "아직 투표가 없어요. 작성기에서 올릴 수 있어요.",
   "Looking for your polls…": "내 투표를 찾는 중…",
   "This poll carries no options.": "이 투표에는 선택지가 없어요.",
@@ -2481,11 +2480,9 @@
   "That relay is already in your list.": "해당 릴레이는 이미 목록에 있어요.",
   "Reset to default relays": "기본 릴레이로 재설정",
   "Bootstrap relays reset to defaults": "부트스트랩 릴레이를 기본값으로 되돌렸어요",
-  "Your starter relays": "시작 릴레이",
   "Profile and relay list saved": "프로필과 릴레이 목록을 저장했어요",
   "Starter relay list published": "시작 릴레이 목록을 게시했어요",
   "Not published yet — starting from recommended starter relays.": "아직 게시되지 않았어요 — 추천 시작 릴레이로 시작해요.",
-  "Other apps find your profile and send you replies through these.": "다른 앱은 이 릴레이를 통해 프로필을 찾고 답글을 보내요.",
   "Keep at least two relays.": "릴레이를 두 개 이상 남겨 주세요.",
   "Publish starter relays": "시작 릴레이 게시",
   "Review the list": "목록 검토",
@@ -2497,5 +2494,10 @@
   "Uploads when you post": "게시할 때 업로드돼요",
   "Upload the pictures before saving this draft to your relays.": "이 초안을 릴레이에 저장하기 전에 사진을 업로드해 주세요.",
   "Uploading the pictures first, so other devices can see them.": "다른 기기에서도 볼 수 있도록 사진을 먼저 업로드하고 있어요.",
-  "Upload media now": "지금 업로드"
+  "Upload media now": "지금 업로드",
+  "Publish your profile": "프로필 게시",
+  "Publish your relay list": "릴레이 목록 게시",
+  "Your relays": "내 릴레이",
+  "Up to four relays.": "릴레이는 최대 4개입니다.",
+  "Published as your public relay list. Sidecar posts here instead of its default relays.": "공개 릴레이 목록으로 게시됩니다. Sidecar는 기본 릴레이 대신 여기에 게시합니다."
 }

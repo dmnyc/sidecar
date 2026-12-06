@@ -45,11 +45,12 @@ describe('relay-policy.js <-> PRIVACY.md sync', () => {
     }
   });
 
-  it('keeps STARTER_RELAYS within NIP-65 2-4 write-enabled defaults', () => {
-    assert.ok(policy.STARTER_RELAYS.length >= 2 && policy.STARTER_RELAYS.length <= 4);
-    for (const url of policy.STARTER_RELAYS) {
-      const def = policy.DEFAULT_RELAYS[url];
-      assert.ok(def && def.read && def.write, `Starter relay ${url} must be a read+write default relay`);
-    }
+  it('ticks a NIP-65-sized pick (2-4) from a pool wide enough to spread new accounts out', () => {
+    assert.ok(policy.STARTER_PICK >= 2 && policy.STARTER_PICK <= 4);
+    assert.ok(policy.STARTER_RELAYS.length >= policy.STARTER_PICK * 2, 'a pool barely bigger than the pick puts every account on the same relays');
+    assert.ok(policy.STARTER_REACH >= 1 && 1 + policy.STARTER_REACH < policy.STARTER_RELAYS.length);
+    for (const u of policy.STARTER_LARGE) assert.ok(policy.STARTER_RELAYS.includes(u), u + ' is not in the pool');
+    assert.ok(policy.STARTER_MAX >= policy.STARTER_PICK && policy.STARTER_MAX <= 4, 'NIP-65 asks for two to four');
+    for (const url of policy.STARTER_RELAYS) assert.match(url, /^wss:\/\/[^/]+$/);
   });
 });

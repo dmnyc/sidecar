@@ -619,7 +619,6 @@
   "A sentence or two about you.": "Sizinle ilgili bir iki cümle.",
   "Write a short bio": "Kısa bir biyografi yazın",
   "Optional — you can flesh out your profile next.": "İsteğe bağlı — profilinizi bir sonraki adımda zenginleştirebilirsiniz.",
-  "Finish": "Bitir",
   "No polls yet. The composer can post one.": "Henüz anket yok. Yazma alanından bir tane paylaşabilirsiniz.",
   "Looking for your polls…": "Anketleriniz aranıyor…",
   "This poll carries no options.": "Bu anketin seçeneği yok.",
@@ -2576,11 +2575,9 @@
   "That relay is already in your list.": "Bu relay zaten listenizde.",
   "Reset to default relays": "Varsayılan relay’lere sıfırla",
   "Bootstrap relays reset to defaults": "Bootstrap relay’leri varsayılanlara sıfırlandı",
-  "Your starter relays": "Başlangıç relay’leriniz",
   "Profile and relay list saved": "Profil ve relay listesi kaydedildi",
   "Starter relay list published": "Başlangıç relay listesi yayınlandı",
   "Not published yet — starting from recommended starter relays.": "Henüz yayınlanmadı — önerilen başlangıç relay’lerinden başlanıyor.",
-  "Other apps find your profile and send you replies through these.": "Diğer uygulamalar profilinizi bu relay’ler üzerinden bulur ve size yanıtları bunlarla iletir.",
   "Keep at least two relays.": "En az iki relay bırakın.",
   "Publish starter relays": "Başlangıç relay’lerini yayınla",
   "Review the list": "Listeyi incele",
@@ -2593,5 +2590,10 @@
   "Uploads when you post": "Paylaştığınızda yüklenir",
   "Upload the pictures before saving this draft to your relays.": "Bu taslağı relay’lerinize kaydetmeden önce görselleri yükleyin.",
   "Uploading the pictures first, so other devices can see them.": "Görseller önce yükleniyor, böylece diğer cihazlar da görebilir.",
-  "Upload media now": "Şimdi yükle"
+  "Upload media now": "Şimdi yükle",
+  "Publish your profile": "Profilini yayınla",
+  "Publish your relay list": "Relay listeni yayınla",
+  "Your relays": "Relay’lerin",
+  "Up to four relays.": "En fazla dört relay.",
+  "Published as your public relay list. Sidecar posts here instead of its default relays.": "Herkese açık relay listen olarak yayınlanır. Sidecar varsayılan relay’leri yerine buraya gönderir."
 }

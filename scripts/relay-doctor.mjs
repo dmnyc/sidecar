@@ -17,6 +17,7 @@
 //   node scripts/relay-doctor.mjs <npub> --candidates      also probe the candidate pool
 //   node scripts/relay-doctor.mjs <npub> --json            machine-readable
 //   node scripts/relay-doctor.mjs --defaults [--json]      pre-release check of relay-policy.js
+//   node scripts/relay-doctor.mjs --defaults --write-test  also post from a throwaway key to each starter relay
 //
 // Dev-only: scripts/ is stripped from the packaged extension by scripts/package.sh.
 
@@ -334,6 +335,41 @@ function parseCheckSpec(spec) {
     });
 }
 
+// One kind:10002 from a key minted here and thrown away, to each relay, then read back.
+// Never the user's key: this tool still never touches one.
+async function freshKeyWrites(urls) {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'nostr-tools.js'), 'utf8');
+  const ctx = { crypto: globalThis.crypto, TextEncoder, TextDecoder, console };
+  ctx.globalThis = ctx; ctx.self = ctx; ctx.window = ctx;
+  vm.runInNewContext(src + ';globalThis.__NT = NostrTools;', ctx);
+  const NT = ctx.__NT;
+  const one = (url) => new Promise((resolve) => {
+    // A key per relay: some relays copy events from others, and one that already holds
+    // the same key's list from elsewhere refuses this one as old.
+    const sk = NT.generateSecretKey();
+    const pk = NT.getPublicKey(sk);
+    // Built inside the bundle's realm: its serializer checks the arrays it is handed.
+    ctx.__tpl = JSON.stringify({ kind: 10002, created_at: Math.floor(Date.now() / 1000), tags: [['r', url]], content: '' });
+    const ev = NT.finalizeEvent(vm.runInContext('JSON.parse(__tpl)', ctx), sk);
+    let ws; let stage = 'publish';
+    const end = (v) => { clearTimeout(timer); try { ws.close(); } catch (_) {} resolve(v); };
+    const timer = setTimeout(() => end(stage === 'publish' ? 'no answer to the post' : 'accepted, but not served back'), 10000);
+    try { ws = new WebSocket(url); } catch (_) { return end('could not connect'); }
+    ws.onerror = () => end('could not connect');
+    ws.onopen = () => ws.send(JSON.stringify(['EVENT', ev]));
+    ws.onmessage = (m) => {
+      let d; try { d = JSON.parse(m.data); } catch (_) { return; }
+      if (d[0] === 'OK' && stage === 'publish') {
+        if (!d[2]) return end('refused: ' + (d[3] || 'no reason given'));
+        stage = 'read';
+        ws.send(JSON.stringify(['REQ', 'w', { kinds: [10002], authors: [pk] }]));
+      } else if (d[0] === 'EVENT' && stage === 'read') end('accepted');
+      else if ((d[0] === 'EOSE' || d[0] === 'CLOSED') && stage === 'read') end('accepted, but not served back');
+    };
+  });
+  return Promise.all(urls.map(async (u) => [u, await one(u)]));
+}
+
 async function auditDefaults(asJson) {
   const defaultEntries = Object.entries(POLICY.DEFAULT_RELAYS).map(([url, flags]) => ({
     url,
@@ -348,7 +384,9 @@ async function auditDefaults(asJson) {
   // Probing a ubiquitous public key verifies both liveness AND that the relay actually serves that kind.
   const INDEXER_PROBE_PUBKEY = '82341f882b6eabcd2ba7f1ef90aad961cf074af15b9ef44a09f9d2a8fbfbe6a2';
   const [defaultRes, profileIdxRes, nip65IdxRes] = await Promise.all([
-    audit(defaultEntries.map((d) => d.url), null, [1]),
+    // Every starter relay too, not only those that are also bootstrap relays: the pool is
+    // larger than the bootstrap set, and a pool relay nobody probes is one nobody notices die.
+    audit([...new Set([...defaultEntries.map((d) => d.url), ...starterUrls])], null, [1]),
     audit(profileIndexers, INDEXER_PROBE_PUBKEY, [0]),
     audit(nip65Indexers, INDEXER_PROBE_PUBKEY, [10002]),
   ]);
@@ -361,8 +399,19 @@ async function auditDefaults(asJson) {
     if (!ok) failures.push({ group: 'default', url: d.url, verdict: r.verdict, why: r.why });
   }
   for (const url of starterUrls) {
-    const r = byDefault.get(url) || (await audit([url], null, [1]))[0];
+    const r = byDefault.get(url);
     if (!r.writeSafe) failures.push({ group: 'starter', url, verdict: r.verdict, why: r.why });
+  }
+  // --write-test: publish one kind:10002 from a key minted for the run, and read it back.
+  // The probe above cannot see a relay that answers reads but turns away keys it has never
+  // seen (web-of-trust and membership relays do), and a brand-new key is exactly who the
+  // starter pool is for. Opt-in, because it leaves a small event on each relay.
+  const writeTests = new Map();
+  if (process.argv.includes('--write-test')) {
+    for (const [url, verdict] of await freshKeyWrites(starterUrls)) {
+      writeTests.set(url, verdict);
+      if (verdict !== 'accepted') failures.push({ group: 'starter write', url, verdict: 'refused a new key', why: verdict });
+    }
   }
   for (const r of profileIdxRes) {
     const ok = r.probe.up && r.probe.served && !r.probe.authChallenge && r.probe.hasAuthorData;
@@ -387,8 +436,14 @@ async function auditDefaults(asJson) {
     console.log('Bootstrap & starter relays (kind:1 probe):');
     for (const d of defaultEntries) {
       const tag = starterUrls.includes(d.url) ? '[starter]' : (d.write ? '[rw]' : '[read-only]');
-      console.log(`${line(byDefault.get(d.url))}  ${tag}`);
+      const w = writeTests.has(d.url) ? `  new key: ${writeTests.get(d.url)}` : '';
+      console.log(`${line(byDefault.get(d.url))}  ${tag}${w}`);
     }
+    for (const url of starterUrls.filter((u) => !byDefault.has(u) || !POLICY.DEFAULT_RELAYS[u])) {
+      const w = writeTests.has(url) ? `  new key: ${writeTests.get(url)}` : '';
+      console.log(`${line(byDefault.get(url))}  [starter]${w}`);
+    }
+    if (!writeTests.size) console.log('  (add --write-test to check each starter relay takes a post from a brand-new key)');
     console.log('\nProfile/follow indexers (kind:0 probe):');
     for (const r of profileIdxRes) console.log(line(r));
     console.log('\nNIP-65 relay-list indexers (kind:10002 probe):');

@@ -619,7 +619,6 @@
   "A sentence or two about you.": "Egy-két mondat bemutatkozásként.",
   "Write a short bio": "Rövid bemutatkozás írása",
   "Optional — you can flesh out your profile next.": "Nem kötelező – a profil részleteit a következő lépésben is kidolgozhatja.",
-  "Finish": "Befejezés",
   "No polls yet. The composer can post one.": "Még nincs szavazás. A szerkesztőből közzétehető egy.",
   "Looking for your polls…": "A szavazások keresése…",
   "This poll carries no options.": "Ennek a szavazásnak nincsenek lehetőségei.",
@@ -2576,11 +2575,9 @@
   "That relay is already in your list.": "Ez a relé már szerepel a listádon.",
   "Reset to default relays": "Alapértelmezett relék visszaállítása",
   "Bootstrap relays reset to defaults": "Bootstrap relék visszaállítva az alapértelmezettre",
-  "Your starter relays": "Kezdő reléid",
   "Profile and relay list saved": "Profil és relélista mentve",
   "Starter relay list published": "Kezdő relélista közzétéve",
   "Not published yet — starting from recommended starter relays.": "Még nincs közzétéve – az ajánlott kezdő relékből indul.",
-  "Other apps find your profile and send you replies through these.": "Ezeken a reléken keresztül találják meg a profilodat más alkalmazások, és ezeken küldenek neked válaszokat.",
   "Keep at least two relays.": "Legalább két relét tarts meg.",
   "Publish starter relays": "Kezdő relék közzététele",
   "Review the list": "Lista áttekintése",
@@ -2593,5 +2590,10 @@
   "Uploads when you post": "Közzétételkor töltődik fel",
   "Upload the pictures before saving this draft to your relays.": "Töltsd fel a képeket, mielőtt a piszkozatot a reléidre mented.",
   "Uploading the pictures first, so other devices can see them.": "Előbb a képek töltődnek fel, hogy más eszközeid is lássák őket.",
-  "Upload media now": "Feltöltés most"
+  "Upload media now": "Feltöltés most",
+  "Publish your profile": "Profil közzététele",
+  "Publish your relay list": "Relélista közzététele",
+  "Your relays": "Reléid",
+  "Up to four relays.": "Legfeljebb négy relé.",
+  "Published as your public relay list. Sidecar posts here instead of its default relays.": "Nyilvános relélistádként jelenik meg. A Sidecar ide posztol az alapértelmezett reléi helyett."
 }

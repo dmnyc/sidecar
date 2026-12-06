@@ -621,7 +621,6 @@
   "A sentence or two about you.": "משפט או שניים עליכם.",
   "Write a short bio": "כתבו ביוגרפיה קצרה",
   "Optional — you can flesh out your profile next.": "אופציונלי — אפשר להרחיב את הפרופיל בשלב הבא.",
-  "Finish": "סיום",
   "No polls yet. The composer can post one.": "עדיין אין סקרים. אפשר לפרסם סקר מעורך הכתיבה.",
   "Looking for your polls…": "מחפש את הסקרים שלכם…",
   "This poll carries no options.": "בסקר הזה אין אפשרויות.",
@@ -2671,11 +2670,9 @@
   "That relay is already in your list.": "הריליי הזה כבר נמצא ברשימה שלכם.",
   "Reset to default relays": "איפוס לריליים ברירת המחדל",
   "Bootstrap relays reset to defaults": "הריליים הראשוניים אופסו לברירת המחדל",
-  "Your starter relays": "הריליים ההתחלתיים שלך",
   "Profile and relay list saved": "הפרופיל ורשימת הריליים נשמרו",
   "Starter relay list published": "רשימת הריליים ההתחלתית פורסמה",
   "Not published yet — starting from recommended starter relays.": "עדיין לא פורסמה — מתחילים מהריליים ההתחלתיים המומלצים.",
-  "Other apps find your profile and send you replies through these.": "דרך הריליים האלה אפליקציות אחרות מוצאות את הפרופיל שלך ושולחות לך תגובות.",
   "Keep at least two relays.": "יש להשאיר לפחות שני ריליים.",
   "Publish starter relays": "פרסום הריליים ההתחלתיים",
   "Review the list": "עיון ברשימה",
@@ -2689,5 +2686,10 @@
   "Uploads when you post": "תועלה כשתפרסמו",
   "Upload the pictures before saving this draft to your relays.": "העלו את התמונות לפני שמירת הטיוטה הזו בריליים שלכם.",
   "Uploading the pictures first, so other devices can see them.": "התמונות מועלות קודם, כדי שמכשירים אחרים יוכלו לראות אותן.",
-  "Upload media now": "להעלות עכשיו"
+  "Upload media now": "להעלות עכשיו",
+  "Publish your profile": "פרסום הפרופיל שלך",
+  "Publish your relay list": "פרסום רשימת הריליים שלך",
+  "Your relays": "הריליים שלך",
+  "Up to four relays.": "עד ארבעה ריליים.",
+  "Published as your public relay list. Sidecar posts here instead of its default relays.": "מתפרסמת כרשימת הריליים הציבורית שלך. Sidecar מפרסם כאן במקום בריליים ברירת המחדל שלו."
 }

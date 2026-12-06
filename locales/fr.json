@@ -584,7 +584,6 @@
   "A sentence or two about you.": "Une ou deux phrases sur vous.",
   "Write a short bio": "Rédigez une courte biographie",
   "Optional — you can flesh out your profile next.": "Facultatif — vous pourrez compléter votre profil ensuite.",
-  "Finish": "Terminer",
   "No polls yet. The composer can post one.": "Aucun sondage pour le moment. Vous pouvez en publier un depuis l’éditeur.",
   "Looking for your polls…": "Recherche de vos sondages…",
   "This poll carries no options.": "Ce sondage ne contient aucune option.",
@@ -2671,11 +2670,9 @@
   "That relay is already in your list.": "Ce relais est déjà dans votre liste.",
   "Reset to default relays": "Rétablir les relais par défaut",
   "Bootstrap relays reset to defaults": "Relais d’amorçage rétablis par défaut",
-  "Your starter relays": "Vos relais de départ",
   "Profile and relay list saved": "Profil et liste de relais enregistrés",
   "Starter relay list published": "Liste de relais de départ publiée",
   "Not published yet — starting from recommended starter relays.": "Pas encore publiée — les relais de départ recommandés servent de point de départ.",
-  "Other apps find your profile and send you replies through these.": "C’est par ces relais que les autres applications trouvent votre profil et vous envoient des réponses.",
   "Keep at least two relays.": "Gardez au moins deux relais.",
   "Publish starter relays": "Publier les relais de départ",
   "Review the list": "Voir la liste",
@@ -2689,5 +2686,10 @@
   "Uploads when you post": "Envoyée à la publication",
   "Upload the pictures before saving this draft to your relays.": "Envoyez les images avant d’enregistrer ce brouillon sur vos relais.",
   "Uploading the pictures first, so other devices can see them.": "Les images sont d’abord envoyées, pour que vos autres appareils puissent les voir.",
-  "Upload media now": "Envoyer maintenant"
+  "Upload media now": "Envoyer maintenant",
+  "Publish your profile": "Publiez votre profil",
+  "Publish your relay list": "Publiez votre liste de relais",
+  "Your relays": "Vos relais",
+  "Up to four relays.": "Quatre relais au maximum.",
+  "Published as your public relay list. Sidecar posts here instead of its default relays.": "Publiée comme votre liste de relais publique. Sidecar publie ici au lieu de ses relais par défaut."
 }

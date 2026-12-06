@@ -623,7 +623,6 @@
   "A sentence or two about you.": "Zdanie lub dwa o tobie.",
   "Write a short bio": "Napisz krótkie bio",
   "Optional — you can flesh out your profile next.": "Opcjonalnie — profil możesz uzupełnić w następnym kroku.",
-  "Finish": "Zakończ",
   "No polls yet. The composer can post one.": "Brak ankiet. Ankietę można opublikować w edytorze.",
   "Looking for your polls…": "Szukanie twoich ankiet…",
   "This poll carries no options.": "Ta ankieta nie ma opcji.",
@@ -2766,11 +2765,9 @@
   "That relay is already in your list.": "Ten przekaźnik jest już na twojej liście.",
   "Reset to default relays": "Przywróć domyślne przekaźniki",
   "Bootstrap relays reset to defaults": "Przywrócono domyślne przekaźniki startowe",
-  "Your starter relays": "Twoje przekaźniki na start",
   "Profile and relay list saved": "Profil i lista przekaźników zapisane",
   "Starter relay list published": "Startowa lista przekaźników opublikowana",
   "Not published yet — starting from recommended starter relays.": "Jeszcze nie opublikowano — punktem wyjścia są zalecane przekaźniki startowe.",
-  "Other apps find your profile and send you replies through these.": "Przez te przekaźniki inne aplikacje znajdują Twój profil i wysyłają Ci odpowiedzi.",
   "Keep at least two relays.": "Zostaw co najmniej dwa przekaźniki.",
   "Publish starter relays": "Opublikuj przekaźniki na start",
   "Review the list": "Przejrzyj listę",
@@ -2785,5 +2782,10 @@
   "Uploads when you post": "Prześle się przy publikacji",
   "Upload the pictures before saving this draft to your relays.": "Prześlij zdjęcia, zanim zapiszesz ten szkic na swoich przekaźnikach.",
   "Uploading the pictures first, so other devices can see them.": "Najpierw przesyłane są zdjęcia, żeby inne urządzenia mogły je zobaczyć.",
-  "Upload media now": "Prześlij teraz"
+  "Upload media now": "Prześlij teraz",
+  "Publish your profile": "Opublikuj swój profil",
+  "Publish your relay list": "Opublikuj listę przekaźników",
+  "Your relays": "Twoje przekaźniki",
+  "Up to four relays.": "Najwyżej cztery przekaźniki.",
+  "Published as your public relay list. Sidecar posts here instead of its default relays.": "Publikowane jako Twoja publiczna lista przekaźników. Sidecar publikuje tutaj zamiast na swoich domyślnych przekaźnikach."
 }

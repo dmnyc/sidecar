@@ -619,7 +619,6 @@
   "A sentence or two about you.": "आपके बारे में एक-दो वाक्य।",
   "Write a short bio": "एक छोटा परिचय लिखें",
   "Optional — you can flesh out your profile next.": "वैकल्पिक — अगले चरण में आप अपनी प्रोफ़ाइल और विस्तार से भर सकते हैं।",
-  "Finish": "पूरा करें",
   "No polls yet. The composer can post one.": "अभी कोई पोल नहीं है। कंपोज़र से एक पोस्ट किया जा सकता है।",
   "Looking for your polls…": "आपके पोल खोजे जा रहे हैं…",
   "This poll carries no options.": "इस पोल में कोई विकल्प नहीं है।",
@@ -2576,11 +2575,9 @@
   "That relay is already in your list.": "यह रिले पहले से आपकी सूची में है।",
   "Reset to default relays": "डिफ़ॉल्ट रिले पर रीसेट करें",
   "Bootstrap relays reset to defaults": "बूटस्ट्रैप रिले डिफ़ॉल्ट पर रीसेट हो गए",
-  "Your starter relays": "आपके शुरुआती रिले",
   "Profile and relay list saved": "प्रोफ़ाइल और रिले सूची सहेज ली गई",
   "Starter relay list published": "शुरुआती रिले सूची प्रकाशित हो गई",
   "Not published yet — starting from recommended starter relays.": "अभी प्रकाशित नहीं हुई — अनुशंसित शुरुआती रिले से शुरू हो रहा है।",
-  "Other apps find your profile and send you replies through these.": "दूसरे ऐप्स इन्हीं रिले के ज़रिए आपकी प्रोफ़ाइल ढूँढते हैं और आपको जवाब भेजते हैं।",
   "Keep at least two relays.": "कम से कम दो रिले रखें।",
   "Publish starter relays": "शुरुआती रिले प्रकाशित करें",
   "Review the list": "सूची देखें",
@@ -2593,5 +2590,10 @@
   "Uploads when you post": "पोस्ट करने पर अपलोड होगी",
   "Upload the pictures before saving this draft to your relays.": "इस ड्राफ़्ट को अपने रिले पर सहेजने से पहले तस्वीरें अपलोड करें।",
   "Uploading the pictures first, so other devices can see them.": "पहले तस्वीरें अपलोड हो रही हैं, ताकि दूसरे डिवाइस भी उन्हें देख सकें।",
-  "Upload media now": "अभी अपलोड करें"
+  "Upload media now": "अभी अपलोड करें",
+  "Publish your profile": "अपनी प्रोफ़ाइल प्रकाशित करें",
+  "Publish your relay list": "अपनी रिले सूची प्रकाशित करें",
+  "Your relays": "आपके रिले",
+  "Up to four relays.": "अधिकतम चार रिले।",
+  "Published as your public relay list. Sidecar posts here instead of its default relays.": "आपकी सार्वजनिक रिले सूची के रूप में प्रकाशित। Sidecar अपने डिफ़ॉल्ट रिले के बजाय यहाँ पोस्ट करता है।"
 }

@@ -627,7 +627,6 @@
   "A sentence or two about you.": "جملة أو جملتان عنك.",
   "Write a short bio": "اكتب نبذة قصيرة",
   "Optional — you can flesh out your profile next.": "اختياري — يمكنك استكمال ملفك الشخصي لاحقًا.",
-  "Finish": "إنهاء",
   "No polls yet. The composer can post one.": "لا توجد استطلاعات بعد. يمكن نشر استطلاع من نافذة الكتابة.",
   "Looking for your polls…": "جارٍ البحث عن استطلاعاتك…",
   "This poll carries no options.": "لا يحمل هذا الاستطلاع أي خيارات.",
@@ -2956,11 +2955,9 @@
   "That relay is already in your list.": "هذا المرحّل موجود بالفعل في قائمتك.",
   "Reset to default relays": "إعادة التعيين إلى المرحّلات الافتراضية",
   "Bootstrap relays reset to defaults": "تمت إعادة تعيين مرحّلات البدء إلى الإعدادات الافتراضية",
-  "Your starter relays": "مرحّلات البداية الخاصة بك",
   "Profile and relay list saved": "تم حفظ الملف الشخصي وقائمة المرحّلات",
   "Starter relay list published": "تم نشر قائمة مرحّلات البداية",
   "Not published yet — starting from recommended starter relays.": "لم تُنشر بعد — يبدأ العرض من مرحّلات البداية الموصى بها.",
-  "Other apps find your profile and send you replies through these.": "تجدك التطبيقات الأخرى وترسل إليك الردود عبر هذه المرحّلات.",
   "Keep at least two relays.": "أبقِ مرحّلين على الأقل.",
   "Publish starter relays": "نشر مرحّلات البداية",
   "Review the list": "مراجعة القائمة",
@@ -2977,5 +2974,10 @@
   "Uploads when you post": "تُرفع عند النشر",
   "Upload the pictures before saving this draft to your relays.": "ارفع الصور قبل حفظ هذه المسودة على مرحّلاتك.",
   "Uploading the pictures first, so other devices can see them.": "تُرفع الصور أولًا، لكي تتمكن أجهزتك الأخرى من رؤيتها.",
-  "Upload media now": "ارفعها الآن"
+  "Upload media now": "ارفعها الآن",
+  "Publish your profile": "انشر ملفك الشخصي",
+  "Publish your relay list": "انشر قائمة مرحّلاتك",
+  "Your relays": "مرحّلاتك",
+  "Up to four relays.": "أربعة مرحّلات كحدّ أقصى.",
+  "Published as your public relay list. Sidecar posts here instead of its default relays.": "تُنشر كقائمة مرحّلاتك العامة. ينشر Sidecar هنا بدلًا من مرحّلاته الافتراضية."
 }

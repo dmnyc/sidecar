@@ -619,7 +619,6 @@
   "A sentence or two about you.": "یکی دو جمله دربارهٔ خودتان.",
   "Write a short bio": "نوشتن بیوگرافی کوتاه",
   "Optional — you can flesh out your profile next.": "اختیاری — در ادامه می‌توانید نمایه‌تان را کامل‌تر کنید.",
-  "Finish": "پایان",
   "No polls yet. The composer can post one.": "هنوز نظرسنجی‌ای نیست. از بخش نوشتن می‌توانید یکی منتشر کنید.",
   "Looking for your polls…": "در حال جستجوی نظرسنجی‌های شما…",
   "This poll carries no options.": "این نظرسنجی گزینه‌ای ندارد.",
@@ -2576,11 +2575,9 @@
   "That relay is already in your list.": "این ریلی از قبل در فهرست شما است.",
   "Reset to default relays": "بازنشانی به ریلی‌های پیش‌فرض",
   "Bootstrap relays reset to defaults": "ریلی‌های راه‌انداز به پیش‌فرض بازنشانی شدند",
-  "Your starter relays": "ریلی‌های آغازین شما",
   "Profile and relay list saved": "نمایه و فهرست ریلی ذخیره شد",
   "Starter relay list published": "فهرست ریلی‌های آغازین منتشر شد",
   "Not published yet — starting from recommended starter relays.": "هنوز منتشر نشده — از ریلی‌های آغازین پیشنهادی شروع می‌شود.",
-  "Other apps find your profile and send you replies through these.": "اپ‌های دیگر از طریق این ریلی‌ها نمایهٔ شما را پیدا می‌کنند و پاسخ‌ها را به شما می‌رسانند.",
   "Keep at least two relays.": "دست‌کم دو ریلی نگه دارید.",
   "Publish starter relays": "انتشار ریلی‌های آغازین",
   "Review the list": "مرور فهرست",
@@ -2593,5 +2590,10 @@
   "Uploads when you post": "هنگام انتشار بارگذاری می‌شود",
   "Upload the pictures before saving this draft to your relays.": "پیش از ذخیرهٔ این پیش‌نویس در ریلی‌هایتان، تصاویر را بارگذاری کنید.",
   "Uploading the pictures first, so other devices can see them.": "ابتدا تصاویر بارگذاری می‌شوند تا دستگاه‌های دیگر هم آن‌ها را ببینند.",
-  "Upload media now": "همین حالا بارگذاری کن"
+  "Upload media now": "همین حالا بارگذاری کن",
+  "Publish your profile": "نمایه‌تان را منتشر کنید",
+  "Publish your relay list": "فهرست ریلی‌هایتان را منتشر کنید",
+  "Your relays": "ریلی‌های شما",
+  "Up to four relays.": "حداکثر چهار ریلی.",
+  "Published as your public relay list. Sidecar posts here instead of its default relays.": "به‌عنوان فهرست عمومی ریلی‌های شما منتشر می‌شود. Sidecar به‌جای ریلی‌های پیش‌فرض خود اینجا منتشر می‌کند."
 }

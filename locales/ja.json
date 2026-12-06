@@ -617,7 +617,6 @@
   "A sentence or two about you.": "あなたについて、一言二言。",
   "Write a short bio": "短い自己紹介を書く",
   "Optional — you can flesh out your profile next.": "任意 — 次のステップで、プロフィールをさらに充実させられます。",
-  "Finish": "完了",
   "No polls yet. The composer can post one.": "アンケートはまだありません。作成画面から投稿できます。",
   "Looking for your polls…": "アンケートを探しています…",
   "This poll carries no options.": "このアンケートには選択肢がありません。",
@@ -2481,11 +2480,9 @@
   "That relay is already in your list.": "そのリレーはすでにリストにあります。",
   "Reset to default relays": "デフォルトのリレーに戻す",
   "Bootstrap relays reset to defaults": "ブートストラップリレーをデフォルトに戻しました",
-  "Your starter relays": "スターターリレー",
   "Profile and relay list saved": "プロフィールとリレーリストを保存しました",
   "Starter relay list published": "スターターリレーリストを公開しました",
   "Not published yet — starting from recommended starter relays.": "まだ公開されていません。おすすめのスターターリレーから始めます。",
-  "Other apps find your profile and send you replies through these.": "ほかのアプリはこれらのリレーを通じてプロフィールを見つけ、返信を届けます。",
   "Keep at least two relays.": "リレーは2つ以上残してください。",
   "Publish starter relays": "スターターリレーを公開",
   "Review the list": "リストを確認",
@@ -2497,5 +2494,10 @@
   "Uploads when you post": "投稿時にアップロード",
   "Upload the pictures before saving this draft to your relays.": "この下書きをリレーに保存する前に、画像をアップロードしてください。",
   "Uploading the pictures first, so other devices can see them.": "他のデバイスでも見られるように、先に画像をアップロードしています。",
-  "Upload media now": "今すぐアップロード"
+  "Upload media now": "今すぐアップロード",
+  "Publish your profile": "プロフィールを公開",
+  "Publish your relay list": "リレーリストを公開",
+  "Your relays": "あなたのリレー",
+  "Up to four relays.": "リレーは4件までです。",
+  "Published as your public relay list. Sidecar posts here instead of its default relays.": "公開リレーリストとして公開されます。Sidecarは既定のリレーではなく、ここに投稿します。"
 }

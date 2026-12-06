@@ -623,7 +623,6 @@
   "A sentence or two about you.": "Одно-два предложения о вас.",
   "Write a short bio": "Напишите краткую биографию",
   "Optional — you can flesh out your profile next.": "Необязательно — следующим шагом можно дополнить профиль.",
-  "Finish": "Готово",
   "No polls yet. The composer can post one.": "Опросов пока нет. Опубликовать его можно в редакторе.",
   "Looking for your polls…": "Ищем ваши опросы…",
   "This poll carries no options.": "В этом опросе нет вариантов.",
@@ -2766,11 +2765,9 @@
   "That relay is already in your list.": "Этот релей уже есть в вашем списке.",
   "Reset to default relays": "Сбросить к релеям по умолчанию",
   "Bootstrap relays reset to defaults": "Стартовые релеи сброшены к значениям по умолчанию",
-  "Your starter relays": "Ваши стартовые релеи",
   "Profile and relay list saved": "Профиль и список релеев сохранены",
   "Starter relay list published": "Стартовый список релеев опубликован",
   "Not published yet — starting from recommended starter relays.": "Ещё не опубликован — начинаем с рекомендованных стартовых релеев.",
-  "Other apps find your profile and send you replies through these.": "Через эти релеи другие приложения находят ваш профиль и присылают вам ответы.",
   "Keep at least two relays.": "Оставьте хотя бы два релея.",
   "Publish starter relays": "Опубликовать стартовые релеи",
   "Review the list": "Просмотреть список",
@@ -2785,5 +2782,10 @@
   "Uploads when you post": "Загрузится при публикации",
   "Upload the pictures before saving this draft to your relays.": "Загрузите изображения, прежде чем сохранять этот черновик на своих релеях.",
   "Uploading the pictures first, so other devices can see them.": "Сначала загружаются изображения, чтобы другие устройства могли их увидеть.",
-  "Upload media now": "Загрузить сейчас"
+  "Upload media now": "Загрузить сейчас",
+  "Publish your profile": "Опубликуйте профиль",
+  "Publish your relay list": "Опубликуйте список релеев",
+  "Your relays": "Ваши релеи",
+  "Up to four relays.": "Не больше четырёх релеев.",
+  "Published as your public relay list. Sidecar posts here instead of its default relays.": "Публикуется как ваш открытый список релеев. Sidecar публикует сюда вместо своих релеев по умолчанию."
 }

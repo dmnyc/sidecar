@@ -619,7 +619,6 @@
   "A sentence or two about you.": "آپ کے بارے میں ایک دو جملے۔",
   "Write a short bio": "مختصر تعارف لکھیں",
   "Optional — you can flesh out your profile next.": "اختیاری — آپ اگلے مرحلے میں اپنی پروفائل مزید مکمل کر سکتے ہیں۔",
-  "Finish": "مکمل کریں",
   "No polls yet. The composer can post one.": "ابھی کوئی پول نہیں۔ کمپوزر سے ایک پوسٹ کیا جا سکتا ہے۔",
   "Looking for your polls…": "آپ کے پول تلاش ہو رہے ہیں…",
   "This poll carries no options.": "اس پول میں کوئی انتخاب نہیں ہے۔",
@@ -2576,11 +2575,9 @@
   "That relay is already in your list.": "یہ ریلے پہلے سے آپ کی فہرست میں ہے۔",
   "Reset to default relays": "ڈیفالٹ ریلے پر ری سیٹ کریں",
   "Bootstrap relays reset to defaults": "بوٹ اسٹریپ ریلے ڈیفالٹ پر ری سیٹ ہو گئے",
-  "Your starter relays": "آپ کے ابتدائی ریلے",
   "Profile and relay list saved": "پروفائل اور ریلے فہرست محفوظ ہو گئی",
   "Starter relay list published": "ابتدائی ریلے فہرست شائع ہو گئی",
   "Not published yet — starting from recommended starter relays.": "ابھی شائع نہیں ہوئی — تجویز کردہ ابتدائی ریلے سے شروع کیا جا رہا ہے۔",
-  "Other apps find your profile and send you replies through these.": "دوسری ایپس انہی ریلے کے ذریعے آپ کی پروفائل تلاش کرتی ہیں اور آپ کو جوابات بھیجتی ہیں۔",
   "Keep at least two relays.": "کم از کم دو ریلے رکھیں۔",
   "Publish starter relays": "ابتدائی ریلے شائع کریں",
   "Review the list": "فہرست دیکھیں",
@@ -2593,5 +2590,10 @@
   "Uploads when you post": "پوسٹ کرنے پر اپ لوڈ ہوگی",
   "Upload the pictures before saving this draft to your relays.": "اس ڈرافٹ کو اپنے ریلے پر محفوظ کرنے سے پہلے تصاویر اپ لوڈ کریں۔",
   "Uploading the pictures first, so other devices can see them.": "پہلے تصاویر اپ لوڈ ہو رہی ہیں، تاکہ دوسرے آلات بھی انہیں دیکھ سکیں۔",
-  "Upload media now": "ابھی اپ لوڈ کریں"
+  "Upload media now": "ابھی اپ لوڈ کریں",
+  "Publish your profile": "اپنی پروفائل شائع کریں",
+  "Publish your relay list": "اپنی ریلے فہرست شائع کریں",
+  "Your relays": "آپ کے ریلے",
+  "Up to four relays.": "زیادہ سے زیادہ چار ریلے۔",
+  "Published as your public relay list. Sidecar posts here instead of its default relays.": "آپ کی عوامی ریلے فہرست کے طور پر شائع ہوتی ہے۔ Sidecar اپنے ڈیفالٹ ریلے کے بجائے یہاں پوسٹ کرتا ہے۔"
 }

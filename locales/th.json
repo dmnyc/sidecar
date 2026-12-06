@@ -617,7 +617,6 @@
   "A sentence or two about you.": "เล่าเกี่ยวกับตัวคุณสั้น ๆ หนึ่งหรือสองประโยค",
   "Write a short bio": "เขียนประวัติย่อ",
   "Optional — you can flesh out your profile next.": "ไม่บังคับ — ปรับแต่งโปรไฟล์เพิ่มเติมได้ในขั้นต่อไป",
-  "Finish": "เสร็จสิ้น",
   "No polls yet. The composer can post one.": "ยังไม่มีโพล โพสต์ได้จากช่องเขียน",
   "Looking for your polls…": "กำลังค้นหาโพลของคุณ…",
   "This poll carries no options.": "โพลนี้ไม่มีตัวเลือก",
@@ -2481,11 +2480,9 @@
   "That relay is already in your list.": "รีเลย์นี้อยู่ในรายการของคุณแล้ว",
   "Reset to default relays": "รีเซ็ตเป็นรีเลย์เริ่มต้น",
   "Bootstrap relays reset to defaults": "รีเซ็ตรีเลย์ Bootstrap เป็นค่าเริ่มต้นแล้ว",
-  "Your starter relays": "รีเลย์เริ่มต้นของคุณ",
   "Profile and relay list saved": "บันทึกโปรไฟล์และรายการรีเลย์แล้ว",
   "Starter relay list published": "เผยแพร่รายการรีเลย์เริ่มต้นแล้ว",
   "Not published yet — starting from recommended starter relays.": "ยังไม่ได้เผยแพร่ — เริ่มจากรีเลย์เริ่มต้นที่แนะนำ",
-  "Other apps find your profile and send you replies through these.": "แอปอื่นค้นหาโปรไฟล์และส่งการตอบกลับถึงคุณผ่านรีเลย์เหล่านี้",
   "Keep at least two relays.": "เก็บรีเลย์ไว้อย่างน้อยสองตัว",
   "Publish starter relays": "เผยแพร่รีเลย์เริ่มต้น",
   "Review the list": "ตรวจดูรายการ",
@@ -2497,5 +2494,10 @@
   "Uploads when you post": "จะอัปโหลดเมื่อคุณโพสต์",
   "Upload the pictures before saving this draft to your relays.": "อัปโหลดรูปภาพก่อนบันทึกฉบับร่างนี้ไปยังรีเลย์ของคุณ",
   "Uploading the pictures first, so other devices can see them.": "กำลังอัปโหลดรูปภาพก่อน เพื่อให้อุปกรณ์อื่นมองเห็นได้",
-  "Upload media now": "อัปโหลดเลย"
+  "Upload media now": "อัปโหลดเลย",
+  "Publish your profile": "เผยแพร่โปรไฟล์ของคุณ",
+  "Publish your relay list": "เผยแพร่รายการรีเลย์ของคุณ",
+  "Your relays": "รีเลย์ของคุณ",
+  "Up to four relays.": "สูงสุดสี่รีเลย์",
+  "Published as your public relay list. Sidecar posts here instead of its default relays.": "เผยแพร่เป็นรายการรีเลย์สาธารณะของคุณ Sidecar จะโพสต์ที่นี่แทนรีเลย์เริ่มต้นของตัวเอง"
 }

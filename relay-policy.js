@@ -37,14 +37,38 @@
     'wss://user.kindpag.es',
   ]);
 
-  // Vetted open read+write relays offered as a starter NIP-65 (kind:10002) relay list
-  // for brand-new accounts (within NIP-65's 2–4 relay recommendation).
+  // THE STARTER POOL: open, free relays a brand-new key can write to, offered when an account
+  // publishes its first NIP-65 (kind:10002) list. Each was checked before it went in: it
+  // accepted a list from a key minted moments earlier and served it back (web-of-trust and
+  // membership relays turn such a key away, so they are not here). npm run check-relays
+  // probes them before every release; add --write-test to post from a new key again.
+  //
+  // A POOL, NOT A FIXED LIST. Every account used to get the same four relays, two of them the
+  // largest on the network, so every new key landed on the same few servers. Now each account
+  // gets three, chosen by its key (see starterRelaysFor), and the large relays are there to
+  // choose but never ticked for anyone by default.
   const STARTER_RELAYS = Object.freeze([
+    'wss://relay.btcforplebs.com',
+    'wss://nostr.data.haus',
+    'wss://relay.snort.social',
+    'wss://relay.nostr.net',
     'wss://relay.primal.net',
     'wss://relay.ditto.pub',
-    'wss://relay.nostr.net',
-    'wss://nostr.data.haus',
+    'wss://offchain.pub',
+    'wss://nostr.bitcoiner.social',
+    'wss://relay.coinos.io',
   ]);
+  // Who gets ticked. The first relay, always. One of the next STARTER_REACH: the most read
+  // relays that are not the largest, so a new account's first posts land somewhere people
+  // already look, even in apps that never read a relay list. Then one more from anything not
+  // in STARTER_LARGE. Measured 2026-12-06 against 7,288 published relay lists: data.haus,
+  // snort and nostr.net were named by 82-287 of them; offchain, bitcoiner.social and coinos
+  // by 20-68; Primal and Ditto by 993 and 392.
+  const STARTER_REACH = 3;
+  const STARTER_LARGE = Object.freeze(['wss://relay.primal.net', 'wss://relay.ditto.pub']);
+  const STARTER_PICK = 3;
+  // At most four chosen: NIP-65 asks for two to four, and the relay editor warns above it.
+  const STARTER_MAX = 4;
 
   // Default bootstrap relays used before an account publishes its own NIP-65 list (or
   // while "Use bootstrap relays" is on). Measured for liveness and follow-list retention;
@@ -66,8 +90,27 @@
     return INDEXER_SET.has(normUrl(url));
   }
 
-  function starterRelayList() {
-    return STARTER_RELAYS.map((url) => ({ url, read: true, write: true }));
+  // An account's starter relays, by the rule above. Chosen by the account's public key, not
+  // at random, so the setup card and the Profile tab's later offer name the same relays for the
+  // same account; keys are random, so across new accounts it spreads like a fresh draw.
+  // Returned in pool order.
+  function starterRelaysFor(pubkey) {
+    const hex = String(pubkey || '').toLowerCase().replace(/[^0-9a-f]/g, '');
+    // FNV-1a over the key, then a small xorshift stream: plenty to choose among nine relays.
+    let x = 0x811c9dc5;
+    for (let i = 0; i < hex.length; i++) { x ^= hex.charCodeAt(i); x = Math.imul(x, 0x01000193) >>> 0; }
+    const next = (n) => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x % n; };
+    const draw = (from) => from[next(from.length)];
+    const picked = new Set(STARTER_RELAYS.slice(0, 1));
+    const reach = STARTER_RELAYS.slice(1, 1 + STARTER_REACH);
+    if (reach.length && picked.size < STARTER_PICK) picked.add(draw(reach));
+    const open = () => STARTER_RELAYS.filter((u) => !picked.has(u) && !STARTER_LARGE.includes(u));
+    while (picked.size < STARTER_PICK && open().length) picked.add(draw(open()));
+    return STARTER_RELAYS.filter((u) => picked.has(u));
+  }
+
+  function starterRelayList(pubkey) {
+    return starterRelaysFor(pubkey).map((url) => ({ url, read: true, write: true }));
   }
 
   function defaultRelayMap() {
@@ -186,8 +229,13 @@
     INDEXER_RELAYS,
     NIP65_INDEXER_RELAYS,
     STARTER_RELAYS,
+    STARTER_REACH,
+    STARTER_LARGE,
+    STARTER_PICK,
+    STARTER_MAX,
     DEFAULT_RELAYS,
     isIndexerUrl,
+    starterRelaysFor,
     starterRelayList,
     defaultRelayMap,
     sameRelayMap,
