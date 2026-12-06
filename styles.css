@@ -3848,6 +3848,19 @@ html[dir="rtl"] :is(input, textarea)[dir="auto"]:placeholder-shown { direction: 
    uploads. Prose, so not the URL rows' monospace, and nothing to select and copy yet. */
 .compose-media-row.is-staged .compose-media-url { font-family: inherit; user-select: auto; }
 .compose-media-when { flex-shrink: 0; font-size: 12px; color: var(--muted); }
+/* Its one action, an icon in the slot the URL rows keep their copy button, and drawn the same.
+   While it uploads it pulses; with motion reduced it only dims. */
+.compose-media-upload {
+  flex-shrink: 0; width: 24px; height: 24px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 6px; border: none; cursor: pointer; color: var(--muted); background: none;
+}
+.compose-media-upload:hover { color: var(--text); }
+.compose-media-upload svg { width: 13px; height: 13px; }
+.compose-media-upload.is-busy { cursor: default; color: var(--lav); animation: compose-upload-pulse 1s ease-in-out infinite alternate; }
+@keyframes compose-upload-pulse { from { opacity: 1; } to { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .compose-media-upload.is-busy { animation: none; opacity: 0.6; } }
+html.reduce-balance-motion .compose-media-upload.is-busy { animation: none; opacity: 0.6; }
 /* Dragging a thumb to reorder: the one being carried fades, the one it would land
    on takes an edge. The order on the strip is the order the URLs are appended in. */
 .compose-thumb.dragging { opacity: 0.4; }

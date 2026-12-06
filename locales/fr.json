@@ -2688,5 +2688,6 @@
   "Uploading {{count}} picture…_other": "Envoi de {{count}} images…",
   "Uploads when you post": "Envoyée à la publication",
   "Upload the pictures before saving this draft to your relays.": "Envoyez les images avant d’enregistrer ce brouillon sur vos relais.",
-  "Uploading the pictures first, so other devices can see them.": "Les images sont d’abord envoyées, pour que vos autres appareils puissent les voir."
+  "Uploading the pictures first, so other devices can see them.": "Les images sont d’abord envoyées, pour que vos autres appareils puissent les voir.",
+  "Upload media now": "Envoyer maintenant"
 }

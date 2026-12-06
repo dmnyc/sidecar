@@ -17324,7 +17324,7 @@
     powSetting, postCountdownSetting,
     renderNoteText, renderLinkCard, resolveMentions, embedRef, tryBlossomFirst,
     paintCountdownNum, buildQuoteBlock, checkPastedQuote,
-    createAccountPicker, ownerSignMsg, stageMedia, finalizeMedia,
+    createAccountPicker, ownerSignMsg, stageMedia, finalizeMedia, uploadStagedNow,
   } = window.SidecarCore.installComposer({
       NT, applyAvatar, cachedProfile, fetchPreviewProfile, getFollowList,
       // Said when the account's own Blossom servers took none of a file and nostr.build did.
@@ -18835,7 +18835,8 @@
         const lastPicture = draft.media.findLastIndex((m) => m && !m.quote);
         // The arrow is the quote's, seen from the pictures: below the quote is the quote first.
         const picturesGroup = qi >= 0 ? SCore.buildAttachmentsLabel(pics, {
-          urls: draft.media.filter((x) => x && x.url).map((x) => x.url),
+          items: draft.media.filter((x) => x && !x.quote),
+          onUploadNow: uploadPictureNow,
           canUp: qi === 0,
           canDown: qi > 0,
           onUp: () => { closeAltEditor(); SCore.replaceMedia(draft.media, SCore.moveQuoteEntry(draft.media, qi, 1)); scheduleSave(); renderThumbs(); },
@@ -18996,8 +18997,26 @@
       // and the one place a trailing quote is offered to the strip.
       // Appended as a sibling in the modal's own list — a thumbs.after() here would
       // run while thumbs is still detached and never reach the document.
+      // ONE PICTURE UP NOW, from its row in the attachments list: as the account posting,
+      // and the draft written either way, so the link it gets is kept. A failure says why on
+      // the error line and leaves the picture staged for Post or another try.
+      async function uploadPictureNow(m) {
+        err.textContent = '';
+        try {
+          await uploadStagedNow(m, postPubkey);
+        } catch (e) {
+          err.replaceChildren(...window.SidecarCore.uploadErrorParts(e));
+          toast(e.message, 'error');
+          throw e;
+        } finally {
+          await flushDraftNow();
+        }
+        updatePostState();
+        renderThumbs();
+      }
       const mediaDrawer = buildMediaDrawer(() => draft.media, {
         getText: () => draft.text,
+        onUploadNow: uploadPictureNow,
         // THE QUOTE MOVES INTO THE STRIP: cut from the end of the words, appended as a card
         // after the pictures (the order that shows them as part of the post), and from
         // there it drags and steps like any of them. The editor is re-read after the cut

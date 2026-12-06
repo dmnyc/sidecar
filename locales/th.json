@@ -2496,5 +2496,6 @@
   "Uploading {{count}} picture…_other": "กำลังอัปโหลดรูปภาพ {{count}} รูป…",
   "Uploads when you post": "จะอัปโหลดเมื่อคุณโพสต์",
   "Upload the pictures before saving this draft to your relays.": "อัปโหลดรูปภาพก่อนบันทึกฉบับร่างนี้ไปยังรีเลย์ของคุณ",
-  "Uploading the pictures first, so other devices can see them.": "กำลังอัปโหลดรูปภาพก่อน เพื่อให้อุปกรณ์อื่นมองเห็นได้"
+  "Uploading the pictures first, so other devices can see them.": "กำลังอัปโหลดรูปภาพก่อน เพื่อให้อุปกรณ์อื่นมองเห็นได้",
+  "Upload media now": "อัปโหลดเลย"
 }

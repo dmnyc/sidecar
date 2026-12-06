@@ -2592,5 +2592,6 @@
   "Uploading {{count}} picture…_other": "{{count}} görsel yükleniyor…",
   "Uploads when you post": "Paylaştığınızda yüklenir",
   "Upload the pictures before saving this draft to your relays.": "Bu taslağı relay’lerinize kaydetmeden önce görselleri yükleyin.",
-  "Uploading the pictures first, so other devices can see them.": "Görseller önce yükleniyor, böylece diğer cihazlar da görebilir."
+  "Uploading the pictures first, so other devices can see them.": "Görseller önce yükleniyor, böylece diğer cihazlar da görebilir.",
+  "Upload media now": "Şimdi yükle"
 }

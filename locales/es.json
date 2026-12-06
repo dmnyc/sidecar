@@ -2688,5 +2688,6 @@
   "Uploading {{count}} picture…_other": "Subiendo {{count}} imágenes…",
   "Uploads when you post": "Se sube al publicar",
   "Upload the pictures before saving this draft to your relays.": "Sube las imágenes antes de guardar este borrador en tus relays.",
-  "Uploading the pictures first, so other devices can see them.": "Primero se suben las imágenes, para que otros dispositivos puedan verlas."
+  "Uploading the pictures first, so other devices can see them.": "Primero se suben las imágenes, para que otros dispositivos puedan verlas.",
+  "Upload media now": "Subir ahora"
 }

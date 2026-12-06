@@ -2496,5 +2496,6 @@
   "Uploading {{count}} picture…_other": "사진 {{count}}장 업로드 중…",
   "Uploads when you post": "게시할 때 업로드돼요",
   "Upload the pictures before saving this draft to your relays.": "이 초안을 릴레이에 저장하기 전에 사진을 업로드해 주세요.",
-  "Uploading the pictures first, so other devices can see them.": "다른 기기에서도 볼 수 있도록 사진을 먼저 업로드하고 있어요."
+  "Uploading the pictures first, so other devices can see them.": "다른 기기에서도 볼 수 있도록 사진을 먼저 업로드하고 있어요.",
+  "Upload media now": "지금 업로드"
 }

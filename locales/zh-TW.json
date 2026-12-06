@@ -2496,5 +2496,6 @@
   "Uploading {{count}} picture…_other": "正在上傳 {{count}} 張圖片…",
   "Uploads when you post": "發佈時上傳",
   "Upload the pictures before saving this draft to your relays.": "請先上傳圖片，再將這份草稿儲存到您的中繼站。",
-  "Uploading the pictures first, so other devices can see them.": "正在先上傳圖片，讓其他裝置也能看到。"
+  "Uploading the pictures first, so other devices can see them.": "正在先上傳圖片，讓其他裝置也能看到。",
+  "Upload media now": "立即上傳"
 }

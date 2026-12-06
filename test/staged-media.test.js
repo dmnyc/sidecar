@@ -270,6 +270,53 @@ test('a failed upload keeps the ones before it, and a retry sends only the rest'
   assert.ok(!SC.hasStaged(media));
 });
 
+test('Upload media now sends that one picture: its slot gets the URL, the others keep waiting', async () => {
+  const { composer, state, SC } = harness();
+  const media = [await composer.stageMedia(png('a.png', 1), PK), await composer.stageMedia(png('b.png', 2), PK)];
+  const id = media[0].localId;
+  assert.equal(await composer.uploadStagedNow(media[0], OTHER), 1);
+  assert.equal(state.uploads, 1, 'only the one asked for');
+  assert.match(media[0].url, /^https:\/\/blossom\.example\/[0-9a-f]{64}\.png$/);
+  assert.equal(media[0].localId, undefined);
+  assert.ok(SC.isStagedSlot(media[1]), 'the other still waits for Post');
+  const rec = await SC.stagedStore().get(id);
+  assert.equal(rec.blob, undefined, 'the browser’s copy is let go');
+  assert.equal(rec.url, media[0].url);
+  const auth = state.signs.find((m) => m.event && m.event.kind === 24242);
+  assert.equal(auth.asPubkey, OTHER, 'signed as the account it was asked for');
+  // A slot that already has its link is left alone.
+  assert.equal(await composer.uploadStagedNow(media[0], PK), 0);
+  assert.equal(state.uploads, 1);
+});
+
+test('Upload media now tapped twice uploads once, and Post waits for it rather than sending it again', async () => {
+  const { composer, state, SC } = harness();
+  const media = [await composer.stageMedia(png('a.png', 1), PK), await composer.stageMedia(png('b.png', 2), PK)];
+  const first = composer.uploadStagedNow(media[0], PK);
+  const again = composer.uploadStagedNow(media[0], PK);
+  assert.equal(first, again, 'the same upload');
+  // Post pressed while it is still going.
+  const posted = composer.finalizeMedia(media, PK);
+  await Promise.all([first, posted]);
+  assert.equal(state.uploads, 2, 'each picture went up once');
+  assert.ok(!SC.hasStaged(media));
+  assert.notEqual(media[0].url, media[1].url);
+});
+
+test('Upload media now that fails leaves the picture waiting, and trying again sends it', async () => {
+  let failing = true;
+  const { composer, state, SC } = harness({ fail: () => failing });
+  const media = [await composer.stageMedia(png(), PK)];
+  await assert.rejects(composer.uploadStagedNow(media[0], PK), (e) => e.uploadFailed === true);
+  assert.ok(SC.isStagedSlot(media[0]));
+  assert.ok((await SC.stagedStore().get(media[0].localId)).blob, 'its copy here is kept');
+  failing = false;
+  const before = state.uploads;
+  assert.equal(await composer.uploadStagedNow(media[0], PK), 1, 'not stuck on the failed attempt');
+  assert.equal(state.uploads - before, 1);
+  assert.ok(media[0].url);
+});
+
 test('a slot another page already uploaded resolves to its URL without uploading', async () => {
   const { composer, state, SC } = harness();
   const media = [await composer.stageMedia(png(), PK)];

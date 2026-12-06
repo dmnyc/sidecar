@@ -2784,5 +2784,6 @@
   "Uploading {{count}} picture…_other": "Загрузка {{count}} изображения…",
   "Uploads when you post": "Загрузится при публикации",
   "Upload the pictures before saving this draft to your relays.": "Загрузите изображения, прежде чем сохранять этот черновик на своих релеях.",
-  "Uploading the pictures first, so other devices can see them.": "Сначала загружаются изображения, чтобы другие устройства могли их увидеть."
+  "Uploading the pictures first, so other devices can see them.": "Сначала загружаются изображения, чтобы другие устройства могли их увидеть.",
+  "Upload media now": "Загрузить сейчас"
 }

@@ -12,6 +12,7 @@
 //   - a picture missing from this browser stops Post instead of publishing without it
 //   - Save to relays uploads first, and the copy on the relays carries the URL
 //   - the panel handing the draft to the full-size composer keeps the picture
+//   - Upload media now sends one picture early, in both composers, and Post does not send it again
 //
 // Uploads go to a stub: fetch is wrapped in the page, and the account's Blossom server is
 // https://blossom.test, answered there. Nothing leaves the machine.
@@ -153,9 +154,10 @@ test('in the panel: nothing uploads until Post, a removed or canceled picture ne
     });
     assert.equal(draft.media.length, 2);
     assert.ok(draft.media.every((m) => m.localId && !m.url), 'the saved draft has URLs in it');
-    // The drawer counts them and says when they go.
+    // The drawer counts them, names them, and offers to send each one now.
     await x.evaluate(click('#modal .compose-media-toggle'));
-    assert.match(await x.evaluate(`document.querySelector('#modal .compose-media-note').innerText`), /2 attachments[\s\S]*Uploads when you post/);
+    assert.match(await x.evaluate(`document.querySelector('#modal .compose-media-note').innerText`), /2 attachments[\s\S]*garden\.png[\s\S]*image\.png/);
+    assert.deepEqual(await x.evaluate(`[...document.querySelectorAll('#modal .compose-media-upload')].map((b) => b.getAttribute('aria-label'))`), ['Upload media now', 'Upload media now']);
     if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await x.screenshot(path.join(SHOTS, 'panel-staged-thumbnails.png')); }
     // Preview draws them from this browser.
     await x.evaluate(clickText('#modal .compose-tab', 'Preview'));
@@ -282,6 +284,72 @@ test('Save to relays uploads first; the panel hands a waiting picture to the ful
     assert.equal(tabUps.length, 2);
     assert.equal(note.content, 'Finished in the tab\n\n' + tabUps.map((u) => BLOSSOM + '/' + u.hex + '.png').join('\n'), 'in the strip’s order');
     assert.equal(note.tags.filter((tg) => tg[0] === 'imeta').length, 2);
+    assert.deepEqual(await externalUploads(tab), []);
+    assert.deepEqual(x.errors, []);
+  } finally { x.close(); }
+});
+
+test('Upload media now sends one picture early, its row becomes a link, and Post does not send it again', opts, async (t) => {
+  let x;
+  try { x = await boot({ noteCountdown: false }); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+  try {
+    await openPanelComposer(x);
+    assert.ok(await x.evaluate(pick('#modal input[type=file]', 'early.png', '#2b6cb0')));
+    await x.waitFor(`${STAGED_THUMBS('#modal')} === 1`);
+    assert.ok(await x.evaluate(paste(ED, 'later.png', '#9b2c2c')));
+    await x.waitFor(`${STAGED_THUMBS('#modal')} === 2`);
+    await x.evaluate(click('#modal .compose-media-toggle'));
+    await x.waitFor(`document.querySelectorAll('#modal .compose-media-upload').length === 2`);
+    assert.equal(await uploads(x), 0);
+    // Tapped twice: one upload.
+    await x.evaluate(`(() => { const b = document.querySelector('#modal .compose-media-upload'); b.click(); b.click(); return true; })()`);
+    await x.waitFor(`document.querySelectorAll('#modal .compose-media-drawer .compose-media-copy').length === 1`);
+    const up = await x.evaluate('window.__uploads');
+    assert.equal(up.length, 1, 'one picture, once');
+    const url = BLOSSOM + '/' + up[0].hex + '.png';
+    // Its row is a link with a copy button now; the other still offers to upload.
+    assert.equal(await x.evaluate(`document.querySelector('#modal .compose-media-drawer .compose-media-url:not(.is-staged *)').textContent`), url);
+    assert.equal(await x.evaluate(`document.querySelectorAll('#modal .compose-media-upload').length`), 1);
+    // The thumbnail draws from the link, and the saved draft keeps it.
+    await x.waitFor(`[...document.querySelectorAll('#modal .compose-thumb img')].some((i) => i.src === ${JSON.stringify(url)})`);
+    const draft = await until(async () => {
+      const d = (await x.message({ type: 'SIDECAR_SECRET_GET', store: 'drafts' })).result[x.me];
+      return d && d.media[0] && d.media[0].url === url && d;
+    });
+    assert.equal(draft.media[0].localId, undefined);
+    assert.ok(draft.media[1].localId && !draft.media[1].url, 'the other waits for Post');
+    const stored = await x.evaluate(STORED);
+    assert.equal(stored.find((r) => r.url === url).blob, false, 'its copy here is let go');
+    // Post sends only the one still waiting.
+    await x.evaluate(type(ED, 'One early, one at Post'));
+    await sleep(300);
+    await x.evaluate(`document.querySelector('#modal .actions button.primary').click()`);
+    const note = await until(() => x.relay.events.find((e) => e.kind === 1 && e.content.startsWith('One early')));
+    const all = await x.evaluate('window.__uploads');
+    assert.equal(all.length, 2, 'the early picture was sent again at Post');
+    assert.equal(note.content, 'One early, one at Post\n\n' + url + '\n' + BLOSSOM + '/' + all[1].hex + '.png', 'in the strip’s order');
+
+    // The full-size composer has the same button.
+    await sleep(800);
+    await openPanelComposer(x);
+    assert.ok(await x.evaluate(pick('#modal input[type=file]', 'tab.png', '#6b46c1')));
+    await x.waitFor(`${STAGED_THUMBS('#modal')} === 1`);
+    await sleep(700);
+    await x.evaluate(`(() => { window.__opened = null; chrome.tabs.create = (o) => { window.__opened = o.url; return Promise.resolve({ id: -1 }); }; return true; })()`);
+    await x.evaluate(click('#modal .compose-expand'));
+    const opened = await x.waitFor(`window.__opened`);
+    const tab = await x.openPage(opened);
+    for (let i = 0; i < 60 && !(await tab.evaluate(`!!document.querySelector('.compose-editor') && !document.documentElement.classList.contains('compose-booting')`)); i++) await sleep(250);
+    await tab.evaluate(STUB);
+    await until(() => tab.evaluate(`${STAGED_THUMBS('#compose-thumbs')} === 1`));
+    await tab.evaluate(click('.compose-media-toggle'));
+    await until(() => tab.evaluate(`document.querySelectorAll('.compose-media-upload').length === 1`));
+    await tab.evaluate(click('.compose-media-upload'));
+    await until(() => tab.evaluate(`document.querySelectorAll('.compose-media-drawer .compose-media-copy').length === 1`));
+    const tabUps = await tab.evaluate('window.__uploads');
+    assert.equal(tabUps.length, 1);
+    assert.equal(await tab.evaluate(`document.querySelector('.compose-media-drawer .compose-media-url').textContent`), BLOSSOM + '/' + tabUps[0].hex + '.png');
+    assert.deepEqual(await externalUploads(x), []);
     assert.deepEqual(await externalUploads(tab), []);
     assert.deepEqual(x.errors, []);
   } finally { x.close(); }

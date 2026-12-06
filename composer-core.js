@@ -90,6 +90,8 @@ window.SidecarCore = (function () {
     cloud: '<path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path>',
     // Feather's download-cloud, for reading drafts back from relays (the pair of upload-cloud).
     'download-cloud': '<polyline points="8 17 12 21 16 17"></polyline><line x1="12" y1="12" x2="12" y2="21"></line><path d="M20.88 18.09A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.29"></path>',
+    // Feather's upload: one staged picture sent up now, from its row in the attachments list.
+    upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line>',
     'upload-cloud': '<polyline points="16 16 12 12 8 16"></polyline><line x1="12" y1="12" x2="12" y2="21"></line><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"></path>',
     'rotate-ccw': '<polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>',
     eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle>',
@@ -488,7 +490,7 @@ window.SidecarCore = (function () {
       paintCountdownNum, buildQuoteBlock, checkPastedQuote,
       createAccountPicker, ownerSignMsg,
       // Pictures staged in this browser until the post goes out (see stageMedia).
-      prepareMedia, uploadPrepared, stageMedia, finalizeMedia,
+      prepareMedia, uploadPrepared, stageMedia, finalizeMedia, uploadStagedNow,
     };
   }
 
@@ -3062,7 +3064,29 @@ window.SidecarCore = (function () {
     if (file.name) slot.name = String(file.name).slice(0, 200);
     return slot;
   }
-  function finalizeMedia(media, forPubkey, { onProgress } = {}) {
+  // ONE PICTURE UP NOW, asked for from its row in the drawer, so its link can be copied
+  // before the post goes out. The same path Post takes, for that one slot: it gets its URL
+  // and imeta facts in place and the browser's copy is let go. One upload per picture
+  // however often it is tapped, and Post waits for any still going rather than sending the
+  // same picture twice.
+  const uploadsNow = new Map(); // localId -> Promise
+  function uploadStagedNow(m, forPubkey) {
+    if (!isStagedSlot(m)) return Promise.resolve(0);
+    const id = m.localId;
+    if (uploadsNow.has(id)) return uploadsNow.get(id);
+    const forPk = forPubkey || deps.activePubkey();
+    const p = finalizeStaged([m], {
+      store: stagedStore(),
+      upload: (file, info) => uploadPrepared(file, forPk, { info }),
+    }).then((n) => { revokeStagedSrc(id); return n; });
+    uploadsNow.set(id, p);
+    const done = () => { if (uploadsNow.get(id) === p) uploadsNow.delete(id); };
+    p.then(done, done);
+    return p;
+  }
+  async function finalizeMedia(media, forPubkey, { onProgress } = {}) {
+    // A picture already going up from its row lands first; a failed one is tried again here.
+    await Promise.allSettled([...uploadsNow.values()]);
     const forPk = forPubkey || deps.activePubkey();
     return finalizeStaged(media, {
       store: stagedStore(),
@@ -4164,15 +4188,44 @@ window.SidecarCore = (function () {
     return rowEl;
   }
 
-  // A staged picture's row in the drawer: its file name, cut at its end when long, and that it
-  // uploads at Post. No copy button: there is no link to copy until then.
-  function stagedRow(m) {
+  // A staged picture's row in the drawer: its file name, cut at its end when long, and, where
+  // the page can upload it (`onUploadNow(m)`, a promise), an upload button in the slot the
+  // link rows keep their copy button, sending this one picture up now so its link can be
+  // copied before the post goes out. An icon, as the copy button is: words beside a file name
+  // in a 300px row would leave the name no room. The page repaints the strip when it lands,
+  // and the row becomes a link row like any other. Without the handler the row says it
+  // uploads at Post.
+  function stagedRow(m, onUploadNow) {
     const rowEl = h('div', { className: 'compose-media-row is-staged' });
     const name = h('span', { className: 'compose-media-url', textContent: m.name || '' });
     if (m.name) name.title = m.name;
     name.setAttribute('dir', 'auto');
-    const when = h('span', { className: 'compose-media-when', textContent: t('Uploads when you post') });
-    rowEl.append(name, when);
+    if (!onUploadNow) {
+      rowEl.append(name, h('span', { className: 'compose-media-when', textContent: t('Uploads when you post') }));
+      return rowEl;
+    }
+    const label = t('Upload media now');
+    const btn = h('button', { className: 'compose-media-upload', title: label, type: 'button' });
+    btn.setAttribute('aria-label', label);
+    btn.append(icon('upload'));
+    btn.addEventListener('click', async () => {
+      if (btn.disabled) return;
+      btn.disabled = true;
+      btn.classList.add('is-busy');
+      btn.setAttribute('aria-busy', 'true');
+      btn.title = t('Uploading…');
+      try {
+        await onUploadNow(m);
+      } catch (_) {
+        // The page says what went wrong; the button is there to try again.
+      }
+      // Still here: it did not go up (or the page has not repainted yet).
+      btn.disabled = false;
+      btn.classList.remove('is-busy');
+      btn.removeAttribute('aria-busy');
+      btn.title = label;
+    });
+    rowEl.append(name, btn);
     return rowEl;
   }
 
@@ -4196,9 +4249,12 @@ window.SidecarCore = (function () {
   let attachmentUrlsOpen = false;
   function buildAttachmentsLabel(count, ctl) {
     const c = ctl || {};
-    const urls = (c.urls || []).filter(Boolean);
+    // `items` are the picture slots in the strip's order, staged ones included; `urls` is
+    // the older form, links only.
+    const items = (c.items || (c.urls || []).map((url) => ({ url }))).filter((m) => m && (m.url || isStagedSlot(m)));
+    const urls = items;
     const list = h('div', { className: 'compose-media-drawer attach-group-list' });
-    for (const u of urls) list.append(buildUrlRow(u));
+    for (const m of items) list.append(m.url ? buildUrlRow(m.url) : stagedRow(m, c.onUploadNow));
     const toggle = h('button', { className: 'attach-group-toggle', type: 'button' });
     let links = null; // the list button in the actions, made below
     const paintOpen = () => {
@@ -4254,8 +4310,8 @@ window.SidecarCore = (function () {
 
     function sync() {
       const media = (getMedia && getMedia()) || [];
-      // A staged picture is an attachment too, with no link yet: its row says it uploads
-      // when the post goes out (stagedRow).
+      // A staged picture is an attachment too, with no link yet: its row offers to upload
+      // it now (stagedRow).
       const urls = media.filter((m) => m && (m.url || isStagedSlot(m)));
       // With a quote in the strip the pictures carry their own label and list of links.
       if (!urls.length || media.some((m) => m && m.quote)) {
@@ -4274,7 +4330,7 @@ window.SidecarCore = (function () {
       if (shown === rowsFor) return;
       rowsFor = shown;
       drawer.innerHTML = '';
-      for (const m of urls) drawer.append(m.url ? buildUrlRow(m.url) : stagedRow(m));
+      for (const m of urls) drawer.append(m.url ? buildUrlRow(m.url) : stagedRow(m, opts && opts.onUploadNow));
     }
     let rowsFor = null;
     toggle.addEventListener('click', () => {

@@ -2496,5 +2496,6 @@
   "Uploading {{count}} picture…_other": "{{count}}枚の画像をアップロード中…",
   "Uploads when you post": "投稿時にアップロード",
   "Upload the pictures before saving this draft to your relays.": "この下書きをリレーに保存する前に、画像をアップロードしてください。",
-  "Uploading the pictures first, so other devices can see them.": "他のデバイスでも見られるように、先に画像をアップロードしています。"
+  "Uploading the pictures first, so other devices can see them.": "他のデバイスでも見られるように、先に画像をアップロードしています。",
+  "Upload media now": "今すぐアップロード"
 }

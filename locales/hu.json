@@ -2592,5 +2592,6 @@
   "Uploading {{count}} picture…_other": "{{count}} kép feltöltése…",
   "Uploads when you post": "Közzétételkor töltődik fel",
   "Upload the pictures before saving this draft to your relays.": "Töltsd fel a képeket, mielőtt a piszkozatot a reléidre mented.",
-  "Uploading the pictures first, so other devices can see them.": "Előbb a képek töltődnek fel, hogy más eszközeid is lássák őket."
+  "Uploading the pictures first, so other devices can see them.": "Előbb a képek töltődnek fel, hogy más eszközeid is lássák őket.",
+  "Upload media now": "Feltöltés most"
 }
