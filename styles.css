@@ -527,6 +527,9 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline-of
 .nip65-starter-card .lud16-sync-msg { margin-bottom: 14px; text-wrap: pretty; }
 .nip65-setting > .hint { text-wrap: pretty; }
 .nip65-status:empty { display: none; }
+/* No relays (nothing published yet): the card says so, and an empty frame would draw its
+   borders as a stray line (a keyline with a drop shadow in Ben Day). */
+.nip65-list:empty { display: none; }
 /* "Not published yet  Publish": the action is a <button> styled as the wallet backup line's. */
 .nip65-status .explore-link {
   display: inline; color: inherit; text-decoration: underline; text-align: start;

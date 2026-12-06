@@ -28,6 +28,7 @@ test('the suggestions list the pool minus the list, and + adds through the probe
     // Nothing is published, so the editor shows no relays: the card, and the suggestions open.
     await x.waitFor(`!!document.querySelector('.nip65-starter-card:not([hidden])')`, 30000);
     assert.equal(await x.evaluate(`document.querySelectorAll('.nip65-row').length`), 0, 'rows shown for a list that does not exist');
+    assert.equal(await x.evaluate(`document.querySelector('.nip65-list').getBoundingClientRect().height`), 0, 'the empty list still draws its frame');
 
     const toggle = `document.querySelector('.nip65-suggest-toggle')`;
     const panel = `document.querySelector('.nip65-suggest')`;
