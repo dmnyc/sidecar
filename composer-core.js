@@ -2984,6 +2984,12 @@ window.SidecarCore = (function () {
   // Returns false for a slot with a URL, which the page draws as it always has.
   function fillStagedThumb(el, cell, m) {
     if (!isStagedSlot(m)) return false;
+    // Named, so an upload started from the attachments list can find it (paintUploadingNow),
+    // and striped already when the strip repaints while that upload is still going.
+    if (cell) {
+      cell.dataset.localId = m.localId;
+      cell.classList.toggle('is-uploading', uploadsNow.has(m.localId));
+    }
     stagedSrc(m.localId).then((src) => {
       if (src) { el.src = src; return; }
       markStagedMissing(cell);
@@ -3078,11 +3084,29 @@ window.SidecarCore = (function () {
     const p = finalizeStaged([m], {
       store: stagedStore(),
       upload: (file, info) => uploadPrepared(file, forPk, { info }),
-    }).then((n) => { revokeStagedSrc(id); return n; });
+    }).then((n) => {
+      revokeStagedSrc(id);
+      // Its link row, when the page repaints, shows the copy button's check once: the
+      // upload asked for is done, and this is the link it was for.
+      if (m.url) justUploaded.add(m.url);
+      return n;
+    });
     uploadsNow.set(id, p);
-    const done = () => { if (uploadsNow.get(id) === p) uploadsNow.delete(id); };
+    paintUploadingNow(id, true);
+    const done = () => {
+      if (uploadsNow.get(id) === p) uploadsNow.delete(id);
+      paintUploadingNow(id, false);
+    };
     p.then(done, done);
     return p;
+  }
+  const justUploaded = new Set(); // URLs whose row has not yet shown that they landed
+  // Every thumbnail of this picture on the page, striped while it goes up.
+  function paintUploadingNow(id, on) {
+    if (typeof document === 'undefined') return;
+    for (const cell of document.querySelectorAll('.compose-thumb[data-local-id]')) {
+      if (cell.dataset.localId === id) cell.classList.toggle('is-uploading', on);
+    }
   }
   async function finalizeMedia(media, forPubkey, { onProgress } = {}) {
     // A picture already going up from its row lands first; a failed one is tried again here.
@@ -4185,6 +4209,19 @@ window.SidecarCore = (function () {
     cp.append(icon('copy'));
     cp.addEventListener('click', () => copyWithCheck(cp, url));
     rowEl.append(u, cp);
+    // Just uploaded from its row: the check says it landed, then the button is a copy button.
+    if (justUploaded.delete(url)) {
+      cp.innerHTML = '';
+      cp.append(icon('check'));
+      cp.classList.add('did');
+      rowEl.classList.add('just-uploaded');
+      setTimeout(() => {
+        cp.innerHTML = '';
+        cp.append(icon('copy'));
+        cp.classList.remove('did');
+        rowEl.classList.remove('just-uploaded');
+      }, 1400);
+    }
     return rowEl;
   }
 
@@ -4208,24 +4245,33 @@ window.SidecarCore = (function () {
     const btn = h('button', { className: 'compose-media-upload', title: label, type: 'button' });
     btn.setAttribute('aria-label', label);
     btn.append(icon('upload'));
+    // While it goes up the row says so in the name's place (the thumbnail is striped too):
+    // the icon alone was too small a change to see.
+    const busy = (on) => {
+      btn.disabled = on;
+      btn.classList.toggle('is-busy', on);
+      rowEl.classList.toggle('is-uploading', on);
+      if (on) btn.setAttribute('aria-busy', 'true'); else btn.removeAttribute('aria-busy');
+      btn.title = on ? t('Uploading…') : label;
+      name.textContent = on ? t('Uploading…') : (m.name || '');
+    };
     btn.addEventListener('click', async () => {
       if (btn.disabled) return;
-      btn.disabled = true;
-      btn.classList.add('is-busy');
-      btn.setAttribute('aria-busy', 'true');
-      btn.title = t('Uploading…');
+      busy(true);
       try {
         await onUploadNow(m);
       } catch (_) {
         // The page says what went wrong; the button is there to try again.
       }
       // Still here: it did not go up (or the page has not repainted yet).
-      btn.disabled = false;
-      btn.classList.remove('is-busy');
-      btn.removeAttribute('aria-busy');
-      btn.title = label;
+      busy(false);
     });
     rowEl.append(name, btn);
+    // Built again while its upload is going (the strip repainted): still busy.
+    if (uploadsNow.has(m.localId)) {
+      busy(true);
+      uploadsNow.get(m.localId).then(() => busy(false), () => busy(false));
+    }
     return rowEl;
   }
 

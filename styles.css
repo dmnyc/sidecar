@@ -3861,6 +3861,21 @@ html[dir="rtl"] :is(input, textarea)[dir="auto"]:placeholder-shown { direction: 
 @keyframes compose-upload-pulse { from { opacity: 1; } to { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .compose-media-upload.is-busy { animation: none; opacity: 0.6; } }
 html.reduce-balance-motion .compose-media-upload.is-busy { animation: none; opacity: 0.6; }
+/* The row while its picture goes up: "Uploading…" in the name's place, in the accent. */
+.compose-media-row.is-uploading .compose-media-url { color: var(--lav); }
+/* A picture going up from the attachments list: its thumbnail takes the Media button's moving
+   stripes over a scrim, so the picture itself says it is busy. Clicks pass through to its
+   buttons; with motion reduced, the stripes hold still. */
+.compose-thumb.is-uploading::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background:
+    repeating-linear-gradient(-45deg, rgba(var(--accent-rgb), 0.5) 0 8px, transparent 8px 16px),
+    rgba(0, 0, 0, 0.35);
+  background-size: 22.63px 22.63px, auto;
+  animation: upload-stripes 0.9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) { .compose-thumb.is-uploading::after { animation: none; } }
+html.reduce-balance-motion .compose-thumb.is-uploading::after { animation: none; }
 /* Dragging a thumb to reorder: the one being carried fades, the one it would land
    on takes an edge. The order on the strip is the order the URLs are appended in. */
 .compose-thumb.dragging { opacity: 0.4; }

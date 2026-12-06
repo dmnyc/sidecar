@@ -39,6 +39,7 @@ const STUB = `(() => {
   window.fetch = async (input, init) => {
     const url = String(typeof input === 'string' ? input : input.url);
     if (url === '${BLOSSOM}/upload') {
+      if (window.__hold) await window.__hold; // a test holding the upload open
       const buf = await new Response(init.body).arrayBuffer();
       const hex = [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map((b) => b.toString(16).padStart(2, '0')).join('');
       window.__uploads.push({ hex, bytes: buf.byteLength, at: Date.now() });
@@ -301,9 +302,19 @@ test('Upload media now sends one picture early, its row becomes a link, and Post
     await x.evaluate(click('#modal .compose-media-toggle'));
     await x.waitFor(`document.querySelectorAll('#modal .compose-media-upload').length === 2`);
     assert.equal(await uploads(x), 0);
-    // Tapped twice: one upload.
+    // Tapped twice: one upload. Held open, so what it looks like while it goes can be seen:
+    // its thumbnail striped, and its row saying so in the name's place.
+    await x.evaluate(`(() => { window.__hold = new Promise((r) => { window.__release = r; }); return true; })()`);
     await x.evaluate(`(() => { const b = document.querySelector('#modal .compose-media-upload'); b.click(); b.click(); return true; })()`);
+    await x.waitFor(`document.querySelectorAll('#modal .compose-thumb.is-uploading').length === 1`);
+    assert.equal(await x.evaluate(`document.querySelectorAll('#modal .compose-thumb')[0].classList.contains('is-uploading')`), true, 'the wrong thumbnail is striped');
+    assert.equal(await x.evaluate(`document.querySelector('#modal .compose-media-row.is-uploading .compose-media-url').textContent`), 'Uploading…');
+    assert.equal(await x.evaluate(`document.querySelectorAll('#modal .compose-media-row.is-staged:not(.is-uploading)').length`), 1, 'the other picture still waits');
+    await x.evaluate(`(() => { window.__hold = null; window.__release(); return true; })()`);
     await x.waitFor(`document.querySelectorAll('#modal .compose-media-drawer .compose-media-copy').length === 1`);
+    // Landed: its copy button shows the check, and nothing is striped.
+    assert.equal(await x.evaluate(`document.querySelector('#modal .compose-media-drawer .compose-media-copy').classList.contains('did')`), true, 'no sign the upload finished');
+    assert.equal(await x.evaluate(`document.querySelectorAll('#modal .compose-thumb.is-uploading').length`), 0);
     const up = await x.evaluate('window.__uploads');
     assert.equal(up.length, 1, 'one picture, once');
     const url = BLOSSOM + '/' + up[0].hex + '.png';

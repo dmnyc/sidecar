@@ -199,7 +199,9 @@ what its imeta tag says; a failure keeps the slots that went up, so trying again
 the rest. One picture can also go up early, from its row in the attachments list ("Upload
 media now", `uploadStagedNow`): the same path for that one slot, so its link can be copied
 before Post. A row tapped twice uploads once, and Post waits for an upload still going
-rather than sending the picture again. A slot whose picture is no longer in the store is drawn as missing and stops Post:
+rather than sending the picture again. While it goes, its thumbnail carries the Media
+button's moving stripes and its row reads "Uploading…" in the name's place; when it lands, the
+link row's copy button shows a check once. A slot whose picture is no longer in the store is drawn as missing and stops Post:
 a note never goes out without a picture its author attached.
 
 Thumbnails, the ALT row, the drawer and Preview draw a staged picture from an object URL of
