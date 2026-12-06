@@ -24124,16 +24124,50 @@
 
     // Nothing published yet: the card speaks while the list is empty, and once relays are
     // added the status line says they are not published, until Publish sends them.
+    // The line carries its own Publish, as the wallet's backup line carries Back up: with the
+    // suggestions open, the button at the foot of the section is out of sight, and the line
+    // sits right above the relays it would send. It goes through publishList like the button.
+    const statusPublish = h('button', { type: 'button', className: 'explore-link', textContent: t('Publish') });
+    statusPublish.addEventListener('click', async () => {
+      if (statusPublish.disabled || publishBtn.disabled) return;
+      statusPublish.disabled = true;
+      statusPublish.textContent = t('Publishing…');
+      try { await publishList(); } finally {
+        statusPublish.disabled = false;
+        statusPublish.textContent = t('Publish');
+        paintUnpublished(); // still unpublished if it failed: the line and its link come back
+      }
+    });
     function paintUnpublished() {
       // Checking or publishing an empty list has nothing to act on.
       checkRow.hidden = publishRow.hidden = loadState === 'none' && !relayList.length;
       if (loadState !== 'none') return;
       starterCard.hidden = relayList.length > 0;
       status.classList.remove('done');
-      status.textContent = relayList.length ? t('Not published yet') : '';
+      if (!relayList.length) { status.textContent = ''; return; }
+      status.replaceChildren(h('span', { textContent: t('Not published yet') }), ' ', statusPublish);
+    }
+    // ENOUGH RELAYS: an add that brings the list to the recommended four (setup's cap) folds
+    // the suggestions away, once. Reopened, it stays open for a fifth; it folds again only
+    // after the list drops below four and climbs back. Counted, not health-checked: each +
+    // probes its relay, and probing the rest would contact them on render.
+    const ENOUGH_RELAYS = (self.SidecarRelayPolicy && self.SidecarRelayPolicy.STARTER_MAX) || 4;
+    let lastCount = 0;
+    function foldSuggestWhenEnough() {
+      const n = relayList.length;
+      const crossed = loaded && lastCount < ENOUGH_RELAYS && n >= ENOUGH_RELAYS && n > lastCount;
+      lastCount = n;
+      if (!crossed || suggestPanel.hidden) return;
+      // The + that was pressed is gone with the panel (or already repainted away): put focus
+      // on the toggle rather than leave it nowhere. A typed add keeps its own focus.
+      const lost = document.activeElement === document.body || suggestPanel.contains(document.activeElement);
+      suggestPanel.hidden = true;
+      suggestToggle.setAttribute('aria-expanded', 'false');
+      if (lost) suggestToggle.focus();
     }
     function renderRows() {
       paintUnpublished();
+      foldSuggestWhenEnough();
       if (!relayList.length) {
         // An unpublished account's card already says there is no list.
         if (!loaded || loadState === 'unknown' || loadState === 'none') list.innerHTML = '';
@@ -24303,6 +24337,7 @@
       loaded = true;
       loadState = res.state;
       relayList = res.relays;
+      lastCount = relayList.length; // a loaded list is not an add: it never folds the panel
       addPending = '';
       addConfirmRow.hidden = true;
       const failed = res.state === 'unknown';

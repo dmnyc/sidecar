@@ -50,12 +50,41 @@ test('the suggestions list the pool minus the list, and + adds through the probe
     assert.ok(!(await x.evaluate(offered)).includes(want), 'an added relay is still suggested');
     assert.equal(await x.evaluate(`document.querySelector('.nip65-setting input[type=text]').value`), '', 'the field kept the address');
     assert.equal(await x.evaluate(card), false, 'the no-list card stayed over a list with a relay on it');
-    assert.equal(await x.evaluate(status), 'Not published yet');
+    assert.equal(await x.evaluate(status), 'Not published yet Publish', 'the line lost its Publish');
     // Removing it again brings the card back.
     await x.evaluate(`document.querySelector('.nip65-row .nip65-rm').click()`);
     assert.equal(await x.evaluate(card), true);
     assert.equal(await x.evaluate(status), '');
     assert.equal(x.relay.events.filter((e) => e.kind === 10002).length + x.indexer.events.filter((e) => e.kind === 10002).length, 0, 'something was published');
+
+    // Four is enough: the add that brings the list to four folds the suggestions away and
+    // leaves focus on the toggle; reopened, a fifth add leaves it open.
+    const addSuggested = async (n) => {
+      const url = await x.evaluate(`document.querySelector('.nip65-suggest-url').title`);
+      await x.evaluate(`document.querySelector('.nip65-suggest-row .icon-btn').click()`);
+      await x.waitFor(`document.querySelectorAll('.nip65-row').length === ${n}`, 20000);
+      return url;
+    };
+    for (let n = 1; n <= 3; n++) {
+      await addSuggested(n);
+      assert.equal(await x.evaluate(`${panel}.hidden`), false, `folded at ${n}`);
+    }
+    await addSuggested(4);
+    assert.equal(await x.evaluate(`${panel}.hidden`), true, 'still open at four');
+    assert.equal(await x.evaluate(`${toggle}.getAttribute('aria-expanded')`), 'false');
+    assert.equal(await x.evaluate(`document.activeElement === ${toggle}`), true, 'focus was left nowhere');
+    await x.evaluate(`${toggle}.click()`);
+    const fifth = await addSuggested(5);
+    assert.equal(await x.evaluate(`${panel}.hidden`), false, 'folded again on the fifth');
+
+    // The line's own Publish sends the list, as the button at the foot does.
+    await x.evaluate(`document.querySelector('.nip65-status .explore-link').click()`);
+    const lists = () => [...x.relay.events, ...x.indexer.events].filter((e) => e.kind === 10002 && e.pubkey === pk);
+    for (let i = 0; i < 150 && !lists().length; i++) await sleep(100);
+    assert.equal(lists().length > 0, true, 'Publish on the line published nothing');
+    assert.ok(lists()[0].tags.some((tg) => tg[0] === 'r' && tg[1].replace(/\/$/, '') === fifth.replace(/\/$/, '')));
+    assert.equal(lists()[0].tags.filter((tg) => tg[0] === 'r').length, 5);
+    await x.waitFor(`document.querySelector('.nip65-status').textContent === 'Published ✓'`, 10000);
     // Opening the list asked no suggested relay anything: only the + did, for its one relay.
     assert.deepEqual(x.errors, []);
     if (process.env.SUGGEST_SHOT) {
