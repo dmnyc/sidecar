@@ -25,17 +25,17 @@ shipped theme directory. Do not package these PNG masters.
 
 | Asset | Dimensions | Bytes |
 | --- | --- | ---: |
-| `themes/borealis-night.avif` | 720 × 1520 | 41,961 |
-| `themes/borealis-night-wide.avif` | 1920 × 1200 | 112,771 |
+| `themes/borealis-night.avif` | 720 × 1520 | 35,567 |
+| `themes/borealis-night-wide.avif` | 1920 × 1200 | 95,378 |
 | `themes/borealis-shimmer.png` | 180 × 380 | 15,524 |
 | `themes/borealis-shimmer-wide.png` | 480 × 300 | 31,365 |
 | `themes/borealis-water.png` | 180 × 380 | 4,649 |
 | `themes/borealis-water-wide.png` | 480 × 300 | 8,293 |
 
 The two scenes use AVIF quality 72, speed 6, 4:4:4 chroma and one encoder thread. The scenes total
-154,732 bytes before ZIP overhead; lossless grayscale PNG emission and water masks add 59,831
-bytes, bringing all six assets to 214,563 bytes. The prior ten SVGs occupied about 31 KB zipped;
-the two detailed scenes cost about 124 KB more in a seasonal package, with roughly
+130,945 bytes before ZIP overhead; lossless grayscale PNG emission and water masks add 59,831
+bytes, bringing all six assets to 190,776 bytes. The prior ten SVGs occupied about 31 KB zipped;
+the two detailed scenes cost about 100 KB more in a seasonal package, with roughly
 another 60 KB for the sky and water masks. The
 existing seasonal packaging rule excludes Aurora Borealis art from out-of-window releases.
 
@@ -44,7 +44,9 @@ existing seasonal packaging rule excludes Aurora Borealis art from out-of-window
 - Seeded, continuous noise modulates overlapping aurora curtains. Emission fades
   vertically and below the folds; there are no stroked ribbon outlines.
 - A perspective terrain height field supplies real occlusion, surface normals and
-  slope-dependent snow. A shoreline and rippled reflection tie the land to the sky.
+  slope-dependent snow. The aurora lights the terrain: faces turned to the brightest curtain
+  take a cool green, the far sides fall into blue shadow, and snow lies in fields on the
+  higher, gentler ground while steep faces and lower slopes show rock. A shoreline and rippled reflection tie the land to the sky.
 - Each output is fully opaque. The reading-view wash darkens the complete image;
   reducing mountain opacity must never expose stars through rock.
 - `themes/patterns.css` chooses the portrait/wide composition, uses the wide scene

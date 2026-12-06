@@ -130,17 +130,24 @@ def terrain(width, height, seed=SEED + 1):
     hx = np.gradient(h, axis=1) / dx
     hz = np.gradient(h, z[:, 0], axis=0) - hx * screen_x * (width / height) / .90
     slope = np.sqrt(hx * hx + hz * hz)
-    light = np.clip((-.65 * hx - .30 * hz + .7) / np.sqrt(1 + slope * slope), 0, 1)
-    snow_noise = fbm(x * 11, z * 11, seed=93, octaves=5)
-    snow = np.clip((1.9 - slope) * 1.4 + (snow_noise - .5) * 3 + (h - .45) * .7, 0, 1)
-    snow *= np.clip(h / .20, 0, 1)
-    ambient = .32 + .68 * light
-    rock = np.array([.009, .016, .021])
-    ice = np.array([.12, .18, .21])
+    # Lit by the aurora: from high on the left, where the brightest green curtain hangs.
+    light = np.clip((-.80 * hx - .25 * hz + .45) / np.sqrt(1 + slope * slope), 0, 1)
+    # Snow holds on gentler, higher ground; steep faces and the lower slopes show
+    # rock. Low-frequency noise breaks it into fields, not speckle.
+    fields = fbm(x * 4.5, z * 4.5, seed=93, octaves=4)
+    grain = fbm(x * 14, z * 14, seed=94, octaves=3)
+    snow = np.clip((1.95 - slope) * 1.3 + (fields - .5) * 2.3 + (grain - .5) * .6
+                   + (h - .50) * 1.4, 0, 1)
+    snow *= np.clip(h / .30, 0, 1)
+    ambient = .14 + .86 * light ** 1.3
+    rock = np.array([.006, .010, .016])
+    ice = np.array([.080, .125, .155])
     color = rock + snow[..., None] * (ice - rock)
     color *= ambient[..., None]
-    # The same green light that fills the sky falls on north-facing snow.
-    color += snow[..., None] * np.array([.003, .017, .012]) * (.4 + .6 * light[..., None])
+    # The aurora's green falls on the faces turned to it; the far sides stay in
+    # deep blue shadow.
+    color += snow[..., None] * np.array([.004, .070, .045]) * light[..., None] ** 1.2
+    color += (1 - light[..., None]) * np.array([.003, .006, .016]) * snow[..., None]
     mist = np.clip((z - 5) / 28, 0, .35)
     color = color * (1 - mist[..., None]) + np.array([.022, .047, .062]) * mist[..., None]
     projected = (horizon * height + (camera - h) / z * focal).astype(np.int32)
