@@ -6799,6 +6799,19 @@ html:has(#view-main:not(.hidden) > #relax-status:not(.hidden)) .relax-status-lis
   background: color-mix(in srgb, var(--gold) 16%, transparent);
 }
 .notif-act.reacted svg { fill: currentColor; }
+/* THE POP AS A BUTTON FIRST LIGHTS (litPop in sidepanel.js), from an answer sent here. Small
+   and over in under half a second, each in its glyph's own terms: the heart beats, the
+   reply bubble hops, the repost arrows turn once (the glyph is symmetric, so it lands as it
+   began). The bolt has its burst already. The gold ground fades in through the button's
+   own background transition. */
+.notif-act.lit-pop.reacted svg { animation: lit-pop-beat 0.42s cubic-bezier(0.3, 0.7, 0.4, 1.4); }
+.notif-act.lit-pop.replied svg { animation: lit-pop-hop 0.4s ease-out; }
+.notif-act.lit-pop.reposted svg { animation: lit-pop-turn 0.45s cubic-bezier(0.4, 0, 0.2, 1); }
+@keyframes lit-pop-beat { 0% { transform: scale(1); } 40% { transform: scale(1.28); } 70% { transform: scale(0.94); } 100% { transform: scale(1); } }
+@keyframes lit-pop-hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-3px) scale(1.1); } 75% { transform: translateY(0.5px); } }
+@keyframes lit-pop-turn { from { transform: rotate(0); } to { transform: rotate(180deg); } }
+@media (prefers-reduced-motion: reduce) { .notif-act.lit-pop svg { animation: none; } }
+html.reduce-balance-motion .notif-act.lit-pop svg { animation: none; }
 @media (prefers-reduced-motion: reduce) { .notif-act.zapping, .peek-bolt.zapping { animation: none; } }
 html.reduce-balance-motion .notif-act.zapping,
 html.reduce-balance-motion .peek-bolt.zapping { animation: none; }
