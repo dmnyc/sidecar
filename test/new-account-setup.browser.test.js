@@ -208,7 +208,7 @@ test('closing the setup publishes nothing and leaves a card on the Profile tab t
     // The card fills in the pick without publishing it; Publish relay list sends it.
     await x.evaluate(`[...document.querySelectorAll('.nip65-starter-card button')].find((b) => b.textContent === 'Add suggested relays').click()`);
     assert.equal(await x.evaluate(`document.querySelectorAll('.nip65-row').length`), pick.length);
-    assert.equal(await x.evaluate(`document.querySelector('.nip65-status').textContent`), 'Not published yet');
+    assert.equal(await x.evaluate(`document.querySelector('.nip65-status').textContent`), 'Not published yet Publish');
     await sleep(500);
     assert.equal(relayLists(x, pk).length, 0, 'adding the suggestions published them');
     if (process.env.ADDED_SHOT) {
