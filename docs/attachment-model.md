@@ -112,8 +112,9 @@ on one line is ambiguous; leave it.
 ## The drawer
 
 Attachments that are no longer visible in the editor need somewhere to be accounted
-for. One collapsed line, "3 attachments, added to the end of your post", expanding
-to one row per URL.
+for. One collapsed line, "3 attachments", expanding to one row per URL. Where they go,
+"added to the end of your post", is the line's tooltip and accessible name: the whole
+sentence did not fit the panel's width in English, let alone German.
 
 Make it **read-only**. The order it shows is the thumbnails' order, and reordering
 belongs to the thumbnails. Two places to change one array is two places to keep in

@@ -4324,7 +4324,12 @@ window.SidecarCore = (function () {
       const trailing = opts && opts.getText ? takeTrailingQuote(opts.getText(), media).quotes : [];
       const quoted = trailing.length > 0 && !quoteMissed.has(trailing[0].quote);
       offer.classList.toggle('hidden', !quoted);
-      label.textContent = tn('{{count}} attachment, added to the end of your post', '{{count}} attachments, added to the end of your post', urls.length);
+      // The count alone on the line, which fits a 300px row in every language; where the
+      // attachments go is the line's tooltip and what a screen reader says, and Preview shows it.
+      label.textContent = tn('{{count}} attachment', '{{count}} attachments', urls.length);
+      const where = tn('{{count}} attachment, added to the end of your post', '{{count}} attachments, added to the end of your post', urls.length);
+      toggle.title = where;
+      toggle.setAttribute('aria-label', where);
       // The rows only when the links changed: sync also runs on every keystroke, for the offer.
       const shown = urls.map((m) => m.url || 'staged:' + m.localId).join('\n');
       if (shown === rowsFor) return;

@@ -371,6 +371,9 @@ test('THE REFERENCE DRAWER SAYS WHERE THE ATTACHMENTS GO', () => {
   assert.ok(at > -1, 'composer-core.js never builds the drawer');
   const fn = core.slice(at, core.indexOf('\n  }\n', at));
   assert.match(fn, /added to the end of your post/);
+  // On the line's tooltip and its accessible name: the line itself is the count, which fits.
+  assert.match(fn, /toggle\.title = where/);
+  assert.match(fn, /toggle\.setAttribute\('aria-label', where\)/);
   // A trailing quote is offered to the strip from this same drawer, never moved silently.
   assert.match(fn, /compose-media-offer/, 'the offer lives in the drawer');
   assert.match(fn, /opts\.onMoveQuote/, 'the page owns the move');
