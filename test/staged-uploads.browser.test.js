@@ -1,0 +1,284 @@
+'use strict';
+
+// PICTURES WAIT FOR THE POST, in the real extension. A picture picked, pasted or dropped into a
+// note is kept in this browser and uploads only when the note goes out: so one removed again,
+// or a post never made, leaves nothing on the person's server.
+//
+// What this proves, against the real panel, the real full-size composer and the real worker:
+//   - a picked or pasted picture sends nothing until Post
+//   - the review countdown canceled sends nothing; Post uploads, then publishes with the URL
+//     and its imeta
+//   - a picture removed before Post is never uploaded, and its copy here is deleted
+//   - a picture missing from this browser stops Post instead of publishing without it
+//   - Save to relays uploads first, and the copy on the relays carries the URL
+//   - the panel handing the draft to the full-size composer keeps the picture
+//
+// Uploads go to a stub: fetch is wrapped in the page, and the account's Blossom server is
+// https://blossom.test, answered there. Nothing leaves the machine.
+//
+// STAGED_SHOTS=<dir> writes what the panel looked like with pictures waiting.
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { startExtension, CHROME, sleep } = require('./helpers/real-extension');
+
+const opts = { skip: CHROME ? false : 'no Chrome found', timeout: 180000 };
+const SHOTS = process.env.STAGED_SHOTS || '';
+const BLOSSOM = 'https://blossom.test';
+
+// fetch, wrapped: the Blossom server answers here, and any other request for the outside
+// world is refused and written down, so an upload to anywhere else is seen.
+const STUB = `(() => {
+  if (window.__stubbed) return true;
+  window.__stubbed = true; window.__uploads = []; window.__external = [];
+  const real = window.fetch.bind(window);
+  window.fetch = async (input, init) => {
+    const url = String(typeof input === 'string' ? input : input.url);
+    if (url === '${BLOSSOM}/upload') {
+      const buf = await new Response(init.body).arrayBuffer();
+      const hex = [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map((b) => b.toString(16).padStart(2, '0')).join('');
+      window.__uploads.push({ hex, bytes: buf.byteLength, at: Date.now() });
+      return new Response(JSON.stringify({ url: '${BLOSSOM}/' + hex + '.png', sha256: hex }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (/^https?:/i.test(url) && !/^https?:\\/\\/127\\.0\\.0\\.1/.test(url)) {
+      window.__external.push(url);
+      return new Response('', { status: 404 });
+    }
+    return real(input, init);
+  };
+  return true;
+})()`;
+
+// A real picture, made in the page: 640x480, two colors.
+const PNG = (shade) => `(async () => {
+  const c = new OffscreenCanvas(640, 480); const g = c.getContext('2d');
+  g.fillStyle = '${shade}'; g.fillRect(0, 0, 640, 480); g.fillStyle = '#f4d35e'; g.beginPath(); g.arc(320, 240, 120, 0, 7); g.fill();
+  return c.convertToBlob({ type: 'image/png' });
+})()`;
+const pick = (input, name, shade) => `(async () => {
+  const f = new File([await ${PNG(shade)}], ${JSON.stringify(name)}, { type: 'image/png' });
+  const dt = new DataTransfer(); dt.items.add(f);
+  const el = document.querySelector(${JSON.stringify(input)});
+  if (!el) return false;
+  el.files = dt.files; el.dispatchEvent(new Event('change', { bubbles: true }));
+  return true;
+})()`;
+const paste = (editor, name, shade) => `(async () => {
+  const f = new File([await ${PNG(shade)}], ${JSON.stringify(name)}, { type: 'image/png' });
+  const dt = new DataTransfer(); dt.items.add(f);
+  const ed = document.querySelector(${JSON.stringify(editor)});
+  ed.focus();
+  ed.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  return true;
+})()`;
+const type = (editor, text) => `(() => { const ed = document.querySelector(${JSON.stringify(editor)}); ed.focus(); ed.textContent = ${JSON.stringify(text)}; ed.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`;
+const click = (selector) => `(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return false; e.click(); return true; })()`;
+const clickText = (selector, text) => `(() => { const e = [...document.querySelectorAll(${JSON.stringify(selector)})].find((b) => b.textContent.trim() === ${JSON.stringify(text)}); if (!e) return false; e.click(); return true; })()`;
+// How many pictures this browser holds for drafts.
+const STORED = `new Promise((res) => { const r = indexedDB.open('sidecar-staged-media', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('files', { keyPath: 'id' });
+  r.onsuccess = () => { const q = r.result.transaction('files').objectStore('files').getAll(); q.onsuccess = () => res(q.result.map((x) => ({ id: x.id, blob: !!x.blob, url: x.url || '' }))); }; })`;
+// Thumbnails drawn from this browser and actually decoded.
+const STAGED_THUMBS = (scope) => `[...document.querySelectorAll('${scope} .compose-thumb img')].filter((i) => i.src.startsWith('blob:') && i.naturalWidth > 0).length`;
+
+function selfCipher() {
+  const ctx = vm.createContext({ crypto: globalThis.crypto, TextEncoder, TextDecoder, setTimeout, clearTimeout, console, URL });
+  ctx.self = ctx; ctx.window = ctx; ctx.globalThis = ctx;
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'nostr-tools.js'), 'utf8'), ctx);
+  vm.runInContext(`
+    const sk = Uint8Array.from('05'.repeat(32).match(/../g).map((h) => parseInt(h, 16)));
+    const ck = NostrTools.nip44.v2.utils.getConversationKey(sk, NostrTools.getPublicKey(sk));
+    this.enc = (s) => NostrTools.nip44.v2.encrypt(s, ck);
+    this.dec = (s) => NostrTools.nip44.v2.decrypt(s, ck);
+  `, ctx);
+  return { enc: ctx.enc, dec: ctx.dec };
+}
+
+async function until(fn, ms = 15000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { const v = await fn(); if (v) return v; await sleep(100); }
+  throw new Error('timed out');
+}
+
+async function boot(settings) {
+  const x = await startExtension({ settings });
+  // The account's Blossom server, on its relay, where the uploader looks for it.
+  x.put({ kind: 10063, created_at: Math.floor(Date.now() / 1000) - 60, tags: [['server', BLOSSOM]], content: '' }, 'me');
+  await x.reload();
+  await x.evaluate(STUB);
+  return x;
+}
+async function openPanelComposer(x, { resume = false } = {}) {
+  await x.evaluate(click('#compose-note-btn'));
+  await sleep(600);
+  await x.evaluate(clickText('#modal button', resume ? 'Resume draft' : 'Start fresh'));
+  await x.waitFor(`!!document.querySelector('#modal .compose-editor')`);
+}
+const ED = '#modal .compose-editor';
+const uploads = (page) => page.evaluate('window.__uploads.length');
+const externalUploads = async (page) => (await page.evaluate('window.__external')).filter((u) => /upload|nostr\.build/i.test(u));
+
+test('in the panel: nothing uploads until Post, a removed or canceled picture never does, and Post publishes the URL', opts, async (t) => {
+  let x;
+  try { x = await boot({ noteCountdown: true, noteCountdownSecs: 5 }); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+  try {
+    await openPanelComposer(x);
+    // Picked with the Media button, and pasted.
+    assert.ok(await x.evaluate(pick('#modal input[type=file]', 'garden.png', '#2b6cb0')));
+    // The thumbnail is up, and nothing was sent for it.
+    await x.waitFor(`document.querySelectorAll('#modal .compose-thumb').length === 1`);
+    await sleep(300);
+    assert.equal(await uploads(x), 0, 'picking a picture uploaded it');
+    await x.waitFor(`${STAGED_THUMBS('#modal')} === 1`);
+    assert.ok(await x.evaluate(paste(ED, 'image.png', '#9b2c2c')));
+    await x.waitFor(`document.querySelectorAll('#modal .compose-thumb').length === 2`);
+    await sleep(300);
+    assert.equal(await uploads(x), 0, 'pasting a picture uploaded it');
+    await x.waitFor(`${STAGED_THUMBS('#modal')} === 2`);
+    await x.evaluate(type(ED, 'Two pictures, waiting'));
+    await sleep(700); // the autosave
+    assert.equal(await uploads(x), 0, 'a picture was uploaded before Post');
+    assert.deepEqual(await externalUploads(x), []);
+    let stored = await x.evaluate(STORED);
+    assert.equal(stored.length, 2);
+    assert.ok(stored.every((r) => r.blob));
+    // The draft holds them by their local ids, no URL.
+    const draft = (await x.message({ type: 'SIDECAR_SECRET_GET', store: 'drafts' })).result[x.me];
+    assert.equal(draft.media.length, 2);
+    assert.ok(draft.media.every((m) => m.localId && !m.url), 'the saved draft has URLs in it');
+    // The drawer counts them and says when they go.
+    await x.evaluate(click('#modal .compose-media-toggle'));
+    assert.match(await x.evaluate(`document.querySelector('#modal .compose-media-note').innerText`), /2 attachments[\s\S]*Uploads when you post/);
+    if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await x.screenshot(path.join(SHOTS, 'panel-staged-thumbnails.png')); }
+    // Preview draws them from this browser.
+    await x.evaluate(clickText('#modal .compose-tab', 'Preview'));
+    await x.waitFor(`[...document.querySelectorAll('#modal .compose-preview img.note-media')].filter((i) => i.src.startsWith('blob:') && i.naturalWidth > 0).length === 2`);
+    if (SHOTS) await x.screenshot(path.join(SHOTS, 'panel-staged-preview.png'));
+    await x.evaluate(clickText('#modal .compose-tab', 'Write'));
+
+    // Removed before Post: its copy here goes, and it is never uploaded.
+    assert.ok(await x.evaluate(`(() => { document.querySelectorAll('#modal .compose-thumb')[1].querySelector('.compose-thumb-x').click(); return true; })()`));
+    await x.waitFor(`document.querySelectorAll('#modal .compose-thumb').length === 1`);
+    stored = await until(async () => { const s = await x.evaluate(STORED); return s.length === 1 && s; });
+    assert.equal(stored.length, 1);
+
+    // Post, then Cancel inside the countdown: nothing goes up.
+    await x.evaluate(`document.querySelector('#modal .actions button.primary').click()`);
+    await x.waitFor(`!!document.querySelector('#modal .countdown-ring')`);
+    await x.evaluate(clickText('#modal .actions button', 'Cancel'));
+    await x.waitFor(`!!document.querySelector('${ED}')`);
+    await sleep(300);
+    assert.equal(await uploads(x), 0, 'canceling the countdown uploaded the picture');
+
+    // Post, and Post now: the picture goes up, then the note goes out with its URL.
+    await x.evaluate(`document.querySelector('#modal .actions button.primary').click()`);
+    await x.waitFor(`!!document.querySelector('#modal .countdown-ring')`);
+    await x.evaluate(clickText('#modal .actions button', 'Post now'));
+    const note = await until(() => x.relay.events.find((e) => e.kind === 1 && e.pubkey === x.me && e.content.startsWith('Two pictures')));
+    const up = await x.evaluate('window.__uploads');
+    assert.equal(up.length, 1, 'only the picture still attached was uploaded');
+    const url = BLOSSOM + '/' + up[0].hex + '.png';
+    assert.equal(note.content, 'Two pictures, waiting\n\n' + url);
+    const imeta = note.tags.find((tg) => tg[0] === 'imeta');
+    assert.deepEqual(imeta, ['imeta', 'url ' + url, 'm image/png', 'x ' + up[0].hex, 'dim 640x480']);
+    assert.deepEqual(await externalUploads(x), []);
+    // Its blob is gone from this browser.
+    stored = await until(async () => { const s = await x.evaluate(STORED); return s.every((r) => !r.blob) && s; });
+    assert.ok(stored.every((r) => !r.blob));
+    assert.deepEqual(x.errors, []);
+  } finally { x.close(); }
+});
+
+test('a picture missing from this browser stops Post rather than publishing without it', opts, async (t) => {
+  let x;
+  try { x = await boot({ noteCountdown: false }); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+  try {
+    // A draft from another profile, say: its picture was never in this browser.
+    await x.message({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: { [x.me]: {
+      text: 'Where did it go', media: [{ localId: 'stnothere', isVideo: false, mime: 'image/png', name: 'gone.png' }], savedAt: Date.now(),
+    } } });
+    await openPanelComposer(x, { resume: true });
+    await x.waitFor(`!!document.querySelector('#modal .compose-thumb.is-missing')`);
+    if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await x.screenshot(path.join(SHOTS, 'panel-staged-missing.png')); }
+    await x.evaluate(`document.querySelector('#modal .actions button.primary').click()`);
+    await x.waitFor(`/no longer saved in this browser/.test(document.querySelector('#modal .error').textContent)`);
+    await sleep(800);
+    assert.ok(!x.relay.events.some((e) => e.kind === 1 && e.pubkey === x.me), 'the note went out without its picture');
+    assert.equal(await uploads(x), 0);
+    // Removing it lets the words go out.
+    await x.evaluate(`document.querySelector('#modal .compose-thumb .compose-thumb-x').click()`);
+    await x.evaluate(`document.querySelector('#modal .actions button.primary').click()`);
+    const note = await until(() => x.relay.events.find((e) => e.kind === 1 && e.pubkey === x.me));
+    assert.equal(note.content, 'Where did it go');
+    assert.deepEqual(x.errors, []);
+  } finally { x.close(); }
+});
+
+test('Save to relays uploads first; the panel hands a waiting picture to the full-size composer, which posts it', opts, async (t) => {
+  let x;
+  try { x = await boot({ noteCountdown: false }); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+  try {
+    const { enc, dec } = selfCipher();
+    // The account's private relays for drafts (NIP-37): this relay.
+    x.put({ kind: 10013, created_at: Math.floor(Date.now() / 1000) - 60, tags: [], content: enc(JSON.stringify([['relay', x.relay.url]])) }, 'me');
+
+    await openPanelComposer(x);
+    assert.ok(await x.evaluate(pick('#modal input[type=file]', 'kept.png', '#276749')));
+    await x.waitFor(`${STAGED_THUMBS('#modal')} === 1`);
+    await x.evaluate(type(ED, 'Saved with its picture'));
+    await sleep(700);
+    assert.equal(await uploads(x), 0);
+    await x.evaluate(click('#modal .compose-drafts-btn'));
+    await x.waitFor(`!!document.querySelector('#modal .saved-draft-current .saved-draft-cloud')`);
+    await x.evaluate(click('#modal .saved-draft-current .saved-draft-cloud'));
+    const wrap = await until(() => x.relay.events.find((e) => e.kind === 31234 && e.pubkey === x.me));
+    const up = await x.evaluate('window.__uploads');
+    assert.equal(up.length, 1, 'the picture did not go up before the draft was saved to relays');
+    const inner = JSON.parse(dec(wrap.content));
+    assert.equal(inner.content, 'Saved with its picture\n\n' + BLOSSOM + '/' + up[0].hex + '.png', 'another device would open it without the picture');
+    // The local draft points at the uploaded file now, so Post will not send it again.
+    await until(async () => {
+      const d = (await x.message({ type: 'SIDECAR_SECRET_GET', store: 'drafts' })).result[x.me];
+      return d && d.media[0] && d.media[0].url && !d.media[0].localId;
+    });
+
+    // A new note in the panel, with a picture waiting, handed to the full-size composer.
+    await x.evaluate(clickText('#modal button', 'Back to composer'));
+    await x.waitFor(`!!document.querySelector('${ED}')`);
+    await x.evaluate(`document.querySelector('#modal .actions button.primary').click()`); // posts the saved draft (already uploaded)
+    await until(() => x.relay.events.find((e) => e.kind === 1 && e.content.startsWith('Saved with its picture')));
+    assert.equal(await uploads(x), 1, 'Post uploaded a picture that had already gone up');
+    await sleep(800);
+    await openPanelComposer(x);
+    assert.ok(await x.evaluate(pick('#modal input[type=file]', 'handed.png', '#6b46c1')));
+    await x.waitFor(`${STAGED_THUMBS('#modal')} === 1`);
+    await x.evaluate(type(ED, 'Finished in the tab'));
+    await sleep(700);
+    // Expand, for real: the panel saves the draft and hands it over. The tab it would open is
+    // opened here instead, at the address it asked for, so the test can drive it.
+    await x.evaluate(`(() => { window.__opened = null; chrome.tabs.create = (o) => { window.__opened = o.url; return Promise.resolve({ id: -1 }); }; return true; })()`);
+    await x.evaluate(click('#modal .compose-expand'));
+    const opened = await x.waitFor(`window.__opened`);
+    await x.waitFor(`!document.querySelector('#modal .compose-editor')`);
+    assert.match(opened, /compose\.html/);
+    const tab = await x.openPage(opened);
+    for (let i = 0; i < 60 && !(await tab.evaluate(`!!document.querySelector('.compose-editor') && !document.documentElement.classList.contains('compose-booting')`)); i++) await sleep(250);
+    await tab.evaluate(STUB);
+    await until(() => tab.evaluate(`${STAGED_THUMBS('#compose-thumbs')} === 1`));
+    // One more, picked in the tab: still nothing sent.
+    assert.ok(await tab.evaluate(pick('#compose-actions input[type=file]', 'second.png', '#c05621')));
+    await until(() => tab.evaluate(`${STAGED_THUMBS('#compose-thumbs')} === 2`));
+    assert.equal(await uploads(tab), 0, 'the full-size composer uploaded a picture before Post');
+    await tab.evaluate(`document.getElementById('compose-post').click()`);
+    const note = await until(() => x.relay.events.find((e) => e.kind === 1 && e.content.startsWith('Finished in the tab')), 20000);
+    const tabUps = await tab.evaluate('window.__uploads');
+    assert.equal(tabUps.length, 2);
+    assert.equal(note.content, 'Finished in the tab\n\n' + tabUps.map((u) => BLOSSOM + '/' + u.hex + '.png').join('\n'), 'in the strip’s order');
+    assert.equal(note.tags.filter((tg) => tg[0] === 'imeta').length, 2);
+    assert.deepEqual(await externalUploads(tab), []);
+    assert.deepEqual(x.errors, []);
+  } finally { x.close(); }
+});

@@ -24,6 +24,7 @@ function fixture(draft, fail = false) {
     handedToTab: false, switchingDraft: false, enteredEditor: true, powMinimizing: false,
     stopCountdown() {}, powCancel() {}, pruneReplyDrafts() {},
     chrome: { storage: { session: { remove: async () => {} } } },
+    window: { SidecarCore: { revokeAllStagedSrc() {} } },
     opts: { returnTo() { throw Error('Should not reopen a modal during approval'); } },
     t: s => s, toast: (...args) => notices.push(args),
     call: async msg => {

@@ -32,9 +32,10 @@ test('the preview is drawn by one function, which does nothing while another tab
   assert.ok(at > -1, 'paintPreview is assigned in buildTabs');
   const body = bare.slice(at, bare.indexOf('\n    };', at));
   assert.match(body, /if \(pane\.classList\.contains\('hidden'\)\) return;/, 'hidden preview: no work');
-  assert.match(body, /SC\.composeNoteContent\(draft\.text, draft\.media\)/, 'drawn from the draft, as it will publish');
+  // previewNoteContent is composeNoteContent with a staged picture standing in for its URL.
+  assert.match(body, /SC\.previewNoteContent\(draft\.text, draft\.media\)/, 'drawn from the draft, as it will publish');
   // Opening the tab goes through the same function, so the two can never disagree.
   const show = bare.slice(bare.indexOf('showTab = (which) => {'), at);
   assert.match(show, /paintPreview\(\);/);
-  assert.doesNotMatch(show, /composeNoteContent/, 'showTab must not carry a second copy of the drawing');
+  assert.doesNotMatch(show, /composeNoteContent|previewNoteContent/, 'showTab must not carry a second copy of the drawing');
 });

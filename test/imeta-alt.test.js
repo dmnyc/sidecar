@@ -333,7 +333,8 @@ test('THE PUBLISHERS COMPOSE; THE UPLOADS NEVER TOUCH THE EDITOR', () => {
   // composed string, prose and attachments together. The upload path pushes into the
   // media slot and leaves the editor alone.
   assert.match(panelBare, /const content = composeNoteContent\(prose, draft\.media\);/);
-  assert.match(panelBare, /composer\.renderNotePreview\(body, composeNoteContent\(draft\.text, draft\.media\)\)|composeNoteContent\(draft\.text, draft\.media\)/);
+  // The previews draw staged pictures from this browser (previewNoteContent, composeNoteContent's twin).
+  assert.match(panelBare, /previewNoteContent\(draft\.text, draft\.media\)/);
   assert.match(panelBare, /const preview = stripDraftMediaUrls\(saved\.text, saved\.media\)/, 'the chooser previews the stripped text');
   for (const [name, src] of [['sidepanel.js', panelBare], ['compose.js', pageBare]]) {
     assert.ok(!src.includes('appendMediaUrl'), name + ' still appends URLs into the editor');
@@ -776,6 +777,6 @@ test('THE SAVE BUTTON IS PLURAL WHEN THE STRIP HOLDS MORE THAN ONE FILE', () => 
   for (const [name, src] of [['compose.js', fs.readFileSync(path.join(ROOT, 'compose.js'), 'utf8')], ['sidepanel.js', fs.readFileSync(path.join(ROOT, 'sidepanel.js'), 'utf8')]]) {
     const at = src.indexOf('buildAltEditorRow({');
     assert.ok(at > 0, name);
-    assert.match(src.slice(at, at + 400), /count: draft\.media\.filter\(\(x\) => x && x\.url\)\.length/, name + ' passes the file count');
+    assert.match(src.slice(at, at + 400), /count: draft\.media\.filter\(\(x\) => x && \(x\.url \|\| x\.localId\)\)\.length/, name + ' passes the file count');
   }
 });

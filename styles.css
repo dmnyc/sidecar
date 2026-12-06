@@ -3664,6 +3664,12 @@ html[dir="rtl"] :is(input, textarea)[dir="auto"]:placeholder-shown { direction: 
   background: rgba(var(--accent-rgb), 0.06);
 }
 .compose-thumb.is-broken img { opacity: 0; }
+/* A staged picture no longer in this browser: the mark says so where the picture was, and
+   the cell's title says what to do (remove it, or add it again). */
+.compose-thumb-missing {
+  position: absolute; top: 50%; left: 50%; width: 22px; height: 22px;
+  transform: translate(-50%, -50%); color: var(--amber); pointer-events: none;
+}
 .compose-thumb { position: relative; width: 72px; height: 72px; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); }
 .compose-thumb img, .compose-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* THE EXPANDED COMPOSER GIVES THE PICTURES ROOM. 72px is the panel's square, sized for a
@@ -3838,6 +3844,10 @@ html[dir="rtl"] :is(input, textarea)[dir="auto"]:placeholder-shown { direction: 
 .compose-media-copy:hover { color: var(--text); }
 .compose-media-copy svg { width: 13px; height: 13px; }
 .compose-media-copy.did { color: var(--lav); }
+/* A picture kept in this browser until Post: its file name, cut at the end, and when it
+   uploads. Prose, so not the URL rows' monospace, and nothing to select and copy yet. */
+.compose-media-row.is-staged .compose-media-url { font-family: inherit; user-select: auto; }
+.compose-media-when { flex-shrink: 0; font-size: 12px; color: var(--muted); }
 /* Dragging a thumb to reorder: the one being carried fades, the one it would land
    on takes an edge. The order on the strip is the order the URLs are appended in. */
 .compose-thumb.dragging { opacity: 0.4; }

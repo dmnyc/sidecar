@@ -685,7 +685,8 @@ test('media is content on its own', () => {
   // one composed string the review window previews too — so the prose the user sees
   // while writing is the prose they wrote.
   assert.match(bare, /content: SC\.composeNoteContent\(text, draft\.media\)/);
-  assert.match(bare, /composer\.renderNotePreview\(body, SC\.composeNoteContent\(text, draft\.media\)\)/);
+  // The review window previews staged pictures too (previewNoteContent).
+  assert.match(bare, /composer\.renderNotePreview\(body, SC\.previewNoteContent\(text, draft\.media\)\)/);
   assert.ok(!bare.includes('appendMediaUrl'), 'uploads must not write URLs into the editor');
 });
 
