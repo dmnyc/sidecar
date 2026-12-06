@@ -6734,17 +6734,29 @@
       if (!info || !info.list) return;
       const urls = [...new Set([...info.list.read, ...info.list.write])];
       if (!urls.length) return;
-      const results = await RH.audit(urls, pk, {});
-      // Every relay failed: ask a relay Sidecar already uses for lookups (an indexer, not
-      // on this list) whether the connection works at all. If it does not answer either,
-      // the round says nothing about the relays and is set aside.
-      let control = null;
+      let results = await RH.audit(urls, pk, {});
+      // A second try for the ones that failed, a minute on (relay-watch.js, mergeRetry). The
+      // panel may have been hidden, locked or switched meanwhile: then the round is dropped.
+      const failed = W.failedUrls(results);
+      if (failed.length) {
+        await new Promise((r) => setTimeout(r, W.RECHECK_MS));
+        if (document.visibilityState === 'hidden' || !state || state.locked || state.activePubkey !== pk) {
+          relayWatchRetryAt = Date.now() + 30 * 60 * 1000;
+          return;
+        }
+        results = W.mergeRetry(results, await RH.audit(failed, pk, {}));
+      }
+      // Every relay failed both tries: ask relays Sidecar already uses for lookups (indexers
+      // not on this list), several so one of their own outages cannot hide yours, whether
+      // the connection works at all. If none answers, the round says nothing about the
+      // relays and is set aside.
+      let controls = [];
       if (W.needsControl(results)) {
         const P = self.SidecarRelayPolicy;
-        const ctl = ((P && P.NIP65_INDEXER_RELAYS) || []).find((u) => !RH.hasRelay(urls, u));
-        if (ctl) [control] = await RH.audit([ctl], null, {});
+        const ctl = ((P && P.NIP65_INDEXER_RELAYS) || []).filter((u) => !RH.hasRelay(urls, u)).slice(0, W.CONTROLS);
+        if (ctl.length) controls = await RH.audit(ctl, null, {});
       }
-      if (!W.roundCounts(results, control)) {
+      if (!W.roundCounts(results, controls)) {
         relayWatchRetryAt = Date.now() + 30 * 60 * 1000;
         return;
       }

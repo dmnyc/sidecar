@@ -18,6 +18,10 @@
   const CHECK_EVERY = 6 * 60 * 60 * 1000;
   const WARN_AFTER = 12 * 60 * 60 * 1000;
   const MIN_FAILS = 2;
+  // A relay that fails a round is asked once more this long after, and counts as failing
+  // only if it fails again: a blip, a slow wake from sleep, a VPN coming up, or one timeout
+  // on a poor connection gets its second chance; a dead relay fails both.
+  const RECHECK_MS = 60 * 1000;
   const FAILING = new Set(['down', 'not-serving']);
 
   function accountOf(store, pubkey) {
@@ -69,15 +73,31 @@
   // about the connection than about the relays (a laptop on hotel Wi-Fi fails them all at
   // once). Such a round asks a control relay as well (needsControl), and counts only if
   // the control answered (roundCounts); a round where any relay answered always counts.
+  // The round as it stands after the second try: a relay that answered either time answered.
+  function mergeRetry(first, second) {
+    const again = new Map((second || []).filter((r) => r && r.url).map((r) => [r.url, r]));
+    return (first || []).map((r) => {
+      if (!r || !FAILING.has(r.verdict)) return r;
+      const s = again.get(r.url);
+      return s && !FAILING.has(s.verdict) ? s : r;
+    });
+  }
+  // Which of a round's relays failed, for the second try.
+  function failedUrls(results) {
+    return (results || []).filter((r) => r && r.url && FAILING.has(r.verdict)).map((r) => r.url);
+  }
+
   function needsControl(results) {
     const rs = (results || []).filter((r) => r && r.url);
     return rs.length > 0 && rs.every((r) => FAILING.has(r.verdict));
   }
-  function roundCounts(results, control) {
+  // `controls`: the control relays' verdicts (several, so one control's own outage cannot
+  // silence the check). Any one answering shows the connection works.
+  function roundCounts(results, controls) {
     const rs = (results || []).filter((r) => r && r.url);
     if (!rs.length) return false;
     if (!needsControl(rs)) return true;
-    return !!(control && control.verdict && !FAILING.has(control.verdict));
+    return [].concat(controls || []).some((c) => c && c.verdict && !FAILING.has(c.verdict));
   }
 
   // When the run began, for the card's "since".
@@ -86,7 +106,7 @@
     return r ? r.first : 0;
   }
 
-  const api = { CHECK_EVERY, WARN_AFTER, MIN_FAILS, due, record, failing, keep, since, needsControl, roundCounts };
+  const api = { CHECK_EVERY, WARN_AFTER, MIN_FAILS, RECHECK_MS, CONTROLS: 3, due, record, failing, keep, since, mergeRetry, failedUrls, needsControl, roundCounts };
   if (typeof self !== 'undefined') self.SidecarRelayWatch = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

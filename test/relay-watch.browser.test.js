@@ -29,6 +29,9 @@ async function setUp(t) {
   await x.reload();
   // The check skips a hidden panel, and the test's panel starts behind.
   await x.front();
+  // The second try comes 1.5 s on here, not a minute; and every probe round is counted, so a
+  // test that expects nothing recorded can tell "set aside" from "never ran".
+  await x.evaluate(`(() => { self.SidecarRelayWatch.RECHECK_MS = 1500; const RH = self.SidecarRelayHealth; const audit = RH.audit; window.__audits = []; RH.audit = (urls, ...rest) => { window.__audits.push(urls.slice()); return audit(urls, ...rest); }; return 1; })()`);
   await x.evaluate(`document.querySelector('.tab[data-tab="profile"]').click()`);
   await x.waitFor(`document.querySelectorAll('.nip65-row').length === 2`, 30000); // the published list, in any language
   return { x, dead };
@@ -97,6 +100,9 @@ async function setUpDead(t, { live = false, chromeArgs = [] } = {}) {
   await x.evaluate(`chrome.storage.local.set({ sidecar_relay_watch: { [${JSON.stringify(x.me)}]: { checkedAt: Date.now() - 7 * ${H}, relays: { ${seed(d1, 14)}, ${seed(d2, 13)} } } } }).then(() => 1)`);
   await x.reload();
   await x.front();
+  // The second try comes 1.5 s on here, not a minute; and every probe round is counted, so a
+  // test that expects nothing recorded can tell "set aside" from "never ran".
+  await x.evaluate(`(() => { self.SidecarRelayWatch.RECHECK_MS = 1500; const RH = self.SidecarRelayHealth; const audit = RH.audit; window.__audits = []; RH.audit = (urls, ...rest) => { window.__audits.push(urls.slice()); return audit(urls, ...rest); }; return 1; })()`);
   await x.evaluate(`document.querySelector('.tab[data-tab="profile"]').click()`);
   await x.waitFor(`document.querySelectorAll('.nip65-row').length === ${live ? 3 : 2}`, 30000);
   return { x, d1, d2 };
@@ -129,15 +135,66 @@ test('every relay failing while the control answers: the relays are down, and re
   } finally { x.close(); }
 });
 
-test('every relay failing and the control too: the connection, not the relays, so nothing is recorded', opts, async (t) => {
-  // The control is the first lookup relay not on the list: purplepag.es, sent to a dead port.
-  const s = await setUpDead(t, { chromeArgs: [`--host-resolver-rules=MAP purplepag.es 127.0.0.1:${await deadPort()}`] });
+// The control relays: the first three lookup relays, sent to dead ports as a test asks.
+const CONTROLS = ['purplepag.es', 'indexer.coracle.social', 'profiles.nostr1.com'];
+const block = async (hosts) => [`--host-resolver-rules=${(await Promise.all(hosts.map(async (h) => `MAP ${h} 127.0.0.1:${await deadPort()}`))).join(', ')}`];
+
+test('every relay failing and every control too: the connection, not the relays, so nothing is recorded', opts, async (t) => {
+  const s = await setUpDead(t, { chromeArgs: await block(CONTROLS) });
   if (!s) return;
   const { x, d1 } = s;
   try {
-    await sleep(45000); // the check runs 20 s after the panel opens; give it time to finish
+    await x.waitFor(`window.__audits.length >= 3`, 60000); // the round, its second try, the controls
+    await sleep(8000);
+    const audits = await x.evaluate('window.__audits');
+    assert.equal(audits[2].length, 3, 'three controls asked: ' + JSON.stringify(audits));
     const r = await recorded(x);
     assert.equal(r.relays[d1].fails, 1, 'a round the connection failed was counted');
     assert.equal(await x.evaluate(`${card}.hidden`), true);
   } finally { x.close(); }
+});
+
+test('one control relay down is not your connection: another answers, and the dead relays are recorded', opts, async (t) => {
+  const s = await setUpDead(t, { chromeArgs: await block(['purplepag.es']) });
+  if (!s) return;
+  const { x, d1, d2 } = s;
+  try {
+    await x.waitFor(`!${card}.hidden`, 60000);
+    const r = await recorded(x);
+    assert.equal(r.relays[d1].fails, 2);
+    assert.equal(r.relays[d2].fails, 2);
+  } finally { x.close(); }
+});
+
+test('a relay that fails once and answers its second try is not counted', opts, async (t) => {
+  let x;
+  try { x = await startExtension(); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+  // A door in front of the test relay: shut for the first try, open for the second.
+  let open = false;
+  const door = net.createServer((sock) => {
+    if (!open) { sock.destroy(); return; }
+    const up = net.connect(x.relay.port, '127.0.0.1');
+    sock.pipe(up); up.pipe(sock);
+    up.on('error', () => sock.destroy()); sock.on('error', () => up.destroy());
+  });
+  await new Promise((r) => door.listen(0, '127.0.0.1', r));
+  const flaky = `ws://127.0.0.1:${door.address().port}`;
+  try {
+    const now = Math.floor(Date.now() / 1000);
+    x.put({ kind: 10002, created_at: now - 3600, tags: [['r', x.relay.url], ['r', flaky]], content: '' }, 'me');
+    await x.evaluate(`chrome.storage.local.set({ sidecar_relay_watch: { [${JSON.stringify(x.me)}]: { checkedAt: Date.now() - 7 * ${H}, relays: { [${JSON.stringify(flaky)}]: { first: Date.now() - 13 * ${H}, last: Date.now() - 13 * ${H}, fails: 1, kept: false } } } } }).then(() => 1)`);
+    await x.reload();
+    await x.front();
+    await x.evaluate(`(() => { self.SidecarRelayWatch.RECHECK_MS = 4000; const RH = self.SidecarRelayHealth; const audit = RH.audit; window.__audits = []; RH.audit = (urls, ...rest) => { window.__audits.push(urls.slice()); return audit(urls, ...rest); }; return 1; })()`);
+    await x.evaluate(`document.querySelector('.tab[data-tab="profile"]').click()`);
+    await x.waitFor(`window.__audits.length >= 1`, 60000); // the first try, door shut
+    open = true;
+    await x.waitFor(`window.__audits.length >= 2`, 20000); // the second, door open
+    assert.deepEqual(await x.evaluate('window.__audits[1]'), [flaky], 'only the failure was asked again');
+    await x.waitFor(`chrome.storage.local.get('sidecar_relay_watch').then((o) => Date.now() - o.sidecar_relay_watch[${JSON.stringify(x.me)}].checkedAt < 60000)`, 20000);
+    const r = await recorded(x);
+    assert.deepEqual(Object.keys(r.relays), [], 'a relay that answered its second try was counted as failing');
+    await sleep(500);
+    assert.equal(await x.evaluate(`${card}.hidden`), true);
+  } finally { x.close(); door.close(); }
 });

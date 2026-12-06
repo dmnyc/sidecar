@@ -88,3 +88,21 @@ test('a round where any relay answered counts without a control', () => {
   assert.equal(W.roundCounts(some, null), true);
   assert.equal(W.roundCounts([], null), false, 'an empty round says nothing');
 });
+
+test('a relay that answers its second try answered the round', () => {
+  const first = [{ url: A, verdict: 'down' }, { url: B, verdict: 'down' }, { url: C, verdict: 'healthy' }];
+  assert.deepEqual(W.failedUrls(first), [A, B], 'only the failures are asked again');
+  const merged = W.mergeRetry(first, [{ url: A, verdict: 'healthy' }, { url: B, verdict: 'not-serving' }]);
+  assert.deepEqual(merged.map((r) => r.verdict), ['healthy', 'down', 'healthy'], 'A recovered, B failed both');
+  // Recorded: A is cleared, B fails.
+  const s = W.record({}, PK, merged, 1);
+  assert.deepEqual(Object.keys(s[PK].relays), [B]);
+  assert.deepEqual(W.mergeRetry(first, []).map((r) => r.verdict), ['down', 'down', 'healthy'], 'no second answer leaves the first');
+});
+
+test('any one of several control relays answering shows the connection works', () => {
+  const all = [{ url: A, verdict: 'down' }];
+  assert.equal(W.roundCounts(all, [{ url: 'c1', verdict: 'down' }, { url: 'c2', verdict: 'down' }]), false);
+  assert.equal(W.roundCounts(all, [{ url: 'c1', verdict: 'down' }, { url: 'c2', verdict: 'healthy' }]), true, 'one control out is not your connection');
+  assert.equal(W.CONTROLS >= 2, true);
+});
