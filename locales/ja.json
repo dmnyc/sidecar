@@ -675,7 +675,6 @@
   "Status cleared": "ステータスをクリアしました",
   "Write something, or clear the status.": "内容を入力するか、ステータスをクリアしてください。",
   "Clearing…": "クリア中…",
-  "Your public relay list (NIP-65) — tells other Nostr apps where to find your notes and where to send you replies and DMs. Keep it small and reliable.": "公開リレーリスト（NIP-65）です。ほかのNostrアプリに、あなたのノートの場所と、返信やDMの送り先を伝えます。少数で信頼できるものにしてください。",
   "Add": "追加",
   "Add anyway": "それでも追加",
   "Publish relay list": "リレーリストを公開",
@@ -2482,12 +2481,10 @@
   "Bootstrap relays reset to defaults": "ブートストラップリレーをデフォルトに戻しました",
   "Profile and relay list saved": "プロフィールとリレーリストを保存しました",
   "Starter relay list published": "スターターリレーリストを公開しました",
-  "Not published yet — starting from recommended starter relays.": "まだ公開されていません。おすすめのスターターリレーから始めます。",
   "Keep at least two relays.": "リレーは2つ以上残してください。",
   "Publish starter relays": "スターターリレーを公開",
   "Review the list": "リストを確認",
   "No relay list yet": "リレーリストがまだありません",
-  "Other apps can’t find your profile or send you replies until you publish one.": "リストを公開するまで、ほかのアプリはプロフィールを見つけることも返信を届けることもできません。",
   "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "この投稿の画像の一部が、このブラウザに保存されていません。削除するか、もう一度追加してください。",
   "This picture is no longer saved in this browser. Remove it, or add it again.": "この画像はこのブラウザに保存されていません。削除するか、もう一度追加してください。",
   "Uploading {{count}} picture…_other": "{{count}}枚の画像をアップロード中…",
@@ -2499,5 +2496,7 @@
   "Publish your relay list": "リレーリストを公開",
   "Your relays": "あなたのリレー",
   "Choose up to four relays.": "リレーを4件まで選んでください。",
-  "Published as your public relay list. Sidecar posts here instead of its default relays.": "公開リレーリストとして公開されます。Sidecarは既定のリレーではなく、ここに投稿します。"
+  "Published as your public relay list. Sidecar posts here instead of its default relays.": "公開リレーリストとして公開されます。Sidecarは既定のリレーではなく、ここに投稿します。",
+  "Other apps can’t find you until you publish one.": "リストを公開するまで、ほかのアプリはあなたを見つけられません。",
+  "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "公開リレーリスト(NIP-65):ほかのアプリがあなたのノートを見つけ、返信を送る場所です。"
 }

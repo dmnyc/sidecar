@@ -677,7 +677,6 @@
   "Status cleared": "Durum temizlendi",
   "Write something, or clear the status.": "Bir şey yazın veya durumu temizleyin.",
   "Clearing…": "Temizleniyor…",
-  "Your public relay list (NIP-65) — tells other Nostr apps where to find your notes and where to send you replies and DMs. Keep it small and reliable.": "Herkese açık relay listeniz (NIP-65) — diğer Nostr uygulamalarına notlarınızı nerede bulacaklarını ve yanıtları ile DM’leri nereye göndereceklerini söyler. Küçük ve güvenilir tutun.",
   "Add": "Ekle",
   "Add anyway": "Yine de ekle",
   "Publish relay list": "Relay listesini yayınla",
@@ -2577,12 +2576,10 @@
   "Bootstrap relays reset to defaults": "Bootstrap relay’leri varsayılanlara sıfırlandı",
   "Profile and relay list saved": "Profil ve relay listesi kaydedildi",
   "Starter relay list published": "Başlangıç relay listesi yayınlandı",
-  "Not published yet — starting from recommended starter relays.": "Henüz yayınlanmadı — önerilen başlangıç relay’lerinden başlanıyor.",
   "Keep at least two relays.": "En az iki relay bırakın.",
   "Publish starter relays": "Başlangıç relay’lerini yayınla",
   "Review the list": "Listeyi incele",
   "No relay list yet": "Henüz relay listeniz yok",
-  "Other apps can’t find your profile or send you replies until you publish one.": "Bir liste yayınlayana kadar diğer uygulamalar profilinizi bulamaz ve size yanıt gönderemez.",
   "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "Bu gönderideki bir görsel artık bu tarayıcıda kayıtlı değil. Kaldırın ya da yeniden ekleyin.",
   "This picture is no longer saved in this browser. Remove it, or add it again.": "Bu görsel artık bu tarayıcıda kayıtlı değil. Kaldırın ya da yeniden ekleyin.",
   "Uploading {{count}} picture…_one": "{{count}} görsel yükleniyor…",
@@ -2595,5 +2592,7 @@
   "Publish your relay list": "Relay listeni yayınla",
   "Your relays": "Relay’lerin",
   "Choose up to four relays.": "En fazla dört relay seç.",
-  "Published as your public relay list. Sidecar posts here instead of its default relays.": "Herkese açık relay listen olarak yayınlanır. Sidecar varsayılan relay’leri yerine buraya gönderir."
+  "Published as your public relay list. Sidecar posts here instead of its default relays.": "Herkese açık relay listen olarak yayınlanır. Sidecar varsayılan relay’leri yerine buraya gönderir.",
+  "Other apps can’t find you until you publish one.": "Bir liste yayınlayana kadar diğer uygulamalar seni bulamaz.",
+  "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "Herkese açık relay listen (NIP-65): diğer uygulamaların notlarını bulduğu ve sana yanıt gönderdiği yer."
 }

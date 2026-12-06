@@ -681,7 +681,6 @@
   "Status cleared": "Status wyczyszczony",
   "Write something, or clear the status.": "Napisz coś lub wyczyść status.",
   "Clearing…": "Czyszczenie…",
-  "Your public relay list (NIP-65) — tells other Nostr apps where to find your notes and where to send you replies and DMs. Keep it small and reliable.": "Twoja publiczna lista przekaźników (NIP-65) — mówi innym aplikacjom Nostr, gdzie szukać twoich notatek i gdzie wysyłać ci odpowiedzi oraz wiadomości prywatne. Niech będzie krótka i niezawodna.",
   "Add": "Dodaj",
   "Add anyway": "Dodaj mimo to",
   "Publish relay list": "Opublikuj listę przekaźników",
@@ -2767,12 +2766,10 @@
   "Bootstrap relays reset to defaults": "Przywrócono domyślne przekaźniki startowe",
   "Profile and relay list saved": "Profil i lista przekaźników zapisane",
   "Starter relay list published": "Startowa lista przekaźników opublikowana",
-  "Not published yet — starting from recommended starter relays.": "Jeszcze nie opublikowano — punktem wyjścia są zalecane przekaźniki startowe.",
   "Keep at least two relays.": "Zostaw co najmniej dwa przekaźniki.",
   "Publish starter relays": "Opublikuj przekaźniki na start",
   "Review the list": "Przejrzyj listę",
   "No relay list yet": "Brak listy przekaźników",
-  "Other apps can’t find your profile or send you replies until you publish one.": "Dopóki jej nie opublikujesz, inne aplikacje nie znajdą Twojego profilu ani nie wyślą Ci odpowiedzi.",
   "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "Jedno ze zdjęć w tym wpisie nie jest już zapisane w tej przeglądarce. Usuń je lub dodaj ponownie.",
   "This picture is no longer saved in this browser. Remove it, or add it again.": "To zdjęcie nie jest już zapisane w tej przeglądarce. Usuń je lub dodaj ponownie.",
   "Uploading {{count}} picture…_one": "Przesyłanie {{count}} zdjęcia…",
@@ -2787,5 +2784,7 @@
   "Publish your relay list": "Opublikuj listę przekaźników",
   "Your relays": "Twoje przekaźniki",
   "Choose up to four relays.": "Wybierz maksymalnie cztery przekaźniki.",
-  "Published as your public relay list. Sidecar posts here instead of its default relays.": "Publikowane jako Twoja publiczna lista przekaźników. Sidecar publikuje tutaj zamiast na swoich domyślnych przekaźnikach."
+  "Published as your public relay list. Sidecar posts here instead of its default relays.": "Publikowane jako Twoja publiczna lista przekaźników. Sidecar publikuje tutaj zamiast na swoich domyślnych przekaźnikach.",
+  "Other apps can’t find you until you publish one.": "Inne aplikacje nie znajdą Cię, dopóki jej nie opublikujesz.",
+  "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "Twoja publiczna lista przekaźników (NIP-65): tu inne aplikacje znajdują Twoje notatki i wysyłają Ci odpowiedzi."
 }

@@ -677,7 +677,6 @@
   "Status cleared": "Állapot törölve",
   "Write something, or clear the status.": "Írjon valamit, vagy törölje az állapotot.",
   "Clearing…": "Törlés…",
-  "Your public relay list (NIP-65) — tells other Nostr apps where to find your notes and where to send you replies and DMs. Keep it small and reliable.": "A nyilvános relélista (NIP-65) – megmondja más Nostr-alkalmazásoknak, hol találják a bejegyzéseket, és hová küldjék a válaszokat és közvetlen üzeneteket. Legyen kicsi és megbízható.",
   "Add": "Hozzáadás",
   "Add anyway": "Hozzáadás mégis",
   "Publish relay list": "Relélista közzététele",
@@ -2577,12 +2576,10 @@
   "Bootstrap relays reset to defaults": "Bootstrap relék visszaállítva az alapértelmezettre",
   "Profile and relay list saved": "Profil és relélista mentve",
   "Starter relay list published": "Kezdő relélista közzétéve",
-  "Not published yet — starting from recommended starter relays.": "Még nincs közzétéve – az ajánlott kezdő relékből indul.",
   "Keep at least two relays.": "Legalább két relét tarts meg.",
   "Publish starter relays": "Kezdő relék közzététele",
   "Review the list": "Lista áttekintése",
   "No relay list yet": "Még nincs relélistád",
-  "Other apps can’t find your profile or send you replies until you publish one.": "Amíg nem teszel közzé egyet, más alkalmazások nem találják meg a profilodat, és nem tudnak válaszokat küldeni neked.",
   "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "A bejegyzés egyik képe már nincs elmentve ebben a böngészőben. Távolítsd el, vagy add hozzá újra.",
   "This picture is no longer saved in this browser. Remove it, or add it again.": "Ez a kép már nincs elmentve ebben a böngészőben. Távolítsd el, vagy add hozzá újra.",
   "Uploading {{count}} picture…_one": "{{count}} kép feltöltése…",
@@ -2595,5 +2592,7 @@
   "Publish your relay list": "Relélista közzététele",
   "Your relays": "Reléid",
   "Choose up to four relays.": "Válassz legfeljebb négy relét.",
-  "Published as your public relay list. Sidecar posts here instead of its default relays.": "Nyilvános relélistádként jelenik meg. A Sidecar ide posztol az alapértelmezett reléi helyett."
+  "Published as your public relay list. Sidecar posts here instead of its default relays.": "Nyilvános relélistádként jelenik meg. A Sidecar ide posztol az alapértelmezett reléi helyett.",
+  "Other apps can’t find you until you publish one.": "Más appok addig nem találnak meg, amíg nem teszel közzé egyet.",
+  "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "Nyilvános relélistád (NIP-65): itt találják meg más appok a jegyzeteidet, és ide küldik a válaszokat."
 }

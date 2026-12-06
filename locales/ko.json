@@ -675,7 +675,6 @@
   "Status cleared": "상태를 지웠어요",
   "Write something, or clear the status.": "내용을 작성하거나 상태를 지우세요.",
   "Clearing…": "지우는 중…",
-  "Your public relay list (NIP-65) — tells other Nostr apps where to find your notes and where to send you replies and DMs. Keep it small and reliable.": "공개 릴레이 목록(NIP-65)이에요. 다른 Nostr 앱에 내 노트를 찾을 곳과 답글, DM을 보낼 곳을 알려줘요. 작고 안정적으로 유지하세요.",
   "Add": "추가",
   "Add anyway": "그래도 추가",
   "Publish relay list": "릴레이 목록 게시",
@@ -2482,12 +2481,10 @@
   "Bootstrap relays reset to defaults": "부트스트랩 릴레이를 기본값으로 되돌렸어요",
   "Profile and relay list saved": "프로필과 릴레이 목록을 저장했어요",
   "Starter relay list published": "시작 릴레이 목록을 게시했어요",
-  "Not published yet — starting from recommended starter relays.": "아직 게시되지 않았어요 — 추천 시작 릴레이로 시작해요.",
   "Keep at least two relays.": "릴레이를 두 개 이상 남겨 주세요.",
   "Publish starter relays": "시작 릴레이 게시",
   "Review the list": "목록 검토",
   "No relay list yet": "아직 릴레이 목록이 없어요",
-  "Other apps can’t find your profile or send you replies until you publish one.": "목록을 게시하기 전까지 다른 앱은 프로필을 찾거나 답글을 보낼 수 없어요.",
   "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "이 게시물의 사진 하나가 더 이상 이 브라우저에 저장되어 있지 않아요. 삭제하거나 다시 추가해 주세요.",
   "This picture is no longer saved in this browser. Remove it, or add it again.": "이 사진은 더 이상 이 브라우저에 저장되어 있지 않아요. 삭제하거나 다시 추가해 주세요.",
   "Uploading {{count}} picture…_other": "사진 {{count}}장 업로드 중…",
@@ -2499,5 +2496,7 @@
   "Publish your relay list": "릴레이 목록 게시",
   "Your relays": "내 릴레이",
   "Choose up to four relays.": "릴레이를 최대 4개까지 선택하세요.",
-  "Published as your public relay list. Sidecar posts here instead of its default relays.": "공개 릴레이 목록으로 게시됩니다. Sidecar는 기본 릴레이 대신 여기에 게시합니다."
+  "Published as your public relay list. Sidecar posts here instead of its default relays.": "공개 릴레이 목록으로 게시됩니다. Sidecar는 기본 릴레이 대신 여기에 게시합니다.",
+  "Other apps can’t find you until you publish one.": "목록을 게시하기 전까지 다른 앱에서 나를 찾을 수 없습니다.",
+  "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "공개 릴레이 목록(NIP-65): 다른 앱이 내 노트를 찾고 답글을 보내는 곳입니다."
 }

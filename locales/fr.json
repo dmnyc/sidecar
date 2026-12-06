@@ -641,7 +641,6 @@
   "Status cleared": "Statut effacé",
   "Write something, or clear the status.": "Écrivez quelque chose ou effacez le statut.",
   "Clearing…": "Effacement…",
-  "Your public relay list (NIP-65) — tells other Nostr apps where to find your notes and where to send you replies and DMs. Keep it small and reliable.": "Votre liste publique de relais (NIP-65) indique aux autres applications Nostr où trouver vos notes et vous envoyer des réponses et messages privés. Gardez-la courte et fiable.",
   "Add": "Ajouter",
   "Publish relay list": "Publier la liste de relais",
   "Check relay health": "Vérifier l’état des relais",
@@ -2672,12 +2671,10 @@
   "Bootstrap relays reset to defaults": "Relais d’amorçage rétablis par défaut",
   "Profile and relay list saved": "Profil et liste de relais enregistrés",
   "Starter relay list published": "Liste de relais de départ publiée",
-  "Not published yet — starting from recommended starter relays.": "Pas encore publiée — les relais de départ recommandés servent de point de départ.",
   "Keep at least two relays.": "Gardez au moins deux relais.",
   "Publish starter relays": "Publier les relais de départ",
   "Review the list": "Voir la liste",
   "No relay list yet": "Pas encore de liste de relais",
-  "Other apps can’t find your profile or send you replies until you publish one.": "Les autres applications ne peuvent ni trouver votre profil ni vous envoyer de réponses tant que vous n’en publiez pas une.",
   "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "Une image de cette publication n’est plus enregistrée dans ce navigateur. Retirez-la ou ajoutez-la à nouveau.",
   "This picture is no longer saved in this browser. Remove it, or add it again.": "Cette image n’est plus enregistrée dans ce navigateur. Retirez-la ou ajoutez-la à nouveau.",
   "Uploading {{count}} picture…_one": "Envoi de {{count}} image…",
@@ -2691,5 +2688,7 @@
   "Publish your relay list": "Publiez votre liste de relais",
   "Your relays": "Vos relais",
   "Choose up to four relays.": "Choisissez jusqu’à quatre relais.",
-  "Published as your public relay list. Sidecar posts here instead of its default relays.": "Publiée comme votre liste de relais publique. Sidecar publie ici au lieu de ses relais par défaut."
+  "Published as your public relay list. Sidecar posts here instead of its default relays.": "Publiée comme votre liste de relais publique. Sidecar publie ici au lieu de ses relais par défaut.",
+  "Other apps can’t find you until you publish one.": "Les autres apps ne peuvent pas vous trouver tant que vous n’en publiez pas une.",
+  "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "Votre liste de relais publique (NIP-65) : là où les autres apps trouvent vos notes et vous envoient des réponses."
 }

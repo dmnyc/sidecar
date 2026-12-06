@@ -679,7 +679,6 @@
   "Status cleared": "הסטטוס נוקה",
   "Write something, or clear the status.": "כתבו משהו, או נקו את הסטטוס.",
   "Clearing…": "מנקה…",
-  "Your public relay list (NIP-65) — tells other Nostr apps where to find your notes and where to send you replies and DMs. Keep it small and reliable.": "רשימת הריליים הציבורית שלכם (NIP-65) — מראה לאפליקציות Nostr אחרות היכן למצוא את הפוסטים שלכם והיכן לשלוח לכם תשובות והודעות ישירות. שמרו אותה קטנה ואמינה.",
   "Add": "הוספה",
   "Add anyway": "הוספה בכל זאת",
   "Publish relay list": "פרסום רשימת הריליים",
@@ -2672,12 +2671,10 @@
   "Bootstrap relays reset to defaults": "הריליים הראשוניים אופסו לברירת המחדל",
   "Profile and relay list saved": "הפרופיל ורשימת הריליים נשמרו",
   "Starter relay list published": "רשימת הריליים ההתחלתית פורסמה",
-  "Not published yet — starting from recommended starter relays.": "עדיין לא פורסמה — מתחילים מהריליים ההתחלתיים המומלצים.",
   "Keep at least two relays.": "יש להשאיר לפחות שני ריליים.",
   "Publish starter relays": "פרסום הריליים ההתחלתיים",
   "Review the list": "עיון ברשימה",
   "No relay list yet": "עדיין אין רשימת ריליים",
-  "Other apps can’t find your profile or send you replies until you publish one.": "אפליקציות אחרות לא יכולות למצוא את הפרופיל שלך או לשלוח לך תגובות עד שתפרסמו רשימה.",
   "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "תמונה בפוסט הזה כבר לא שמורה בדפדפן הזה. הסירו אותה או הוסיפו אותה שוב.",
   "This picture is no longer saved in this browser. Remove it, or add it again.": "התמונה הזו כבר לא שמורה בדפדפן הזה. הסירו אותה או הוסיפו אותה שוב.",
   "Uploading {{count}} picture…_one": "מעלה תמונה אחת…",
@@ -2691,5 +2688,7 @@
   "Publish your relay list": "פרסום רשימת הריליים שלך",
   "Your relays": "הריליים שלך",
   "Choose up to four relays.": "בחרו עד ארבעה ריליים.",
-  "Published as your public relay list. Sidecar posts here instead of its default relays.": "מתפרסמת כרשימת הריליים הציבורית שלך. Sidecar מפרסם כאן במקום בריליים ברירת המחדל שלו."
+  "Published as your public relay list. Sidecar posts here instead of its default relays.": "מתפרסמת כרשימת הריליים הציבורית שלך. Sidecar מפרסם כאן במקום בריליים ברירת המחדל שלו.",
+  "Other apps can’t find you until you publish one.": "אפליקציות אחרות לא יכולות למצוא אותך עד שתפרסמו רשימה.",
+  "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "רשימת הריליים הציבורית שלך (NIP-65): היכן שאפליקציות אחרות מוצאות את הפתקים שלך ושולחות לך תגובות."
 }

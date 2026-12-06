@@ -677,7 +677,6 @@
   "Status cleared": "وضعیت پاک شد",
   "Write something, or clear the status.": "چیزی بنویسید یا وضعیت را پاک کنید.",
   "Clearing…": "در حال پاک کردن…",
-  "Your public relay list (NIP-65) — tells other Nostr apps where to find your notes and where to send you replies and DMs. Keep it small and reliable.": "فهرست ریلی عمومی شما (NIP-65) — به سایر برنامه‌های Nostr می‌گوید یادداشت‌های شما را کجا پیدا کنند و پاسخ‌ها و DMها را کجا بفرستند. آن را کوچک و قابل‌اعتماد نگه دارید.",
   "Add": "افزودن",
   "Add anyway": "به هر حال افزوده شود",
   "Publish relay list": "انتشار فهرست ریلی",
@@ -2577,12 +2576,10 @@
   "Bootstrap relays reset to defaults": "ریلی‌های راه‌انداز به پیش‌فرض بازنشانی شدند",
   "Profile and relay list saved": "نمایه و فهرست ریلی ذخیره شد",
   "Starter relay list published": "فهرست ریلی‌های آغازین منتشر شد",
-  "Not published yet — starting from recommended starter relays.": "هنوز منتشر نشده — از ریلی‌های آغازین پیشنهادی شروع می‌شود.",
   "Keep at least two relays.": "دست‌کم دو ریلی نگه دارید.",
   "Publish starter relays": "انتشار ریلی‌های آغازین",
   "Review the list": "مرور فهرست",
   "No relay list yet": "هنوز فهرست ریلی ندارید",
-  "Other apps can’t find your profile or send you replies until you publish one.": "تا فهرستی منتشر نکنید، اپ‌های دیگر نمی‌توانند نمایهٔ شما را پیدا کنند یا پاسخی برایتان بفرستند.",
   "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "یکی از تصاویر این پست دیگر در این مرورگر ذخیره نیست. آن را حذف کنید یا دوباره اضافه کنید.",
   "This picture is no longer saved in this browser. Remove it, or add it again.": "این تصویر دیگر در این مرورگر ذخیره نیست. آن را حذف کنید یا دوباره اضافه کنید.",
   "Uploading {{count}} picture…_one": "در حال بارگذاری {{count}} تصویر…",
@@ -2595,5 +2592,7 @@
   "Publish your relay list": "فهرست ریلی‌هایتان را منتشر کنید",
   "Your relays": "ریلی‌های شما",
   "Choose up to four relays.": "حداکثر چهار ریلی انتخاب کنید.",
-  "Published as your public relay list. Sidecar posts here instead of its default relays.": "به‌عنوان فهرست عمومی ریلی‌های شما منتشر می‌شود. Sidecar به‌جای ریلی‌های پیش‌فرض خود اینجا منتشر می‌کند."
+  "Published as your public relay list. Sidecar posts here instead of its default relays.": "به‌عنوان فهرست عمومی ریلی‌های شما منتشر می‌شود. Sidecar به‌جای ریلی‌های پیش‌فرض خود اینجا منتشر می‌کند.",
+  "Other apps can’t find you until you publish one.": "تا یک فهرست منتشر نکنید، برنامه‌های دیگر نمی‌توانند شما را پیدا کنند.",
+  "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "فهرست عمومی ریلی‌های شما (NIP-65): جایی که برنامه‌های دیگر یادداشت‌هایتان را پیدا می‌کنند و برایتان پاسخ می‌فرستند."
 }

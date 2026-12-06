@@ -677,7 +677,6 @@
   "Status cleared": "Η κατάσταση εκκαθαρίστηκε",
   "Write something, or clear the status.": "Γράψτε κάτι ή εκκαθαρίστε την κατάσταση.",
   "Clearing…": "Εκκαθάριση…",
-  "Your public relay list (NIP-65) — tells other Nostr apps where to find your notes and where to send you replies and DMs. Keep it small and reliable.": "Η δημόσια λίστα relay σας (NIP-65) — λέει στις άλλες εφαρμογές Nostr πού θα βρουν τις σημειώσεις σας και πού να στέλνουν απαντήσεις και DM. Κρατήστε τη μικρή και αξιόπιστη.",
   "Add": "Προσθήκη",
   "Add anyway": "Προσθήκη παρ’ όλα αυτά",
   "Publish relay list": "Δημοσίευση λίστας relay",
@@ -2577,12 +2576,10 @@
   "Bootstrap relays reset to defaults": "Τα relay εκκίνησης επαναφέρθηκαν στις προεπιλογές",
   "Profile and relay list saved": "Το προφίλ και η λίστα relay αποθηκεύτηκαν",
   "Starter relay list published": "Η αρχική λίστα relay δημοσιεύτηκε",
-  "Not published yet — starting from recommended starter relays.": "Δεν έχει δημοσιευτεί ακόμη — ξεκινά από τα προτεινόμενα αρχικά relay.",
   "Keep at least two relays.": "Κρατήστε τουλάχιστον δύο relay.",
   "Publish starter relays": "Δημοσίευση αρχικών relay",
   "Review the list": "Έλεγχος της λίστας",
   "No relay list yet": "Δεν υπάρχει ακόμα λίστα relay",
-  "Other apps can’t find your profile or send you replies until you publish one.": "Οι άλλες εφαρμογές δεν μπορούν να βρουν το προφίλ σας ούτε να σας στείλουν απαντήσεις μέχρι να δημοσιεύσετε μία.",
   "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "Μια εικόνα αυτής της ανάρτησης δεν είναι πλέον αποθηκευμένη σε αυτό το πρόγραμμα περιήγησης. Αφαιρέστε την ή προσθέστε την ξανά.",
   "This picture is no longer saved in this browser. Remove it, or add it again.": "Αυτή η εικόνα δεν είναι πλέον αποθηκευμένη σε αυτό το πρόγραμμα περιήγησης. Αφαιρέστε την ή προσθέστε την ξανά.",
   "Uploading {{count}} picture…_one": "Μεταφόρτωση {{count}} εικόνας…",
@@ -2595,5 +2592,7 @@
   "Publish your relay list": "Δημοσιεύστε τη λίστα relay σας",
   "Your relays": "Τα relay σας",
   "Choose up to four relays.": "Επιλέξτε έως τέσσερα relay.",
-  "Published as your public relay list. Sidecar posts here instead of its default relays.": "Δημοσιεύεται ως η δημόσια λίστα relay σας. Το Sidecar δημοσιεύει εδώ αντί για τα προεπιλεγμένα relay του."
+  "Published as your public relay list. Sidecar posts here instead of its default relays.": "Δημοσιεύεται ως η δημόσια λίστα relay σας. Το Sidecar δημοσιεύει εδώ αντί για τα προεπιλεγμένα relay του.",
+  "Other apps can’t find you until you publish one.": "Οι άλλες εφαρμογές δεν μπορούν να σας βρουν μέχρι να δημοσιεύσετε μία.",
+  "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "Η δημόσια λίστα relay σας (NIP-65): εκεί όπου άλλες εφαρμογές βρίσκουν τις σημειώσεις σας και σας στέλνουν απαντήσεις."
 }

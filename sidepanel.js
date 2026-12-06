@@ -23842,7 +23842,7 @@
     const starterReview = h('button', { className: 'ghost', textContent: t('Review the list') });
     starterCard.append(
       h('div', { className: 'lud16-sync-title' }, [icon('wifi'), h('span', { textContent: t('No relay list yet') })]),
-      h('p', { className: 'lud16-sync-msg', textContent: t('Other apps can’t find your profile or send you replies until you publish one.') }),
+      h('p', { className: 'lud16-sync-msg', textContent: t('Other apps can’t find you until you publish one.') }),
       h('div', { className: 'actions lud16-sync-actions' }, [starterPublish, starterReview])
     );
     view.append(starterCard);
@@ -23861,7 +23861,7 @@
       h('p', {
         className: 'hint',
         textContent:
-          t('Your public relay list (NIP-65) — tells other Nostr apps where to find your notes and where to send you replies and DMs. Keep it small and reliable.'),
+          t('Your public relay list (NIP-65): where other apps find your notes and send you replies.'),
       })
     );
 
@@ -24257,7 +24257,8 @@
       status.classList.toggle('warn', failed || res.state === 'remembered');
       if (res.state === 'published') status.textContent = t('Loaded from your published relay list.');
       else if (res.state === 'remembered') status.textContent = t('Relays did not answer — showing your last known list.');
-      else if (res.state === 'none') status.textContent = t('Not published yet — starting from recommended starter relays.');
+      // Nothing published: the card above says so, so the status line does not say it again.
+      else if (res.state === 'none') status.textContent = '';
       else status.textContent = t('Could not load your relay list. Retry before publishing.');
       starterCard.hidden = res.state !== 'none';
       renderRows();

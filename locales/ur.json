@@ -677,7 +677,6 @@
   "Status cleared": "اسٹیٹس صاف ہو گیا",
   "Write something, or clear the status.": "کچھ لکھیں، یا اسٹیٹس صاف کریں۔",
   "Clearing…": "صاف ہو رہا ہے…",
-  "Your public relay list (NIP-65) — tells other Nostr apps where to find your notes and where to send you replies and DMs. Keep it small and reliable.": "آپ کی عوامی ریلے فہرست (NIP-65) — دوسری Nostr ایپس کو بتاتی ہے کہ آپ کے نوٹس کہاں ملیں گے اور آپ کو جوابات اور DM کہاں بھیجنے ہیں۔ اسے مختصر اور قابل اعتماد رکھیں۔",
   "Add": "شامل کریں",
   "Add anyway": "پھر بھی شامل کریں",
   "Publish relay list": "ریلے فہرست شائع کریں",
@@ -2577,12 +2576,10 @@
   "Bootstrap relays reset to defaults": "بوٹ اسٹریپ ریلے ڈیفالٹ پر ری سیٹ ہو گئے",
   "Profile and relay list saved": "پروفائل اور ریلے فہرست محفوظ ہو گئی",
   "Starter relay list published": "ابتدائی ریلے فہرست شائع ہو گئی",
-  "Not published yet — starting from recommended starter relays.": "ابھی شائع نہیں ہوئی — تجویز کردہ ابتدائی ریلے سے شروع کیا جا رہا ہے۔",
   "Keep at least two relays.": "کم از کم دو ریلے رکھیں۔",
   "Publish starter relays": "ابتدائی ریلے شائع کریں",
   "Review the list": "فہرست دیکھیں",
   "No relay list yet": "ابھی کوئی ریلے فہرست نہیں ہے",
-  "Other apps can’t find your profile or send you replies until you publish one.": "جب تک آپ فہرست شائع نہیں کرتے، دوسری ایپس آپ کی پروفائل تلاش نہیں کر سکتیں اور نہ ہی آپ کو جوابات بھیج سکتی ہیں۔",
   "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "اس پوسٹ کی ایک تصویر اب اس براؤزر میں محفوظ نہیں ہے۔ اسے ہٹائیں، یا دوبارہ شامل کریں۔",
   "This picture is no longer saved in this browser. Remove it, or add it again.": "یہ تصویر اب اس براؤزر میں محفوظ نہیں ہے۔ اسے ہٹائیں، یا دوبارہ شامل کریں۔",
   "Uploading {{count}} picture…_one": "{{count}} تصویر اپ لوڈ ہو رہی ہے…",
@@ -2595,5 +2592,7 @@
   "Publish your relay list": "اپنی ریلے فہرست شائع کریں",
   "Your relays": "آپ کے ریلے",
   "Choose up to four relays.": "زیادہ سے زیادہ چار ریلے منتخب کریں۔",
-  "Published as your public relay list. Sidecar posts here instead of its default relays.": "آپ کی عوامی ریلے فہرست کے طور پر شائع ہوتی ہے۔ Sidecar اپنے ڈیفالٹ ریلے کے بجائے یہاں پوسٹ کرتا ہے۔"
+  "Published as your public relay list. Sidecar posts here instead of its default relays.": "آپ کی عوامی ریلے فہرست کے طور پر شائع ہوتی ہے۔ Sidecar اپنے ڈیفالٹ ریلے کے بجائے یہاں پوسٹ کرتا ہے۔",
+  "Other apps can’t find you until you publish one.": "جب تک آپ فہرست شائع نہیں کرتے، دوسری ایپس آپ کو نہیں ڈھونڈ سکتیں۔",
+  "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "آپ کی عوامی ریلے فہرست (NIP-65): جہاں دوسری ایپس آپ کے نوٹس ڈھونڈتی ہیں اور آپ کو جوابات بھیجتی ہیں۔"
 }
