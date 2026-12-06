@@ -65,13 +65,28 @@
     return Object.assign({}, store, { [pubkey]: { checkedAt: a.checkedAt, relays } });
   }
 
+  // YOUR CONNECTION OR THEIRS. A round where every relay on the list failed may say more
+  // about the connection than about the relays (a laptop on hotel Wi-Fi fails them all at
+  // once). Such a round asks a control relay as well (needsControl), and counts only if
+  // the control answered (roundCounts); a round where any relay answered always counts.
+  function needsControl(results) {
+    const rs = (results || []).filter((r) => r && r.url);
+    return rs.length > 0 && rs.every((r) => FAILING.has(r.verdict));
+  }
+  function roundCounts(results, control) {
+    const rs = (results || []).filter((r) => r && r.url);
+    if (!rs.length) return false;
+    if (!needsControl(rs)) return true;
+    return !!(control && control.verdict && !FAILING.has(control.verdict));
+  }
+
   // When the run began, for the card's "since".
   function since(store, pubkey, url) {
     const r = accountOf(store, pubkey).relays[url];
     return r ? r.first : 0;
   }
 
-  const api = { CHECK_EVERY, WARN_AFTER, MIN_FAILS, due, record, failing, keep, since };
+  const api = { CHECK_EVERY, WARN_AFTER, MIN_FAILS, due, record, failing, keep, since, needsControl, roundCounts };
   if (typeof self !== 'undefined') self.SidecarRelayWatch = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

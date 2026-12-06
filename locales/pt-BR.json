@@ -2696,5 +2696,6 @@
   "Add suggested relays": "Adicionar relays sugeridos",
   "{{relay}} isn’t answering": "{{relay}} não está respondendo",
   "No answer since {{date}}. You can swap it for another relay, or keep it.": "Sem resposta desde {{date}}. Você pode trocá-lo por outro relay ou mantê-lo.",
-  "Keep it": "Manter"
+  "Keep it": "Manter",
+  "{{current}} of {{total}}": "{{current}} de {{total}}"
 }

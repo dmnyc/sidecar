@@ -2600,5 +2600,6 @@
   "Add suggested relays": "Javasolt relék hozzáadása",
   "{{relay}} isn’t answering": "A(z) {{relay}} nem válaszol",
   "No answer since {{date}}. You can swap it for another relay, or keep it.": "{{date}} óta nincs válasz. Lecserélheted egy másik relére, vagy megtarthatod.",
-  "Keep it": "Megtartás"
+  "Keep it": "Megtartás",
+  "{{current}} of {{total}}": "{{current}}/{{total}}"
 }

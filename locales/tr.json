@@ -2600,5 +2600,6 @@
   "Add suggested relays": "Önerilen relay’leri ekle",
   "{{relay}} isn’t answering": "{{relay}} yanıt vermiyor",
   "No answer since {{date}}. You can swap it for another relay, or keep it.": "{{date}} tarihinden beri yanıt yok. Başka bir relay ile değiştirebilir ya da tutabilirsin.",
-  "Keep it": "Tut"
+  "Keep it": "Tut",
+  "{{current}} of {{total}}": "{{current}}/{{total}}"
 }

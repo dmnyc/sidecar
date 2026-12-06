@@ -2984,5 +2984,6 @@
   "Add suggested relays": "إضافة مرحّلات مقترحة",
   "{{relay}} isn’t answering": "{{relay}} لا يستجيب",
   "No answer since {{date}}. You can swap it for another relay, or keep it.": "لا استجابة منذ {{date}}. يمكنك استبداله بمرحّل آخر، أو الإبقاء عليه.",
-  "Keep it": "أبقِه"
+  "Keep it": "أبقِه",
+  "{{current}} of {{total}}": "{{current}} من {{total}}"
 }

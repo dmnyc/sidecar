@@ -2504,5 +2504,6 @@
   "Add suggested relays": "加入推薦的中繼站",
   "{{relay}} isn’t answering": "{{relay}} 沒有回應",
   "No answer since {{date}}. You can swap it for another relay, or keep it.": "自 {{date}} 起沒有回應。你可以換成其他中繼站，或保留它。",
-  "Keep it": "保留"
+  "Keep it": "保留",
+  "{{current}} of {{total}}": "{{current}}/{{total}}"
 }

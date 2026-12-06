@@ -84,3 +84,60 @@ test('Keep it sets the relay aside', opts, async (t) => {
     assert.equal(await x.evaluate(`${card}.hidden`), true, 'a kept relay came back');
   } finally { x.close(); }
 });
+
+// A list of dead relays only, failing for 13 h (and 14 h for the first), checked now.
+async function setUpDead(t, { live = false, chromeArgs = [] } = {}) {
+  let x;
+  try { x = await startExtension({ chromeArgs }); } catch (e) { if (e.skip) { t.skip(e.message); return null; } throw e; }
+  const d1 = `ws://127.0.0.1:${await deadPort()}`;
+  const d2 = `ws://127.0.0.1:${await deadPort()}`;
+  const now = Math.floor(Date.now() / 1000);
+  x.put({ kind: 10002, created_at: now - 3600, tags: [...(live ? [['r', x.relay.url]] : []), ['r', d1], ['r', d2]], content: '' }, 'me');
+  const seed = (url, h) => `[${JSON.stringify(url)}]: { first: Date.now() - ${h} * ${H}, last: Date.now() - ${h} * ${H}, fails: 1, kept: false }`;
+  await x.evaluate(`chrome.storage.local.set({ sidecar_relay_watch: { [${JSON.stringify(x.me)}]: { checkedAt: Date.now() - 7 * ${H}, relays: { ${seed(d1, 14)}, ${seed(d2, 13)} } } } }).then(() => 1)`);
+  await x.reload();
+  await x.front();
+  await x.evaluate(`document.querySelector('.tab[data-tab="profile"]').click()`);
+  await x.waitFor(`document.querySelectorAll('.nip65-row').length === ${live ? 3 : 2}`, 30000);
+  return { x, d1, d2 };
+}
+const recorded = (x) => x.evaluate(`chrome.storage.local.get('sidecar_relay_watch').then((o) => o.sidecar_relay_watch[${JSON.stringify(x.me)}])`);
+
+test('two relays failing: the card says 1 of 2, and the second follows the first', opts, async (t) => {
+  const s = await setUpDead(t, { live: true });
+  if (!s) return;
+  const { x, d1, d2 } = s;
+  try {
+    await x.waitFor(`!${card}.hidden`, 60000);
+    const title = `${card}.querySelector('.lud16-sync-title')`;
+    assert.match(await x.evaluate(`${title}.textContent`), new RegExp(`^${d1.replace(/^ws:\/\//, '').replace(/\./g, '\\.')} isn’t answering1 of 2$`), 'the longest failing first, with its count');
+    await x.evaluate(`[...${card}.querySelectorAll('button')].find((b) => b.textContent === 'Keep it').click()`);
+    await x.waitFor(`${title}.textContent.startsWith(${JSON.stringify(d2.replace(/^ws:\/\//, ''))})`, 5000);
+    assert.equal(await x.evaluate(`${card}.querySelector('.nip65-watch-count').hidden`), true, 'a count on the last one');
+  } finally { x.close(); }
+});
+
+test('every relay failing while the control answers: the relays are down, and recorded', opts, async (t) => {
+  const s = await setUpDead(t);
+  if (!s) return;
+  const { x, d1, d2 } = s;
+  try {
+    await x.waitFor(`!${card}.hidden`, 60000);
+    const r = await recorded(x);
+    assert.equal(r.relays[d1].fails, 2);
+    assert.equal(r.relays[d2].fails, 2);
+  } finally { x.close(); }
+});
+
+test('every relay failing and the control too: the connection, not the relays, so nothing is recorded', opts, async (t) => {
+  // The control is the first lookup relay not on the list: purplepag.es, sent to a dead port.
+  const s = await setUpDead(t, { chromeArgs: [`--host-resolver-rules=MAP purplepag.es 127.0.0.1:${await deadPort()}`] });
+  if (!s) return;
+  const { x, d1 } = s;
+  try {
+    await sleep(45000); // the check runs 20 s after the panel opens; give it time to finish
+    const r = await recorded(x);
+    assert.equal(r.relays[d1].fails, 1, 'a round the connection failed was counted');
+    assert.equal(await x.evaluate(`${card}.hidden`), true);
+  } finally { x.close(); }
+});

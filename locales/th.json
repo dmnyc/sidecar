@@ -2504,5 +2504,6 @@
   "Add suggested relays": "เพิ่มรีเลย์ที่แนะนำ",
   "{{relay}} isn’t answering": "{{relay}} ไม่ตอบสนอง",
   "No answer since {{date}}. You can swap it for another relay, or keep it.": "ไม่มีการตอบสนองตั้งแต่ {{date}} คุณสามารถเปลี่ยนเป็นรีเลย์อื่น หรือเก็บไว้ก็ได้",
-  "Keep it": "เก็บไว้"
+  "Keep it": "เก็บไว้",
+  "{{current}} of {{total}}": "{{current}} จาก {{total}}"
 }

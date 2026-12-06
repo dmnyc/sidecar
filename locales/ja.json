@@ -2504,5 +2504,6 @@
   "Add suggested relays": "おすすめのリレーを追加",
   "{{relay}} isn’t answering": "{{relay}} が応答していません",
   "No answer since {{date}}. You can swap it for another relay, or keep it.": "{{date}} から応答がありません。別のリレーに置き換えるか、そのまま残せます。",
-  "Keep it": "残す"
+  "Keep it": "残す",
+  "{{current}} of {{total}}": "{{current}}/{{total}}"
 }

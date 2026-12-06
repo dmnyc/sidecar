@@ -2504,5 +2504,6 @@
   "Add suggested relays": "추천 릴레이 추가",
   "{{relay}} isn’t answering": "{{relay}}이(가) 응답하지 않습니다",
   "No answer since {{date}}. You can swap it for another relay, or keep it.": "{{date}}부터 응답이 없습니다. 다른 릴레이로 바꾸거나 그대로 둘 수 있습니다.",
-  "Keep it": "유지"
+  "Keep it": "유지",
+  "{{current}} of {{total}}": "{{current}}/{{total}}"
 }

@@ -2792,5 +2792,6 @@
   "Add suggested relays": "Добавить рекомендуемые релеи",
   "{{relay}} isn’t answering": "{{relay}} не отвечает",
   "No answer since {{date}}. You can swap it for another relay, or keep it.": "Нет ответа с {{date}}. Можно заменить его другим релеем или оставить.",
-  "Keep it": "Оставить"
+  "Keep it": "Оставить",
+  "{{current}} of {{total}}": "{{current}} из {{total}}"
 }

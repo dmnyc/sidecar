@@ -6716,6 +6716,7 @@
   // has nothing of its own to check.
   const RELAY_WATCH_KEY = 'sidecar_relay_watch';
   let relayWatchInFlight = false;
+  let relayWatchRetryAt = 0; // after a round that could not tell, a half-hour pause
   let relayWatchRepaint = null; // the open Relays section's card, when there is one
   const readRelayWatch = async () => ((await chrome.storage.local.get(RELAY_WATCH_KEY))[RELAY_WATCH_KEY]) || {};
   async function checkOwnRelaysIfDue() {
@@ -6723,6 +6724,8 @@
     const RH = self.SidecarRelayHealth;
     if (!W || !RH || relayWatchInFlight || document.visibilityState === 'hidden') return;
     if (!state || state.locked || !state.activePubkey) return;
+    // Offline, a round would fail every relay for a reason that is not theirs.
+    if (navigator.onLine === false || Date.now() < relayWatchRetryAt) return;
     const pk = state.activePubkey;
     relayWatchInFlight = true;
     try {
@@ -6732,6 +6735,19 @@
       const urls = [...new Set([...info.list.read, ...info.list.write])];
       if (!urls.length) return;
       const results = await RH.audit(urls, pk, {});
+      // Every relay failed: ask a relay Sidecar already uses for lookups (an indexer, not
+      // on this list) whether the connection works at all. If it does not answer either,
+      // the round says nothing about the relays and is set aside.
+      let control = null;
+      if (W.needsControl(results)) {
+        const P = self.SidecarRelayPolicy;
+        const ctl = ((P && P.NIP65_INDEXER_RELAYS) || []).find((u) => !RH.hasRelay(urls, u));
+        if (ctl) [control] = await RH.audit([ctl], null, {});
+      }
+      if (!W.roundCounts(results, control)) {
+        relayWatchRetryAt = Date.now() + 30 * 60 * 1000;
+        return;
+      }
       // Read again after the probes: another panel may have written meanwhile.
       const store = W.record(await readRelayWatch(), pk, results.map((r) => ({ url: r.url, verdict: r.verdict })), Date.now());
       await chrome.storage.local.set({ [RELAY_WATCH_KEY]: store });
@@ -23881,11 +23897,13 @@
     const watchCard = h('div', { className: 'lud16-sync nip65-watch-card' });
     watchCard.hidden = true;
     const watchTitle = h('span');
+    // With more than one relay to name, "1 of 3": the card shows one at a time.
+    const watchCount = h('span', { className: 'nip65-watch-count' });
     const watchMsg = h('p', { className: 'lud16-sync-msg' });
     const watchReplace = h('button', { className: 'primary', textContent: t('Replace it') });
     const watchKeep = h('button', { className: 'ghost', textContent: t('Keep it') });
     watchCard.append(
-      h('div', { className: 'lud16-sync-title' }, [icon('wifi'), watchTitle]),
+      h('div', { className: 'lud16-sync-title' }, [icon('wifi'), watchTitle, watchCount]),
       watchMsg,
       h('div', { className: 'actions lud16-sync-actions' }, [watchReplace, watchKeep])
     );
@@ -24233,10 +24251,13 @@
         return;
       }
       const store = await readRelayWatch();
-      const [u] = W.failing(store, active.pubkey, relayList.map((r) => r.url));
+      const named = W.failing(store, active.pubkey, relayList.map((r) => r.url));
+      const u = named[0];
       watchUrl = u || '';
       watchCard.hidden = !u;
       if (!u) return;
+      watchCount.hidden = named.length < 2;
+      watchCount.textContent = named.length < 2 ? '' : t('{{current}} of {{total}}', { current: I18N.fmtNum(1), total: I18N.fmtNum(named.length) });
       watchTitle.textContent = t('{{relay}} isn’t answering', { relay: u.replace(/^wss?:\/\//, '') });
       watchMsg.textContent = t('No answer since {{date}}. You can swap it for another relay, or keep it.', {
         date: I18N.fmtDate(W.since(store, active.pubkey, u), { month: 'short', day: 'numeric' }),

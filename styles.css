@@ -527,6 +527,13 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline-of
 .nip65-starter-card .lud16-sync-msg, .nip65-watch-card .lud16-sync-msg { margin-bottom: 14px; text-wrap: pretty; }
 /* The relay's address is the title: long ones wrap rather than run under the icon. */
 .nip65-watch-card .lud16-sync-title span { min-width: 0; overflow-wrap: anywhere; }
+/* "1 of 3": a count, so a capsule (as the tab counts are), tinted from the title's ink. */
+.nip65-watch-card .lud16-sync-title .nip65-watch-count {
+  flex-shrink: 0; margin-inline-start: auto; padding: 0 7px; border-radius: 999px;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  font-size: 11px; font-weight: 700; line-height: 18px; white-space: nowrap;
+}
+.nip65-watch-count[hidden] { display: none; }
 .nip65-setting > .hint { text-wrap: pretty; }
 .nip65-status:empty { display: none; }
 /* No relays (nothing published yet): the card says so, and an empty frame would draw its

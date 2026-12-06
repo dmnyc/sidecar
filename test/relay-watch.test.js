@@ -72,3 +72,19 @@ test('a broken store reads as empty', () => {
   assert.deepEqual(W.failing({ [PK]: 'junk' }, PK, [A]), []);
   assert.deepEqual(W.failing(undefined, PK, [A]), []);
 });
+
+test('a round where every relay failed counts only if the control relay answered', () => {
+  const all = [{ url: A, verdict: 'down' }, { url: B, verdict: 'not-serving' }];
+  assert.equal(W.needsControl(all), true);
+  assert.equal(W.roundCounts(all, null), false, 'no control asked: cannot tell');
+  assert.equal(W.roundCounts(all, { url: C, verdict: 'down' }), false, 'the connection is down, not the relays');
+  assert.equal(W.roundCounts(all, { url: C, verdict: 'healthy' }), true, 'the connection works: the relays are down');
+  assert.equal(W.roundCounts(all, { url: C, verdict: 'auth-gated' }), true, 'asking for sign-in is an answer');
+});
+
+test('a round where any relay answered counts without a control', () => {
+  const some = [{ url: A, verdict: 'down' }, { url: B, verdict: 'healthy' }];
+  assert.equal(W.needsControl(some), false);
+  assert.equal(W.roundCounts(some, null), true);
+  assert.equal(W.roundCounts([], null), false, 'an empty round says nothing');
+});
