@@ -6707,6 +6707,47 @@
     if (document.visibilityState === 'visible') refreshStaleNip65();
   });
 
+  // THE PERIODIC RELAY CHECK. Every six hours, while the panel is open and unlocked, the
+  // relays the active account has PUBLISHED are probed (relay-health.js), and relay-watch.js
+  // keeps the runs of failed checks. A relay failing over half a day gets a calm card on
+  // the Profile tab (renderNip65Section). Anonymous: no relay is signed in to from here, so
+  // a background check never asks to sign anything, and a relay that asks for sign-in is
+  // answering, not down. Only the account's own relays: an account with nothing published
+  // has nothing of its own to check.
+  const RELAY_WATCH_KEY = 'sidecar_relay_watch';
+  let relayWatchInFlight = false;
+  let relayWatchRepaint = null; // the open Relays section's card, when there is one
+  const readRelayWatch = async () => ((await chrome.storage.local.get(RELAY_WATCH_KEY))[RELAY_WATCH_KEY]) || {};
+  async function checkOwnRelaysIfDue() {
+    const W = self.SidecarRelayWatch;
+    const RH = self.SidecarRelayHealth;
+    if (!W || !RH || relayWatchInFlight || document.visibilityState === 'hidden') return;
+    if (!state || state.locked || !state.activePubkey) return;
+    const pk = state.activePubkey;
+    relayWatchInFlight = true;
+    try {
+      if (!W.due(await readRelayWatch(), pk, Date.now())) return;
+      const info = await getNip65Info(pk);
+      if (!info || !info.list) return;
+      const urls = [...new Set([...info.list.read, ...info.list.write])];
+      if (!urls.length) return;
+      const results = await RH.audit(urls, pk, {});
+      // Read again after the probes: another panel may have written meanwhile.
+      const store = W.record(await readRelayWatch(), pk, results.map((r) => ({ url: r.url, verdict: r.verdict })), Date.now());
+      await chrome.storage.local.set({ [RELAY_WATCH_KEY]: store });
+      if (relayWatchRepaint) relayWatchRepaint();
+    } catch (_) {
+      // A check that could not run says nothing; the next one tries again.
+    } finally {
+      relayWatchInFlight = false;
+    }
+  }
+  setTimeout(checkOwnRelaysIfDue, 20 * 1000); // once the panel has settled
+  setInterval(checkOwnRelaysIfDue, 5 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkOwnRelaysIfDue();
+  });
+
   // Where to publish the active account's events: its NIP-65 write relays UNION the
   // relays configured in Settings.
   //
@@ -23834,6 +23875,20 @@
       h('p', { className: 'lud16-sync-msg', textContent: t('Other apps can’t find you until you publish one.') }),
       h('div', { className: 'actions lud16-sync-actions' }, [starterAdd])
     );
+    // A RELAY THAT HAS STOPPED ANSWERING (checkOwnRelaysIfDue, relay-watch.js): named
+    // calmly, one at a time, with the two things to do about it. Replace takes it off the
+    // list and opens the suggestions; the change waits for Publish, like any other edit.
+    const watchCard = h('div', { className: 'lud16-sync nip65-watch-card' });
+    watchCard.hidden = true;
+    const watchTitle = h('span');
+    const watchMsg = h('p', { className: 'lud16-sync-msg' });
+    const watchReplace = h('button', { className: 'primary', textContent: t('Replace it') });
+    const watchKeep = h('button', { className: 'ghost', textContent: t('Keep it') });
+    watchCard.append(
+      h('div', { className: 'lud16-sync-title' }, [icon('wifi'), watchTitle]),
+      watchMsg,
+      h('div', { className: 'actions lud16-sync-actions' }, [watchReplace, watchKeep])
+    );
     const setting = h('div', { className: 'setting nip65-setting' });
     const refreshBtn = h('button', {
       type: 'button',
@@ -23845,6 +23900,7 @@
     // list, and above the rule it read as part of the profile.
     setting.append(
       starterCard,
+      watchCard,
       h('div', { className: 'nip65-title-row' }, [
         h('h3', { textContent: t('Relays') }),
         refreshBtn,
@@ -23966,6 +24022,8 @@
     let relayList = [];
     let loaded = false;
     let loadState = '';
+    // A published list changed here and not yet sent: the status line says so, with Publish.
+    let edited = false;
     // url -> result | 'checking'. Session-lived and keyed by URL rather than by index so
     // it survives adds, removes and reorders — the row a verdict belongs to is the one
     // with that URL, not the one that was third when the probe started.
@@ -24143,9 +24201,9 @@
     function paintUnpublished() {
       // Checking or publishing an empty list has nothing to act on.
       checkRow.hidden = publishRow.hidden = loadState === 'none' && !relayList.length;
-      if (loadState !== 'none') return;
-      starterCard.hidden = relayList.length > 0;
-      status.classList.remove('done');
+      if (loadState === 'none') starterCard.hidden = relayList.length > 0;
+      else if (!edited) return;
+      status.classList.remove('done', 'warn');
       if (!relayList.length) { status.textContent = ''; return; }
       status.replaceChildren(h('span', { textContent: t('Not published yet') }), ' ', statusPublish);
     }
@@ -24167,8 +24225,46 @@
       suggestToggle.setAttribute('aria-expanded', 'false');
       if (lost) suggestToggle.focus();
     }
+    let watchUrl = '';
+    async function paintWatch() {
+      const W = self.SidecarRelayWatch;
+      if (!W || !setting.isConnected || !loaded || (loadState !== 'published' && loadState !== 'remembered')) {
+        watchCard.hidden = true;
+        return;
+      }
+      const store = await readRelayWatch();
+      const [u] = W.failing(store, active.pubkey, relayList.map((r) => r.url));
+      watchUrl = u || '';
+      watchCard.hidden = !u;
+      if (!u) return;
+      watchTitle.textContent = t('{{relay}} isn’t answering', { relay: u.replace(/^wss?:\/\//, '') });
+      watchMsg.textContent = t('No answer since {{date}}. You can swap it for another relay, or keep it.', {
+        date: I18N.fmtDate(W.since(store, active.pubkey, u), { month: 'short', day: 'numeric' }),
+      });
+    }
+    relayWatchRepaint = paintWatch;
+    watchReplace.addEventListener('click', () => {
+      const i = relayList.findIndex((r) => r.url === watchUrl);
+      if (i === -1) return;
+      relayList.splice(i, 1);
+      edited = true;
+      renderRows();
+      suggestPanel.hidden = false;
+      suggestToggle.setAttribute('aria-expanded', 'true');
+      paintSuggest();
+      suggestToggle.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      suggestToggle.focus({ preventScroll: true });
+    });
+    watchKeep.addEventListener('click', async () => {
+      const W = self.SidecarRelayWatch;
+      if (!watchUrl || !W) return;
+      await chrome.storage.local.set({ [RELAY_WATCH_KEY]: W.keep(await readRelayWatch(), active.pubkey, watchUrl) });
+      paintWatch();
+    });
+
     function renderRows() {
       paintUnpublished();
+      paintWatch();
       foldSuggestWhenEnough();
       if (!relayList.length) {
         // An unpublished account's card already says there is no list.
@@ -24182,13 +24278,14 @@
       relayList.forEach((r, i) => {
         const readCb = h('input', { type: 'checkbox' });
         readCb.checked = r.read;
-        readCb.addEventListener('change', () => { r.read = readCb.checked; updateWarn(); });
+        readCb.addEventListener('change', () => { r.read = readCb.checked; edited = true; paintUnpublished(); updateWarn(); });
         const writeCb = h('input', { type: 'checkbox' });
         writeCb.checked = r.write;
-        writeCb.addEventListener('change', () => { r.write = writeCb.checked; updateWarn(); });
+        writeCb.addEventListener('change', () => { r.write = writeCb.checked; edited = true; paintUnpublished(); updateWarn(); });
 
         const rm = iconButton(t('Remove'), 'trash', () => {
           relayList.splice(i, 1);
+          edited = true;
           renderRows();
         });
         rm.classList.add('nip65-rm');
@@ -24261,6 +24358,7 @@
 
       if (p && !RH.blocksAdd(p)) {
         relayList.push({ url: n.url, read: true, write: true });
+        edited = true;
         addInput.value = '';
         renderRows();
         return;
@@ -24292,6 +24390,7 @@
         return;
       }
       relayList.push({ url, read: true, write: true });
+      edited = true;
       addInput.value = '';
       renderRows();
     });
@@ -24313,6 +24412,7 @@
       try {
         await publishNip65(active.pubkey, relayList);
         loadState = 'published';
+        edited = false;
         starterCard.hidden = true;
         status.textContent = t('Published ✓');
         status.classList.add('done');
@@ -24339,6 +24439,7 @@
       loaded = true;
       loadState = res.state;
       relayList = res.relays;
+      edited = false;
       lastCount = relayList.length; // a loaded list is not an add: it never folds the panel
       addPending = '';
       addConfirmRow.hidden = true;

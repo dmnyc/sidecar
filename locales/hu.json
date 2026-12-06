@@ -2597,5 +2597,8 @@
   "Every suggested relay is already on your list.": "Minden javasolt relé már a listádon van.",
   "No relay list yet": "Még nincs relélistád",
   "Other apps can’t find you until you publish one.": "Más appok addig nem találnak meg, amíg nem teszel közzé egyet.",
-  "Add suggested relays": "Javasolt relék hozzáadása"
+  "Add suggested relays": "Javasolt relék hozzáadása",
+  "{{relay}} isn’t answering": "A(z) {{relay}} nem válaszol",
+  "No answer since {{date}}. You can swap it for another relay, or keep it.": "{{date}} óta nincs válasz. Lecserélheted egy másik relére, vagy megtarthatod.",
+  "Keep it": "Megtartás"
 }

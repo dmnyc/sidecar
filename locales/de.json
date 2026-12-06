@@ -2597,5 +2597,8 @@
   "Every suggested relay is already on your list.": "Alle vorgeschlagenen Relays sind schon auf deiner Liste.",
   "No relay list yet": "Noch keine Relay-Liste",
   "Other apps can’t find you until you publish one.": "Andere Apps finden dich erst, wenn du eine veröffentlichst.",
-  "Add suggested relays": "Vorgeschlagene Relays hinzufügen"
+  "Add suggested relays": "Vorgeschlagene Relays hinzufügen",
+  "{{relay}} isn’t answering": "{{relay}} antwortet nicht",
+  "No answer since {{date}}. You can swap it for another relay, or keep it.": "Keine Antwort seit {{date}}. Du kannst es gegen ein anderes Relay tauschen oder behalten.",
+  "Keep it": "Behalten"
 }

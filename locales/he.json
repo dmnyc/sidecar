@@ -977,7 +977,7 @@
   "The backup is a different wallet.": "הגיבוי הוא ארנק אחר.",
   "Sidecar couldn't check what the backup holds.": "Sidecar לא הצליח לבדוק מה יש בגיבוי.",
   "The wallet you have connected now will be replaced.": "הארנק שמחובר כעת יוחלף.",
-  "Replace it": "החלפה",
+  "Replace it": "להחליף",
   "Replace connected wallet?": "להחליף את הארנק המחובר?",
   "Backup": "גיבוי",
   "Encrypt your wallet connection to your own key and store it on your relays (NIP-78). Restore it on another device or after a reset.": "הצפינו את חיבור הארנק שלכם למפתח שלכם ושמרו אותו בריליים שלכם (NIP-78). שחזרו אותו במכשיר אחר או אחרי איפוס.",
@@ -2693,5 +2693,8 @@
   "Every suggested relay is already on your list.": "כל הריליים המוצעים כבר ברשימה שלך.",
   "No relay list yet": "עדיין אין רשימת ריליים",
   "Other apps can’t find you until you publish one.": "אפליקציות אחרות לא יכולות למצוא אותך עד שתפרסמו רשימה.",
-  "Add suggested relays": "הוספת ריליים מוצעים"
+  "Add suggested relays": "הוספת ריליים מוצעים",
+  "{{relay}} isn’t answering": "{{relay}} לא עונה",
+  "No answer since {{date}}. You can swap it for another relay, or keep it.": "אין תשובה מאז {{date}}. אפשר להחליף אותו בריליי אחר, או להשאיר אותו.",
+  "Keep it": "להשאיר"
 }

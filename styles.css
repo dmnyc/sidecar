@@ -522,9 +522,11 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline-of
 .lud16-sync-title { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-family: var(--font-display); font-weight: 700; line-height: 22.5px; font-size: calc(15px * var(--display-scale, 1)); color: var(--text); }
 .lud16-sync-title .lud16-sync-bolt { width: 16px; height: 16px; color: var(--gold); flex-shrink: 0; }
 /* The same card for an account with no relay list (renderNip65Section), its mark the relay wifi. */
-.nip65-starter-card .lud16-sync-title svg { width: 16px; height: 16px; color: var(--gold); flex-shrink: 0; }
-.nip65-starter-card { margin: 0 0 20px; padding: 16px; }
-.nip65-starter-card .lud16-sync-msg { margin-bottom: 14px; text-wrap: pretty; }
+.nip65-starter-card .lud16-sync-title svg, .nip65-watch-card .lud16-sync-title svg { width: 16px; height: 16px; color: var(--gold); flex-shrink: 0; }
+.nip65-starter-card, .nip65-watch-card { margin: 0 0 20px; padding: 16px; }
+.nip65-starter-card .lud16-sync-msg, .nip65-watch-card .lud16-sync-msg { margin-bottom: 14px; text-wrap: pretty; }
+/* The relay's address is the title: long ones wrap rather than run under the icon. */
+.nip65-watch-card .lud16-sync-title span { min-width: 0; overflow-wrap: anywhere; }
 .nip65-setting > .hint { text-wrap: pretty; }
 .nip65-status:empty { display: none; }
 /* No relays (nothing published yet): the card says so, and an empty frame would draw its

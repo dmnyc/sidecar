@@ -975,7 +975,7 @@
   "The backup is a different wallet.": "بیک اپ ایک مختلف بٹوہ ہے۔",
   "Sidecar couldn't check what the backup holds.": "Sidecar یہ جانچ نہیں سکا کہ بیک اپ میں کیا ہے۔",
   "The wallet you have connected now will be replaced.": "جو بٹوہ آپ نے ابھی جوڑا ہوا ہے وہ بدل دیا جائے گا۔",
-  "Replace it": "اسے بدلیں",
+  "Replace it": "بدلیں",
   "Replace connected wallet?": "جڑا ہوا بٹوہ بدلیں؟",
   "Backup": "بیک اپ",
   "Encrypt your wallet connection to your own key and store it on your relays (NIP-78). Restore it on another device or after a reset.": "اپنے بٹوے کے کنکشن کو اپنی ہی کلید سے خفیہ کریں اور اپنے ریلے پر محفوظ کریں (NIP-78)۔ اسے کسی دوسرے آلے پر یا ری سیٹ کے بعد بحال کریں۔",
@@ -2597,5 +2597,8 @@
   "Every suggested relay is already on your list.": "تمام تجویز کردہ ریلے پہلے سے آپ کی فہرست میں ہیں۔",
   "No relay list yet": "ابھی کوئی ریلے فہرست نہیں ہے",
   "Other apps can’t find you until you publish one.": "جب تک آپ فہرست شائع نہیں کرتے، دوسری ایپس آپ کو نہیں ڈھونڈ سکتیں۔",
-  "Add suggested relays": "تجویز کردہ ریلے شامل کریں"
+  "Add suggested relays": "تجویز کردہ ریلے شامل کریں",
+  "{{relay}} isn’t answering": "{{relay}} جواب نہیں دے رہا",
+  "No answer since {{date}}. You can swap it for another relay, or keep it.": "{{date}} سے کوئی جواب نہیں۔ آپ اسے کسی دوسرے ریلے سے بدل سکتے ہیں، یا رکھ سکتے ہیں۔",
+  "Keep it": "رکھیں"
 }

@@ -2597,5 +2597,8 @@
   "Every suggested relay is already on your list.": "सभी सुझाए गए रिले पहले से आपकी सूची में हैं।",
   "No relay list yet": "अभी कोई रिले सूची नहीं है",
   "Other apps can’t find you until you publish one.": "जब तक आप एक सूची प्रकाशित नहीं करते, अन्य ऐप्स आपको नहीं ढूँढ सकते।",
-  "Add suggested relays": "सुझाए गए रिले जोड़ें"
+  "Add suggested relays": "सुझाए गए रिले जोड़ें",
+  "{{relay}} isn’t answering": "{{relay}} जवाब नहीं दे रहा",
+  "No answer since {{date}}. You can swap it for another relay, or keep it.": "{{date}} से कोई जवाब नहीं। आप इसे किसी दूसरे रिले से बदल सकते हैं, या रख सकते हैं।",
+  "Keep it": "रखें"
 }

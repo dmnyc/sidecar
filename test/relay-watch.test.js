@@ -1,0 +1,74 @@
+'use strict';
+
+// The periodic relay check's decisions (relay-watch.js): a relay is named only after
+// repeated failures over half a day, an answer clears it, sign-in and payment gates never
+// count, "Keep it" sets the run aside, and a relay taken off the list is forgotten.
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const W = require('../relay-watch.js');
+
+const PK = 'a'.repeat(64);
+const H = 60 * 60 * 1000;
+const A = 'wss://a.example', B = 'wss://b.example', C = 'wss://c.example';
+const round = (store, at, verdicts) => W.record(store, PK, Object.entries(verdicts).map(([url, verdict]) => ({ url, verdict })), at);
+
+test('due every six hours, per account', () => {
+  assert.equal(W.due({}, PK, 1000), true);
+  const s = round({}, 1, { [A]: 'healthy' });
+  assert.equal(W.due(s, PK, 5 * H), false);
+  assert.equal(W.due(s, PK, 6 * H + 1), true);
+  assert.equal(W.due(s, 'b'.repeat(64), 1), true, 'another account shares the clock');
+});
+
+test('one failure, or failures inside half a day, say nothing', () => {
+  let s = round({}, 1, { [A]: 'down' });
+  assert.deepEqual(W.failing(s, PK, [A]), []);
+  s = round(s, 6 * H, { [A]: 'down' });
+  assert.deepEqual(W.failing(s, PK, [A]), [], 'two failures six hours apart are not yet half a day');
+  s = round(s, 12 * H + 1, { [A]: 'not-serving' });
+  assert.deepEqual(W.failing(s, PK, [A]), [A]);
+  assert.equal(W.since(s, PK, A), 1);
+});
+
+test('an answer clears the run', () => {
+  let s = round({}, 0, { [A]: 'down' });
+  s = round(s, 12 * H, { [A]: 'healthy' });
+  s = round(s, 18 * H, { [A]: 'down' });
+  assert.deepEqual(W.failing(s, PK, [A]), [], 'the run started again at the last failure');
+});
+
+test('a relay asking for sign-in or payment is answering, not failing', () => {
+  let s = {};
+  for (let h = 0; h <= 24; h += 6) s = round(s, h * H, { [A]: 'auth-gated', [B]: 'gated' });
+  assert.deepEqual(W.failing(s, PK, [A, B]), []);
+});
+
+test('Keep it sets the run aside until the relay answers again', () => {
+  let s = round({}, 0, { [A]: 'down', [B]: 'down' });
+  s = round(s, 13 * H, { [A]: 'down', [B]: 'down' });
+  assert.deepEqual(W.failing(s, PK, [A, B]), [A, B]);
+  s = W.keep(s, PK, A);
+  assert.deepEqual(W.failing(s, PK, [A, B]), [B]);
+  s = round(s, 20 * H, { [A]: 'down', [B]: 'down' });
+  assert.deepEqual(W.failing(s, PK, [A, B]), [B], 'kept stays kept through the run');
+  s = round(s, 26 * H, { [A]: 'healthy', [B]: 'down' });
+  s = round(s, 32 * H, { [A]: 'down', [B]: 'down' });
+  s = round(s, 45 * H, { [A]: 'down', [B]: 'down' });
+  assert.deepEqual(W.failing(s, PK, [A, B]), [B, A], 'a new run after an answer is named again, longest first');
+});
+
+test('only relays still on the list are named, and one taken off is forgotten', () => {
+  let s = round({}, 0, { [A]: 'down', [C]: 'down' });
+  s = round(s, 13 * H, { [A]: 'down', [C]: 'down' });
+  assert.deepEqual(W.failing(s, PK, [A]), [A]);
+  s = round(s, 19 * H, { [A]: 'down' }); // C was removed from the list
+  s = round(s, 20 * H, { [A]: 'down', [C]: 'down' }); // and added back
+  assert.deepEqual(W.failing(s, PK, [A, C]), [A]);
+});
+
+test('a broken store reads as empty', () => {
+  assert.equal(W.due(null, PK, 1), true);
+  assert.deepEqual(W.failing({ [PK]: 'junk' }, PK, [A]), []);
+  assert.deepEqual(W.failing(undefined, PK, [A]), []);
+});
