@@ -2585,5 +2585,12 @@
   "Publish starter relays": "Kezdő relék közzététele",
   "Review the list": "Lista áttekintése",
   "No relay list yet": "Még nincs relélistád",
-  "Other apps can’t find your profile or send you replies until you publish one.": "Amíg nem teszel közzé egyet, más alkalmazások nem találják meg a profilodat, és nem tudnak válaszokat küldeni neked."
+  "Other apps can’t find your profile or send you replies until you publish one.": "Amíg nem teszel közzé egyet, más alkalmazások nem találják meg a profilodat, és nem tudnak válaszokat küldeni neked.",
+  "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "A bejegyzés egyik képe már nincs elmentve ebben a böngészőben. Távolítsd el, vagy add hozzá újra.",
+  "This picture is no longer saved in this browser. Remove it, or add it again.": "Ez a kép már nincs elmentve ebben a böngészőben. Távolítsd el, vagy add hozzá újra.",
+  "Uploading {{count}} picture…_one": "{{count}} kép feltöltése…",
+  "Uploading {{count}} picture…_other": "{{count}} kép feltöltése…",
+  "Uploads when you post": "Közzétételkor töltődik fel",
+  "Upload the pictures before saving this draft to your relays.": "Töltsd fel a képeket, mielőtt a piszkozatot a reléidre mented.",
+  "Uploading the pictures first, so other devices can see them.": "Előbb a képek töltődnek fel, hogy más eszközeid is lássák őket."
 }

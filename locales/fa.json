@@ -2585,5 +2585,12 @@
   "Publish starter relays": "انتشار ریلی‌های آغازین",
   "Review the list": "مرور فهرست",
   "No relay list yet": "هنوز فهرست ریلی ندارید",
-  "Other apps can’t find your profile or send you replies until you publish one.": "تا فهرستی منتشر نکنید، اپ‌های دیگر نمی‌توانند نمایهٔ شما را پیدا کنند یا پاسخی برایتان بفرستند."
+  "Other apps can’t find your profile or send you replies until you publish one.": "تا فهرستی منتشر نکنید، اپ‌های دیگر نمی‌توانند نمایهٔ شما را پیدا کنند یا پاسخی برایتان بفرستند.",
+  "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "یکی از تصاویر این پست دیگر در این مرورگر ذخیره نیست. آن را حذف کنید یا دوباره اضافه کنید.",
+  "This picture is no longer saved in this browser. Remove it, or add it again.": "این تصویر دیگر در این مرورگر ذخیره نیست. آن را حذف کنید یا دوباره اضافه کنید.",
+  "Uploading {{count}} picture…_one": "در حال بارگذاری {{count}} تصویر…",
+  "Uploading {{count}} picture…_other": "در حال بارگذاری {{count}} تصویر…",
+  "Uploads when you post": "هنگام انتشار بارگذاری می‌شود",
+  "Upload the pictures before saving this draft to your relays.": "پیش از ذخیرهٔ این پیش‌نویس در ریلی‌هایتان، تصاویر را بارگذاری کنید.",
+  "Uploading the pictures first, so other devices can see them.": "ابتدا تصاویر بارگذاری می‌شوند تا دستگاه‌های دیگر هم آن‌ها را ببینند."
 }

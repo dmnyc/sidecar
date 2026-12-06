@@ -2490,5 +2490,11 @@
   "Publish starter relays": "发布初始 relay",
   "Review the list": "查看列表",
   "No relay list yet": "还没有 relay 列表",
-  "Other apps can’t find your profile or send you replies until you publish one.": "在你发布列表之前，其他应用无法找到你的个人资料，也无法向你发送回复。"
+  "Other apps can’t find your profile or send you replies until you publish one.": "在你发布列表之前，其他应用无法找到你的个人资料，也无法向你发送回复。",
+  "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "这条帖子中有一张图片已不在这个浏览器中。请移除它，或重新添加。",
+  "This picture is no longer saved in this browser. Remove it, or add it again.": "这张图片已不在这个浏览器中。请移除它，或重新添加。",
+  "Uploading {{count}} picture…_other": "正在上传 {{count}} 张图片…",
+  "Uploads when you post": "发布时上传",
+  "Upload the pictures before saving this draft to your relays.": "请先上传图片，再将这份草稿保存到你的 relay。",
+  "Uploading the pictures first, so other devices can see them.": "正在先上传图片，让其他设备也能看到。"
 }

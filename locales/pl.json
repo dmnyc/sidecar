@@ -2775,5 +2775,14 @@
   "Publish starter relays": "Opublikuj przekaźniki na start",
   "Review the list": "Przejrzyj listę",
   "No relay list yet": "Brak listy przekaźników",
-  "Other apps can’t find your profile or send you replies until you publish one.": "Dopóki jej nie opublikujesz, inne aplikacje nie znajdą Twojego profilu ani nie wyślą Ci odpowiedzi."
+  "Other apps can’t find your profile or send you replies until you publish one.": "Dopóki jej nie opublikujesz, inne aplikacje nie znajdą Twojego profilu ani nie wyślą Ci odpowiedzi.",
+  "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "Jedno ze zdjęć w tym wpisie nie jest już zapisane w tej przeglądarce. Usuń je lub dodaj ponownie.",
+  "This picture is no longer saved in this browser. Remove it, or add it again.": "To zdjęcie nie jest już zapisane w tej przeglądarce. Usuń je lub dodaj ponownie.",
+  "Uploading {{count}} picture…_one": "Przesyłanie {{count}} zdjęcia…",
+  "Uploading {{count}} picture…_few": "Przesyłanie {{count}} zdjęć…",
+  "Uploading {{count}} picture…_many": "Przesyłanie {{count}} zdjęć…",
+  "Uploading {{count}} picture…_other": "Przesyłanie {{count}} zdjęcia…",
+  "Uploads when you post": "Prześle się przy publikacji",
+  "Upload the pictures before saving this draft to your relays.": "Prześlij zdjęcia, zanim zapiszesz ten szkic na swoich przekaźnikach.",
+  "Uploading the pictures first, so other devices can see them.": "Najpierw przesyłane są zdjęcia, żeby inne urządzenia mogły je zobaczyć."
 }

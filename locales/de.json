@@ -2585,5 +2585,12 @@
   "Publish starter relays": "Starter-Relays veröffentlichen",
   "Review the list": "Liste ansehen",
   "No relay list yet": "Noch keine Relay-Liste",
-  "Other apps can’t find your profile or send you replies until you publish one.": "Andere Apps können dein Profil nicht finden und dir keine Antworten zustellen, bis du eine veröffentlichst."
+  "Other apps can’t find your profile or send you replies until you publish one.": "Andere Apps können dein Profil nicht finden und dir keine Antworten zustellen, bis du eine veröffentlichst.",
+  "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "Ein Bild in diesem Beitrag ist in diesem Browser nicht mehr gespeichert. Entferne es oder füge es erneut hinzu.",
+  "This picture is no longer saved in this browser. Remove it, or add it again.": "Dieses Bild ist in diesem Browser nicht mehr gespeichert. Entferne es oder füge es erneut hinzu.",
+  "Uploading {{count}} picture…_one": "{{count}} Bild wird hochgeladen…",
+  "Uploading {{count}} picture…_other": "{{count}} Bilder werden hochgeladen…",
+  "Uploads when you post": "Wird beim Posten hochgeladen",
+  "Upload the pictures before saving this draft to your relays.": "Lade die Bilder hoch, bevor du diesen Entwurf auf deinen Relays speicherst.",
+  "Uploading the pictures first, so other devices can see them.": "Die Bilder werden zuerst hochgeladen, damit andere Geräte sie sehen können."
 }

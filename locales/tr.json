@@ -2585,5 +2585,12 @@
   "Publish starter relays": "Başlangıç relay’lerini yayınla",
   "Review the list": "Listeyi incele",
   "No relay list yet": "Henüz relay listeniz yok",
-  "Other apps can’t find your profile or send you replies until you publish one.": "Bir liste yayınlayana kadar diğer uygulamalar profilinizi bulamaz ve size yanıt gönderemez."
+  "Other apps can’t find your profile or send you replies until you publish one.": "Bir liste yayınlayana kadar diğer uygulamalar profilinizi bulamaz ve size yanıt gönderemez.",
+  "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "Bu gönderideki bir görsel artık bu tarayıcıda kayıtlı değil. Kaldırın ya da yeniden ekleyin.",
+  "This picture is no longer saved in this browser. Remove it, or add it again.": "Bu görsel artık bu tarayıcıda kayıtlı değil. Kaldırın ya da yeniden ekleyin.",
+  "Uploading {{count}} picture…_one": "{{count}} görsel yükleniyor…",
+  "Uploading {{count}} picture…_other": "{{count}} görsel yükleniyor…",
+  "Uploads when you post": "Paylaştığınızda yüklenir",
+  "Upload the pictures before saving this draft to your relays.": "Bu taslağı relay’lerinize kaydetmeden önce görselleri yükleyin.",
+  "Uploading the pictures first, so other devices can see them.": "Görseller önce yükleniyor, böylece diğer cihazlar da görebilir."
 }

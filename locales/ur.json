@@ -2585,5 +2585,12 @@
   "Publish starter relays": "ابتدائی ریلے شائع کریں",
   "Review the list": "فہرست دیکھیں",
   "No relay list yet": "ابھی کوئی ریلے فہرست نہیں ہے",
-  "Other apps can’t find your profile or send you replies until you publish one.": "جب تک آپ فہرست شائع نہیں کرتے، دوسری ایپس آپ کی پروفائل تلاش نہیں کر سکتیں اور نہ ہی آپ کو جوابات بھیج سکتی ہیں۔"
+  "Other apps can’t find your profile or send you replies until you publish one.": "جب تک آپ فہرست شائع نہیں کرتے، دوسری ایپس آپ کی پروفائل تلاش نہیں کر سکتیں اور نہ ہی آپ کو جوابات بھیج سکتی ہیں۔",
+  "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "اس پوسٹ کی ایک تصویر اب اس براؤزر میں محفوظ نہیں ہے۔ اسے ہٹائیں، یا دوبارہ شامل کریں۔",
+  "This picture is no longer saved in this browser. Remove it, or add it again.": "یہ تصویر اب اس براؤزر میں محفوظ نہیں ہے۔ اسے ہٹائیں، یا دوبارہ شامل کریں۔",
+  "Uploading {{count}} picture…_one": "{{count}} تصویر اپ لوڈ ہو رہی ہے…",
+  "Uploading {{count}} picture…_other": "{{count}} تصاویر اپ لوڈ ہو رہی ہیں…",
+  "Uploads when you post": "پوسٹ کرنے پر اپ لوڈ ہوگی",
+  "Upload the pictures before saving this draft to your relays.": "اس ڈرافٹ کو اپنے ریلے پر محفوظ کرنے سے پہلے تصاویر اپ لوڈ کریں۔",
+  "Uploading the pictures first, so other devices can see them.": "پہلے تصاویر اپ لوڈ ہو رہی ہیں، تاکہ دوسرے آلات بھی انہیں دیکھ سکیں۔"
 }
