@@ -2577,9 +2577,13 @@
   "Reset to default relays": "Επαναφορά στα προεπιλεγμένα relay",
   "Bootstrap relays reset to defaults": "Τα relay εκκίνησης επαναφέρθηκαν στις προεπιλογές",
   "Your starter relays": "Τα αρχικά σας relay",
-  "Nostr apps use your relay list to find your profile and deliver replies. Sidecar can publish a reliable starter list now — you can edit it anytime on your Profile tab.": "Οι εφαρμογές Nostr χρησιμοποιούν τη λίστα relay σας για να βρίσκουν το προφίλ σας και να παραδίδουν απαντήσεις. Το Sidecar μπορεί να δημοσιεύσει τώρα μια αξιόπιστη αρχική λίστα — μπορείτε να την επεξεργαστείτε ανά πάσα στιγμή στην καρτέλα Προφίλ.",
-  "Publish starter relay list": "Δημοσίευση αρχικής λίστας relay",
   "Profile and relay list saved": "Το προφίλ και η λίστα relay αποθηκεύτηκαν",
   "Starter relay list published": "Η αρχική λίστα relay δημοσιεύτηκε",
-  "Not published yet — starting from recommended starter relays.": "Δεν έχει δημοσιευτεί ακόμη — ξεκινά από τα προτεινόμενα αρχικά relay."
+  "Not published yet — starting from recommended starter relays.": "Δεν έχει δημοσιευτεί ακόμη — ξεκινά από τα προτεινόμενα αρχικά relay.",
+  "Other apps find your profile and send you replies through these.": "Μέσα από αυτά τα relay οι άλλες εφαρμογές βρίσκουν το προφίλ σας και σας στέλνουν απαντήσεις.",
+  "Keep at least two relays.": "Κρατήστε τουλάχιστον δύο relay.",
+  "Publish starter relays": "Δημοσίευση αρχικών relay",
+  "Review the list": "Έλεγχος της λίστας",
+  "No relay list yet": "Δεν υπάρχει ακόμα λίστα relay",
+  "Other apps can’t find your profile or send you replies until you publish one.": "Οι άλλες εφαρμογές δεν μπορούν να βρουν το προφίλ σας ούτε να σας στείλουν απαντήσεις μέχρι να δημοσιεύσετε μία."
 }

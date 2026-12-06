@@ -2957,9 +2957,13 @@
   "Reset to default relays": "إعادة التعيين إلى المرحّلات الافتراضية",
   "Bootstrap relays reset to defaults": "تمت إعادة تعيين مرحّلات البدء إلى الإعدادات الافتراضية",
   "Your starter relays": "مرحّلات البداية الخاصة بك",
-  "Nostr apps use your relay list to find your profile and deliver replies. Sidecar can publish a reliable starter list now — you can edit it anytime on your Profile tab.": "تستخدم تطبيقات Nostr قائمة المرحّلات للعثور على ملفك الشخصي وإيصال الردود. يمكن لـ Sidecar نشر قائمة بداية موثوقة الآن — ويمكنك تعديلها في أي وقت من علامة تبويب الملف الشخصي.",
-  "Publish starter relay list": "نشر قائمة مرحّلات البداية",
   "Profile and relay list saved": "تم حفظ الملف الشخصي وقائمة المرحّلات",
   "Starter relay list published": "تم نشر قائمة مرحّلات البداية",
-  "Not published yet — starting from recommended starter relays.": "لم تُنشر بعد — يبدأ العرض من مرحّلات البداية الموصى بها."
+  "Not published yet — starting from recommended starter relays.": "لم تُنشر بعد — يبدأ العرض من مرحّلات البداية الموصى بها.",
+  "Other apps find your profile and send you replies through these.": "تجدك التطبيقات الأخرى وترسل إليك الردود عبر هذه المرحّلات.",
+  "Keep at least two relays.": "أبقِ مرحّلين على الأقل.",
+  "Publish starter relays": "نشر مرحّلات البداية",
+  "Review the list": "مراجعة القائمة",
+  "No relay list yet": "لا توجد قائمة مرحّلات بعد",
+  "Other apps can’t find your profile or send you replies until you publish one.": "لا تستطيع التطبيقات الأخرى العثور على ملفك الشخصي أو إرسال الردود إليك حتى تنشر قائمة."
 }

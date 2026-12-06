@@ -201,7 +201,9 @@ function indexerHosts() {
   try {
     require(path.join(ROOT, 'relay-policy.js'));
     const P = globalThis.SidecarRelayPolicy || {};
-    const urls = [...(P.INDEXER_RELAYS || []), ...(P.NIP65_INDEXER_RELAYS || [])];
+    // The starter relays too: a new account's setup publishes to them, and a test must never
+    // reach the live ones.
+    const urls = [...(P.INDEXER_RELAYS || []), ...(P.NIP65_INDEXER_RELAYS || []), ...(P.STARTER_RELAYS || [])];
     if (urls.length) return [...new Set(urls.map((u) => new URL(u).hostname))];
   } catch (_) { /* an older build */ }
   return ['purplepag.es']; // its only indexer before relay-policy.js listed them

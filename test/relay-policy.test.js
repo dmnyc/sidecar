@@ -289,7 +289,6 @@ test('new-account profile wizard offers starter kind:10002 relay list and enable
   assert.ok(start > 0);
   const wiz = sp.slice(start, start + 14000);
   assert.match(wiz, /starterRelayList\(\)/);
-  assert.match(wiz, /Publish starter relay list/);
   assert.match(wiz, /publishNip65\(/);
   assert.match(wiz, /SIDECAR_SET_NIP65_ONLY/);
 });

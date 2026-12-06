@@ -2767,9 +2767,13 @@
   "Reset to default relays": "Сбросить к релеям по умолчанию",
   "Bootstrap relays reset to defaults": "Стартовые релеи сброшены к значениям по умолчанию",
   "Your starter relays": "Ваши стартовые релеи",
-  "Nostr apps use your relay list to find your profile and deliver replies. Sidecar can publish a reliable starter list now — you can edit it anytime on your Profile tab.": "Приложения Nostr используют ваш список релеев, чтобы находить профиль и доставлять ответы. Sidecar может сейчас опубликовать надёжный стартовый список — вы сможете изменить его в любой момент на вкладке «Профиль».",
-  "Publish starter relay list": "Опубликовать стартовый список релеев",
   "Profile and relay list saved": "Профиль и список релеев сохранены",
   "Starter relay list published": "Стартовый список релеев опубликован",
-  "Not published yet — starting from recommended starter relays.": "Ещё не опубликован — начинаем с рекомендованных стартовых релеев."
+  "Not published yet — starting from recommended starter relays.": "Ещё не опубликован — начинаем с рекомендованных стартовых релеев.",
+  "Other apps find your profile and send you replies through these.": "Через эти релеи другие приложения находят ваш профиль и присылают вам ответы.",
+  "Keep at least two relays.": "Оставьте хотя бы два релея.",
+  "Publish starter relays": "Опубликовать стартовые релеи",
+  "Review the list": "Просмотреть список",
+  "No relay list yet": "Списка релеев пока нет",
+  "Other apps can’t find your profile or send you replies until you publish one.": "Пока вы его не опубликуете, другие приложения не смогут найти ваш профиль или прислать вам ответы."
 }

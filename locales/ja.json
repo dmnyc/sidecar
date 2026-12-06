@@ -2482,9 +2482,13 @@
   "Reset to default relays": "デフォルトのリレーに戻す",
   "Bootstrap relays reset to defaults": "ブートストラップリレーをデフォルトに戻しました",
   "Your starter relays": "スターターリレー",
-  "Nostr apps use your relay list to find your profile and deliver replies. Sidecar can publish a reliable starter list now — you can edit it anytime on your Profile tab.": "Nostrアプリはリレーリストを使ってプロフィールを見つけ、返信を届けます。Sidecarが信頼性の高いスターターリストを今すぐ公開できます。プロフィールタブからいつでも編集できます。",
-  "Publish starter relay list": "スターターリレーリストを公開",
   "Profile and relay list saved": "プロフィールとリレーリストを保存しました",
   "Starter relay list published": "スターターリレーリストを公開しました",
-  "Not published yet — starting from recommended starter relays.": "まだ公開されていません。おすすめのスターターリレーから始めます。"
+  "Not published yet — starting from recommended starter relays.": "まだ公開されていません。おすすめのスターターリレーから始めます。",
+  "Other apps find your profile and send you replies through these.": "ほかのアプリはこれらのリレーを通じてプロフィールを見つけ、返信を届けます。",
+  "Keep at least two relays.": "リレーは2つ以上残してください。",
+  "Publish starter relays": "スターターリレーを公開",
+  "Review the list": "リストを確認",
+  "No relay list yet": "リレーリストがまだありません",
+  "Other apps can’t find your profile or send you replies until you publish one.": "リストを公開するまで、ほかのアプリはプロフィールを見つけることも返信を届けることもできません。"
 }

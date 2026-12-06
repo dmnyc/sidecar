@@ -19844,7 +19844,12 @@
   // onDone runs after the wizard commits, whichever way it exits (finish, "later",
   // or the X) — commit() is the single exit for all three.
   function profileSetupWizard(newPubkey, onDone) {
-    const draft = { display_name: '', picture: '', about: '', publishRelays: true };
+    // The starter relays, each chosen on its own (all of them to begin with). At least two:
+    // one relay is a single point of failure, and Sidecar's own follow and mute safety asks
+    // two relays before it trusts that a list is missing.
+    const STARTER = ((self.SidecarRelayPolicy && self.SidecarRelayPolicy.STARTER_RELAYS) || []).slice();
+    const MIN_STARTER = Math.min(2, STARTER.length);
+    const draft = { display_name: '', picture: '', about: '', relays: new Set(STARTER) };
     const STEPS = 4;
     let step = 1;
     let committing = false;
@@ -19852,7 +19857,7 @@
     async function commit(finished) {
       if (committing) return;
       committing = true;
-      const shouldPublishRelays = finished === true && draft.publishRelays && !!newPubkey;
+      const shouldPublishRelays = finished === true && draft.relays.size >= MIN_STARTER && !!newPubkey;
       // Only send fields the user actually filled in. publishProfile deletes any
       // empty field it's handed, so passing blanks would wipe metadata rather
       // than leave it untouched — keep this purely additive.
@@ -19876,7 +19881,7 @@
         // land on the account's declared relays right away.
         if (shouldPublishRelays) {
           try {
-            const starter = self.SidecarRelayPolicy.starterRelayList();
+            const starter = self.SidecarRelayPolicy.starterRelayList().filter((r) => draft.relays.has(r.url));
             await publishNip65(newPubkey, starter, { includeIndexers: true });
             await call({ type: 'SIDECAR_SET_NIP65_ONLY', pubkey: newPubkey, on: true });
             relaysSaved = true;
@@ -19934,8 +19939,15 @@
           const primary = h('button', { className: 'primary', textContent: primaryLabel });
           primary.addEventListener('click', onPrimary);
           row.append(primary);
+          // THE PROFILE CAN WAIT; THE RELAYS ARE STILL ASKED. Skipping name, photo or bio goes
+          // to the relay card, not out of the setup: without a relay list other apps cannot
+          // find the new account at all, and a skip on step one used to drop it unseen. The
+          // relay card's own "later" ends the setup, and the close box always does.
           const later = h('button', { className: 'setup-skip', textContent: t('I’ll do this later') });
-          later.addEventListener('click', () => commit(false));
+          later.addEventListener('click', () => {
+            if (step < STEPS) { step = STEPS; render(); return; }
+            commit(false);
+          });
           return h('div', {}, [row, later]);
         };
 
@@ -20031,23 +20043,34 @@
         }
 
         function renderRelays() {
-          const starter = (self.SidecarRelayPolicy && self.SidecarRelayPolicy.STARTER_RELAYS) || [];
-          const list = h('ul', { className: 'setup-relay-list' }, starter.map((u) =>
-            h('li', { className: 'setup-relay-item', textContent: u })
-          ));
-          const cb = h('input', { type: 'checkbox' });
-          cb.checked = draft.publishRelays;
-          cb.addEventListener('change', () => { draft.publishRelays = cb.checked; });
-          const toggle = h('label', { className: 'toggle-row' }, [
-            cb,
-            h('span', { textContent: t('Publish starter relay list') }),
-          ]);
+          const foot = footer(t('Finish'), () => commit(true));
+          const finish = foot.querySelector('button.primary');
+          const need = h('p', { className: 'hint compact setup-relay-need' });
+          const paint = () => {
+            const short = draft.relays.size < MIN_STARTER;
+            finish.disabled = short;
+            need.textContent = short ? t('Keep at least two relays.') : '';
+            need.hidden = !short;
+          };
+          const list = h('div', { className: 'setup-relay-list' }, STARTER.map((u) => {
+            const cb = h('input', { type: 'checkbox' });
+            cb.checked = draft.relays.has(u);
+            cb.addEventListener('change', () => {
+              if (cb.checked) draft.relays.add(u); else draft.relays.delete(u);
+              paint();
+            });
+            // The address is data: left to right in every language, cut at its end if long.
+            const name = h('span', { className: 'setup-relay-url', textContent: u, dir: 'ltr' });
+            name.title = u;
+            return h('label', { className: 'toggle-row setup-relay-item' }, [cb, name]);
+          }));
           body.append(
-            ...head(t('Your starter relays'), t('Nostr apps use your relay list to find your profile and deliver replies. Sidecar can publish a reliable starter list now — you can edit it anytime on your Profile tab.')),
+            ...head(t('Your starter relays'), t('Other apps find your profile and send you replies through these.')),
             list,
-            toggle,
-            footer(t('Finish'), () => commit(true))
+            need,
+            foot
           );
+          paint();
         }
 
         render();
@@ -23522,6 +23545,20 @@
   }
 
   function renderNip65Section(view, active) {
+    // NO RELAY LIST YET: a card above the editor, not only its status line. An account that
+    // skipped the setup's relay card, or was imported without a list, cannot be found by
+    // other apps until it publishes one; the editor below holds the starter relays to begin
+    // with, and this publishes what it holds. Shown only for that state.
+    const starterCard = h('div', { className: 'lud16-sync nip65-starter-card' });
+    starterCard.hidden = true;
+    const starterPublish = h('button', { className: 'primary', textContent: t('Publish starter relays') });
+    const starterReview = h('button', { className: 'ghost', textContent: t('Review the list') });
+    starterCard.append(
+      h('div', { className: 'lud16-sync-title' }, [icon('wifi'), h('span', { textContent: t('No relay list yet') })]),
+      h('p', { className: 'lud16-sync-msg', textContent: t('Other apps can’t find your profile or send you replies until you publish one.') }),
+      h('div', { className: 'actions lud16-sync-actions' }, [starterPublish, starterReview])
+    );
+    view.append(starterCard);
     const setting = h('div', { className: 'setting nip65-setting' });
     const refreshBtn = h('button', {
       type: 'button',
@@ -23886,7 +23923,8 @@
       addConfirmRow.hidden = true;
     });
 
-    publishBtn.addEventListener('click', async () => {
+    publishBtn.addEventListener('click', () => publishList());
+    async function publishList() {
       setErr('');
       if (!relayList.length) { setErr(t('Add at least one relay first.')); return; }
       if (!relayList.some((r) => r.read || r.write)) {
@@ -23897,6 +23935,7 @@
       publishBtn.textContent = t('Publishing…');
       try {
         await publishNip65(active.pubkey, relayList);
+        starterCard.hidden = true;
         status.textContent = t('Published ✓');
         status.classList.add('done');
         toast(t('Relay list published'), 'success');
@@ -23910,7 +23949,7 @@
       }
       publishBtn.disabled = false;
       publishBtn.textContent = t('Publish relay list');
-    });
+    }
 
     // 'unknown' is the state worth being careful about: the editor has nothing to show,
     // and the one thing it must NOT do is offer to publish something anyway. Publish
@@ -23933,8 +23972,21 @@
       else if (res.state === 'remembered') status.textContent = t('Relays did not answer — showing your last known list.');
       else if (res.state === 'none') status.textContent = t('Not published yet — starting from recommended starter relays.');
       else status.textContent = t('Could not load your relay list. Retry before publishing.');
+      starterCard.hidden = res.state !== 'none';
       renderRows();
     }
+    // The card publishes the way the editor's own button does, so the checks, the toast and
+    // the offer that follows are the same.
+    starterPublish.addEventListener('click', async () => {
+      if (starterPublish.disabled) return;
+      starterPublish.disabled = true;
+      starterPublish.textContent = t('Publishing…');
+      try { await publishList(); } finally {
+        starterPublish.disabled = false;
+        starterPublish.textContent = t('Publish starter relays');
+      }
+    });
+    starterReview.addEventListener('click', () => setting.scrollIntoView({ block: 'start', behavior: 'smooth' }));
 
     function loadEditor(force = false) {
       if (loading) return;

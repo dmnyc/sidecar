@@ -2577,9 +2577,13 @@
   "Reset to default relays": "Alapértelmezett relék visszaállítása",
   "Bootstrap relays reset to defaults": "Bootstrap relék visszaállítva az alapértelmezettre",
   "Your starter relays": "Kezdő reléid",
-  "Nostr apps use your relay list to find your profile and deliver replies. Sidecar can publish a reliable starter list now — you can edit it anytime on your Profile tab.": "A Nostr-alkalmazások a relélistád alapján találják meg a profilodat és kézbesítik a válaszokat. A Sidecar most közzétehet egy megbízható kezdőlistát – később bármikor szerkesztheted a Profil lapon.",
-  "Publish starter relay list": "Kezdő relélista közzététele",
   "Profile and relay list saved": "Profil és relélista mentve",
   "Starter relay list published": "Kezdő relélista közzétéve",
-  "Not published yet — starting from recommended starter relays.": "Még nincs közzétéve – az ajánlott kezdő relékből indul."
+  "Not published yet — starting from recommended starter relays.": "Még nincs közzétéve – az ajánlott kezdő relékből indul.",
+  "Other apps find your profile and send you replies through these.": "Ezeken a reléken keresztül találják meg a profilodat más alkalmazások, és ezeken küldenek neked válaszokat.",
+  "Keep at least two relays.": "Legalább két relét tarts meg.",
+  "Publish starter relays": "Kezdő relék közzététele",
+  "Review the list": "Lista áttekintése",
+  "No relay list yet": "Még nincs relélistád",
+  "Other apps can’t find your profile or send you replies until you publish one.": "Amíg nem teszel közzé egyet, más alkalmazások nem találják meg a profilodat, és nem tudnak válaszokat küldeni neked."
 }

@@ -2482,9 +2482,13 @@
   "Reset to default relays": "รีเซ็ตเป็นรีเลย์เริ่มต้น",
   "Bootstrap relays reset to defaults": "รีเซ็ตรีเลย์ Bootstrap เป็นค่าเริ่มต้นแล้ว",
   "Your starter relays": "รีเลย์เริ่มต้นของคุณ",
-  "Nostr apps use your relay list to find your profile and deliver replies. Sidecar can publish a reliable starter list now — you can edit it anytime on your Profile tab.": "แอป Nostr ใช้รายการรีเลย์ของคุณเพื่อค้นหาโปรไฟล์และส่งการตอบกลับ Sidecar สามารถเผยแพร่รายการเริ่มต้นที่เชื่อถือได้ตอนนี้ — คุณสามารถแก้ไขได้ทุกเมื่อในแท็บโปรไฟล์",
-  "Publish starter relay list": "เผยแพร่รายการรีเลย์เริ่มต้น",
   "Profile and relay list saved": "บันทึกโปรไฟล์และรายการรีเลย์แล้ว",
   "Starter relay list published": "เผยแพร่รายการรีเลย์เริ่มต้นแล้ว",
-  "Not published yet — starting from recommended starter relays.": "ยังไม่ได้เผยแพร่ — เริ่มจากรีเลย์เริ่มต้นที่แนะนำ"
+  "Not published yet — starting from recommended starter relays.": "ยังไม่ได้เผยแพร่ — เริ่มจากรีเลย์เริ่มต้นที่แนะนำ",
+  "Other apps find your profile and send you replies through these.": "แอปอื่นค้นหาโปรไฟล์และส่งการตอบกลับถึงคุณผ่านรีเลย์เหล่านี้",
+  "Keep at least two relays.": "เก็บรีเลย์ไว้อย่างน้อยสองตัว",
+  "Publish starter relays": "เผยแพร่รีเลย์เริ่มต้น",
+  "Review the list": "ตรวจดูรายการ",
+  "No relay list yet": "ยังไม่มีรายการรีเลย์",
+  "Other apps can’t find your profile or send you replies until you publish one.": "แอปอื่นจะค้นหาโปรไฟล์หรือส่งการตอบกลับถึงคุณไม่ได้จนกว่าคุณจะเผยแพร่รายการ"
 }

@@ -2577,9 +2577,13 @@
   "Reset to default relays": "Varsayılan relay’lere sıfırla",
   "Bootstrap relays reset to defaults": "Bootstrap relay’leri varsayılanlara sıfırlandı",
   "Your starter relays": "Başlangıç relay’leriniz",
-  "Nostr apps use your relay list to find your profile and deliver replies. Sidecar can publish a reliable starter list now — you can edit it anytime on your Profile tab.": "Nostr uygulamaları profilinizi bulmak ve yanıtları iletmek için relay listenizi kullanır. Sidecar şimdi güvenilir bir başlangıç listesi yayınlayabilir — bunu istediğiniz zaman Profil sekmesinden düzenleyebilirsiniz.",
-  "Publish starter relay list": "Başlangıç relay listesini yayınla",
   "Profile and relay list saved": "Profil ve relay listesi kaydedildi",
   "Starter relay list published": "Başlangıç relay listesi yayınlandı",
-  "Not published yet — starting from recommended starter relays.": "Henüz yayınlanmadı — önerilen başlangıç relay’lerinden başlanıyor."
+  "Not published yet — starting from recommended starter relays.": "Henüz yayınlanmadı — önerilen başlangıç relay’lerinden başlanıyor.",
+  "Other apps find your profile and send you replies through these.": "Diğer uygulamalar profilinizi bu relay’ler üzerinden bulur ve size yanıtları bunlarla iletir.",
+  "Keep at least two relays.": "En az iki relay bırakın.",
+  "Publish starter relays": "Başlangıç relay’lerini yayınla",
+  "Review the list": "Listeyi incele",
+  "No relay list yet": "Henüz relay listeniz yok",
+  "Other apps can’t find your profile or send you replies until you publish one.": "Bir liste yayınlayana kadar diğer uygulamalar profilinizi bulamaz ve size yanıt gönderemez."
 }

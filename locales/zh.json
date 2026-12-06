@@ -2482,9 +2482,13 @@
   "Reset to default relays": "重置为默认 relay",
   "Bootstrap relays reset to defaults": "引导 relay 已重置为默认值",
   "Your starter relays": "你的初始 relay",
-  "Nostr apps use your relay list to find your profile and deliver replies. Sidecar can publish a reliable starter list now — you can edit it anytime on your Profile tab.": "Nostr 应用会通过你的 relay 列表查找个人资料并送达回复。Sidecar 现在可以为你发布一份可靠的初始列表，之后随时可在“个人资料”标签页中编辑。",
-  "Publish starter relay list": "发布初始 relay 列表",
   "Profile and relay list saved": "个人资料和 relay 列表已保存",
   "Starter relay list published": "初始 relay 列表已发布",
-  "Not published yet — starting from recommended starter relays.": "尚未发布，将从推荐的初始 relay 开始。"
+  "Not published yet — starting from recommended starter relays.": "尚未发布，将从推荐的初始 relay 开始。",
+  "Other apps find your profile and send you replies through these.": "其他应用通过这些 relay 找到你的个人资料并向你发送回复。",
+  "Keep at least two relays.": "请至少保留两个 relay。",
+  "Publish starter relays": "发布初始 relay",
+  "Review the list": "查看列表",
+  "No relay list yet": "还没有 relay 列表",
+  "Other apps can’t find your profile or send you replies until you publish one.": "在你发布列表之前，其他应用无法找到你的个人资料，也无法向你发送回复。"
 }

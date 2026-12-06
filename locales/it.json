@@ -2672,9 +2672,13 @@
   "Reset to default relays": "Ripristina i relay predefiniti",
   "Bootstrap relays reset to defaults": "Relay di bootstrap ripristinati ai valori predefiniti",
   "Your starter relays": "I tuoi relay iniziali",
-  "Nostr apps use your relay list to find your profile and deliver replies. Sidecar can publish a reliable starter list now — you can edit it anytime on your Profile tab.": "Le app Nostr usano la tua lista di relay per trovare il tuo profilo e recapitare le risposte. Sidecar può pubblicare ora una lista iniziale affidabile: potrai modificarla in qualsiasi momento dalla scheda Profilo.",
-  "Publish starter relay list": "Pubblica lista iniziale dei relay",
   "Profile and relay list saved": "Profilo e lista dei relay salvati",
   "Starter relay list published": "Lista iniziale dei relay pubblicata",
-  "Not published yet — starting from recommended starter relays.": "Non ancora pubblicato: si parte dai relay iniziali consigliati."
+  "Not published yet — starting from recommended starter relays.": "Non ancora pubblicato: si parte dai relay iniziali consigliati.",
+  "Other apps find your profile and send you replies through these.": "Le altre app trovano il tuo profilo e ti inviano le risposte tramite questi relay.",
+  "Keep at least two relays.": "Tieni almeno due relay.",
+  "Publish starter relays": "Pubblica i relay iniziali",
+  "Review the list": "Controlla la lista",
+  "No relay list yet": "Nessuna lista di relay",
+  "Other apps can’t find your profile or send you replies until you publish one.": "Le altre app non possono trovare il tuo profilo né inviarti risposte finché non ne pubblichi una."
 }

@@ -2577,9 +2577,13 @@
   "Reset to default relays": "ڈیفالٹ ریلے پر ری سیٹ کریں",
   "Bootstrap relays reset to defaults": "بوٹ اسٹریپ ریلے ڈیفالٹ پر ری سیٹ ہو گئے",
   "Your starter relays": "آپ کے ابتدائی ریلے",
-  "Nostr apps use your relay list to find your profile and deliver replies. Sidecar can publish a reliable starter list now — you can edit it anytime on your Profile tab.": "Nostr ایپس آپ کی پروفائل تلاش کرنے اور جوابات پہنچانے کے لیے آپ کی ریلے فہرست استعمال کرتی ہیں۔ Sidecar ابھی ایک قابلِ اعتماد ابتدائی فہرست شائع کر سکتا ہے — آپ اسے پروفائل ٹیب میں کسی بھی وقت تبدیل کر سکتے ہیں۔",
-  "Publish starter relay list": "ابتدائی ریلے فہرست شائع کریں",
   "Profile and relay list saved": "پروفائل اور ریلے فہرست محفوظ ہو گئی",
   "Starter relay list published": "ابتدائی ریلے فہرست شائع ہو گئی",
-  "Not published yet — starting from recommended starter relays.": "ابھی شائع نہیں ہوئی — تجویز کردہ ابتدائی ریلے سے شروع کیا جا رہا ہے۔"
+  "Not published yet — starting from recommended starter relays.": "ابھی شائع نہیں ہوئی — تجویز کردہ ابتدائی ریلے سے شروع کیا جا رہا ہے۔",
+  "Other apps find your profile and send you replies through these.": "دوسری ایپس انہی ریلے کے ذریعے آپ کی پروفائل تلاش کرتی ہیں اور آپ کو جوابات بھیجتی ہیں۔",
+  "Keep at least two relays.": "کم از کم دو ریلے رکھیں۔",
+  "Publish starter relays": "ابتدائی ریلے شائع کریں",
+  "Review the list": "فہرست دیکھیں",
+  "No relay list yet": "ابھی کوئی ریلے فہرست نہیں ہے",
+  "Other apps can’t find your profile or send you replies until you publish one.": "جب تک آپ فہرست شائع نہیں کرتے، دوسری ایپس آپ کی پروفائل تلاش نہیں کر سکتیں اور نہ ہی آپ کو جوابات بھیج سکتی ہیں۔"
 }

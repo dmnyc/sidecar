@@ -2577,9 +2577,13 @@
   "Reset to default relays": "بازنشانی به ریلی‌های پیش‌فرض",
   "Bootstrap relays reset to defaults": "ریلی‌های راه‌انداز به پیش‌فرض بازنشانی شدند",
   "Your starter relays": "ریلی‌های آغازین شما",
-  "Nostr apps use your relay list to find your profile and deliver replies. Sidecar can publish a reliable starter list now — you can edit it anytime on your Profile tab.": "اپ‌های Nostr از فهرست ریلی‌های شما برای پیدا کردن نمایه و رساندن پاسخ‌ها استفاده می‌کنند. Sidecar می‌تواند اکنون یک فهرست آغازین مطمئن منتشر کند — هر زمان می‌توانید آن را در زبانهٔ نمایه ویرایش کنید.",
-  "Publish starter relay list": "انتشار فهرست ریلی‌های آغازین",
   "Profile and relay list saved": "نمایه و فهرست ریلی ذخیره شد",
   "Starter relay list published": "فهرست ریلی‌های آغازین منتشر شد",
-  "Not published yet — starting from recommended starter relays.": "هنوز منتشر نشده — از ریلی‌های آغازین پیشنهادی شروع می‌شود."
+  "Not published yet — starting from recommended starter relays.": "هنوز منتشر نشده — از ریلی‌های آغازین پیشنهادی شروع می‌شود.",
+  "Other apps find your profile and send you replies through these.": "اپ‌های دیگر از طریق این ریلی‌ها نمایهٔ شما را پیدا می‌کنند و پاسخ‌ها را به شما می‌رسانند.",
+  "Keep at least two relays.": "دست‌کم دو ریلی نگه دارید.",
+  "Publish starter relays": "انتشار ریلی‌های آغازین",
+  "Review the list": "مرور فهرست",
+  "No relay list yet": "هنوز فهرست ریلی ندارید",
+  "Other apps can’t find your profile or send you replies until you publish one.": "تا فهرستی منتشر نکنید، اپ‌های دیگر نمی‌توانند نمایهٔ شما را پیدا کنند یا پاسخی برایتان بفرستند."
 }
