@@ -23845,7 +23845,6 @@
       h('p', { className: 'lud16-sync-msg', textContent: t('Other apps can’t find you until you publish one.') }),
       h('div', { className: 'actions lud16-sync-actions' }, [starterPublish, starterReview])
     );
-    view.append(starterCard);
     const setting = h('div', { className: 'setting nip65-setting' });
     const refreshBtn = h('button', {
       type: 'button',
@@ -23853,7 +23852,10 @@
       title: t('Refresh'),
       'aria-label': t('Refresh'),
     }, [icon('refresh')]);
+    // Inside the Relays section, under its rule and above its heading: the card is about this
+    // list, and above the rule it read as part of the profile.
     setting.append(
+      starterCard,
       h('div', { className: 'nip65-title-row' }, [
         h('h3', { textContent: t('Relays') }),
         refreshBtn,
