@@ -94,7 +94,7 @@ test('THE TWO CHOICES ARE THE CONFIRMATION', () => {
   assert.match(handler, /choices\.classList\.toggle\('hidden'\)/, 'the first tap does not offer the choices');
   assert.match(f, /repostNow\.addEventListener\('click', async \(e\) => \{\s*stop\(e\);/,
     'choosing Repost does not stop the row link');
-  assert.match(f, /await publishRepost\(ev\)/, 'Repost never publishes');
+  assert.match(f, /await publishRepost\(ev[,)]/, 'Repost never publishes');
   assert.match(f, /repostNow\.disabled = true/, 'a double tap can repost twice');
 });
 

@@ -216,7 +216,7 @@ test('A REACTION OF YOURS SHOWS ON THE ROW', () => {
   assert.match(item, /className: 'notif-reacted hidden'/, 'the row has nowhere to show a reaction');
   assert.match(item, /paintMyReactions\(reactedEl, ev\.id, a\.pubkey\)/, 'an existing reaction is not drawn on build');
   const react = stripComments(lift('async function reactToEvent('));
-  assert.match(react, /addMyReaction\(ev\.id, \{ content: ch, tags: \[\] \}, who\)/, 'a reaction is published but never shown');
+  assert.match(react, /addMyReaction\(ev\.id, \{ content: ch, tags: \[\] \}, who, \{ pop: true \}\)/, 'a reaction is published but never shown');
 });
 
 test('the same emoji twice is one chip', () => {

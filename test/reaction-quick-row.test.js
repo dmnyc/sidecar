@@ -139,7 +139,7 @@ test('the React flow counts on the tap and takes it back if the reaction fails',
   const counted = block.indexOf('const counted = noteReactionUse(who, ch);');
   const sent = block.indexOf('await publishReaction(ev, ch);');
   assert.ok(counted > 0 && sent > counted, 'counted before the publish, so the next picker has it');
-  assert.match(block, /catch \(e2\) \{\s*counted\.then\(\(prev\) => undoReactionUse\(who, ch, prev\)\)/);
+  assert.match(block, /catch \(e2\) \{\s*actSending\(reactButtonsFor\(ev\.id\), false\);\s*counted\.then\(\(prev\) => undoReactionUse\(who, ch, prev\)\)/);
   assert.match(block, /\}, quickRow\);/);
   assert.match(source, /function emojiPickerOver\(host, onPick, quickRow = QUICK_REACTIONS\)/);
   assert.match(source, /quickRow\.forEach\(\(ch\) => \{/);
