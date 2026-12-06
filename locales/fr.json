@@ -2690,6 +2690,6 @@
   "Publish your profile": "Publiez votre profil",
   "Publish your relay list": "Publiez votre liste de relais",
   "Your relays": "Vos relais",
-  "Up to four relays.": "Quatre relais au maximum.",
+  "Choose up to four relays.": "Choisissez jusqu’à quatre relais.",
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "Publiée comme votre liste de relais publique. Sidecar publie ici au lieu de ses relais par défaut."
 }

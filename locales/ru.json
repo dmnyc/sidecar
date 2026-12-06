@@ -2786,6 +2786,6 @@
   "Publish your profile": "Опубликуйте профиль",
   "Publish your relay list": "Опубликуйте список релеев",
   "Your relays": "Ваши релеи",
-  "Up to four relays.": "Не больше четырёх релеев.",
+  "Choose up to four relays.": "Выберите до четырёх релеев.",
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "Публикуется как ваш открытый список релеев. Sidecar публикует сюда вместо своих релеев по умолчанию."
 }

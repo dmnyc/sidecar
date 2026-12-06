@@ -2498,6 +2498,6 @@
   "Publish your profile": "เผยแพร่โปรไฟล์ของคุณ",
   "Publish your relay list": "เผยแพร่รายการรีเลย์ของคุณ",
   "Your relays": "รีเลย์ของคุณ",
-  "Up to four relays.": "สูงสุดสี่รีเลย์",
+  "Choose up to four relays.": "เลือกได้สูงสุดสี่รีเลย์",
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "เผยแพร่เป็นรายการรีเลย์สาธารณะของคุณ Sidecar จะโพสต์ที่นี่แทนรีเลย์เริ่มต้นของตัวเอง"
 }

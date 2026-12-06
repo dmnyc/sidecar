@@ -2498,6 +2498,6 @@
   "Publish your profile": "프로필 게시",
   "Publish your relay list": "릴레이 목록 게시",
   "Your relays": "내 릴레이",
-  "Up to four relays.": "릴레이는 최대 4개입니다.",
+  "Choose up to four relays.": "릴레이를 최대 4개까지 선택하세요.",
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "공개 릴레이 목록으로 게시됩니다. Sidecar는 기본 릴레이 대신 여기에 게시합니다."
 }

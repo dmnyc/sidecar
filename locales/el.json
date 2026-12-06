@@ -2594,6 +2594,6 @@
   "Publish your profile": "Δημοσιεύστε το προφίλ σας",
   "Publish your relay list": "Δημοσιεύστε τη λίστα relay σας",
   "Your relays": "Τα relay σας",
-  "Up to four relays.": "Έως τέσσερα relay.",
+  "Choose up to four relays.": "Επιλέξτε έως τέσσερα relay.",
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "Δημοσιεύεται ως η δημόσια λίστα relay σας. Το Sidecar δημοσιεύει εδώ αντί για τα προεπιλεγμένα relay του."
 }

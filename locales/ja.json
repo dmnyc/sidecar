@@ -2498,6 +2498,6 @@
   "Publish your profile": "プロフィールを公開",
   "Publish your relay list": "リレーリストを公開",
   "Your relays": "あなたのリレー",
-  "Up to four relays.": "リレーは4件までです。",
+  "Choose up to four relays.": "リレーを4件まで選んでください。",
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "公開リレーリストとして公開されます。Sidecarは既定のリレーではなく、ここに投稿します。"
 }

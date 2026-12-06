@@ -112,6 +112,8 @@ test('skipping the profile goes to the publish card: the whole pool listed, this
     assert.equal(await x.evaluate(`!!document.querySelector('#modal .setup-progress')`), false, 'a step count on a card reached by skipping');
     assert.equal(await x.evaluate(`!!document.querySelector('#modal .setup-preview')`), false, 'a preview of a profile nobody filled in');
     assert.match(await x.evaluate(`document.getElementById('modal').textContent`), /Sidecar posts here instead of its default relays/);
+    assert.equal(await x.evaluate(`!!document.querySelector('#modal .setup-relay-head')`), false, '"Your relays" under "Publish your relay list"');
+    assert.equal(await x.evaluate(`${need}.textContent`), 'Choose up to four relays.', 'the limit is said from the start');
     assert.deepEqual(await x.evaluate(listed), [...pick, ...pool.filter((u) => !pick.includes(u))], 'the whole pool, this account\'s three on top');
     assert.deepEqual(await x.evaluate(ticked), pick, 'this account\'s three ticked');
     assert.equal(await x.evaluate(`!!document.querySelector('#modal .setup-relay-toggle')`), false);
@@ -124,7 +126,7 @@ test('skipping the profile goes to the publish card: the whole pool listed, this
     const extra = pool.find((u) => !pick.includes(u));
     await x.evaluate(`${box(extra)}.click()`);
     assert.deepEqual((await x.evaluate(disabled)).sort(), pool.filter((u) => !pick.includes(u) && u !== extra).sort());
-    assert.equal(await x.evaluate(`${need}.textContent`), 'Up to four relays.');
+    assert.equal(await x.evaluate(`${need}.textContent`), 'Choose up to four relays.');
     assert.deepEqual(await buttons(x), ['Back:on', 'Publish:on', 'I’ll do this later:on']);
     // Down to one: Publish waits, says why, and the pool opens again.
     await x.evaluate(`${box(pick[1])}.click(); ${box(pick[2])}.click(); ${box(extra)}.click()`);
@@ -133,7 +135,7 @@ test('skipping the profile goes to the publish card: the whole pool listed, this
     assert.deepEqual(await x.evaluate(disabled), []);
     // Two, one of them from further down: it publishes those two, and only those.
     await x.evaluate(`${box(extra)}.click()`);
-    assert.equal(await x.evaluate(`${need}.hidden`), true);
+    assert.equal(await x.evaluate(`${need}.textContent`), 'Choose up to four relays.');
     await x.evaluate(`[...document.querySelectorAll('#modal .setup-actions button')].find((b) => b.textContent === 'Publish').click()`);
     const list = await firstList(x, pk);
     assert.ok(list, 'no relay list was published');

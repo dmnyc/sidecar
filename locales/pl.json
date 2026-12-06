@@ -2786,6 +2786,6 @@
   "Publish your profile": "Opublikuj swój profil",
   "Publish your relay list": "Opublikuj listę przekaźników",
   "Your relays": "Twoje przekaźniki",
-  "Up to four relays.": "Najwyżej cztery przekaźniki.",
+  "Choose up to four relays.": "Wybierz maksymalnie cztery przekaźniki.",
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "Publikowane jako Twoja publiczna lista przekaźników. Sidecar publikuje tutaj zamiast na swoich domyślnych przekaźnikach."
 }

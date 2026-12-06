@@ -20297,19 +20297,18 @@
           const publish = foot.querySelector('button.primary');
           const need = h('p', { className: 'hint compact setup-relay-need' });
           const boxes = [];
-          // At least two and at most four, the count NIP-65 asks for. At four the rest of the
-          // pool is disabled rather than refused after the fact, and the line under the list
-          // says why; untick one to choose another.
+          // At least two and at most four, the count NIP-65 asks for. The line under the list
+          // says so from the start; at four the rest of the pool is disabled rather than refused
+          // after the fact, and below two Publish waits and the line says what is missing.
           const paint = () => {
             const n = draft.relays.size;
             const short = n < MIN_STARTER;
             const full = n >= MAX_STARTER;
             publish.disabled = short;
             for (const [cb, u] of boxes) cb.disabled = full && !draft.relays.has(u);
-            need.textContent = short ? t('Keep at least two relays.') : full ? t('Up to four relays.') : '';
-            need.hidden = !short && !full;
-            // Four is a limit reached, not a mistake: said in the hint's own color.
-            need.classList.toggle('is-info', !short && full);
+            need.textContent = short ? t('Keep at least two relays.') : t('Choose up to four relays.');
+            // The instruction in the hint's own color; only too few is a problem.
+            need.classList.toggle('is-info', !short);
           };
           const row = (u) => {
             const cb = h('input', { type: 'checkbox' });
@@ -20343,8 +20342,10 @@
             ]);
             parts.push(card);
           }
+          // "Your relays" only divides the relays from a profile above them; under "Publish
+          // your relay list" it would say the title again.
+          if (hasProfile) parts.push(h('div', { className: 'field-label setup-relay-head', textContent: t('Your relays') }));
           parts.push(
-            h('div', { className: 'field-label setup-relay-head', textContent: t('Your relays') }),
             h('p', { className: 'hint compact', textContent: t('Published as your public relay list. Sidecar posts here instead of its default relays.') }),
             list,
             need,

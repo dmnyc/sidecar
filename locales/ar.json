@@ -2978,6 +2978,6 @@
   "Publish your profile": "انشر ملفك الشخصي",
   "Publish your relay list": "انشر قائمة مرحّلاتك",
   "Your relays": "مرحّلاتك",
-  "Up to four relays.": "أربعة مرحّلات كحدّ أقصى.",
+  "Choose up to four relays.": "اختر ما يصل إلى أربعة مرحّلات.",
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "تُنشر كقائمة مرحّلاتك العامة. ينشر Sidecar هنا بدلًا من مرحّلاته الافتراضية."
 }

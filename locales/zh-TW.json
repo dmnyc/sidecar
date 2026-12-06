@@ -2498,6 +2498,6 @@
   "Publish your profile": "發布您的個人檔案",
   "Publish your relay list": "發布您的中繼站清單",
   "Your relays": "您的中繼站",
-  "Up to four relays.": "最多四個中繼站。",
+  "Choose up to four relays.": "最多選擇四個中繼站。",
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "發布為您的公開中繼站清單。Sidecar 會發到這裡，而不是它的預設中繼站。"
 }

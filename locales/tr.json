@@ -2594,6 +2594,6 @@
   "Publish your profile": "Profilini yayınla",
   "Publish your relay list": "Relay listeni yayınla",
   "Your relays": "Relay’lerin",
-  "Up to four relays.": "En fazla dört relay.",
+  "Choose up to four relays.": "En fazla dört relay seç.",
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "Herkese açık relay listen olarak yayınlanır. Sidecar varsayılan relay’leri yerine buraya gönderir."
 }

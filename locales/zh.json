@@ -2498,6 +2498,6 @@
   "Publish your profile": "发布你的个人资料",
   "Publish your relay list": "发布你的 relay 列表",
   "Your relays": "你的 relay",
-  "Up to four relays.": "最多四个 relay。",
+  "Choose up to four relays.": "最多选择四个 relay。",
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "作为你的公开 relay 列表发布。Sidecar 会发到这里，而不是它的默认 relay。"
 }

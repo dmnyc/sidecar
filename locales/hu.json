@@ -2594,6 +2594,6 @@
   "Publish your profile": "Profil közzététele",
   "Publish your relay list": "Relélista közzététele",
   "Your relays": "Reléid",
-  "Up to four relays.": "Legfeljebb négy relé.",
+  "Choose up to four relays.": "Válassz legfeljebb négy relét.",
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "Nyilvános relélistádként jelenik meg. A Sidecar ide posztol az alapértelmezett reléi helyett."
 }

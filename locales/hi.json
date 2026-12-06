@@ -2594,6 +2594,6 @@
   "Publish your profile": "अपनी प्रोफ़ाइल प्रकाशित करें",
   "Publish your relay list": "अपनी रिले सूची प्रकाशित करें",
   "Your relays": "आपके रिले",
-  "Up to four relays.": "अधिकतम चार रिले।",
+  "Choose up to four relays.": "अधिकतम चार रिले चुनें।",
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "आपकी सार्वजनिक रिले सूची के रूप में प्रकाशित। Sidecar अपने डिफ़ॉल्ट रिले के बजाय यहाँ पोस्ट करता है।"
 }
