@@ -262,7 +262,7 @@
 [data-theme="jazz-age"] .primary,
 [data-theme="jazz-age"] .secondary,
 [data-theme="jazz-age"] .lav-btn,
-[data-theme="jazz-age"] .danger,
+[data-theme="jazz-age"] .danger:where(:not(.menu-item)),
 [data-theme="jazz-age"] .reload-banner-btn {
   font-family: var(--font-display);
   font-weight: 400;
@@ -272,7 +272,7 @@
 /* The destructive buttons (Reset Sidecar, Remove account) keep the shared red gradient
    otherwise, which is nearly this theme's crimson: Delete and Allow would read alike. They
    take the amber, lit the same way the primary is, with dark lettering. */
-[data-theme="jazz-age"] .danger {
+[data-theme="jazz-age"] .danger:where(:not(.menu-item)) {
   background: linear-gradient(180deg, #FFC266, #FFB14A 55%, #E8952A);
   color: #1A0F05;
   text-shadow: none;

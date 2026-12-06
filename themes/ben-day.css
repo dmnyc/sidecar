@@ -364,7 +364,7 @@
   color: #111111;
   box-shadow: inset 0 0 0 2px #111111;
 }
-[data-theme="ben-day"] .danger {
+[data-theme="ben-day"] .danger:where(:not(.menu-item)) {
   background: #B00D26;
   box-shadow: inset 0 0 0 2px #111111;
 }
@@ -640,7 +640,7 @@
 [data-theme="ben-day"] .secondary,
 [data-theme="ben-day"] .lav-btn,
 [data-theme="ben-day"] .ghost,
-[data-theme="ben-day"] .danger,
+[data-theme="ben-day"] .danger:where(:not(.menu-item)),
 [data-theme="ben-day"] .reload-banner-btn {
   font-family: var(--font-display);
   font-weight: 400;

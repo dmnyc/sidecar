@@ -459,7 +459,7 @@
 [data-theme="turnstile"] .primary,
 [data-theme="turnstile"] .secondary,
 [data-theme="turnstile"] .lav-btn,
-[data-theme="turnstile"] .danger,
+[data-theme="turnstile"] .danger:where(:not(.menu-item)),
 [data-theme="turnstile"] .relax-chip,
 [data-theme="turnstile"] .reload-banner-btn {
   --enamel: #1F4A3B;
@@ -479,7 +479,7 @@
 [data-theme="turnstile"] .compose-add.is-uploading::after { inset: 4.5px; }
 [data-theme="turnstile"] .secondary,
 [data-theme="turnstile"] .relax-chip { --enamel: #F6F3EA; --enamel-ink: #151A1E; }
-[data-theme="turnstile"] .danger { --enamel: #9C2A1C; --enamel-ink: #FBF3EC; }
+[data-theme="turnstile"] .danger:where(:not(.menu-item)) { --enamel: #9C2A1C; --enamel-ink: #FBF3EC; }
 /* A white sign takes a hairline of ink at its edge. On a cream card or a sheet there is no
    wall around it to show where the plate ends, and only its lip showed, as a stray line
    under the button. */
