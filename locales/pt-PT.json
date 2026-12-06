@@ -2689,5 +2689,8 @@
   "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "A tua lista pública de relays (NIP-65): onde outras apps encontram as tuas notas e te enviam respostas.",
   "Not published yet": "Ainda não publicada",
   "These relays are a suggestion. Other apps can’t find you until you publish them.": "Estes relays são uma sugestão. Outras apps não te conseguem encontrar até os publicares.",
-  "Publish these relays": "Publicar estes relays"
+  "Publish these relays": "Publicar estes relays",
+  "Suggested relays": "Relays sugeridos",
+  "Add {{relay}}": "Adicionar {{relay}}",
+  "Every suggested relay is already on your list.": "Todos os relays sugeridos já estão na tua lista."
 }

@@ -527,6 +527,18 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline-of
 .nip65-starter-card .lud16-sync-msg { margin-bottom: 14px; text-wrap: pretty; }
 .nip65-setting > .hint { text-wrap: pretty; }
 .nip65-status:empty { display: none; }
+.nip65-setting .nip65-suggest-toggle { display: inline-flex; align-items: center; gap: 6px; margin: 10px 0 6px; padding: 4px 0; background: none; border: none; color: var(--lav); font-size: 13px; cursor: pointer; }
+.nip65-suggest-toggle svg { width: 14px; height: 14px; transition: transform 0.15s ease; }
+.nip65-suggest-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+html.reduce-balance-motion .nip65-suggest-toggle svg { transition: none; }
+@media (prefers-reduced-motion: reduce) { .nip65-suggest-toggle svg { transition: none; } }
+.nip65-suggest { margin: 0 0 12px; padding: 4px 10px; border-radius: var(--radius-sm, 8px); background: var(--surface); border: 1px solid var(--border); }
+.nip65-suggest[hidden] { display: none; }
+.nip65-suggest-row { display: flex; align-items: center; gap: 8px; min-height: 36px; min-width: 0; }
+.nip65-suggest-row + .nip65-suggest-row { border-top: 1px solid var(--border); }
+.nip65-suggest-url { flex: 1; min-width: 0; font-family: var(--font-mono, monospace); font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nip65-suggest-row .icon-btn { flex-shrink: 0; }
+.nip65-suggest .hint { margin: 6px 0; }
 /* Stacked, not side by side: two worded buttons in a 300px card wrap their labels (CLAUDE.md). */
 .nip65-starter-card .lud16-sync-actions { flex-direction: column; align-items: stretch; gap: 4px; }
 .lud16-sync-msg { margin: 0 0 10px; font-size: 13px; line-height: 1.45; color: var(--text-2); }

@@ -2593,5 +2593,8 @@
   "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "فهرست عمومی ریلی‌های شما (NIP-65): جایی که برنامه‌های دیگر یادداشت‌هایتان را پیدا می‌کنند و برایتان پاسخ می‌فرستند.",
   "Not published yet": "هنوز منتشر نشده",
   "These relays are a suggestion. Other apps can’t find you until you publish them.": "این ریلی‌ها پیشنهاد هستند. تا آن‌ها را منتشر نکنید، برنامه‌های دیگر نمی‌توانند شما را پیدا کنند.",
-  "Publish these relays": "انتشار این ریلی‌ها"
+  "Publish these relays": "انتشار این ریلی‌ها",
+  "Suggested relays": "ریلی‌های پیشنهادی",
+  "Add {{relay}}": "افزودن {{relay}}",
+  "Every suggested relay is already on your list.": "همهٔ ریلی‌های پیشنهادی از قبل در فهرست شما هستند."
 }

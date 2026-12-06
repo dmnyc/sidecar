@@ -2689,5 +2689,8 @@
   "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "רשימת הריליים הציבורית שלך (NIP-65): היכן שאפליקציות אחרות מוצאות את הפתקים שלך ושולחות לך תגובות.",
   "Not published yet": "עדיין לא פורסמה",
   "These relays are a suggestion. Other apps can’t find you until you publish them.": "הריליים האלה הם הצעה. אפליקציות אחרות לא יכולות למצוא אותך עד שתפרסמו אותם.",
-  "Publish these relays": "פרסום הריליים האלה"
+  "Publish these relays": "פרסום הריליים האלה",
+  "Suggested relays": "ריליים מוצעים",
+  "Add {{relay}}": "הוספת {{relay}}",
+  "Every suggested relay is already on your list.": "כל הריליים המוצעים כבר ברשימה שלך."
 }

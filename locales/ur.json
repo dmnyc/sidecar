@@ -2593,5 +2593,8 @@
   "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "آپ کی عوامی ریلے فہرست (NIP-65): جہاں دوسری ایپس آپ کے نوٹس ڈھونڈتی ہیں اور آپ کو جوابات بھیجتی ہیں۔",
   "Not published yet": "ابھی شائع نہیں ہوئی",
   "These relays are a suggestion. Other apps can’t find you until you publish them.": "یہ ریلے ایک تجویز ہیں۔ جب تک آپ انہیں شائع نہیں کرتے، دوسری ایپس آپ کو نہیں ڈھونڈ سکتیں۔",
-  "Publish these relays": "یہ ریلے شائع کریں"
+  "Publish these relays": "یہ ریلے شائع کریں",
+  "Suggested relays": "تجویز کردہ ریلے",
+  "Add {{relay}}": "{{relay}} شامل کریں",
+  "Every suggested relay is already on your list.": "تمام تجویز کردہ ریلے پہلے سے آپ کی فہرست میں ہیں۔"
 }

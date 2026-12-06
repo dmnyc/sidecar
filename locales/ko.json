@@ -2497,5 +2497,8 @@
   "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "공개 릴레이 목록(NIP-65): 다른 앱이 내 노트를 찾고 답글을 보내는 곳입니다.",
   "Not published yet": "아직 게시되지 않음",
   "These relays are a suggestion. Other apps can’t find you until you publish them.": "이 릴레이는 제안입니다. 게시하기 전까지 다른 앱에서 나를 찾을 수 없습니다.",
-  "Publish these relays": "이 릴레이 게시"
+  "Publish these relays": "이 릴레이 게시",
+  "Suggested relays": "추천 릴레이",
+  "Add {{relay}}": "{{relay}} 추가",
+  "Every suggested relay is already on your list.": "추천 릴레이가 모두 이미 목록에 있습니다."
 }

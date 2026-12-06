@@ -23896,6 +23896,51 @@
 
     const publishBtn = h('button', { className: 'primary', textContent: t('Publish relay list') });
 
+    // SUGGESTED RELAYS: the starter pool, for anyone choosing what to add. A relay already
+    // on the list is left out, and the + under each one goes through the Add button's own
+    // path, probe and "Add anyway?" included, so a suggestion that has gone down is asked
+    // about rather than slipped in. The pool is the one setup offers (relay-policy.js),
+    // reviewed before each release with npm run check-relays.
+    const suggestToggle = h('button', { type: 'button', className: 'ghost nip65-suggest-toggle' }, [
+      h('span', { textContent: t('Suggested relays') }),
+      icon('chevron-down'),
+    ]);
+    suggestToggle.setAttribute('aria-expanded', 'false');
+    const suggestPanel = h('div', { className: 'nip65-suggest' });
+    suggestPanel.hidden = true;
+    suggestToggle.addEventListener('click', () => {
+      suggestPanel.hidden = !suggestPanel.hidden;
+      suggestToggle.setAttribute('aria-expanded', String(!suggestPanel.hidden));
+      paintSuggest();
+    });
+    function paintSuggest() {
+      if (suggestPanel.hidden) return;
+      const RH = self.SidecarRelayHealth;
+      const pool = (self.SidecarRelayPolicy && self.SidecarRelayPolicy.STARTER_RELAYS) || [];
+      const have = relayList.map((r) => r.url);
+      const open = pool.filter((u) => !(RH ? RH.hasRelay(have, u) : have.includes(u)));
+      suggestPanel.innerHTML = '';
+      if (!open.length) {
+        suggestPanel.append(h('p', { className: 'hint compact', textContent: t('Every suggested relay is already on your list.') }));
+        return;
+      }
+      for (const u of open) {
+        const host = u.replace(/^wss:\/\//, '');
+        const add = iconButton(t('Add {{relay}}', { relay: host }), 'plus', () => {
+          if (addBtn.disabled) return; // another relay is being checked
+          addInput.value = u;
+          addBtn.click();
+        });
+        add.setAttribute('aria-label', t('Add {{relay}}', { relay: host }));
+        // The address is data: left to right in every language, cut at its end if long.
+        const name = h('span', { className: 'nip65-suggest-url', textContent: host, dir: 'ltr' });
+        name.title = u;
+        // The plain glyph, not relayIconEl: fetching each relay's own icon would contact
+        // nine servers the account does not use the moment the list is opened.
+        suggestPanel.append(h('div', { className: 'nip65-suggest-row' }, [h('span', { className: 'relay-icon' }, [icon('wifi')]), name, add]));
+      }
+    }
+
     // MANUAL, NEVER ON RENDER. Probing opens a socket to every relay in the list; doing
     // that on each repaint would hammer them for nothing and make the panel's presence
     // legible to anyone watching. It runs when asked and the answers are kept for the
@@ -23916,6 +23961,8 @@
       retryRow,
       list,
       warn,
+      suggestToggle,
+      suggestPanel,
       h('div', { className: 'row-actions' }, [addInput, addBtn]),
       addConfirmRow,
       err,
@@ -24090,6 +24137,7 @@
         if (!loaded || loadState === 'unknown') list.innerHTML = '';
         else listState(list, t('No relays yet — add one below.'));
         updateWarn();
+        paintSuggest();
         return;
       }
       list.innerHTML = '';
@@ -24131,6 +24179,7 @@
         list.append(row);
       });
       updateWarn();
+      paintSuggest();
     }
 
     // Adding a relay: normalize what was typed, then ask the relay itself before it

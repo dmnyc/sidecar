@@ -2497,5 +2497,8 @@
   "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "您的公開中繼站清單（NIP-65）：其他應用程式在這裡找到您的筆記，並向您傳送回覆。",
   "Not published yet": "尚未發布",
   "These relays are a suggestion. Other apps can’t find you until you publish them.": "這些中繼站只是建議。發布之前，其他應用程式找不到您。",
-  "Publish these relays": "發布這些中繼站"
+  "Publish these relays": "發布這些中繼站",
+  "Suggested relays": "推薦的中繼站",
+  "Add {{relay}}": "新增 {{relay}}",
+  "Every suggested relay is already on your list.": "所有推薦的中繼站都已在您的清單中。"
 }

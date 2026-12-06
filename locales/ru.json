@@ -2785,5 +2785,8 @@
   "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "Ваш открытый список релеев (NIP-65): здесь другие приложения находят ваши заметки и отправляют вам ответы.",
   "Not published yet": "Ещё не опубликован",
   "These relays are a suggestion. Other apps can’t find you until you publish them.": "Эти релеи — предложение. Другие приложения не найдут вас, пока вы их не опубликуете.",
-  "Publish these relays": "Опубликовать эти релеи"
+  "Publish these relays": "Опубликовать эти релеи",
+  "Suggested relays": "Рекомендуемые релеи",
+  "Add {{relay}}": "Добавить {{relay}}",
+  "Every suggested relay is already on your list.": "Все рекомендуемые релеи уже в вашем списке."
 }

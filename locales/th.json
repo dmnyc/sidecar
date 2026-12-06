@@ -2497,5 +2497,8 @@
   "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "รายการรีเลย์สาธารณะของคุณ (NIP-65): ที่ที่แอปอื่นค้นหาโน้ตของคุณและส่งการตอบกลับถึงคุณ",
   "Not published yet": "ยังไม่ได้เผยแพร่",
   "These relays are a suggestion. Other apps can’t find you until you publish them.": "รีเลย์เหล่านี้เป็นเพียงคำแนะนำ แอปอื่นจะหาคุณไม่เจอจนกว่าคุณจะเผยแพร่",
-  "Publish these relays": "เผยแพร่รีเลย์เหล่านี้"
+  "Publish these relays": "เผยแพร่รีเลย์เหล่านี้",
+  "Suggested relays": "รีเลย์ที่แนะนำ",
+  "Add {{relay}}": "เพิ่ม {{relay}}",
+  "Every suggested relay is already on your list.": "รีเลย์ที่แนะนำทั้งหมดอยู่ในรายการของคุณแล้ว"
 }
