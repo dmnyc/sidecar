@@ -2348,7 +2348,7 @@ a.notif-clickable:hover .notif-link { color: var(--lav); }
 }
 .first-post-balloon::after {
   content: ''; position: absolute;
-  bottom: -7px; right: 24px;
+  bottom: -7px; inset-inline-end: 24px; /* under the composer button on either side */
   border-left: 7px solid transparent;
   border-right: 7px solid transparent;
   border-top: 7px solid var(--balloon-bg, var(--amber));
