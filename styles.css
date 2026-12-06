@@ -534,7 +534,9 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline-of
 }
 .nip65-status .explore-link:hover { color: var(--text); }
 .nip65-status .explore-link:disabled { cursor: default; text-decoration: none; }
-.nip65-setting .nip65-suggest-toggle { display: inline-flex; align-items: center; gap: 6px; margin: 10px 0 6px; padding: 4px 0; background: none; border: none; color: var(--lav); font-size: 13px; cursor: pointer; }
+/* A text disclosure, not a button style: no .ghost, so no theme draws it as a button. */
+.nip65-setting .nip65-suggest-toggle { display: inline-flex; align-items: center; gap: 6px; margin: 10px 0 6px; padding: 4px 0; background: none; border: none; color: var(--lav); font-size: 13px; font-weight: 600; cursor: pointer; }
+.nip65-setting .nip65-suggest-toggle:hover { color: var(--text); }
 .nip65-suggest-toggle svg { width: 14px; height: 14px; transition: transform 0.15s ease; }
 .nip65-suggest-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 html.reduce-balance-motion .nip65-suggest-toggle svg { transition: none; }

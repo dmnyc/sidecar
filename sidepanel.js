@@ -23889,7 +23889,9 @@
     // path, probe and "Add anyway?" included, so a suggestion that has gone down is asked
     // about rather than slipped in. The pool is the one setup offers (relay-policy.js),
     // reviewed before each release with npm run check-relays.
-    const suggestToggle = h('button', { type: 'button', className: 'ghost nip65-suggest-toggle' }, [
+    // Not .ghost: that is a button style, and themes draw it as one (Ben Day boxes it as a
+    // caption). This is a text disclosure, styled on its own.
+    const suggestToggle = h('button', { type: 'button', className: 'nip65-suggest-toggle' }, [
       h('span', { textContent: t('Suggested relays') }),
       icon('chevron-down'),
     ]);
