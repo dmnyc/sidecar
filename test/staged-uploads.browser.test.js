@@ -145,8 +145,12 @@ test('in the panel: nothing uploads until Post, a removed or canceled picture ne
     let stored = await x.evaluate(STORED);
     assert.equal(stored.length, 2);
     assert.ok(stored.every((r) => r.blob));
-    // The draft holds them by their local ids, no URL.
-    const draft = (await x.message({ type: 'SIDECAR_SECRET_GET', store: 'drafts' })).result[x.me];
+    // The draft holds them by their local ids, no URL. Waited for: the autosave is a timer,
+    // and under load it lands later than any fixed sleep.
+    const draft = await until(async () => {
+      const d = (await x.message({ type: 'SIDECAR_SECRET_GET', store: 'drafts' })).result[x.me];
+      return d && d.media && d.media.length === 2 && d;
+    });
     assert.equal(draft.media.length, 2);
     assert.ok(draft.media.every((m) => m.localId && !m.url), 'the saved draft has URLs in it');
     // The drawer counts them and says when they go.
