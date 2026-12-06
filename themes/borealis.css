@@ -84,6 +84,12 @@
   --btn-primary-bot: #1E9A63;
   --btn-primary-text: #04140C;
   --btn-shadow: rgba(69, 217, 142, 0.28);
+  /* The accent buttons (Reload client window, Allow on a site's access bar) are the same
+     curtain: unset, they fell back to the default gold top and bottom around this green. */
+  --btn-accent-top: #8FFFC4;
+  --btn-accent-mid: #45D98E;
+  --btn-accent-bot: #1E9A63;
+  --btn-accent-text: #04140C;
 
   /* "Trust this site" — the frost, so it cannot be mistaken for the curtain. */
   --btn-lav-top: #EAF8FF;
