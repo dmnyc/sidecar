@@ -2577,9 +2577,6 @@
   "Profile and relay list saved": "پروفائل اور ریلے فہرست محفوظ ہو گئی",
   "Starter relay list published": "ابتدائی ریلے فہرست شائع ہو گئی",
   "Keep at least two relays.": "کم از کم دو ریلے رکھیں۔",
-  "Publish starter relays": "ابتدائی ریلے شائع کریں",
-  "Review the list": "فہرست دیکھیں",
-  "No relay list yet": "ابھی کوئی ریلے فہرست نہیں ہے",
   "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "اس پوسٹ کی ایک تصویر اب اس براؤزر میں محفوظ نہیں ہے۔ اسے ہٹائیں، یا دوبارہ شامل کریں۔",
   "This picture is no longer saved in this browser. Remove it, or add it again.": "یہ تصویر اب اس براؤزر میں محفوظ نہیں ہے۔ اسے ہٹائیں، یا دوبارہ شامل کریں۔",
   "Uploading {{count}} picture…_one": "{{count}} تصویر اپ لوڈ ہو رہی ہے…",
@@ -2593,6 +2590,8 @@
   "Your relays": "آپ کے ریلے",
   "Choose up to four relays.": "زیادہ سے زیادہ چار ریلے منتخب کریں۔",
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "آپ کی عوامی ریلے فہرست کے طور پر شائع ہوتی ہے۔ Sidecar اپنے ڈیفالٹ ریلے کے بجائے یہاں پوسٹ کرتا ہے۔",
-  "Other apps can’t find you until you publish one.": "جب تک آپ فہرست شائع نہیں کرتے، دوسری ایپس آپ کو نہیں ڈھونڈ سکتیں۔",
-  "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "آپ کی عوامی ریلے فہرست (NIP-65): جہاں دوسری ایپس آپ کے نوٹس ڈھونڈتی ہیں اور آپ کو جوابات بھیجتی ہیں۔"
+  "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "آپ کی عوامی ریلے فہرست (NIP-65): جہاں دوسری ایپس آپ کے نوٹس ڈھونڈتی ہیں اور آپ کو جوابات بھیجتی ہیں۔",
+  "Not published yet": "ابھی شائع نہیں ہوئی",
+  "These relays are a suggestion. Other apps can’t find you until you publish them.": "یہ ریلے ایک تجویز ہیں۔ جب تک آپ انہیں شائع نہیں کرتے، دوسری ایپس آپ کو نہیں ڈھونڈ سکتیں۔",
+  "Publish these relays": "یہ ریلے شائع کریں"
 }

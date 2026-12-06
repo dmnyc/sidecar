@@ -2672,9 +2672,6 @@
   "Profile and relay list saved": "הפרופיל ורשימת הריליים נשמרו",
   "Starter relay list published": "רשימת הריליים ההתחלתית פורסמה",
   "Keep at least two relays.": "יש להשאיר לפחות שני ריליים.",
-  "Publish starter relays": "פרסום הריליים ההתחלתיים",
-  "Review the list": "עיון ברשימה",
-  "No relay list yet": "עדיין אין רשימת ריליים",
   "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "תמונה בפוסט הזה כבר לא שמורה בדפדפן הזה. הסירו אותה או הוסיפו אותה שוב.",
   "This picture is no longer saved in this browser. Remove it, or add it again.": "התמונה הזו כבר לא שמורה בדפדפן הזה. הסירו אותה או הוסיפו אותה שוב.",
   "Uploading {{count}} picture…_one": "מעלה תמונה אחת…",
@@ -2689,6 +2686,8 @@
   "Your relays": "הריליים שלך",
   "Choose up to four relays.": "בחרו עד ארבעה ריליים.",
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "מתפרסמת כרשימת הריליים הציבורית שלך. Sidecar מפרסם כאן במקום בריליים ברירת המחדל שלו.",
-  "Other apps can’t find you until you publish one.": "אפליקציות אחרות לא יכולות למצוא אותך עד שתפרסמו רשימה.",
-  "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "רשימת הריליים הציבורית שלך (NIP-65): היכן שאפליקציות אחרות מוצאות את הפתקים שלך ושולחות לך תגובות."
+  "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "רשימת הריליים הציבורית שלך (NIP-65): היכן שאפליקציות אחרות מוצאות את הפתקים שלך ושולחות לך תגובות.",
+  "Not published yet": "עדיין לא פורסמה",
+  "These relays are a suggestion. Other apps can’t find you until you publish them.": "הריליים האלה הם הצעה. אפליקציות אחרות לא יכולות למצוא אותך עד שתפרסמו אותם.",
+  "Publish these relays": "פרסום הריליים האלה"
 }

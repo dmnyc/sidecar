@@ -195,7 +195,7 @@ test('closing the setup publishes nothing and leaves a card on the Profile tab t
     assert.equal(relayLists(x, pk).length, 0, 'closing the setup published a relay list');
     const s = (await x.message({ type: 'SIDECAR_GET_SETTINGS' })).result || {};
     assert.ok(!(s.nip65OnlyBy || {})[pk], 'skipping turned the bootstrap relays off: the account would have nowhere to post');
-    assert.match(await x.evaluate(`document.querySelector('.nip65-starter-card').textContent`), /No relay list yet/);
+    assert.match(await x.evaluate(`document.querySelector('.nip65-starter-card').textContent`), /Not published yet/);
     if (process.env.STARTER_SHOT) {
       // The backup-sheet offer comes up over it after the setup; out of the way for the picture.
       await x.evaluate(`(() => { const b = [...document.querySelectorAll('#modal button')].find((b) => b.textContent === 'Not now'); if (b) b.click(); return true; })()`);
@@ -203,7 +203,7 @@ test('closing the setup publishes nothing and leaves a card on the Profile tab t
       await x.evaluate(`document.querySelector('.nip65-starter-card').scrollIntoView({ block: 'center' })`);
       await x.screenshot(process.env.STARTER_SHOT);
     }
-    await x.evaluate(`[...document.querySelectorAll('.nip65-starter-card button')].find((b) => b.textContent === 'Publish starter relays').click()`);
+    await x.evaluate(`[...document.querySelectorAll('.nip65-starter-card button')].find((b) => b.textContent === 'Publish these relays').click()`);
     const list = await firstList(x, pk);
     assert.ok(list, 'the card published nothing');
     assert.deepEqual(tagged(list).sort(), pick.map(norm).sort(), 'the same three the setup card ticked');

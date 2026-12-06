@@ -2577,9 +2577,6 @@
   "Profile and relay list saved": "Profil és relélista mentve",
   "Starter relay list published": "Kezdő relélista közzétéve",
   "Keep at least two relays.": "Legalább két relét tarts meg.",
-  "Publish starter relays": "Kezdő relék közzététele",
-  "Review the list": "Lista áttekintése",
-  "No relay list yet": "Még nincs relélistád",
   "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "A bejegyzés egyik képe már nincs elmentve ebben a böngészőben. Távolítsd el, vagy add hozzá újra.",
   "This picture is no longer saved in this browser. Remove it, or add it again.": "Ez a kép már nincs elmentve ebben a böngészőben. Távolítsd el, vagy add hozzá újra.",
   "Uploading {{count}} picture…_one": "{{count}} kép feltöltése…",
@@ -2593,6 +2590,8 @@
   "Your relays": "Reléid",
   "Choose up to four relays.": "Válassz legfeljebb négy relét.",
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "Nyilvános relélistádként jelenik meg. A Sidecar ide posztol az alapértelmezett reléi helyett.",
-  "Other apps can’t find you until you publish one.": "Más appok addig nem találnak meg, amíg nem teszel közzé egyet.",
-  "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "Nyilvános relélistád (NIP-65): itt találják meg más appok a jegyzeteidet, és ide küldik a válaszokat."
+  "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "Nyilvános relélistád (NIP-65): itt találják meg más appok a jegyzeteidet, és ide küldik a válaszokat.",
+  "Not published yet": "Még nincs közzétéve",
+  "These relays are a suggestion. Other apps can’t find you until you publish them.": "Ezek a relék csak javaslatok. Más appok addig nem találnak meg, amíg közzé nem teszed őket.",
+  "Publish these relays": "Relék közzététele"
 }

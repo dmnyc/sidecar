@@ -2482,9 +2482,6 @@
   "Profile and relay list saved": "個人檔案與中繼站清單已儲存",
   "Starter relay list published": "初始中繼站清單已發布",
   "Keep at least two relays.": "請至少保留兩個中繼站。",
-  "Publish starter relays": "發布初始中繼站",
-  "Review the list": "檢視清單",
-  "No relay list yet": "尚無中繼站清單",
   "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "這則貼文中有一張圖片已不在這個瀏覽器中。請移除它，或重新加入。",
   "This picture is no longer saved in this browser. Remove it, or add it again.": "這張圖片已不在這個瀏覽器中。請移除它，或重新加入。",
   "Uploading {{count}} picture…_other": "正在上傳 {{count}} 張圖片…",
@@ -2497,6 +2494,8 @@
   "Your relays": "您的中繼站",
   "Choose up to four relays.": "最多選擇四個中繼站。",
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "發布為您的公開中繼站清單。Sidecar 會發到這裡，而不是它的預設中繼站。",
-  "Other apps can’t find you until you publish one.": "發布清單之前，其他應用程式找不到您。",
-  "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "您的公開中繼站清單（NIP-65）：其他應用程式在這裡找到您的筆記，並向您傳送回覆。"
+  "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "您的公開中繼站清單（NIP-65）：其他應用程式在這裡找到您的筆記，並向您傳送回覆。",
+  "Not published yet": "尚未發布",
+  "These relays are a suggestion. Other apps can’t find you until you publish them.": "這些中繼站只是建議。發布之前，其他應用程式找不到您。",
+  "Publish these relays": "發布這些中繼站"
 }

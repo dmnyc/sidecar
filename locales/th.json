@@ -2482,9 +2482,6 @@
   "Profile and relay list saved": "บันทึกโปรไฟล์และรายการรีเลย์แล้ว",
   "Starter relay list published": "เผยแพร่รายการรีเลย์เริ่มต้นแล้ว",
   "Keep at least two relays.": "เก็บรีเลย์ไว้อย่างน้อยสองตัว",
-  "Publish starter relays": "เผยแพร่รีเลย์เริ่มต้น",
-  "Review the list": "ตรวจดูรายการ",
-  "No relay list yet": "ยังไม่มีรายการรีเลย์",
   "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "รูปภาพหนึ่งในโพสต์นี้ไม่ได้บันทึกอยู่ในเบราว์เซอร์นี้แล้ว ลบออกหรือเพิ่มใหม่อีกครั้ง",
   "This picture is no longer saved in this browser. Remove it, or add it again.": "รูปภาพนี้ไม่ได้บันทึกอยู่ในเบราว์เซอร์นี้แล้ว ลบออกหรือเพิ่มใหม่อีกครั้ง",
   "Uploading {{count}} picture…_other": "กำลังอัปโหลดรูปภาพ {{count}} รูป…",
@@ -2497,6 +2494,8 @@
   "Your relays": "รีเลย์ของคุณ",
   "Choose up to four relays.": "เลือกได้สูงสุดสี่รีเลย์",
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "เผยแพร่เป็นรายการรีเลย์สาธารณะของคุณ Sidecar จะโพสต์ที่นี่แทนรีเลย์เริ่มต้นของตัวเอง",
-  "Other apps can’t find you until you publish one.": "แอปอื่นจะหาคุณไม่เจอจนกว่าคุณจะเผยแพร่รายการ",
-  "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "รายการรีเลย์สาธารณะของคุณ (NIP-65): ที่ที่แอปอื่นค้นหาโน้ตของคุณและส่งการตอบกลับถึงคุณ"
+  "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "รายการรีเลย์สาธารณะของคุณ (NIP-65): ที่ที่แอปอื่นค้นหาโน้ตของคุณและส่งการตอบกลับถึงคุณ",
+  "Not published yet": "ยังไม่ได้เผยแพร่",
+  "These relays are a suggestion. Other apps can’t find you until you publish them.": "รีเลย์เหล่านี้เป็นเพียงคำแนะนำ แอปอื่นจะหาคุณไม่เจอจนกว่าคุณจะเผยแพร่",
+  "Publish these relays": "เผยแพร่รีเลย์เหล่านี้"
 }

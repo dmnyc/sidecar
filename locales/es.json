@@ -2672,9 +2672,6 @@
   "Profile and relay list saved": "Perfil y lista de relays guardados",
   "Starter relay list published": "Lista inicial de relays publicada",
   "Keep at least two relays.": "Mantén al menos dos relays.",
-  "Publish starter relays": "Publicar relays iniciales",
-  "Review the list": "Revisar la lista",
-  "No relay list yet": "Aún no tienes lista de relays",
   "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "Una imagen de esta publicación ya no está guardada en este navegador. Quítala o vuelve a añadirla.",
   "This picture is no longer saved in this browser. Remove it, or add it again.": "Esta imagen ya no está guardada en este navegador. Quítala o vuelve a añadirla.",
   "Uploading {{count}} picture…_one": "Subiendo {{count}} imagen…",
@@ -2689,6 +2686,8 @@
   "Your relays": "Tus relays",
   "Choose up to four relays.": "Elige hasta cuatro relays.",
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "Se publica como tu lista pública de relays. Sidecar publica aquí en lugar de en sus relays predeterminados.",
-  "Other apps can’t find you until you publish one.": "Otras apps no pueden encontrarte hasta que publiques una.",
-  "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "Tu lista pública de relays (NIP-65): donde otras apps encuentran tus notas y te envían respuestas."
+  "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "Tu lista pública de relays (NIP-65): donde otras apps encuentran tus notas y te envían respuestas.",
+  "Not published yet": "Aún no publicada",
+  "These relays are a suggestion. Other apps can’t find you until you publish them.": "Estos relays son una sugerencia. Otras apps no pueden encontrarte hasta que los publiques.",
+  "Publish these relays": "Publicar estos relays"
 }

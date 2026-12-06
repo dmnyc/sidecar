@@ -2577,9 +2577,6 @@
   "Profile and relay list saved": "Profil ve relay listesi kaydedildi",
   "Starter relay list published": "Başlangıç relay listesi yayınlandı",
   "Keep at least two relays.": "En az iki relay bırakın.",
-  "Publish starter relays": "Başlangıç relay’lerini yayınla",
-  "Review the list": "Listeyi incele",
-  "No relay list yet": "Henüz relay listeniz yok",
   "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "Bu gönderideki bir görsel artık bu tarayıcıda kayıtlı değil. Kaldırın ya da yeniden ekleyin.",
   "This picture is no longer saved in this browser. Remove it, or add it again.": "Bu görsel artık bu tarayıcıda kayıtlı değil. Kaldırın ya da yeniden ekleyin.",
   "Uploading {{count}} picture…_one": "{{count}} görsel yükleniyor…",
@@ -2593,6 +2590,8 @@
   "Your relays": "Relay’lerin",
   "Choose up to four relays.": "En fazla dört relay seç.",
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "Herkese açık relay listen olarak yayınlanır. Sidecar varsayılan relay’leri yerine buraya gönderir.",
-  "Other apps can’t find you until you publish one.": "Bir liste yayınlayana kadar diğer uygulamalar seni bulamaz.",
-  "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "Herkese açık relay listen (NIP-65): diğer uygulamaların notlarını bulduğu ve sana yanıt gönderdiği yer."
+  "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "Herkese açık relay listen (NIP-65): diğer uygulamaların notlarını bulduğu ve sana yanıt gönderdiği yer.",
+  "Not published yet": "Henüz yayınlanmadı",
+  "These relays are a suggestion. Other apps can’t find you until you publish them.": "Bu relay’ler bir öneri. Onları yayınlayana kadar diğer uygulamalar seni bulamaz.",
+  "Publish these relays": "Bu relay’leri yayınla"
 }

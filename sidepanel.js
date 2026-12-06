@@ -23838,12 +23838,13 @@
     // with, and this publishes what it holds. Shown only for that state.
     const starterCard = h('div', { className: 'lud16-sync nip65-starter-card' });
     starterCard.hidden = true;
-    const starterPublish = h('button', { className: 'primary', textContent: t('Publish starter relays') });
-    const starterReview = h('button', { className: 'ghost', textContent: t('Review the list') });
+    // It names the rows below as a suggestion: under "no relay list" they read as the
+    // account's list, which they are not until this button sends them.
+    const starterPublish = h('button', { className: 'primary', textContent: t('Publish these relays') });
     starterCard.append(
-      h('div', { className: 'lud16-sync-title' }, [icon('wifi'), h('span', { textContent: t('No relay list yet') })]),
-      h('p', { className: 'lud16-sync-msg', textContent: t('Other apps can’t find you until you publish one.') }),
-      h('div', { className: 'actions lud16-sync-actions' }, [starterPublish, starterReview])
+      h('div', { className: 'lud16-sync-title' }, [icon('wifi'), h('span', { textContent: t('Not published yet') })]),
+      h('p', { className: 'lud16-sync-msg', textContent: t('These relays are a suggestion. Other apps can’t find you until you publish them.') }),
+      h('div', { className: 'actions lud16-sync-actions' }, [starterPublish])
     );
     const setting = h('div', { className: 'setting nip65-setting' });
     const refreshBtn = h('button', {
@@ -24273,10 +24274,9 @@
       starterPublish.textContent = t('Publishing…');
       try { await publishList(); } finally {
         starterPublish.disabled = false;
-        starterPublish.textContent = t('Publish starter relays');
+        starterPublish.textContent = t('Publish these relays');
       }
     });
-    starterReview.addEventListener('click', () => setting.scrollIntoView({ block: 'start', behavior: 'smooth' }));
 
     function loadEditor(force = false) {
       if (loading) return;

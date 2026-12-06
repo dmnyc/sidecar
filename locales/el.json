@@ -2577,9 +2577,6 @@
   "Profile and relay list saved": "Το προφίλ και η λίστα relay αποθηκεύτηκαν",
   "Starter relay list published": "Η αρχική λίστα relay δημοσιεύτηκε",
   "Keep at least two relays.": "Κρατήστε τουλάχιστον δύο relay.",
-  "Publish starter relays": "Δημοσίευση αρχικών relay",
-  "Review the list": "Έλεγχος της λίστας",
-  "No relay list yet": "Δεν υπάρχει ακόμα λίστα relay",
   "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "Μια εικόνα αυτής της ανάρτησης δεν είναι πλέον αποθηκευμένη σε αυτό το πρόγραμμα περιήγησης. Αφαιρέστε την ή προσθέστε την ξανά.",
   "This picture is no longer saved in this browser. Remove it, or add it again.": "Αυτή η εικόνα δεν είναι πλέον αποθηκευμένη σε αυτό το πρόγραμμα περιήγησης. Αφαιρέστε την ή προσθέστε την ξανά.",
   "Uploading {{count}} picture…_one": "Μεταφόρτωση {{count}} εικόνας…",
@@ -2593,6 +2590,8 @@
   "Your relays": "Τα relay σας",
   "Choose up to four relays.": "Επιλέξτε έως τέσσερα relay.",
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "Δημοσιεύεται ως η δημόσια λίστα relay σας. Το Sidecar δημοσιεύει εδώ αντί για τα προεπιλεγμένα relay του.",
-  "Other apps can’t find you until you publish one.": "Οι άλλες εφαρμογές δεν μπορούν να σας βρουν μέχρι να δημοσιεύσετε μία.",
-  "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "Η δημόσια λίστα relay σας (NIP-65): εκεί όπου άλλες εφαρμογές βρίσκουν τις σημειώσεις σας και σας στέλνουν απαντήσεις."
+  "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "Η δημόσια λίστα relay σας (NIP-65): εκεί όπου άλλες εφαρμογές βρίσκουν τις σημειώσεις σας και σας στέλνουν απαντήσεις.",
+  "Not published yet": "Δεν έχει δημοσιευτεί ακόμη",
+  "These relays are a suggestion. Other apps can’t find you until you publish them.": "Αυτά τα relay είναι πρόταση. Οι άλλες εφαρμογές δεν μπορούν να σας βρουν μέχρι να τα δημοσιεύσετε.",
+  "Publish these relays": "Δημοσίευση αυτών των relay"
 }

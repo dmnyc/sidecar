@@ -2482,9 +2482,6 @@
   "Profile and relay list saved": "个人资料和 relay 列表已保存",
   "Starter relay list published": "初始 relay 列表已发布",
   "Keep at least two relays.": "请至少保留两个 relay。",
-  "Publish starter relays": "发布初始 relay",
-  "Review the list": "查看列表",
-  "No relay list yet": "还没有 relay 列表",
   "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "这条帖子中有一张图片已不在这个浏览器中。请移除它，或重新添加。",
   "This picture is no longer saved in this browser. Remove it, or add it again.": "这张图片已不在这个浏览器中。请移除它，或重新添加。",
   "Uploading {{count}} picture…_other": "正在上传 {{count}} 张图片…",
@@ -2497,6 +2494,8 @@
   "Your relays": "你的 relay",
   "Choose up to four relays.": "最多选择四个 relay。",
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "作为你的公开 relay 列表发布。Sidecar 会发到这里，而不是它的默认 relay。",
-  "Other apps can’t find you until you publish one.": "发布列表之前，其他应用找不到你。",
-  "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "你的公开 relay 列表（NIP-65）：其他应用在这里找到你的笔记，并向你发送回复。"
+  "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "你的公开 relay 列表（NIP-65）：其他应用在这里找到你的笔记，并向你发送回复。",
+  "Not published yet": "尚未发布",
+  "These relays are a suggestion. Other apps can’t find you until you publish them.": "这些 relay 只是建议。发布之前，其他应用找不到你。",
+  "Publish these relays": "发布这些 relay"
 }
