@@ -76,8 +76,10 @@ test('a rate limit, or any other failure, says only that the upload failed, with
 test('the composers draw an upload error through uploadErrorParts, so the link is clickable', () => {
   const panel = fs.readFileSync(path.join(ROOT, 'sidepanel.js'), 'utf8');
   const tab = fs.readFileSync(path.join(ROOT, 'compose.js'), 'utf8');
-  assert.equal((panel.match(/err\.replaceChildren\(\.\.\.window\.SidecarCore\.uploadErrorParts\(e\)\)/g) || []).length, 2);
-  assert.equal((tab.match(/err\.replaceChildren\(\.\.\.SC\.uploadErrorParts\(e\)\)/g) || []).length, 1);
+  // Adding a picture or video, and Upload media now on a staged picture (the panel has two
+  // add paths: the Media button and a paste).
+  assert.equal((panel.match(/err\.replaceChildren\(\.\.\.window\.SidecarCore\.uploadErrorParts\(e\)\)/g) || []).length, 3);
+  assert.equal((tab.match(/err\.replaceChildren\(\.\.\.SC\.uploadErrorParts\(e\)\)/g) || []).length, 2);
 });
 
 test('the help guide and the app directory use the same plans address, and say it is a referral link', () => {
