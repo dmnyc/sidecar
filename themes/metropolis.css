@@ -149,6 +149,12 @@
   --btn-primary-mid: #C9A24A;
   --btn-primary-bot: #8F6C28;
   --btn-shadow: rgba(168, 132, 60, 0.30);
+  /* The accent buttons (Reload client window, a site's Allow) take the same brass: unset,
+     they fell back to the default gold, a step deeper than this ramp. Ink as the primary's. */
+  --btn-accent-top: #EBC97A;
+  --btn-accent-mid: #C9A24A;
+  --btn-accent-bot: #8F6C28;
+  --btn-accent-text: #1c0c00;
 
   /* "Trust this site" — the same metal one step down and matte, so it reads as the
      quieter action beside the primary rather than as a second lit button. The shared
