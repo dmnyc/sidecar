@@ -2784,9 +2784,10 @@
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "Публикуется как ваш открытый список релеев. Sidecar публикует сюда вместо своих релеев по умолчанию.",
   "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "Ваш открытый список релеев (NIP-65): здесь другие приложения находят ваши заметки и отправляют вам ответы.",
   "Not published yet": "Ещё не опубликован",
-  "These relays are a suggestion. Other apps can’t find you until you publish them.": "Эти релеи — предложение. Другие приложения не найдут вас, пока вы их не опубликуете.",
-  "Publish these relays": "Опубликовать эти релеи",
   "Suggested relays": "Рекомендуемые релеи",
   "Add {{relay}}": "Добавить {{relay}}",
-  "Every suggested relay is already on your list.": "Все рекомендуемые релеи уже в вашем списке."
+  "Every suggested relay is already on your list.": "Все рекомендуемые релеи уже в вашем списке.",
+  "No relay list yet": "Списка релеев пока нет",
+  "Other apps can’t find you until you publish one.": "Другие приложения не найдут вас, пока вы его не опубликуете.",
+  "Add suggested relays": "Добавить рекомендуемые релеи"
 }

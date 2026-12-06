@@ -2496,9 +2496,10 @@
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "เผยแพร่เป็นรายการรีเลย์สาธารณะของคุณ Sidecar จะโพสต์ที่นี่แทนรีเลย์เริ่มต้นของตัวเอง",
   "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "รายการรีเลย์สาธารณะของคุณ (NIP-65): ที่ที่แอปอื่นค้นหาโน้ตของคุณและส่งการตอบกลับถึงคุณ",
   "Not published yet": "ยังไม่ได้เผยแพร่",
-  "These relays are a suggestion. Other apps can’t find you until you publish them.": "รีเลย์เหล่านี้เป็นเพียงคำแนะนำ แอปอื่นจะหาคุณไม่เจอจนกว่าคุณจะเผยแพร่",
-  "Publish these relays": "เผยแพร่รีเลย์เหล่านี้",
   "Suggested relays": "รีเลย์ที่แนะนำ",
   "Add {{relay}}": "เพิ่ม {{relay}}",
-  "Every suggested relay is already on your list.": "รีเลย์ที่แนะนำทั้งหมดอยู่ในรายการของคุณแล้ว"
+  "Every suggested relay is already on your list.": "รีเลย์ที่แนะนำทั้งหมดอยู่ในรายการของคุณแล้ว",
+  "No relay list yet": "ยังไม่มีรายการรีเลย์",
+  "Other apps can’t find you until you publish one.": "แอปอื่นจะหาคุณไม่เจอจนกว่าคุณจะเผยแพร่รายการ",
+  "Add suggested relays": "เพิ่มรีเลย์ที่แนะนำ"
 }

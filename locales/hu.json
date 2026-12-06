@@ -2592,9 +2592,10 @@
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "Nyilvános relélistádként jelenik meg. A Sidecar ide posztol az alapértelmezett reléi helyett.",
   "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "Nyilvános relélistád (NIP-65): itt találják meg más appok a jegyzeteidet, és ide küldik a válaszokat.",
   "Not published yet": "Még nincs közzétéve",
-  "These relays are a suggestion. Other apps can’t find you until you publish them.": "Ezek a relék csak javaslatok. Más appok addig nem találnak meg, amíg közzé nem teszed őket.",
-  "Publish these relays": "Relék közzététele",
   "Suggested relays": "Javasolt relék",
   "Add {{relay}}": "{{relay}} hozzáadása",
-  "Every suggested relay is already on your list.": "Minden javasolt relé már a listádon van."
+  "Every suggested relay is already on your list.": "Minden javasolt relé már a listádon van.",
+  "No relay list yet": "Még nincs relélistád",
+  "Other apps can’t find you until you publish one.": "Más appok addig nem találnak meg, amíg nem teszel közzé egyet.",
+  "Add suggested relays": "Javasolt relék hozzáadása"
 }

@@ -2592,9 +2592,10 @@
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "Herkese açık relay listen olarak yayınlanır. Sidecar varsayılan relay’leri yerine buraya gönderir.",
   "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "Herkese açık relay listen (NIP-65): diğer uygulamaların notlarını bulduğu ve sana yanıt gönderdiği yer.",
   "Not published yet": "Henüz yayınlanmadı",
-  "These relays are a suggestion. Other apps can’t find you until you publish them.": "Bu relay’ler bir öneri. Onları yayınlayana kadar diğer uygulamalar seni bulamaz.",
-  "Publish these relays": "Bu relay’leri yayınla",
   "Suggested relays": "Önerilen relay’ler",
   "Add {{relay}}": "{{relay}} ekle",
-  "Every suggested relay is already on your list.": "Önerilen tüm relay’ler zaten listende."
+  "Every suggested relay is already on your list.": "Önerilen tüm relay’ler zaten listende.",
+  "No relay list yet": "Henüz relay listeniz yok",
+  "Other apps can’t find you until you publish one.": "Bir liste yayınlayana kadar diğer uygulamalar seni bulamaz.",
+  "Add suggested relays": "Önerilen relay’leri ekle"
 }

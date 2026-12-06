@@ -23139,21 +23139,10 @@
       };
     }
     if (!info.resolved) return { state: 'unknown', relays: [] };
-    // Genuinely nothing published. Seeding from Sidecar's vetted starter relays
-    // gives new accounts reliable open read+write relays instead of whatever stale
-    // bootstrap overrides may sit in global storage — and the caller says so.
-    if (typeof self !== 'undefined' && self.SidecarRelayPolicy && self.SidecarRelayPolicy.starterRelayList) {
-      return { state: 'none', relays: self.SidecarRelayPolicy.starterRelayList(pubkey) };
-    }
-    const configured = await call({ type: 'SIDECAR_GET_RELAYS' });
-    return {
-      state: 'none',
-      relays: Object.keys(configured).map((url) => ({
-        url,
-        read: configured[url].read !== false,
-        write: configured[url].write !== false,
-      })),
-    };
+    // Genuinely nothing published, so nothing to show: rows here read as the account's list,
+    // and it has none. The Relays section offers suggestions to add instead. Not the global
+    // configured map either; that is one setting for every account, not this one's list.
+    return { state: 'none', relays: [] };
   }
 
   // ---- relay icons ---------------------------------------------------------------
@@ -23832,19 +23821,18 @@
   }
 
   function renderNip65Section(view, active) {
-    // NO RELAY LIST YET: a card above the editor, not only its status line. An account that
-    // skipped the setup's relay card, or was imported without a list, cannot be found by
-    // other apps until it publishes one; the editor below holds the starter relays to begin
-    // with, and this publishes what it holds. Shown only for that state.
+    // NO RELAY LIST YET: a card at the top of the Relays section. An account that skipped the
+    // setup's relay card, or was imported without a list, cannot be found by other apps until
+    // it publishes one. The editor shows no rows for it (it has none); this button adds the
+    // account's own pick from the starter pool to the unpublished list, and Suggested relays
+    // below opens with the rest. Shown while that list is still empty.
     const starterCard = h('div', { className: 'lud16-sync nip65-starter-card' });
     starterCard.hidden = true;
-    // It names the rows below as a suggestion: under "no relay list" they read as the
-    // account's list, which they are not until this button sends them.
-    const starterPublish = h('button', { className: 'primary', textContent: t('Publish these relays') });
+    const starterAdd = h('button', { className: 'primary', textContent: t('Add suggested relays') });
     starterCard.append(
-      h('div', { className: 'lud16-sync-title' }, [icon('wifi'), h('span', { textContent: t('Not published yet') })]),
-      h('p', { className: 'lud16-sync-msg', textContent: t('These relays are a suggestion. Other apps can’t find you until you publish them.') }),
-      h('div', { className: 'actions lud16-sync-actions' }, [starterPublish])
+      h('div', { className: 'lud16-sync-title' }, [icon('wifi'), h('span', { textContent: t('No relay list yet') })]),
+      h('p', { className: 'lud16-sync-msg', textContent: t('Other apps can’t find you until you publish one.') }),
+      h('div', { className: 'actions lud16-sync-actions' }, [starterAdd])
     );
     const setting = h('div', { className: 'setting nip65-setting' });
     const refreshBtn = h('button', {
@@ -23956,6 +23944,8 @@
     const retryRow = h('div', { className: 'actions nip65-retry-row' }, [retryBtn]);
     retryRow.hidden = true;
 
+    const checkRow = h('div', { className: 'actions nip65-check-row' }, [checkBtn]);
+    const publishRow = h('div', { className: 'actions nip65-publish' }, [publishBtn]);
     setting.append(
       status,
       retryRow,
@@ -23966,8 +23956,8 @@
       h('div', { className: 'row-actions' }, [addInput, addBtn]),
       addConfirmRow,
       err,
-      h('div', { className: 'actions nip65-check-row' }, [checkBtn]),
-      h('div', { className: 'actions nip65-publish' }, [publishBtn])
+      checkRow,
+      publishRow
     );
     view.append(setting);
 
@@ -24132,9 +24122,21 @@
     }
     checkBtn.addEventListener('click', runHealthCheck);
 
+    // Nothing published yet: the card speaks while the list is empty, and once relays are
+    // added the status line says they are not published, until Publish sends them.
+    function paintUnpublished() {
+      // Checking or publishing an empty list has nothing to act on.
+      checkRow.hidden = publishRow.hidden = loadState === 'none' && !relayList.length;
+      if (loadState !== 'none') return;
+      starterCard.hidden = relayList.length > 0;
+      status.classList.remove('done');
+      status.textContent = relayList.length ? t('Not published yet') : '';
+    }
     function renderRows() {
+      paintUnpublished();
       if (!relayList.length) {
-        if (!loaded || loadState === 'unknown') list.innerHTML = '';
+        // An unpublished account's card already says there is no list.
+        if (!loaded || loadState === 'unknown' || loadState === 'none') list.innerHTML = '';
         else listState(list, t('No relays yet — add one below.'));
         updateWarn();
         paintSuggest();
@@ -24274,6 +24276,7 @@
       publishBtn.textContent = t('Publishing…');
       try {
         await publishNip65(active.pubkey, relayList);
+        loadState = 'published';
         starterCard.hidden = true;
         status.textContent = t('Published ✓');
         status.classList.add('done');
@@ -24309,22 +24312,26 @@
       status.classList.toggle('warn', failed || res.state === 'remembered');
       if (res.state === 'published') status.textContent = t('Loaded from your published relay list.');
       else if (res.state === 'remembered') status.textContent = t('Relays did not answer — showing your last known list.');
-      // Nothing published: the card above says so, so the status line does not say it again.
+      // Nothing published: the card (or "Not published yet") is painted with the rows.
       else if (res.state === 'none') status.textContent = '';
       else status.textContent = t('Could not load your relay list. Retry before publishing.');
       starterCard.hidden = res.state !== 'none';
+      // With no list, the suggestions are the way in, so they start open.
+      if (res.state === 'none' && !relayList.length) {
+        suggestPanel.hidden = false;
+        suggestToggle.setAttribute('aria-expanded', 'true');
+      }
       renderRows();
     }
-    // The card publishes the way the editor's own button does, so the checks, the toast and
-    // the offer that follows are the same.
-    starterPublish.addEventListener('click', async () => {
-      if (starterPublish.disabled) return;
-      starterPublish.disabled = true;
-      starterPublish.textContent = t('Publishing…');
-      try { await publishList(); } finally {
-        starterPublish.disabled = false;
-        starterPublish.textContent = t('Publish these relays');
-      }
+    // The card adds this account's pick (the same relays setup ticks) without publishing:
+    // the list then reads "Not published yet" and Publish relay list sends it.
+    starterAdd.addEventListener('click', () => {
+      const RH = self.SidecarRelayHealth;
+      const pick = self.SidecarRelayPolicy.starterRelayList(active.pubkey);
+      const have = relayList.map((r) => r.url);
+      for (const r of pick) if (!(RH ? RH.hasRelay(have, r.url) : have.includes(r.url))) relayList.push(r);
+      renderRows();
+      publishBtn.focus();
     });
 
     function loadEditor(force = false) {

@@ -24,29 +24,38 @@ test('the suggestions list the pool minus the list, and + adds through the probe
     await x.waitFor(`!!document.querySelector('#modal .setup-modal')`, 10000);
     const pk = (await x.message({ type: 'SIDECAR_GET_STATE' })).result.activePubkey;
     const pool = await x.evaluate(`self.SidecarRelayPolicy.STARTER_RELAYS`);
-    const pick = await x.evaluate(`self.SidecarRelayPolicy.starterRelaysFor(${JSON.stringify(pk)})`);
-    await x.evaluate(`document.querySelector('#modal .modal-x').click()`);
-    // The editor holds this account's three suggested relays.
-    await x.waitFor(`document.querySelectorAll('.nip65-row').length === 3`, 30000);
+        await x.evaluate(`document.querySelector('#modal .modal-x').click()`);
+    // Nothing is published, so the editor shows no relays: the card, and the suggestions open.
+    await x.waitFor(`!!document.querySelector('.nip65-starter-card:not([hidden])')`, 30000);
+    assert.equal(await x.evaluate(`document.querySelectorAll('.nip65-row').length`), 0, 'rows shown for a list that does not exist');
 
     const toggle = `document.querySelector('.nip65-suggest-toggle')`;
     const panel = `document.querySelector('.nip65-suggest')`;
     const offered = `[...document.querySelectorAll('.nip65-suggest-url')].map((e) => e.title)`;
-    assert.equal(await x.evaluate(`${panel}.hidden`), true, 'open before it was asked for');
-    assert.equal(await x.evaluate(`${toggle}.getAttribute('aria-expanded')`), 'false');
-    await x.evaluate(`${toggle}.click()`);
+    const status = `document.querySelector('.nip65-status').textContent`;
+    const card = `!document.querySelector('.nip65-starter-card').hidden`;
+    assert.equal(await x.evaluate(`${panel}.hidden`), false, 'with no list, the suggestions start closed');
     assert.equal(await x.evaluate(`${toggle}.getAttribute('aria-expanded')`), 'true');
-    assert.deepEqual(await x.evaluate(offered), pool.filter((u) => !pick.includes(u)), 'the pool, minus what the list has');
+    assert.deepEqual(await x.evaluate(offered), pool, 'the whole pool, since the list is empty');
+    assert.equal(await x.evaluate(status), '');
 
-    // + on one: probed, added as a row, and gone from the suggestions.
-    const want = pool.find((u) => !pick.includes(u));
+    // + on one: probed, added as a row, gone from the suggestions, and the card gives way to
+    // a status line saying the list is not published.
+    const want = pool[pool.length - 1];
     const host = want.replace(/^wss:\/\//, '');
-    assert.equal(await x.evaluate(`document.querySelector('.nip65-suggest-row .icon-btn').getAttribute('aria-label')`), 'Add ' + host);
+    assert.equal(await x.evaluate(`document.querySelector('.nip65-suggest-row .icon-btn').getAttribute('aria-label')`), 'Add ' + pool[0].replace(/^wss:\/\//, ''));
     await x.evaluate(`[...document.querySelectorAll('.nip65-suggest-row')].find((r) => r.querySelector('.nip65-suggest-url').title === ${JSON.stringify(want)}).querySelector('.icon-btn').click()`);
-    await x.waitFor(`document.querySelectorAll('.nip65-row').length === 4`, 20000);
+    await x.waitFor(`document.querySelectorAll('.nip65-row').length === 1`, 20000);
     assert.ok(await x.evaluate(`[...document.querySelectorAll('.nip65-row')].some((r) => r.textContent.includes(${JSON.stringify(host)}))`));
     assert.ok(!(await x.evaluate(offered)).includes(want), 'an added relay is still suggested');
     assert.equal(await x.evaluate(`document.querySelector('.nip65-setting input[type=text]').value`), '', 'the field kept the address');
+    assert.equal(await x.evaluate(card), false, 'the no-list card stayed over a list with a relay on it');
+    assert.equal(await x.evaluate(status), 'Not published yet');
+    // Removing it again brings the card back.
+    await x.evaluate(`document.querySelector('.nip65-row .nip65-rm').click()`);
+    assert.equal(await x.evaluate(card), true);
+    assert.equal(await x.evaluate(status), '');
+    assert.equal(x.relay.events.filter((e) => e.kind === 10002).length + x.indexer.events.filter((e) => e.kind === 10002).length, 0, 'something was published');
     // Opening the list asked no suggested relay anything: only the + did, for its one relay.
     assert.deepEqual(x.errors, []);
     if (process.env.SUGGEST_SHOT) {

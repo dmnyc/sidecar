@@ -2976,9 +2976,10 @@
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "تُنشر كقائمة مرحّلاتك العامة. ينشر Sidecar هنا بدلًا من مرحّلاته الافتراضية.",
   "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "قائمة مرحّلاتك العامة (NIP-65): حيث تجد التطبيقات الأخرى ملاحظاتك وترسل إليك الردود.",
   "Not published yet": "لم تُنشر بعد",
-  "These relays are a suggestion. Other apps can’t find you until you publish them.": "هذه المرحّلات اقتراح. لا تستطيع التطبيقات الأخرى العثور عليك حتى تنشرها.",
-  "Publish these relays": "انشر هذه المرحّلات",
   "Suggested relays": "مرحّلات مقترحة",
   "Add {{relay}}": "إضافة {{relay}}",
-  "Every suggested relay is already on your list.": "كل المرحّلات المقترحة موجودة في قائمتك بالفعل."
+  "Every suggested relay is already on your list.": "كل المرحّلات المقترحة موجودة في قائمتك بالفعل.",
+  "No relay list yet": "لا توجد قائمة مرحّلات بعد",
+  "Other apps can’t find you until you publish one.": "لا تستطيع التطبيقات الأخرى العثور عليك حتى تنشر قائمة.",
+  "Add suggested relays": "إضافة مرحّلات مقترحة"
 }
