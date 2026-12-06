@@ -121,3 +121,44 @@ test('with reduce motion, a button lights without the pop', opts, async (t) => {
     assert.deepEqual(await pops(x), ['Cal:reposted:'], 'the repost arrows turned with reduce motion on');
   } finally { x.close(); }
 });
+
+test('while a reaction or repost is sent the button pulses and cannot be tapped, and a refused one goes back to dark', opts, async (t) => {
+  // The relay answers reactions and reposts slowly, or refuses them, as the test says.
+  let mode = 'slow';
+  const okFor = (ev) => (ev.kind === 7 || ev.kind === 6 ? (mode === 'refuse' ? { ok: false, delayMs: 600 } : { delayMs: 1500 }) : null);
+  let x;
+  try { x = await startExtension({ relayOptions: { okFor } }); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+  try {
+    seed(x);
+    await x.reload();
+    await openBell(x, 3);
+    const btn = (who, attr) => `${row(who)}.querySelector('.notif-act[${attr}]')`;
+    const look = (sel) => x.evaluate(`(() => { const b = ${sel}; return { sending: b.classList.contains('sending'), disabled: b.disabled, busy: b.getAttribute('aria-busy'), lit: b.classList.contains('reacted') || b.classList.contains('reposted'), anim: getComputedStyle(b).animationName }; })()`);
+
+    // A reaction, slow to be accepted: pulsing and inert while it is out, then lit.
+    await x.evaluate(`${btn('Dan', 'data-react-note')}.click()`);
+    await x.waitFor(`!!document.querySelector('.emoji-quick-cell')`, 10000);
+    await x.evaluate(`document.querySelector('.emoji-quick-cell').click()`);
+    await sleep(300);
+    assert.deepEqual(await look(btn('Dan', 'data-react-note')), { sending: true, disabled: true, busy: 'true', lit: false, anim: 'balance-pulse' }, 'the heart says nothing while the reaction is out');
+    await x.waitFor(`${btn('Dan', 'data-react-note')}.classList.contains('reacted')`, 10000);
+    assert.deepEqual(await look(btn('Dan', 'data-react-note')), { sending: false, disabled: false, busy: null, lit: true, anim: 'none' });
+
+    // A repost, slow too.
+    await x.evaluate(`(() => { const r = ${row('Cal')}; r.querySelector('.notif-act[data-repost-note]').click(); r.querySelector('.notif-repost-choice').click(); })()`);
+    await sleep(300);
+    assert.equal((await look(btn('Cal', 'data-repost-note'))).sending, true, 'the repost button says nothing while the repost is out');
+    await x.waitFor(`${btn('Cal', 'data-repost-note')}.classList.contains('reposted')`, 10000);
+    assert.equal((await look(btn('Cal', 'data-repost-note'))).sending, false);
+
+    // Refused: back to dark and tappable, not lit.
+    mode = 'refuse';
+    await x.evaluate(`(() => { const r = ${row('Bea')}; r.querySelector('.notif-act[data-react-note]').click(); return 1; })()`);
+    await x.waitFor(`!!document.querySelector('.emoji-quick-cell')`, 10000);
+    await x.evaluate(`document.querySelector('.emoji-quick-cell').click()`);
+    await sleep(200);
+    assert.equal((await look(btn('Bea', 'data-react-note'))).sending, true);
+    await x.waitFor(`!${btn('Bea', 'data-react-note')}.classList.contains('sending')`, 30000);
+    assert.deepEqual(await look(btn('Bea', 'data-react-note')), { sending: false, disabled: false, busy: null, lit: false, anim: 'none' }, 'a refused reaction left the heart lit or stuck');
+  } finally { x.close(); }
+});

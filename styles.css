@@ -6810,6 +6810,11 @@ html:has(#view-main:not(.hidden) > #relax-status:not(.hidden)) .relax-status-lis
 @keyframes lit-pop-beat { 0% { transform: scale(1); } 40% { transform: scale(1.28); } 70% { transform: scale(0.94); } 100% { transform: scale(1); } }
 @keyframes lit-pop-hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-3px) scale(1.1); } 75% { transform: translateY(0.5px); } }
 @keyframes lit-pop-turn { from { transform: rotate(0); } to { transform: rotate(180deg); } }
+/* Sending (actSending): the bolt's in-flight look, gold and pulsing, until the relays answer. */
+.notif-act.sending:disabled { opacity: 1; cursor: progress; color: var(--gold); }
+.notif-act.sending { animation: balance-pulse 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .notif-act.sending { animation: none; } }
+html.reduce-balance-motion .notif-act.sending { animation: none; }
 @media (prefers-reduced-motion: reduce) { .notif-act.lit-pop svg { animation: none; } }
 html.reduce-balance-motion .notif-act.lit-pop svg { animation: none; }
 @media (prefers-reduced-motion: reduce) { .notif-act.zapping, .peek-bolt.zapping { animation: none; } }

@@ -60,7 +60,9 @@ function nostrTools() {
 // `tls` ({ key, cert }) makes it a wss:// server and `http` ((req, res) => void) answers plain GETs, which is how
 // a store-screenshot run serves a person's picture from a hostname Chrome has been told to send here.
 // `onEvent(event, { push, events })` sees each event a client publishes, after it is stored: a pretend wallet answers there.
-function startRelay({ delayMs = 0, tls = null, http: onHttp = null, onEvent = null } = {}) {
+// `okFor(event)`, when given, shapes the relay's answer to a published event: { delayMs, ok,
+// message }. A slow or refusing relay, for what the panel shows while it waits and when it fails.
+function startRelay({ delayMs = 0, tls = null, http: onHttp = null, onEvent = null, okFor = null } = {}) {
   const events = [];
   const log = [];
   const live = new Set();   // open subscriptions, so an event arriving later is pushed to them
@@ -132,9 +134,15 @@ function startRelay({ delayMs = 0, tls = null, http: onHttp = null, onEvent = nu
         } else if (msg[0] === 'CLOSE') {
           for (const e of [...live]) if (e.socket === socket && e.sub === msg[1]) live.delete(e);
         } else if (msg[0] === 'EVENT') {
-          push(msg[1]);
-          send(['OK', msg[1].id, true, '']);
-          if (onEvent) { try { onEvent(msg[1], { push, events }); } catch (_) { /* a hook must not break the relay */ } }
+          const how = (okFor && okFor(msg[1])) || {};
+          const ev = msg[1];
+          const answer = () => {
+            if (how.ok === false) { send(['OK', ev.id, false, how.message || 'blocked: refused']); return; }
+            push(ev);
+            send(['OK', ev.id, true, '']);
+            if (onEvent) { try { onEvent(ev, { push, events }); } catch (_) { /* a hook must not break the relay */ } }
+          };
+          if (how.delayMs) setTimeout(answer, how.delayMs); else answer();
         }
       }
     });

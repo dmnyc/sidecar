@@ -8746,8 +8746,10 @@
       // the slowest relay took. publishReaction signs only as the active account.
       const who = state.activePubkey;
       const counted = noteReactionUse(who, ch);
+      actSending(reactButtonsFor(ev.id), true);
       try {
         await publishReaction(ev, ch);
+        actSending(reactButtonsFor(ev.id), false); // first, so the pop plays at full strength
         // The chip is what makes this durable feedback. The toast says it happened;
         // the chip is still there tomorrow, which is when you want to know whether
         // you already answered something. A minimal event shape: the picker is
@@ -8755,6 +8757,7 @@
         addMyReaction(ev.id, { content: ch, tags: [] }, who, { pop: true });
         toast(t('Reacted {{reaction}}', { reaction: ch }), 'success');
       } catch (e2) {
+        actSending(reactButtonsFor(ev.id), false);
         counted.then((prev) => undoReactionUse(who, ch, prev)).catch(() => {});
         toast(e2.message, 'error');
       }
@@ -8767,7 +8770,8 @@
   //
   // The content is the stringified original, which is what NIP-18 asks for: it lets a
   // client render the repost without going and finding the note first.
-  async function publishRepost(target) {
+  // `beforeLit`, when given, runs once the relays have it and before the button lights.
+  async function publishRepost(target, { beforeLit } = {}) {
     // NIP-18 requires a relay here. The author's own write relay is where the note is
     // likeliest to be; ours, which the repost goes to, is the fallback.
     const relay = (await authorRelayHint(target.pubkey)) || (await postRelays())[0] || '';
@@ -8789,6 +8793,7 @@
     };
     const signed = await call({ type: 'SIDECAR_OWNER_SIGN', event, expectedPubkey: state.activePubkey });
     await publishSigned(signed);
+    if (beforeLit) beforeLit();
     markMyAnswer(signed.pubkey, 'repost', target.id, { pop: true });
     return signed;
   }
@@ -8916,6 +8921,27 @@
     if (dark.length) { dark.forEach(litPop); _justLit.delete(key); }
     else if (!buttons.length) _justLit.set(key, Date.now());
   }
+  // SENDING: between the tap and the relays' answer, which can take seconds, the button
+  // pulses in gold as the bolt does while a zap is out (balance-pulse), and cannot be tapped
+  // again. It lights (and pops) when the answer comes, or goes back to how it was if the
+  // send fails. Reduce motion keeps the gold and leaves out the pulse (CSS).
+  function actSending(buttons, on) {
+    for (const b of buttons) {
+      if (on) {
+        b.dataset.wasDisabled = b.disabled ? '1' : '';
+        b.disabled = true;
+        b.classList.add('sending');
+        b.setAttribute('aria-busy', 'true');
+      } else if (b.classList.contains('sending')) {
+        b.classList.remove('sending');
+        b.removeAttribute('aria-busy');
+        b.disabled = b.dataset.wasDisabled === '1';
+        delete b.dataset.wasDisabled;
+      }
+    }
+  }
+  const reactButtonsFor = (noteId) => [...document.querySelectorAll('.notif-act[data-react-note="' + cssEscape(noteId) + '"]')];
+
   function takeJustLit(btn, key) {
     const at = _justLit.get(key);
     if (at === undefined) return;
@@ -11236,13 +11262,15 @@
       repostNow.addEventListener('click', async (e) => {
         stop(e);
         repostNow.disabled = true;
+        actSending([repostBtn], true);
         try {
-          await publishRepost(ev);
+          await publishRepost(ev, { beforeLit: () => actSending([repostBtn], false) });
           closeChoices();
           toast(t('Reposted'), 'success');
         } catch (e2) {
           err.textContent = e2.message;
         } finally {
+          actSending([repostBtn], false);
           repostNow.disabled = false;
         }
       });
