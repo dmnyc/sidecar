@@ -30,7 +30,7 @@ const ZAPREQ = self.SidecarZapRequests;
 
 // Default bootstrap relays live in relay-policy.js so the worker, panel, relay-doctor,
 // and PRIVACY.md drift check share one source of truth.
-const DEFAULT_RELAYS = RELAY_POLICY.DEFAULT_RELAYS;
+const DEFAULT_RELAYS = self.SidecarRelayPolicy.DEFAULT_RELAYS;
 
 const AUTO_LOCK_ALARM = 'sidecar-auto-lock';
 // Idle auto-lock, in minutes. Applied only when the user has never touched the

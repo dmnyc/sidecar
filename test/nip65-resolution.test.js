@@ -629,13 +629,15 @@ test('A CACHED LIST EXPIRES AFTER NIP65_TTL AND PICKS UP EXTERNAL EDITS', async 
 
   const first = await ctx.getNip65Info(PK);
   assert.deepEqual([...first.list.write], ['wss://declared-both', 'wss://declared-write']);
-  assert.equal(queries, 1);
+  // One lookup asks the configured relays and the NIP-65 indexers side by side.
+  const afterFirst = queries;
+  assert.ok(afterFirst >= 1);
 
   // Within TTL: served from cache without touching the relays.
   now += ctx.NIP65_TTL - 1000;
   current = { ...listEvent, created_at: 2, tags: [['r', 'wss://external-edit']] };
   const cached = await ctx.getNip65Info(PK);
-  assert.equal(queries, 1, 'still fresh within NIP65_TTL');
+  assert.equal(queries, afterFirst, 'still fresh within NIP65_TTL');
   assert.deepEqual([...cached.list.write], ['wss://declared-both', 'wss://declared-write']);
 
   // Past TTL: queries relays again, adopts the external edit, and updates auth relays & UI.
@@ -643,7 +645,7 @@ test('A CACHED LIST EXPIRES AFTER NIP65_TTL AND PICKS UP EXTERNAL EDITS', async 
   const refreshed = await ctx.getNip65Info(PK);
   assert.equal(refreshed.resolved, true);
   assert.deepEqual([...refreshed.list.write], ['wss://external-edit']);
-  assert.ok(queries >= 2, 'queried relays after TTL expired');
+  assert.ok(queries > afterFirst, 'queried relays after TTL expired');
   assert.deepEqual(ctx.__authRefreshes, [PK], 'active account auth allowlist refreshed on change');
   assert.equal(ctx.__repaints(), 1, 'registered relay repainters notified on change');
 });
