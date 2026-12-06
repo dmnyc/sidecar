@@ -2573,5 +2573,6 @@
   "Reply to this post": "Válasz erre a bejegyzésre",
   "Your reply opens as soon as the post in progress is out.": "A válaszod megnyílik, amint a folyamatban lévő bejegyzés kimegy.",
   "That isn’t a post you can reply to.": "Ez nem olyan bejegyzés, amelyre válaszolni lehet.",
-  "Couldn’t find a post where you clicked.": "Nem található bejegyzés ott, ahová kattintottál."
+  "Couldn’t find a post where you clicked.": "Nem található bejegyzés ott, ahová kattintottál.",
+  "That relay is already in your list.": "Ez a relé már szerepel a listádon."
 }

@@ -2478,5 +2478,6 @@
   "Reply to this post": "이 게시물에 답글",
   "Your reply opens as soon as the post in progress is out.": "진행 중인 게시물이 올라가는 대로 답글이 열립니다.",
   "That isn’t a post you can reply to.": "답글을 달 수 있는 게시물이 아닙니다.",
-  "Couldn’t find a post where you clicked.": "클릭한 위치에서 게시물을 찾을 수 없습니다."
+  "Couldn’t find a post where you clicked.": "클릭한 위치에서 게시물을 찾을 수 없습니다.",
+  "That relay is already in your list.": "해당 릴레이는 이미 목록에 있어요."
 }

@@ -2573,5 +2573,6 @@
   "Reply to this post": "इस पोस्ट का जवाब दें",
   "Your reply opens as soon as the post in progress is out.": "जारी पोस्ट के जाते ही आपका जवाब खुल जाएगा।",
   "That isn’t a post you can reply to.": "यह कोई ऐसी पोस्ट नहीं है जिसका आप जवाब दे सकें।",
-  "Couldn’t find a post where you clicked.": "जहाँ आपने क्लिक किया, वहाँ कोई पोस्ट नहीं मिली।"
+  "Couldn’t find a post where you clicked.": "जहाँ आपने क्लिक किया, वहाँ कोई पोस्ट नहीं मिली।",
+  "That relay is already in your list.": "यह रिले पहले से आपकी सूची में है।"
 }

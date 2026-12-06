@@ -2668,5 +2668,6 @@
   "Reply to this post": "Responder a esta publicación",
   "Your reply opens as soon as the post in progress is out.": "Tu respuesta se abrirá en cuanto salga la publicación en curso.",
   "That isn’t a post you can reply to.": "Eso no es una publicación a la que puedas responder.",
-  "Couldn’t find a post where you clicked.": "No se encontró ninguna publicación donde hiciste clic."
+  "Couldn’t find a post where you clicked.": "No se encontró ninguna publicación donde hiciste clic.",
+  "That relay is already in your list.": "Ese relay ya está en tu lista."
 }
