@@ -69,7 +69,7 @@ function fakeSocket(plan) {
     close() { this.readyState = 3; }
   };
 }
-function run(plan, filter = { kinds: [0], authors: [PK] }) {
+function run(plan, filter = { kinds: [0], authors: [PK] }, extra = {}) {
   const WS = fakeSocket(plan);
   WS.OPEN = 1;
   const pool = new NT.SimplePool({ websocketImplementation: WS, enableReconnect: true });
@@ -77,7 +77,7 @@ function run(plan, filter = { kinds: [0], authors: [PK] }) {
   // eslint-disable-next-line no-new-func
   const poolQueryAnswered = new Function('poolSubscribeManyEose',
     `${EOSE_LINE}\n${BASE_LINE}\n${lift('function poolQueryAnswered(')}\nreturn poolQueryAnswered;`)(poolSubscribeManyEose);
-  return poolQueryAnswered(Object.keys(plan), filter, { maxWait: 500 })
+  return poolQueryAnswered(Object.keys(plan), filter, Object.assign({ maxWait: 500 }, extra))
     .finally(() => pool.destroy());
 }
 
@@ -193,4 +193,27 @@ test('the vendored relay still checks matchFilters before handing an event on', 
   const vendored = fs.readFileSync(path.join(ROOT, 'nostr-tools.js'), 'utf8');
   assert.match(vendored, /if \(this\.verifyEvent\(event\) && matchFilters\(so\.filters, event\)\) \{\s*so\.onevent\(event\);/,
     'nostr-tools no longer filters events by the subscription\'s filters; the panel\'s own author checks are now the only guard');
+});
+
+// ---- until: a cutoff another query decides ------------------------------------------
+//
+// The kind:10002 lookup ends its indexer half early once your own relays have returned
+// your list. Ending early must keep what already arrived: one indexer that stays silent
+// must not throw away the list another indexer sent.
+
+test('until ends the read early and keeps what already arrived', async () => {
+  const t0 = Date.now();
+  const cut = new Promise((r) => setTimeout(r, 100));
+  const res = await run({ 'wss://a.example': [profile], 'wss://quiet.example': 'silent' }, undefined, { maxWait: 4000, until: cut });
+  assert.ok(Date.now() - t0 < 1000, 'the silent relay does not hold the read for maxWait');
+  assert.equal(res.answered, true);
+  assert.equal(res.complete, false);
+  assert.deepEqual(res.events.map((e) => e.id), [profile.id]);
+});
+
+test('until cutting off a read where nobody spoke is not an answer', async () => {
+  const cut = new Promise((r) => setTimeout(r, 100));
+  const res = await run({ 'wss://quiet.example': 'silent' }, undefined, { maxWait: 4000, until: cut });
+  assert.equal(res.answered, false);
+  assert.deepEqual(res.events, []);
 });

@@ -5841,6 +5841,9 @@
     // complete: false. For a read that must wait for every relay (a replaceable record
     // whose copies differ by relay) but cannot wait on one that never connects.
     const capMs = params && params.capMs;
+    // until (opt-in): a promise; when it settles, resolve like capMs does, with whatever
+    // has arrived. For a cutoff that depends on another query's answer.
+    const until = params && params.until;
     // trace (opt-in, for the debug log): an object filled in as each relay settles, keyed by
     // URL: { how: 'pending' | 'answered' | 'silent' | 'unreached' | 'closed', ms, events,
     // reason }. Live, so a caller can report the relays still pending while it waits.
@@ -5848,6 +5851,7 @@
     const subParams = Object.assign({}, params);
     delete subParams.settleAfter;
     delete subParams.capMs;
+    delete subParams.until;
     delete subParams.trace;
     return new Promise((resolve) => {
       const events = [];
@@ -5873,9 +5877,10 @@
         clearTimeout(settleTimer);
         clearTimeout(capTimer);
         resolve({ events, answered, unreached, silent, complete: left === 0 });
-        if (settleAfter || capMs) for (const sub of subs) { try { sub.close(); } catch (_) {} }
+        if (settleAfter || capMs || until) for (const sub of subs) { try { sub.close(); } catch (_) {} }
       };
       if (capMs) capTimer = setTimeout(finish, capMs);
+      if (until) Promise.resolve(until).then(finish, finish);
       for (const url of urls) {
         if (done) break;
         const tr = trace ? (trace[url] = { how: 'pending', ms: null, events: 0 }) : null;
@@ -6418,6 +6423,16 @@
 
   // Distinguishes "the lookup ran out of time" from every value the pool can return.
   const NIP65_TIMED_OUT = Symbol('nip65-timeout');
+  // How long the indexer half of a lookup may run on once your own relays have returned
+  // your list: until this long after the lookup began, and at least the second figure
+  // after your relays answered. See lookupNip65Info.
+  const NIP65_INDEXER_GRACE_MS = 1000;
+  const NIP65_INDEXER_GRACE_AFTER_MS = 300;
+  // When the indexers last said nothing before being cut off, if they have not answered
+  // since. Within NIP65_INDEXER_QUIET_MS of that, a lookup waits only the second figure:
+  // their connections are already open, so a live indexer has no handshake left to make.
+  let nip65IndexersQuietAt = 0;
+  const NIP65_INDEXER_QUIET_MS = 2 * 60 * 1000;
 
   async function loadNip65Store() {
     try {
@@ -6549,9 +6564,9 @@
       // the 6s race; read as "no list", that got cached for the session AND deleted the
       // remembered list from disk, the one thing that would have carried the account
       // through the outage.
-      const lookup = (relays) => relays.length
+      const lookup = (relays, cutoff) => relays.length
         ? Promise.race([
-          poolQueryAnswered(relays, { kinds: [10002], authors: [pubkey], limit: 1 })
+          poolQueryAnswered(relays, { kinds: [10002], authors: [pubkey], limit: 1 }, cutoff ? { until: cutoff } : undefined)
             // Only this account's own events: a relay is not obliged to honor the
             // filter, and a crossed kind:10002 would otherwise stand in for the list.
             //
@@ -6571,7 +6586,36 @@
           new Promise((res) => setTimeout(() => res(NIP65_TIMED_OUT), 6000)),
         ])
         : Promise.resolve(NIP65_TIMED_OUT);
-      const [fromConfigured, fromIndexers, fromRemembered] = await Promise.all([lookup(configured), lookup(nip65Indexers), lookup(extra)]);
+      // THE INDEXERS DO NOT HOLD UP A LIST YOUR OWN RELAYS ALREADY GAVE. An indexer that
+      // accepts the connection and then says nothing would otherwise keep every cold
+      // lookup waiting the full six seconds, and the Profile tab runs two of them back to
+      // back (the profile read, then the editor's own reload). So once the configured half
+      // has come back WITH this account's list, the indexer half gets a short grace, long
+      // enough for a live indexer (they answer well inside a second) to bring a newer
+      // copy. Then the half ends with what it has: a list an indexer already sent is kept
+      // even while another indexer stays silent, and an indexer half that got no answer
+      // reads as timed out, which here only ever means "added nothing".
+      //
+      // Only then. When the configured relays answer "no list", the indexers are the one
+      // place a list can still turn up, and missing it would put the starter list in the
+      // editor over a real one, so they keep the full window. When the configured relays
+      // do not answer, nothing changes either: the indexers are all there is.
+      //
+      // And when the last lookup already found the indexers silent, minutes ago at most,
+      // this one does not pay the full grace again: the Profile tab's two lookups would
+      // otherwise each pay it. Any answer from them puts the full grace back.
+      const t0 = Date.now();
+      const configuredHalf = lookup(configured);
+      const quiet = nip65IndexersQuietAt && Date.now() - nip65IndexersQuietAt < NIP65_INDEXER_QUIET_MS;
+      const indexerCutoff = configuredHalf.then((ev) => (ev && ev !== NIP65_TIMED_OUT
+        ? new Promise((res) => setTimeout(res, Math.max(
+          quiet ? 0 : NIP65_INDEXER_GRACE_MS - (Date.now() - t0), NIP65_INDEXER_GRACE_AFTER_MS)))
+        : new Promise(() => {})));
+      const [fromConfigured, fromIndexers, fromRemembered] = await Promise.all([configuredHalf, lookup(nip65Indexers, indexerCutoff), lookup(extra)]);
+      // Only a lookup that gave them the full grace re-arms this, so an indexer that comes
+      // back slower than the short grace is given the full one again within minutes.
+      if (fromIndexers !== NIP65_TIMED_OUT) nip65IndexersQuietAt = 0;
+      else if (nip65Indexers.length && !quiet) nip65IndexersQuietAt = Date.now();
       const events = [fromConfigured, fromIndexers, fromRemembered].filter((e) => e && e !== NIP65_TIMED_OUT);
       const ev = events.sort((a, b) => b.created_at - a.created_at)[0] || null;
       if (ev || (configured.length ? fromConfigured !== NIP65_TIMED_OUT : fromIndexers !== NIP65_TIMED_OUT)) gotEvent = true;

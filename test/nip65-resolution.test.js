@@ -123,6 +123,10 @@ function harness(deps = {}) {
       liftLine(/const NIP65_TTL = [^;]+;/, 'NIP65_TTL'),
       liftLine(/const NIP65_STORE = '[^']*';/, 'NIP65_STORE'),
       liftLine(/const NIP65_TIMED_OUT = Symbol\([^)]*\);/, 'NIP65_TIMED_OUT'),
+      liftLine(/const NIP65_INDEXER_GRACE_MS = \d+;/, 'NIP65_INDEXER_GRACE_MS'),
+      liftLine(/const NIP65_INDEXER_GRACE_AFTER_MS = \d+;/, 'NIP65_INDEXER_GRACE_AFTER_MS'),
+      liftLine(/let nip65IndexersQuietAt = 0;/, 'nip65IndexersQuietAt'),
+      liftLine(/const NIP65_INDEXER_QUIET_MS = [^;]+;/, 'NIP65_INDEXER_QUIET_MS'),
       liftLine(/const nip65Cache = new Map\(\);[^\n]*/, 'nip65Cache'),
       liftLine(/const nip65FetchedAt = new Map\(\);[^\n]*/, 'nip65FetchedAt'),
       liftLine(/const nip65Inflight = new Map\(\);/, 'nip65Inflight'),
@@ -144,6 +148,8 @@ function harness(deps = {}) {
       lift('async function loadNip65Editor('),
       'globalThis.NIP65_TTL = NIP65_TTL;',
       'globalThis.nip65Cache = nip65Cache;',
+      "Object.defineProperty(globalThis, 'nip65IndexersQuietAt', { get: () => nip65IndexersQuietAt, set: (v) => { nip65IndexersQuietAt = v; } });",
+      'globalThis.NIP65_INDEXER_QUIET_MS = NIP65_INDEXER_QUIET_MS;',
       'globalThis.nip65FetchedAt = nip65FetchedAt;',
       'globalThis.getNip65Info = getNip65Info;',
       'globalThis.getNip65 = getNip65;',
@@ -367,10 +373,13 @@ test('retrying drops the remembered list so the next load is a real lookup', asy
 // that query returns ('hang' for a promise that never settles).
 function sweep(ctx, byFirst) {
   const seen = [];
-  ctx.poolQueryAnswered = async (relays) => {
+  ctx.poolQueryAnswered = async (relays, filter, params) => {
     seen.push([...relays]);
     const r = byFirst[relays[0]];
-    if (r === 'hang') return new Promise(() => {});
+    // A hung relay set still honors the pool's `until` cutoff, as the real pool does.
+    if (r === 'hang') return params && params.until
+      ? params.until.then(() => ({ events: [], answered: false }))
+      : new Promise(() => {});
     if (r === 'unreachable') return { events: [], answered: false };
     return { events: r ? [r] : [], answered: true };
   };
@@ -429,6 +438,125 @@ test('a hanging indexer half never blocks an answer from configured relays', asy
   const info = await ctx.getNip65Info(PK);
   assert.equal(info.resolved, true);
   assert.deepEqual([...info.list.read], ['wss://declared-both', 'wss://declared-read']);
+});
+
+test('a hanging indexer half costs only its short grace once configured relays return the list', async () => {
+  const ctx = harness();
+  const firstIndexer = ctx.SidecarRelayPolicy.NIP65_INDEXER_RELAYS[0];
+  sweep(ctx, { 'wss://configured': listEvent, [firstIndexer]: 'hang' });
+  const t0 = Date.now();
+  const info = await ctx.getNip65Info(PK);
+  const ms = Date.now() - t0;
+  assert.equal(info.resolved, true);
+  assert.ok(ms < 2500, `settled in ${ms}ms, not the six-second window`);
+});
+
+test('right after the indexers were found silent, the next lookup waits only the short grace', async () => {
+  const ctx = harness();
+  const firstIndexer = ctx.SidecarRelayPolicy.NIP65_INDEXER_RELAYS[0];
+  sweep(ctx, { 'wss://configured': listEvent, [firstIndexer]: 'hang' });
+  const t0 = Date.now();
+  await ctx.getNip65Info(PK);
+  const first = Date.now() - t0;
+  const t1 = Date.now();
+  await ctx.getNip65Info(PK, { force: true });
+  const second = Date.now() - t1;
+  assert.ok(first >= 900, `the first lookup gives the indexers their full grace (${first}ms)`);
+  assert.ok(second < 700, `the second does not pay it again (${second}ms)`);
+});
+
+test('an indexer that answers puts the full grace back', async () => {
+  const ctx = harness();
+  const firstIndexer = ctx.SidecarRelayPolicy.NIP65_INDEXER_RELAYS[0];
+  let indexersUp = false;
+  ctx.poolQueryAnswered = async (relays, filter, params) => {
+    if (relays[0] === 'wss://configured') return { events: [listEvent], answered: true };
+    if (relays[0] === firstIndexer) {
+      const cut = params.until.then(() => ({ events: [], answered: false }));
+      if (!indexersUp) return cut;
+      return Promise.race([cut, new Promise((r) => setTimeout(() => r({ events: [newer], answered: true }), 600))]);
+    }
+    return { events: [], answered: true };
+  };
+  await ctx.getNip65Info(PK); // silent with the full grace: the short grace is armed
+  indexersUp = true;
+  // Back, but slower than the short grace: this lookup cuts them off again.
+  const missed = await ctx.getNip65Info(PK, { force: true });
+  assert.deepEqual([...missed.list.read], ['wss://declared-both', 'wss://declared-read']);
+  // That cut does not re-arm the short grace, so once it lapses the full grace returns.
+  ctx.nip65IndexersQuietAt -= ctx.NIP65_INDEXER_QUIET_MS;
+  const info = await ctx.getNip65Info(PK, { force: true });
+  assert.deepEqual([...info.list.read], ['wss://newer']);
+});
+
+test('an indexer that answers inside the short grace puts the full grace back at once', async () => {
+  const ctx = harness();
+  const firstIndexer = ctx.SidecarRelayPolicy.NIP65_INDEXER_RELAYS[0];
+  let indexersUp = false;
+  ctx.poolQueryAnswered = async (relays, filter, params) => {
+    if (relays[0] === 'wss://configured') return { events: [listEvent], answered: true };
+    if (relays[0] === firstIndexer) {
+      if (!indexersUp) return params.until.then(() => ({ events: [], answered: false }));
+      return { events: [], answered: true };
+    }
+    return { events: [], answered: true };
+  };
+  await ctx.getNip65Info(PK);
+  assert.ok(ctx.nip65IndexersQuietAt > 0);
+  indexersUp = true;
+  await ctx.getNip65Info(PK, { force: true });
+  assert.equal(ctx.nip65IndexersQuietAt, 0);
+});
+
+test('an indexer that answers inside the grace still brings a newer list', async () => {
+  const ctx = harness();
+  const firstIndexer = ctx.SidecarRelayPolicy.NIP65_INDEXER_RELAYS[0];
+  ctx.poolQueryAnswered = async (relays) => {
+    if (relays[0] === 'wss://configured') return { events: [listEvent], answered: true };
+    if (relays[0] === firstIndexer) {
+      await new Promise((r) => setTimeout(r, 500));
+      return { events: [newer], answered: true };
+    }
+    return { events: [], answered: true };
+  };
+  const info = await ctx.getNip65Info(PK);
+  assert.deepEqual([...info.list.read], ['wss://newer']);
+});
+
+test('a list one indexer already sent survives the cutoff while another indexer stays silent', async () => {
+  const ctx = harness();
+  const firstIndexer = ctx.SidecarRelayPolicy.NIP65_INDEXER_RELAYS[0];
+  // The indexer half as the real pool reports it at the cutoff: one indexer sent a newer
+  // list, the others never finished, so the read is cut short with that event in hand.
+  ctx.poolQueryAnswered = async (relays, filter, params) => {
+    if (relays[0] === 'wss://configured') return { events: [listEvent], answered: true };
+    if (relays[0] === firstIndexer) {
+      assert.ok(params && params.until, 'the indexer half is given a cutoff');
+      await params.until;
+      return { events: [newer], answered: true, complete: false };
+    }
+    return { events: [], answered: true };
+  };
+  const t0 = Date.now();
+  const info = await ctx.getNip65Info(PK);
+  assert.ok(Date.now() - t0 < 2500);
+  assert.deepEqual([...info.list.read], ['wss://newer']);
+});
+
+test('when configured relays say "no list", a slower indexer still gets its full window', async () => {
+  const ctx = harness();
+  const firstIndexer = ctx.SidecarRelayPolicy.NIP65_INDEXER_RELAYS[0];
+  ctx.poolQueryAnswered = async (relays) => {
+    if (relays[0] === firstIndexer) {
+      await new Promise((r) => setTimeout(r, 1800));
+      return { events: [listEvent], answered: true };
+    }
+    return { events: [], answered: true };
+  };
+  const info = await ctx.getNip65Info(PK);
+  assert.equal(info.resolved, true);
+  assert.notEqual(info.list, null, 'the list the indexer held, not the starter list');
+  assert.deepEqual([...info.list.write], ['wss://declared-both', 'wss://declared-write']);
 });
 
 test('empty indexers never declare "no list" when configured relays hang', async () => {
