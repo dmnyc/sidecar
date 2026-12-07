@@ -2697,5 +2697,6 @@
   "{{relay}} isn’t answering": "{{relay}} לא עונה",
   "No answer since {{date}}. You can swap it for another relay, or keep it.": "אין תשובה מאז {{date}}. אפשר להחליף אותו בריליי אחר, או להשאיר אותו.",
   "Keep it": "להשאיר",
-  "{{current}} of {{total}}": "{{current}} מתוך {{total}}"
+  "{{current}} of {{total}}": "{{current}} מתוך {{total}}",
+  "Publish anyway": "לפרסם בכל זאת"
 }

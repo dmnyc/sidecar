@@ -2601,5 +2601,6 @@
   "{{relay}} isn’t answering": "{{relay}} जवाब नहीं दे रहा",
   "No answer since {{date}}. You can swap it for another relay, or keep it.": "{{date}} से कोई जवाब नहीं। आप इसे किसी दूसरे रिले से बदल सकते हैं, या रख सकते हैं।",
   "Keep it": "रखें",
-  "{{current}} of {{total}}": "{{total}} में से {{current}}"
+  "{{current}} of {{total}}": "{{total}} में से {{current}}",
+  "Publish anyway": "फिर भी प्रकाशित करें"
 }

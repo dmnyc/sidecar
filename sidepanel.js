@@ -20086,9 +20086,38 @@
     body.append(err);
 
     const publish = h('button', { className: 'primary', textContent: t('Publish profile') });
-    publish.addEventListener('click', async () => {
+    // CLEARING A PROFILE IS ALLOWED, AND ASKED ABOUT FIRST. The background's wipe check
+    // refuses a profile that drops the bio, picture, verified name, Lightning address or
+    // display name (replaceable-baseline.js), because a client that loses fields on a bad
+    // read is how profiles get wiped. Here the person emptied the fields themselves, so the
+    // refusal becomes a question: what goes, in its own full-width row in place of the
+    // button, and Publish anyway sends it with the check confirmed. Any change to the form
+    // takes the question away, so the answer is only ever about what it described.
+    const actions = h('div', { className: 'actions' }, [publish]);
+    const clearMsg = h('p', { className: 'confirm-msg' });
+    const clearYes = h('button', { type: 'button', className: 'secondary del-confirm', textContent: t('Publish anyway') });
+    const clearNo = h('button', { type: 'button', className: 'ghost', textContent: t('Cancel') });
+    const clearRow = h('div', { className: 'relay-add-confirm profile-clear-confirm' }, [
+      clearMsg, h('div', { className: 'relay-add-confirm-actions' }, [clearYes, clearNo]),
+    ]);
+    clearRow.hidden = true;
+    const closeClear = () => {
+      if (clearRow.hidden) return;
+      clearRow.hidden = true;
+      actions.hidden = false;
+    };
+    clearNo.addEventListener('click', () => { closeClear(); publish.focus(); });
+    clearYes.addEventListener('click', () => runPublish(true));
+    // The body is the same element on every open; one set of listeners at a time.
+    if (body._clearListen) body._clearListen.abort();
+    body._clearListen = new AbortController();
+    body.addEventListener('input', closeClear, { signal: body._clearListen.signal });
+    body.addEventListener('change', closeClear, { signal: body._clearListen.signal });
+    publish.addEventListener('click', () => runPublish(false));
+    async function runPublish(confirmedDestructive) {
+      if (publish.disabled || clearYes.disabled) return;
       err.textContent = '';
-      publish.disabled = true;
+      publish.disabled = clearYes.disabled = clearNo.disabled = true;
       publish.textContent = t('Publishing…');
       try {
         const fields = { picture: draft.picture || '', banner: draft.banner || '' };
@@ -20113,20 +20142,28 @@
         // the day one of them is edited elsewhere.
         fields.offer = '';
         fields.clink_offer = '';
-        await publishProfile(fields, null);
+        await publishProfile(fields, null, { confirmedDestructive });
         hide($('view-profile-edit'));
         show($('view-main'));
         renderProfile();
         renderMain();
         toast(t('Profile published'), 'success');
       } catch (e) {
-        err.textContent = e.message;
-        publish.disabled = false;
+        publish.disabled = clearYes.disabled = clearNo.disabled = false;
         publish.textContent = t('Publish profile');
+        const f = e && e.destructive;
+        if (f && f.type === 'profile-fields' && !confirmedDestructive) {
+          clearMsg.textContent = describeFinding(f);
+          actions.hidden = true;
+          clearRow.hidden = false;
+          clearYes.focus();
+          return;
+        }
+        err.textContent = e.message;
         toast(e.message, 'error');
       }
-    });
-    body.append(h('div', { className: 'actions' }, [publish]));
+    }
+    body.append(actions, clearRow);
 
     hide($('view-main'));
     show($('view-profile-edit'));
@@ -20432,7 +20469,7 @@
 
   // Fetch-merge-sign-publish: preserve unknown fields, overlay edits, sign with the unlocked key, publish.
   // `pin` is for a caller that has one to hand (it unlocks if auto-lock raced); none of today's callers do.
-  async function publishProfile(fields, pin) {
+  async function publishProfile(fields, pin, opts) {
     // The account this edit is for, taken before anything slow. The sign names it, so a
     // switch of the active account while the profile is being fetched fails closed instead
     // of publishing one account's profile under another's key.
@@ -20445,7 +20482,10 @@
       else delete merged[k];
     });
     const event = { kind: 0, created_at: Math.floor(Date.now() / 1000), tags: [], content: JSON.stringify(merged) };
-    const signed = await call({ type: 'SIDECAR_OWNER_SIGN', event, pin, expectedPubkey: owner });
+    const signed = await call({
+      type: 'SIDECAR_OWNER_SIGN', event, pin, expectedPubkey: owner,
+      confirmedDestructive: !!(opts && opts.confirmedDestructive),
+    });
     await publishSigned(signed);
     // Refresh the shared profile cache with what we just published so the profile
     // view / previews reflect the edit immediately instead of a stale cached copy.

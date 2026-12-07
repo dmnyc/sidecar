@@ -84,7 +84,7 @@ test('THE SHAPE CHECK IS THE READER’S, RUN, NOT A COPY OF IT RE-TESTED', () =>
 test('an empty field removes the offer from the profile', () => {
   // publishProfile deletes empty-valued keys — pinned so the "cleared as easily as
   // set" promise in the editor's hint stays true.
-  const fn = lift(/async function publishProfile\(fields, pin\) \{[\s\S]*?\n  \}/, 'publishProfile');
+  const fn = lift(/async function publishProfile\(fields, pin(?:, opts)?\) \{[\s\S]*?\n  \}/, 'publishProfile');
   assert.match(fn, /if \(v\) merged\[k\] = v;\s*else delete merged\[k\];/);
 });
 

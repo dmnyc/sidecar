@@ -2601,5 +2601,6 @@
   "{{relay}} isn’t answering": "Το {{relay}} δεν απαντά",
   "No answer since {{date}}. You can swap it for another relay, or keep it.": "Καμία απάντηση από {{date}}. Μπορείς να το αντικαταστήσεις με άλλο relay ή να το κρατήσεις.",
   "Keep it": "Διατήρηση",
-  "{{current}} of {{total}}": "{{current}} από {{total}}"
+  "{{current}} of {{total}}": "{{current}} από {{total}}",
+  "Publish anyway": "Δημοσίευση παρ’ όλα αυτά"
 }
