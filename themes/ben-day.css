@@ -1350,6 +1350,8 @@
   box-shadow: none;
 }
 [data-theme="ben-day"] .first-post-balloon::after { bottom: auto; }
+/* The tail slants toward the composer button; right to left, the button is on the other side. */
+html[dir="rtl"][data-theme="ben-day"] .first-post-balloon::after { transform: scaleX(-1); }
 
 /* ---- THE ZAP! --------------------------------------------------------------------------
    The sound effect for the moment the app already marks with a bolt: .lightning-layer is
