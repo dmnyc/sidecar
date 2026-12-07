@@ -5531,7 +5531,9 @@ html .balances-hidden .wallet-balance.btc-joke::after { content: none; }
 }
 .menu-item:hover { background: var(--hover-medium); }
 .menu-item svg { width: 18px; height: 18px; flex-shrink: 0; color: var(--muted); }
-.menu-item.danger { color: var(--red); }
+/* A row in red, not a button: the shared .danger button rule would otherwise leave its
+   drop shadow and tracking on it. */
+.menu-item.danger { color: var(--red); box-shadow: none; letter-spacing: normal; }
 .menu-item.danger svg { color: var(--red); }
 
 /* ===== dev build indicator ===== */

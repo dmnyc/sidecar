@@ -196,7 +196,7 @@
 [data-theme="departures"] .primary,
 [data-theme="departures"] .secondary,
 [data-theme="departures"] .lav-btn,
-[data-theme="departures"] .danger,
+[data-theme="departures"] .danger:where(:not(.menu-item)),
 [data-theme="departures"] .relax-chip,
 [data-theme="departures"] .reload-banner-btn,
 [data-theme="departures"] .reload-banner-x,
@@ -259,7 +259,7 @@
 [data-theme="departures"] .primary,
 [data-theme="departures"] .secondary,
 [data-theme="departures"] .lav-btn,
-[data-theme="departures"] .danger,
+[data-theme="departures"] .danger:where(:not(.menu-item)),
 [data-theme="departures"] .relax-chip,
 [data-theme="departures"] .reload-banner-btn {
   font-family: var(--font-display);
@@ -276,7 +276,7 @@
   color: #F2F1EA;
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.6);
 }
-[data-theme="departures"] .danger { background: #FF8A70; color: #0E0E0D; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.6); }
+[data-theme="departures"] .danger:where(:not(.menu-item)) { background: #FF8A70; color: #0E0E0D; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.6); }
 /* Data is not lettering: an address on a button stays in the UI face and its own case. */
 [data-theme="departures"] .recv-addr,
 [data-theme="departures"] .recv-out > .secondary:not(.recv-copy),
