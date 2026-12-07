@@ -7,8 +7,9 @@
 // What this proves, against the real panel, the real full-size composer and the real worker:
 //   - a picked or pasted picture sends nothing until Post
 //   - choosing or pasting a picture never stripes the Media button: nothing is uploading
-//   - Post uploads before the review countdown, which then shows the link; canceling it and
-//     posting again sends nothing twice, and the note goes out with the URL and its imeta
+//   - Post uploads before the review countdown, striping each thumbnail as it goes, and the
+//     countdown then shows the link; canceling it and posting again sends nothing twice, and
+//     the note goes out with the URL and its imeta
 //   - a picture removed before Post is never uploaded, and its copy here is deleted
 //   - a picture missing from this browser stops Post instead of publishing without it
 //   - Save to relays uploads first, and the copy on the relays carries the URL
@@ -177,9 +178,15 @@ test('in the panel: nothing uploads until Post, a removed picture never does, an
     stored = await until(async () => { const s = await x.evaluate(STORED); return s.length === 1 && s; });
     assert.equal(stored.length, 1);
 
-    // POST UPLOADS FIRST, THEN COUNTS DOWN. By the time the countdown is up the picture has
-    // gone, and the countdown shows its link: when it ends the note goes straight out.
+    // POST UPLOADS FIRST, THEN COUNTS DOWN. Held open, so what it looks like while it goes can
+    // be seen: the thumbnail striped, as its own upload button stripes it.
+    await x.evaluate(`(() => { window.__hold = new Promise((r) => { window.__release = r; }); return true; })()`);
     await x.evaluate(`document.querySelector('#modal .actions button.primary').click()`);
+    await x.waitFor(`document.querySelectorAll('#modal .compose-thumb.is-uploading').length === 1`);
+    assert.equal(await x.evaluate(`!!document.querySelector('#modal .countdown-ring')`), false, 'the countdown started before the upload finished');
+    await x.evaluate(`(() => { window.__hold = null; window.__release(); return true; })()`);
+    // By the time the countdown is up the picture has gone, and the countdown shows its
+    // link: when it ends the note goes straight out.
     await x.waitFor(`!!document.querySelector('#modal .countdown-ring')`);
     assert.equal(await uploads(x), 1, 'the countdown started before the picture went up');
     const shownUrl = await x.evaluate(`document.querySelector('#modal .countdown-preview').innerHTML.match(/https:\\/\\/blossom\\.test\\/[0-9a-f]{64}\\.png/)?.[0] || ''`);
@@ -395,7 +402,10 @@ test('in the full-size composer: no stripes for a picture, and Post uploads befo
     await sleep(700);
     assert.equal(await uploads(tab), 0);
 
+    await tab.evaluate(`(() => { window.__hold = new Promise((r) => { window.__release = r; }); return true; })()`);
     await tab.evaluate(`document.getElementById('compose-post').click()`);
+    await until(() => tab.evaluate(`document.querySelectorAll('#compose-thumbs .compose-thumb.is-uploading').length === 1`));
+    await tab.evaluate(`(() => { window.__hold = null; window.__release(); return true; })()`);
     await until(() => tab.evaluate(`!!document.querySelector('#compose-countdown:not(.hidden) .countdown-ring')`));
     assert.equal(await uploads(tab), 1, 'the review window opened before the picture went up');
     const up = await tab.evaluate('window.__uploads');

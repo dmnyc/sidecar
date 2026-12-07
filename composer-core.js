@@ -3112,11 +3112,18 @@ window.SidecarCore = (function () {
     // A picture already going up from its row lands first; a failed one is tried again here.
     await Promise.allSettled([...uploadsNow.values()]);
     const forPk = forPubkey || deps.activePubkey();
-    return finalizeStaged(media, {
-      store: stagedStore(),
-      upload: (file, info) => uploadPrepared(file, forPk, { info }),
-      onProgress,
-    });
+    // ONE PICTURE AT A TIME, THE WAY ITS OWN UPLOAD BUTTON SENDS IT, so Post looks the same:
+    // each thumbnail striped while it goes, and its row busy if the list is drawn again. In
+    // order, and FAILS CLOSED as finalizeStaged does: the first that fails stops the rest,
+    // and the ones before it keep their URLs.
+    const staged = (media || []).filter(isStagedSlot);
+    let done = 0;
+    for (const m of staged) {
+      await uploadStagedNow(m, forPk);
+      done++;
+      if (onProgress) { try { onProgress(done, staged.length); } catch (_) {} }
+    }
+    return done;
   }
 
   // ---- NIP-92 imeta alt text, the write side ----
