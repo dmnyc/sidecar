@@ -347,6 +347,10 @@
     // 1.19.4. Checked against the Standard Ebooks text of The Time Machine (1895), Epilogue.
     // A writer the list did not already have.
     { text: 'If that is so, it remains for us to live as though it were not so.', who: 'H. G. Wells, 1895' },
+    // 1.20.0. Checked against the Wikisource transcription of A Christmas Carol (Rossetti), first
+    // published in Scribner's Monthly, January 1872, now known as In the Bleak Midwinter; its
+    // first four lines, run together as the Dickinson entry is. A writer the list did not have.
+    { text: 'In the bleak mid-winter frosty wind made moan, earth stood hard as iron, water like a stone.', who: 'Christina Rossetti, 1872' },
   ];
 
   // NEVER THE SAME ONE TWICE RUNNING. Independent draws from a short list collide often
@@ -20461,13 +20465,13 @@
           // pool order beneath, and the cut row says there is more. The order is set from the
           // pick, not from what is ticked now, so rows never move under a finger.
           const order = [...PICKED, ...POOL.filter((u) => !PICKED.includes(u))];
-          const list = h('div', { className: 'setup-relay-list' }, [h('div', { className: 'setup-relay-rows' }, order.map(row))]);
+          const list = h('div', { className: 'list flat setup-relay-list' }, [h('div', { className: 'setup-relay-rows' }, order.map(row))]);
           const parts = [...head(hasProfile ? t('Publish your profile') : t('Publish your relay list'))];
           if (hasProfile) {
             // As other people will see it. The cocktail name stands in for a skipped name,
             // which is what the account is called until it has one.
             const shown = name || (window.SidecarStreams && window.SidecarStreams.cocktailName(newPubkey)) || '';
-            const card = h('div', { className: 'setup-preview' }, [
+            const card = h('div', { className: 'list flat setup-preview' }, [
               avatarEl({ pubkey: newPubkey, picture: draft.picture }, 'avatar setup-preview-avatar'),
               h('div', { className: 'setup-preview-text' }, [
                 h('div', { className: 'setup-preview-name', textContent: shown, dir: 'auto' }),
@@ -24053,7 +24057,8 @@
       icon('chevron-down'),
     ]);
     suggestToggle.setAttribute('aria-expanded', 'false');
-    const suggestPanel = h('div', { className: 'nip65-suggest' });
+    // The relay list's own panel classes, so every theme draws the two boxes alike.
+    const suggestPanel = h('div', { className: 'list flat nip65-suggest' });
     suggestPanel.hidden = true;
     suggestToggle.addEventListener('click', () => {
       suggestPanel.hidden = !suggestPanel.hidden;

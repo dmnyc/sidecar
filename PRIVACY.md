@@ -71,7 +71,7 @@ Sidecar only talks to services **you choose**:
   relay list so other Nostr apps can find your profile and deliver replies. It
   offers a pool of nine open read/write relays (**relay.btcforplebs.com**,
   **nostr.data.haus**, **relay.snort.social**, **relay.nostr.net**,
-  **relay.primal.net**, **relay.ditto.pub**, **offchain.pub**,
+  **relay.primal.net**, **relay.ditto.pub**, **relay.damus.io**,
   **nostr.bitcoiner.social** and **relay.coinos.io**) and ticks three of them,
   chosen from your public key so new accounts spread across them; you choose
   two to four. Nothing is published until you tap Publish, and from then on

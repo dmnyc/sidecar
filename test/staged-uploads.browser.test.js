@@ -205,6 +205,13 @@ test('in the panel: nothing uploads until Post, a removed picture never does, an
     await x.waitFor(`document.querySelectorAll('#modal .compose-thumb.is-uploading').length === 1`);
     assert.deepEqual(await x.evaluate(uploadLook('#modal')), UPLOADING_LOOK, 'Post’s upload looks different from the row’s own');
     if (SHOTS) await x.screenshot(path.join(SHOTS, 'panel-uploading-from-post.png'));
+    // FOLDED, THE LINE UNDER THE THUMBNAILS SAYS IT. Open, the row says "Uploading…" and the
+    // line keeps its count; folded, the stripes were the only sign, so the line takes the word.
+    const line = `(() => { const l = document.querySelector('#modal .compose-media-toggle-label'); return [l.textContent, l.classList.contains('is-uploading')]; })()`;
+    assert.deepEqual(await x.evaluate(line), ['1 attachment', false], 'with the rows open, the line lost its count');
+    await x.evaluate(click('#modal .compose-media-toggle'));
+    assert.deepEqual(await x.evaluate(line), ['Uploading…', true], 'folded, the line does not say the picture is going up');
+    if (SHOTS) await x.screenshot(path.join(SHOTS, 'panel-uploading-folded.png'));
     assert.equal(await x.evaluate(`!!document.querySelector('#modal .countdown-ring')`), false, 'the countdown started before the upload finished');
     await x.evaluate(`(() => { window.__hold = null; window.__release(); return true; })()`);
     // By the time the countdown is up the picture has gone, and the countdown shows its
@@ -219,6 +226,7 @@ test('in the panel: nothing uploads until Post, a removed picture never does, an
     await sleep(300);
     assert.equal(await uploads(x), 1, 'canceling the countdown sent the picture again');
     assert.equal(await x.evaluate(STAGED_THUMBS('#modal')), 0, 'the uploaded picture still shows as waiting');
+    assert.deepEqual(await x.evaluate(line), ['1 attachment', false], 'the line still says Uploading… after the upload');
 
     // Post again, and Post now: no second upload, and the note goes out with its URL.
     await x.evaluate(`document.querySelector('#modal .actions button.primary').click()`);
