@@ -521,6 +521,14 @@
     if (profile.name != null && profile.name !== '') {
       store.accounts[pubkey].name = profile.name;
       store.accounts[pubkey].placeholderName = false;
+    } else if (profile.clearName && !store.accounts[pubkey].placeholderName) {
+      // The person cleared the name in their own profile. An empty name is otherwise
+      // ignored, so a profile read that comes back without one cannot wipe a name, but
+      // this is the one caller that means it: the account goes back to a placeholder,
+      // as an account that never had a name has, and stops showing the old one. One
+      // already on a placeholder keeps it, rather than drawing a new one every save.
+      store.accounts[pubkey].name = randomName();
+      store.accounts[pubkey].placeholderName = true;
     }
     if (profile.picture != null) store.accounts[pubkey].picture = profile.picture;
     await set({ [STORE_KEY]: store });

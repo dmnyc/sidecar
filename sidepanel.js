@@ -20495,6 +20495,9 @@
       pubkey: owner,
       name: merged.display_name || merged.name || '',
       picture: merged.picture || '',
+      // Published with no name at all: the account's stored name goes too, or the
+      // profile page and the account labels keep showing the one just cleared.
+      clearName: !(merged.display_name || merged.displayName || merged.name),
     });
     state = await call({ type: 'SIDECAR_GET_STATE' });
   }

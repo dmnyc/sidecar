@@ -84,6 +84,25 @@ test('every profile field can be cleared, after a confirmation', opts, async (t)
     assert.equal(published().length, 1, 'Publish anyway published nothing');
     assert.deepEqual(JSON.parse(published()[0].content), {});
     await x.waitFor(`document.getElementById('view-profile-edit').classList.contains('hidden')`, 5000);
+
+    // The cleared name is gone from the account too: the profile page and the account
+    // labels fall back to a placeholder, as for an account that never had a name.
+    const acct = async () => (await x.message({ type: 'SIDECAR_GET_STATE' })).result.accounts.find((a) => a.pubkey === x.me);
+    const after = await acct();
+    assert.notEqual(after.name, 'Tester', 'the account kept the cleared name');
+    assert.equal(after.placeholderName, true);
+    assert.equal(after.picture, '');
+    await x.waitFor(`!!document.querySelector('.profile-name')`, 10000);
+    await x.waitFor(`document.querySelector('.profile-name').textContent === ${JSON.stringify(after.name)}`, 10000);
+    assert.ok(!(await x.evaluate(`document.body.innerText.includes('Tester')`)), 'Tester still shows somewhere in the panel');
+
+    // Saving again with no name keeps the same placeholder, not a new one per save.
+    await x.evaluate(`document.querySelector('.profile-edit-cta').click()`);
+    await x.waitFor(`!document.getElementById('view-profile-edit').classList.contains('hidden')`, 5000);
+    await x.evaluate(`(() => { const ta = document.querySelector('#profile-edit-body textarea'); ta.value = 'new bio'; ta.dispatchEvent(new Event('input', { bubbles: true })); return 1; })()`);
+    await press('Publish profile');
+    await x.waitFor(`document.getElementById('view-profile-edit').classList.contains('hidden')`, 10000);
+    assert.equal((await acct()).name, after.name, 'a save without a name drew a new placeholder');
     assert.deepEqual(x.errors, []);
   } finally { x.close(); }
 });
