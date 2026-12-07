@@ -30,6 +30,7 @@ always a shipped release: work in progress gets an `## [1.20.0] — 2026-12-07
 - **The first-post balloon points at the composer button in right-to-left languages.**
 - **Sleepy Hollow’s and Metropolis’s accent buttons** match their primary button.
 - **A cut-off note in the reply block** fades its text instead of laying a colored band over Show more.
+- **Reply with Sidecar finds the post you right-clicked on a note that quotes another,** where it said it couldn’t find a post, or took the quoted note for the one you clicked.
 
 ## [1.19.4] — 2026-12-01
 
