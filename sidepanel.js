@@ -24066,8 +24066,12 @@
       .map((r) => [String(r.url || '').trim().toLowerCase().replace(/\/+$/, ''), !!r.read, !!r.write])
       .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)));
     const matchesPublished = () => publishedSig !== null && relaySig(relayList) === publishedSig;
+    // Held because the list is already out, the button says so: a dimmed button that does
+    // not say why is a dead end at the foot of the list, on touch and to a screen reader too.
     function paintPublishBtn() {
-      publishBtn.disabled = publishing || !loaded || loadState === 'unknown' || matchesPublished();
+      const same = matchesPublished();
+      publishBtn.disabled = publishing || !loaded || loadState === 'unknown' || same;
+      if (!publishing) publishBtn.textContent = same ? t('Relay list published') : t('Publish relay list');
     }
     // url -> result | 'checking'. Session-lived and keyed by URL rather than by index so
     // it survives adds, removes and reorders — the row a verdict belongs to is the one
@@ -24487,7 +24491,6 @@
         toast(e.message, 'error');
       }
       publishing = false;
-      publishBtn.textContent = t('Publish relay list');
       paintPublishBtn();
     }
 

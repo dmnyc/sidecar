@@ -21,8 +21,13 @@ test('Publish relay list is held while the list matches the published one', opts
     await x.evaluate(`document.querySelector('.tab[data-tab=profile]').click()`);
     await x.waitFor(`document.querySelectorAll('.nip65-row').length === 2 && document.querySelector('.nip65-status').textContent === 'Loaded from your published relay list.'`, 15000);
 
-    const btn = `[...document.querySelectorAll('.nip65-setting button')].find((b) => /^Publish(ing)? relay list|^Publishing/.test(b.textContent))`;
-    const held = () => x.evaluate(`${btn}.disabled`);
+    const btn = `document.querySelector('.nip65-publish button')`;
+    // Held, and saying why: the label names the state, and changes back with the list.
+    const held = async () => {
+      const [disabled, label] = await x.evaluate(`[${btn}.disabled, ${btn}.textContent]`);
+      assert.equal(label, disabled ? 'Relay list published' : 'Publish relay list', 'the label does not match the state');
+      return disabled;
+    };
     const status = () => x.evaluate(`document.querySelector('.nip65-status').textContent`);
     const writeBox = `document.querySelectorAll('.nip65-row')[0].querySelectorAll('input[type=checkbox]')[1]`;
     const toggleWrite = () => x.evaluate(`(() => { const c = ${writeBox}; c.click(); return c.checked; })()`);
