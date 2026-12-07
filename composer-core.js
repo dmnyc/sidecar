@@ -3101,22 +3101,45 @@ window.SidecarCore = (function () {
     return p;
   }
   const justUploaded = new Set(); // URLs whose row has not yet shown that they landed
-  // Every thumbnail of this picture on the page, striped while it goes up.
+  // EVERY PLACE THIS PICTURE IS SHOWN, WHICHEVER UPLOAD SENT IT: its row's own button or
+  // Post. Its thumbnails are striped, and its row in the attachments list says so in the
+  // name's place, its button held; the icon alone was too small a change to see.
   function paintUploadingNow(id, on) {
     if (typeof document === 'undefined') return;
     for (const cell of document.querySelectorAll('.compose-thumb[data-local-id]')) {
       if (cell.dataset.localId === id) cell.classList.toggle('is-uploading', on);
     }
+    for (const row of document.querySelectorAll('.compose-media-row.is-staged[data-local-id]')) {
+      if (row.dataset.localId === id) paintStagedRow(row, on);
+    }
+  }
+  function paintStagedRow(rowEl, on) {
+    rowEl.classList.toggle('is-uploading', on);
+    const name = rowEl.querySelector('.compose-media-url');
+    if (name) name.textContent = on ? t('Uploading…') : (rowEl.dataset.name || '');
+    const btn = rowEl.querySelector('.compose-media-upload');
+    if (!btn) return;
+    btn.disabled = on;
+    btn.classList.toggle('is-busy', on);
+    if (on) btn.setAttribute('aria-busy', 'true'); else btn.removeAttribute('aria-busy');
+    btn.title = on ? t('Uploading…') : t('Upload media now');
   }
   async function finalizeMedia(media, forPubkey, { onProgress } = {}) {
     // A picture already going up from its row lands first; a failed one is tried again here.
     await Promise.allSettled([...uploadsNow.values()]);
     const forPk = forPubkey || deps.activePubkey();
-    return finalizeStaged(media, {
-      store: stagedStore(),
-      upload: (file, info) => uploadPrepared(file, forPk, { info }),
-      onProgress,
-    });
+    // ONE PICTURE AT A TIME, THE WAY ITS OWN UPLOAD BUTTON SENDS IT, so Post looks the same:
+    // each thumbnail striped while it goes, and its row busy if the list is drawn again. In
+    // order, and FAILS CLOSED as finalizeStaged does: the first that fails stops the rest,
+    // and the ones before it keep their URLs.
+    const staged = (media || []).filter(isStagedSlot);
+    let done = 0;
+    for (const m of staged) {
+      await uploadStagedNow(m, forPk);
+      done++;
+      if (onProgress) { try { onProgress(done, staged.length); } catch (_) {} }
+    }
+    return done;
   }
 
   // ---- NIP-92 imeta alt text, the write side ----
@@ -4234,44 +4257,34 @@ window.SidecarCore = (function () {
   // uploads at Post.
   function stagedRow(m, onUploadNow) {
     const rowEl = h('div', { className: 'compose-media-row is-staged' });
+    rowEl.dataset.localId = m.localId;
+    rowEl.dataset.name = m.name || '';
     const name = h('span', { className: 'compose-media-url', textContent: m.name || '' });
     if (m.name) name.title = m.name;
     name.setAttribute('dir', 'auto');
     if (!onUploadNow) {
       rowEl.append(name, h('span', { className: 'compose-media-when', textContent: t('Uploads when you post') }));
-      return rowEl;
+    } else {
+      const label = t('Upload media now');
+      const btn = h('button', { className: 'compose-media-upload', title: label, type: 'button' });
+      btn.setAttribute('aria-label', label);
+      btn.append(icon('upload'));
+      btn.addEventListener('click', async () => {
+        if (btn.disabled) return;
+        paintStagedRow(rowEl, true);
+        try {
+          await onUploadNow(m);
+        } catch (_) {
+          // The page says what went wrong; the button is there to try again.
+        }
+        // Still here: it did not go up (or the page has not repainted yet).
+        paintStagedRow(rowEl, uploadsNow.has(m.localId));
+      });
+      rowEl.append(name, btn);
     }
-    const label = t('Upload media now');
-    const btn = h('button', { className: 'compose-media-upload', title: label, type: 'button' });
-    btn.setAttribute('aria-label', label);
-    btn.append(icon('upload'));
-    // While it goes up the row says so in the name's place (the thumbnail is striped too):
-    // the icon alone was too small a change to see.
-    const busy = (on) => {
-      btn.disabled = on;
-      btn.classList.toggle('is-busy', on);
-      rowEl.classList.toggle('is-uploading', on);
-      if (on) btn.setAttribute('aria-busy', 'true'); else btn.removeAttribute('aria-busy');
-      btn.title = on ? t('Uploading…') : label;
-      name.textContent = on ? t('Uploading…') : (m.name || '');
-    };
-    btn.addEventListener('click', async () => {
-      if (btn.disabled) return;
-      busy(true);
-      try {
-        await onUploadNow(m);
-      } catch (_) {
-        // The page says what went wrong; the button is there to try again.
-      }
-      // Still here: it did not go up (or the page has not repainted yet).
-      busy(false);
-    });
-    rowEl.append(name, btn);
-    // Built again while its upload is going (the strip repainted): still busy.
-    if (uploadsNow.has(m.localId)) {
-      busy(true);
-      uploadsNow.get(m.localId).then(() => busy(false), () => busy(false));
-    }
+    // Built while its upload is going (the strip repainted, or the list opened during Post's
+    // upload): busy from the start. paintUploadingNow clears it when the picture lands.
+    if (uploadsNow.has(m.localId)) paintStagedRow(rowEl, true);
     return rowEl;
   }
 

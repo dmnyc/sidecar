@@ -14,9 +14,11 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const count = (s, re) => (s.match(re) || []).length;
 
 test('both composers mark the button while it uploads, and clear it after', () => {
+  // One upload path each: a video. A picture is kept in the browser until Post, so pasting
+  // or choosing one marks nothing (staged-uploads.browser.test.js watches it happen).
   const panel = read('sidepanel.js');
-  assert.equal(count(panel, /addBtn\.classList\.add\('is-uploading'\)/g), 2, 'the panel has two upload paths');
-  assert.equal(count(panel, /addBtn\.classList\.remove\('is-uploading'\)/g), 2);
+  assert.equal(count(panel, /addBtn\.classList\.add\('is-uploading'\)/g), 1, 'the panel uploads only a video from the button');
+  assert.equal(count(panel, /addBtn\.classList\.remove\('is-uploading'\)/g), 1);
   const tab = read('compose.js');
   assert.equal(count(tab, /addBtn\.classList\.add\('is-uploading'\)/g), 1);
   assert.equal(count(tab, /addBtn\.classList\.remove\('is-uploading'\)/g), 1);
