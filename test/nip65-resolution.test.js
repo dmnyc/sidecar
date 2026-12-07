@@ -326,17 +326,11 @@ test('a remembered list is offered but marked as remembered', async () => {
   assert.equal(res.relays.length, 2);
 });
 
-test('a genuinely unpublished account is seeded from vetted starter relays, and says so', async () => {
-  const ctx = harness({ event: null });
+test('a genuinely unpublished account shows no relays, and says so', async () => {
+  const ctx = harness({ event: null, configured: { 'wss://someone-elses': { read: true, write: true } } });
   const res = await ctx.loadNip65Editor(PK);
-  assert.equal(res.state, 'none', 'there is no list to overwrite, so seeding is safe here');
-  assert.deepEqual(
-    [...res.relays].map((r) => r.url),
-    [...ctx.SidecarRelayPolicy.starterRelaysFor(PK)],
-    'this account\'s pick from the pool, the same three the setup card ticked'
-  );
-  assert.equal(res.relays.length, ctx.SidecarRelayPolicy.STARTER_PICK);
-  assert.ok(res.relays.every((r) => r.read && r.write));
+  assert.equal(res.state, 'none');
+  assert.deepEqual([...res.relays], [], 'rows here read as the account\'s own list, and it has none');
 });
 
 test('read and write markers survive the round trip into editor rows', async () => {
@@ -724,11 +718,12 @@ test('postRelays reads the resolved flag rather than a bare list', () => {
   assert.match(fn, /info\.resolved/);
 });
 
-test('loadNip65Editor only reaches for the global relay map once a lookup succeeded', () => {
-  const fn = lift('async function loadNip65Editor(');
-  const guard = fn.indexOf('if (!info.resolved)');
-  const fallback = fn.indexOf('SIDECAR_GET_RELAYS');
-  assert.ok(guard !== -1 && guard < fallback, 'the unresolved bail must come first');
+test('loadNip65Editor never shows the global relay map as an account\'s list', async () => {
+  for (const opts of [{ event: null }, { timeout: true }]) {
+    const ctx = harness({ ...opts, configured: { 'wss://someone-elses': { read: true, write: true } } });
+    const res = await ctx.loadNip65Editor(PK);
+    assert.ok(!res.relays.some((r) => r.url === 'wss://someone-elses'), 'sidecar_relays is one global setting, not this account');
+  }
 });
 
 // ---- the write race ------------------------------------------------------------

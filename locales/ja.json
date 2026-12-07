@@ -2496,6 +2496,10 @@
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "公開リレーリストとして公開されます。Sidecarは既定のリレーではなく、ここに投稿します。",
   "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "公開リレーリスト(NIP-65):ほかのアプリがあなたのノートを見つけ、返信を送る場所です。",
   "Not published yet": "まだ公開されていません",
-  "These relays are a suggestion. Other apps can’t find you until you publish them.": "これらのリレーは提案です。公開するまで、ほかのアプリはあなたを見つけられません。",
-  "Publish these relays": "これらのリレーを公開"
+  "Suggested relays": "おすすめのリレー",
+  "Add {{relay}}": "{{relay}} を追加",
+  "Every suggested relay is already on your list.": "おすすめのリレーはすべてリストにあります。",
+  "No relay list yet": "リレーリストがまだありません",
+  "Other apps can’t find you until you publish one.": "リストを公開するまで、ほかのアプリはあなたを見つけられません。",
+  "Add suggested relays": "おすすめのリレーを追加"
 }

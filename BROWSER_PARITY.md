@@ -91,6 +91,12 @@ straight from 1.8.0 to 1.10.0. Consequences worth holding onto:
       pasted BOLT11 shows its amount, a lightning address resolves, Receive makes an
       invoice. Wallet code reaches money, so this one is never skipped for a release that
       "did not touch the wallet": a shared style or helper can.
+- [ ] **Relay review.** Run `npm run check-relays -- --write-test`: every bootstrap,
+      starter and indexer relay must be live, and every starter relay must take a post from
+      a brand-new key. Then `npm run review-relays`, which also probes a wider candidate
+      list and counts how many published relay lists name each relay. A pool relay it says
+      to drop comes out of `relay-policy.js` and `PRIVACY.md` in this release; a candidate it
+      suggests is added only with a reason, and either way `docs/relay-pool.md` says why.
 - [ ] **Theme check.** Run `test/manual/theme-sweep.html` (instructions at the top of the
       file) and read the pictures as well as the table: it must say every theme passes.
       Then `git diff vPREV..HEAD -- themes/ styles.css` and read every hunk that touches a

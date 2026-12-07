@@ -2496,6 +2496,10 @@
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "作为你的公开 relay 列表发布。Sidecar 会发到这里，而不是它的默认 relay。",
   "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "你的公开 relay 列表（NIP-65）：其他应用在这里找到你的笔记，并向你发送回复。",
   "Not published yet": "尚未发布",
-  "These relays are a suggestion. Other apps can’t find you until you publish them.": "这些 relay 只是建议。发布之前，其他应用找不到你。",
-  "Publish these relays": "发布这些 relay"
+  "Suggested relays": "推荐的 relay",
+  "Add {{relay}}": "添加 {{relay}}",
+  "Every suggested relay is already on your list.": "所有推荐的 relay 都已在你的列表中。",
+  "No relay list yet": "还没有 relay 列表",
+  "Other apps can’t find you until you publish one.": "发布列表之前，其他应用找不到你。",
+  "Add suggested relays": "添加推荐的 relay"
 }

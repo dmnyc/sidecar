@@ -2592,6 +2592,10 @@
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "आपकी सार्वजनिक रिले सूची के रूप में प्रकाशित। Sidecar अपने डिफ़ॉल्ट रिले के बजाय यहाँ पोस्ट करता है।",
   "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "आपकी सार्वजनिक रिले सूची (NIP-65): जहाँ अन्य ऐप्स आपके नोट्स ढूँढते हैं और आपको जवाब भेजते हैं।",
   "Not published yet": "अभी प्रकाशित नहीं",
-  "These relays are a suggestion. Other apps can’t find you until you publish them.": "ये रिले एक सुझाव हैं। जब तक आप इन्हें प्रकाशित नहीं करते, अन्य ऐप्स आपको नहीं ढूँढ सकते।",
-  "Publish these relays": "ये रिले प्रकाशित करें"
+  "Suggested relays": "सुझाए गए रिले",
+  "Add {{relay}}": "{{relay}} जोड़ें",
+  "Every suggested relay is already on your list.": "सभी सुझाए गए रिले पहले से आपकी सूची में हैं।",
+  "No relay list yet": "अभी कोई रिले सूची नहीं है",
+  "Other apps can’t find you until you publish one.": "जब तक आप एक सूची प्रकाशित नहीं करते, अन्य ऐप्स आपको नहीं ढूँढ सकते।",
+  "Add suggested relays": "सुझाए गए रिले जोड़ें"
 }

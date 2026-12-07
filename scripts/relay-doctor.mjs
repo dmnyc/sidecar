@@ -18,6 +18,7 @@
 //   node scripts/relay-doctor.mjs <npub> --json            machine-readable
 //   node scripts/relay-doctor.mjs --defaults [--json]      pre-release check of relay-policy.js
 //   node scripts/relay-doctor.mjs --defaults --write-test  also post from a throwaway key to each starter relay
+//   node scripts/relay-doctor.mjs --pool-review [--json]   before a release: what to drop from the starter pool, and what to add
 //
 // Dev-only: scripts/ is stripped from the packaged extension by scripts/package.sh.
 
@@ -370,6 +371,97 @@ async function freshKeyWrites(urls) {
   return Promise.all(urls.map(async (u) => [u, await one(u)]));
 }
 
+// ---------- --pool-review: keeping the starter pool honest, once per release ----------
+//
+// The starter pool (relay-policy.js) is what new accounts are offered at setup and what the
+// Profile tab suggests. Relays die, start charging or start turning strangers away, and new
+// ones earn their place, so the pool is reviewed before every release rather than trusted.
+// This probes the pool and a wider candidate list, posts from a throwaway key to each relay
+// that answers, and counts how many published relay lists name each one (reach: where other
+// people's apps will actually look). It reports; the pool changes only in a release's own
+// pull request, with the reason written into docs/relay-pool.md.
+const POOL_CANDIDATES = [
+  ...CANDIDATES,
+  'wss://relay.btcforplebs.com', 'wss://nostr.data.haus', 'wss://relay.nostr.net',
+  'wss://relay.ditto.pub', 'wss://relay.coinos.io', 'wss://relay.nos.social',
+  'wss://nostr-pub.wellorder.net', 'wss://relay.westernbtc.com', 'wss://relay.0xchat.com',
+];
+// A candidate named by fewer published lists than this is too little read to offer.
+const MIN_REACH = 20;
+
+function sampleReach(indexers, pages = 6) {
+  const one = (url, filter) => new Promise((resolve) => {
+    const out = []; let ws;
+    const done = () => { clearTimeout(timer); try { ws.close(); } catch (_) {} resolve(out); };
+    const timer = setTimeout(done, 12000);
+    try { ws = new WebSocket(url); } catch (_) { return done(); }
+    ws.onopen = () => ws.send(JSON.stringify(['REQ', 'r', filter]));
+    ws.onmessage = (m) => {
+      let d; try { d = JSON.parse(m.data); } catch (_) { return; }
+      if (d[0] === 'EVENT') out.push(d[2]);
+      else if (d[0] === 'EOSE' || d[0] === 'CLOSED') done();
+    };
+    ws.onerror = done;
+  });
+  return (async () => {
+    const latest = new Map();
+    for (const ix of indexers) {
+      let until = Math.floor(Date.now() / 1000);
+      for (let i = 0; i < pages; i++) {
+        const evs = await one(ix, { kinds: [10002], limit: 500, until });
+        if (!evs.length) break;
+        for (const e of evs) { const prev = latest.get(e.pubkey); if (!prev || prev.created_at < e.created_at) latest.set(e.pubkey, e); }
+        until = Math.min(...evs.map((e) => e.created_at)) - 1;
+      }
+    }
+    // Read relays only (marker absent or "read"): reach is where other apps look for you.
+    const reach = new Map();
+    const norm = (u) => String(u).trim().toLowerCase().replace(/\/+$/, '');
+    for (const e of latest.values()) {
+      const seen = new Set();
+      for (const tg of e.tags || []) if (tg[0] === 'r' && tg[1] && tg[2] !== 'write') seen.add(norm(tg[1]));
+      for (const u of seen) reach.set(u, (reach.get(u) || 0) + 1);
+    }
+    return { lists: latest.size, reach: (u) => reach.get(norm(u)) || 0 };
+  })();
+}
+
+async function poolReview(asJson) {
+  const pool = [...POLICY.STARTER_RELAYS];
+  // Indexers keep profiles and lists, not notes: one would take this kind:10002 test post and
+  // still be no place to post to.
+  const urls = [...new Set([...pool, ...POOL_CANDIDATES])].filter((u) => pool.includes(u) || !POLICY.isIndexerUrl(u));
+  const [results, sample] = await Promise.all([audit(urls, null, [1]), sampleReach([...POLICY.NIP65_INDEXER_RELAYS])]);
+  const up = results.filter((r) => r.writeSafe).map((r) => r.url);
+  const writes = new Map(await freshKeyWrites(up));
+  const rows = results.map((r) => ({
+    url: r.url,
+    inPool: pool.includes(r.url),
+    verdict: r.verdict,
+    why: r.why || '',
+    newKey: writes.get(r.url) || (r.writeSafe ? 'not tried' : 'skipped'),
+    reach: sample.reach(r.url),
+  }));
+  const drop = rows.filter((r) => r.inPool && (r.verdict !== 'healthy' || r.newKey !== 'accepted'));
+  const add = rows.filter((r) => !r.inPool && r.verdict === 'healthy' && r.newKey === 'accepted' && r.reach >= MIN_REACH)
+    .sort((a, b) => b.reach - a.reach);
+  if (asJson) {
+    console.log(JSON.stringify({ listsSampled: sample.lists, rows, drop, add }, null, 2));
+  } else {
+    console.log(`\nrelay-doctor --pool-review (${sample.lists} published relay lists sampled for reach)\n`);
+    console.log('  ' + 'relay'.padEnd(34) + 'pool  ' + 'verdict'.padEnd(13) + 'reach  new key');
+    for (const r of rows.sort((a, b) => (b.inPool - a.inPool) || (b.reach - a.reach))) {
+      console.log(`  ${r.url.padEnd(34)}${(r.inPool ? 'yes' : '').padEnd(6)}${r.verdict.padEnd(13)}${String(r.reach).padStart(5)}  ${r.newKey}`);
+    }
+    console.log(drop.length ? '\nDrop from the pool (or find out why):' : '\nEvery pool relay is healthy and takes a post from a new key.');
+    for (const r of drop) console.log(`  - ${r.url}: ${r.verdict}${r.why ? ` (${r.why})` : ''}; new key: ${r.newKey}`);
+    console.log(add.length ? `\nWorth considering (healthy, takes a new key, named by ${MIN_REACH}+ lists):` : '\nNo candidate outside the pool qualifies.');
+    for (const r of add) console.log(`  + ${r.url}: named by ${r.reach} lists`);
+    console.log('\nThe pool changes in relay-policy.js and PRIVACY.md, with the reason in docs/relay-pool.md.\n');
+  }
+  process.exitCode = drop.length ? 1 : 0;
+}
+
 async function auditDefaults(asJson) {
   const defaultEntries = Object.entries(POLICY.DEFAULT_RELAYS).map(([url, flags]) => ({
     url,
@@ -468,6 +560,10 @@ async function main() {
     await auditDefaults(asJson);
     return;
   }
+  if (args.includes('--pool-review')) {
+    await poolReview(asJson);
+    return;
+  }
   const checkIdx = args.indexOf('--check');
   const checkSpec = checkIdx !== -1 ? args[checkIdx + 1] : null;
   // Skip --check's value when looking for the pubkey, or it gets taken as the npub.
@@ -479,6 +575,7 @@ async function main() {
     console.error('Usage: node scripts/relay-doctor.mjs <npub-or-hex> [--candidates] [--json]');
     console.error('       node scripts/relay-doctor.mjs --check "wss://a,wss://b=write,wss://c=read" [<npub>]');
     console.error('       node scripts/relay-doctor.mjs --defaults [--json]');
+    console.error('       node scripts/relay-doctor.mjs --pool-review [--json]');
     process.exit(1);
   }
   const hex = who ? toHexPubkey(who) : null;

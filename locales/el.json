@@ -2592,6 +2592,10 @@
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "Δημοσιεύεται ως η δημόσια λίστα relay σας. Το Sidecar δημοσιεύει εδώ αντί για τα προεπιλεγμένα relay του.",
   "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "Η δημόσια λίστα relay σας (NIP-65): εκεί όπου άλλες εφαρμογές βρίσκουν τις σημειώσεις σας και σας στέλνουν απαντήσεις.",
   "Not published yet": "Δεν έχει δημοσιευτεί ακόμη",
-  "These relays are a suggestion. Other apps can’t find you until you publish them.": "Αυτά τα relay είναι πρόταση. Οι άλλες εφαρμογές δεν μπορούν να σας βρουν μέχρι να τα δημοσιεύσετε.",
-  "Publish these relays": "Δημοσίευση αυτών των relay"
+  "Suggested relays": "Προτεινόμενα relay",
+  "Add {{relay}}": "Προσθήκη {{relay}}",
+  "Every suggested relay is already on your list.": "Όλα τα προτεινόμενα relay είναι ήδη στη λίστα σας.",
+  "No relay list yet": "Δεν υπάρχει ακόμα λίστα relay",
+  "Other apps can’t find you until you publish one.": "Οι άλλες εφαρμογές δεν μπορούν να σας βρουν μέχρι να δημοσιεύσετε μία.",
+  "Add suggested relays": "Προσθήκη προτεινόμενων relay"
 }

@@ -195,7 +195,9 @@ test('closing the setup publishes nothing and leaves a card on the Profile tab t
     assert.equal(relayLists(x, pk).length, 0, 'closing the setup published a relay list');
     const s = (await x.message({ type: 'SIDECAR_GET_SETTINGS' })).result || {};
     assert.ok(!(s.nip65OnlyBy || {})[pk], 'skipping turned the bootstrap relays off: the account would have nowhere to post');
-    assert.match(await x.evaluate(`document.querySelector('.nip65-starter-card').textContent`), /Not published yet/);
+    assert.match(await x.evaluate(`document.querySelector('.nip65-starter-card').textContent`), /No relay list yet/);
+    assert.equal(await x.evaluate(`document.querySelectorAll('.nip65-row').length`), 0, 'rows shown for a list that does not exist');
+    assert.equal(await x.evaluate(`[...document.querySelectorAll('.nip65-publish, .nip65-check-row')].map((e) => getComputedStyle(e).display).join()`), 'none,none', 'Publish offered for an empty list');
     if (process.env.STARTER_SHOT) {
       // The backup-sheet offer comes up over it after the setup; out of the way for the picture.
       await x.evaluate(`(() => { const b = [...document.querySelectorAll('#modal button')].find((b) => b.textContent === 'Not now'); if (b) b.click(); return true; })()`);
@@ -203,7 +205,18 @@ test('closing the setup publishes nothing and leaves a card on the Profile tab t
       await x.evaluate(`document.querySelector('.nip65-starter-card').scrollIntoView({ block: 'center' })`);
       await x.screenshot(process.env.STARTER_SHOT);
     }
-    await x.evaluate(`[...document.querySelectorAll('.nip65-starter-card button')].find((b) => b.textContent === 'Publish these relays').click()`);
+    // The card fills in the pick without publishing it; Publish relay list sends it.
+    await x.evaluate(`[...document.querySelectorAll('.nip65-starter-card button')].find((b) => b.textContent === 'Add suggested relays').click()`);
+    assert.equal(await x.evaluate(`document.querySelectorAll('.nip65-row').length`), pick.length);
+    assert.equal(await x.evaluate(`document.querySelector('.nip65-status').textContent`), 'Not published yet Publish');
+    await sleep(500);
+    assert.equal(relayLists(x, pk).length, 0, 'adding the suggestions published them');
+    if (process.env.ADDED_SHOT) {
+      await x.evaluate(`document.querySelector('.nip65-title-row').scrollIntoView({ block: 'start' })`);
+      await sleep(400);
+      await x.screenshot(process.env.ADDED_SHOT, { width: 360, height: 760 });
+    }
+    await x.evaluate(`[...document.querySelectorAll('.nip65-publish button')].find((b) => b.textContent === 'Publish relay list').click()`);
     const list = await firstList(x, pk);
     assert.ok(list, 'the card published nothing');
     assert.deepEqual(tagged(list).sort(), pick.map(norm).sort(), 'the same three the setup card ticked');

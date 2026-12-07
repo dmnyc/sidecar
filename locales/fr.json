@@ -2688,6 +2688,10 @@
   "Published as your public relay list. Sidecar posts here instead of its default relays.": "Publiée comme votre liste de relais publique. Sidecar publie ici au lieu de ses relais par défaut.",
   "Your public relay list (NIP-65): where other apps find your notes and send you replies.": "Votre liste de relais publique (NIP-65) : là où les autres apps trouvent vos notes et vous envoient des réponses.",
   "Not published yet": "Pas encore publiée",
-  "These relays are a suggestion. Other apps can’t find you until you publish them.": "Ces relais sont une suggestion. Les autres apps ne peuvent pas vous trouver tant que vous ne les publiez pas.",
-  "Publish these relays": "Publier ces relais"
+  "Suggested relays": "Relais suggérés",
+  "Add {{relay}}": "Ajouter {{relay}}",
+  "Every suggested relay is already on your list.": "Tous les relais suggérés sont déjà dans votre liste.",
+  "No relay list yet": "Pas encore de liste de relais",
+  "Other apps can’t find you until you publish one.": "Les autres apps ne peuvent pas vous trouver tant que vous n’en publiez pas une.",
+  "Add suggested relays": "Ajouter les relais suggérés"
 }
