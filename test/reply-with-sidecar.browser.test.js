@@ -695,3 +695,99 @@ test('with full-size composer (composeInTab) on a cold panel, a reply opens comp
     assert.deepEqual(x.errors, []);
   } finally { x.close(); }
 });
+
+// A note quoting another note, drawn the way Jumble draws it: both notes' pictures sit in
+// one card, so every container above the quote matches both notes equally. The card's
+// own React components say which note owns each spot (the action bar under the name
+// "stuff"), and that settles it. `cached`: the page draws the quoting note from its own
+// cache and fetches only the quoted one, so the quoted note is the only one Sidecar sees
+// arrive and its picture matches the whole card; the components still give each spot to
+// its own note. Text unrelated to the post a component holds is never taken for it.
+async function quoteCard(t, cached) {
+  let x;
+  let site;
+  try {
+    x = await startExtension();
+    const now = Math.floor(Date.now() / 1000);
+    const quoted = x.put({ kind: 1, created_at: now - 9000, tags: [], content: 'https://cdn.example/quoted-banner.jpg' }, 'cal');
+    const quotedRef = NT.nip19.neventEncode({ id: quoted.id, author: x.cal, relays: [] });
+    const quoting = x.put({ kind: 1, created_at: now - 600, tags: [['q', quoted.id]], content: `https://cdn.example/quoting-shot.jpg\nnostr:${quotedRef}` }, 'bea');
+    const quotingJson = JSON.stringify(quoting);
+    // A widget's component holds a post, but the text right-clicked in it is not that post's.
+    const stray = NT.finalizeEvent({ kind: 1, created_at: now - 60, tags: [], content: 'Held by a component, never received.' }, NT.generateSecretKey());
+
+    site = await httpSite((req, res) => {
+      res.setHeader('content-type', 'text/html; charset=utf-8');
+      res.end(`<!doctype html><title>Quote card</title><main id="app"></main><script>
+        const stray = ${JSON.stringify(stray)};
+        // React keeps a fiber on each DOM node; its return chain reaches the component
+        // that was handed the note.
+        const owner = (props) => ({ memoizedProps: props, return: null });
+        const host = (el, parent) => { el['__reactFiber$quotecard'] = { memoizedProps: {}, return: parent }; };
+        const ws = new WebSocket(${JSON.stringify(x.relay.url)});
+        ws.onopen = () => ws.send(JSON.stringify(['REQ', 'thread', { ids: ${cached ? JSON.stringify([quoted.id]) : JSON.stringify([quoting.id, quoted.id])} }]));
+        const seen = new Map();
+        ws.onmessage = (m) => {
+          const msg = JSON.parse(m.data);
+          if (msg[0] === 'EVENT') seen.set(msg[2].id, msg[2]);
+          if (msg[0] !== 'EOSE') return;
+          const a = ${cached ? quotingJson : `seen.get(${JSON.stringify(quoting.id)})`}, b = seen.get(${JSON.stringify(quoted.id)});
+          document.getElementById('app').innerHTML = \`
+            <div class="note-card" id="a-card">
+              <div class="hdr"><span class="name" id="a-name">npub1bea...x9</span><span class="badge" id="a-op">OP</span><span id="a-via">via Wisp</span><span id="a-time">10m</span><span id="a-pow">PoW 18</span></div>
+              <div class="content">
+                <img id="a-img" src="https://cdn.example/quoting-shot.jpg" width="400" height="200">
+                <div class="embedded-note" id="b-card">
+                  <div class="hdr"><span id="b-name">npub1cal...q2</span><span id="b-time">3h</span><span id="b-pow">PoW 16</span></div>
+                  <img id="b-img" src="https://cdn.example/quoted-banner.jpg" width="400" height="200">
+                </div>
+              </div>
+              <div class="actions"><button id="a-reply">1</button><button id="a-zap">zap</button></div>
+            </div>
+            <aside class="widget" id="w-card"><p id="w-badge">Sponsored: a longer line of widget copy that is no part of any post here.</p></aside>\`;
+          const A = owner({ event: a }), B = owner({ event: b }), bar = owner({ stuff: a }), W = owner({ event: stray });
+          for (const id of ['a-card', 'a-name', 'a-op', 'a-via', 'a-time', 'a-pow', 'a-img']) host(document.getElementById(id), A);
+          for (const id of ['b-card', 'b-name', 'b-time', 'b-pow', 'b-img']) host(document.getElementById(id), B);
+          for (const id of ['a-reply', 'a-zap']) host(document.getElementById(id), bar);
+          for (const id of ['w-card', 'w-badge']) host(document.getElementById(id), W);
+          window.__ready = true;
+        };
+      </script>`);
+    });
+
+    await x.reload();
+    const pageUrl = `http://127.0.0.1:${site.address().port}/notes/quote`;
+    const page = await x.openPage(pageUrl);
+    for (let i = 0; i < 40 && !(await page.evaluate('!!window.__ready')); i++) await sleep(100);
+    assert.equal(await page.evaluate('!!window.__ready'), true, 'the quote card never drew');
+
+    const at = async (sel) => {
+      await rightClickEl(page, sel);
+      const resp = await resolveFromTab(x, pageUrl);
+      const r = resp && resp.result;
+      return r ? (r.id || (r.event && r.event.id) || null) : null;
+    };
+    for (const sel of ['#a-name', '#a-op', '#a-via', '#a-time', '#a-pow', '#a-img', '#a-reply', '#a-zap']) {
+      assert.equal(await at(sel), quoting.id, sel + ' did not resolve to the quoting note');
+    }
+    for (const sel of ['#b-pow', '#b-img', '#b-time']) {
+      assert.equal(await at(sel), quoted.id, sel + ' did not resolve to the quoted note');
+    }
+    assert.equal(await at('#w-badge'), null, 'unrelated text was taken for the post its component holds');
+    assert.notEqual(await at('#a-card'), quoted.id, 'the quoting card\'s own space was handed to the quote');
+
+    // And the whole path: the action bar's right-click opens a reply to the quoting note.
+    await rightClickEl(page, '#a-zap');
+    await triggerPageReply(x, pageUrl);
+    await x.waitFor(`!!document.querySelector('#modal .compose-editor')`, 8000);
+    await write(x, 'Replying from the action bar.');
+    for (let i = 0; i < 60 && !mine(x, 1).length; i++) await sleep(200);
+    const [reply] = mine(x, 1);
+    assert.ok(reply, 'the reply was not published');
+    assert.ok(reply.tags.some((g) => g[0] === 'e' && g[1] === quoting.id), 'the reply does not answer the quoting note');
+    assert.deepEqual(x.errors, []);
+  } finally { if (site) site.close(); if (x) x.close(); }
+}
+
+test('a note quoting a note: header labels, timestamp and action bar reply to the quoting note, the quoted card to the quoted one', opts, async (t) => quoteCard(t, false));
+test('a note quoting a note drawn from the page\'s cache: the quote\'s picture match does not take the quoting card', opts, async (t) => quoteCard(t, true));
