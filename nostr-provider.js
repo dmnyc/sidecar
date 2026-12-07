@@ -904,6 +904,59 @@
       return true;
     }
 
+    // The posts React components hold around a spot, nearest first: up to six DOM steps,
+    // ten fibers from each. "stuff" is how newer Jumble hands a note's action bar its event.
+    const FIBER_PROP_KEYS = ["event", "note", "post", "item", "stuff"];
+    function fiberEvents(target) {
+      const out = [];
+      const seen = new Set();
+      let cur = target;
+      for (let step = 0; step < 6 && cur && cur.nodeType === 1; step++, cur = cur.parentElement) {
+        if (isChrome(cur)) break;
+        const fKey = Object.keys(cur).find((k) => k.startsWith("__reactFiber$") || k.startsWith("__reactProps$"));
+        if (!fKey) continue;
+        let fib = cur[fKey];
+        for (let f = 0; f < 10 && fib; f++, fib = fib.return) {
+          const props = fib.memoizedProps || fib;
+          if (!props || typeof props !== "object") continue;
+          for (let i = 0; i < FIBER_PROP_KEYS.length; i++) {
+            const ev = props[FIBER_PROP_KEYS[i]];
+            if (!ev || typeof ev !== "object" || typeof ev.id !== "string" || seen.has(ev)) continue;
+            seen.add(ev);
+            out.push(ev);
+          }
+        }
+      }
+      return out;
+    }
+
+    // A picture at least 120px wide in `el` that is none of `rec`'s own media. Avatars and
+    // icons are smaller; a note's pictures are not.
+    function showsForeignPicture(el, rec) {
+      if (!el || !el.querySelectorAll) return false;
+      const own = new Set(rec.media || []);
+      const nodes = el.matches && el.matches("img, video") ? [el] : Array.from(el.querySelectorAll("img, video"));
+      for (let i = 0; i < nodes.length; i++) {
+        const r = nodes[i].getBoundingClientRect ? nodes[i].getBoundingClientRect() : null;
+        if (!r || r.width < 120) continue;
+        const ks = elementImgKeys(nodes[i]);
+        if (ks.length && !ks.some((k) => own.has(k))) return true;
+      }
+      return false;
+    }
+
+    // Does `ev` quote or answer the post `id` (a q/e tag, or a nostr: reference in its text)?
+    function referencesPost(ev, id) {
+      if (!ev || !id) return false;
+      if (Array.isArray(ev.tags) && ev.tags.some((t) => Array.isArray(t) && (t[0] === "q" || t[0] === "e") && String(t[1] || "").toLowerCase() === id)) return true;
+      const content = String(ev.content || "");
+      if (content.toLowerCase().indexOf(id) !== -1) return true;
+      const re = /nostr:((?:nevent|note)1[023456789acdefghjklmnpqrstuvwxyz]+)/gi;
+      let m;
+      while ((m = re.exec(content))) { if (decodeNostrEventId(m[1].toLowerCase()) === id) return true; }
+      return false;
+    }
+
     function resolveAtElement(rawTarget, linkUrl) {
       const target = rawTarget && rawTarget.nodeType === 3 ? rawTarget.parentElement : rawTarget;
 
@@ -935,6 +988,7 @@
       // draws both notes' pictures and text inside one card, so every container above
       // the quote ties. Only L4 may settle such a tie, and only with one of these ids.
       let tiedIds = null;
+      let tightL2At = null, tightL2Rec = null; // the container the L2 match was made on, and its note
       cur = target;
       const maxL2Step = nearestL1 ? Math.min(8, nearestL1Step) : 8;
       if (eventsById.size > 0) {
@@ -973,6 +1027,7 @@
               const targetBelongsToL1 = l1EvText && tText.length >= 8 && (l1EvText.indexOf(tText.slice(0, 24)) !== -1 || tText.indexOf(l1EvText.slice(0, 24)) !== -1);
               if (!nearestL1 || (!targetBelongsToL1 && (h.strong || (h.sigs.indexOf("short") !== -1 && (h.sigs.indexOf("author") !== -1 || h.sigs.indexOf("avatar") !== -1 || h.sigs.indexOf("time") !== -1))))) {
                 tightL2 = { layer: "L2-observed:" + h.sigs, id: h.rec.ev.id.toLowerCase(), event: h.rec.ev };
+                tightL2At = cur; tightL2Rec = h.rec;
                 break;
               }
             } else {
@@ -984,6 +1039,7 @@
               const h = hits[0];
               if (!nearestL1 || h.rec.ev.id.toLowerCase() !== nearestL1.id) {
                 tightL2 = { layer: "L2-observed:" + h.sigs, id: h.rec.ev.id.toLowerCase(), event: h.rec.ev };
+                tightL2At = cur; tightL2Rec = h.rec;
                 break;
               }
             }
@@ -995,7 +1051,20 @@
         }
       }
 
-      if (tightL2) return tightL2;
+      if (tightL2) {
+        // A page may draw a note from its own cache and fetch only the note it quotes, so
+        // the quoted note is the only one observed and matches the whole card. When the
+        // component that owns the spot holds a note quoting the match, the spot is that
+        // note's, not the quote's.
+        const owner = fiberEvents(target).find((ev) => isReplyableShape(ev));
+        if (owner && owner.id.toLowerCase() !== tightL2.id && referencesPost(owner, tightL2.id)) {
+          return { layer: "L4-react-fiber:quoting", id: owner.id.toLowerCase(), event: owner };
+        }
+        // A container that also shows a large picture the matched note does not have holds
+        // more than that note (a quote inside the note quoting it, or a link preview): the
+        // match is set aside and the later layers decide.
+        if (!(tightL2At && tightL2Rec && showsForeignPicture(tightL2At, tightL2Rec))) return tightL2;
+      }
       if (nearestL1) return nearestL1;
 
       // L3 (skipped after a tie: a quoting card holds the quoted note's link as well): Card-scoped unique OWN permalink <a href> (excludes inline mentions, quotes, Replying to)
@@ -1018,43 +1087,35 @@
         if (refs.size > 1) break;
       }
 
-      // L4: Tight React Fiber fallback (gated on target relation)
-      cur = target;
-      for (let step = 0; step < 6 && cur && cur.nodeType === 1; step++, cur = cur.parentElement) {
-        if (isChrome(cur)) break;
-        const fKey = Object.keys(cur).find((k) => k.startsWith("__reactFiber$") || k.startsWith("__reactProps$"));
-        if (!fKey) continue;
-        let fib = cur[fKey];
-        for (let f = 0; f < 10 && fib; f++, fib = fib.return) {
-          const props = fib.memoizedProps || fib;
-          if (!props || typeof props !== "object") continue;
-          // "stuff": newer Jumble hands a note's action bar its event under that name.
-          const propKeys = ["event", "note", "post", "item", "stuff"];
-          for (let i = 0; i < propKeys.length; i++) {
-            const ev = props[propKeys[i]];
-            if (ev && isReplyableShape(ev)) {
-              // After an L2 tie the nearest component owning one of the tied notes is the
-              // one drawn where the click landed; any other note is never taken.
-              if (tiedIds) {
-                if (tiedIds.has(ev.id.toLowerCase())) return { layer: "L4-react-fiber:tie", id: ev.id.toLowerCase(), event: ev };
-                continue;
-              }
-              const prose = cleanProse(ev.content);
-              const rel = (tText && prose && (prose.indexOf(tText.slice(0, 24)) !== -1 || tText.indexOf(prose.slice(0, 24)) !== -1)) || isCardSubControl(target, tText);
-              if (rel) return { layer: "L4-react-fiber", id: ev.id.toLowerCase(), event: ev };
-              // A label in the card's header (a name not loaded yet, "OP", "via <client>", a
-              // proof-of-work badge) shares nothing with the note's text. The nearest
-              // component holding a note this page received, signed as received, owns it.
-              const seenRec = eventsById.get(ev.id.toLowerCase());
-              if (seenRec && seenRec.ev && seenRec.ev.sig === ev.sig) return { layer: "L4-react-fiber:observed", id: ev.id.toLowerCase(), event: ev };
-            }
-            if (!tiedIds && ev && (ev.kind === 6 || ev.kind === 16) && typeof ev.content === "string" && ev.content.trim().startsWith("{")) {
-              try {
-                const inner = JSON.parse(ev.content);
-                if (isReplyableShape(inner)) return { layer: "L4-react-fiber+repost-unwrap", id: inner.id.toLowerCase(), event: inner };
-              } catch (_) {}
-            }
-          }
+      // L4: React components (gated on target relation)
+      const held = fiberEvents(target);
+      // After an L2 tie the nearest component owning one of the tied notes is the one
+      // drawn where the click landed; any other note is never taken.
+      if (tiedIds) {
+        const own = held.find((ev) => isReplyableShape(ev) && tiedIds.has(ev.id.toLowerCase()));
+        return own ? { layer: "L4-react-fiber:tie", id: own.id.toLowerCase(), event: own } : null;
+      }
+      // A short label in a card's header (a name, "OP", "via <client>", a proof-of-work
+      // badge, a relay) shares nothing with the note's text, and the page may have drawn
+      // the note from its own cache, so it was never observed. Such a label belongs to the
+      // nearest component holding a post, unless its text is part of another post the
+      // page showed. Longer text has to relate to the post it is taken for.
+      const labelLike = tText.length <= 48 && !Array.from(eventsById.values()).some((r) => r.prose && tText.length >= 4 && r.prose.indexOf(tText) !== -1);
+      let nearest = true;
+      for (let i = 0; i < held.length; i++) {
+        const ev = held[i];
+        if (isReplyableShape(ev)) {
+          const prose = cleanProse(ev.content);
+          const rel = (tText && prose && (prose.indexOf(tText.slice(0, 24)) !== -1 || tText.indexOf(prose.slice(0, 24)) !== -1)) || isCardSubControl(target, tText);
+          if (rel) return { layer: "L4-react-fiber", id: ev.id.toLowerCase(), event: ev };
+          if (nearest && labelLike) return { layer: "L4-react-fiber:label", id: ev.id.toLowerCase(), event: ev };
+          nearest = false;
+        }
+        if ((ev.kind === 6 || ev.kind === 16) && typeof ev.content === "string" && ev.content.trim().startsWith("{")) {
+          try {
+            const inner = JSON.parse(ev.content);
+            if (isReplyableShape(inner)) return { layer: "L4-react-fiber+repost-unwrap", id: inner.id.toLowerCase(), event: inner };
+          } catch (_) {}
         }
       }
 
