@@ -87,6 +87,12 @@
   --btn-primary-bot: #B65F1F;
   --btn-primary-text: #1A0E05;
   --btn-shadow: rgba(228, 138, 50, 0.28);
+  /* The accent buttons (Reload client window, a site's Allow) are the same pumpkin: unset,
+     they fell back to the default pale gold beside it. */
+  --btn-accent-top: #F4A852;
+  --btn-accent-mid: #E48A32;
+  --btn-accent-bot: #B65F1F;
+  --btn-accent-text: #1A0E05;
 
   /* "Trust this site" — the mist, so it cannot be mistaken for the pumpkin. */
   --btn-lav-top: #E6E2F3;
