@@ -90,6 +90,32 @@ test('the suggestions list the pool minus the list, and + adds through the probe
     await x.waitFor(`document.querySelector('.nip65-status').textContent === 'Published ✓'`, 10000);
     // Opening the list asked no suggested relay anything: only the + did, for its one relay.
     assert.deepEqual(x.errors, []);
+
+    // EVERY THEME PAINTS THE SUGGESTIONS AS IT PAINTS THE LIST. The box once asked for a
+    // color no theme defines, so it had none: its rows sat on the dots, the tiles, the sky.
+    // It is the relay list's own kind of panel now, so whatever a theme does to that list
+    // (a fill, a keyline, a drop) it does to this box as well.
+    const themes = await x.evaluate(`[...new Set([...document.styleSheets].map((s) => (s.href || '').match(/themes\\/([a-z-]+)\\.css$/)).filter(Boolean).map((m) => m[1]).filter((n) => n !== 'patterns'))]`);
+    assert.ok(themes.length >= 20, 'the theme style sheets were not found: ' + themes.join(','));
+    const look = (sel) => `(() => { const c = getComputedStyle(document.querySelector('${sel}')); return [c.backgroundColor, c.backgroundImage, c.borderTopWidth, c.borderTopStyle, c.borderTopColor, c.boxShadow].join(' | '); })()`;
+    const before = await x.evaluate(`document.documentElement.getAttribute('data-theme')`);
+    try {
+      for (const name of themes) {
+        await x.evaluate(`document.documentElement.setAttribute('data-theme', ${JSON.stringify(name)})`);
+        await sleep(30);
+        const [list, box] = [await x.evaluate(look('.nip65-list')), await x.evaluate(look('.nip65-suggest'))];
+        assert.equal(box, list, `${name}: Suggested relays is not drawn like the relay list`);
+        assert.ok(!/^rgba\(0, 0, 0, 0\) \| none/.test(box), `${name}: Suggested relays has no fill`);
+        if (process.env.SUGGEST_SHOT_DIR) {
+          await x.evaluate(`(() => { const b = [...document.querySelectorAll('#modal button')].find((b) => b.textContent === 'Not now'); if (b) b.click(); return 1; })()`);
+          await x.evaluate(`${toggle}.scrollIntoView({ block: 'start' })`);
+          await sleep(300);
+          await x.screenshot(require('path').join(process.env.SUGGEST_SHOT_DIR, name + '.png'), { width: 360, height: 760 });
+        }
+      }
+    } finally {
+      await x.evaluate(`document.documentElement.setAttribute('data-theme', ${JSON.stringify(before)})`);
+    }
     if (process.env.SUGGEST_SHOT) {
       // The backup-sheet offer comes up over it after the setup; out of the way for the picture.
       await x.evaluate(`(() => { const b = [...document.querySelectorAll('#modal button')].find((b) => b.textContent === 'Not now'); if (b) b.click(); return 1; })()`);

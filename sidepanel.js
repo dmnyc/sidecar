@@ -24057,7 +24057,8 @@
       icon('chevron-down'),
     ]);
     suggestToggle.setAttribute('aria-expanded', 'false');
-    const suggestPanel = h('div', { className: 'nip65-suggest' });
+    // The relay list's own panel classes, so every theme draws the two boxes alike.
+    const suggestPanel = h('div', { className: 'list flat nip65-suggest' });
     suggestPanel.hidden = true;
     suggestToggle.addEventListener('click', () => {
       suggestPanel.hidden = !suggestPanel.hidden;

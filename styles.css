@@ -553,7 +553,8 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline-of
 .nip65-suggest-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 html.reduce-balance-motion .nip65-suggest-toggle svg { transition: none; }
 @media (prefers-reduced-motion: reduce) { .nip65-suggest-toggle svg { transition: none; } }
-.nip65-suggest { margin: 0 0 12px; padding: 4px 10px; border-radius: var(--radius-sm, 8px); background: var(--surface); border: 1px solid var(--border); }
+/* The panel itself is .list.flat (see the relay list): only its spacing is set here. */
+.nip65-suggest.list { margin: 0 0 12px; padding: 4px 10px; }
 .nip65-suggest[hidden] { display: none; }
 .nip65-suggest-row { display: flex; align-items: center; gap: 8px; min-height: 36px; min-width: 0; }
 .nip65-suggest-row + .nip65-suggest-row { border-top: 1px solid var(--border); }
