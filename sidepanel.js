@@ -18556,10 +18556,10 @@
     // An upload that stopped a post, shown on the error line of the editor it returns to.
     let pendingUploadError = null;
     async function doPublish() {
-      // THE PICTURES GO UP FIRST, and only now: after the countdown, so canceling it sent
-      // nothing, and as the account posting at this moment. Each lands in its slot as it
-      // goes, and the draft is written either way, so a failure keeps what went up and Post
-      // again sends only the rest. FAILS CLOSED: a picture missing from this browser, or
+      // ANY PICTURE STILL WAITING GOES UP FIRST. Post uploads them before the countdown, so
+      // this is the backstop, as the account posting at this moment. Each lands in its slot
+      // as it goes, and the draft is written either way, so a failure keeps what went up and
+      // Post again sends only the rest. FAILS CLOSED: a picture missing from this browser, or
       // one that does not go up, stops the post rather than publishing it without one.
       if (window.SidecarCore.hasStaged(draft.media)) {
         const n = draft.media.filter(window.SidecarCore.isStagedSlot).length;
@@ -19248,10 +19248,14 @@
         const file = fileInput.files && fileInput.files[0];
         if (!file) return;
         err.textContent = '';
-        addBtn.disabled = true;
-        // The whole button sweeps (styles.css). The button has no word to shimmer, and
-        // the stripes are what say it is busy.
-        addBtn.classList.add('is-uploading');
+        // STRIPES ONLY FOR AN UPLOAD. A picture is prepared here in a moment and kept in
+        // this browser, so the button stays as it is; a video goes up now, and the whole
+        // button sweeps while it does (styles.css): it has no word to shimmer.
+        const uploading = !file.type.startsWith('image/');
+        if (uploading) {
+          addBtn.disabled = true;
+          addBtn.classList.add('is-uploading');
+        }
         try {
           if (file.type.startsWith('image/')) {
             // A PICTURE IS KEPT IN THIS BROWSER until the post goes out (stageMedia): prepared
@@ -19278,8 +19282,10 @@
           err.replaceChildren(...window.SidecarCore.uploadErrorParts(e));
           toast(e.message, 'error');
         }
-        addBtn.disabled = false;
-        addBtn.classList.remove('is-uploading');
+        if (uploading) {
+          addBtn.disabled = false;
+          addBtn.classList.remove('is-uploading');
+        }
         fileInput.value = '';
       });
 
@@ -19325,10 +19331,8 @@
         // A poll and its attachments are one or the other, and the Media button is
         // hidden while a poll is open; a paste was the way round that.
         if (draft.poll) { toast(t('A poll can’t carry attachments.'), 'error'); return; }
-        addBtn.disabled = true;
-        // The whole button sweeps (styles.css). The button has no word to shimmer, and
-        // the stripes are what say it is busy.
-        addBtn.classList.add('is-uploading');
+        // Pictures only, prepared and kept in this browser: nothing uploads, so the Media
+        // button does not sweep.
         try {
           // Kept in this browser until Post, as the Media button's pictures are (stageMedia).
           for (const file of imageFiles) {
@@ -19343,8 +19347,6 @@
         updatePostState();
         renderThumbs();
         paintEitherOr();
-        addBtn.disabled = false;
-        addBtn.classList.remove('is-uploading');
       };
 
       // ---- poll editor ----
@@ -19485,6 +19487,32 @@
           post.disabled = true;
           setTimeout(() => { if (repeatAsked === fp) post.disabled = false; }, REPEAT_HOLD_MS);
           return;
+        }
+        // THE PICTURES GO UP BEFORE THE COUNTDOWN, so it is the last wait: when it ends the
+        // note mines or goes out at once, and the countdown shows the links it will carry.
+        // As the account posting, each landing in its slot as it goes. Canceling the
+        // countdown leaves them on the media server, as a video added to a note already
+        // is. A failure stays here with what went up kept, so Post again sends only the
+        // rest; doPublish still uploads anything left, and fails closed.
+        if (window.SidecarCore.hasStaged(draft.media)) {
+          const n = draft.media.filter(window.SidecarCore.isStagedSlot).length;
+          authorPicker.setDisabled(true);
+          post.disabled = true;
+          post.textContent = tn('Uploading {{count}} picture…', 'Uploading {{count}} pictures…', n);
+          err.textContent = '';
+          let failed = null;
+          try { await finalizeMedia(draft.media, postPubkey); } catch (e) { failed = e; }
+          await flushDraftNow();
+          // Closed while the pictures went up: the draft is saved, with what landed.
+          if (!editor.isConnected) return;
+          authorPicker.setDisabled(false);
+          post.textContent = replyTo ? t('Reply') : t('Post');
+          renderThumbs();
+          updatePostState();
+          if (failed) {
+            err.replaceChildren(...window.SidecarCore.uploadErrorParts(failed));
+            return;
+          }
         }
         const { on, secs } = await postCountdownSetting();
         if (on) {

@@ -1502,6 +1502,12 @@
     // Through the core, not read again here. This page had its own copy with its own
     // default of five seconds, where the panel defaults to fifteen: the same account got
     // three times less time to catch a mistake depending on which composer it was in.
+    // THE PICTURES GO UP BEFORE THE REVIEW WINDOW, so it is the last wait: when it ends the
+    // note mines or goes out at once, and the window shows the links it will carry.
+    // Canceling the window leaves them on the media server, as a video added here already
+    // is. A failure stays in the editor with what went up kept, so Post again sends only
+    // the rest; doPost still uploads anything left, and fails closed.
+    if (SC.hasStaged(draft.media) && !(await uploadStagedFirst())) return;
     const { on, secs } = await composer.postCountdownSetting();
     if (!on) return doPost();
 
@@ -1533,6 +1539,35 @@
       onFire: () => { restore(); doPost(); },
       onCancel: restore,
     });
+  }
+
+  // Post's first step when the note carries pictures kept in this browser: up they go, as
+  // the account posting, with the button held and the status line counting them. True when
+  // every one landed.
+  async function uploadStagedFirst() {
+    const status = $('compose-status');
+    const n = draft.media.filter(SC.isStagedSlot).length;
+    posting = true;
+    if (accountPicker) accountPicker.setDisabled(true);
+    paintCount();
+    $('compose-err').textContent = '';
+    status.textContent = tn('Uploading {{count}} picture…', 'Uploading {{count}} pictures…', n);
+    let ok = true;
+    try {
+      await composer.finalizeMedia(draft.media, activePostPubkey());
+    } catch (e) {
+      ok = false;
+      if (e && (e.uploadFailed || e.stagedMissing)) $('compose-err').replaceChildren(...SC.uploadErrorParts(e));
+      else toast(e.message || t('Could not post'), 'error');
+    } finally {
+      await flushDraft();
+      renderThumbs();
+    }
+    status.textContent = '';
+    posting = false;
+    if (accountPicker) accountPicker.setDisabled(false);
+    paintCount();
+    return ok;
   }
 
   // The editor and its toolbar go inert while the review window is up, for the same reason
@@ -1573,8 +1608,8 @@
     if (accountPicker) accountPicker.setDisabled(true);
     const status = $('compose-status');
     try {
-      // THE PICTURES GO UP FIRST, and only now: after the review window, so canceling it
-      // sent nothing, and as the account posting at this moment. Each lands in its slot as
+      // ANY PICTURE STILL WAITING GOES UP FIRST. reviewThenPost uploads them before the
+      // review window, so this is the backstop, as the account posting at this moment. Each lands in its slot as
       // it goes and the draft is written either way, so a failure keeps what went up and
       // Post again sends only the rest. FAILS CLOSED: a picture missing from this browser,
       // or one that does not go up, stops the post rather than publishing it without one.
@@ -2459,10 +2494,6 @@
     // The Media button and a pasted image take the one path.
     uploadFiles = async (files, { pasted = false } = {}) => {
       err.textContent = '';
-      addBtn.disabled = true;
-      // The whole button sweeps (styles.css), as it does in the panel: there is no word
-      // to shimmer, and the stripes are what say it is busy.
-      addBtn.classList.add('is-uploading');
       try {
         for (const file of files) {
           // A PICTURE IS KEPT IN THIS BROWSER until the post goes out (stageMedia): prepared
@@ -2471,7 +2502,11 @@
             SC.addMedia(draft.media, await composer.stageMedia(file, activePostPubkey(), { pasted }));
             continue;
           }
-          // A video still goes up now.
+          // A video still goes up now, and only then does the whole button sweep (styles.css),
+          // as it does in the panel: it has no word to shimmer. A picture is prepared in a
+          // moment and kept in this browser, so it leaves the button as it is.
+          addBtn.disabled = true;
+          addBtn.classList.add('is-uploading');
           // The file is read for its type and size while it uploads, not after.
           const info = {};
           const [url, meta] = await Promise.all([composer.uploadMedia(file, activePostPubkey(), { pasted, info }), SC.readVideoMeta(file)]);

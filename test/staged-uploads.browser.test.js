@@ -6,8 +6,9 @@
 //
 // What this proves, against the real panel, the real full-size composer and the real worker:
 //   - a picked or pasted picture sends nothing until Post
-//   - the review countdown canceled sends nothing; Post uploads, then publishes with the URL
-//     and its imeta
+//   - choosing or pasting a picture never stripes the Media button: nothing is uploading
+//   - Post uploads before the review countdown, which then shows the link; canceling it and
+//     posting again sends nothing twice, and the note goes out with the URL and its imeta
 //   - a picture removed before Post is never uploaded, and its copy here is deleted
 //   - a picture missing from this browser stops Post instead of publishing without it
 //   - Save to relays uploads first, and the copy on the relays carries the URL
@@ -123,11 +124,14 @@ const ED = '#modal .compose-editor';
 const uploads = (page) => page.evaluate('window.__uploads.length');
 const externalUploads = async (page) => (await page.evaluate('window.__external')).filter((u) => /upload|nostr\.build/i.test(u));
 
-test('in the panel: nothing uploads until Post, a removed or canceled picture never does, and Post publishes the URL', opts, async (t) => {
+test('in the panel: nothing uploads until Post, a removed picture never does, and Post uploads before the countdown', opts, async (t) => {
   let x;
   try { x = await boot({ noteCountdown: true, noteCountdownSecs: 5 }); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
   try {
     await openPanelComposer(x);
+    // NO STRIPES FOR A PICTURE. It is prepared and kept here, not uploaded, so the Media
+    // button never sweeps or dims, even for the moment preparing it takes.
+    await x.evaluate(`(() => { const b = document.querySelector('#modal .compose-add'); window.__mediaBusy = []; new MutationObserver(() => { if (b.classList.contains('is-uploading') || b.disabled) window.__mediaBusy.push(b.className); }).observe(b, { attributes: true }); })()`);
     // Picked with the Media button, and pasted.
     assert.ok(await x.evaluate(pick('#modal input[type=file]', 'garden.png', '#2b6cb0')));
     // The thumbnail is up, and nothing was sent for it.
@@ -143,6 +147,7 @@ test('in the panel: nothing uploads until Post, a removed or canceled picture ne
     await x.evaluate(type(ED, 'Two pictures, waiting'));
     await sleep(700); // the autosave
     assert.equal(await uploads(x), 0, 'a picture was uploaded before Post');
+    assert.deepEqual(await x.evaluate('window.__mediaBusy'), [], 'the Media button showed an upload for a picture kept here');
     assert.deepEqual(await externalUploads(x), []);
     let stored = await x.evaluate(STORED);
     assert.equal(stored.length, 2);
@@ -172,15 +177,21 @@ test('in the panel: nothing uploads until Post, a removed or canceled picture ne
     stored = await until(async () => { const s = await x.evaluate(STORED); return s.length === 1 && s; });
     assert.equal(stored.length, 1);
 
-    // Post, then Cancel inside the countdown: nothing goes up.
+    // POST UPLOADS FIRST, THEN COUNTS DOWN. By the time the countdown is up the picture has
+    // gone, and the countdown shows its link: when it ends the note goes straight out.
     await x.evaluate(`document.querySelector('#modal .actions button.primary').click()`);
     await x.waitFor(`!!document.querySelector('#modal .countdown-ring')`);
+    assert.equal(await uploads(x), 1, 'the countdown started before the picture went up');
+    const shownUrl = await x.evaluate(`document.querySelector('#modal .countdown-preview').innerHTML.match(/https:\\/\\/blossom\\.test\\/[0-9a-f]{64}\\.png/)?.[0] || ''`);
+    assert.ok(shownUrl, 'the countdown does not show the uploaded link');
+    // Canceled: back to the editor, the picture now a link, and nothing sent again.
     await x.evaluate(clickText('#modal .actions button', 'Cancel'));
     await x.waitFor(`!!document.querySelector('${ED}')`);
     await sleep(300);
-    assert.equal(await uploads(x), 0, 'canceling the countdown uploaded the picture');
+    assert.equal(await uploads(x), 1, 'canceling the countdown sent the picture again');
+    assert.equal(await x.evaluate(STAGED_THUMBS('#modal')), 0, 'the uploaded picture still shows as waiting');
 
-    // Post, and Post now: the picture goes up, then the note goes out with its URL.
+    // Post again, and Post now: no second upload, and the note goes out with its URL.
     await x.evaluate(`document.querySelector('#modal .actions button.primary').click()`);
     await x.waitFor(`!!document.querySelector('#modal .countdown-ring')`);
     await x.evaluate(clickText('#modal .actions button', 'Post now'));
@@ -189,6 +200,7 @@ test('in the panel: nothing uploads until Post, a removed or canceled picture ne
     assert.equal(up.length, 1, 'only the picture still attached was uploaded');
     const url = BLOSSOM + '/' + up[0].hex + '.png';
     assert.equal(note.content, 'Two pictures, waiting\n\n' + url);
+    assert.equal(shownUrl, url, 'the countdown showed a different link from the one posted');
     const imeta = note.tags.find((tg) => tg[0] === 'imeta');
     assert.deepEqual(imeta, ['imeta', 'url ' + url, 'm image/png', 'x ' + up[0].hex, 'dim 640x480']);
     assert.deepEqual(await externalUploads(x), []);
@@ -362,6 +374,37 @@ test('Upload media now sends one picture early, its row becomes a link, and Post
     assert.equal(await tab.evaluate(`document.querySelector('.compose-media-drawer .compose-media-url').textContent`), BLOSSOM + '/' + tabUps[0].hex + '.png');
     assert.deepEqual(await externalUploads(x), []);
     assert.deepEqual(await externalUploads(tab), []);
+    assert.deepEqual(x.errors, []);
+  } finally { x.close(); }
+});
+
+// THE FULL-SIZE COMPOSER, THE SAME TWO WAYS. A picture chosen there leaves the Media button
+// alone, and Post uploads it before the review window, which then shows its link.
+test('in the full-size composer: no stripes for a picture, and Post uploads before the review window', opts, async (t) => {
+  let x;
+  try { x = await boot({ noteCountdown: true, noteCountdownSecs: 5 }); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+  try {
+    const tab = await x.openPage(`chrome-extension://${x.extId}/compose.html`);
+    for (let i = 0; i < 60 && !(await tab.evaluate(`!!document.querySelector('.compose-editor') && !document.documentElement.classList.contains('compose-booting')`)); i++) await sleep(250);
+    await tab.evaluate(STUB);
+    await tab.evaluate(`(() => { const b = document.querySelector('#compose-actions .compose-add'); window.__mediaBusy = []; new MutationObserver(() => { if (b.classList.contains('is-uploading') || b.disabled) window.__mediaBusy.push(b.className); }).observe(b, { attributes: true }); })()`);
+    assert.ok(await tab.evaluate(pick('#compose-actions input[type=file]', 'tab.png', '#2f855a')));
+    await until(() => tab.evaluate(`${STAGED_THUMBS('#compose-thumbs')} === 1`));
+    assert.deepEqual(await tab.evaluate('window.__mediaBusy'), [], 'the Media button showed an upload for a picture kept here');
+    await tab.evaluate(type('.compose-editor', 'From the big composer'));
+    await sleep(700);
+    assert.equal(await uploads(tab), 0);
+
+    await tab.evaluate(`document.getElementById('compose-post').click()`);
+    await until(() => tab.evaluate(`!!document.querySelector('#compose-countdown:not(.hidden) .countdown-ring')`));
+    assert.equal(await uploads(tab), 1, 'the review window opened before the picture went up');
+    const up = await tab.evaluate('window.__uploads');
+    const url = BLOSSOM + '/' + up[0].hex + '.png';
+    assert.ok(await tab.evaluate(`document.querySelector('#compose-countdown .countdown-preview').innerHTML.includes(${JSON.stringify(url)})`), 'the review window does not show the uploaded link');
+    await tab.evaluate(clickText('#compose-countdown button', 'Post now'));
+    const note = await until(() => x.relay.events.find((e) => e.kind === 1 && e.content.startsWith('From the big composer')), 20000);
+    assert.equal(note.content, 'From the big composer\n\n' + url);
+    assert.equal(await uploads(tab), 1, 'the picture went up twice');
     assert.deepEqual(x.errors, []);
   } finally { x.close(); }
 });
