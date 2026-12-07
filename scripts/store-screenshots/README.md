@@ -81,7 +81,9 @@ did, name them.
   `{ "shadowClick": "button.pay" }`, then another `answer` for the payment card that follows.
 - **The network:** only the client's live page uses it. Chrome sends the panel's default relay hostnames
   and the picture hosts to a local TLS server, so the panel runs with its own settings and its own
-  addresses and nothing else is fetched.
+  addresses and nothing else is fetched. With a live client, the public indexers and starter relays stay
+  on the real network too (the client reads them, and Chrome's address rules cover every page), so the
+  panel's own profile and relay-list lookups can reach them as well.
 
 ## Inputs
 

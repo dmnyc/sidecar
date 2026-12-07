@@ -190,6 +190,8 @@ async function capturePanels({ outDir, vaultAccounts, client = 'client.example',
   const shots = {};
   const x = await startExtension({
     bare: true,
+    // A live client reads the real indexers and starter relays, so they stay on the network for it.
+    liveIndexers: !!live,
     settings: { devIndicator: false, seasonalOffers: false, literaryQuotes: true },
     relayOptions: { tls: makeCert(tmp), http: (req, res) => { if ((req.headers.host || '').split(':')[0] === client) { res.writeHead(200, { 'content-type': 'text/html' }); return res.end('<!doctype html><meta charset="utf-8"><title>' + client + '</title><body style="background:#111">'); } return pics.handler(req, res); }, onEvent: (ev, api) => wallet.handle(ev, api) },
     chromeArgsFor: (relay) => ['--ignore-certificate-errors', '--host-resolver-rules=' + hosts.map((h) => `MAP ${h} 127.0.0.1:${relay.port}`).join(', ')],

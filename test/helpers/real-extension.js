@@ -216,7 +216,10 @@ function indexerHosts() {
   } catch (_) { /* an older build */ }
   return ['purplepag.es']; // its only indexer before relay-policy.js listed them
 }
-function withIndexersLocal(args, port) {
+function withIndexersLocal(args, port, { liveIndexers = false } = {}) {
+  // A store-screenshot run with a live client keeps them live: the client in the same browser
+  // reads the real indexers and starter relays, and Chrome's resolver rules cover every page.
+  if (liveIndexers) return args.slice();
   const rules = indexerHosts().map((h) => `MAP ${h} 127.0.0.1:${port}`);
   const out = args.slice();
   const at = out.findIndex((a) => a.startsWith('--host-resolver-rules='));
@@ -231,13 +234,14 @@ function withIndexersLocal(args, port) {
 //
 // Options for a store-screenshot run: `bare` stops before a keystore exists (the first-run screens);
 // `chromeArgs` are extra command-line flags; `relayOptions` go to the relay (see startRelay);
-// `chromeArgsFor(relay)` builds flags that need the relay's port.
-async function startExtension({ relayDelayMs = 0, settings = {}, bare = false, chromeArgs = [], chromeArgsFor = null, relayOptions = {} } = {}) {
+// `chromeArgsFor(relay)` builds flags that need the relay's port; `liveIndexers` leaves the
+// public indexers and starter relays on the real network (never for a test, see withIndexersLocal).
+async function startExtension({ relayDelayMs = 0, settings = {}, bare = false, chromeArgs = [], chromeArgsFor = null, relayOptions = {}, liveIndexers = false } = {}) {
   if (!CHROME) { const e = new Error('no Chrome found'); e.skip = true; throw e; }
   const relay = await startRelay({ delayMs: relayDelayMs, ...relayOptions });
   const indexer = await startRelay({ tls: localCert() });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sidecar-real-'));
-  const chrome = launchChrome(path.join(dir, 'profile'), withIndexersLocal([...chromeArgs, ...(chromeArgsFor ? chromeArgsFor(relay) : [])], indexer.port));
+  const chrome = launchChrome(path.join(dir, 'profile'), withIndexersLocal([...chromeArgs, ...(chromeArgsFor ? chromeArgsFor(relay) : [])], indexer.port, { liveIndexers }));
   const cleanup = () => { chrome.kill(); relay.close(); indexer.close(); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* best effort */ } };
   try {
     await sleep(2000);
@@ -415,7 +419,7 @@ async function startExtension({ relayDelayMs = 0, settings = {}, bare = false, c
   }
 }
 
-module.exports = { startExtension, CHROME, sleep, _internals: { startRelay, nostrTools, SK, PIN } };
+module.exports = { startExtension, CHROME, sleep, _internals: { startRelay, nostrTools, SK, PIN, withIndexersLocal, indexerHosts } };
 
 // SIDECAR_BROWSER=firefox runs the same tests in Firefox (real-extension-firefox.js).
 if (process.env.SIDECAR_BROWSER === 'firefox') module.exports = { ...module.exports, ...require('./real-extension-firefox.js') };
