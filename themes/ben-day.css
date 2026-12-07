@@ -1111,6 +1111,14 @@
   box-shadow: 3px 3px 0 #111111;
 }
 [data-theme="ben-day"] .list.flat .item { border-bottom-color: rgba(17, 17, 17, 0.25); }
+/* Suggested relays sit under the relay list as a panel of the same kind: white, keyline
+   and drop, so the rows do not float on the dots. */
+[data-theme="ben-day"] .nip65-suggest {
+  background: #FFFFFF;
+  border: 2.5px solid #111111;
+  box-shadow: 3px 3px 0 #111111;
+}
+[data-theme="ben-day"] .nip65-suggest-row + .nip65-suggest-row { border-top-color: rgba(17, 17, 17, 0.25); }
 [data-theme="ben-day"] .list-state { border: 2px solid #111111; }
 /* A tab row on a sheet (the bell, the Library, a key backup) heads what is under it rather
    than being a panel of its own: no keyline box, only the black rule the tab marker runs
