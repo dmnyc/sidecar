@@ -122,6 +122,24 @@ async function openPanelComposer(x, { resume = false } = {}) {
   await x.waitFor(`!!document.querySelector('#modal .compose-editor')`);
 }
 const ED = '#modal .compose-editor';
+// WHAT AN UPLOAD LOOKS LIKE, read the same way wherever it was started: the picture's
+// thumbnail, its row in the attachments list, the row's button, and the Media button.
+// The row's own Upload button and Post must both give exactly UPLOADING_LOOK.
+const uploadLook = (scope) => `(() => {
+  const thumb = document.querySelector('${scope} .compose-thumb');
+  const row = document.querySelector('${scope} .compose-media-row.is-staged');
+  const btn = row && row.querySelector('.compose-media-upload');
+  const media = document.querySelector('${scope} .compose-add');
+  return {
+    thumbStriped: !!thumb && thumb.classList.contains('is-uploading'),
+    rowText: row ? row.querySelector('.compose-media-url').textContent : null,
+    rowMarked: !!row && row.classList.contains('is-uploading'),
+    rowButtonHeld: !!btn && btn.disabled && btn.getAttribute('aria-busy') === 'true' && btn.classList.contains('is-busy'),
+    mediaButtonStriped: !!media && (media.classList.contains('is-uploading') || media.disabled),
+  };
+})()`;
+const UPLOADING_LOOK = { thumbStriped: true, rowText: 'Uploading…', rowMarked: true, rowButtonHeld: true, mediaButtonStriped: false };
+const openList = (scope) => `(() => { if (!document.querySelector('${scope} .compose-media-row')) document.querySelector('${scope} .compose-media-toggle').click(); return true; })()`;
 const uploads = (page) => page.evaluate('window.__uploads.length');
 const externalUploads = async (page) => (await page.evaluate('window.__external')).filter((u) => /upload|nostr\.build/i.test(u));
 
@@ -180,9 +198,13 @@ test('in the panel: nothing uploads until Post, a removed picture never does, an
 
     // POST UPLOADS FIRST, THEN COUNTS DOWN. Held open, so what it looks like while it goes can
     // be seen: the thumbnail striped, as its own upload button stripes it.
+    await x.evaluate(openList('#modal'));
+    await x.waitFor(`!!document.querySelector('#modal .compose-media-row.is-staged')`);
     await x.evaluate(`(() => { window.__hold = new Promise((r) => { window.__release = r; }); return true; })()`);
     await x.evaluate(`document.querySelector('#modal .actions button.primary').click()`);
     await x.waitFor(`document.querySelectorAll('#modal .compose-thumb.is-uploading').length === 1`);
+    assert.deepEqual(await x.evaluate(uploadLook('#modal')), UPLOADING_LOOK, 'Post’s upload looks different from the row’s own');
+    if (SHOTS) await x.screenshot(path.join(SHOTS, 'panel-uploading-from-post.png'));
     assert.equal(await x.evaluate(`!!document.querySelector('#modal .countdown-ring')`), false, 'the countdown started before the upload finished');
     await x.evaluate(`(() => { window.__hold = null; window.__release(); return true; })()`);
     // By the time the countdown is up the picture has gone, and the countdown shows its
@@ -329,6 +351,8 @@ test('Upload media now sends one picture early, its row becomes a link, and Post
     assert.equal(await x.evaluate(`document.querySelectorAll('#modal .compose-thumb')[0].classList.contains('is-uploading')`), true, 'the wrong thumbnail is striped');
     assert.equal(await x.evaluate(`document.querySelector('#modal .compose-media-row.is-uploading .compose-media-url').textContent`), 'Uploading…');
     assert.equal(await x.evaluate(`document.querySelectorAll('#modal .compose-media-row.is-staged:not(.is-uploading)').length`), 1, 'the other picture still waits');
+    assert.deepEqual(await x.evaluate(uploadLook('#modal')), UPLOADING_LOOK, 'the row’s own upload looks different from Post’s');
+    if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await x.screenshot(path.join(SHOTS, 'panel-uploading-from-row.png')); }
     await x.evaluate(`(() => { window.__hold = null; window.__release(); return true; })()`);
     await x.waitFor(`document.querySelectorAll('#modal .compose-media-drawer .compose-media-copy').length === 1`);
     // Landed: its copy button shows the check, and nothing is striped.
@@ -402,9 +426,12 @@ test('in the full-size composer: no stripes for a picture, and Post uploads befo
     await sleep(700);
     assert.equal(await uploads(tab), 0);
 
+    await tab.evaluate(openList('body'));
+    await until(() => tab.evaluate(`!!document.querySelector('.compose-media-row.is-staged')`));
     await tab.evaluate(`(() => { window.__hold = new Promise((r) => { window.__release = r; }); return true; })()`);
     await tab.evaluate(`document.getElementById('compose-post').click()`);
     await until(() => tab.evaluate(`document.querySelectorAll('#compose-thumbs .compose-thumb.is-uploading').length === 1`));
+    assert.deepEqual(await tab.evaluate(uploadLook('body')), UPLOADING_LOOK, 'Post’s upload looks different from the row’s own');
     await tab.evaluate(`(() => { window.__hold = null; window.__release(); return true; })()`);
     await until(() => tab.evaluate(`!!document.querySelector('#compose-countdown:not(.hidden) .countdown-ring')`));
     assert.equal(await uploads(tab), 1, 'the review window opened before the picture went up');
