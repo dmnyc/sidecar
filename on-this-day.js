@@ -83,6 +83,8 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '01-15': [
     { year: 1759, text: "The British Museum opened in Bloomsbury, free to \"all studious and curious persons.\"" }, // Montagu House
+    // 1.20.0. The Rules of basketball article ("On 15 January 1892, [James Naismith] published his rules for the game of \"Basket Ball\"").
+    { year: 1892, text: "James Naismith published his rules for a new game he called Basket Ball." }, // Wikipedia, Rules of basketball
   ],
   '01-16': [
     { year: 1919, text: "Nebraska ratified the Eighteenth Amendment, ensuring prohibition would become the law." }, // US Constitution
@@ -1270,6 +1272,8 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '12-23': [
     { year: 1947, text: "Bell Labs showed off the transistor to its own executives, and kept quiet about it for six months." },
+    // 1.20.0. The A Visit from St. Nicholas article ("first published anonymously in the Troy, New York Sentinel on December 23, 1823").
+    { year: 1823, text: "A Visit from St. Nicholas was first published, unsigned, in a newspaper in Troy, New York." }, // Wikipedia, A Visit from St. Nicholas
   ],
   '12-24': [
     { year: 1818, text: "Silent Night was sung for the first time, in a church in Oberndorf, to a guitar." },
@@ -1282,6 +1286,8 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '12-27': [
     { year: 1831, text: "Charles Darwin set sail from Plymouth on HMS Beagle." },
+    // 1.20.0. The Radio City Music Hall article ("It opened on December 27, 1932, as part of the construction of Rockefeller Center").
+    { year: 1932, text: "Radio City Music Hall opened in New York, part of the Rockefeller Center then being built." }, // Wikipedia, Radio City Music Hall
   ],
   '12-28': [
     { year: 1895, text: "The Lumiere brothers held their first commercial film screening in a Paris cafe." }, // Salon Indien du Grand Cafe

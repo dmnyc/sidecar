@@ -347,6 +347,10 @@
     // 1.19.4. Checked against the Standard Ebooks text of The Time Machine (1895), Epilogue.
     // A writer the list did not already have.
     { text: 'If that is so, it remains for us to live as though it were not so.', who: 'H. G. Wells, 1895' },
+    // 1.20.0. Checked against the Wikisource transcription of A Christmas Carol (Rossetti), first
+    // published in Scribner's Monthly, January 1872, now known as In the Bleak Midwinter; its
+    // first four lines, run together as the Dickinson entry is. A writer the list did not have.
+    { text: 'In the bleak mid-winter frosty wind made moan, earth stood hard as iron, water like a stone.', who: 'Christina Rossetti, 1872' },
   ];
 
   // NEVER THE SAME ONE TWICE RUNNING. Independent draws from a short list collide often

@@ -6,13 +6,30 @@ and [Semantic Versioning](https://semver.org/).
 Release practice: the latest release's highlights are also summarized in-app, in the help
 guide's **What's new** section (`help.html#whats-new`, linked from Settings → Updates).
 Update that section alongside this file as part of every release. The newest heading is
-always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
-has entries, and that heading becomes the version heading when the release is cut.
-
-## [Unreleased]
+always a shipped release: work in progress gets an `## [1.20.0] — 2026-12-07
 
 ### Added
 - **Aurora Borealis, a special edition (December 7 – January 17).** Green and violet aurora curtains above snowy mountains and a reflective fjord, set in Josefin Sans. On the lock screen the aurora shimmers and its reflection ripples across the water; balance digits blend mint into violet over a fading reflection. Reduce motion, in the system or in Sidecar, keeps everything still.
+- **Setup publishes your profile and relay list.** A new account’s last setup card shows the profile as others will see it and the relays it goes to, with one Publish button. The relays come from a pool of nine open relays a new key can write to, three of them picked by the account’s key so new accounts don’t all land on the same ones; choose two to four. Publishing turns the bootstrap relays off for that account, and skipping publishes nothing.
+- **Suggested relays on the Profile tab.** Under the add box, a list of the starter pool minus what your list already has. Each + checks the relay before it joins, and an account with no published list gets a card offering three of them.
+- **Sidecar checks your relays now and then.** Every six hours while the panel is open, it asks each relay in your list for your own events. When one has not answered for 12 hours, the Relays section says so calmly, with **Replace it** and **Keep it**.
+- **Relay lists stay current.** Your relay list refreshes every ten minutes and as soon as another client signs a new one through Sidecar, and the Relays heading has a Refresh button. Adding a relay that is already in the list says so, and every relay address copies with a click.
+- **Open in your client from the reply composer.** A reply started from the bell links the note being answered to its thread, in the client your account posts with.
+- **The bell’s buttons move as they light.** The heart beats, the reply bubble hops, the repost arrows turn, and a reaction or repost pulses in gold while it sends. Reduce motion leaves both out.
+
+### Changed
+- **Note pictures stay in your browser until the post goes out.** A picture is prepared at once and kept locally, then uploads when you press Post, before the review countdown, as the account posting. A picture you remove never leaves the browser. Videos still upload right away.
+- **Stricter rules for signing without asking.** Relay logins sign quietly only on sites you’ve connected; deletions, zap requests, logins and your replaceable lists always ask; a shared site no longer reuses another account’s Always sign grant; and a zap invoice whose amount differs from what you asked for is refused.
+- **Profiles and relay lists are found through four public indexers,** not one, so an imported account whose relay list lives elsewhere is still found. Settings → Relays has **Reset to default relays**.
+- **Publish relay list waits for a change.** While your list matches the published one, the button reads **Relay list published**; a change you haven’t sent shows “Not published yet” with its own Publish link.
+- **You can clear your whole profile,** after a confirmation that says what goes. A profile cleared of its name drops the old name from the account too.
+
+### Fixed
+- **A zap opened while the bell re-sorts itself** is no longer thrown away.
+- **Remove account stays a menu row in every theme,** where Ben Day, Jazz Age, Departures and Turnstile drew it as a filled button.
+- **The first-post balloon points at the composer button in right-to-left languages.**
+- **Sleepy Hollow’s and Metropolis’s accent buttons** match their primary button.
+- **A cut-off note in the reply block** fades its text instead of laying a colored band over Show more.
 
 ## [1.19.4] — 2026-12-01
 
