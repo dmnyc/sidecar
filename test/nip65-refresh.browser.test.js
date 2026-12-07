@@ -198,6 +198,7 @@ test('NIP-65 external edits refresh from the editor, overview refresh, and backg
     await x.waitFor(`document.querySelectorAll('.account-stat-num')[2]?.textContent === '2'`, 15000);
     const signed = await x.message({
       type: 'SIDECAR_OWNER_SIGN',
+      expectedPubkey: x.me,
       event: {
         kind: 10002,
         created_at: t0 + 40,
