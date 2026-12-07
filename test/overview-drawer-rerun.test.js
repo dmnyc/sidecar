@@ -111,6 +111,7 @@ function drawerHarness(over = {}) {
     ...over,
   };
   const asked = [];
+  const nip65Calls = [];
   const root = new FakeEl('div');
   root.connectedRoot = true;
   const doc = { createElement: (t) => new FakeEl(t), createTextNode: (x) => Object.assign(new FakeEl('#text'), { _text: String(x) }), querySelector: () => null };
@@ -134,7 +135,7 @@ function drawerHarness(over = {}) {
     readRelayUrls: async () => ['wss://x'],
     accountStatsOpen: () => true,
     notifUnseenCount: () => s.unseen,
-    getNip65: async () => s.nip65,
+    getNip65: async (_pk, opts) => { nip65Calls.push(opts || {}); return s.nip65; },
     nip65OnlyFor: async () => s.only,
     relayUrls: async () => s.bootstrap,
     getProfile: async () => (s.profileFn ? s.profileFn() : s.profile),
@@ -166,7 +167,7 @@ function drawerHarness(over = {}) {
   // eslint-disable-next-line no-new-func
   const out = new Function(...names, body)(...names.map((n) => deps[n]));
   root.append(out.drawer);
-  return { drawer: out.drawer, s, asked, cache: deps.followCountCache, root, one: (c) => one(out.drawer, c), repaint: out.repaintFollowCounts };
+  return { drawer: out.drawer, s, asked, nip65Calls, cache: deps.followCountCache, root, one: (c) => one(out.drawer, c), repaint: out.repaintFollowCounts };
 }
 
 const refreshBtn = (d) => one(d.drawer, 'account-stats-refresh');
@@ -298,4 +299,15 @@ test('IDENTITY: a slow read from an earlier run does not overwrite a newer one',
   await settle();
   const lud = d.drawer.querySelectorAll('account-stat-id-val')[1];
   assert.equal(lud.textContent, 'fresh@example.org', 'the late answer from the older run is discarded');
+});
+
+test('RELAYS: pressing refresh forces a live NIP-65 lookup instead of reading the cache', async () => {
+  const d = drawerHarness({ nip65: { read: ['wss://r1'], write: ['wss://r1'] } });
+  await settle();
+  assert.equal(d.nip65Calls.length, 1);
+  assert.ok(!d.nip65Calls[0].force, 'initial open uses the normal cache');
+  await refreshBtn(d).click();
+  await settle();
+  assert.equal(d.nip65Calls.length, 2);
+  assert.equal(d.nip65Calls[1].force, true, 'manual refresh forces a relay re-read');
 });

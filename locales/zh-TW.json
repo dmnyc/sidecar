@@ -2478,5 +2478,6 @@
   "Reply to this post": "回覆這則貼文",
   "Your reply opens as soon as the post in progress is out.": "進行中的貼文送出後，你的回覆就會開啟。",
   "That isn’t a post you can reply to.": "這不是可以回覆的貼文。",
-  "Couldn’t find a post where you clicked.": "在您點擊的位置找不到貼文。"
+  "Couldn’t find a post where you clicked.": "在您點擊的位置找不到貼文。",
+  "That relay is already in your list.": "這個中繼站已經在您的清單中。"
 }

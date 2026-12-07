@@ -2478,5 +2478,6 @@
   "Reply to this post": "ตอบกลับโพสต์นี้",
   "Your reply opens as soon as the post in progress is out.": "การตอบกลับจะเปิดทันทีที่โพสต์ที่กำลังดำเนินอยู่ถูกส่งออกไป",
   "That isn’t a post you can reply to.": "นี่ไม่ใช่โพสต์ที่คุณตอบกลับได้",
-  "Couldn’t find a post where you clicked.": "ไม่พบโพสต์ตรงตำแหน่งที่คุณคลิก"
+  "Couldn’t find a post where you clicked.": "ไม่พบโพสต์ตรงตำแหน่งที่คุณคลิก",
+  "That relay is already in your list.": "รีเลย์นี้อยู่ในรายการของคุณแล้ว"
 }
