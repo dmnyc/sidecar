@@ -67,10 +67,18 @@ Sidecar only talks to services **you choose**:
   own relay list, Sidecar starts with five default bootstrap relays:
   **relay.primal.net**, **relay.ditto.pub**, **relay.nostr.net**, and
   **nostr.data.haus** (read and write), plus **relay.nos.social** (read-only).
-  During new-account setup, Sidecar offers to publish those four open
-  read/write relays as your starter NIP-65 (`kind:10002`) relay list so other
-  Nostr apps can find your profile and deliver replies. You can edit or replace
-  your relays at any time on the Profile tab or in Settings.
+  During new-account setup, Sidecar offers a starter NIP-65 (`kind:10002`)
+  relay list so other Nostr apps can find your profile and deliver replies. It
+  offers a pool of nine open read/write relays (**relay.btcforplebs.com**,
+  **nostr.data.haus**, **relay.snort.social**, **relay.nostr.net**,
+  **relay.primal.net**, **relay.ditto.pub**, **offchain.pub**,
+  **nostr.bitcoiner.social** and **relay.coinos.io**) and ticks three of them,
+  chosen from your public key so new accounts spread across them; you choose
+  two to four. Nothing is published until you tap Publish, and from then on
+  Sidecar posts for that account to its own relays instead of the bootstrap
+  relays above. Skip it and the account keeps using the bootstrap relays, with
+  no relay list published. You can edit or replace your relays at any time on
+  the Profile tab or in Settings.
 - **Public metadata indexers** — to discover NIP-65 (`kind:10002`) relay
   lists, profiles (`kind:0`), and follow lists (`kind:3`) reliably across
   accounts, Sidecar queries a small set of public Nostr indexers:

@@ -20080,14 +20080,21 @@
   // onDone runs after the wizard commits, whichever way it exits (finish, "later",
   // or the X) — commit() is the single exit for all three.
   function profileSetupWizard(newPubkey, onDone) {
-    // The starter relays, each chosen on its own (all of them to begin with). At least two:
-    // one relay is a single point of failure, and Sidecar's own follow and mute safety asks
-    // two relays before it trusts that a list is missing.
-    const STARTER = ((self.SidecarRelayPolicy && self.SidecarRelayPolicy.STARTER_RELAYS) || []).slice();
-    const MIN_STARTER = Math.min(2, STARTER.length);
-    const draft = { display_name: '', picture: '', about: '', relays: new Set(STARTER) };
+    // The starter relays: this account's pick from the pool ticked, the rest of the pool a tap
+    // away, each chosen on its own. At least two: one relay is a single point of failure, and
+    // Sidecar's own follow and mute safety asks two relays before it trusts that a list is
+    // missing.
+    const policy = self.SidecarRelayPolicy || null;
+    const POOL = ((policy && policy.STARTER_RELAYS) || []).slice();
+    const PICKED = policy && policy.starterRelaysFor ? policy.starterRelaysFor(newPubkey) : POOL.slice(0, 3);
+    const MIN_STARTER = Math.min(2, POOL.length);
+    const MAX_STARTER = (policy && policy.STARTER_MAX) || 4;
+    const draft = { display_name: '', picture: '', about: '', relays: new Set(PICKED) };
     const STEPS = 4;
     let step = 1;
+    // Reached the last card by skipping: "Step 4 of 4" straight after "Step 1 of 4" reads as
+    // though three steps went by unseen, so that card drops the count.
+    let skipped = false;
     let committing = false;
 
     async function commit(finished) {
@@ -20117,7 +20124,7 @@
         // land on the account's declared relays right away.
         if (shouldPublishRelays) {
           try {
-            const starter = self.SidecarRelayPolicy.starterRelayList().filter((r) => draft.relays.has(r.url));
+            const starter = POOL.filter((u) => draft.relays.has(u)).map((url) => ({ url, read: true, write: true }));
             await publishNip65(newPubkey, starter, { includeIndexers: true });
             await call({ type: 'SIDECAR_SET_NIP65_ONLY', pubkey: newPubkey, on: true });
             relaysSaved = true;
@@ -20157,10 +20164,10 @@
         modal.append(xBtn, body);
 
         const head = (title, sub) => {
-          const parts = [
-            h('div', { className: 'setup-progress', textContent: t('Step {{step}} of {{total}}', { step: I18N.fmtNum(step), total: I18N.fmtNum(STEPS) }) }),
-            h('h3', { textContent: title }),
-          ];
+          const parts = [h('h3', { textContent: title })];
+          if (!(skipped && step === STEPS)) {
+            parts.unshift(h('div', { className: 'setup-progress', textContent: t('Step {{step}} of {{total}}', { step: I18N.fmtNum(step), total: I18N.fmtNum(STEPS) }) }));
+          }
           if (sub) parts.push(h('p', { className: 'hint', textContent: sub }));
           return parts;
         };
@@ -20169,7 +20176,7 @@
           const row = h('div', { className: 'actions setup-actions' });
           if (step > 1) {
             const back = h('button', { className: 'ghost', textContent: t('Back') });
-            back.addEventListener('click', () => { step -= 1; render(); });
+            back.addEventListener('click', () => { step -= 1; skipped = false; render(); });
             row.append(back);
           }
           const primary = h('button', { className: 'primary', textContent: primaryLabel });
@@ -20181,7 +20188,7 @@
           // relay card's own "later" ends the setup, and the close box always does.
           const later = h('button', { className: 'setup-skip', textContent: t('I’ll do this later') });
           later.addEventListener('click', () => {
-            if (step < STEPS) { step = STEPS; render(); return; }
+            if (step < STEPS) { step = STEPS; skipped = true; render(); return; }
             commit(false);
           });
           return h('div', {}, [row, later]);
@@ -20192,7 +20199,7 @@
           if (step === 1) renderName();
           else if (step === 2) renderPhoto();
           else if (step === 3) renderBio();
-          else renderRelays();
+          else renderPublish();
         }
 
         function renderName() {
@@ -20278,34 +20285,73 @@
           autosizeTextarea(ta); // after append — see the helper
         }
 
-        function renderRelays() {
-          const foot = footer(t('Finish'), () => commit(true));
-          const finish = foot.querySelector('button.primary');
+        // THE LAST CARD IS THE PUBLISH STEP. What goes out and where it goes, on one card,
+        // with one button that says what it does: the profile as other people will see it,
+        // then the relays it goes to. Finish used to publish both from a card that showed
+        // only the relays, so nothing on it said a profile was about to go out too.
+        function renderPublish() {
+          const name = draft.display_name.trim();
+          const about = draft.about.trim();
+          const hasProfile = !!(name || draft.picture || about);
+          const foot = footer(t('Publish'), () => commit(true));
+          const publish = foot.querySelector('button.primary');
           const need = h('p', { className: 'hint compact setup-relay-need' });
+          const boxes = [];
+          // At least two and at most four, the count NIP-65 asks for. The line under the list
+          // says so from the start; at four the rest of the pool is disabled rather than refused
+          // after the fact, and below two Publish waits and the line says what is missing.
           const paint = () => {
-            const short = draft.relays.size < MIN_STARTER;
-            finish.disabled = short;
-            need.textContent = short ? t('Keep at least two relays.') : '';
-            need.hidden = !short;
+            const n = draft.relays.size;
+            const short = n < MIN_STARTER;
+            const full = n >= MAX_STARTER;
+            publish.disabled = short;
+            for (const [cb, u] of boxes) cb.disabled = full && !draft.relays.has(u);
+            need.textContent = short ? t('Keep at least two relays.') : t('Choose up to four relays.');
+            // The instruction in the hint's own color; only too few is a problem.
+            need.classList.toggle('is-info', !short);
           };
-          const list = h('div', { className: 'setup-relay-list' }, STARTER.map((u) => {
+          const row = (u) => {
             const cb = h('input', { type: 'checkbox' });
             cb.checked = draft.relays.has(u);
             cb.addEventListener('change', () => {
               if (cb.checked) draft.relays.add(u); else draft.relays.delete(u);
               paint();
             });
+            boxes.push([cb, u]);
             // The address is data: left to right in every language, cut at its end if long.
-            const name = h('span', { className: 'setup-relay-url', textContent: u, dir: 'ltr' });
-            name.title = u;
-            return h('label', { className: 'toggle-row setup-relay-item' }, [cb, name]);
-          }));
-          body.append(
-            ...head(t('Your starter relays'), t('Other apps find your profile and send you replies through these.')),
+            const label = h('span', { className: 'setup-relay-url', textContent: u.replace(/^wss:\/\//, ''), dir: 'ltr' });
+            label.title = u;
+            return h('label', { className: 'toggle-row setup-relay-item' }, [cb, label]);
+          };
+          // The whole pool in a box that scrolls: this account's three at the top, the rest in
+          // pool order beneath, and the cut row says there is more. The order is set from the
+          // pick, not from what is ticked now, so rows never move under a finger.
+          const order = [...PICKED, ...POOL.filter((u) => !PICKED.includes(u))];
+          const list = h('div', { className: 'setup-relay-list' }, [h('div', { className: 'setup-relay-rows' }, order.map(row))]);
+          const parts = [...head(hasProfile ? t('Publish your profile') : t('Publish your relay list'))];
+          if (hasProfile) {
+            // As other people will see it. The cocktail name stands in for a skipped name,
+            // which is what the account is called until it has one.
+            const shown = name || (window.SidecarStreams && window.SidecarStreams.cocktailName(newPubkey)) || '';
+            const card = h('div', { className: 'setup-preview' }, [
+              avatarEl({ pubkey: newPubkey, picture: draft.picture }, 'avatar setup-preview-avatar'),
+              h('div', { className: 'setup-preview-text' }, [
+                h('div', { className: 'setup-preview-name', textContent: shown, dir: 'auto' }),
+                about ? h('div', { className: 'setup-preview-about', textContent: about, dir: 'auto' }) : null,
+              ].filter(Boolean)),
+            ]);
+            parts.push(card);
+          }
+          // "Your relays" only divides the relays from a profile above them; under "Publish
+          // your relay list" it would say the title again.
+          if (hasProfile) parts.push(h('div', { className: 'field-label setup-relay-head', textContent: t('Your relays') }));
+          parts.push(
+            h('p', { className: 'hint compact', textContent: t('Published as your public relay list. Sidecar posts here instead of its default relays.') }),
             list,
             need,
             foot
           );
+          body.append(...parts);
           paint();
         }
 
@@ -23097,7 +23143,7 @@
     // gives new accounts reliable open read+write relays instead of whatever stale
     // bootstrap overrides may sit in global storage — and the caller says so.
     if (typeof self !== 'undefined' && self.SidecarRelayPolicy && self.SidecarRelayPolicy.starterRelayList) {
-      return { state: 'none', relays: self.SidecarRelayPolicy.starterRelayList() };
+      return { state: 'none', relays: self.SidecarRelayPolicy.starterRelayList(pubkey) };
     }
     const configured = await call({ type: 'SIDECAR_GET_RELAYS' });
     return {
@@ -23792,14 +23838,14 @@
     // with, and this publishes what it holds. Shown only for that state.
     const starterCard = h('div', { className: 'lud16-sync nip65-starter-card' });
     starterCard.hidden = true;
-    const starterPublish = h('button', { className: 'primary', textContent: t('Publish starter relays') });
-    const starterReview = h('button', { className: 'ghost', textContent: t('Review the list') });
+    // It names the rows below as a suggestion: under "no relay list" they read as the
+    // account's list, which they are not until this button sends them.
+    const starterPublish = h('button', { className: 'primary', textContent: t('Publish these relays') });
     starterCard.append(
-      h('div', { className: 'lud16-sync-title' }, [icon('wifi'), h('span', { textContent: t('No relay list yet') })]),
-      h('p', { className: 'lud16-sync-msg', textContent: t('Other apps can’t find your profile or send you replies until you publish one.') }),
-      h('div', { className: 'actions lud16-sync-actions' }, [starterPublish, starterReview])
+      h('div', { className: 'lud16-sync-title' }, [icon('wifi'), h('span', { textContent: t('Not published yet') })]),
+      h('p', { className: 'lud16-sync-msg', textContent: t('These relays are a suggestion. Other apps can’t find you until you publish them.') }),
+      h('div', { className: 'actions lud16-sync-actions' }, [starterPublish])
     );
-    view.append(starterCard);
     const setting = h('div', { className: 'setting nip65-setting' });
     const refreshBtn = h('button', {
       type: 'button',
@@ -23807,7 +23853,10 @@
       title: t('Refresh'),
       'aria-label': t('Refresh'),
     }, [icon('refresh')]);
+    // Inside the Relays section, under its rule and above its heading: the card is about this
+    // list, and above the rule it read as part of the profile.
     setting.append(
+      starterCard,
       h('div', { className: 'nip65-title-row' }, [
         h('h3', { textContent: t('Relays') }),
         refreshBtn,
@@ -23815,7 +23864,7 @@
       h('p', {
         className: 'hint',
         textContent:
-          t('Your public relay list (NIP-65) — tells other Nostr apps where to find your notes and where to send you replies and DMs. Keep it small and reliable.'),
+          t('Your public relay list (NIP-65): where other apps find your notes and send you replies.'),
       })
     );
 
@@ -24211,7 +24260,8 @@
       status.classList.toggle('warn', failed || res.state === 'remembered');
       if (res.state === 'published') status.textContent = t('Loaded from your published relay list.');
       else if (res.state === 'remembered') status.textContent = t('Relays did not answer — showing your last known list.');
-      else if (res.state === 'none') status.textContent = t('Not published yet — starting from recommended starter relays.');
+      // Nothing published: the card above says so, so the status line does not say it again.
+      else if (res.state === 'none') status.textContent = '';
       else status.textContent = t('Could not load your relay list. Retry before publishing.');
       starterCard.hidden = res.state !== 'none';
       renderRows();
@@ -24224,10 +24274,9 @@
       starterPublish.textContent = t('Publishing…');
       try { await publishList(); } finally {
         starterPublish.disabled = false;
-        starterPublish.textContent = t('Publish starter relays');
+        starterPublish.textContent = t('Publish these relays');
       }
     });
-    starterReview.addEventListener('click', () => setting.scrollIntoView({ block: 'start', behavior: 'smooth' }));
 
     function loadEditor(force = false) {
       if (loading) return;

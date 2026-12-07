@@ -332,8 +332,10 @@ test('a genuinely unpublished account is seeded from vetted starter relays, and 
   assert.equal(res.state, 'none', 'there is no list to overwrite, so seeding is safe here');
   assert.deepEqual(
     [...res.relays].map((r) => r.url),
-    [...ctx.SidecarRelayPolicy.STARTER_RELAYS]
+    [...ctx.SidecarRelayPolicy.starterRelaysFor(PK)],
+    'this account\'s pick from the pool, the same three the setup card ticked'
   );
+  assert.equal(res.relays.length, ctx.SidecarRelayPolicy.STARTER_PICK);
   assert.ok(res.relays.every((r) => r.read && r.write));
 });
 

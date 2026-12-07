@@ -258,8 +258,9 @@ test('indexer, starter, and default relay helpers enforce single source of truth
   }
   assert.equal(P.isIndexerUrl('wss://relay.primal.net'), false);
 
-  const starters = P.starterRelayList();
-  assert.deepEqual([...starters].map((r) => r.url), [...P.STARTER_RELAYS]);
+  const PK = 'ab'.repeat(32);
+  const starters = P.starterRelayList(PK);
+  assert.deepEqual([...starters].map((r) => r.url), [...P.starterRelaysFor(PK)]);
   assert.ok(starters.every((r) => r.read === true && r.write === true));
 
   const m1 = P.defaultRelayMap();
@@ -288,7 +289,40 @@ test('new-account profile wizard offers starter kind:10002 relay list and enable
   const start = sp.indexOf('function profileSetupWizard(');
   assert.ok(start > 0);
   const wiz = sp.slice(start, start + 14000);
-  assert.match(wiz, /starterRelayList\(\)/);
+  assert.match(wiz, /starterRelaysFor\(newPubkey\)/);
   assert.match(wiz, /publishNip65\(/);
   assert.match(wiz, /SIDECAR_SET_NIP65_ONLY/);
+});
+
+// NEW ACCOUNTS SPREAD OUT. Every account used to get the same four starter relays, two of
+// them the largest on the network, so every new key landed on the same servers. Now the first
+// of the pool is always ticked, one more comes from the widely read relays after it, and the
+// third from anything but the largest, chosen by the key: the same account always gets the
+// same relays (the setup card and the Profile tab's later offer agree), different accounts
+// get different ones, and the largest relays are there to choose but never ticked by default.
+test('starter relays: a stable per-account pick, one widely read, never the largest', () => {
+  const crypto = require('node:crypto');
+  const reach = [...P.STARTER_RELAYS.slice(1, 1 + P.STARTER_REACH)];
+  const seen = new Map();
+  const combos = new Set();
+  const N = 6000;
+  for (let i = 0; i < N; i++) {
+    const pk = crypto.randomBytes(32).toString('hex');
+    const pick = [...P.starterRelaysFor(pk)];
+    assert.equal(pick.length, P.STARTER_PICK);
+    assert.equal(new Set(pick).size, pick.length, 'a relay picked twice');
+    assert.equal(pick[0], P.STARTER_RELAYS[0], 'the first relay is always ticked');
+    assert.ok(pick.some((u) => reach.includes(u)), 'no widely read relay in ' + pick);
+    assert.ok(!pick.some((u) => P.STARTER_LARGE.includes(u)), 'a largest relay ticked by default: ' + pick);
+    assert.deepEqual(pick, [...P.STARTER_RELAYS.filter((u) => pick.includes(u))], 'not in pool order');
+    assert.deepEqual([...P.starterRelaysFor(pk.toUpperCase())], pick, 'the same key picked differently');
+    for (const u of pick) seen.set(u, (seen.get(u) || 0) + 1);
+    combos.add(pick.join());
+  }
+  assert.deepEqual([...P.STARTER_LARGE].sort(), ['wss://relay.ditto.pub', 'wss://relay.primal.net']);
+  for (const u of P.STARTER_RELAYS.slice(1).filter((v) => !P.STARTER_LARGE.includes(v))) {
+    const share = (seen.get(u) || 0) / N;
+    assert.ok(share > 0.12 && share < 0.6, u + ' ticked for ' + Math.round(share * 100) + '% of accounts');
+  }
+  assert.equal(combos.size, 12);
 });
