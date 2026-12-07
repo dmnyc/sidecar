@@ -721,7 +721,6 @@
   "Relay list published": "中繼站清單已發布",
   "Loaded from your published relay list.": "已從您發布的中繼站清單載入。",
   "Relays did not answer — showing your last known list.": "中繼站沒有回應，顯示您最後已知的清單。",
-  "Not published yet — starting from your configured relays.": "尚未發布，將從您設定的中繼站開始。",
   "Could not load your relay list. Retry before publishing.": "無法載入您的中繼站清單。請重試後再發布。",
   "Loading your relay list…": "正在載入您的中繼站清單…",
   "Switch to your relay list?": "要切換到您的中繼站清單嗎？",
@@ -2479,5 +2478,17 @@
   "Your reply opens as soon as the post in progress is out.": "進行中的貼文送出後，你的回覆就會開啟。",
   "That isn’t a post you can reply to.": "這不是可以回覆的貼文。",
   "Couldn’t find a post where you clicked.": "在您點擊的位置找不到貼文。",
-  "That relay is already in your list.": "這個中繼站已經在您的清單中。"
+  "That relay is already in your list.": "這個中繼站已經在您的清單中。",
+  "Reset to default relays": "重設為預設中繼站",
+  "Bootstrap relays reset to defaults": "引導中繼站已重設為預設值",
+  "Your starter relays": "您的初始中繼站",
+  "Profile and relay list saved": "個人檔案與中繼站清單已儲存",
+  "Starter relay list published": "初始中繼站清單已發布",
+  "Not published yet — starting from recommended starter relays.": "尚未發布，將從推薦的初始中繼站開始。",
+  "Other apps find your profile and send you replies through these.": "其他應用程式會透過這些中繼站找到您的個人檔案並傳送回覆給您。",
+  "Keep at least two relays.": "請至少保留兩個中繼站。",
+  "Publish starter relays": "發布初始中繼站",
+  "Review the list": "檢視清單",
+  "No relay list yet": "尚無中繼站清單",
+  "Other apps can’t find your profile or send you replies until you publish one.": "在您發布清單之前，其他應用程式無法找到您的個人檔案，也無法傳送回覆給您。"
 }

@@ -682,7 +682,6 @@
   "Relay list published": "Relay-Liste veröffentlicht",
   "Loaded from your published relay list.": "Aus deiner veröffentlichten Relay-Liste geladen.",
   "Relays did not answer — showing your last known list.": "Relays haben nicht geantwortet — deine zuletzt bekannte Liste wird angezeigt.",
-  "Not published yet — starting from your configured relays.": "Noch nicht veröffentlicht — deine konfigurierten Relays werden als Ausgangspunkt verwendet.",
   "Could not load your relay list. Retry before publishing.": "Deine Relay-Liste konnte nicht geladen werden. Versuche es vor dem Veröffentlichen erneut.",
   "Loading your relay list…": "Deine Relay-Liste wird geladen…",
   "Switch to your relay list?": "Zu deiner Relay-Liste wechseln?",
@@ -2574,5 +2573,17 @@
   "Your reply opens as soon as the post in progress is out.": "Deine Antwort öffnet sich, sobald der laufende Beitrag raus ist.",
   "That isn’t a post you can reply to.": "Das ist kein Beitrag, auf den du antworten kannst.",
   "Couldn’t find a post where you clicked.": "An der angeklickten Stelle wurde kein Beitrag gefunden.",
-  "That relay is already in your list.": "Dieses Relay ist bereits in deiner Liste."
+  "That relay is already in your list.": "Dieses Relay ist bereits in deiner Liste.",
+  "Reset to default relays": "Auf Standard-Relays zurücksetzen",
+  "Bootstrap relays reset to defaults": "Bootstrap-Relays auf Standard zurückgesetzt",
+  "Your starter relays": "Deine Starter-Relays",
+  "Profile and relay list saved": "Profil und Relay-Liste gespeichert",
+  "Starter relay list published": "Starter-Relay-Liste veröffentlicht",
+  "Not published yet — starting from recommended starter relays.": "Noch nicht veröffentlicht — empfohlene Starter-Relays werden als Ausgangspunkt verwendet.",
+  "Other apps find your profile and send you replies through these.": "Über diese Relays finden dich andere Apps und stellen dir Antworten zu.",
+  "Keep at least two relays.": "Behalte mindestens zwei Relays.",
+  "Publish starter relays": "Starter-Relays veröffentlichen",
+  "Review the list": "Liste ansehen",
+  "No relay list yet": "Noch keine Relay-Liste",
+  "Other apps can’t find your profile or send you replies until you publish one.": "Andere Apps können dein Profil nicht finden und dir keine Antworten zustellen, bis du eine veröffentlichst."
 }

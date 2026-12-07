@@ -15,7 +15,7 @@ const assert = require('node:assert/strict');
 const { startExtension, CHROME, sleep, _internals: { SK, startRelay } } = require('./helpers/real-extension');
 
 const opts = { skip: CHROME ? false : 'no Chrome found', timeout: 240000 };
-const NO_PURPLE = ['--host-resolver-rules=MAP purplepag.es ~NOTFOUND'];
+const NO_PURPLE = ['--host-resolver-rules=MAP purplepag.es ~NOTFOUND, MAP profiles.nostr1.com ~NOTFOUND, MAP user.kindpag.es ~NOTFOUND, MAP indexer.coracle.social ~NOTFOUND'];
 
 // 120 follows, so three batches of 50: two asked at once, then the third.
 const FOLLOWS = Array.from({ length: 120 }, (_, i) => 'r' + i);

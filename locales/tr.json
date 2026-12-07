@@ -723,7 +723,6 @@
   "Relay list published": "Relay listesi yayınlandı",
   "Loaded from your published relay list.": "Yayınlanmış relay listenizden yüklendi.",
   "Relays did not answer — showing your last known list.": "Relay’ler yanıt vermedi — bilinen son listeniz gösteriliyor.",
-  "Not published yet — starting from your configured relays.": "Henüz yayınlanmadı — yapılandırdığınız relay’lerden başlanıyor.",
   "Could not load your relay list. Retry before publishing.": "Relay listeniz yüklenemedi. Yayınlamadan önce yeniden deneyin.",
   "Loading your relay list…": "Relay listeniz yükleniyor…",
   "Switch to your relay list?": "Relay listenize geçilsin mi?",
@@ -2574,5 +2573,17 @@
   "Your reply opens as soon as the post in progress is out.": "Yanıtın, süren gönderi çıkar çıkmaz açılır.",
   "That isn’t a post you can reply to.": "Bu, yanıtlayabileceğin bir gönderi değil.",
   "Couldn’t find a post where you clicked.": "Tıkladığınız yerde bir gönderi bulunamadı.",
-  "That relay is already in your list.": "Bu relay zaten listenizde."
+  "That relay is already in your list.": "Bu relay zaten listenizde.",
+  "Reset to default relays": "Varsayılan relay’lere sıfırla",
+  "Bootstrap relays reset to defaults": "Bootstrap relay’leri varsayılanlara sıfırlandı",
+  "Your starter relays": "Başlangıç relay’leriniz",
+  "Profile and relay list saved": "Profil ve relay listesi kaydedildi",
+  "Starter relay list published": "Başlangıç relay listesi yayınlandı",
+  "Not published yet — starting from recommended starter relays.": "Henüz yayınlanmadı — önerilen başlangıç relay’lerinden başlanıyor.",
+  "Other apps find your profile and send you replies through these.": "Diğer uygulamalar profilinizi bu relay’ler üzerinden bulur ve size yanıtları bunlarla iletir.",
+  "Keep at least two relays.": "En az iki relay bırakın.",
+  "Publish starter relays": "Başlangıç relay’lerini yayınla",
+  "Review the list": "Listeyi incele",
+  "No relay list yet": "Henüz relay listeniz yok",
+  "Other apps can’t find your profile or send you replies until you publish one.": "Bir liste yayınlayana kadar diğer uygulamalar profilinizi bulamaz ve size yanıt gönderemez."
 }

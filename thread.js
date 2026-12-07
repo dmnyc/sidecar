@@ -129,7 +129,8 @@
     }
     return _pool;
   }
-  const AGGREGATOR = 'wss://purplepag.es';   // the kind 0 / 10002 index, beside the configured relays
+  const INDEXERS = (typeof self !== 'undefined' && self.SidecarRelayPolicy && self.SidecarRelayPolicy.INDEXER_RELAYS) || ['wss://purplepag.es'];
+  const NIP65_INDEXERS = (typeof self !== 'undefined' && self.SidecarRelayPolicy && self.SidecarRelayPolicy.NIP65_INDEXER_RELAYS) || INDEXERS;
 
   // The relays this account reads from and writes to, as the worker works them out: its own
   // declared list, and the configured set. Asked once a half-minute, not once per level of
@@ -175,7 +176,7 @@
     if (relayListCache.has(pubkey)) return relayListCache.get(pubkey);
     let list = { read: [], write: [] };
     try {
-      const relays = TC.relaySet([await baseRelays(), [AGGREGATOR]], 10);
+      const relays = TC.relaySet([await baseRelays(), NIP65_INDEXERS], 10);
       const ev = await withTimeout(pool().get(relays, { kinds: [10002], authors: [pubkey] }, { maxWait: 4000 }), 6000);
       if (ev && ev.pubkey === pubkey) list = TC.relayListOf(ev);
     } catch (_) { /* a miss is not cached: the next load asks again */ return list; }
@@ -205,7 +206,7 @@
     const ask = want.filter((pk) => !(profileCache.get(pk) || {}).name);
     if (ask.length) {
       try {
-        const relays = TC.relaySet([await baseRelays(), [AGGREGATOR]], 10);
+        const relays = TC.relaySet([await baseRelays(), INDEXERS], 10);
         const got = await withTimeout(pool().querySync(relays, { kinds: [0], authors: ask }, { maxWait: 4500 }), 8000) || [];
         const newest = new Map();
         for (const ev of got) if (!newest.has(ev.pubkey) || ev.created_at > newest.get(ev.pubkey).created_at) newest.set(ev.pubkey, ev);

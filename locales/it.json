@@ -725,7 +725,6 @@
   "Relay list published": "Lista dei relay pubblicata",
   "Loaded from your published relay list.": "Caricato dalla tua lista dei relay pubblicata.",
   "Relays did not answer — showing your last known list.": "I relay non hanno risposto: viene mostrata l’ultima lista nota.",
-  "Not published yet — starting from your configured relays.": "Non ancora pubblicato: si parte dai relay configurati.",
   "Could not load your relay list. Retry before publishing.": "Impossibile caricare la tua lista dei relay. Riprova prima di pubblicare.",
   "Loading your relay list…": "Caricamento della tua lista dei relay…",
   "Switch to your relay list?": "Passare alla tua lista dei relay?",
@@ -2669,5 +2668,17 @@
   "Your reply opens as soon as the post in progress is out.": "La tua risposta si aprirà appena il post in corso sarà pubblicato.",
   "That isn’t a post you can reply to.": "Questo non è un post a cui puoi rispondere.",
   "Couldn’t find a post where you clicked.": "Nessun post trovato nel punto in cui hai cliccato.",
-  "That relay is already in your list.": "Questo relay è già nella tua lista."
+  "That relay is already in your list.": "Questo relay è già nella tua lista.",
+  "Reset to default relays": "Ripristina i relay predefiniti",
+  "Bootstrap relays reset to defaults": "Relay di bootstrap ripristinati ai valori predefiniti",
+  "Your starter relays": "I tuoi relay iniziali",
+  "Profile and relay list saved": "Profilo e lista dei relay salvati",
+  "Starter relay list published": "Lista iniziale dei relay pubblicata",
+  "Not published yet — starting from recommended starter relays.": "Non ancora pubblicato: si parte dai relay iniziali consigliati.",
+  "Other apps find your profile and send you replies through these.": "Le altre app trovano il tuo profilo e ti inviano le risposte tramite questi relay.",
+  "Keep at least two relays.": "Tieni almeno due relay.",
+  "Publish starter relays": "Pubblica i relay iniziali",
+  "Review the list": "Controlla la lista",
+  "No relay list yet": "Nessuna lista di relay",
+  "Other apps can’t find your profile or send you replies until you publish one.": "Le altre app non possono trovare il tuo profilo né inviarti risposte finché non ne pubblichi una."
 }

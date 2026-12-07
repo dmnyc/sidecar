@@ -723,7 +723,6 @@
   "Relay list published": "فهرست ریلی منتشر شد",
   "Loaded from your published relay list.": "از فهرست ریلی منتشرشدهٔ شما بارگیری شد.",
   "Relays did not answer — showing your last known list.": "ریلی‌ها پاسخ ندادند — آخرین فهرست شناخته‌شدهٔ شما نمایش داده می‌شود.",
-  "Not published yet — starting from your configured relays.": "هنوز منتشر نشده — از ریلی‌های تنظیم‌شدهٔ شما شروع می‌شود.",
   "Could not load your relay list. Retry before publishing.": "فهرست ریلی شما بارگیری نشد. پیش از انتشار دوباره تلاش کنید.",
   "Loading your relay list…": "در حال بارگیری فهرست ریلی شما…",
   "Switch to your relay list?": "به فهرست ریلی خودتان تغییر کنید؟",
@@ -2574,5 +2573,17 @@
   "Your reply opens as soon as the post in progress is out.": "پاسخ شما به محض ارسال پست در حال انجام باز می‌شود.",
   "That isn’t a post you can reply to.": "این پستی نیست که بتوانید به آن پاسخ دهید.",
   "Couldn’t find a post where you clicked.": "پستی در محل کلیک شما پیدا نشد.",
-  "That relay is already in your list.": "این ریلی از قبل در فهرست شما است."
+  "That relay is already in your list.": "این ریلی از قبل در فهرست شما است.",
+  "Reset to default relays": "بازنشانی به ریلی‌های پیش‌فرض",
+  "Bootstrap relays reset to defaults": "ریلی‌های راه‌انداز به پیش‌فرض بازنشانی شدند",
+  "Your starter relays": "ریلی‌های آغازین شما",
+  "Profile and relay list saved": "نمایه و فهرست ریلی ذخیره شد",
+  "Starter relay list published": "فهرست ریلی‌های آغازین منتشر شد",
+  "Not published yet — starting from recommended starter relays.": "هنوز منتشر نشده — از ریلی‌های آغازین پیشنهادی شروع می‌شود.",
+  "Other apps find your profile and send you replies through these.": "اپ‌های دیگر از طریق این ریلی‌ها نمایهٔ شما را پیدا می‌کنند و پاسخ‌ها را به شما می‌رسانند.",
+  "Keep at least two relays.": "دست‌کم دو ریلی نگه دارید.",
+  "Publish starter relays": "انتشار ریلی‌های آغازین",
+  "Review the list": "مرور فهرست",
+  "No relay list yet": "هنوز فهرست ریلی ندارید",
+  "Other apps can’t find your profile or send you replies until you publish one.": "تا فهرستی منتشر نکنید، اپ‌های دیگر نمی‌توانند نمایهٔ شما را پیدا کنند یا پاسخی برایتان بفرستند."
 }

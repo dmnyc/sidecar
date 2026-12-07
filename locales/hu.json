@@ -723,7 +723,6 @@
   "Relay list published": "Relélista közzétéve",
   "Loaded from your published relay list.": "Betöltve a közzétett relélistából.",
   "Relays did not answer — showing your last known list.": "A relék nem válaszoltak – az utoljára ismert lista látható.",
-  "Not published yet — starting from your configured relays.": "Még nincs közzétéve – a beállított relékből indul.",
   "Could not load your relay list. Retry before publishing.": "A relélista nem tölthető be. Közzététel előtt próbálja újra.",
   "Loading your relay list…": "A relélista betöltése…",
   "Switch to your relay list?": "Átvált a saját relélistára?",
@@ -2574,5 +2573,17 @@
   "Your reply opens as soon as the post in progress is out.": "A válaszod megnyílik, amint a folyamatban lévő bejegyzés kimegy.",
   "That isn’t a post you can reply to.": "Ez nem olyan bejegyzés, amelyre válaszolni lehet.",
   "Couldn’t find a post where you clicked.": "Nem található bejegyzés ott, ahová kattintottál.",
-  "That relay is already in your list.": "Ez a relé már szerepel a listádon."
+  "That relay is already in your list.": "Ez a relé már szerepel a listádon.",
+  "Reset to default relays": "Alapértelmezett relék visszaállítása",
+  "Bootstrap relays reset to defaults": "Bootstrap relék visszaállítva az alapértelmezettre",
+  "Your starter relays": "Kezdő reléid",
+  "Profile and relay list saved": "Profil és relélista mentve",
+  "Starter relay list published": "Kezdő relélista közzétéve",
+  "Not published yet — starting from recommended starter relays.": "Még nincs közzétéve – az ajánlott kezdő relékből indul.",
+  "Other apps find your profile and send you replies through these.": "Ezeken a reléken keresztül találják meg a profilodat más alkalmazások, és ezeken küldenek neked válaszokat.",
+  "Keep at least two relays.": "Legalább két relét tarts meg.",
+  "Publish starter relays": "Kezdő relék közzététele",
+  "Review the list": "Lista áttekintése",
+  "No relay list yet": "Még nincs relélistád",
+  "Other apps can’t find your profile or send you replies until you publish one.": "Amíg nem teszel közzé egyet, más alkalmazások nem találják meg a profilodat, és nem tudnak válaszokat küldeni neked."
 }

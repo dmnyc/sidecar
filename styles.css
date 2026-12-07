@@ -521,6 +521,11 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline-of
 }
 .lud16-sync-title { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-family: var(--font-display); font-weight: 700; line-height: 22.5px; font-size: calc(15px * var(--display-scale, 1)); color: var(--text); }
 .lud16-sync-title .lud16-sync-bolt { width: 16px; height: 16px; color: var(--gold); flex-shrink: 0; }
+/* The same card for an account with no relay list (renderNip65Section), its mark the relay wifi. */
+.nip65-starter-card .lud16-sync-title svg { width: 16px; height: 16px; color: var(--gold); flex-shrink: 0; }
+.nip65-starter-card .lud16-sync-msg { margin-bottom: 12px; }
+/* Stacked, not side by side: two worded buttons in a 300px card wrap their labels (CLAUDE.md). */
+.nip65-starter-card .lud16-sync-actions { flex-direction: column; align-items: stretch; gap: 4px; }
 .lud16-sync-msg { margin: 0 0 10px; font-size: 13px; line-height: 1.45; color: var(--text-2); }
 .lud16-sync-addr { font-family: var(--font-mono); font-size: 13px; color: var(--gold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 12px; }
 .lud16-sync-actions { display: flex; flex-direction: row; gap: 8px; margin-top: 0; }
@@ -3318,6 +3323,13 @@ select.bm-pick { width: 100%; margin: 2px 0 6px; font-size: 13px; }
 .modal .setup-actions .primary { flex: 1; }
 .setup-skip { display: block; width: 100%; margin-top: 10px; background: none; border: none; color: var(--muted); font-size: 13px; cursor: pointer; padding: 6px; }
 .setup-skip:hover { color: var(--lav); }
+.setup-relay-list { list-style: none; margin: 10px 0 12px; padding: 8px 10px; border-radius: var(--radius-sm, 8px); background: var(--surface); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+.setup-relay-list .toggle-row + .toggle-row { margin-top: 0; }
+.setup-relay-item { min-width: 0; }
+.setup-relay-url { min-width: 0; font-family: var(--font-mono, monospace); font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.setup-relay-need { margin: -4px 0 10px; color: var(--warn, var(--muted)); }
+.relay-reset-row { margin-top: 8px; display: flex; justify-content: flex-end; }
+.relay-reset-row.hidden { display: none; }
 
 /* ===== compose note (FAB) ===== */
 .fab {

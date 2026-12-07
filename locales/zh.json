@@ -721,7 +721,6 @@
   "Relay list published": "relay 列表已发布",
   "Loaded from your published relay list.": "已从你已发布的 relay 列表加载。",
   "Relays did not answer — showing your last known list.": "relay 没有响应，显示的是你最近一次已知的列表。",
-  "Not published yet — starting from your configured relays.": "尚未发布，将从你已配置的 relay 开始。",
   "Could not load your relay list. Retry before publishing.": "无法加载你的 relay 列表。请重试后再发布。",
   "Loading your relay list…": "正在加载你的 relay 列表……",
   "Switch to your relay list?": "切换到你的 relay 列表？",
@@ -2479,5 +2478,17 @@
   "Your reply opens as soon as the post in progress is out.": "正在进行的帖子发出后，你的回复就会打开。",
   "That isn’t a post you can reply to.": "这不是可以回复的帖子。",
   "Couldn’t find a post where you clicked.": "在您点击的位置找不到帖子。",
-  "That relay is already in your list.": "这个 relay 已经在你的列表中。"
+  "That relay is already in your list.": "这个 relay 已经在你的列表中。",
+  "Reset to default relays": "重置为默认 relay",
+  "Bootstrap relays reset to defaults": "引导 relay 已重置为默认值",
+  "Your starter relays": "你的初始 relay",
+  "Profile and relay list saved": "个人资料和 relay 列表已保存",
+  "Starter relay list published": "初始 relay 列表已发布",
+  "Not published yet — starting from recommended starter relays.": "尚未发布，将从推荐的初始 relay 开始。",
+  "Other apps find your profile and send you replies through these.": "其他应用通过这些 relay 找到你的个人资料并向你发送回复。",
+  "Keep at least two relays.": "请至少保留两个 relay。",
+  "Publish starter relays": "发布初始 relay",
+  "Review the list": "查看列表",
+  "No relay list yet": "还没有 relay 列表",
+  "Other apps can’t find your profile or send you replies until you publish one.": "在你发布列表之前，其他应用无法找到你的个人资料，也无法向你发送回复。"
 }

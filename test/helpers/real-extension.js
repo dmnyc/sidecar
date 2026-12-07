@@ -179,6 +179,45 @@ function launchChrome(userDataDir, extraArgs = []) {
   return { proc, send, on: (f) => listeners.push(f), kill: () => { try { proc.kill('SIGKILL'); } catch (_) { /* gone */ } } };
 }
 
+// THE PUBLIC INDEXERS ARE STAND-INS, ALWAYS. The panel asks them for profiles, follow lists
+// and relay lists, and publishes relay lists to them. The test keys above are well known, and
+// the live indexers hold real lists for them: answered from the internet, a test's own relay
+// lost to a stranger's newer list, and a test that published sent its list out into the world.
+// So every indexer hostname is sent to one local relay that starts empty (`x.indexer`), which
+// is what the real ones hold for a new account. A caller's own --host-resolver-rules come
+// first (Chrome keeps one such flag, and its first matching rule wins), so a test that maps or
+// blocks an indexer itself still can.
+let _cert = null;
+function localCert() {
+  if (_cert) return _cert;
+  const { execFileSync } = require('node:child_process');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'sidecar-cert-'));
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', path.join(d, 'k.pem'), '-out', path.join(d, 'c.pem'), '-days', '2', '-subj', '/CN=indexer.test'], { stdio: 'ignore' });
+  _cert = { key: fs.readFileSync(path.join(d, 'k.pem')), cert: fs.readFileSync(path.join(d, 'c.pem')) };
+  fs.rmSync(d, { recursive: true, force: true });
+  return _cert;
+}
+function indexerHosts() {
+  try {
+    require(path.join(ROOT, 'relay-policy.js'));
+    const P = globalThis.SidecarRelayPolicy || {};
+    // The starter relays too: a new account's setup publishes to them, and a test must never
+    // reach the live ones.
+    const urls = [...(P.INDEXER_RELAYS || []), ...(P.NIP65_INDEXER_RELAYS || []), ...(P.STARTER_RELAYS || [])];
+    if (urls.length) return [...new Set(urls.map((u) => new URL(u).hostname))];
+  } catch (_) { /* an older build */ }
+  return ['purplepag.es']; // its only indexer before relay-policy.js listed them
+}
+function withIndexersLocal(args, port) {
+  const rules = indexerHosts().map((h) => `MAP ${h} 127.0.0.1:${port}`);
+  const out = args.slice();
+  const at = out.findIndex((a) => a.startsWith('--host-resolver-rules='));
+  if (at === -1) out.push('--host-resolver-rules=' + rules.join(', '));
+  else out[at] = out[at] + ', ' + rules.join(', ');
+  if (!out.includes('--ignore-certificate-errors')) out.push('--ignore-certificate-errors');
+  return out;
+}
+
 // Starts everything and returns a handle. Throws an error with .skip = true when this Chrome cannot load an unpacked
 // extension over the pipe, which the tests turn into a skip rather than a failure.
 //
@@ -188,9 +227,10 @@ function launchChrome(userDataDir, extraArgs = []) {
 async function startExtension({ relayDelayMs = 0, settings = {}, bare = false, chromeArgs = [], chromeArgsFor = null, relayOptions = {} } = {}) {
   if (!CHROME) { const e = new Error('no Chrome found'); e.skip = true; throw e; }
   const relay = await startRelay({ delayMs: relayDelayMs, ...relayOptions });
+  const indexer = await startRelay({ tls: localCert() });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sidecar-real-'));
-  const chrome = launchChrome(path.join(dir, 'profile'), [...chromeArgs, ...(chromeArgsFor ? chromeArgsFor(relay) : [])]);
-  const cleanup = () => { chrome.kill(); relay.close(); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* best effort */ } };
+  const chrome = launchChrome(path.join(dir, 'profile'), withIndexersLocal([...chromeArgs, ...(chromeArgsFor ? chromeArgsFor(relay) : [])], indexer.port));
+  const cleanup = () => { chrome.kill(); relay.close(); indexer.close(); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* best effort */ } };
   try {
     await sleep(2000);
     let extId;
@@ -232,7 +272,7 @@ async function startExtension({ relayDelayMs = 0, settings = {}, bare = false, c
     const nt = nostrTools();
     const me = nt.pubkey('me');
     const handle = {
-      extId, relay, errors, nt, me, bea: nt.pubkey('bea'), cal: nt.pubkey('cal'), dan: nt.pubkey('dan'),
+      extId, relay, indexer, errors, nt, me, bea: nt.pubkey('bea'), cal: nt.pubkey('cal'), dan: nt.pubkey('dan'),
       sleep, evaluate, message, waitFor,
       sign: (template, who) => nt.sign(template, who),
       // An event on the relay, signed by `who`.

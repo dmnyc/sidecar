@@ -721,7 +721,6 @@
   "Relay list published": "เผยแพร่รายการรีเลย์แล้ว",
   "Loaded from your published relay list.": "โหลดจากรายการรีเลย์ที่เผยแพร่ของคุณแล้ว",
   "Relays did not answer — showing your last known list.": "รีเลย์ไม่ตอบสนอง — แสดงรายการล่าสุดที่ทราบ",
-  "Not published yet — starting from your configured relays.": "ยังไม่ได้เผยแพร่ — เริ่มจากรีเลย์ที่คุณตั้งค่าไว้",
   "Could not load your relay list. Retry before publishing.": "โหลดรายการรีเลย์ของคุณไม่ได้ ลองใหม่ก่อนเผยแพร่",
   "Loading your relay list…": "กำลังโหลดรายการรีเลย์ของคุณ…",
   "Switch to your relay list?": "สลับไปใช้รายการรีเลย์ของคุณ?",
@@ -2479,5 +2478,17 @@
   "Your reply opens as soon as the post in progress is out.": "การตอบกลับจะเปิดทันทีที่โพสต์ที่กำลังดำเนินอยู่ถูกส่งออกไป",
   "That isn’t a post you can reply to.": "นี่ไม่ใช่โพสต์ที่คุณตอบกลับได้",
   "Couldn’t find a post where you clicked.": "ไม่พบโพสต์ตรงตำแหน่งที่คุณคลิก",
-  "That relay is already in your list.": "รีเลย์นี้อยู่ในรายการของคุณแล้ว"
+  "That relay is already in your list.": "รีเลย์นี้อยู่ในรายการของคุณแล้ว",
+  "Reset to default relays": "รีเซ็ตเป็นรีเลย์เริ่มต้น",
+  "Bootstrap relays reset to defaults": "รีเซ็ตรีเลย์ Bootstrap เป็นค่าเริ่มต้นแล้ว",
+  "Your starter relays": "รีเลย์เริ่มต้นของคุณ",
+  "Profile and relay list saved": "บันทึกโปรไฟล์และรายการรีเลย์แล้ว",
+  "Starter relay list published": "เผยแพร่รายการรีเลย์เริ่มต้นแล้ว",
+  "Not published yet — starting from recommended starter relays.": "ยังไม่ได้เผยแพร่ — เริ่มจากรีเลย์เริ่มต้นที่แนะนำ",
+  "Other apps find your profile and send you replies through these.": "แอปอื่นค้นหาโปรไฟล์และส่งการตอบกลับถึงคุณผ่านรีเลย์เหล่านี้",
+  "Keep at least two relays.": "เก็บรีเลย์ไว้อย่างน้อยสองตัว",
+  "Publish starter relays": "เผยแพร่รีเลย์เริ่มต้น",
+  "Review the list": "ตรวจดูรายการ",
+  "No relay list yet": "ยังไม่มีรายการรีเลย์",
+  "Other apps can’t find your profile or send you replies until you publish one.": "แอปอื่นจะค้นหาโปรไฟล์หรือส่งการตอบกลับถึงคุณไม่ได้จนกว่าคุณจะเผยแพร่รายการ"
 }

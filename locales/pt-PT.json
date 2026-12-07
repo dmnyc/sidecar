@@ -725,7 +725,6 @@
   "Relay list published": "Lista de relays publicada",
   "Loaded from your published relay list.": "Carregada a partir da tua lista de relays publicada.",
   "Relays did not answer — showing your last known list.": "Os relays não responderam — a mostrar a tua última lista conhecida.",
-  "Not published yet — starting from your configured relays.": "Ainda não publicada — a partir dos teus relays configurados.",
   "Could not load your relay list. Retry before publishing.": "Não foi possível carregar a tua lista de relays. Tenta novamente antes de publicar.",
   "Loading your relay list…": "A carregar a tua lista de relays…",
   "Switch to your relay list?": "Mudar para a tua lista de relays?",
@@ -2669,5 +2668,17 @@
   "Your reply opens as soon as the post in progress is out.": "A sua resposta abre assim que a publicação em curso sair.",
   "That isn’t a post you can reply to.": "Isso não é uma publicação a que possa responder.",
   "Couldn’t find a post where you clicked.": "Não foi encontrada nenhuma publicação onde clicou.",
-  "That relay is already in your list.": "Esse relay já está na tua lista."
+  "That relay is already in your list.": "Esse relay já está na tua lista.",
+  "Reset to default relays": "Repor relays predefinidos",
+  "Bootstrap relays reset to defaults": "Relays iniciais repostos para a predefinição",
+  "Your starter relays": "Os teus relays iniciais",
+  "Profile and relay list saved": "Perfil e lista de relays guardados",
+  "Starter relay list published": "Lista inicial de relays publicada",
+  "Not published yet — starting from recommended starter relays.": "Ainda não publicada — a partir dos relays iniciais recomendados.",
+  "Other apps find your profile and send you replies through these.": "É através destes relays que outras apps encontram o teu perfil e te enviam respostas.",
+  "Keep at least two relays.": "Mantém pelo menos dois relays.",
+  "Publish starter relays": "Publicar relays iniciais",
+  "Review the list": "Rever a lista",
+  "No relay list yet": "Ainda não há lista de relays",
+  "Other apps can’t find your profile or send you replies until you publish one.": "Outras apps não conseguem encontrar o teu perfil nem enviar-te respostas até publicares uma."
 }

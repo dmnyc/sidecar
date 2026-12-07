@@ -212,7 +212,8 @@
     };
     paint();
     // Receipt archives are separate from the small live-discovery relay set.
-    const sources=[...new Set([...item.relays || [],...relays,'wss://purplepag.es','wss://nostr.wine','wss://relay.snort.social'])];
+    const indexers=(typeof self!=='undefined' && self.SidecarRelayPolicy && self.SidecarRelayPolicy.INDEXER_RELAYS) || ['wss://purplepag.es'];
+    const sources=[...new Set([...item.relays || [],...relays,...indexers,'wss://nostr.wine','wss://relay.snort.social'])];
     try {
       const meta=await SidecarStreams.zapProvider(active,sources,item.host,controller.signal,fetch);
       if(!current())return;
@@ -418,7 +419,10 @@
     const pool = new NostrTools.SimplePool({allowConnectingToRelay:(url)=>(typeof globalThis.SidecarAllowRelay==='function'?globalThis.SidecarAllowRelay(url):true)});
     try {
       const hints = [...new Set(entries.flatMap(([, entry]) => entry.hints || []).filter(url => typeof url === 'string' && url.startsWith('wss://')))].slice(0, 6);
-      const sources = [...new Set([...relays, 'wss://purplepag.es', ...hints])];
+      const indexers = (typeof self !== 'undefined' && self.SidecarRelayPolicy && self.SidecarRelayPolicy.INDEXER_RELAYS) || ['wss://purplepag.es'];
+      const nip65Indexers = (typeof self !== 'undefined' && self.SidecarRelayPolicy && self.SidecarRelayPolicy.NIP65_INDEXER_RELAYS) || indexers;
+      const sources = [...new Set([...relays, ...indexers, ...hints])];
+      const nip65Sources = [...new Set([...sources, ...nip65Indexers])];
       await SidecarStreams.profileBatch({ pool, sources, keys: [...byHost.keys()], verify: NostrTools.verifyEvent, onProfile: settle });
       // A host nobody had a profile for may publish it only to relays it declares in its own list.
       const missing = [...byHost.keys()].filter(host => !settled.has(host))
@@ -427,7 +431,7 @@
       await Promise.all(Array.from({ length: Math.min(2, missing.length) }, async () => {
         while (next < missing.length) {
           const host = missing[next++];
-          const relayList = await pool.get(sources, { kinds: [10002], authors: [host] }, { maxWait: 3000 });
+          const relayList = await pool.get(nip65Sources, { kinds: [10002], authors: [host] }, { maxWait: 3000 });
           const declared = [...new Set((relayList?.tags || []).filter(tag => tag[0] === 'r' && typeof tag[1] === 'string' && tag[1].startsWith('wss://')).map(tag => tag[1]))].filter(url => !sources.includes(url)).slice(0, 6);
           if (!declared.length) continue;
           const event = await pool.get(declared, { kinds: [0], authors: [host] }, { maxWait: 3000 });

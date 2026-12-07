@@ -29,18 +29,9 @@ const KINDS = self.SidecarKindGrants;
 const BASELINE = self.SidecarBaseline;
 const ZAPREQ = self.SidecarZapRequests;
 
-// Measured in November 2026, five rounds each: these answered every time and hold other
-// accounts' real follow lists. The previous set had three relays that no longer connect
-// and one that keeps events in memory only, which made a new account's first follow fail
-// with "Could not read your follow list". relay.nos.social keeps lists but not every kind,
-// so it reads only: whether it takes a new account's writes is unknown.
-const DEFAULT_RELAYS = {
-  'wss://relay.primal.net': { read: true, write: true },
-  'wss://relay.ditto.pub': { read: true, write: true },
-  'wss://relay.nostr.net': { read: true, write: true },
-  'wss://nostr.data.haus': { read: true, write: true },
-  'wss://relay.nos.social': { read: true, write: false },
-};
+// Default bootstrap relays live in relay-policy.js so the worker, panel, relay-doctor,
+// and PRIVACY.md drift check share one source of truth.
+const DEFAULT_RELAYS = self.SidecarRelayPolicy.DEFAULT_RELAYS;
 
 const AUTO_LOCK_ALARM = 'sidecar-auto-lock';
 // Idle auto-lock, in minutes. Applied only when the user has never touched the
@@ -119,7 +110,7 @@ function sset(obj) {
 }
 
 async function getConfiguredRelays() {
-  return (await sget('sidecar_relays')).sidecar_relays || DEFAULT_RELAYS;
+  return (await sget('sidecar_relays')).sidecar_relays || RELAY_POLICY.defaultRelayMap();
 }
 
 // ---- getRelays(): the account's relays, not Sidecar's (#274) ----
@@ -4912,8 +4903,13 @@ async function handleControl(message, sender, sendResponse) {
         result = true;
         break;
       case 'SIDECAR_SET_RELAYS':
-        await sset({ sidecar_relays: message.relays });
-        result = message.relays;
+        if (message.relays === null) {
+          await new Promise((resolve) => chrome.storage.local.remove('sidecar_relays', resolve));
+          result = RELAY_POLICY.defaultRelayMap();
+        } else {
+          await sset({ sidecar_relays: message.relays });
+          result = message.relays;
+        }
         break;
       case 'SIDECAR_GET_SETTINGS': {
         const raw = (await sget('sidecar_settings')).sidecar_settings || {};

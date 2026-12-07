@@ -1955,7 +1955,8 @@ window.SidecarCore = (function () {
     const need = [...new Set(mentions.map((x) => x.pubkey))].filter((pk) => !named(pk));
     if (need.length) {
       try {
-        const relays = [...new Set([...(await deps.relayUrls(false)), 'wss://purplepag.es'])];
+        const indexers = (typeof self !== 'undefined' && self.SidecarRelayPolicy && self.SidecarRelayPolicy.INDEXER_RELAYS) || ['wss://purplepag.es'];
+        const relays = [...new Set([...(await deps.relayUrls(false)), ...indexers])];
         const events = await Promise.race([
           deps.poolQuerySync(relays, { kinds: [0], authors: need }),
           new Promise((res) => setTimeout(() => res([]), 6000)),

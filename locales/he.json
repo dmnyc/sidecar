@@ -725,7 +725,6 @@
   "Relay list published": "רשימת הריליים פורסמה",
   "Loaded from your published relay list.": "נטען מרשימת הריליים שפרסמתם.",
   "Relays did not answer — showing your last known list.": "הריליים לא הגיבו — מוצגת הרשימה הידועה האחרונה שלכם.",
-  "Not published yet — starting from your configured relays.": "עדיין לא פורסמה — מתחילים מהריליים שהגדרתם.",
   "Could not load your relay list. Retry before publishing.": "לא ניתן היה לטעון את רשימת הריליים שלכם. נסו שוב לפני הפרסום.",
   "Loading your relay list…": "טוען את רשימת הריליים שלכם…",
   "Switch to your relay list?": "לעבור לרשימת הריליים שלכם?",
@@ -2669,5 +2668,17 @@
   "Your reply opens as soon as the post in progress is out.": "התגובה שלך תיפתח ברגע שהפוסט שבדרך יישלח.",
   "That isn’t a post you can reply to.": "זה לא פוסט שאפשר להגיב עליו.",
   "Couldn’t find a post where you clicked.": "לא נמצא פוסט במקום שבו לחצת.",
-  "That relay is already in your list.": "הריליי הזה כבר נמצא ברשימה שלכם."
+  "That relay is already in your list.": "הריליי הזה כבר נמצא ברשימה שלכם.",
+  "Reset to default relays": "איפוס לריליים ברירת המחדל",
+  "Bootstrap relays reset to defaults": "הריליים הראשוניים אופסו לברירת המחדל",
+  "Your starter relays": "הריליים ההתחלתיים שלך",
+  "Profile and relay list saved": "הפרופיל ורשימת הריליים נשמרו",
+  "Starter relay list published": "רשימת הריליים ההתחלתית פורסמה",
+  "Not published yet — starting from recommended starter relays.": "עדיין לא פורסמה — מתחילים מהריליים ההתחלתיים המומלצים.",
+  "Other apps find your profile and send you replies through these.": "דרך הריליים האלה אפליקציות אחרות מוצאות את הפרופיל שלך ושולחות לך תגובות.",
+  "Keep at least two relays.": "יש להשאיר לפחות שני ריליים.",
+  "Publish starter relays": "פרסום הריליים ההתחלתיים",
+  "Review the list": "עיון ברשימה",
+  "No relay list yet": "עדיין אין רשימת ריליים",
+  "Other apps can’t find your profile or send you replies until you publish one.": "אפליקציות אחרות לא יכולות למצוא את הפרופיל שלך או לשלוח לך תגובות עד שתפרסמו רשימה."
 }

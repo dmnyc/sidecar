@@ -721,7 +721,6 @@
   "Relay list published": "リレーリストを公開しました",
   "Loaded from your published relay list.": "公開済みのリレーリストから読み込みました。",
   "Relays did not answer — showing your last known list.": "リレーから応答がありません。最後に確認できたリストを表示しています。",
-  "Not published yet — starting from your configured relays.": "まだ公開されていません。設定済みのリレーから始めます。",
   "Could not load your relay list. Retry before publishing.": "リレーリストを読み込めませんでした。公開する前に再試行してください。",
   "Loading your relay list…": "リレーリストを読み込み中…",
   "Switch to your relay list?": "リレーリストに切り替えますか？",
@@ -2479,5 +2478,17 @@
   "Your reply opens as soon as the post in progress is out.": "進行中の投稿が送信されしだい、返信が開きます。",
   "That isn’t a post you can reply to.": "これは返信できる投稿ではありません。",
   "Couldn’t find a post where you clicked.": "クリックした場所に投稿が見つかりませんでした。",
-  "That relay is already in your list.": "そのリレーはすでにリストにあります。"
+  "That relay is already in your list.": "そのリレーはすでにリストにあります。",
+  "Reset to default relays": "デフォルトのリレーに戻す",
+  "Bootstrap relays reset to defaults": "ブートストラップリレーをデフォルトに戻しました",
+  "Your starter relays": "スターターリレー",
+  "Profile and relay list saved": "プロフィールとリレーリストを保存しました",
+  "Starter relay list published": "スターターリレーリストを公開しました",
+  "Not published yet — starting from recommended starter relays.": "まだ公開されていません。おすすめのスターターリレーから始めます。",
+  "Other apps find your profile and send you replies through these.": "ほかのアプリはこれらのリレーを通じてプロフィールを見つけ、返信を届けます。",
+  "Keep at least two relays.": "リレーは2つ以上残してください。",
+  "Publish starter relays": "スターターリレーを公開",
+  "Review the list": "リストを確認",
+  "No relay list yet": "リレーリストがまだありません",
+  "Other apps can’t find your profile or send you replies until you publish one.": "リストを公開するまで、ほかのアプリはプロフィールを見つけることも返信を届けることもできません。"
 }

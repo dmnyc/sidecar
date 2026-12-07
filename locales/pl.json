@@ -727,7 +727,6 @@
   "Relay list published": "Lista przekaźników opublikowana",
   "Loaded from your published relay list.": "Wczytano z twojej opublikowanej listy przekaźników.",
   "Relays did not answer — showing your last known list.": "Przekaźniki nie odpowiedziały — pokazano ostatnią znaną listę.",
-  "Not published yet — starting from your configured relays.": "Jeszcze nie opublikowano — punktem wyjścia są skonfigurowane przekaźniki.",
   "Could not load your relay list. Retry before publishing.": "Nie udało się wczytać twojej listy przekaźników. Spróbuj ponownie przed publikacją.",
   "Loading your relay list…": "Wczytywanie listy przekaźników…",
   "Switch to your relay list?": "Przełączyć na twoją listę przekaźników?",
@@ -2764,5 +2763,17 @@
   "Your reply opens as soon as the post in progress is out.": "Odpowiedź otworzy się, gdy tylko trwający wpis zostanie wysłany.",
   "That isn’t a post you can reply to.": "To nie jest wpis, na który można odpowiedzieć.",
   "Couldn’t find a post where you clicked.": "Nie znaleziono posta w miejscu kliknięcia.",
-  "That relay is already in your list.": "Ten przekaźnik jest już na twojej liście."
+  "That relay is already in your list.": "Ten przekaźnik jest już na twojej liście.",
+  "Reset to default relays": "Przywróć domyślne przekaźniki",
+  "Bootstrap relays reset to defaults": "Przywrócono domyślne przekaźniki startowe",
+  "Your starter relays": "Twoje przekaźniki na start",
+  "Profile and relay list saved": "Profil i lista przekaźników zapisane",
+  "Starter relay list published": "Startowa lista przekaźników opublikowana",
+  "Not published yet — starting from recommended starter relays.": "Jeszcze nie opublikowano — punktem wyjścia są zalecane przekaźniki startowe.",
+  "Other apps find your profile and send you replies through these.": "Przez te przekaźniki inne aplikacje znajdują Twój profil i wysyłają Ci odpowiedzi.",
+  "Keep at least two relays.": "Zostaw co najmniej dwa przekaźniki.",
+  "Publish starter relays": "Opublikuj przekaźniki na start",
+  "Review the list": "Przejrzyj listę",
+  "No relay list yet": "Brak listy przekaźników",
+  "Other apps can’t find your profile or send you replies until you publish one.": "Dopóki jej nie opublikujesz, inne aplikacje nie znajdą Twojego profilu ani nie wyślą Ci odpowiedzi."
 }
