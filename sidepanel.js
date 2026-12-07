@@ -24039,11 +24039,14 @@
       retryRow,
       list,
       warn,
-      suggestToggle,
-      suggestPanel,
       h('div', { className: 'row-actions' }, [addInput, addBtn]),
       addConfirmRow,
       err,
+      // BELOW THE ADD BOX, NOT ABOVE IT. Sitting just over the field, the toggle read as the
+      // field's label, as if the two were one control. Under it, the field belongs to the
+      // list it adds to, and the suggestions are a disclosure of their own.
+      suggestToggle,
+      suggestPanel,
       checkRow,
       publishRow
     );

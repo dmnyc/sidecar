@@ -35,6 +35,8 @@ test('the suggestions list the pool minus the list, and + adds through the probe
     const offered = `[...document.querySelectorAll('.nip65-suggest-url')].map((e) => e.title)`;
     const status = `document.querySelector('.nip65-status').textContent`;
     const card = `!document.querySelector('.nip65-starter-card').hidden`;
+    // UNDER THE ADD BOX. Just over the field, the toggle read as its label.
+    assert.ok(await x.evaluate(`(() => { const add = document.querySelector('.nip65-setting .row-actions'); const tg = ${toggle}; return !!(add.compareDocumentPosition(tg) & Node.DOCUMENT_POSITION_FOLLOWING) && tg.getBoundingClientRect().top - add.getBoundingClientRect().bottom >= 12; })()`), 'Suggested relays is not under the add box, with room between');
     assert.equal(await x.evaluate(`${panel}.hidden`), false, 'with no list, the suggestions start closed');
     assert.equal(await x.evaluate(`${toggle}.getAttribute('aria-expanded')`), 'true');
     assert.deepEqual(await x.evaluate(offered), pool, 'the whole pool, since the list is empty');
