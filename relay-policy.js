@@ -54,7 +54,7 @@
     'wss://relay.nostr.net',
     'wss://relay.primal.net',
     'wss://relay.ditto.pub',
-    'wss://offchain.pub',
+    'wss://relay.damus.io',
     'wss://nostr.bitcoiner.social',
     'wss://relay.coinos.io',
   ]);
@@ -62,10 +62,11 @@
   // relays that are not the largest, so a new account's first posts land somewhere people
   // already look, even in apps that never read a relay list. Then one more from anything not
   // in STARTER_LARGE. Measured 2026-12-06 against 7,288 published relay lists: data.haus,
-  // snort and nostr.net were named by 82-287 of them; offchain, bitcoiner.social and coinos
-  // by 20-68; Primal and Ditto by 993 and 392.
+  // snort and nostr.net were named by 82-287 of them; bitcoiner.social and coinos by 20-47;
+  // Primal and Ditto by 993 and 392. Damus, among the largest for years, joined the large
+  // set on 2026-12-07 when offchain.pub stopped answering.
   const STARTER_REACH = 3;
-  const STARTER_LARGE = Object.freeze(['wss://relay.primal.net', 'wss://relay.ditto.pub']);
+  const STARTER_LARGE = Object.freeze(['wss://relay.primal.net', 'wss://relay.ditto.pub', 'wss://relay.damus.io']);
   const STARTER_PICK = 3;
   // At most four chosen: NIP-65 asks for two to four, and the relay editor warns above it.
   const STARTER_MAX = 4;

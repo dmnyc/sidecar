@@ -319,10 +319,10 @@ test('starter relays: a stable per-account pick, one widely read, never the larg
     for (const u of pick) seen.set(u, (seen.get(u) || 0) + 1);
     combos.add(pick.join());
   }
-  assert.deepEqual([...P.STARTER_LARGE].sort(), ['wss://relay.ditto.pub', 'wss://relay.primal.net']);
+  assert.deepEqual([...P.STARTER_LARGE].sort(), ['wss://relay.damus.io', 'wss://relay.ditto.pub', 'wss://relay.primal.net']);
   for (const u of P.STARTER_RELAYS.slice(1).filter((v) => !P.STARTER_LARGE.includes(v))) {
     const share = (seen.get(u) || 0) / N;
     assert.ok(share > 0.12 && share < 0.6, u + ' ticked for ' + Math.round(share * 100) + '% of accounts');
   }
-  assert.equal(combos.size, 12);
+  assert.equal(combos.size, 9);
 });
