@@ -931,6 +931,10 @@
 
       // L2: Observed-event match strictly tighter than nearestL1 (prevents parent-attribute shadowing!)
       let tightL2 = null;
+      // Ids an ambiguous L2 level could not choose between. A note that quotes another
+      // draws both notes' pictures and text inside one card, so every container above
+      // the quote ties. Only L4 may settle such a tie, and only with one of these ids.
+      let tiedIds = null;
       cur = target;
       const maxL2Step = nearestL1 ? Math.min(8, nearestL1Step) : 8;
       if (eventsById.size > 0) {
@@ -983,7 +987,10 @@
                 break;
               }
             }
-            if (!nearestL1) return null; // ambiguous tie -> refuse to guess!
+            if (!nearestL1) { // ambiguous tie: no guessing here; L4 may settle it below
+              tiedIds = new Set(hits.map((h) => h.rec.ev.id.toLowerCase()));
+              break;
+            }
           }
         }
       }
@@ -991,9 +998,9 @@
       if (tightL2) return tightL2;
       if (nearestL1) return nearestL1;
 
-      // L3: Card-scoped unique OWN permalink <a href> (excludes inline mentions, quotes, Replying to)
+      // L3 (skipped after a tie: a quoting card holds the quoted note's link as well): Card-scoped unique OWN permalink <a href> (excludes inline mentions, quotes, Replying to)
       cur = target;
-      for (let step = 0; step < 7 && cur && cur.nodeType === 1; step++, cur = cur.parentElement) {
+      for (let step = 0; !tiedIds && step < 7 && cur && cur.nodeType === 1; step++, cur = cur.parentElement) {
         if (isChrome(cur)) break;
         const anchors = cur.querySelectorAll ? Array.from(cur.querySelectorAll("a[href]")) : [];
         const refs = new Map();
@@ -1021,15 +1028,27 @@
         for (let f = 0; f < 10 && fib; f++, fib = fib.return) {
           const props = fib.memoizedProps || fib;
           if (!props || typeof props !== "object") continue;
-          const propKeys = ["event", "note", "post", "item"];
+          // "stuff": newer Jumble hands a note's action bar its event under that name.
+          const propKeys = ["event", "note", "post", "item", "stuff"];
           for (let i = 0; i < propKeys.length; i++) {
             const ev = props[propKeys[i]];
             if (ev && isReplyableShape(ev)) {
+              // After an L2 tie the nearest component owning one of the tied notes is the
+              // one drawn where the click landed; any other note is never taken.
+              if (tiedIds) {
+                if (tiedIds.has(ev.id.toLowerCase())) return { layer: "L4-react-fiber:tie", id: ev.id.toLowerCase(), event: ev };
+                continue;
+              }
               const prose = cleanProse(ev.content);
               const rel = (tText && prose && (prose.indexOf(tText.slice(0, 24)) !== -1 || tText.indexOf(prose.slice(0, 24)) !== -1)) || isCardSubControl(target, tText);
               if (rel) return { layer: "L4-react-fiber", id: ev.id.toLowerCase(), event: ev };
+              // A label in the card's header (a name not loaded yet, "OP", "via <client>", a
+              // proof-of-work badge) shares nothing with the note's text. The nearest
+              // component holding a note this page received, signed as received, owns it.
+              const seenRec = eventsById.get(ev.id.toLowerCase());
+              if (seenRec && seenRec.ev && seenRec.ev.sig === ev.sig) return { layer: "L4-react-fiber:observed", id: ev.id.toLowerCase(), event: ev };
             }
-            if (ev && (ev.kind === 6 || ev.kind === 16) && typeof ev.content === "string" && ev.content.trim().startsWith("{")) {
+            if (!tiedIds && ev && (ev.kind === 6 || ev.kind === 16) && typeof ev.content === "string" && ev.content.trim().startsWith("{")) {
               try {
                 const inner = JSON.parse(ev.content);
                 if (isReplyableShape(inner)) return { layer: "L4-react-fiber+repost-unwrap", id: inner.id.toLowerCase(), event: inner };
