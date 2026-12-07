@@ -24128,6 +24128,25 @@
     let loadState = '';
     // A published list changed here and not yet sent: the status line says so, with Publish.
     let edited = false;
+    // THE LIST AS IT STANDS ON THE RELAYS, while this editor shows a published one: what it
+    // loaded, or what it last published. Matching it, there is nothing to publish, so
+    // Publish is held back and the line says the list is published; changing a relay and
+    // changing it back is no change. Null when there is no confirmed published list (none,
+    // a remembered copy, a failed load), and Publish stays as it was.
+    let publishedSig = null;
+    let publishedLine = null; // what the status line said when it matched: { text, done }
+    let publishing = false;
+    const relaySig = (list) => JSON.stringify(list
+      .map((r) => [String(r.url || '').trim().toLowerCase().replace(/\/+$/, ''), !!r.read, !!r.write])
+      .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)));
+    const matchesPublished = () => publishedSig !== null && relaySig(relayList) === publishedSig;
+    // Held because the list is already out, the button says so: a dimmed button that does
+    // not say why is a dead end at the foot of the list, on touch and to a screen reader too.
+    function paintPublishBtn() {
+      const same = matchesPublished();
+      publishBtn.disabled = publishing || !loaded || loadState === 'unknown' || same;
+      if (!publishing) publishBtn.textContent = same ? t('Relay list published') : t('Publish relay list');
+    }
     // url -> result | 'checking'. Session-lived and keyed by URL rather than by index so
     // it survives adds, removes and reorders — the row a verdict belongs to is the one
     // with that URL, not the one that was third when the probe started.
@@ -24305,6 +24324,16 @@
     function paintUnpublished() {
       // Checking or publishing an empty list has nothing to act on.
       checkRow.hidden = publishRow.hidden = loadState === 'none' && !relayList.length;
+      // Back to what is published: not an edit any more, and the line says so again.
+      if (edited && matchesPublished()) {
+        edited = false;
+        if (publishedLine) {
+          status.classList.remove('warn');
+          status.classList.toggle('done', publishedLine.done);
+          status.textContent = publishedLine.text;
+        }
+      }
+      paintPublishBtn();
       if (loadState === 'none') starterCard.hidden = relayList.length > 0;
       else if (!edited) return;
       status.classList.remove('done', 'warn');
@@ -24514,12 +24543,15 @@
         setErr(t('Check Read or Write on at least one relay first.'));
         return;
       }
-      publishBtn.disabled = true;
+      publishing = true;
+      paintPublishBtn();
       publishBtn.textContent = t('Publishing…');
       try {
         await publishNip65(active.pubkey, relayList);
         loadState = 'published';
         edited = false;
+        publishedSig = relaySig(relayList);
+        publishedLine = { text: t('Published ✓'), done: true };
         starterCard.hidden = true;
         status.textContent = t('Published ✓');
         status.classList.add('done');
@@ -24532,8 +24564,8 @@
         setErr(e.message);
         toast(e.message, 'error');
       }
-      publishBtn.disabled = false;
-      publishBtn.textContent = t('Publish relay list');
+      publishing = false;
+      paintPublishBtn();
     }
 
     // 'unknown' is the state worth being careful about: the editor has nothing to show,
@@ -24547,11 +24579,13 @@
       loadState = res.state;
       relayList = res.relays;
       edited = false;
+      publishedSig = res.state === 'published' ? relaySig(relayList) : null;
+      publishedLine = res.state === 'published' ? { text: t('Loaded from your published relay list.'), done: false } : null;
       lastCount = relayList.length; // a loaded list is not an add: it never folds the panel
       addPending = '';
       addConfirmRow.hidden = true;
       const failed = res.state === 'unknown';
-      publishBtn.disabled = failed;
+      paintPublishBtn();
       retryRow.hidden = !failed && res.state !== 'remembered';
       status.classList.remove('done');
       status.classList.toggle('warn', failed || res.state === 'remembered');
