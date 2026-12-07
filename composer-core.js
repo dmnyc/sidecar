@@ -3076,6 +3076,29 @@ window.SidecarCore = (function () {
   // however often it is tapped, and Post waits for any still going rather than sending the
   // same picture twice.
   const uploadsNow = new Map(); // localId -> Promise
+  // THE COLLAPSED LINE SAYS IT TOO. With the list of links folded, the striped thumbnails
+  // were the only sign a picture was going up; the line under them ("2 attachments") now
+  // reads "Uploading…" until the last one lands. Open, the rows say it themselves, so the
+  // line keeps its count. Each line registers its repaint here; one gone from the page is
+  // dropped the next time an upload starts or ends.
+  const uploadLines = new Set();
+  function uploadLine(labelEl, getItems, isOpen, countText) {
+    const paint = () => {
+      const busy = !isOpen() && getItems().some((m) => m && isStagedSlot(m) && uploadsNow.has(m.localId));
+      labelEl.textContent = busy ? t('Uploading…') : countText();
+      labelEl.classList.toggle('is-uploading', busy);
+      return busy;
+    };
+    paint.el = labelEl;
+    uploadLines.add(paint);
+    return paint;
+  }
+  function paintUploadLines() {
+    for (const paint of [...uploadLines]) {
+      if (!paint.el.isConnected) { uploadLines.delete(paint); continue; }
+      paint();
+    }
+  }
   function uploadStagedNow(m, forPubkey) {
     if (!isStagedSlot(m)) return Promise.resolve(0);
     const id = m.localId;
@@ -3112,6 +3135,7 @@ window.SidecarCore = (function () {
     for (const row of document.querySelectorAll('.compose-media-row.is-staged[data-local-id]')) {
       if (row.dataset.localId === id) paintStagedRow(row, on);
     }
+    paintUploadLines();
   }
   function paintStagedRow(rowEl, on) {
     rowEl.classList.toggle('is-uploading', on);
@@ -4315,8 +4339,11 @@ window.SidecarCore = (function () {
     const list = h('div', { className: 'compose-media-drawer attach-group-list' });
     for (const m of items) list.append(m.url ? buildUrlRow(m.url) : stagedRow(m, c.onUploadNow));
     const toggle = h('button', { className: 'attach-group-toggle', type: 'button' });
+    const countEl = h('span');
+    const line = uploadLine(countEl, () => items, () => attachmentUrlsOpen, () => tn('{{count}} attachment', '{{count}} attachments', count));
     let links = null; // the list button in the actions, made below
     const paintOpen = () => {
+      line();
       list.classList.toggle('hidden', !attachmentUrlsOpen);
       toggle.classList.toggle('open', attachmentUrlsOpen);
       toggle.setAttribute('aria-expanded', attachmentUrlsOpen ? 'true' : 'false');
@@ -4326,7 +4353,7 @@ window.SidecarCore = (function () {
         links.setAttribute('aria-expanded', attachmentUrlsOpen ? 'true' : 'false');
       }
     };
-    toggle.append(icon('chevron-down'), h('span', { textContent: tn('{{count}} attachment', '{{count}} attachments', count) }));
+    toggle.append(icon('chevron-down'), countEl);
     toggle.addEventListener('click', () => { attachmentUrlsOpen = !attachmentUrlsOpen; paintOpen(); });
     const actions = h('span', { className: 'quote-block-actions' });
     // THE LINKS, IN THE OPEN. The label opens the list too, but it reads as a heading
@@ -4366,6 +4393,8 @@ window.SidecarCore = (function () {
     const offer = h('button', { className: 'compose-media-offer', type: 'button', textContent: t('Move the quote into the attachments') });
     offer.addEventListener('click', () => { if (opts && opts.onMoveQuote) opts.onMoveQuote(); });
     wrap.append(toggle, offer, drawer);
+    let shownMedia = [];
+    const line = uploadLine(label, () => shownMedia, () => !drawer.classList.contains('hidden'), () => tn('{{count}} attachment', '{{count}} attachments', shownMedia.length));
 
     function sync() {
       const media = (getMedia && getMedia()) || [];
@@ -4385,7 +4414,8 @@ window.SidecarCore = (function () {
       offer.classList.toggle('hidden', !quoted);
       // The count alone on the line, which fits a 300px row in every language; where the
       // attachments go is the line's tooltip and what a screen reader says, and Preview shows it.
-      label.textContent = tn('{{count}} attachment', '{{count}} attachments', urls.length);
+      shownMedia = urls;
+      line();
       const where = tn('{{count}} attachment, added to the end of your post', '{{count}} attachments, added to the end of your post', urls.length);
       toggle.title = where;
       toggle.setAttribute('aria-label', where);
@@ -4400,6 +4430,7 @@ window.SidecarCore = (function () {
     toggle.addEventListener('click', () => {
       drawer.classList.toggle('hidden');
       toggle.classList.toggle('open', !drawer.classList.contains('hidden'));
+      line();
     });
     sync();
     return { wrap, drawer, sync };
