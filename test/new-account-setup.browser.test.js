@@ -169,6 +169,24 @@ test('a filled-in profile is shown on the publish card, and one tap publishes it
     assert.match(await x.evaluate(`document.querySelector('#modal .setup-progress').textContent`), /Step 4 of 4/, 'walked through, the count stays');
     assert.equal(await x.evaluate(`document.querySelector('#modal .setup-preview-name').textContent`), 'Gatsby');
     assert.equal(await x.evaluate(`document.querySelector('#modal .setup-preview-about').textContent`), 'Throws parties.');
+    // THE PREVIEW AND THE RELAYS ARE PANELS IN EVERY THEME. They once asked for a color no
+    // theme defines, and were outlines over the sheet. They are the relay list's own panel
+    // now: each is painted as a list of that kind beside them is, and the preview stays a row.
+    const themes = await x.evaluate(`[...new Set([...document.styleSheets].map((s) => (s.href || '').match(/themes\\/([a-z-]+)\\.css$/)).filter(Boolean).map((m) => m[1]).filter((n) => n !== 'patterns'))]`);
+    assert.ok(themes.length >= 20, 'the theme style sheets were not found');
+    await x.evaluate(`(() => { const r = document.createElement('div'); r.className = 'list flat setup-ref'; r.append(document.createElement('div')); document.querySelector('#modal .setup-relay-list').after(r); return 1; })()`);
+    const look = (sel) => `(() => { const c = getComputedStyle(document.querySelector('#modal ${sel}')); return [c.backgroundColor, c.backgroundImage, c.borderTopWidth, c.borderTopStyle, c.borderTopColor].join(' | '); })()`;
+    const theme0 = await x.evaluate(`document.documentElement.getAttribute('data-theme')`);
+    for (const name of themes) {
+      await x.evaluate(`document.documentElement.setAttribute('data-theme', ${JSON.stringify(name)})`);
+      const ref = await x.evaluate(look('.setup-ref'));
+      assert.ok(!/^rgba\(0, 0, 0, 0\) \| none/.test(ref), `${name}: the reference panel has no fill`);
+      assert.equal(await x.evaluate(look('.setup-preview')), ref, `${name}: the profile preview is not a panel`);
+      assert.equal(await x.evaluate(look('.setup-relay-list')), ref, `${name}: the relay list is not a panel`);
+      if (process.env.PUBLISH_SHOT_DIR) await x.screenshot(require('path').join(process.env.PUBLISH_SHOT_DIR, name + '.png'), { width: 360, height: 720 });
+    }
+    await x.evaluate(`(() => { document.querySelector('#modal .setup-ref').remove(); document.documentElement.setAttribute('data-theme', ${JSON.stringify(theme0)}); return 1; })()`);
+    assert.equal(await x.evaluate(`getComputedStyle(document.querySelector('#modal .setup-preview')).flexDirection`), 'row', 'the picture and the name stacked');
     if (process.env.PUBLISH_SHOT) await x.screenshot(process.env.PUBLISH_SHOT, { width: 360, height: 720 });
     await x.evaluate(`[...document.querySelectorAll('#modal .setup-actions button')].find((b) => b.textContent === 'Publish').click()`);
     const list = await firstList(x, pk);

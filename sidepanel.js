@@ -20465,13 +20465,13 @@
           // pool order beneath, and the cut row says there is more. The order is set from the
           // pick, not from what is ticked now, so rows never move under a finger.
           const order = [...PICKED, ...POOL.filter((u) => !PICKED.includes(u))];
-          const list = h('div', { className: 'setup-relay-list' }, [h('div', { className: 'setup-relay-rows' }, order.map(row))]);
+          const list = h('div', { className: 'list flat setup-relay-list' }, [h('div', { className: 'setup-relay-rows' }, order.map(row))]);
           const parts = [...head(hasProfile ? t('Publish your profile') : t('Publish your relay list'))];
           if (hasProfile) {
             // As other people will see it. The cocktail name stands in for a skipped name,
             // which is what the account is called until it has one.
             const shown = name || (window.SidecarStreams && window.SidecarStreams.cocktailName(newPubkey)) || '';
-            const card = h('div', { className: 'setup-preview' }, [
+            const card = h('div', { className: 'list flat setup-preview' }, [
               avatarEl({ pubkey: newPubkey, picture: draft.picture }, 'avatar setup-preview-avatar'),
               h('div', { className: 'setup-preview-text' }, [
                 h('div', { className: 'setup-preview-name', textContent: shown, dir: 'auto' }),

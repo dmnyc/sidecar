@@ -3362,7 +3362,10 @@ select.bm-pick { width: 100%; margin: 2px 0 6px; font-size: 13px; }
 .modal .setup-actions .primary { flex: 1; }
 .setup-skip { display: block; width: 100%; margin-top: 10px; background: none; border: none; color: var(--muted); font-size: 13px; cursor: pointer; padding: 6px; }
 .setup-skip:hover { color: var(--lav); }
-.setup-relay-list { list-style: none; margin: 10px 0 12px; padding: 8px 10px; border-radius: var(--radius-sm, 8px); background: var(--surface); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+/* The relay list and the profile preview are .list.flat, the panel the Profile tab's relay
+   list is drawn on, so each theme gives them its own fill and edge: only their spacing and
+   layout are set here. */
+.setup-relay-list.list { list-style: none; margin: 10px 0 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
 .setup-relay-list .toggle-row + .toggle-row { margin-top: 0; }
 .setup-relay-item { min-width: 0; }
 .setup-relay-url { min-width: 0; font-family: var(--font-mono, monospace); font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -3371,7 +3374,7 @@ select.bm-pick { width: 100%; margin: 2px 0 6px; font-size: 13px; }
 .setup-relay-head { margin-top: 14px; }
 /* Five and a half rows: the cut row is what says the list goes on. */
 .setup-relay-rows { display: flex; flex-direction: column; gap: 6px; max-height: 190px; overflow-y: auto; overscroll-behavior: contain; margin: -2px -4px; padding: 2px 4px; }
-.setup-preview { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; padding: 10px; border-radius: var(--radius-sm, 8px); background: var(--surface); border: 1px solid var(--border); min-width: 0; }
+.setup-preview.list { display: flex; flex-direction: row; align-items: center; gap: 10px; margin: 10px 0 4px; padding: 10px; min-width: 0; }
 .setup-preview-avatar { flex: 0 0 auto; }
 .setup-preview-text { min-width: 0; flex: 1; }
 .setup-preview-name { font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
