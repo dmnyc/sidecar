@@ -975,7 +975,7 @@
   "The backup is a different wallet.": "پشتیبان کیف پول دیگری است.",
   "Sidecar couldn't check what the backup holds.": "Sidecar نتوانست بررسی کند پشتیبان چه چیزی دارد.",
   "The wallet you have connected now will be replaced.": "کیف پولی که اکنون وصل کرده‌اید جایگزین می‌شود.",
-  "Replace it": "جایگزین شود",
+  "Replace it": "جایگزینی",
   "Replace connected wallet?": "کیف پول متصل جایگزین شود؟",
   "Backup": "پشتیبان",
   "Encrypt your wallet connection to your own key and store it on your relays (NIP-78). Restore it on another device or after a reset.": "اتصال کیف پول خود را با کلید خودتان رمزگذاری کنید و روی ریلی‌هایتان ذخیره کنید (NIP-78). آن را روی دستگاه دیگر یا پس از بازنشانی بازیابی کنید.",
@@ -2597,5 +2597,9 @@
   "Every suggested relay is already on your list.": "همهٔ ریلی‌های پیشنهادی از قبل در فهرست شما هستند.",
   "No relay list yet": "هنوز فهرست ریلی ندارید",
   "Other apps can’t find you until you publish one.": "تا یک فهرست منتشر نکنید، برنامه‌های دیگر نمی‌توانند شما را پیدا کنند.",
-  "Add suggested relays": "افزودن ریلی‌های پیشنهادی"
+  "Add suggested relays": "افزودن ریلی‌های پیشنهادی",
+  "{{relay}} isn’t answering": "{{relay}} پاسخ نمی‌دهد",
+  "No answer since {{date}}. You can swap it for another relay, or keep it.": "از {{date}} پاسخی نیامده. می‌توانید آن را با ریلی دیگری عوض کنید یا نگهش دارید.",
+  "Keep it": "نگه‌داشتن",
+  "{{current}} of {{total}}": "{{current}} از {{total}}"
 }

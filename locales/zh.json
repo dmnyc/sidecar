@@ -2501,5 +2501,9 @@
   "Every suggested relay is already on your list.": "所有推荐的 relay 都已在你的列表中。",
   "No relay list yet": "还没有 relay 列表",
   "Other apps can’t find you until you publish one.": "发布列表之前，其他应用找不到你。",
-  "Add suggested relays": "添加推荐的 relay"
+  "Add suggested relays": "添加推荐的 relay",
+  "{{relay}} isn’t answering": "{{relay}} 没有响应",
+  "No answer since {{date}}. You can swap it for another relay, or keep it.": "自 {{date}} 起没有响应。你可以换成其他 relay，或保留它。",
+  "Keep it": "保留",
+  "{{current}} of {{total}}": "{{current}}/{{total}}"
 }

@@ -979,7 +979,7 @@
   "The backup is a different wallet.": "Kopia zapasowa to inny portfel.",
   "Sidecar couldn't check what the backup holds.": "Sidecar nie mógł sprawdzić, co zawiera kopia zapasowa.",
   "The wallet you have connected now will be replaced.": "Obecnie połączony portfel zostanie zastąpiony.",
-  "Replace it": "Zastąp",
+  "Replace it": "Zamień",
   "Replace connected wallet?": "Zastąpić połączony portfel?",
   "Backup": "Kopia zapasowa",
   "Encrypt your wallet connection to your own key and store it on your relays (NIP-78). Restore it on another device or after a reset.": "Zaszyfruj połączenie z portfelem własnym kluczem i zapisz je na swoich przekaźnikach (NIP-78). Przywróć je na innym urządzeniu lub po resecie.",
@@ -2789,5 +2789,9 @@
   "Every suggested relay is already on your list.": "Wszystkie proponowane przekaźniki są już na Twojej liście.",
   "No relay list yet": "Brak listy przekaźników",
   "Other apps can’t find you until you publish one.": "Inne aplikacje nie znajdą Cię, dopóki jej nie opublikujesz.",
-  "Add suggested relays": "Dodaj proponowane przekaźniki"
+  "Add suggested relays": "Dodaj proponowane przekaźniki",
+  "{{relay}} isn’t answering": "{{relay}} nie odpowiada",
+  "No answer since {{date}}. You can swap it for another relay, or keep it.": "Brak odpowiedzi od {{date}}. Możesz zamienić go na inny przekaźnik albo zostawić.",
+  "Keep it": "Zostaw",
+  "{{current}} of {{total}}": "{{current}} z {{total}}"
 }

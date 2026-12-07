@@ -2501,5 +2501,9 @@
   "Every suggested relay is already on your list.": "추천 릴레이가 모두 이미 목록에 있습니다.",
   "No relay list yet": "아직 릴레이 목록이 없어요",
   "Other apps can’t find you until you publish one.": "목록을 게시하기 전까지 다른 앱에서 나를 찾을 수 없습니다.",
-  "Add suggested relays": "추천 릴레이 추가"
+  "Add suggested relays": "추천 릴레이 추가",
+  "{{relay}} isn’t answering": "{{relay}}이(가) 응답하지 않습니다",
+  "No answer since {{date}}. You can swap it for another relay, or keep it.": "{{date}}부터 응답이 없습니다. 다른 릴레이로 바꾸거나 그대로 둘 수 있습니다.",
+  "Keep it": "유지",
+  "{{current}} of {{total}}": "{{current}}/{{total}}"
 }

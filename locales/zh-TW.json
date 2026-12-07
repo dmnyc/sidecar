@@ -973,7 +973,7 @@
   "The backup is a different wallet.": "備份的是另一個錢包。",
   "Sidecar couldn't check what the backup holds.": "Sidecar 無法檢查備份中存了什麼。",
   "The wallet you have connected now will be replaced.": "您目前連接的錢包將會被取代。",
-  "Replace it": "取代",
+  "Replace it": "替換",
   "Replace connected wallet?": "要取代已連接的錢包嗎？",
   "Backup": "備份",
   "Encrypt your wallet connection to your own key and store it on your relays (NIP-78). Restore it on another device or after a reset.": "將您的錢包連線以您自己的金鑰加密，並儲存在您的中繼站上（NIP-78）。可在另一台裝置上或重設後還原。",
@@ -2501,5 +2501,9 @@
   "Every suggested relay is already on your list.": "所有推薦的中繼站都已在您的清單中。",
   "No relay list yet": "尚無中繼站清單",
   "Other apps can’t find you until you publish one.": "發布清單之前，其他應用程式找不到您。",
-  "Add suggested relays": "加入推薦的中繼站"
+  "Add suggested relays": "加入推薦的中繼站",
+  "{{relay}} isn’t answering": "{{relay}} 沒有回應",
+  "No answer since {{date}}. You can swap it for another relay, or keep it.": "自 {{date}} 起沒有回應。你可以換成其他中繼站，或保留它。",
+  "Keep it": "保留",
+  "{{current}} of {{total}}": "{{current}}/{{total}}"
 }

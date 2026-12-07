@@ -2597,5 +2597,9 @@
   "Every suggested relay is already on your list.": "Όλα τα προτεινόμενα relay είναι ήδη στη λίστα σας.",
   "No relay list yet": "Δεν υπάρχει ακόμα λίστα relay",
   "Other apps can’t find you until you publish one.": "Οι άλλες εφαρμογές δεν μπορούν να σας βρουν μέχρι να δημοσιεύσετε μία.",
-  "Add suggested relays": "Προσθήκη προτεινόμενων relay"
+  "Add suggested relays": "Προσθήκη προτεινόμενων relay",
+  "{{relay}} isn’t answering": "Το {{relay}} δεν απαντά",
+  "No answer since {{date}}. You can swap it for another relay, or keep it.": "Καμία απάντηση από {{date}}. Μπορείς να το αντικαταστήσεις με άλλο relay ή να το κρατήσεις.",
+  "Keep it": "Διατήρηση",
+  "{{current}} of {{total}}": "{{current}} από {{total}}"
 }

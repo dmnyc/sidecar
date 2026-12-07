@@ -983,7 +983,7 @@
   "The backup is a different wallet.": "النسخة الاحتياطية تخص محفظة مختلفة.",
   "Sidecar couldn't check what the backup holds.": "لم يتمكن Sidecar من فحص محتوى النسخة الاحتياطية.",
   "The wallet you have connected now will be replaced.": "ستُستبدل المحفظة المتصلة حاليًا.",
-  "Replace it": "استبدالها",
+  "Replace it": "استبدله",
   "Replace connected wallet?": "هل تريد استبدال المحفظة المتصلة؟",
   "Backup": "نسخ احتياطي",
   "Encrypt your wallet connection to your own key and store it on your relays (NIP-78). Restore it on another device or after a reset.": "شفّر اتصال محفظتك بمفتاحك الخاص واحفظه على مرحّلاتك (NIP-78). استرجعه على جهاز آخر أو بعد إعادة الضبط.",
@@ -2981,5 +2981,9 @@
   "Every suggested relay is already on your list.": "كل المرحّلات المقترحة موجودة في قائمتك بالفعل.",
   "No relay list yet": "لا توجد قائمة مرحّلات بعد",
   "Other apps can’t find you until you publish one.": "لا تستطيع التطبيقات الأخرى العثور عليك حتى تنشر قائمة.",
-  "Add suggested relays": "إضافة مرحّلات مقترحة"
+  "Add suggested relays": "إضافة مرحّلات مقترحة",
+  "{{relay}} isn’t answering": "{{relay}} لا يستجيب",
+  "No answer since {{date}}. You can swap it for another relay, or keep it.": "لا استجابة منذ {{date}}. يمكنك استبداله بمرحّل آخر، أو الإبقاء عليه.",
+  "Keep it": "أبقِه",
+  "{{current}} of {{total}}": "{{current}} من {{total}}"
 }
