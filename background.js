@@ -4769,7 +4769,7 @@ async function handleControl(message, sender, sendResponse) {
         result = await KS.reorderAccounts(message.pubkeys);
         break;
       case 'SIDECAR_SET_PROFILE':
-        result = await KS.setProfile(message.pubkey, { name: message.name, picture: message.picture });
+        result = await KS.setProfile(message.pubkey, { name: message.name, picture: message.picture, clearName: !!message.clearName });
         break;
       case 'SIDECAR_SET_ACTIVE': {
         // SWITCHING ENDS THE 30-MINUTE WINDOWS, unless Settings keeps a timer for each

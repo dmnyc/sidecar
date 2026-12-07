@@ -785,6 +785,8 @@ html.reduce-balance-motion .nip65-suggest-toggle svg { transition: none; }
 .advanced[open] summary::before { transform: rotate(90deg); }
 /* separate the Publish button from the PIN field above it */
 #view-profile-edit .actions { margin-top: 18px; }
+/* The clear-profile question takes the Publish button's place, with the same space above. */
+#view-profile-edit .profile-clear-confirm { margin-top: 18px; }
 
 .error { color: var(--red); font-size: 13px; min-height: 18px; margin: 4px 0; }
 .error:empty { display: none; }

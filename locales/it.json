@@ -2697,5 +2697,6 @@
   "{{relay}} isn’t answering": "{{relay}} non risponde",
   "No answer since {{date}}. You can swap it for another relay, or keep it.": "Nessuna risposta dal {{date}}. Puoi sostituirlo con un altro relay o tenerlo.",
   "Keep it": "Tienilo",
-  "{{current}} of {{total}}": "{{current}} di {{total}}"
+  "{{current}} of {{total}}": "{{current}} di {{total}}",
+  "Publish anyway": "Pubblica comunque"
 }

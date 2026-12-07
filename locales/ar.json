@@ -2985,5 +2985,6 @@
   "{{relay}} isn’t answering": "{{relay}} لا يستجيب",
   "No answer since {{date}}. You can swap it for another relay, or keep it.": "لا استجابة منذ {{date}}. يمكنك استبداله بمرحّل آخر، أو الإبقاء عليه.",
   "Keep it": "أبقِه",
-  "{{current}} of {{total}}": "{{current}} من {{total}}"
+  "{{current}} of {{total}}": "{{current}} من {{total}}",
+  "Publish anyway": "انشر على أي حال"
 }

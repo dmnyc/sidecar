@@ -2601,5 +2601,6 @@
   "{{relay}} isn’t answering": "{{relay}} پاسخ نمی‌دهد",
   "No answer since {{date}}. You can swap it for another relay, or keep it.": "از {{date}} پاسخی نیامده. می‌توانید آن را با ریلی دیگری عوض کنید یا نگهش دارید.",
   "Keep it": "نگه‌داشتن",
-  "{{current}} of {{total}}": "{{current}} از {{total}}"
+  "{{current}} of {{total}}": "{{current}} از {{total}}",
+  "Publish anyway": "در هر صورت منتشر شود"
 }
