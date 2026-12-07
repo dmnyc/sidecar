@@ -106,6 +106,6 @@ test('THE YOUR-REACTIONS CHIP DRAWS THE PICTURE TOO', () => {
   assert.match(code, /addMyReaction\(notifTargetId\(r\), r, a\.pubkey\)/,
     'the relay-restored reactions lost their emoji tag');
   // The picker path is unicode-only today, so an empty tag set is honest there.
-  assert.match(code, /addMyReaction\(ev\.id, \{ content: ch, tags: \[\] \}, who\)/,
+  assert.match(code, /addMyReaction\(ev\.id, \{ content: ch, tags: \[\] \}, who, \{ pop: true \}\)/,
     'the local reaction path changed shape without the picker changing with it');
 });

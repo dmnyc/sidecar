@@ -8825,15 +8825,18 @@
       // the slowest relay took. publishReaction signs only as the active account.
       const who = state.activePubkey;
       const counted = noteReactionUse(who, ch);
+      actSending(reactButtonsFor(ev.id), true);
       try {
         await publishReaction(ev, ch);
+        actSending(reactButtonsFor(ev.id), false); // first, so the pop plays at full strength
         // The chip is what makes this durable feedback. The toast says it happened;
         // the chip is still there tomorrow, which is when you want to know whether
         // you already answered something. A minimal event shape: the picker is
         // unicode-only, so there is no emoji tag to carry.
-        addMyReaction(ev.id, { content: ch, tags: [] }, who);
+        addMyReaction(ev.id, { content: ch, tags: [] }, who, { pop: true });
         toast(t('Reacted {{reaction}}', { reaction: ch }), 'success');
       } catch (e2) {
+        actSending(reactButtonsFor(ev.id), false);
         counted.then((prev) => undoReactionUse(who, ch, prev)).catch(() => {});
         toast(e2.message, 'error');
       }
@@ -8846,7 +8849,8 @@
   //
   // The content is the stringified original, which is what NIP-18 asks for: it lets a
   // client render the repost without going and finding the note first.
-  async function publishRepost(target) {
+  // `beforeLit`, when given, runs once the relays have it and before the button lights.
+  async function publishRepost(target, { beforeLit } = {}) {
     // NIP-18 requires a relay here. The author's own write relay is where the note is
     // likeliest to be; ours, which the repost goes to, is the fallback.
     const relay = (await authorRelayHint(target.pubkey)) || (await postRelays())[0] || '';
@@ -8868,7 +8872,8 @@
     };
     const signed = await call({ type: 'SIDECAR_OWNER_SIGN', event, expectedPubkey: state.activePubkey });
     await publishSigned(signed);
-    markMyAnswer(signed.pubkey, 'repost', target.id);
+    if (beforeLit) beforeLit();
+    markMyAnswer(signed.pubkey, 'repost', target.id, { pop: true });
     return signed;
   }
 
@@ -8964,7 +8969,66 @@
   // THE REACTION EVENT goes in, not just its content: a custom emoji's picture lives in
   // the event's emoji tag, so a bare shortcode cannot be drawn.
   // `pubkey` is the account that reacted; only its own bell is repainted.
-  function addMyReaction(noteId, ev, pubkey) {
+  // THE POP WHEN A BUTTON FIRST LIGHTS. Reacting, replying or reposting from here gives the
+  // button a small motion as it lights, as the bolt gets its burst when a zap lands. Only
+  // for an answer sent from this panel, and only from dark to lit: a button lit from the
+  // relays, or lit already, just shows its state. A reply is sent from the composer, with
+  // the bell's sheet closed, so the pop waits for the sheet to be drawn again, for a
+  // minute at most. Reduce motion, the system's or Sidecar's, leaves it out (CSS).
+  const _justLit = new Map(); // what + ':' + account + ':' + note id → when
+  const JUST_LIT_MS = 60000;
+  const justLitKey = (what, pubkey, noteId) => what + ':' + pubkey + ':' + noteId;
+  // Taken off on a timer, not on animationend: with reduce motion there is no animation to
+  // end, and the class would stay.
+  const LIT_POP_MS = 600;
+  function popOff(btn) {
+    clearTimeout(btn._litPopTimer);
+    btn._litPopTimer = setTimeout(() => btn.classList.remove('lit-pop'), LIT_POP_MS);
+  }
+  function litPop(btn) {
+    btn.classList.remove('lit-pop');
+    void btn.offsetWidth; // restart it if it is still running
+    btn.classList.add('lit-pop');
+    popOff(btn);
+  }
+  // Lights `buttons` with `cls`; with `pop`, the ones that were dark pop, or, with none on
+  // screen, the next one drawn does (takeJustLit).
+  function lightActs(buttons, cls, key, pop) {
+    const dark = buttons.filter((b) => !b.classList.contains(cls));
+    buttons.forEach((b) => b.classList.add(cls));
+    if (!pop) return;
+    if (dark.length) { dark.forEach(litPop); _justLit.delete(key); }
+    else if (!buttons.length) _justLit.set(key, Date.now());
+  }
+  // SENDING: between the tap and the relays' answer, which can take seconds, the button
+  // pulses in gold as the bolt does while a zap is out (balance-pulse), and cannot be tapped
+  // again. It lights (and pops) when the answer comes, or goes back to how it was if the
+  // send fails. Reduce motion keeps the gold and leaves out the pulse (CSS).
+  function actSending(buttons, on) {
+    for (const b of buttons) {
+      if (on) {
+        b.dataset.wasDisabled = b.disabled ? '1' : '';
+        b.disabled = true;
+        b.classList.add('sending');
+        b.setAttribute('aria-busy', 'true');
+      } else if (b.classList.contains('sending')) {
+        b.classList.remove('sending');
+        b.removeAttribute('aria-busy');
+        b.disabled = b.dataset.wasDisabled === '1';
+        delete b.dataset.wasDisabled;
+      }
+    }
+  }
+  const reactButtonsFor = (noteId) => [...document.querySelectorAll('.notif-act[data-react-note="' + cssEscape(noteId) + '"]')];
+
+  function takeJustLit(btn, key) {
+    const at = _justLit.get(key);
+    if (at === undefined) return;
+    _justLit.delete(key);
+    if (Date.now() - at < JUST_LIT_MS) { btn.classList.add('lit-pop'); popOff(btn); }
+  }
+
+  function addMyReaction(noteId, ev, pubkey, { pop = false } = {}) {
     if (!noteId || !ev || !pubkey) return;
     const map = myReactionsOf(pubkey, noteId) || new Map();
     map.set((ev.content || '').trim(), reactionDisplay(ev));
@@ -8974,8 +9038,8 @@
     // can be the target of several notifications (a reply and a reaction to it).
     document.querySelectorAll('.notif-item[data-notif-id="' + cssEscape(noteId) + '"] .notif-reacted')
       .forEach((el) => paintMyReactions(el, noteId, pubkey));
-    document.querySelectorAll('.notif-act[data-react-note="' + cssEscape(noteId) + '"]')
-      .forEach((b) => b.classList.add('reacted'));
+    lightActs([...document.querySelectorAll('.notif-act[data-react-note="' + cssEscape(noteId) + '"]')],
+      'reacted', justLitKey('react', pubkey, noteId), pop);
   }
 
   // WHAT YOU HAVE REPLIED TO AND REPOSTED, so those two buttons light the way the heart and
@@ -8985,14 +9049,14 @@
   // A quote counts as a repost, since both come from the one Repost or quote button.
   const _myAnswers = new Map(); // account + ':' + note id → { reply, repost }
   function myAnswer(pubkey, noteId) { return _myAnswers.get(pubkey + ':' + noteId) || {}; }
-  function markMyAnswer(pubkey, what, noteId) {
+  function markMyAnswer(pubkey, what, noteId, { pop = false } = {}) {
     if (!pubkey || !noteId) return;
     const key = pubkey + ':' + noteId;
     _myAnswers.set(key, { ...(_myAnswers.get(key) || {}), [what]: true });
     if (pubkey !== state?.activePubkey) return;
     const attr = what === 'reply' ? 'data-reply-note' : 'data-repost-note';
-    document.querySelectorAll('.notif-act[' + attr + '="' + cssEscape(noteId) + '"]')
-      .forEach((b) => b.classList.add(what === 'reply' ? 'replied' : 'reposted'));
+    lightActs([...document.querySelectorAll('.notif-act[' + attr + '="' + cssEscape(noteId) + '"]')],
+      what === 'reply' ? 'replied' : 'reposted', justLitKey(what, pubkey, noteId), pop);
   }
   // The note a reply of ours answers. A comment (NIP-22) names its parent in the last
   // lowercase e tag. A note (NIP-10) marks it "reply", or "root" alone when it answers the
@@ -9010,18 +9074,18 @@
   }
   // Read one of our own events for what it answered or sent on: a reply, a repost, a quote.
   // `ids`, when given, limits it to the notes that were asked about.
-  function noteMyAnswerEvent(pubkey, ev, ids) {
+  function noteMyAnswerEvent(pubkey, ev, ids, opts) {
     if (!ev || ev.pubkey !== pubkey) return;
     const want = (id) => id && (!ids || ids.includes(id));
     if (ev.kind === 6 || ev.kind === 16) {
       const id = notifTargetId(ev);
-      if (want(id)) markMyAnswer(pubkey, 'repost', id);
+      if (want(id)) markMyAnswer(pubkey, 'repost', id, opts);
       return;
     }
     if (ev.kind === 1 || ev.kind === 1111) {
       const id = answeredNoteId(ev);
-      if (want(id)) markMyAnswer(pubkey, 'reply', id);
-      for (const tg of ev.tags || []) if (tg[0] === 'q' && want(tg[1])) markMyAnswer(pubkey, 'repost', tg[1]);
+      if (want(id)) markMyAnswer(pubkey, 'reply', id, opts);
+      for (const tg of ev.tags || []) if (tg[0] === 'q' && want(tg[1])) markMyAnswer(pubkey, 'repost', tg[1], opts);
     }
   }
 
@@ -11223,6 +11287,7 @@
       // (see markMyAnswer). Both stay buttons: another reply or repost is yours to send.
       replyBtn.dataset.replyNote = ev.id;
       replyBtn.classList.toggle('replied', !!myAnswer(a.pubkey, ev.id).reply);
+      if (myAnswer(a.pubkey, ev.id).reply) takeJustLit(replyBtn, justLitKey('reply', a.pubkey, ev.id));
       replyBtn.addEventListener('click', (e) => {
         stop(e);
         // The composer is the one thing here that cannot open OVER the sheet: it is a
@@ -11240,6 +11305,7 @@
       // Still a button: a second reaction is yours to send.
       reactBtn.dataset.reactNote = ev.id;
       reactBtn.classList.toggle('reacted', !!(myReactionsOf(a.pubkey, ev.id) || new Map()).size);
+      if (reactBtn.classList.contains('reacted')) takeJustLit(reactBtn, justLitKey('react', a.pubkey, ev.id));
       reactBtn.addEventListener('click', (e) => {
         stop(e);
         reactToEvent(ev);
@@ -11255,6 +11321,7 @@
       const repostBtn = actBtn(t('Repost or quote'), icon('repeat'));
       repostBtn.dataset.repostNote = ev.id;
       repostBtn.classList.toggle('reposted', !!myAnswer(a.pubkey, ev.id).repost);
+      if (myAnswer(a.pubkey, ev.id).repost) takeJustLit(repostBtn, justLitKey('repost', a.pubkey, ev.id));
       const choices = h('div', { className: 'notif-repost hidden' });
       const repostNow = h('button', { className: 'secondary notif-repost-choice', type: 'button', textContent: t('Repost') });
       const quoteNow = h('button', { className: 'secondary notif-repost-choice needs-composer', type: 'button', textContent: t('Quote') });
@@ -11274,13 +11341,15 @@
       repostNow.addEventListener('click', async (e) => {
         stop(e);
         repostNow.disabled = true;
+        actSending([repostBtn], true);
         try {
-          await publishRepost(ev);
+          await publishRepost(ev, { beforeLit: () => actSending([repostBtn], false) });
           closeChoices();
           toast(t('Reposted'), 'success');
         } catch (e2) {
           err.textContent = e2.message;
         } finally {
+          actSending([repostBtn], false);
           repostNow.disabled = false;
         }
       });
@@ -18501,7 +18570,7 @@
       lastPublishReport = {};
       await publishSigned(signed, lastPublishReport);
       // The bell's reply and repost buttons light for it: a reply, or a quote's q tag.
-      noteMyAnswerEvent(signed.pubkey, signed);
+      noteMyAnswerEvent(signed.pubkey, signed, null, { pop: true });
       return signed;
     }
 
