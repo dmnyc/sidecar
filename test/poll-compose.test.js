@@ -467,7 +467,7 @@ const paintPollBody = () => {
   return fn.slice(0, fn.indexOf('\n    }'));
 };
 const notifModalBody = () => {
-  const fn = bare.slice(bare.indexOf('async function showNotifModal(a, place)'));
+  const fn = bare.slice(bare.indexOf('async function showNotifModal(a, place, rebuilding)'));
   return fn.slice(0, fn.indexOf('\n  }'));
 };
 

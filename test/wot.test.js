@@ -212,7 +212,7 @@ test('no warm set means the spam check sorts alone, and the bell sorts again whe
   assert.match(panel, /_wotPubkey === a\.pubkey \? _wotSet : null/);
   assert.match(panel, /const sortingSet = wotSet && wotSet\.size \? wotSet : null;/);
   assert.match(panel, /const spamOnly = notifWotFilter && !sortingSet;/);
-  assert.match(panel, /showNotifModal\(a, notifPlace\(\)\)/, 'the open bell is not sorted again when the set lands');
+  assert.match(panel, /showNotifModal\(a, notifPlace\(\), list\)/, 'the open bell is not sorted again when the set lands');
   // Warmed, not awaited — and deferred past first paint. At four concurrent chunks it
   // crowded the relay pool hard enough that the bell's own profile lookups failed and
   // every name in it fell back to an npub.

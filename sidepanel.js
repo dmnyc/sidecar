@@ -10827,12 +10827,16 @@
   // `place` puts the sheet back where it was: how many pages had been loaded, and how far
   // down it was scrolled. Passed when something had to take the panel away — replying
   // opens the composer — so coming back is not "start again at the top".
-  async function showNotifModal(a, place) {
-    // A new sheet asks afresh, and nothing is asked until it says where.
-    flushMyReactions = null;
-    _reactAsk.asked.clear();
-    _reactAsk.queue.clear();
-    _reactAsk.authors.clear();
+  // Partway through something in the bell (a zap's amount, a repost's choice, a field with
+  // focus), which rebuilding the sheet would throw away.
+  function notifSheetBusy(modal) {
+    return !!(modal.querySelector('.notif-zap:not(.hidden), .notif-repost:not(.hidden)')
+      || (modal.contains(document.activeElement) && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)));
+  }
+
+  // `rebuilding` is the open sheet's list when this is the sheet re-sorting itself, not
+  // something you asked for.
+  async function showNotifModal(a, place, rebuilding) {
     const seenAt = _notifSeenAt[a.pubkey] || 0;
     const cache = _notifCache.get(a.pubkey) || { events: [] };
     const now = Math.floor(Date.now() / 1000);
@@ -10867,6 +10871,16 @@
         !(_wotInflight && _wotBuildFor === a.pubkey)) {
       await Promise.race([adoptKeptWot(a.pubkey).catch(() => null), new Promise((r) => setTimeout(r, 300))]);
     }
+    // CHECKED AGAIN AFTER THE WAITS. A re-sort found the sheet idle before reading storage,
+    // and a zap opened in that time was thrown away when the sheet was replaced. Nothing
+    // above touched the open sheet, so leaving now leaves it as it was.
+    if (rebuilding && (!_openNotifBell || _openNotifBell.list !== rebuilding || !rebuilding.isConnected
+        || notifSheetBusy(rebuilding.closest('.modal') || rebuilding))) return;
+    // A new sheet asks afresh, and nothing is asked until it says where.
+    flushMyReactions = null;
+    _reactAsk.asked.clear();
+    _reactAsk.queue.clear();
+    _reactAsk.authors.clear();
     const wotSet = notifWotFilter && self.SidecarWot && _wotPubkey === a.pubkey ? _wotSet : null;
     // An empty set sorts nobody out (inNetwork fails open on it), so it counts as none here.
     const sortingSet = wotSet && wotSet.size ? wotSet : null;
@@ -12082,9 +12096,7 @@
           const set = _wotPubkey === a.pubkey ? _wotSet : null;
           const gained = (!sortingSet && set && set.size) || (!hadModel && _nspamModel);
           if (!gained || !_openNotifBell || _openNotifBell.list !== list || !list.isConnected) return;
-          const busy = modal.querySelector('.notif-zap:not(.hidden), .notif-repost:not(.hidden)')
-            || (modal.contains(document.activeElement) && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName));
-          if (!busy) showNotifModal(a, notifPlace());
+          if (!notifSheetBusy(modal)) showNotifModal(a, notifPlace(), list);
         });
       }
 
