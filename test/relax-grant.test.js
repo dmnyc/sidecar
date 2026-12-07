@@ -196,8 +196,8 @@ test('kind 0 never relaxes — the reported case', () => {
   assert.equal(RELAX.neverRelaxes(0), true);
 });
 
-test('neverRelaxes covers both control and replaceable kinds', () => {
-  for (const k of [24133, 23194, 23195, 0, 3, 10000, 10040]) {
+test('neverRelaxes covers control, replaceable, deletion, payment, and auth kinds', () => {
+  for (const k of [24133, 23194, 23195, 0, 3, 5, 62, 9734, 10000, 10002, 10003, 10040, 10050, 10063, 19999, 22242]) {
     assert.equal(RELAX.neverRelaxes(k), true, 'kind ' + k + ' must never relax');
   }
 });
@@ -205,7 +205,7 @@ test('neverRelaxes covers both control and replaceable kinds', () => {
 test('neverRelaxes leaves ordinary content relaxable', () => {
   // The feature still has to work for what it was built for: notes, reactions,
   // reposts, comments, DMs — the high-frequency signing a session actually produces.
-  for (const k of [1, 6, 7, 1111, 9734, 30023, 4, 14]) {
+  for (const k of [1, 6, 7, 1111, 30023, 4, 14]) {
     assert.equal(RELAX.neverRelaxes(k), false, 'kind ' + k + ' should stay relaxable');
   }
   assert.equal(RELAX.neverRelaxes(null), false, 'encrypt/decrypt carry no kind');

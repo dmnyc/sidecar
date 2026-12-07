@@ -15,7 +15,7 @@
 // survive-restart machinery below applies equally to both.
 
 if (typeof importScripts === 'function') {
-  importScripts('i18n.js', 'private-host.js', 'nostr-tools.js', 'ws-guard.js', 'crypto.js', 'bitcoin.js', 'keystore.js', 'permissions.js', 'signer.js', 'wallet-budgets.js', 'nwc-client.js', 'relax-grants.js', 'kind-grants.js', 'replaceable-baseline.js', 'zap-requests.js', 'relay-policy.js', 'seasons.js');
+  importScripts('i18n.js', 'private-host.js', 'nostr-tools.js', 'ws-guard.js', 'crypto.js', 'bitcoin.js', 'keystore.js', 'permissions.js', 'signer.js', 'wallet-budgets.js', 'nwc-client.js', 'signing-policy.js', 'relax-grants.js', 'kind-grants.js', 'replaceable-baseline.js', 'zap-requests.js', 'relay-policy.js', 'seasons.js');
 }
 
 const KS = self.SidecarKeystore;
@@ -23,6 +23,7 @@ const PERMS = self.SidecarPermissions;
 const SIGNER = self.SidecarSigner;
 const BUDGETS = self.SidecarBudgets;
 const NWC = self.SidecarNWC;
+const POLICY = self.SidecarSigningPolicy;
 const RELAX = self.SidecarRelax;
 const KINDS = self.SidecarKindGrants;
 const BASELINE = self.SidecarBaseline;
@@ -648,25 +649,16 @@ function liveEntries() { return queue.filter((e) => e.state !== 'interrupted'); 
 function isBatchableEntry(e) {
   if (e.state === 'interrupted' || !e.data) return false;
   const m = e.method;
+  const policy = globalThis.SidecarSigningPolicy;
   return (m === 'signEvent' || m === 'nip04.encrypt' || m === 'nip44.encrypt') &&
     !isNip42AuthEvent(e.data && e.data.params && (e.data.params.event || e.data.params)) &&
-    // The overwrite guard's kinds never batch. Kinds 0/3/10000/10040 REPLACE what came
-    // before, so a same-kind burst of them is the exact shape the destructive-overwrite
-    // warning exists for, and one tap on "Allow all" would sign a follow-list or mute-list
-    // replacement the card only previews as a row. Each stands on its own prompt, with the
-    // warning and the deliberate second step that demands. Asked through the module itself,
-    // not a copied list of kinds, so the two cannot drift; via globalThis rather than the
-    // BASELINE const above because the tests lift this function on its own.
+    // High-risk kinds never batch: replaceable kinds (0/3/10000-19999), deletions (5/62),
+    // zap requests (9734), relay auth (22242), and account/wallet control (24133/23194/23195).
+    // One tap on "Allow all" must never approve a wipe, deletion, vanish, spend commitment,
+    // or wallet-control burst from a compact member row. Checked via globalThis so tests
+    // that lift isBatchableEntry on its own work directly.
     !(m === 'signEvent' && globalThis.SidecarBaseline.isTracked(e.kind)) &&
-    // Nor do zap requests (#502): a kind-9734 event is the signing half of a payment,
-    // and the amount it commits to rides in its tags — which a batch member row does
-    // not show. One tap on "Allow all" would sign a burst of spend commitments the
-    // card described as bare content rows. The payment itself (sendPayment/keysend)
-    // already can't batch — the method whitelist above admits only sign and encrypt —
-    // so this closes the one path a payment had into a bulk approval. Auto-zaps are
-    // the standing way to sign these without asking, and they carry per-zap and daily
-    // caps; a batch would carry neither.
-    !(m === 'signEvent' && e.kind === 9734);
+    !(m === 'signEvent' && (policy ? !policy.isBatchableKind(e.kind) : e.kind === 9734));
 }
 function batchKeyOf(e) {
   // Kind alone is not a kind for encrypts: nip04.encrypt and nip44.encrypt both carry
@@ -1621,17 +1613,23 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
     let authorNamed = false;
     let relaxJustGrantedFor = null; // the account a 'relax' decision on this request opened a window for
     let pickedSwitch = false; // the user picked another account on this request's card (one-shot, see below)
+    const boundPubkey = await getSiteAccount(host);
     if (method === 'getPublicKey') {
       activePubkey = await KS.getActivePubkey();
     } else {
       activePubkey = await resolveSiteAccount(host);
-      const requestedAuthor = signEvent && typeof signEvent.pubkey === 'string' ? signEvent.pubkey : null;
+      const rawAuthor = signEvent && typeof signEvent.pubkey === 'string' ? signEvent.pubkey.trim() : '';
+      const requestedAuthor = POLICY.normalizePubkeyHex(rawAuthor);
       if (requestedAuthor && (await KS.hasAccount(requestedAuthor))) {
         authorNamed = true;
         if (requestedAuthor !== activePubkey) {
           activePubkey = requestedAuthor;
           authorSwitched = true;
         }
+      } else if (requestedAuthor) {
+        // The client explicitly stamped a 64-hex pubkey that Sidecar does not hold.
+        // Fail closed rather than silently falling back to another account.
+        throw new Error('The requested signing account is not in Sidecar');
       }
     }
     if (!activePubkey) throw new Error('No active Sidecar account');
@@ -1645,14 +1643,12 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
     // NIP-42 relay auth (kind 22242) is an automatic, ephemeral connection-auth
     // event that relays request frequently; an interactive prompt for it
     // guarantees client-side timeouts ("Signer did not respond in time"). Treat
-    // it as pre-approved for any non-blocked site — only an unlock can gate it.
-    // But the exemption is a silent signing oracle if abused, so we only skip the
-    // prompt when the event is a *well-formed* auth event (see isNip42AuthEvent):
-    // relay + challenge tags only, near-current timestamp, no arbitrary payload.
-    // Anything else falls back to the normal approval prompt. An auth event that
-    // names a DIFFERENT account than the site's binding never gets the exemption:
-    // silently relay-authing as an identity that hasn't approved this site would
-    // let a page link the user's accounts without any consent moment.
+    // it as pre-approved for any non-blocked site ALREADY authorized for this
+    // account — an unvisited site must still ask before learning the user's
+    // pubkey or obtaining a signed NIP-42 proof. Only a *well-formed* auth event
+    // qualifies (see isNip42AuthEvent): relay + challenge tags only, near-current
+    // timestamp, no arbitrary payload. An auth event naming a DIFFERENT account
+    // than the site's binding never gets the exemption.
     const isRelayAuth = method === 'signEvent' && !authorSwitched && isNip42AuthEvent(signEvent);
 
     // Multi-login safeguard. A "content sign" — a note, reaction, DM, or profile
@@ -1682,11 +1678,10 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
     // the wrong identity — a risk app-data doesn't carry — so we exempt it: it
     // never triggers that confirm, and on a shared host (where "Trust this site"
     // is hidden, so it can't be elevated out of the ask tier any other way) it
-    // auto-allows outright. A block still applies, the account still resolves to
-    // the site's binding, and every sign is still logged to Activity. Users who
-    // want to see each one can turn the exemption off with the "Confirm
-    // background app-data syncs" setting. This is kind-based, not client-based,
-    // so it needs no upkeep as clients change or new ones appear.
+    // auto-allows outright for already-authorized accounts. A block still applies,
+    // the account still resolves to the site's binding, and every sign is still
+    // logged to Activity. Users who want to see each one can turn the exemption
+    // off with the "Confirm background app-data syncs" setting.
     const isAppDataSync =
       method === 'signEvent' && !isRelayAuth && signKind != null && COALESCE_KINDS.has(signKind);
     const appDataExempt =
@@ -1699,6 +1694,7 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
     // client). Drives both the shared-identity confirm and the app-data
     // auto-allow, so we resolve it once for either content sign or exempt sync.
     let sharedHost = false;
+    let authorized = isRelayAuth ? await getAuthorizedAccounts(host) : null;
     // Read once, up here, because it settles whether this host is a multi-login client
     // for EVERY content sign — the graduated row keys on that fact, and a client naming
     // the author must not hide it: a named-author sign skips the who's-posting confirm,
@@ -1710,7 +1706,7 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
     // content-signs-only, so nothing else pays for it.
     const alwaysActive = isContentSign ? await isAlwaysActiveHost(host) : false;
     if (isContentSign || appDataExempt) {
-      const authorized = await getAuthorizedAccounts(host);
+      authorized = await getAuthorizedAccounts(host);
       sharedHost = authorized.length >= 2;
       if ((alwaysActive || !authorNamed) && sharedHost && isContentSign && !appDataExempt) {
         // The opt-out suppresses the CONFIRM and nothing else. It must not touch
@@ -1734,8 +1730,21 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
           status = await PERMS.getPermissionStatus(activePubkey, host, method);
           if (status === 'reject') throw new Error('This site is blocked in Sidecar');
         }
+        if (POLICY.shouldForceConfirmForAlwaysActive(alwaysActive, authorized, globalActive)) {
+          // The user enabled "Always sign as active account", but the globally active
+          // account has never been authorized on this host. Never silently fall back
+          // to a different account's binding — confirm instead.
+          sharedIdentity = true;
+          authorizedPool = authorized;
+        }
       }
     }
+
+    // Whether `activePubkey` has already been authorized on this host (either in
+    // `authorized` or currently pinned as `boundPubkey`). Silent auto-allow paths
+    // (NIP-42 relay auth, Auto Zaps, shared-host app-data sync) require this so an
+    // arbitrary website the user never logged into cannot silently obtain signatures.
+    const hostAuthorized = POLICY.isHostAuthorized(authorized, boundPubkey, activePubkey);
 
     // App-data burst coalescing: if the user just confirmed this exact
     // (host, account, kind) app-data sign, auto-approve the rest of the serial
@@ -1760,10 +1769,11 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
       dlog('info', 'nip07', 'Relay auth declined while locked: the tab is not in view', { host });
       throw new Error('Sidecar is locked');
     }
-    // An exempt app-data sync auto-allows on a shared host — the only place it
-    // otherwise couldn't escape the ask tier. On a non-shared host it stays on
-    // the normal ask tier + coalescing, so a deliberate "ask" is still honored.
-    const appDataAutoAllow = appDataExempt && sharedHost;
+    // An exempt app-data sync auto-allows on a shared host for an already-authorized
+    // account — the only place it otherwise couldn't escape the ask tier. On a
+    // non-shared host it stays on the normal ask tier + coalescing, so a deliberate
+    // "ask" is still honored.
+    const appDataAutoAllow = appDataExempt && sharedHost && hostAuthorized;
     // Decrypt-burst coalescing: within the short window opened by an explicit
     // decrypt approval (see grantDecrypt), further decrypts from the same host +
     // account skip the prompt. Never bypasses a block (that already threw above)
@@ -1774,28 +1784,20 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
     // Timed "relax approvals" window: a user-opted auto-approve for this
     // (host, account). Like the coalesce grants it only bypasses the prompt —
     // never a block (already threw above) or an unlock (still required below).
-    // Account/wallet-control kinds (hand-over-the-keys actions) never relax, so
-    // the worst abuse still gets a per-sign confirm even mid-window.
+    // High-risk kinds (control, replaceable, deletions, payments, auth) never relax,
+    // so the worst abuse still gets a per-sign confirm even mid-window.
     // Split from relaxActive (below) so the "kind of request relax ever covers"
     // half can ride along on the queued entry — see driveOnce()'s re-collapse,
-    // which re-checks RELAX.has() right before a prompt surfaces. A burst of
-    // near-simultaneous requests can all compute relaxActive=false before any of
-    // them has actually granted the window, so a later request in the same burst
-    // would otherwise still show a full prompt for a window that's active by the
-    // time its turn comes up.
+    // which re-checks RELAX.has() right before a prompt surfaces.
     const relaxEligible = isContentSign && !RELAX.neverRelaxes(signKind);
     const relaxActive = relaxEligible && (await RELAX.has(host, activePubkey));
     if (relaxActive) sharedIdentity = false;
 
     // Persistent per-kind auto-approve (#482): a standing grant saved from the
-    // graduated row's "Always sign". Sign-event
-    // kinds only, and only kinds a grant may ever cover (isGrantableKind —
-    // never the account/wallet-control kinds, the overwrite guard's replaceable
-    // kinds, zap requests, or relay auth). The grant is scoped to the account
-    // and host resolving this request, plus the event's `d` tag when it has
-    // one, so a grant saved on one record covers that record, not the kind's
-    // every event. Split from kindGrantActive (below) so the "does a grant
-    // cover this kind" half is computed once for the payload flag too.
+    // graduated row's "Always sign". Sign-event kinds only, and only kinds a grant
+    // may ever cover (isGrantableKind — never control, replaceable, deletion,
+    // zap-request, or auth kinds). Split from kindGrantActive (below) so the
+    // "does a grant cover this kind" half is computed once for the payload flag too.
     const kindGrantEligible = method === 'signEvent' && !isRelayAuth &&
       KINDS.isGrantableKind(signKind);
     const signDTag = kindGrantEligible ? KINDS.dTagOf(signEvent) : null;
@@ -1824,31 +1826,36 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
       destructive = await BASELINE.check(activePubkey, signEvent, { growth: true, name });
     }
 
-    // A shared-identity content sign always confirms, regardless of trust tier —
-    // unless it's a coalesced app-data sign, under an active relax window, etc.
-    // A destructive overwrite overrides every skip.
-    // A zap request within the auto-zap caps signs without asking, so "auto-approve
-    // zaps" covers the whole zap rather than just its second half. See autoZapMaySign.
-    const zapAutoSign = method === 'signEvent' && signKind === 9734
+    // A zap request within the auto-zap caps signs without asking (on an already-
+    // authorized host), so "auto-approve zaps" covers the whole zap rather than just
+    // its second half. See autoZapMaySign.
+    const zapAutoEligible = method === 'signEvent' && signKind === 9734
       ? await autoZapMaySign(signEvent, activePubkey)
       : false;
 
-    // A standing grant for this (host, account, kind[, d]) signs without asking.
-    // Never covers a destructive overwrite — those kinds are not grantable to
-    // begin with, so this is belt-and-suspenders — never bypasses an unlock
-    // (still required below, exactly like trust/relax), and suppresses the
-    // shared-identity confirm the same way an active relax window does: the
-    // grant names the account it signs as, which is the question that confirm
-    // exists to ask.
-    const kindGrantActive = kindGrantEligible && !destructive &&
+    // A standing grant for this (host, account, kind[, d]) signs without asking,
+    // EXCEPT on a shared host when the client did not name the author (sharedIdentity
+    // is true): a grant saved before a second account logged in must never silently
+    // bypass the multi-login safeguard.
+    const kindGrantHas = kindGrantEligible && !destructive &&
       (await KINDS.has(host, activePubkey, signKind, signDTag));
-    if (kindGrantActive) sharedIdentity = false;
 
-    const needApproval = destructive
-      ? true
-      : (coalesced || appDataAutoAllow || decryptCoalesced || pubkeyCoalesced || relaxActive || zapAutoSign || kindGrantActive
-          ? false
-          : ((status === 'ask' && !isRelayAuth) || sharedIdentity));
+    const autoPolicy = POLICY.evaluateAutoAllow({
+      hostAuthorized,
+      destructive,
+      sharedIdentity,
+      isRelayAuth,
+      appDataExempt,
+      sharedHost,
+      zapAutoEligible,
+      kindGrantHas,
+      coalesced,
+      decryptCoalesced,
+      pubkeyCoalesced,
+      relaxActive,
+      status,
+    });
+    const needApproval = autoPolicy.needApproval;
 
     // THE GRADUATED OFFER. A sign card asks only "may this happen?"; "should it stop
     // asking?" is earned by repetition, per (host, account, kind). Only kinds that can carry
@@ -2218,21 +2225,24 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
     // A confirmed default (no pick) may move the binding too. A picked account may
     // not: the pick is one-shot, and the binding stays with the identity the user
     // came in with.
-    if (method === 'getPublicKey' || authorSwitched || (sharedIdentity && !pickedSwitch) ||
-        !(await getSiteAccount(host))) {
-      // A re-login or a post as another account moves the binding, and ends the
-      // site's 30-minute windows unless Settings keeps a timer for each account (see
-      // SIDECAR_SET_ACTIVE). Not the window this very request just opened for the
-      // account arriving: that one is the window the user just asked for.
-      const prevBound = await getSiteAccount(host);
-      await setSiteAccount(host, activePubkey);
-      if (prevBound && prevBound !== activePubkey && relaxJustGrantedFor !== activePubkey &&
-          !(await relaxPerAccount())) {
-        await RELAX.revokeForHost(host); syncRelaxBadge();
+    const mayAuthorize = method === 'getPublicKey' || needApproval || status === 'allow' || hostAuthorized;
+    if (mayAuthorize) {
+      if (method === 'getPublicKey' || authorSwitched || (sharedIdentity && !pickedSwitch) ||
+          !(await getSiteAccount(host))) {
+        // A re-login or a post as another account moves the binding, and ends the
+        // site's 30-minute windows unless Settings keeps a timer for each account (see
+        // SIDECAR_SET_ACTIVE). Not the window this very request just opened for the
+        // account arriving: that one is the window the user just asked for.
+        const prevBound = await getSiteAccount(host);
+        await setSiteAccount(host, activePubkey);
+        if (prevBound && prevBound !== activePubkey && relaxJustGrantedFor !== activePubkey &&
+            !(await relaxPerAccount())) {
+          await RELAX.revokeForHost(host); syncRelaxBadge();
+        }
       }
+      // Record every account that acts on a host, so a second one makes it "shared".
+      await addAuthorizedAccount(host, activePubkey);
     }
-    // Record every account that acts on a host, so a second one makes it "shared".
-    await addAuthorizedAccount(host, activePubkey);
 
     // The user just explicitly confirmed a low-stakes app-data sign — coalesce the
     // rest of the serial burst (same host/account/kind) for a short window so a
@@ -4342,6 +4352,13 @@ async function lockKeystore(auto = false) {
   closeSwNwc();
   qrSecret = null; // a scanned key must not outlive the unlocked session
   qrScan = null; // a scanned destination is account work too; clear it with the key
+  // Plaintext previews of sealed DMs and short-lived in-memory coalesce grants must
+  // never survive a lock (even if the service worker stays warm across re-unlock).
+  if (typeof sealedText !== 'undefined') sealedText.clear();
+  if (typeof SEAL_SWEEP_ALARM !== 'undefined') chrome.alarms.clear(SEAL_SWEEP_ALARM);
+  if (typeof contentGrants !== 'undefined') contentGrants.clear();
+  if (typeof decryptGrants !== 'undefined') decryptGrants.clear();
+  if (typeof pubkeyGrants !== 'undefined') pubkeyGrants.clear();
   chrome.alarms.clear(AUTO_LOCK_ALARM);
   chrome.storage.session.remove(AWAY_SINCE_KEY, () => void chrome.runtime.lastError);
   // Written before the 'locked' event below, so a panel that reacts to it finds the reason.
@@ -4810,6 +4827,12 @@ async function handleControl(message, sender, sendResponse) {
         if (message.pin != null) await stepUpPin(message.pin); // unlocks if auto-lock raced the modal
         else if (KS.isLocked()) throw new Error('Keystore is locked');
 
+        // Fail closed when a first-party caller omits the intended signing account.
+        // Without an explicit expectedPubkey / asPubkey, an account switch mid-flight
+        // would silently sign and publish the event under whichever account is active.
+        const ownerPk = message.asPubkey || message.expectedPubkey;
+        if (!ownerPk) throw new Error('Missing expectedPubkey for owner sign');
+
         // THE SAME WIPE CHECK SITES GET. Until this existed, BASELINE.check ran in
         // exactly one place — the NIP-07 request path — so a website publishing a
         // truncating kind 0/3/10000 was always stopped for confirmation while
@@ -4824,7 +4847,6 @@ async function handleControl(message, sender, sendResponse) {
         // and the panel is handed the finding to confirm against. A caller that
         // means it comes back with confirmedDestructive.
         if (!message.confirmedDestructive) {
-          const ownerPk = message.asPubkey || message.expectedPubkey || (await KS.getActivePubkey());
           const finding = await BASELINE.check(ownerPk, message.event);
           if (finding) {
             const err = new Error(finding.message);
@@ -4838,6 +4860,11 @@ async function handleControl(message, sender, sendResponse) {
         result = message.asPubkey
           ? await KS.ownerSignAs(message.event, message.asPubkey)
           : await KS.ownerSign(message.event, message.expectedPubkey);
+        // Update the replaceable-event baseline after an owner sign too, so a follow,
+        // mute, or profile write made in Sidecar doesn't leave a stale baseline behind.
+        if (result && BASELINE.isTracked(result.kind)) {
+          try { await BASELINE.record(result.pubkey, result, result.created_at || 0); } catch (_) {}
+        }
         // The panel's relay editor signs here. Saving it now keeps a client's next
         // getRelays() current without waiting for the panel's next lookup.
         if (result && result.kind === 10002) await rememberSignedRelayList(result);
@@ -5435,6 +5462,7 @@ async function handleControl(message, sender, sendResponse) {
         // the error instead.
         if (KS.isLocked()) throw new Error('Keystore is locked');
         const pk = await KS.getActivePubkey();
+        if (message.expectedPubkey && message.expectedPubkey !== pk) throw new Error('Account changed');
         const connection = await KS.getNwc(pk);
         if (!connection) throw new Error('No wallet connected to back up');
         result = {

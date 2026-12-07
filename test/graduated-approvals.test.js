@@ -277,8 +277,11 @@ test('ON A SHARED HOST THE ROW IS THE WINDOW: the relax rules apply, not the gra
     assert.equal(eligible('signEvent', kind, { sharedHost: true }), true, 'kind ' + kind + ' should earn the window');
   }
   assert.equal(eligible('signEvent', 23194, { sharedHost: true }), false, 'wallet control offered the window');
-  assert.equal(eligible('signEvent', 9734, { sharedHost: true }), true,
-    'a zap request rides the window, as relax always has: the payment itself still asks');
+  assert.equal(eligible('signEvent', 9734, { sharedHost: true }), false,
+    'a zap request carries a spend commitment and must use capped Auto Zaps, not a relax window');
+  assert.equal(eligible('signEvent', 5, { sharedHost: true }), false, 'a deletion offered the window');
+  assert.equal(eligible('signEvent', 62, { sharedHost: true }), false, 'a request to vanish offered the window');
+  assert.equal(eligible('signEvent', 10002, { sharedHost: true }), false, 'a replaceable relay list offered the window');
   assert.equal(eligible('signEvent', 1, { sharedHost: true, destructive: { message: 'wipe' } }), false, 'a destructive overwrite');
   assert.equal(eligible('nip44.encrypt', null, { sharedHost: true }), false, 'an encrypt offered the window');
 });

@@ -31,6 +31,7 @@
       "signer.js",
       "wallet-budgets.js",
       "nwc-client.js",
+      "signing-policy.js",
       "relax-grants.js",
       "kind-grants.js",
       "replaceable-baseline.js",

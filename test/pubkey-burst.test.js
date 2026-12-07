@@ -125,7 +125,9 @@ test('the worker consults the window, and a coalesced sibling is not counted tow
   const handler = src.slice(src.indexOf('async function handleNostrRpc'));
   const code = handler.split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
   assert.match(code, /const pubkeyCoalesced = method === 'getPublicKey' && hasPubkeyGrant\(host, activePubkey\)/);
-  assert.match(code, /decryptCoalesced \|\| pubkeyCoalesced \|\|/, 'the window is not wired into needApproval');
+  assert.match(code, /POLICY\.evaluateAutoAllow\(\{[\s\S]*pubkeyCoalesced,[\s\S]*\}\)/, 'the window is not wired into POLICY.evaluateAutoAllow');
+  const policySrc = fs.readFileSync(path.join(__dirname, '..', 'signing-policy.js'), 'utf8');
+  assert.match(policySrc, /!!ctx\.decryptCoalesced \|\|\s*!!ctx\.pubkeyCoalesced \|\|/, 'signing-policy.js does not honor pubkeyCoalesced');
   // The tally itself is run in test/graduated-approvals.test.js; here, that the coalesced
   // login skips it.
   const all = src.split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');

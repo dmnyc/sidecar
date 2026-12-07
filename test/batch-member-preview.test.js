@@ -63,8 +63,9 @@ function entry(id, method, content, extra = {}) {
 function pendingViewOf(queue) {
   const ctx = { queue };
   vm.createContext(ctx);
-  // The real guard module, so isBatchableEntry asks the same tracked-kinds set the
-  // overwrite warning asks and the two lists cannot drift apart.
+  // Load the real policy and guard modules, so isBatchableEntry asks the exact same
+  // high-risk and tracked-kinds sets the worker enforces.
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'signing-policy.js'), 'utf8'), ctx);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'replaceable-baseline.js'), 'utf8'), ctx);
   vm.runInContext(
     [
@@ -307,6 +308,18 @@ test('the backlog strip carries the why-no-Approve-all line where Reject all liv
   assert.match(fn, /approval-backlog-note/, 'renderBacklog lost the note');
   assert.match(fn, /Rejecting is always safe/, 'the note does not say why there is no Approve all');
   assert.match(s, /renderBacklog\(view\.waiting \|\| \[\]\)/, 'the strip stopped rendering from the queue view');
+});
+
+test('deletions, vanish, replaceable lists, control kinds, and malformed auth never batch', () => {
+  const highRisk = [5, 62, 10002, 10003, 10050, 10063, 19999, 22242, 23194, 23195, 24133];
+  for (const kind of highRisk) {
+    const view = pendingViewOf([
+      entry('h1', 'signEvent', 'first', { state: 'showing', kind }),
+      entry('h2', 'signEvent', 'second', { kind }),
+    ]);
+    assert.equal(view.head.groupIds.length, 1, 'high-risk kind ' + kind + ' batched behind Allow all');
+    assert.equal(view.head.members.length, 0, 'high-risk kind ' + kind + ' formed batch members');
+  }
 });
 
 // The note ships `hidden` in the markup. Filling it is not showing it: the first cut

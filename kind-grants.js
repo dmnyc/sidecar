@@ -33,31 +33,25 @@
 
   const STORAGE_KEY = 'sidecar_kind_grants';
 
-  // Kinds that can never carry a standing grant. The first two sets are the
-  // same ones that never relax (relax-grants.js), kept as literals here for the
-  // same reason they are there: this file must stay dependency-free for the
-  // chrome-mock tests, and test/kind-grant.test.js asserts the replaceable set
-  // stays in agreement with replaceable-baseline.js so the lists cannot drift.
-  //
-  // CONTROL_KINDS hand the account or wallet to another app or device.
-  //
-  // REPLACEABLE_KINDS wholly replace what came before with no merge and no
-  // undo (profile, follows, mutes, trust providers) — the kinds the
-  // destructive-overwrite guard exists for. One tap signing a follow-list
-  // replacement the card only previews as a row is what #505 took away from
-  // batches; a standing grant would give it back permanently.
-  const CONTROL_KINDS = new Set([24133, 23194, 23195]);
-  const REPLACEABLE_KINDS = new Set([0, 3, 10000, 10040]);
+  const POLICY = (typeof globalThis !== 'undefined' && globalThis.SidecarSigningPolicy) || null;
+
+  // Kinds that can never carry a standing grant. Delegates to SidecarSigningPolicy
+  // when loaded (in the extension worker and event page), with identical fallback
+  // literals so standalone chrome-mock unit tests stay dependency-free.
+  const CONTROL_KINDS = POLICY ? POLICY.CONTROL_KINDS : new Set([24133, 23194, 23195]);
+  const REPLACEABLE_KINDS = POLICY ? POLICY.BASELINE_REPLACEABLE_KINDS : new Set([0, 3, 10000, 10040]);
 
   // The rest of the replaceable range (10000-19999: relay lists, pins, bookmarks,
   // DM relays, file servers) replaces what came before just the same, with no merge
   // and no undo. The overwrite guard watches only the four kinds above, so a standing
   // grant on any other would sign a wholesale rewrite with nobody looking.
-  const isReplaceableKind = (kind) => REPLACEABLE_KINDS.has(kind) || (kind >= 10000 && kind < 20000);
+  const isReplaceableKind = POLICY
+    ? POLICY.isReplaceableKind
+    : (kind) => REPLACEABLE_KINDS.has(kind) || (kind >= 10000 && kind < 20000);
 
-  // A deletion (5) removes the person's own events from every relay that honors it,
-  // for whatever ids the request names. Never something to pre-approve.
-  const DELETION_KINDS = new Set([5]);
+  // Deletions (NIP-09 kind 5) and Request to Vanish (NIP-62 kind 62) ask relays to
+  // drop events permanently. Never something to pre-approve.
+  const DELETION_KINDS = POLICY ? POLICY.DELETION_KINDS : new Set([5, 62]);
 
   // Zap requests (9734) carry the amount in their tags, so a standing grant
   // would be a blank check: every future zap request from the site signed
@@ -65,12 +59,12 @@
   // only standing limit on that kind today. Signing a zap request moves no
   // money by itself, but it is the spend-commitment half of a payment, and
   // payments keep their own per-request gates.
-  const PAYMENT_KINDS = new Set([9734]);
+  const PAYMENT_KINDS = POLICY ? POLICY.PAYMENT_KINDS : new Set([9734]);
 
   // Relay auth (22242) needs no grant: well-formed auth events are already
-  // pre-approved, and a grant would additionally cover the malformed ones the
-  // well-formedness check deliberately sends back to a human.
-  const AUTH_KINDS = new Set([22242]);
+  // pre-approved on authorized hosts, and a grant would additionally cover the
+  // malformed ones the well-formedness check deliberately sends back to a human.
+  const AUTH_KINDS = POLICY ? POLICY.AUTH_KINDS : new Set([22242]);
 
   function lget(keys) {
     return new Promise((r) => chrome.storage.local.get(keys, r));
@@ -117,6 +111,7 @@
   // through this so they cannot drift — the relax window's bug was exactly a
   // gate that existed in one place and not the other.
   function isGrantableKind(kind) {
+    if (POLICY) return POLICY.isGrantableKind(kind);
     return kind != null &&
       !CONTROL_KINDS.has(kind) &&
       !isReplaceableKind(kind) &&
