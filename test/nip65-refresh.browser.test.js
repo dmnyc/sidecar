@@ -267,13 +267,16 @@ test('landing on Profile -> Relays shows no empty-list or missing-write-relay wa
     assert.equal(mid.warnText, '', 'must not flash "No write relays selected" while loading');
     assert.equal(mid.publishDisabled, true, 'Publish stays disabled until initial load finishes');
 
-    // Once the relay answers, the rows appear cleanly and Publish enables.
+    // Once the relay answers, the rows appear cleanly. The list shown is the published one,
+    // so Publish stays held until something changes (relay-publish-unchanged.browser.test.js).
     await x.waitFor(`[...document.querySelectorAll('.nip65-url')].map((e) => e.textContent).join(',') === 'wss://slow-load.example.com'`, 15000);
     const done = await x.evaluate(`(() => ({
       warnText: document.querySelector('.nip65-warn')?.textContent?.trim() || '',
       publishDisabled: document.querySelector('.nip65-publish button')?.disabled ?? null,
     }))()`);
     assert.equal(done.warnText, '');
-    assert.equal(done.publishDisabled, false);
+    assert.equal(done.publishDisabled, true, 'Publish offered for the list already published');
+    await x.evaluate(`document.querySelector('.nip65-row input[type=checkbox]').click()`);
+    assert.equal(await x.evaluate(`document.querySelector('.nip65-publish button').disabled`), false, 'a change left Publish held');
   } finally { x.close(); }
 });
