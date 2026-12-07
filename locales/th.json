@@ -2490,5 +2490,12 @@
   "Publish starter relays": "เผยแพร่รีเลย์เริ่มต้น",
   "Review the list": "ตรวจดูรายการ",
   "No relay list yet": "ยังไม่มีรายการรีเลย์",
-  "Other apps can’t find your profile or send you replies until you publish one.": "แอปอื่นจะค้นหาโปรไฟล์หรือส่งการตอบกลับถึงคุณไม่ได้จนกว่าคุณจะเผยแพร่รายการ"
+  "Other apps can’t find your profile or send you replies until you publish one.": "แอปอื่นจะค้นหาโปรไฟล์หรือส่งการตอบกลับถึงคุณไม่ได้จนกว่าคุณจะเผยแพร่รายการ",
+  "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "รูปภาพหนึ่งในโพสต์นี้ไม่ได้บันทึกอยู่ในเบราว์เซอร์นี้แล้ว ลบออกหรือเพิ่มใหม่อีกครั้ง",
+  "This picture is no longer saved in this browser. Remove it, or add it again.": "รูปภาพนี้ไม่ได้บันทึกอยู่ในเบราว์เซอร์นี้แล้ว ลบออกหรือเพิ่มใหม่อีกครั้ง",
+  "Uploading {{count}} picture…_other": "กำลังอัปโหลดรูปภาพ {{count}} รูป…",
+  "Uploads when you post": "จะอัปโหลดเมื่อคุณโพสต์",
+  "Upload the pictures before saving this draft to your relays.": "อัปโหลดรูปภาพก่อนบันทึกฉบับร่างนี้ไปยังรีเลย์ของคุณ",
+  "Uploading the pictures first, so other devices can see them.": "กำลังอัปโหลดรูปภาพก่อน เพื่อให้อุปกรณ์อื่นมองเห็นได้",
+  "Upload media now": "อัปโหลดเลย"
 }

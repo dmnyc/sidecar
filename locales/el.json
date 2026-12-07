@@ -2585,5 +2585,13 @@
   "Publish starter relays": "Δημοσίευση αρχικών relay",
   "Review the list": "Έλεγχος της λίστας",
   "No relay list yet": "Δεν υπάρχει ακόμα λίστα relay",
-  "Other apps can’t find your profile or send you replies until you publish one.": "Οι άλλες εφαρμογές δεν μπορούν να βρουν το προφίλ σας ούτε να σας στείλουν απαντήσεις μέχρι να δημοσιεύσετε μία."
+  "Other apps can’t find your profile or send you replies until you publish one.": "Οι άλλες εφαρμογές δεν μπορούν να βρουν το προφίλ σας ούτε να σας στείλουν απαντήσεις μέχρι να δημοσιεύσετε μία.",
+  "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "Μια εικόνα αυτής της ανάρτησης δεν είναι πλέον αποθηκευμένη σε αυτό το πρόγραμμα περιήγησης. Αφαιρέστε την ή προσθέστε την ξανά.",
+  "This picture is no longer saved in this browser. Remove it, or add it again.": "Αυτή η εικόνα δεν είναι πλέον αποθηκευμένη σε αυτό το πρόγραμμα περιήγησης. Αφαιρέστε την ή προσθέστε την ξανά.",
+  "Uploading {{count}} picture…_one": "Μεταφόρτωση {{count}} εικόνας…",
+  "Uploading {{count}} picture…_other": "Μεταφόρτωση {{count}} εικόνων…",
+  "Uploads when you post": "Μεταφορτώνεται κατά τη δημοσίευση",
+  "Upload the pictures before saving this draft to your relays.": "Μεταφορτώστε τις εικόνες πριν αποθηκεύσετε αυτό το πρόχειρο στα relay σας.",
+  "Uploading the pictures first, so other devices can see them.": "Πρώτα μεταφορτώνονται οι εικόνες, ώστε να τις βλέπουν και άλλες συσκευές.",
+  "Upload media now": "Μεταφόρτωση τώρα"
 }

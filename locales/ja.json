@@ -2490,5 +2490,12 @@
   "Publish starter relays": "スターターリレーを公開",
   "Review the list": "リストを確認",
   "No relay list yet": "リレーリストがまだありません",
-  "Other apps can’t find your profile or send you replies until you publish one.": "リストを公開するまで、ほかのアプリはプロフィールを見つけることも返信を届けることもできません。"
+  "Other apps can’t find your profile or send you replies until you publish one.": "リストを公開するまで、ほかのアプリはプロフィールを見つけることも返信を届けることもできません。",
+  "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "この投稿の画像の一部が、このブラウザに保存されていません。削除するか、もう一度追加してください。",
+  "This picture is no longer saved in this browser. Remove it, or add it again.": "この画像はこのブラウザに保存されていません。削除するか、もう一度追加してください。",
+  "Uploading {{count}} picture…_other": "{{count}}枚の画像をアップロード中…",
+  "Uploads when you post": "投稿時にアップロード",
+  "Upload the pictures before saving this draft to your relays.": "この下書きをリレーに保存する前に、画像をアップロードしてください。",
+  "Uploading the pictures first, so other devices can see them.": "他のデバイスでも見られるように、先に画像をアップロードしています。",
+  "Upload media now": "今すぐアップロード"
 }

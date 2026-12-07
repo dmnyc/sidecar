@@ -90,6 +90,8 @@ window.SidecarCore = (function () {
     cloud: '<path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path>',
     // Feather's download-cloud, for reading drafts back from relays (the pair of upload-cloud).
     'download-cloud': '<polyline points="8 17 12 21 16 17"></polyline><line x1="12" y1="12" x2="12" y2="21"></line><path d="M20.88 18.09A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.29"></path>',
+    // Feather's upload: one staged picture sent up now, from its row in the attachments list.
+    upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line>',
     'upload-cloud': '<polyline points="16 16 12 12 8 16"></polyline><line x1="12" y1="12" x2="12" y2="21"></line><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"></path>',
     'rotate-ccw': '<polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>',
     eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle>',
@@ -487,6 +489,8 @@ window.SidecarCore = (function () {
       renderNoteText, renderLinkCard, resolveMentions, embedRef, tryBlossomFirst,
       paintCountdownNum, buildQuoteBlock, checkPastedQuote,
       createAccountPicker, ownerSignMsg,
+      // Pictures staged in this browser until the post goes out (see stageMedia).
+      prepareMedia, uploadPrepared, stageMedia, finalizeMedia, uploadStagedNow,
     };
   }
 
@@ -2425,6 +2429,99 @@ window.SidecarCore = (function () {
     }
   }
 
+  // ---- a photo larger than a note needs, redrawn smaller ----
+  //
+  // A phone photo is 4000 pixels across or more, and no client shows a note's picture at
+  // anything near that: it is megabytes to send, to store on someone's server and to download
+  // for everyone who scrolls past. So a picture staged in a note whose longest edge is past
+  // DOWNSCALE_MAX_EDGE is redrawn at that edge, on a Display P3 canvas as recompressImage
+  // draws (a wide-gamut photo keeps its color), and the result is kept only when it is
+  // smaller. Opaque pictures become JPEG; one with transparency keeps a format that holds it
+  // (PNG stays PNG, WebP stays WebP), since JPEG would turn its clear parts black. An HDR PNG
+  // stays as it is: one somebody chose went up untouched before this (recompressImage's
+  // rule), and a canvas would draw its raw signal gray. Animated GIFs and every other type
+  // are never redrawn: a canvas keeps the first frame of an animation and nothing else.
+  const DOWNSCALE_MAX_EDGE = 2048;
+  const DOWNSCALE_QUALITY = 0.85;
+  const DOWNSCALE_ALPHA_WEBP_QUALITY = 0.9;
+  const DOWNSCALE_MAX_PIXELS = 100 * 1000 * 1000; // past this a decode is not safe to try
+  const DOWNSCALE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+  // The decision, pure, so it can be tested without a canvas. `pic` is what is known about
+  // the picture: { type, width, height, hasAlpha, hdr }. Returns { keep: true, reason } or
+  // { keep: false, width, height, type, quality } for the redraw.
+  function downscalePlan(pic) {
+    const p = pic || {};
+    if (!DOWNSCALE_TYPES.has(p.type)) return { keep: true, reason: 'type' };
+    const w = Number(p.width);
+    const ht = Number(p.height);
+    if (!(w > 0 && ht > 0)) return { keep: true, reason: 'unreadable' };
+    const edge = Math.max(w, ht);
+    if (edge <= DOWNSCALE_MAX_EDGE) return { keep: true, reason: 'small' };
+    if (w * ht > DOWNSCALE_MAX_PIXELS) return { keep: true, reason: 'too-large' };
+    if (p.hdr && p.type === 'image/png') return { keep: true, reason: 'hdr' };
+    const scale = DOWNSCALE_MAX_EDGE / edge;
+    const out = {
+      keep: false,
+      width: Math.max(1, Math.round(w * scale)),
+      height: Math.max(1, Math.round(ht * scale)),
+    };
+    if (p.hasAlpha) {
+      return p.type === 'image/webp'
+        ? { ...out, type: 'image/webp', quality: DOWNSCALE_ALPHA_WEBP_QUALITY }
+        : { ...out, type: 'image/png' };
+    }
+    return { ...out, type: 'image/jpeg', quality: DOWNSCALE_QUALITY };
+  }
+
+  // The redraw is kept only when it is smaller than what it replaces: a screenshot of flat
+  // colors can come out of a canvas bigger at a quarter of the pixels.
+  function keepSmaller(original, candidate) {
+    return candidate && candidate.size > 0 && candidate.size < original.size ? candidate : original;
+  }
+
+  const EXT_FOR_TYPE = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
+
+  async function downscaleImage(file) {
+    if (!file || !DOWNSCALE_TYPES.has(file.type) || typeof createImageBitmap !== 'function') return file;
+    let bitmap = null;
+    try {
+      const hdr = file.type === 'image/png' ? await pngHdrInfo(file) : null;
+      bitmap = await createImageBitmap(file);
+      const first = downscalePlan({ type: file.type, width: bitmap.width, height: bitmap.height, hdr: !!hdr });
+      if (first.keep) return file;
+      const { width: w, height: ht } = first;
+      const canvas = typeof OffscreenCanvas === 'function'
+        ? new OffscreenCanvas(w, ht)
+        : Object.assign(document.createElement('canvas'), { width: w, height: ht });
+      const ctx = canvas.getContext('2d', { colorSpace: 'display-p3' }) || canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(bitmap, 0, 0, w, ht);
+      // Transparency, read from the redrawn pixels: a JPEG has none to find.
+      let hasAlpha = false;
+      if (file.type !== 'image/jpeg') {
+        const px = ctx.getImageData(0, 0, w, ht).data;
+        for (let i = 3; i < px.length; i += 4) if (px[i] !== 255) { hasAlpha = true; break; }
+      }
+      const plan = downscalePlan({ type: file.type, width: bitmap.width, height: bitmap.height, hasAlpha });
+      if (plan.keep) return file;
+      const blob = canvas.convertToBlob
+        ? await canvas.convertToBlob({ type: plan.type, quality: plan.quality })
+        : await new Promise((res) => canvas.toBlob(res, plan.type, plan.quality));
+      if (!blob) return file;
+      // The type the browser actually wrote, which is PNG when it cannot write the one asked for.
+      const type = blob.type || plan.type;
+      const stem = String(file.name || 'image').replace(/\.[^.]+$/, '');
+      return keepSmaller(file, new File([blob], stem + (EXT_FOR_TYPE[type] || '.png'), { type }));
+    } catch (e) {
+      console.warn('[Upload] could not downscale the image; keeping it as it is:', e);
+      return file;
+    } finally {
+      if (bitmap && typeof bitmap.close === 'function') bitmap.close();
+    }
+  }
+
   // A PHOTO CARRIES WHERE IT WAS TAKEN. A phone writes GPS coordinates, the camera and often
   // the owner's name into a JPEG's EXIF and XMP blocks, and every upload sent them along: to a
   // server that strips them, one that refuses the file for them ("Private metadata detected"),
@@ -2543,18 +2640,35 @@ window.SidecarCore = (function () {
   // (buildImetaTag): its type, its size in pixels if it is a picture, and its hash when the
   // URL is named by it, as a Blossom URL is, so the hash is known to be of the bytes served.
   async function uploadMedia(original, forPubkey, { pasted = false, info = null } = {}) {
+    const file = await prepareMedia(original, { pasted });
+    return uploadPrepared(file, forPubkey, { info });
+  }
+
+  // EVERYTHING THAT HAPPENS TO A FILE BEFORE IT LEAVES, and nothing that sends it: the type
+  // and size checks, HEIC refused, the private metadata stripped (failing closed), a large
+  // PNG re-encoded, and, for a picture staged in a note (`downscale`), a photo larger than it
+  // needs to be redrawn smaller. Shared by an upload made now (uploadMedia) and a picture
+  // kept in this browser until its post goes out (stageMedia), so both send the same bytes.
+  async function prepareMedia(original, { pasted = false, downscale = false } = {}) {
     if (await isHeic(original)) throw new Error(t('HEIC is not a supported image type. Try pasting the image instead.'));
     const isImg = original.type.startsWith('image/');
     const isVid = original.type.startsWith('video/');
     if (!isImg && !isVid) throw new Error(t('Choose an image or video'));
     if (original.size > 100 * 1024 * 1024) throw new Error(t('File too large (max 100MB)'));
     // A canvas writes no metadata, so only what goes up as chosen needs stripping.
-    const file = await recompressImage(await stripPrivateMetadata(original), {
+    let file = await recompressImage(await stripPrivateMetadata(original), {
       pasted,
       onHdr: () => {
         if (deps.onUploadNotice) deps.onUploadNotice(t('This pasted HDR photo may lose definition. Attach the original file for best results.'));
       },
     });
+    if (downscale && isImg) file = await downscaleImage(file);
+    return file;
+  }
+
+  // A prepared file, sent: the account's Blossom servers first, then nostr.build. Signed as
+  // `forPubkey`, which a staged picture gets at Post, from the account posting then.
+  async function uploadPrepared(file, forPubkey, { info = null } = {}) {
     const forPk = forPubkey || deps.activePubkey();
     const blossomUrl = await tryBlossomFirst(file, forPk);
     if (blossomUrl) {
@@ -2607,6 +2721,402 @@ window.SidecarCore = (function () {
       if (bmp.width > 0 && bmp.height > 0) info.dim = bmp.width + 'x' + bmp.height;
       bmp.close();
     } catch (_) {}
+  }
+
+  // ---- pictures kept in this browser until the post goes out ----
+  //
+  // A PICTURE ADDED TO A NOTE USED TO UPLOAD THE MOMENT IT WAS PICKED. Removed again, or left
+  // in a draft nobody posted, it stayed on the person's server anyway, a file nobody would
+  // ever link to. So a picture is prepared when it is added (the same checks, metadata
+  // stripping and recompression an upload always had, and a downscale) and kept here, in an
+  // IndexedDB store of the extension's own origin, which the panel and the full-size
+  // composer share. Its slot in the draft carries a `localId` and no `url` until the post
+  // is finalized: Post, or Save to relays, where another device would need the file.
+  // Videos still upload when they are added, and so does everything outside a note.
+  //
+  // A record is { id, blob, mime, name, dim, createdAt } while it waits, and once it has
+  // gone up, { id, url, mime, x, dim, uploadedAt } without the blob: a slot another page
+  // still holds by its localId then resolves to the URL instead of going up a second time.
+  // The startup sweep removes both kinds once no saved draft points at them.
+  const STAGED_DB = 'sidecar-staged-media';
+  const STAGED_STORE = 'files';
+  // An unsaved composer writes its draft within half a second; a record younger than this
+  // may belong to one, so the sweep leaves it alone.
+  const STAGED_GRACE_MS = 60 * 60 * 1000;
+  // What a staged picture is called in a preview's text until it has a URL. .invalid never
+  // resolves (RFC 2606), and renderNotePreview swaps it for the stored picture.
+  const STAGED_PREVIEW_PREFIX = 'https://staged.invalid/';
+  const STAGED_MISSING_POST = () => t('A picture in this post is no longer saved in this browser. Remove it, or add it again.');
+  const STAGED_MISSING_THUMB = () => t('This picture is no longer saved in this browser. Remove it, or add it again.');
+
+  function idbStagedBackend(factory) {
+    let dbp = null;
+    const open = () => dbp || (dbp = new Promise((resolve, reject) => {
+      const req = factory.open(STAGED_DB, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(STAGED_STORE)) db.createObjectStore(STAGED_STORE, { keyPath: 'id' });
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => { dbp = null; reject(req.error || new Error('indexedDB open failed')); };
+    }));
+    const run = async (mode, fn) => {
+      const db = await open();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STAGED_STORE, mode);
+        const req = fn(tx.objectStore(STAGED_STORE));
+        let out;
+        if (req) req.onsuccess = () => { out = req.result; };
+        tx.oncomplete = () => resolve(out);
+        tx.onerror = () => reject(tx.error || new Error('indexedDB failed'));
+        tx.onabort = () => reject(tx.error || new Error('indexedDB aborted'));
+      });
+    };
+    return {
+      get: (id) => run('readonly', (st) => st.get(id)).then((r) => r || null),
+      put: (rec) => run('readwrite', (st) => st.put(rec)).then(() => undefined),
+      del: (id) => run('readwrite', (st) => st.delete(id)).then(() => undefined),
+      all: () => run('readonly', (st) => st.getAll()).then((r) => r || []),
+    };
+  }
+
+  // The same four calls over a Map: for tests, and for a page with no IndexedDB.
+  function memoryStagedBackend() {
+    const map = new Map();
+    return {
+      get: async (id) => map.get(id) || null,
+      put: async (rec) => { map.set(rec.id, rec); },
+      del: async (id) => { map.delete(id); },
+      all: async () => [...map.values()],
+      map,
+    };
+  }
+
+  function newStagedId(now) {
+    let tail = Math.random().toString(16).slice(2, 10);
+    try {
+      const b = new Uint8Array(6);
+      crypto.getRandomValues(b);
+      tail = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+    } catch (_) {}
+    return 'st' + Number(now).toString(36) + tail;
+  }
+
+  function createStagedStore(backend, { now = () => Date.now() } = {}) {
+    async function add(file, meta) {
+      const at = now();
+      const id = newStagedId(at);
+      await backend.put({
+        id, blob: file, mime: file.type || '', name: file.name || '', dim: (meta && meta.dim) || '', createdAt: at,
+      });
+      return id;
+    }
+    async function markUploaded(id, info) {
+      const at = now();
+      await backend.put({ id, url: info.url, mime: info.mime || '', x: info.x || '', dim: info.dim || '', uploadedAt: at, createdAt: at });
+    }
+    // Every record no saved draft points at, once it is older than the grace period.
+    // Returns how many went.
+    async function sweep(referenced, { graceMs = STAGED_GRACE_MS } = {}) {
+      const t0 = now();
+      let gone = 0;
+      for (const rec of await backend.all()) {
+        if (!rec || referenced.has(rec.id)) continue;
+        const at = rec.uploadedAt || rec.createdAt || 0;
+        if (t0 - at < graceMs) continue;
+        await backend.del(rec.id);
+        gone++;
+      }
+      return gone;
+    }
+    return { add, get: (id) => backend.get(id), markUploaded, remove: (id) => backend.del(id), sweep };
+  }
+
+  // A slot waiting for its upload: a picture with a localId and no URL yet.
+  const isStagedSlot = (m) => !!(m && m.localId && !m.url && !m.quote);
+  function hasStaged(media) { return (media || []).some(isStagedSlot); }
+
+  // Every localId a set of saved drafts points at: the drafts store's values, each slot of
+  // each, whatever account or kind of slot it is (note, reply, poll, set aside).
+  function stagedIdsIn(drafts) {
+    const ids = new Set();
+    for (const d of Object.values(drafts || {})) {
+      for (const m of (d && Array.isArray(d.media) ? d.media : [])) if (isStagedSlot(m)) ids.add(m.localId);
+    }
+    return ids;
+  }
+
+  // The slot as it went up: its URL and what its imeta tag says, the localId gone.
+  function applyUploaded(m, info) {
+    m.url = info.url;
+    m.isVideo = false;
+    if (info.mime) m.mime = info.mime;
+    if (info.x) m.x = info.x; else delete m.x;
+    if (info.dim) m.dim = info.dim;
+    delete m.localId;
+    delete m.name;
+  }
+
+  // The staged slots whose picture is not in this browser any more (another profile's
+  // draft, storage cleared): their indices in `media`.
+  async function missingStaged(media, store) {
+    const out = [];
+    const list = media || [];
+    for (let i = 0; i < list.length; i++) {
+      if (!isStagedSlot(list[i])) continue;
+      let rec = null;
+      try { rec = await store.get(list[i].localId); } catch (_) {}
+      if (!rec) out.push(i);
+    }
+    return out;
+  }
+
+  // THE POST IS GOING OUT: every staged picture goes up, in the strip's order, and its slot
+  // gets the URL and the imeta facts in place (the slots are the draft's own). A picture
+  // already uploaded, from an earlier try or another page, is filled from its record and
+  // not sent again. FAILS CLOSED: a missing picture, or an upload that fails, throws, and
+  // the slots before it keep their URLs so a retry sends only the rest. `upload(file, info)`
+  // returns the URL and fills `info`; `onProgress(done, total)` is told as each one lands.
+  async function finalizeStaged(media, { store, upload, onProgress } = {}) {
+    const list = media || [];
+    const total = list.filter(isStagedSlot).length;
+    let done = 0;
+    for (const m of list) {
+      if (!isStagedSlot(m)) continue;
+      const id = m.localId;
+      const rec = await store.get(id);
+      if (!rec) {
+        const e = new Error(STAGED_MISSING_POST());
+        e.stagedMissing = true;
+        throw e;
+      }
+      let info;
+      if (rec.url) {
+        info = { url: rec.url, mime: rec.mime, x: rec.x, dim: rec.dim };
+      } else {
+        const blob = rec.blob;
+        const file = typeof File === 'function' && blob instanceof File ? blob
+          : new File([blob], rec.name || 'image', { type: rec.mime || (blob && blob.type) || '' });
+        const got = {};
+        let url;
+        try { url = await upload(file, got); } catch (e) { if (e) e.uploadFailed = true; throw e; }
+        if (!url) { const e = new Error(t('Upload returned no URL')); e.uploadFailed = true; throw e; }
+        info = { url, mime: got.mime || rec.mime, x: got.x, dim: got.dim || rec.dim };
+        try { await store.markUploaded(id, info); } catch (_) {}
+      }
+      applyUploaded(m, info);
+      done++;
+      if (onProgress) { try { onProgress(done, total); } catch (_) {} }
+    }
+    return done;
+  }
+
+  // Staged slots another page already uploaded take their URLs, without uploading anything.
+  // True when one changed.
+  async function resolveUploaded(media, store) {
+    let changed = false;
+    for (const m of media || []) {
+      if (!isStagedSlot(m)) continue;
+      let rec = null;
+      try { rec = await store.get(m.localId); } catch (_) {}
+      if (rec && rec.url) { applyUploaded(m, rec); changed = true; }
+    }
+    return changed;
+  }
+
+  // The same slots in a stored copy of the draft, after `finalized` (a copy of its media,
+  // finalized) went up: each slot that was staged under a localId that now has a URL takes
+  // it. Pure; returns a new array.
+  function mergeUploaded(stored, stagedIds, finalized) {
+    const byId = new Map();
+    (stagedIds || []).forEach((id, i) => { if (id && finalized[i] && finalized[i].url) byId.set(id, finalized[i]); });
+    return (stored || []).map((m) => {
+      if (!isStagedSlot(m) || !byId.has(m.localId)) return m;
+      const copy = { ...m };
+      applyUploaded(copy, byId.get(m.localId));
+      return copy;
+    });
+  }
+
+  // ---- this page's store, and the pictures drawn from it ----
+  let stagedStoreInstance = null;
+  function stagedStore() {
+    if (!stagedStoreInstance) {
+      let backend;
+      try { backend = window.indexedDB ? idbStagedBackend(window.indexedDB) : memoryStagedBackend(); }
+      catch (_) { backend = memoryStagedBackend(); }
+      stagedStoreInstance = createStagedStore(backend);
+    }
+    return stagedStoreInstance;
+  }
+  // Tests hand in a backend of their own.
+  function useStagedBackend(backend, opts) { stagedStoreInstance = createStagedStore(backend, opts); stagedUrls.clear(); }
+
+  // One object URL per picture for the life of the page, so a strip redrawn on every change
+  // does not make a new one each time. Revoked when the picture goes and when the page does.
+  const stagedUrls = new Map(); // localId -> Promise<string|null>
+  function stagedSrc(localId) {
+    if (!localId) return Promise.resolve(null);
+    if (stagedUrls.has(localId)) return stagedUrls.get(localId);
+    const p = stagedStore().get(localId).then((rec) => {
+      if (!rec) return null;
+      if (rec.url) return rec.url;
+      return rec.blob ? URL.createObjectURL(rec.blob) : null;
+    }).catch(() => null);
+    stagedUrls.set(localId, p);
+    // A miss is not remembered: nothing would bring the picture back, but nothing is lost
+    // by asking again.
+    p.then((src) => { if (!src && stagedUrls.get(localId) === p) stagedUrls.delete(localId); });
+    return p;
+  }
+  function revokeStagedSrc(localId) {
+    const p = stagedUrls.get(localId);
+    if (!p) return;
+    stagedUrls.delete(localId);
+    p.then((src) => { if (src && src.startsWith('blob:')) { try { URL.revokeObjectURL(src); } catch (_) {} } });
+  }
+  function revokeAllStagedSrc() { for (const id of [...stagedUrls.keys()]) revokeStagedSrc(id); }
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('pagehide', revokeAllStagedSrc);
+  }
+
+  // A thumbnail's picture: the stored one for a staged slot, or the cell marked missing.
+  // Returns false for a slot with a URL, which the page draws as it always has.
+  function fillStagedThumb(el, cell, m) {
+    if (!isStagedSlot(m)) return false;
+    // Named, so an upload started from the attachments list can find it (paintUploadingNow),
+    // and striped already when the strip repaints while that upload is still going.
+    if (cell) {
+      cell.dataset.localId = m.localId;
+      cell.classList.toggle('is-uploading', uploadsNow.has(m.localId));
+    }
+    stagedSrc(m.localId).then((src) => {
+      if (src) { el.src = src; return; }
+      markStagedMissing(cell);
+    });
+    return true;
+  }
+  function markStagedMissing(cell) {
+    if (!cell || cell.classList.contains('is-missing')) return;
+    cell.classList.add('is-broken', 'is-missing');
+    cell.title = STAGED_MISSING_THUMB();
+    const mark = icon('alert');
+    mark.classList.add('compose-thumb-missing');
+    cell.prepend(mark);
+  }
+
+  // Removed from the draft, or the draft thrown away: its pictures go from this browser too.
+  // Best effort and quiet; the sweep catches what this misses.
+  async function discardStaged(media) {
+    for (const m of media || []) {
+      if (!m || !m.localId) continue;
+      revokeStagedSrc(m.localId);
+      try { await stagedStore().remove(m.localId); } catch (_) {}
+    }
+  }
+
+  // THE STARTUP SWEEP: pictures no saved draft points at. `readDrafts` reads the whole
+  // drafts store; nothing is deleted unless it answers with one (a locked store answers
+  // null, and an empty answer from a store that could not be read must not read as "no
+  // drafts"). Once per page.
+  let stagedSwept = false;
+  async function sweepStagedOnce(readDrafts) {
+    if (stagedSwept) return 0;
+    let all = null;
+    try { all = await readDrafts(); } catch (_) { return 0; }
+    if (!all || typeof all !== 'object') return 0;
+    stagedSwept = true;
+    try { return await stagedStore().sweep(stagedIdsIn(all)); } catch (_) { return 0; }
+  }
+
+  // What a preview shows: the note as it will go out, a staged picture standing in by a
+  // placeholder URL that renderNotePreview draws from the store.
+  const STAGED_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg', 'image/avif': 'avif', 'image/bmp': 'bmp' };
+  function previewNoteContent(text, media) {
+    return composeNoteContent(text, (media || []).map((m) => (isStagedSlot(m)
+      ? { ...m, url: STAGED_PREVIEW_PREFIX + m.localId + '.' + (STAGED_EXT[m.mime] || 'jpg') }
+      : m)));
+  }
+  function stagedIdFromPreviewUrl(url) {
+    if (!String(url).startsWith(STAGED_PREVIEW_PREFIX)) return null;
+    return String(url).slice(STAGED_PREVIEW_PREFIX.length).replace(/\.[a-z]+$/, '') || null;
+  }
+
+  // The composers' two ends of it, through installComposer: a picture prepared and kept,
+  // and the staged pictures of a draft sent, as the account posting.
+  async function stageMedia(original, forPubkey, { pasted = false } = {}) {
+    const file = await prepareMedia(original, { pasted, downscale: true });
+    let dim = '';
+    if (typeof createImageBitmap === 'function') {
+      try {
+        const bmp = await createImageBitmap(file);
+        if (bmp.width > 0 && bmp.height > 0) dim = bmp.width + 'x' + bmp.height;
+        bmp.close();
+      } catch (_) {}
+    }
+    let localId;
+    try {
+      localId = await stagedStore().add(file, { dim });
+    } catch (e) {
+      // NO STORE TO KEEP IT IN (a browser that refuses IndexedDB here, a full disk): it goes
+      // up now, as every picture did before, rather than not at all.
+      uploadLog('warn', 'could not keep the picture in this browser; uploading it now', { error: String((e && e.message) || e) });
+      const info = {};
+      const url = await uploadPrepared(file, forPubkey, { info });
+      return { url, isVideo: false, ...info };
+    }
+    const slot = { localId, isVideo: false, mime: file.type };
+    if (dim) slot.dim = dim;
+    if (file.name) slot.name = String(file.name).slice(0, 200);
+    return slot;
+  }
+  // ONE PICTURE UP NOW, asked for from its row in the drawer, so its link can be copied
+  // before the post goes out. The same path Post takes, for that one slot: it gets its URL
+  // and imeta facts in place and the browser's copy is let go. One upload per picture
+  // however often it is tapped, and Post waits for any still going rather than sending the
+  // same picture twice.
+  const uploadsNow = new Map(); // localId -> Promise
+  function uploadStagedNow(m, forPubkey) {
+    if (!isStagedSlot(m)) return Promise.resolve(0);
+    const id = m.localId;
+    if (uploadsNow.has(id)) return uploadsNow.get(id);
+    const forPk = forPubkey || deps.activePubkey();
+    const p = finalizeStaged([m], {
+      store: stagedStore(),
+      upload: (file, info) => uploadPrepared(file, forPk, { info }),
+    }).then((n) => {
+      revokeStagedSrc(id);
+      // Its link row, when the page repaints, shows the copy button's check once: the
+      // upload asked for is done, and this is the link it was for.
+      if (m.url) justUploaded.add(m.url);
+      return n;
+    });
+    uploadsNow.set(id, p);
+    paintUploadingNow(id, true);
+    const done = () => {
+      if (uploadsNow.get(id) === p) uploadsNow.delete(id);
+      paintUploadingNow(id, false);
+    };
+    p.then(done, done);
+    return p;
+  }
+  const justUploaded = new Set(); // URLs whose row has not yet shown that they landed
+  // Every thumbnail of this picture on the page, striped while it goes up.
+  function paintUploadingNow(id, on) {
+    if (typeof document === 'undefined') return;
+    for (const cell of document.querySelectorAll('.compose-thumb[data-local-id]')) {
+      if (cell.dataset.localId === id) cell.classList.toggle('is-uploading', on);
+    }
+  }
+  async function finalizeMedia(media, forPubkey, { onProgress } = {}) {
+    // A picture already going up from its row lands first; a failed one is tried again here.
+    await Promise.allSettled([...uploadsNow.values()]);
+    const forPk = forPubkey || deps.activePubkey();
+    return finalizeStaged(media, {
+      store: stagedStore(),
+      upload: (file, info) => uploadPrepared(file, forPk, { info }),
+      onProgress,
+    });
   }
 
   // ---- NIP-92 imeta alt text, the write side ----
@@ -2746,13 +3256,15 @@ window.SidecarCore = (function () {
     if (opts.url && opts.isVideo) {
       // A video is never decoded for a 36px square: its cover glyph stands in for it.
       head.append(h('span', { className: 'compose-alt-thumb compose-alt-thumb-vid' }, [icon('video')]));
-    } else if (opts.url) {
+    } else if (opts.url || opts.localId) {
       const im = document.createElement('img');
       im.className = 'compose-alt-thumb';
       // Same reason every other media element here carries it: media hosts 403 a
       // chrome-extension:// referrer.
       im.referrerPolicy = 'no-referrer';
-      im.src = opts.url;
+      // A picture staged in this browser is drawn from there (see stagedSrc).
+      if (opts.url) im.src = opts.url;
+      else stagedSrc(opts.localId).then((src) => { if (src) im.src = src; });
       head.append(im);
     }
     head.append(h('span', { className: 'compose-alt-hint', textContent: opts.isVideo ? t('Describe this video for anyone who may not be able to see it.') : t('Describe this image for anyone who may not be able to see it.') }));
@@ -3697,6 +4209,69 @@ window.SidecarCore = (function () {
     cp.append(icon('copy'));
     cp.addEventListener('click', () => copyWithCheck(cp, url));
     rowEl.append(u, cp);
+    // Just uploaded from its row: the check says it landed, then the button is a copy button.
+    if (justUploaded.delete(url)) {
+      cp.innerHTML = '';
+      cp.append(icon('check'));
+      cp.classList.add('did');
+      rowEl.classList.add('just-uploaded');
+      setTimeout(() => {
+        cp.innerHTML = '';
+        cp.append(icon('copy'));
+        cp.classList.remove('did');
+        rowEl.classList.remove('just-uploaded');
+      }, 1400);
+    }
+    return rowEl;
+  }
+
+  // A staged picture's row in the drawer: its file name, cut at its end when long, and, where
+  // the page can upload it (`onUploadNow(m)`, a promise), an upload button in the slot the
+  // link rows keep their copy button, sending this one picture up now so its link can be
+  // copied before the post goes out. An icon, as the copy button is: words beside a file name
+  // in a 300px row would leave the name no room. The page repaints the strip when it lands,
+  // and the row becomes a link row like any other. Without the handler the row says it
+  // uploads at Post.
+  function stagedRow(m, onUploadNow) {
+    const rowEl = h('div', { className: 'compose-media-row is-staged' });
+    const name = h('span', { className: 'compose-media-url', textContent: m.name || '' });
+    if (m.name) name.title = m.name;
+    name.setAttribute('dir', 'auto');
+    if (!onUploadNow) {
+      rowEl.append(name, h('span', { className: 'compose-media-when', textContent: t('Uploads when you post') }));
+      return rowEl;
+    }
+    const label = t('Upload media now');
+    const btn = h('button', { className: 'compose-media-upload', title: label, type: 'button' });
+    btn.setAttribute('aria-label', label);
+    btn.append(icon('upload'));
+    // While it goes up the row says so in the name's place (the thumbnail is striped too):
+    // the icon alone was too small a change to see.
+    const busy = (on) => {
+      btn.disabled = on;
+      btn.classList.toggle('is-busy', on);
+      rowEl.classList.toggle('is-uploading', on);
+      if (on) btn.setAttribute('aria-busy', 'true'); else btn.removeAttribute('aria-busy');
+      btn.title = on ? t('Uploading…') : label;
+      name.textContent = on ? t('Uploading…') : (m.name || '');
+    };
+    btn.addEventListener('click', async () => {
+      if (btn.disabled) return;
+      busy(true);
+      try {
+        await onUploadNow(m);
+      } catch (_) {
+        // The page says what went wrong; the button is there to try again.
+      }
+      // Still here: it did not go up (or the page has not repainted yet).
+      busy(false);
+    });
+    rowEl.append(name, btn);
+    // Built again while its upload is going (the strip repainted): still busy.
+    if (uploadsNow.has(m.localId)) {
+      busy(true);
+      uploadsNow.get(m.localId).then(() => busy(false), () => busy(false));
+    }
     return rowEl;
   }
 
@@ -3720,9 +4295,12 @@ window.SidecarCore = (function () {
   let attachmentUrlsOpen = false;
   function buildAttachmentsLabel(count, ctl) {
     const c = ctl || {};
-    const urls = (c.urls || []).filter(Boolean);
+    // `items` are the picture slots in the strip's order, staged ones included; `urls` is
+    // the older form, links only.
+    const items = (c.items || (c.urls || []).map((url) => ({ url }))).filter((m) => m && (m.url || isStagedSlot(m)));
+    const urls = items;
     const list = h('div', { className: 'compose-media-drawer attach-group-list' });
-    for (const u of urls) list.append(buildUrlRow(u));
+    for (const m of items) list.append(m.url ? buildUrlRow(m.url) : stagedRow(m, c.onUploadNow));
     const toggle = h('button', { className: 'attach-group-toggle', type: 'button' });
     let links = null; // the list button in the actions, made below
     const paintOpen = () => {
@@ -3778,7 +4356,9 @@ window.SidecarCore = (function () {
 
     function sync() {
       const media = (getMedia && getMedia()) || [];
-      const urls = media.filter((m) => m && m.url);
+      // A staged picture is an attachment too, with no link yet: its row offers to upload
+      // it now (stagedRow).
+      const urls = media.filter((m) => m && (m.url || isStagedSlot(m)));
       // With a quote in the strip the pictures carry their own label and list of links.
       if (!urls.length || media.some((m) => m && m.quote)) {
         wrap.classList.add('hidden');
@@ -3790,13 +4370,18 @@ window.SidecarCore = (function () {
       const trailing = opts && opts.getText ? takeTrailingQuote(opts.getText(), media).quotes : [];
       const quoted = trailing.length > 0 && !quoteMissed.has(trailing[0].quote);
       offer.classList.toggle('hidden', !quoted);
-      label.textContent = tn('{{count}} attachment, added to the end of your post', '{{count}} attachments, added to the end of your post', urls.length);
+      // The count alone on the line, which fits a 300px row in every language; where the
+      // attachments go is the line's tooltip and what a screen reader says, and Preview shows it.
+      label.textContent = tn('{{count}} attachment', '{{count}} attachments', urls.length);
+      const where = tn('{{count}} attachment, added to the end of your post', '{{count}} attachments, added to the end of your post', urls.length);
+      toggle.title = where;
+      toggle.setAttribute('aria-label', where);
       // The rows only when the links changed: sync also runs on every keystroke, for the offer.
-      const shown = urls.map((m) => m.url).join('\n');
+      const shown = urls.map((m) => m.url || 'staged:' + m.localId).join('\n');
       if (shown === rowsFor) return;
       rowsFor = shown;
       drawer.innerHTML = '';
-      for (const m of urls) drawer.append(buildUrlRow(m.url));
+      for (const m of urls) drawer.append(m.url ? buildUrlRow(m.url) : stagedRow(m, opts && opts.onUploadNow));
     }
     let rowsFor = null;
     toggle.addEventListener('click', () => {
@@ -4608,7 +5193,7 @@ window.SidecarCore = (function () {
     const d = draft || {};
     const src = JSON.stringify([
       String(d.text || '').trim(),
-      (d.media || []).map((m) => (m && (m.url || m.quote || '')) + '|' + ((m && m.alt) || '')),
+      (d.media || []).map((m) => (m && (m.url || m.quote || (m.localId ? 'local:' + m.localId : ''))) + '|' + ((m && m.alt) || '')),
       (d.replyTo && d.replyTo.id) || '',
     ]);
     let hsh = 0x811c9dc5;
@@ -4926,6 +5511,10 @@ window.SidecarCore = (function () {
       let settings = {};
       try { settings = (await io.call({ type: 'SIDECAR_GET_SETTINGS' })) || {}; } catch (_) {}
       const at = Math.max(nowSecs(), prior && prior.at ? prior.at + 1 : 0);
+      // FAILS CLOSED. A staged picture has no URL another device could open, and a draft
+      // saved without it would come back elsewhere missing the picture. saveEntry uploads
+      // them first; this is the guard for any other route here.
+      if (hasStaged(draft && draft.media)) throw new Error(t('Upload the pictures before saving this draft to your relays.'));
       const inner = draftToEvent(draft, {
         selfPubkey: pubkey, NT: io.NT, now: at,
         clientTag: settings.showClientTag !== false, videoImeta: settings.videoImeta,
@@ -5038,8 +5627,31 @@ window.SidecarCore = (function () {
     const writeStore = (all) => io.call({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: all });
 
     // Save a listed draft and remember where it went, on the slot it came from.
+    //
+    // A DRAFT WITH STAGED PICTURES UPLOADS THEM FIRST, as the account it is saved for: the
+    // copy on the relays is read on other devices, where this browser's pictures are not.
+    // What went up is written back onto the slot here even when a later one fails, so a
+    // retry, or Post, does not send it again (finalizeStaged).
     async function saveEntry(pubkey, entry) {
-      const ptr = await save(pubkey, entry.draft, entry.draft.relay);
+      let draft = entry.draft;
+      if (hasStaged(draft && draft.media)) {
+        if (!io.finalizeMedia) throw new Error(t('Upload the pictures before saving this draft to your relays.'));
+        const media = draft.media.map((m) => (m ? { ...m } : m));
+        const ids = media.map((m) => (isStagedSlot(m) ? m.localId : null));
+        try {
+          await io.finalizeMedia(pubkey, media);
+        } finally {
+          if (media.some((m, i) => ids[i] && m && m.url)) {
+            const now = await readStore();
+            if (now[entry.key] && Array.isArray(now[entry.key].media)) {
+              now[entry.key] = { ...now[entry.key], media: mergeUploaded(now[entry.key].media, ids, media) };
+              await writeStore(now);
+            }
+          }
+        }
+        draft = { ...draft, media };
+      }
+      const ptr = await save(pubkey, draft, draft.relay);
       const all = await readStore();
       if (all[entry.key]) {
         all[entry.key] = { ...all[entry.key], relay: ptr };
@@ -5264,6 +5876,8 @@ window.SidecarCore = (function () {
 
     async function saveEntry(entry) {
       try {
+        // Said, because it takes as long as the uploads do and nothing else on screen moves.
+        if (hasStaged(entry && entry.draft && entry.draft.media)) d.notify(t('Uploading the pictures first, so other devices can see them.'), 'info');
         await d.relays.saveEntry(d.pubkey, entry);
         d.notify(t('Saved to your relays.'), 'success');
         d.onChanged();
@@ -6246,7 +6860,15 @@ window.SidecarCore = (function () {
           const im = document.createElement('img');
           im.className = 'note-media';
           im.referrerPolicy = 'no-referrer';
-          im.src = url;
+          // A STAGED PICTURE (previewNoteContent) has no URL yet: drawn from this browser's
+          // store, or said to be missing, never fetched.
+          const stagedId = stagedIdFromPreviewUrl(url);
+          if (stagedId) {
+            stagedSrc(stagedId).then((src) => {
+              if (src) { im.src = src; return; }
+              im.replaceWith(h('p', { className: 'hint staged-missing', textContent: STAGED_MISSING_THUMB() }));
+            });
+          } else im.src = url;
           pushBlock(im);
         } else if (VID_EXT.test(url)) {
           const v = document.createElement('video');
@@ -6891,7 +7513,10 @@ window.SidecarCore = (function () {
       ...(secs ? [ringWrap] : []),
       h('div', { className: 'actions' }, [now, cancel])
     );
-    if (!secs) return { stop };
+    // What the confirm button says while onFire runs: "Posting…", or that the pictures are
+    // going up first.
+    const setStatus = (text) => { now.textContent = text; };
+    if (!secs) return { stop, setStatus };
 
     const fill = ring.querySelector('.ring-fill');
     timer = setInterval(() => {
@@ -6901,7 +7526,7 @@ window.SidecarCore = (function () {
       if (remaining <= 0) fire();
     }, 1000);
 
-    return { stop };
+    return { stop, setStatus };
   }
 
   // The strike dice, dealt wherever they are needed. The limits are tight on
@@ -7104,7 +7729,7 @@ window.SidecarCore = (function () {
     const d = draft || {};
     const poll = d.poll ? (d.poll.options || []).map((o) => String(o || '').trim()) : null;
     const shape = JSON.stringify([
-      pubkey || '', String(d.text || '').trim(), (d.media || []).map((m) => m && (m.url || m.quote)),
+      pubkey || '', String(d.text || '').trim(), (d.media || []).map((m) => m && (m.url || m.quote || (m.localId ? 'local:' + m.localId : ''))),
       (replyTo && replyTo.id) || '', poll,
     ]);
     return sha256Hex(new TextEncoder().encode(shape));
@@ -7487,7 +8112,15 @@ window.SidecarCore = (function () {
     pollOptionId, newPollDraft, pollEndsAtFor, pollDraftOptions, pollDraftIsPostable, buildPollTags,
     buildPollEditor,
     emojiGroups, emojiQuery, emojiHit, EMOJI_SEARCH_MAX, buildEmojiPicker, composeToolBtn, buildPowButton,
-    recompressImage, stripPrivateMetadata, readTextFiles, isTextFile, textFileRefusal, pngHdrInfo, pqToSdrTable, emojiGroupLabel,
+    recompressImage, stripPrivateMetadata, readTextFiles,
+    // Pictures staged in this browser until the post goes out: pure of deps.
+    DOWNSCALE_MAX_EDGE, downscalePlan, keepSmaller, downscaleImage,
+    createStagedStore, memoryStagedBackend, idbStagedBackend, useStagedBackend, stagedStore,
+    isStagedSlot, hasStaged, stagedIdsIn, finalizeStaged, resolveUploaded, mergeUploaded, missingStaged,
+    stagedSrc, revokeStagedSrc, revokeAllStagedSrc, fillStagedThumb, markStagedMissing, discardStaged,
+    sweepStagedOnce, previewNoteContent, STAGED_PREVIEW_PREFIX,
+    resolveUploadedMedia: (media) => resolveUploaded(media, stagedStore()),
+    missingStagedMedia: (media) => missingStaged(media, stagedStore()), isTextFile, textFileRefusal, pngHdrInfo, pqToSdrTable, emojiGroupLabel,
     GIF_TOPICS, gifTopicsFor, gifSearchUrl, gifSuggestUrl, gifFromItem, parseGifPage, parseGifSuggestions, buildGifPicker,
     loneMediaUrl, removeUrlFromEditor, urlOnBoundary,
     postFingerprint, freshRecentPosts, RECENT_POSTS_KEY,

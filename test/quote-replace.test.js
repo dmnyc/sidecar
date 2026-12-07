@@ -316,7 +316,7 @@ test('the tab puts the open draft’s strip, drawer and dev fields away while Sa
   const drawer = el('drawer');
   const calls = { alt: 0, gif: 0, folder: 0 };
   const ctx = {
-    $: el, mediaDrawer: { wrap: drawer }, emojiBtn: null, SC: { emojiGroups: () => [], composeNoteContent: () => '' },
+    $: el, mediaDrawer: { wrap: drawer }, emojiBtn: null, SC: { emojiGroups: () => [], composeNoteContent: () => '', previewNoteContent: () => '' },
     closeGifPicker: () => { calls.gif++; }, closeAltEditor: () => { calls.alt++; }, closeEmojiPicker() {},
     paintSavedDrafts: () => { calls.folder++; }, busy: () => false, icon: () => ({}), h: () => ({}), t: (s) => s,
     draft: { text: '', media: [] }, composer: {},

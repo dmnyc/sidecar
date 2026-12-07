@@ -2965,5 +2965,17 @@
   "Publish starter relays": "نشر مرحّلات البداية",
   "Review the list": "مراجعة القائمة",
   "No relay list yet": "لا توجد قائمة مرحّلات بعد",
-  "Other apps can’t find your profile or send you replies until you publish one.": "لا تستطيع التطبيقات الأخرى العثور على ملفك الشخصي أو إرسال الردود إليك حتى تنشر قائمة."
+  "Other apps can’t find your profile or send you replies until you publish one.": "لا تستطيع التطبيقات الأخرى العثور على ملفك الشخصي أو إرسال الردود إليك حتى تنشر قائمة.",
+  "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "لم تعد إحدى صور هذا المنشور محفوظة في هذا المتصفح. أزلها أو أضفها مرة أخرى.",
+  "This picture is no longer saved in this browser. Remove it, or add it again.": "لم تعد هذه الصورة محفوظة في هذا المتصفح. أزلها أو أضفها مرة أخرى.",
+  "Uploading {{count}} picture…_zero": "جارٍ رفع {{count}} صورة…",
+  "Uploading {{count}} picture…_one": "جارٍ رفع صورة واحدة…",
+  "Uploading {{count}} picture…_two": "جارٍ رفع صورتين…",
+  "Uploading {{count}} picture…_few": "جارٍ رفع {{count}} صور…",
+  "Uploading {{count}} picture…_many": "جارٍ رفع {{count}} صورة…",
+  "Uploading {{count}} picture…_other": "جارٍ رفع {{count}} صورة…",
+  "Uploads when you post": "تُرفع عند النشر",
+  "Upload the pictures before saving this draft to your relays.": "ارفع الصور قبل حفظ هذه المسودة على مرحّلاتك.",
+  "Uploading the pictures first, so other devices can see them.": "تُرفع الصور أولًا، لكي تتمكن أجهزتك الأخرى من رؤيتها.",
+  "Upload media now": "ارفعها الآن"
 }

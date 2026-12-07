@@ -112,8 +112,9 @@ on one line is ambiguous; leave it.
 ## The drawer
 
 Attachments that are no longer visible in the editor need somewhere to be accounted
-for. One collapsed line, "3 attachments, added to the end of your post", expanding
-to one row per URL.
+for. One collapsed line, "3 attachments", expanding to one row per URL. Where they go,
+"added to the end of your post", is the line's tooltip and accessible name: the whole
+sentence did not fit the panel's width in English, let alone German.
 
 Make it **read-only**. The order it shows is the thumbnails' order, and reordering
 belongs to the thumbnails. Two places to change one array is two places to keep in
@@ -178,3 +179,40 @@ An uploaded video's imeta tag carries its type and pixel size (`m`, `dim`), read
 the file before it goes up, while it uploads. Settings turns it off with `videoImeta`. A video
 takes an ALT description like a picture, written last (`url`, `m`, `dim`, `alt`), and that
 tag is published even with Video details off.
+
+## Pictures wait for the post
+
+A picture added to a note does not upload when it is added. It is prepared then (the
+type and size checks, HEIC refused, private metadata stripped, a large PNG re-encoded, and
+anything over 2048 pixels on its longest edge redrawn at 2048 when that comes out smaller),
+kept in an IndexedDB store of the extension's own origin (`sidecar-staged-media`, shared by
+the panel and the full-size composer), and its slot carries a `localId` instead of a `url`:
+
+```
+{ localId: 'st…', isVideo: false, mime: 'image/png', dim: '640x480', name: 'garden.png', alt }
+```
+
+It uploads at the two moments the draft leaves the browser: Post (after the review
+countdown, as the account posting then) and Save to relays (another device cannot read this
+browser's store). Each upload fills its slot in place, in the strip's order, with the URL and
+what its imeta tag says; a failure keeps the slots that went up, so trying again sends only
+the rest. One picture can also go up early, from its row in the attachments list ("Upload
+media now", `uploadStagedNow`): the same path for that one slot, so its link can be copied
+before Post. A row tapped twice uploads once, and Post waits for an upload still going
+rather than sending the picture again. While it goes, its thumbnail carries the Media
+button's moving stripes and its row reads "Uploading…" in the name's place; when it lands, the
+link row's copy button shows a check once. A slot whose picture is no longer in the store is drawn as missing and stops Post:
+a note never goes out without a picture its author attached.
+
+Thumbnails, the ALT row, the drawer and Preview draw a staged picture from an object URL of
+the stored file (`stagedSrc`); Preview gets it through `previewNoteContent`, which is
+`composeNoteContent` with a placeholder URL standing in for the picture. `composeNoteContent`
+itself never sees a staged slot at publish.
+
+Removing a thumbnail deletes its stored file, and so does discarding the draft. A successful
+upload drops the file and keeps a small record of where it went, so a stale copy of the slot
+in another page resolves to the URL instead of uploading twice. Once per page a sweep deletes
+whatever no saved draft points at, older than an hour.
+
+Videos upload when they are added, as before, and so does everything outside a note:
+articles, recipes, profile pictures and banners.

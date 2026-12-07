@@ -734,3 +734,53 @@ test('a wrap that opens to an empty note is a deleted draft, not an empty row or
   assert.deepEqual(plain(res.items.map((it) => it.draft.text)), ['Still here']);
   assert.equal(res.unopenable, 0);
 });
+
+// ---- pictures kept in this browser until the draft leaves it ----
+
+test('a draft with staged pictures uploads them before it is saved to relays, and keeps their URLs', async () => {
+  const staged = { localId: 'stA', isVideo: false, mime: 'image/png', alt: 'a cat', name: 'cat.png' };
+  const w = fakeWorld({ store: { [PK]: { text: 'With a picture', media: [staged, { url: 'https://img.example/b.png', isVideo: false }], savedAt: 1 } } });
+  w.relay.push(privateList(['wss://private.example']));
+  const order = [];
+  w.io.finalizeMedia = async (pubkey, media) => {
+    order.push('upload:' + pubkey);
+    assert.equal(w.published.length, 0, 'nothing went to the relays before the pictures were up');
+    for (const m of media) if (m.localId) { m.url = 'https://up.example/' + m.localId + '.png'; m.mime = 'image/png'; delete m.localId; }
+  };
+  const ptr = await w.controller.saveEntry(PK, { key: PK, draft: w.store[PK] });
+  assert.deepEqual(order, ['upload:' + PK], 'uploaded as the account the draft is saved for');
+  assert.ok(ptr.d);
+  // The copy on the relays opens on another machine with the picture's URL in it.
+  const other = fakeWorld();
+  other.relay.push(...w.relay);
+  const res = await other.controller.list(PK);
+  assert.deepEqual(plain(res.items[0].draft.media.map((m) => m.url)), ['https://up.example/stA.png', 'https://img.example/b.png']);
+  assert.equal(res.items[0].draft.media[0].alt, 'a cat');
+  // And the local slot points at the uploaded file now, so Post does not send it again.
+  assert.equal(w.store[PK].media[0].url, 'https://up.example/stA.png');
+  assert.equal(w.store[PK].media[0].localId, undefined);
+  assert.equal(w.store[PK].media[0].alt, 'a cat');
+});
+
+test('an upload that fails stops the save; what went up before it stays on the local slot', async () => {
+  const w = fakeWorld({ store: { [PK]: { text: 'Two', media: [{ localId: 'stA', isVideo: false }, { localId: 'stB', isVideo: false }], savedAt: 1 } } });
+  w.relay.push(privateList(['wss://private.example']));
+  w.io.finalizeMedia = async (pubkey, media) => {
+    media[0].url = 'https://up.example/a.png';
+    delete media[0].localId;
+    throw new Error('Upload failed (500)');
+  };
+  await assert.rejects(w.controller.saveEntry(PK, { key: PK, draft: w.store[PK] }), /Upload failed/);
+  assert.equal(w.published.length, 0, 'no draft without its pictures');
+  assert.equal(w.store[PK].media[0].url, 'https://up.example/a.png');
+  assert.equal(w.store[PK].media[1].localId, 'stB');
+});
+
+test('a staged picture never reaches the relays by another route', async () => {
+  const w = fakeWorld({ store: { [PK]: { text: 'x', media: [{ localId: 'stA', isVideo: false }], savedAt: 1 } } });
+  w.relay.push(privateList(['wss://private.example']));
+  await assert.rejects(w.controller.save(PK, w.store[PK], null), /Upload the pictures/);
+  // Without an uploader the save is refused rather than sent missing the picture.
+  await assert.rejects(w.controller.saveEntry(PK, { key: PK, draft: w.store[PK] }), /Upload the pictures/);
+  assert.equal(w.published.length, 0);
+});

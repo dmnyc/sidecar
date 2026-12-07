@@ -251,6 +251,8 @@
       ]);
     },
     warn: (message) => toast(message, 'info'),
+    // Staged pictures go up before a draft is saved to relays, as the account it is saved for.
+    finalizeMedia: (pubkey, media) => composer.finalizeMedia(media, pubkey),
   });
 
   // ---- what the shared editor needs from whichever page it is drawing into ----
@@ -1152,7 +1154,12 @@
       nameFor,
       onPick: (entry) => (entry.shelved ? unshelve(entry.key) : switchToDraft(entry.replyId, entry.poll)),
       onCurrent: () => showTab('write'),
-      onSave: (entry) => relayPane.saveEntry(entry),
+      onSave: async (entry) => {
+        await relayPane.saveEntry(entry);
+        // The draft on screen holds its own copy of the slots: the pictures that just went up
+        // take their URLs there too, or its next save would put the staged ones back.
+        if (entry.current && await SC.resolveUploadedMedia(draft.media)) { await flushDraft(); renderThumbs(); }
+      },
       onDelete: async (entry) => {
         // A pending save writes the whole store back, so it lands first rather than
         // putting the deleted draft back a moment later.
@@ -1162,6 +1169,7 @@
         delete now[entry.key];
         await call({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: now });
         relayDrafts.forget(pubkey, removed);
+        if (removed) SC.discardStaged(removed.media);
         toast(t('Draft deleted.'), 'success');
         paintSavedDrafts();
       },
@@ -1187,6 +1195,8 @@
     delete now[dkey];
     await call({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: now });
     if (removed) relayDrafts.forget(pubkey, removed);
+    // The pictures waiting in this browser, from the store's copy and the one on screen.
+    SC.discardStaged([...((removed && removed.media) || []), ...(draft.media || [])]);
     if (replyId) {
       replyId = null;
       try { history.replaceState(null, '', addressFor()); } catch (_) {}
@@ -1469,6 +1479,13 @@
     if (!text && !draft.media.length) return;
     // An http link holds the first press (createHttpOffer); the next one posts it as is.
     if (editorApi.holdForHttp(replyTo ? t('Reply') : t('Post'))) return;
+    // A PICTURE THAT IS NOT IN THIS BROWSER ANY MORE stops Post here, before a countdown is
+    // spent on a note that cannot go out whole. doPost checks again.
+    if ((await SC.missingStagedMedia(draft.media)).length) {
+      $('compose-err').textContent = t('A picture in this post is no longer saved in this browser. Remove it, or add it again.');
+      renderThumbs();
+      return;
+    }
     // THIS NOTE WENT OUT ALREADY, AND ASKS ONCE BEFORE IT GOES AGAIN, as in the panel:
     // the same words left here after a post would publish twice. A second press posts,
     // and any edit puts the button back to Post.
@@ -1493,7 +1510,7 @@
     const body = h('div', { className: 'preview-body' });
     // The note that will go out, attachments appended — not just the prose the
     // editor was showing.
-    composer.renderNotePreview(body, SC.composeNoteContent(text, draft.media));
+    composer.renderNotePreview(body, SC.previewNoteContent(text, draft.media));
     preview.append(body);
 
     const restore = () => {
@@ -1556,6 +1573,23 @@
     if (accountPicker) accountPicker.setDisabled(true);
     const status = $('compose-status');
     try {
+      // THE PICTURES GO UP FIRST, and only now: after the review window, so canceling it
+      // sent nothing, and as the account posting at this moment. Each lands in its slot as
+      // it goes and the draft is written either way, so a failure keeps what went up and
+      // Post again sends only the rest. FAILS CLOSED: a picture missing from this browser,
+      // or one that does not go up, stops the post rather than publishing it without one.
+      if (SC.hasStaged(draft.media)) {
+        const n = draft.media.filter(SC.isStagedSlot).length;
+        status.textContent = tn('Uploading {{count}} picture…', 'Uploading {{count}} pictures…', n);
+        try {
+          await composer.finalizeMedia(draft.media, postPk);
+        } finally {
+          await flushDraft();
+          renderThumbs();
+        }
+        status.textContent = '';
+      }
+      if (SC.hasStaged(draft.media)) throw new Error(t('A picture in this post is no longer saved in this browser. Remove it, or add it again.'));
       // THREADING FIRST, from the same builder the panel uses. NIP-10 readers take the
       // first e marked root as the thread and NIP-22 scope is read positionally, so
       // these lead; the client tag and imeta follow.
@@ -1681,6 +1715,9 @@
       await showPosted(signed, report, what);
     } catch (e) {
       status.textContent = '';
+      // A picture that did not go up, or is missing: the reason on the error line, with the
+      // plans link when it is one, as when a picture is added.
+      if (e && (e.uploadFailed || e.stagedMissing)) $('compose-err').replaceChildren(...SC.uploadErrorParts(e));
       // A stop is the user's own decision, and the editor coming back is the answer.
       if (e && e.canceled) { /* nothing to say */ }
       // A LOCKED KEYSTORE IS NOT A FAILURE, IT IS A STEP. The worker answers "Keystore is
@@ -2180,7 +2217,8 @@
     const lastPicture = draft.media.findLastIndex((m) => m && !m.quote);
     // The arrow is the quote's, seen from the pictures: below the quote is the quote first.
     const picturesGroup = qi >= 0 ? SC.buildAttachmentsLabel(pics, {
-      urls: draft.media.filter((x) => x && x.url).map((x) => x.url),
+      items: draft.media.filter((x) => x && !x.quote),
+      onUploadNow: uploadPictureNow,
       canUp: qi === 0,
       canDown: qi > 0,
       onUp: () => { closeAltEditor(); SC.replaceMedia(draft.media, SC.moveQuoteEntry(draft.media, qi, 1)); scheduleSave(); renderThumbs(); },
@@ -2202,7 +2240,10 @@
       // from the same builder, because two strips drawing a video two ways is the kind
       // of difference nobody notices until somebody reports one of them.
       if (m.isVideo) { el.preload = 'metadata'; el.muted = true; }
-      el.src = m.url;
+      // A PICTURE STAGED IN THIS BROWSER, waiting for Post, is drawn from there, and its cell
+      // is marked when it is not there any more (fillStagedThumb).
+      if (!SC.fillStagedThumb(el, cell, m)) el.src = m.url;
+      else el.addEventListener('error', () => SC.markStagedMissing(cell));
       // The cell is what drags; an img's own native drag would hijack the gesture.
       el.draggable = false;
       cell.append(el);
@@ -2278,8 +2319,10 @@
       rm.append(icon('trash'));
       rm.addEventListener('click', () => {
         // The URL lives in the media slot alone now; taking the thumb off is just
-        // taking the attachment off the note.
-        draft.media.splice(i, 1);
+        // taking the attachment off the note. A staged picture never went up, and its copy
+        // in this browser goes with it.
+        const [gone] = draft.media.splice(i, 1);
+        SC.discardStaged([gone]);
         closeAltEditor(false); // the row edits a media slot that no longer exists
         scheduleSave();
         paintCount();
@@ -2296,8 +2339,27 @@
   // The attachments' reference drawer, seated between the strip and whatever row
   // comes next: collapsed it is one line saying how many attachments there are, and the
   // one place a trailing quote is offered to the strip.
+  // ONE PICTURE UP NOW, from its row in the attachments list: as the account posting,
+  // and the draft written either way, so the link it gets is kept. A failure says why on
+  // the error line and leaves the picture staged for Post or another try.
+  async function uploadPictureNow(m) {
+    const err = $('compose-err');
+    err.textContent = '';
+    try {
+      await composer.uploadStagedNow(m, activePostPubkey());
+    } catch (e) {
+      err.replaceChildren(...SC.uploadErrorParts(e));
+      toast(e.message, 'error');
+      throw e;
+    } finally {
+      await flushDraft();
+    }
+    paintCount();
+    renderThumbs();
+  }
   const mediaDrawer = SC.buildMediaDrawer(() => draft.media, {
     getText: () => draft.text,
+    onUploadNow: uploadPictureNow,
     // THE QUOTE MOVES INTO THE STRIP: cut from the end of the words, appended as a card
     // after the pictures (the order that shows them as part of the post), and from there
     // it drags and steps like any of them. The editor is re-read after the cut so the
@@ -2354,9 +2416,10 @@
     }
     altRow = SC.buildAltEditorRow({
       url: m.url,
+      localId: m.localId,
       isVideo: !!m.isVideo,
       alt: m.alt,
-      count: draft.media.filter((x) => x && x.url).length,
+      count: draft.media.filter((x) => x && (x.url || x.localId)).length,
       onChange: (value) => saveAltInto(i, value),
       onSave: (value) => {
         closeAltEditor();
@@ -2402,6 +2465,13 @@
       addBtn.classList.add('is-uploading');
       try {
         for (const file of files) {
+          // A PICTURE IS KEPT IN THIS BROWSER until the post goes out (stageMedia): prepared
+          // now, uploaded at Post, so one removed or never posted leaves nothing behind.
+          if (file.type.startsWith('image/')) {
+            SC.addMedia(draft.media, await composer.stageMedia(file, activePostPubkey(), { pasted }));
+            continue;
+          }
+          // A video still goes up now.
           // The file is read for its type and size while it uploads, not after.
           const info = {};
           const [url, meta] = await Promise.all([composer.uploadMedia(file, activePostPubkey(), { pasted, info }), SC.readVideoMeta(file)]);
@@ -2413,13 +2483,14 @@
           // (uploadMedia), and a video's own type and size (SC.readVideoMeta).
           SC.addMedia(draft.media, { url, isVideo: file.type.startsWith('video/'), ...info, ...meta });
         }
-        scheduleSave();
-        paintCount();
-        renderThumbs();
       } catch (e) {
         err.replaceChildren(...SC.uploadErrorParts(e));
         toast(e.message, 'error');
       }
+      // Whatever was added before a refusal stays added, and saved.
+      scheduleSave();
+      paintCount();
+      renderThumbs();
       addBtn.disabled = false;
       addBtn.classList.remove('is-uploading');
     };
@@ -2558,7 +2629,8 @@
       // What will actually go out: the prose and, appended at the end, the
       // attachments — the preview and the published note are rendered from the one
       // composed string.
-      const body = SC.composeNoteContent(draft.text, draft.media);
+      // A picture staged in this browser previews from there (previewNoteContent).
+      const body = SC.previewNoteContent(draft.text, draft.media);
       if (!body) {
         pane.append(h('p', { className: 'hint', textContent: t('Nothing to preview yet.') }));
         return;
@@ -2617,6 +2689,8 @@
     paintReplyTarget();
     initDevControls(settings);
     paintSavedDrafts();
+    // PICTURES NO DRAFT POINTS AT ANY MORE, swept once as this page starts (sweepStagedOnce).
+    SC.sweepStagedOnce(() => call({ type: 'SIDECAR_SECRET_GET', store: 'drafts' }));
     // A reply started in the panel while this tab sat in the background shows up when
     // you come back to it.
     window.addEventListener('focus', () => { paintSavedDrafts(); });

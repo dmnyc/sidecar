@@ -2490,5 +2490,12 @@
   "Publish starter relays": "시작 릴레이 게시",
   "Review the list": "목록 검토",
   "No relay list yet": "아직 릴레이 목록이 없어요",
-  "Other apps can’t find your profile or send you replies until you publish one.": "목록을 게시하기 전까지 다른 앱은 프로필을 찾거나 답글을 보낼 수 없어요."
+  "Other apps can’t find your profile or send you replies until you publish one.": "목록을 게시하기 전까지 다른 앱은 프로필을 찾거나 답글을 보낼 수 없어요.",
+  "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "이 게시물의 사진 하나가 더 이상 이 브라우저에 저장되어 있지 않아요. 삭제하거나 다시 추가해 주세요.",
+  "This picture is no longer saved in this browser. Remove it, or add it again.": "이 사진은 더 이상 이 브라우저에 저장되어 있지 않아요. 삭제하거나 다시 추가해 주세요.",
+  "Uploading {{count}} picture…_other": "사진 {{count}}장 업로드 중…",
+  "Uploads when you post": "게시할 때 업로드돼요",
+  "Upload the pictures before saving this draft to your relays.": "이 초안을 릴레이에 저장하기 전에 사진을 업로드해 주세요.",
+  "Uploading the pictures first, so other devices can see them.": "다른 기기에서도 볼 수 있도록 사진을 먼저 업로드하고 있어요.",
+  "Upload media now": "지금 업로드"
 }

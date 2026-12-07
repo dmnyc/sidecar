@@ -7210,6 +7210,8 @@
     trust: (urls) => urls.forEach((u) => authRelays.add(normalizeRelay(u))),
     fetchEvent: (id) => fetchNoteById(id),
     warn: (message) => toast(message, 'info'),
+    // Staged pictures go up before a draft is saved to relays, as the account it is saved for.
+    finalizeMedia: (pubkey, media) => finalizeMedia(media, pubkey),
   });
   // What set-up offers as private relays: the write relays the account itself declares
   // (its kind 10002), or, with none declared, the relays its posts go to.
@@ -17403,7 +17405,7 @@
     powSetting, postCountdownSetting,
     renderNoteText, renderLinkCard, resolveMentions, embedRef, tryBlossomFirst,
     paintCountdownNum, buildQuoteBlock, checkPastedQuote,
-    createAccountPicker, ownerSignMsg,
+    createAccountPicker, ownerSignMsg, stageMedia, finalizeMedia, uploadStagedNow,
   } = window.SidecarCore.installComposer({
       NT, applyAvatar, cachedProfile, fetchPreviewProfile, getFollowList,
       // Said when the account's own Blossom servers took none of a file and nostr.build did.
@@ -17527,6 +17529,8 @@
       delete all[key];
       await call({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: all });
       relayDrafts.forget(String(key).split('|')[0], removed);
+      // Its pictures still waiting in this browser go with it (a posted draft has none left).
+      if (removed) window.SidecarCore.discardStaged(removed.media);
     } catch (_) {}
   }
 
@@ -17854,6 +17858,9 @@
     // yet. It returns quietly rather than telling anyone to stop mining, which would be
     // asking them to throw away work to do something else.
     if (miningStatus) return;
+    // PICTURES NO DRAFT POINTS AT ANY MORE, swept once per panel: what a draft pruned or
+    // deleted elsewhere left in this browser's store (sweepStagedOnce). Not awaited.
+    window.SidecarCore.sweepStagedOnce(() => call({ type: 'SIDECAR_SECRET_GET', store: 'drafts' }));
 
     // ONE COMPOSER PER ACCOUNT, because there is one draft slot per account.
     //
@@ -18247,13 +18254,19 @@
           nameFor: draftPersonName,
           onPick: (entry) => switchToSavedDraft(entry),
           onCurrent: () => showEditor(),
-          onSave: (entry) => pane.saveEntry(entry),
+          onSave: async (entry) => {
+            await pane.saveEntry(entry);
+            // The draft on screen holds its own copy of the slots: the pictures that just went
+            // up take their URLs there too, or its next save would put the staged ones back.
+            if (entry.current && await window.SidecarCore.resolveUploadedMedia(draft.media)) await flushDraftNow();
+          },
           onDelete: async (entry) => {
             const now = (await call({ type: 'SIDECAR_SECRET_GET', store: 'drafts' })) || {};
             const removed = now[entry.key];
             delete now[entry.key];
             await call({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: now });
             relayDrafts.forget(pubkey, removed);
+            if (removed) window.SidecarCore.discardStaged(removed.media);
             toast(t('Draft deleted.'), 'success');
             showSavedDrafts();
           },
@@ -18293,6 +18306,8 @@
       delete now[dkey];
       await call({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: now });
       if (removed) relayDrafts.forget(pubkey, removed);
+      // The pictures waiting in this browser, from the store's copy and the one on screen.
+      window.SidecarCore.discardStaged([...((removed && removed.media) || []), ...(draft.media || [])]);
       switchingDraft = true;
       closeModal();
       toast(t('Draft discarded.'), 'success');
@@ -18466,7 +18481,31 @@
       return block;
     }
 
+    // What the Post button, or the countdown's, says while the pictures go up. Set by
+    // whichever of the two is on screen.
+    let uploadStatus = () => {};
+    // An upload that stopped a post, shown on the error line of the editor it returns to.
+    let pendingUploadError = null;
     async function doPublish() {
+      // THE PICTURES GO UP FIRST, and only now: after the countdown, so canceling it sent
+      // nothing, and as the account posting at this moment. Each lands in its slot as it
+      // goes, and the draft is written either way, so a failure keeps what went up and Post
+      // again sends only the rest. FAILS CLOSED: a picture missing from this browser, or
+      // one that does not go up, stops the post rather than publishing it without one.
+      if (window.SidecarCore.hasStaged(draft.media)) {
+        const n = draft.media.filter(window.SidecarCore.isStagedSlot).length;
+        uploadStatus(tn('Uploading {{count}} picture…', 'Uploading {{count}} pictures…', n));
+        try {
+          await finalizeMedia(draft.media, postPubkey);
+        } catch (e) {
+          pendingUploadError = e;
+          throw e;
+        } finally {
+          await flushDraftNow();
+        }
+        uploadStatus(t('Posting…'));
+      }
+      if (window.SidecarCore.hasStaged(draft.media)) throw new Error(t('A picture in this post is no longer saved in this browser. Remove it, or add it again.'));
       // The prose as typed is what mentions and quotes are scanned in; the content
       // the note carries is that prose with the attachments appended at the end,
       // which is the same thing the preview showed.
@@ -18789,7 +18828,8 @@
         // What will actually go out: the prose and, appended at the end, the
         // attachments — the preview and the published note are rendered from the
         // one composed string.
-        const bodyText = composeNoteContent(draft.text, draft.media);
+        // A picture staged in this browser previews from there (previewNoteContent).
+        const bodyText = window.SidecarCore.previewNoteContent(draft.text, draft.media);
         if (bodyText) {
           const body = h('div', { className: 'preview-body' });
           renderNotePreview(body, bodyText);
@@ -18876,7 +18916,8 @@
         const lastPicture = draft.media.findLastIndex((m) => m && !m.quote);
         // The arrow is the quote's, seen from the pictures: below the quote is the quote first.
         const picturesGroup = qi >= 0 ? SCore.buildAttachmentsLabel(pics, {
-          urls: draft.media.filter((x) => x && x.url).map((x) => x.url),
+          items: draft.media.filter((x) => x && !x.quote),
+          onUploadNow: uploadPictureNow,
           canUp: qi === 0,
           canDown: qi > 0,
           onUp: () => { closeAltEditor(); SCore.replaceMedia(draft.media, SCore.moveQuoteEntry(draft.media, qi, 1)); scheduleSave(); renderThumbs(); },
@@ -18913,6 +18954,8 @@
           // because that is the string that gets published.
           let tries = 0;
           el.addEventListener('error', () => {
+            // A staged picture is read from this browser, not a host: there is nothing to wait for.
+            if (!m.url) { window.SidecarCore.markStagedMissing(cell); return; }
             if (tries >= THUMB_RETRIES) {
               cell.classList.add('is-broken');
               cell.title = m.isVideo
@@ -18933,7 +18976,9 @@
             cell.classList.remove('is-broken');
             cell.removeAttribute('title');
           });
-          el.src = m.url;
+          // A PICTURE STAGED IN THIS BROWSER, waiting for Post, is drawn from there, and its
+          // cell is marked when it is not there any more (fillStagedThumb).
+          if (!window.SidecarCore.fillStagedThumb(el, cell, m)) el.src = m.url;
           // The cell is what drags; an img's own native drag would hijack the gesture.
           el.draggable = false;
           cell.append(el);
@@ -19011,8 +19056,10 @@
           rm.append(icon('trash'));
           rm.addEventListener('click', () => {
             // The URL lives in the media slot alone now; taking the thumb off is
-            // just taking the attachment off the note.
-            draft.media.splice(i, 1);
+            // just taking the attachment off the note. A staged picture never went up, and
+            // its copy in this browser goes with it.
+            const [gone] = draft.media.splice(i, 1);
+            window.SidecarCore.discardStaged([gone]);
             closeAltEditor(false); // the row edits a media slot that no longer exists
             scheduleSave();
             updatePostState();
@@ -19031,8 +19078,26 @@
       // and the one place a trailing quote is offered to the strip.
       // Appended as a sibling in the modal's own list — a thumbs.after() here would
       // run while thumbs is still detached and never reach the document.
+      // ONE PICTURE UP NOW, from its row in the attachments list: as the account posting,
+      // and the draft written either way, so the link it gets is kept. A failure says why on
+      // the error line and leaves the picture staged for Post or another try.
+      async function uploadPictureNow(m) {
+        err.textContent = '';
+        try {
+          await uploadStagedNow(m, postPubkey);
+        } catch (e) {
+          err.replaceChildren(...window.SidecarCore.uploadErrorParts(e));
+          toast(e.message, 'error');
+          throw e;
+        } finally {
+          await flushDraftNow();
+        }
+        updatePostState();
+        renderThumbs();
+      }
       const mediaDrawer = buildMediaDrawer(() => draft.media, {
         getText: () => draft.text,
+        onUploadNow: uploadPictureNow,
         // THE QUOTE MOVES INTO THE STRIP: cut from the end of the words, appended as a card
         // after the pictures (the order that shows them as part of the post), and from
         // there it drags and steps like any of them. The editor is re-read after the cut
@@ -19091,9 +19156,10 @@
         }
         altRow = buildAltEditorRow({
           url: m.url,
+          localId: m.localId,
           isVideo: !!m.isVideo,
           alt: m.alt,
-          count: draft.media.filter((x) => x && x.url).length,
+          count: draft.media.filter((x) => x && (x.url || x.localId)).length,
           onChange: (value) => saveAltInto(i, value),
           onSave: (value) => {
             closeAltEditor();
@@ -19118,16 +19184,23 @@
         // the stripes are what say it is busy.
         addBtn.classList.add('is-uploading');
         try {
-          // The file is read for its type and size while it uploads, not after.
-          const info = {};
-          const [url, meta] = await Promise.all([uploadMedia(file, postPubkey, { info }), readVideoMeta(file)]);
-          // Into the media slot only. The URL is appended to the content at publish
-          // (composeNoteContent), so nothing touches the editor here — and since no
-          // input event fires, both the autosave and the Post button (media alone is
-          // postable) have to be told by hand.
-          // What its imeta tag says: the uploaded file's type, hash and picture size, and a
-          // video's own type and size.
-          window.SidecarCore.addMedia(draft.media, { url, isVideo: file.type.startsWith('video/'), ...info, ...meta });
+          if (file.type.startsWith('image/')) {
+            // A PICTURE IS KEPT IN THIS BROWSER until the post goes out (stageMedia): prepared
+            // now, uploaded at Post, so one removed or never posted leaves nothing behind.
+            window.SidecarCore.addMedia(draft.media, await stageMedia(file, postPubkey));
+          } else {
+            // A video still goes up now.
+            // The file is read for its type and size while it uploads, not after.
+            const info = {};
+            const [url, meta] = await Promise.all([uploadMedia(file, postPubkey, { info }), readVideoMeta(file)]);
+            // Into the media slot only. The URL is appended to the content at publish
+            // (composeNoteContent), so nothing touches the editor here — and since no
+            // input event fires, both the autosave and the Post button (media alone is
+            // postable) have to be told by hand.
+            // What its imeta tag says: the uploaded file's type, hash and picture size, and a
+            // video's own type and size.
+            window.SidecarCore.addMedia(draft.media, { url, isVideo: file.type.startsWith('video/'), ...info, ...meta });
+          }
           scheduleSave();
           updatePostState();
           renderThumbs();
@@ -19188,19 +19261,19 @@
         // the stripes are what say it is busy.
         addBtn.classList.add('is-uploading');
         try {
+          // Kept in this browser until Post, as the Media button's pictures are (stageMedia).
           for (const file of imageFiles) {
-            const info = {};
-            const url = await uploadMedia(file, postPubkey, { pasted, info });
-            window.SidecarCore.addMedia(draft.media, { url, isVideo: urlIsVideo(url), ...info });
+            window.SidecarCore.addMedia(draft.media, await stageMedia(file, postPubkey, { pasted }));
           }
-          scheduleSave();
-          updatePostState();
-          renderThumbs();
-          paintEitherOr();
         } catch (e) {
           err.replaceChildren(...window.SidecarCore.uploadErrorParts(e));
           toast(e.message, 'error');
         }
+        // Whatever was added before a refusal stays added, and saved.
+        scheduleSave();
+        updatePostState();
+        renderThumbs();
+        paintEitherOr();
         addBtn.disabled = false;
         addBtn.classList.remove('is-uploading');
       };
@@ -19325,6 +19398,13 @@
         closeAltEditor(); // the description commits before the note is snapshotted
         // An http link holds the first press (createHttpOffer); the next one posts it as is.
         if (mentionEditor.holdForHttp(replyTo ? t('Reply') : t('Post'))) return;
+        // A PICTURE THAT IS NOT IN THIS BROWSER ANY MORE stops Post here, before a countdown
+        // is spent on a note that cannot go out whole. doPublish checks again.
+        if ((await window.SidecarCore.missingStagedMedia(draft.media)).length) {
+          err.textContent = t('A picture in this post is no longer saved in this browser. Remove it, or add it again.');
+          renderThumbs();
+          return;
+        }
         const fp = await postFingerprint(postPubkey, draft, replyTo);
         const at = repeatAsked === fp ? 0 : await recentlyPostedAt(fp);
         if (at) {
@@ -19344,6 +19424,7 @@
           authorPicker.setDisabled(true);
           post.disabled = true;
           post.textContent = t('Posting…');
+          uploadStatus = (text) => { post.textContent = text; };
           finishPublish();
         }
       });
@@ -19452,6 +19533,11 @@
       paintPoll();
       paintCount();
       updatePostState();
+      // Back from a post the pictures stopped: the reason, with the plans link when it is one.
+      if (pendingUploadError) {
+        err.replaceChildren(...window.SidecarCore.uploadErrorParts(pendingUploadError));
+        pendingUploadError = null;
+      }
       editor.focus();
     }
 
@@ -19532,7 +19618,7 @@
       const previewBody = h('div', { className: 'preview-body' });
       // The composed string — attachments appended — is what publishes, so it is
       // what this last screen shows. Media alone still previews as the note it is.
-      const bodyText = composeNoteContent(draft.text, draft.media);
+      const bodyText = window.SidecarCore.previewNoteContent(draft.text, draft.media);
       if (bodyText) renderNotePreview(previewBody, bodyText);
       else previewBody.append(h('p', { className: 'hint', textContent: replyTo ? t('Empty reply.') : t('Empty note.') }));
       previewScroll.append(previewBody);
@@ -19563,6 +19649,8 @@
         onFire: finishPublish,
         onCancel: showEditor,
       });
+      const shown = countdown;
+      uploadStatus = (text) => { if (shown.setStatus) shown.setStatus(text); };
     }
 
     function stopCountdown() {
@@ -19739,6 +19827,8 @@
         if (!powMinimizing) powCancel();
         // No longer this composer's draft, for the tab's Saved drafts.
         try { chrome.storage.session.remove('sidecar_panel_compose').catch(() => {}); } catch (_) {}
+        // The staged pictures' object URLs: the blobs stay in the store with the draft.
+        window.SidecarCore.revokeAllStagedSrc();
         if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
         // Persist on close only once the user has actually edited — closing the
         // chooser without choosing must not overwrite the saved draft.

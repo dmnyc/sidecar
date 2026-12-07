@@ -2490,5 +2490,12 @@
   "Publish starter relays": "發布初始中繼站",
   "Review the list": "檢視清單",
   "No relay list yet": "尚無中繼站清單",
-  "Other apps can’t find your profile or send you replies until you publish one.": "在您發布清單之前，其他應用程式無法找到您的個人檔案，也無法傳送回覆給您。"
+  "Other apps can’t find your profile or send you replies until you publish one.": "在您發布清單之前，其他應用程式無法找到您的個人檔案，也無法傳送回覆給您。",
+  "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "這則貼文中有一張圖片已不在這個瀏覽器中。請移除它，或重新加入。",
+  "This picture is no longer saved in this browser. Remove it, or add it again.": "這張圖片已不在這個瀏覽器中。請移除它，或重新加入。",
+  "Uploading {{count}} picture…_other": "正在上傳 {{count}} 張圖片…",
+  "Uploads when you post": "發佈時上傳",
+  "Upload the pictures before saving this draft to your relays.": "請先上傳圖片，再將這份草稿儲存到您的中繼站。",
+  "Uploading the pictures first, so other devices can see them.": "正在先上傳圖片，讓其他裝置也能看到。",
+  "Upload media now": "立即上傳"
 }

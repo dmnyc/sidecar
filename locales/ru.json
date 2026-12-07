@@ -2775,5 +2775,15 @@
   "Publish starter relays": "Опубликовать стартовые релеи",
   "Review the list": "Просмотреть список",
   "No relay list yet": "Списка релеев пока нет",
-  "Other apps can’t find your profile or send you replies until you publish one.": "Пока вы его не опубликуете, другие приложения не смогут найти ваш профиль или прислать вам ответы."
+  "Other apps can’t find your profile or send you replies until you publish one.": "Пока вы его не опубликуете, другие приложения не смогут найти ваш профиль или прислать вам ответы.",
+  "A picture in this post is no longer saved in this browser. Remove it, or add it again.": "Одного из изображений в этой записи больше нет в этом браузере. Удалите его или добавьте снова.",
+  "This picture is no longer saved in this browser. Remove it, or add it again.": "Этого изображения больше нет в этом браузере. Удалите его или добавьте снова.",
+  "Uploading {{count}} picture…_one": "Загрузка {{count}} изображения…",
+  "Uploading {{count}} picture…_few": "Загрузка {{count}} изображений…",
+  "Uploading {{count}} picture…_many": "Загрузка {{count}} изображений…",
+  "Uploading {{count}} picture…_other": "Загрузка {{count}} изображения…",
+  "Uploads when you post": "Загрузится при публикации",
+  "Upload the pictures before saving this draft to your relays.": "Загрузите изображения, прежде чем сохранять этот черновик на своих релеях.",
+  "Uploading the pictures first, so other devices can see them.": "Сначала загружаются изображения, чтобы другие устройства могли их увидеть.",
+  "Upload media now": "Загрузить сейчас"
 }
