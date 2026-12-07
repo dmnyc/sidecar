@@ -307,6 +307,16 @@ async function startExtension({ relayDelayMs = 0, settings = {}, bare = false, c
       // which is how a page starts a request (window.nostr...) that only ends when a person answers it.
       openPage: async (url) => {
         const page = await attach(url);
+        // Handed back once the page has left about:blank and finished loading. A tab starts out blank and is
+        // then navigated, and a script sent in between ran in the blank page and failed with "Execution
+        // context was destroyed": the full suite lost a test to it now and then. A page that is still
+        // loading after 15 seconds (a live client) is handed back as it is.
+        for (const end = Date.now() + 15000; Date.now() < end; await sleep(50)) {
+          try {
+            const r = await chrome.send('Runtime.evaluate', { expression: "location.href !== 'about:blank' && document.readyState === 'complete'", returnByValue: true }, page.sessionId);
+            if (r.result && r.result.value === true) break;
+          } catch (_) { /* the context went with a navigation: ask the next one */ }
+        }
         return {
           evaluate: async (expression, { wait = true } = {}) => {
             const r = await chrome.send('Runtime.evaluate', { expression, awaitPromise: wait, returnByValue: true }, page.sessionId);
