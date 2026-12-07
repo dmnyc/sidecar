@@ -6,7 +6,10 @@ and [Semantic Versioning](https://semver.org/).
 Release practice: the latest release's highlights are also summarized in-app, in the help
 guide's **What's new** section (`help.html#whats-new`, linked from Settings → Updates).
 Update that section alongside this file as part of every release. The newest heading is
-always a shipped release: work in progress gets an `## [1.20.0] — 2026-12-07
+always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
+has entries, and that heading becomes the version heading when the release is cut.
+
+## [1.20.0] — 2026-12-07
 
 ### Added
 - **Aurora Borealis, a special edition (December 7 – January 17).** Green and violet aurora curtains above snowy mountains and a reflective fjord, set in Josefin Sans. On the lock screen the aurora shimmers and its reflection ripples across the water; balance digits blend mint into violet over a fading reflection. Reduce motion, in the system or in Sidecar, keeps everything still.
