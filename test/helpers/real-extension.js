@@ -155,11 +155,19 @@ function startRelay({ delayMs = 0, tls = null, http: onHttp = null, onEvent = nu
 }
 
 // ---- Chrome over a debugging pipe ----
+// EVERY CHROME THIS PROCESS STARTED, killed when it exits. A test that hits its time limit is
+// abandoned mid-await, so its finally never closes Chrome; npm test passes --test-force-exit so
+// the file still ends, and this takes its browser with it instead of leaving it running.
+const liveChromes = new Set();
+process.on('exit', () => { for (const p of liveChromes) { try { p.kill('SIGKILL'); } catch (_) { /* gone */ } } });
+
 function launchChrome(userDataDir, extraArgs = []) {
   const proc = spawn(CHROME, [
     '--headless=new', '--no-sandbox', '--disable-gpu', `--user-data-dir=${userDataDir}`,
     '--remote-debugging-pipe', '--enable-unsafe-extension-debugging', ...extraArgs, 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+  liveChromes.add(proc);
+  proc.on('exit', () => liveChromes.delete(proc));
   const toChrome = proc.stdio[3];
   const fromChrome = proc.stdio[4];
   let n = 0;
@@ -216,7 +224,10 @@ function indexerHosts() {
   } catch (_) { /* an older build */ }
   return ['purplepag.es']; // its only indexer before relay-policy.js listed them
 }
-function withIndexersLocal(args, port) {
+function withIndexersLocal(args, port, { liveIndexers = false } = {}) {
+  // A store-screenshot run with a live client keeps them live: the client in the same browser
+  // reads the real indexers and starter relays, and Chrome's resolver rules cover every page.
+  if (liveIndexers) return args.slice();
   const rules = indexerHosts().map((h) => `MAP ${h} 127.0.0.1:${port}`);
   const out = args.slice();
   const at = out.findIndex((a) => a.startsWith('--host-resolver-rules='));
@@ -231,13 +242,14 @@ function withIndexersLocal(args, port) {
 //
 // Options for a store-screenshot run: `bare` stops before a keystore exists (the first-run screens);
 // `chromeArgs` are extra command-line flags; `relayOptions` go to the relay (see startRelay);
-// `chromeArgsFor(relay)` builds flags that need the relay's port.
-async function startExtension({ relayDelayMs = 0, settings = {}, bare = false, chromeArgs = [], chromeArgsFor = null, relayOptions = {} } = {}) {
+// `chromeArgsFor(relay)` builds flags that need the relay's port; `liveIndexers` leaves the
+// public indexers and starter relays on the real network (never for a test, see withIndexersLocal).
+async function startExtension({ relayDelayMs = 0, settings = {}, bare = false, chromeArgs = [], chromeArgsFor = null, relayOptions = {}, liveIndexers = false } = {}) {
   if (!CHROME) { const e = new Error('no Chrome found'); e.skip = true; throw e; }
   const relay = await startRelay({ delayMs: relayDelayMs, ...relayOptions });
   const indexer = await startRelay({ tls: localCert() });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sidecar-real-'));
-  const chrome = launchChrome(path.join(dir, 'profile'), withIndexersLocal([...chromeArgs, ...(chromeArgsFor ? chromeArgsFor(relay) : [])], indexer.port));
+  const chrome = launchChrome(path.join(dir, 'profile'), withIndexersLocal([...chromeArgs, ...(chromeArgsFor ? chromeArgsFor(relay) : [])], indexer.port, { liveIndexers }));
   const cleanup = () => { chrome.kill(); relay.close(); indexer.close(); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* best effort */ } };
   try {
     await sleep(2000);
@@ -303,6 +315,16 @@ async function startExtension({ relayDelayMs = 0, settings = {}, bare = false, c
       // which is how a page starts a request (window.nostr...) that only ends when a person answers it.
       openPage: async (url) => {
         const page = await attach(url);
+        // Handed back once the page has left about:blank and finished loading. A tab starts out blank and is
+        // then navigated, and a script sent in between ran in the blank page and failed with "Execution
+        // context was destroyed": the full suite lost a test to it now and then. A page that is still
+        // loading after 15 seconds (a live client) is handed back as it is.
+        for (const end = Date.now() + 15000; Date.now() < end; await sleep(50)) {
+          try {
+            const r = await chrome.send('Runtime.evaluate', { expression: "location.href !== 'about:blank' && document.readyState === 'complete'", returnByValue: true }, page.sessionId);
+            if (r.result && r.result.value === true) break;
+          } catch (_) { /* the context went with a navigation: ask the next one */ }
+        }
         return {
           evaluate: async (expression, { wait = true } = {}) => {
             const r = await chrome.send('Runtime.evaluate', { expression, awaitPromise: wait, returnByValue: true }, page.sessionId);
@@ -415,7 +437,7 @@ async function startExtension({ relayDelayMs = 0, settings = {}, bare = false, c
   }
 }
 
-module.exports = { startExtension, CHROME, sleep, _internals: { startRelay, nostrTools, SK, PIN } };
+module.exports = { startExtension, CHROME, sleep, _internals: { startRelay, nostrTools, SK, PIN, withIndexersLocal, indexerHosts } };
 
 // SIDECAR_BROWSER=firefox runs the same tests in Firefox (real-extension-firefox.js).
 if (process.env.SIDECAR_BROWSER === 'firefox') module.exports = { ...module.exports, ...require('./real-extension-firefox.js') };

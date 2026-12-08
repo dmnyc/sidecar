@@ -203,9 +203,34 @@ test('a reply asked for while a post is being mined waits for it, and the mine i
     const now = Math.floor(Date.now() / 1000);
     x.put({ kind: 0, created_at: now - 900, tags: [], content: JSON.stringify({ name: 'Beatrix' }) }, 'bea');
     const note = x.put({ kind: 1, created_at: now - 300, tags: [], content: 'Pie or cake?' }, 'bea');
-    await x.message({ type: 'SIDECAR_SET_POW', pubkey: x.me, bits: 22 });
+    await x.message({ type: 'SIDECAR_SET_POW', pubkey: x.me, bits: 16 });
     await x.reload();
     await sleep(1000);
+    // THE MINE IS HELD OPEN, not left to luck: a mine can find its nonce before its pane is even
+    // drawn, and then there is no mine in progress for the reply to wait on. The real worker mines;
+    // its answer is kept until the test lets it through, and a terminate() is counted, which is what
+    // stopping a mine does.
+    await x.evaluate(`(() => {
+      const Real = window.Worker;
+      window.__mineHeld = []; window.__mineHold = true; window.__mineTerminated = 0;
+      window.Worker = function (url, o) {
+        const w = new Real(url, o);
+        if (!String(url).includes('pow-worker')) return w;
+        let handler = null;
+        w.addEventListener('message', (e) => {
+          const d = e.data || {};
+          if (!d.progress && window.__mineHold) { window.__mineHeld.push(() => handler && handler(e)); return; }
+          if (handler) handler(e);
+        });
+        Object.defineProperty(w, 'onmessage', { get: () => handler, set: (f) => { handler = f; } });
+        const term = w.terminate.bind(w);
+        w.terminate = () => { window.__mineTerminated++; term(); };
+        return w;
+      };
+      window.Worker.prototype = Real.prototype;
+      window.__releaseMine = () => { window.__mineHold = false; window.__mineHeld.splice(0).forEach((f) => f()); return true; };
+      return true;
+    })()`);
     // A note of our own, posted with proof of work: the review step, then the mine.
     await x.evaluate(`document.getElementById('compose-fab').click()`); await sleep(300);
     await x.evaluate(`document.getElementById('compose-note-btn').click()`);
@@ -219,12 +244,13 @@ test('a reply asked for while a post is being mined waits for it, and the mine i
     // Sent to the bar, still going, and no reply sheet over it.
     const mid = await x.evaluate(`({ bar: !document.getElementById('mining-status').classList.contains('hidden'), reply: !!document.querySelector('#modal .reply-loading, #modal .reply-target') })`);
     const published = () => x.relay.events.some((e) => e.pubkey === x.me && e.kind === 1 && e.content === 'Mined, with patience.');
-    if (!published()) {
-      assert.equal(mid.bar, true, 'the mine was not sent to the bar');
-      assert.equal(mid.reply, false, 'the reply opened over the mine');
-    }
+    assert.equal(published(), false, 'the held mine posted');
+    assert.equal(mid.bar, true, 'the mine was not sent to the bar');
+    assert.equal(mid.reply, false, 'the reply opened over the mine');
     // The mine finishes and posts: it was not stopped.
+    await x.evaluate('window.__releaseMine()');
     for (let i = 0; i < 480 && !published(); i++) await sleep(250);
+    assert.equal(await x.evaluate('window.__mineTerminated'), 0, 'the mine was stopped');
     const mined = x.relay.events.find((e) => e.pubkey === x.me && e.kind === 1 && e.content === 'Mined, with patience.');
     assert.ok(mined, 'the mined note never posted');
     assert.ok(mined.tags.some((g) => g[0] === 'nonce'), 'it posted without its proof of work');

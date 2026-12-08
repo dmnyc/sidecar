@@ -141,8 +141,14 @@ test('skipping the profile goes to the publish card: the whole pool listed, this
     assert.ok(list, 'no relay list was published');
     assert.deepEqual(tagged(list).filter((u) => pool.map(norm).includes(u)).sort(), [pick[0], extra].map(norm).sort());
     // The account now posts to its own relays, not the bootstrap set.
-    const s = (await x.message({ type: 'SIDECAR_GET_SETTINGS' })).result || {};
-    assert.equal((s.nip65OnlyBy || {})[pk], true, 'publishing left the bootstrap relays on');
+    // Saved just after the list reaches the relay, so waited for rather than read at once.
+    let onlyOwn;
+    for (let i = 0; i < 50 && onlyOwn !== true; i++) {
+      const s = (await x.message({ type: 'SIDECAR_GET_SETTINGS' })).result || {};
+      onlyOwn = (s.nip65OnlyBy || {})[pk];
+      if (onlyOwn !== true) await sleep(100);
+    }
+    assert.equal(onlyOwn, true, 'publishing left the bootstrap relays on');
     // Published, so the Profile tab has no card asking for it.
     await x.waitFor(`!!document.querySelector('.nip65-setting')`, 10000);
     await sleep(1500);
