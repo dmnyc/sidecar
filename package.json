@@ -4,7 +4,7 @@
   "description": "A multi-account NIP-07 nostr signer with a built-in Lightning wallet, in your browser sidebar",
   "scripts": {
     "dev": "echo 'Load this folder as an unpacked extension at chrome://extensions'",
-    "test": "node --test --test-force-exit test/*.test.js",
+    "test": "node --test --test-force-exit --test-concurrency=8 test/*.test.js",
     "check-directory": "node scripts/check-directory.js",
     "check-relays": "node scripts/relay-doctor.mjs --defaults",
     "review-relays": "node scripts/relay-doctor.mjs --pool-review",
