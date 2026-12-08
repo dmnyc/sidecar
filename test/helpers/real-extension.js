@@ -155,11 +155,19 @@ function startRelay({ delayMs = 0, tls = null, http: onHttp = null, onEvent = nu
 }
 
 // ---- Chrome over a debugging pipe ----
+// EVERY CHROME THIS PROCESS STARTED, killed when it exits. A test that hits its time limit is
+// abandoned mid-await, so its finally never closes Chrome; npm test passes --test-force-exit so
+// the file still ends, and this takes its browser with it instead of leaving it running.
+const liveChromes = new Set();
+process.on('exit', () => { for (const p of liveChromes) { try { p.kill('SIGKILL'); } catch (_) { /* gone */ } } });
+
 function launchChrome(userDataDir, extraArgs = []) {
   const proc = spawn(CHROME, [
     '--headless=new', '--no-sandbox', '--disable-gpu', `--user-data-dir=${userDataDir}`,
     '--remote-debugging-pipe', '--enable-unsafe-extension-debugging', ...extraArgs, 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+  liveChromes.add(proc);
+  proc.on('exit', () => liveChromes.delete(proc));
   const toChrome = proc.stdio[3];
   const fromChrome = proc.stdio[4];
   let n = 0;
