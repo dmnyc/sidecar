@@ -38,11 +38,12 @@
 
   // TODAY, or the day a developer has asked to pretend it is (Settings → Developer, which a
   // store build never shows). Midday, so a timezone shift in either direction cannot move
-  // a pretend date across midnight.
+  // a pretend date across midnight. A year before 2000 is a year half typed into the date
+  // field ("0002"), which Date would read as 1902: it is ignored, not taken as a calendar.
   function now(settings) {
     const d = settings && settings.devDate;
     const m = typeof d === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
-    if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12);
+    if (m && Number(m[1]) >= 2000) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12);
     return new Date();
   }
 

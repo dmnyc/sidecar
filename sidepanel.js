@@ -4471,7 +4471,12 @@
     if (farewellSaid.has(pk + key)) return;
     farewellSaid.add(pk + key);
     const ed = SEASONS.byKey(key);
+    // IN SEASON AGAIN: the choice is from an earlier season (the panel was not opened between
+    // that window closing and this one opening). Nothing is over, so nothing is said: the old
+    // choice comes off quietly and the arrival card offers this season's edition as usual.
+    const quietly = SEASONS.inSeason(key, SEASONS.now(settings));
     call({ type: 'SIDECAR_SET_SEASONAL_FOR', pubkey: pk, theme: '' }).then(() => {
+      if (quietly) return;
       toast(t('{{name}} is over for this year. It comes back in {{month}}.', {
         name: ed.name,
         month: I18N.fmtDate(new Date(2000, ed.from[0] - 1, 1), { month: 'long' }),
