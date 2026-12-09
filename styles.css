@@ -789,7 +789,7 @@ html.reduce-balance-motion .nip65-suggest-toggle svg { transition: none; }
 /* The clear-profile question takes the Publish button's place, with the same space above. */
 #view-profile-edit .profile-clear-confirm { margin-top: 18px; }
 
-.error { color: var(--red); font-size: 13px; min-height: 18px; margin: 4px 0; }
+.error { color: var(--red); font-size: 13px; min-height: 18px; margin: 4px 0; overflow-wrap: anywhere; }
 .error:empty { display: none; }
 /* Non-destructive notice in an inline feedback slot — warm amber instead of red. */
 .error.warn { color: var(--warn); }
@@ -6285,6 +6285,7 @@ html:has(#view-main:not(.hidden) > #relax-status:not(.hidden)) .relax-status-lis
    Two lines, then the ellipsis. The host line of a payment still in flight stays on one. */
 .payment-status.is-failed .payment-status-sub {
   white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
 }
 /* More than one payment in the air at once (a boost is several keysends back to
    back): the line shows the newest, this chip counts the rest. */

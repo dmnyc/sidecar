@@ -3666,7 +3666,19 @@ async function notifyPaymentFailure(error) {
     case undefined:
     case '':
     case 'Payment failed': message = tSec('Payment failed'); break;
-    default: message = tSec('Payment failed: {{reason}}', { reason });
+    default: {
+      const clean = String(reason).replace(/\s+/g, ' ').trim();
+      const noisy = !clean || clean.length > 140
+        || /(?:^|\s)--[a-z][a-z0-9._-]*/i.test(clean)
+        || /\bUsage:\s|\s\|\s|\bexited\b[^.]{0,40}\bcode\s+\d+|\bexit\s+(?:code|status)\s+\d+/i.test(clean)
+        || /\b(?:rpc error|grpc|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|ECONNRESET|TypeError|ReferenceError|SyntaxError)\b/i.test(clean)
+        || /\bat\s+\S+\s*\([^)]*:\d+/.test(clean)
+        || /\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b/.test(clean)
+        || /^\s*[\x5b\x7b<]|<\/?[a-z][^>]*>/i.test(clean)
+        || (clean.match(/:\s/g) || []).length >= 2
+        || clean.split(/\s+/).some((w) => { const b = w.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, ''); return b.length >= 20 && /[A-Za-z]/.test(b) && /\d/.test(b); });
+      message = noisy ? tSec('Payment failed') : tSec('Payment failed: {{reason}}', { reason: clean });
+    }
   }
   notify(message);
 }

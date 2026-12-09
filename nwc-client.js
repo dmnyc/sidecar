@@ -163,9 +163,19 @@
     // relay, undecryptable response — is INDETERMINATE, and a caller that spends
     // money must verify with lookup_invoice before reporting failure.
     function asSentence(msg) {
-      const t = String(msg).trim();
-      if (!t) return t;
-      const first = t.charAt(0).toUpperCase() + t.slice(1);
+      const clean = String(msg).replace(/\s+/g, ' ').trim();
+      if (!clean) return clean;
+      const noisy = clean.length > 140
+        || /(?:^|\s)--[a-z][a-z0-9._-]*/i.test(clean)
+        || /\bUsage:\s|\s\|\s|\bexited\b[^.]{0,40}\bcode\s+\d+|\bexit\s+(?:code|status)\s+\d+/i.test(clean)
+        || /\b(?:rpc error|grpc|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|ECONNRESET|TypeError|ReferenceError|SyntaxError)\b/i.test(clean)
+        || /\bat\s+\S+\s*\([^)]*:\d+/.test(clean)
+        || /\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b/.test(clean)
+        || /^\s*[\x5b\x7b<]|<\/?[a-z][^>]*>/i.test(clean)
+        || (clean.match(/:\s/g) || []).length >= 2
+        || clean.split(/\s+/).some((w) => { const b = w.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, ''); return b.length >= 20 && /[A-Za-z]/.test(b) && /\d/.test(b); });
+      if (noisy) return 'The wallet could not complete the request.';
+      const first = clean.charAt(0).toUpperCase() + clean.slice(1);
       return /[.!?]$/.test(first) ? first : first + '.';
     }
 
