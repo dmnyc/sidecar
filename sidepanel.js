@@ -30231,11 +30231,42 @@
     } catch (_) {
       throw new Error(t("Couldn't reach {{domain}}", { domain: cb.hostname }));
     }
+    let body;
     try {
-      return (await res.json()) || {};
+      const parsed = await res.json();
+      body = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
     } catch (_) {
       return {};
     }
+    if (typeof body.reason === 'string') {
+      // Untrusted server text: keep a short, human refusal ("Amount too low"), but drop
+      // daemon crashes, CLI flags, stack traces, RPC errors, machine IDs, or long walls
+      // of text so the caller falls back to Sidecar's translated sentence instead.
+      const clean = body.reason.replace(/\s+/g, ' ').trim();
+      const noisy = !clean || clean.length > 140
+        || /(?:^|\s)--[a-z][a-z0-9._-]*/i.test(clean)
+        || /\bUsage:\s|\s\|\s|\bexited\b[^.]{0,40}\bcode\s+\d+|\bexit\s+(?:code|status)\s+\d+/i.test(clean)
+        || /\b(?:rpc error|grpc|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|ECONNRESET|TypeError|ReferenceError|SyntaxError)\b/i.test(clean)
+        || /\bat\s+\S+\s*\([^)]*:\d+/.test(clean)
+        || /\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b/.test(clean)
+        || /^\s*[\x5b\x7b<]|<\/?[a-z][^>]*>/i.test(clean)
+        || (clean.match(/:\s/g) || []).length >= 2
+        || clean.split(/\s+/).some((w) => {
+          const b = w.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, '');
+          return b.length >= 20 && /[A-Za-z]/.test(b) && /\d/.test(b);
+        });
+      if (noisy) {
+        if (clean && typeof console !== 'undefined' && console.warn) {
+          console.warn('[sidecar] LNURL invoice error from', cb.hostname, ':', clean.slice(0, 500));
+        }
+        body.reason = '';
+      } else {
+        body.reason = clean;
+      }
+    } else if ('reason' in body) {
+      body.reason = '';
+    }
+    return body;
   }
 
   async function lnAddressParams(addr) {
