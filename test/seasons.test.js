@@ -103,6 +103,16 @@ test('a developer date stands in for today, and nothing else does', () => {
   }
 });
 
+test('a year half typed into the developer date is not taken as a calendar', () => {
+  // Chrome's date field keeps "0002" while a year is being typed, and new Date(2, ...) is 1902.
+  for (const half of ['0002-12-10', '0020-12-10', '1999-12-10']) {
+    const before = Date.now();
+    const got = S.now({ devDate: half }).getTime();
+    assert.ok(got >= before - 1000 && got <= Date.now() + 1000, half + ' was taken as a date');
+  }
+  assert.equal(S.now({ devDate: '2000-01-01' }).getFullYear(), 2000);
+});
+
 // ---- the overlay ------------------------------------------------------------------------
 
 test('an edition resolves for the account wearing it, in season, and for no one else', () => {
@@ -271,6 +281,39 @@ test('the farewell clears the stored choice once the calendar has taken it off',
   assert.match(fn, /if \(!key \|\| !SEASONS\.isSeasonal\(key\) \|\| SEASONS\.resolve\(settings, pk\)\) return;/,
     'the farewell fires while the edition is still in season');
   assert.match(fn, /SIDECAR_SET_SEASONAL_FOR', pubkey: pk, theme: ''/);
+});
+
+// THE GOODBYE IS FOR AN EDITION THAT HAS GONE, not one that is back. Run against stub calls:
+// a choice left over from an earlier season comes off either way, and only out of season
+// does the panel say it is over.
+async function farewell({ worn, devDate }) {
+  const src = read('sidepanel.js');
+  const fn = src.slice(src.indexOf('const farewellSaid'), src.indexOf('// The gallery\'s special-edition slot'));
+  const calls = [], toasts = [];
+  const ctx = {
+    S, state: { activePubkey: 'alice' },
+    call: async (m) => { calls.push(m); return {}; },
+    toast: (msg) => toasts.push(msg),
+    t: (x, v) => x.replace(/\{\{(\w+)\}\}/g, (_, k) => v[k]),
+    I18N: { fmtDate: (d) => ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][d.getMonth()] },
+  };
+  vm.createContext(ctx);
+  vm.runInContext('const SEASONS = S;\n' + fn + '\nthis.go = (s) => maybeSayFarewell(s);', ctx);
+  ctx.go({ devDate, seasonalBy: { alice: worn } });
+  await new Promise((r) => setTimeout(r, 0));
+  return { cleared: calls.some((m) => m.type === 'SIDECAR_SET_SEASONAL_FOR' && m.theme === ''), toasts };
+}
+
+test('a choice from an earlier season comes off quietly when the edition is in season again', async () => {
+  assert.deepEqual(await farewell({ worn: 'borealis:2025', devDate: '2026-12-10' }), { cleared: true, toasts: [] },
+    'told the edition was over while it is in season');
+  assert.deepEqual(await farewell({ worn: 'sleepy-hollow:2025', devDate: '2026-10-20' }), { cleared: true, toasts: [] });
+});
+
+test('out of season the farewell still says so, and a choice for this season is left alone', async () => {
+  assert.deepEqual(await farewell({ worn: 'borealis:2026', devDate: '2027-01-20' }),
+    { cleared: true, toasts: ['Aurora Borealis is over for this year. It comes back in December.'] });
+  assert.deepEqual(await farewell({ worn: 'borealis:2026', devDate: '2026-12-10' }), { cleared: false, toasts: [] });
 });
 
 test('new interface text goes through t()', () => {
