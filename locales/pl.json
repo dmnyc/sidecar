@@ -2826,5 +2826,9 @@
   "Rotate left": "Obróć w lewo",
   "Rotate right": "Obróć w prawo",
   "Reset crop": "Resetuj przycinanie",
-  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "Bardzo szerokie lub wysokie obrazy wymagają przycięcia (do 3:1). Dostosuj ramkę, aby kontynuować."
+  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "Bardzo szerokie lub wysokie obrazy wymagają przycięcia (do 3:1). Dostosuj ramkę, aby kontynuować.",
+  "Align left": "Wyrównaj do lewej",
+  "Align center": "Wyśrodkuj",
+  "Align right": "Wyrównaj do prawej",
+  "Resize width": "Zmień szerokość"
 }

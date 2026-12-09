@@ -174,6 +174,14 @@ test('drawMeme draws base image, text boxes, and bottom-right sidecar.top waterm
   assert.ok(wm.y > 550 && wm.y < 600, 'watermark sits inset from bottom edge');
   assert.match(wm.font, /Manrope/);
 
+  // Watermark scales proportionally on high-res photos (no tiny pixel cap at 2048px)
+  const hiCtx = fakeCtx();
+  M.drawMeme(hiCtx, img, 2048, 2048, [M.createBox([], { id: 'hi', text: 'TEST' })], { showPlaceholders: false });
+  const hiWm = hiCtx.calls.find((c) => c.op === 'fillText' && c.text === 'sidecar.top');
+  const loPx = parseFloat((wm.font.match(/(\d+(?:\.\d+)?)px/) || [])[1] || '0');
+  const hiPx = parseFloat((hiWm.font.match(/(\d+(?:\.\d+)?)px/) || [])[1] || '0');
+  assert.ok(hiPx > loPx * 3, `2048px watermark (${hiPx}px) scales proportionally over 600px (${loPx}px)`);
+
   // Live preview mode with empty placeholder shows box rect, but NO watermark until text is entered
   const liveCtx = fakeCtx();
   const liveRects = M.drawMeme(liveCtx, img, 600, 400, [M.createBox([], { id: 'empty', text: '' })], {
@@ -599,5 +607,67 @@ test('canFitCropPreset disables ratios that cannot meet the 200px minimum and fl
   assert.equal(M.canFitCropPreset(300, 1200, 9 / 16), true, '9:16 fits after 90° rotation (300x533)');
   assert.equal(M.canFitCropPreset(300, 1200, 16 / 9), false, '16:9 fails after 90° rotation (300x168)');
   assert.equal(M.canFitCropPreset(300, 1200, 3 / 1), false, '3:1 fails after 90° rotation (300x100)');
+});
+
+test('text alignment and explicit box width support top-left and bottom-right blocks', () => {
+  assert.equal(M.normalizeAlign('left'), 'left');
+  assert.equal(M.normalizeAlign('right'), 'right');
+  assert.equal(M.normalizeAlign('center'), 'center');
+  assert.equal(M.normalizeAlign('justify'), 'center');
+  assert.equal(M.normalizeAlign(undefined), 'center');
+
+  // Legacy box without align defaults cleanly to center
+  const legacy = M.clampBox({ id: 'old', text: 'hello' });
+  assert.equal(legacy.align, 'center');
+  assert.equal(legacy.w, M.DEFAULT_WIDTH);
+
+  // createBox inherits alignment from previous box
+  const first = M.createBox([], { align: 'left' });
+  const second = M.createBox([first]);
+  assert.equal(second.align, 'left');
+
+  // Narrow top-left (left-aligned) and bottom-right (right-aligned) blocks wrap independently
+  // and render at their respective left/right edges without overlapping horizontally.
+  const ctx = fakeCtx();
+  const topLeft = M.createBox([], {
+    id: 'tl',
+    text: 'What are you trying to tell me? That I can dodge bullets?',
+    x: 0.24,
+    y: 0.16,
+    w: 0.42,
+    align: 'left',
+  });
+  const bottomRight = M.createBox([topLeft], {
+    id: 'br',
+    text: "No, Neo. I'm trying to tell you that when you're ready, you won't have to",
+    x: 0.76,
+    y: 0.84,
+    w: 0.42,
+    align: 'right',
+  });
+
+  const tlLayout = M.measureBoxLayout(ctx, topLeft, 800, 800);
+  const brLayout = M.measureBoxLayout(ctx, bottomRight, 800, 800);
+  assert.ok(tlLayout.lines.length >= 2, 'narrow top-left box wraps into multiple lines');
+  assert.ok(brLayout.lines.length >= 2, 'narrow bottom-right box wraps into multiple lines');
+  assert.ok(tlLayout.rect.left < 0.08, 'top-left box sits near left edge');
+  assert.ok(tlLayout.rect.left + tlLayout.rect.width < 0.52, 'top-left box stays in left half');
+  assert.ok(brLayout.rect.left > 0.48, 'bottom-right box stays in right half');
+  assert.ok(brLayout.rect.left + brLayout.rect.width > 0.92, 'bottom-right box sits near right edge');
+  assert.ok(tlLayout.textX < tlLayout.cx, 'left-aligned textX sits left of box center');
+  assert.ok(brLayout.textX > brLayout.cx, 'right-aligned textX sits right of box center');
+
+  M.drawMeme(ctx, { fake: true }, 800, 800, [topLeft, bottomRight], { showPlaceholders: false });
+  const fills = ctx.calls.filter((c) => c.op === 'fillText' && c.text !== 'sidecar.top');
+  assert.ok(fills.some((c) => c.textAlign === 'left' && Math.abs(c.x - tlLayout.textX) < 0.01), 'left-aligned lines draw with textAlign=left');
+  assert.ok(fills.some((c) => c.textAlign === 'right' && Math.abs(c.x - brLayout.textX) < 0.01), 'right-aligned lines draw with textAlign=right');
+
+  // Round-trip through serialize/deserialize preserves align and custom width
+  const saved = M.serializeMemeState([topLeft, bottomRight]);
+  const restored = M.deserializeState(saved);
+  assert.equal(restored.boxes[0].align, 'left');
+  assert.equal(restored.boxes[0].w, 0.42);
+  assert.equal(restored.boxes[1].align, 'right');
+  assert.equal(restored.boxes[1].w, 0.42);
 });
 

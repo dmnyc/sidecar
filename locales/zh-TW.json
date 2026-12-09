@@ -2538,5 +2538,9 @@
   "Rotate left": "向左旋轉",
   "Rotate right": "向右旋轉",
   "Reset crop": "重設裁切",
-  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "過寬或過高的圖片需要先裁切（最大 3:1）。調整裁切框以繼續。"
+  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "過寬或過高的圖片需要先裁切（最大 3:1）。調整裁切框以繼續。",
+  "Align left": "靠左對齊",
+  "Align center": "置中對齊",
+  "Align right": "靠右對齊",
+  "Resize width": "調整寬度"
 }

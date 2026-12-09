@@ -2634,5 +2634,9 @@
   "Rotate left": "چرخش به چپ",
   "Rotate right": "چرخش به راست",
   "Reset crop": "بازنشانی برش",
-  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "تصاویر خیلی عریض یا بلند نیاز به برش دارند (تا نسبت ۳:۱). برای ادامه کادر را تنظیم کنید."
+  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "تصاویر خیلی عریض یا بلند نیاز به برش دارند (تا نسبت ۳:۱). برای ادامه کادر را تنظیم کنید.",
+  "Align left": "چپ‌چین",
+  "Align center": "وسط‌چین",
+  "Align right": "راست‌چین",
+  "Resize width": "تغییر عرض"
 }

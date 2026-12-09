@@ -2634,5 +2634,9 @@
   "Rotate left": "Sola döndür",
   "Rotate right": "Sağa döndür",
   "Reset crop": "Kırpmayı sıfırla",
-  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "Çok geniş veya uzun görseller kırpılmalıdır (en fazla 3:1). Devam etmek için çerçeveyi ayarlayın."
+  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "Çok geniş veya uzun görseller kırpılmalıdır (en fazla 3:1). Devam etmek için çerçeveyi ayarlayın.",
+  "Align left": "Sola hizala",
+  "Align center": "Ortala",
+  "Align right": "Sağa hizala",
+  "Resize width": "Genişliği ayarla"
 }

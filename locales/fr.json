@@ -2730,5 +2730,9 @@
   "Rotate left": "Pivoter à gauche",
   "Rotate right": "Pivoter à droite",
   "Reset crop": "Réinitialiser le recadrage",
-  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "Les images très larges ou très hautes doivent être recadrées (jusqu’à 3:1). Ajustez le cadre pour continuer."
+  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "Les images très larges ou très hautes doivent être recadrées (jusqu’à 3:1). Ajustez le cadre pour continuer.",
+  "Align left": "Aligner à gauche",
+  "Align center": "Centrer",
+  "Align right": "Aligner à droite",
+  "Resize width": "Ajuster la largeur"
 }

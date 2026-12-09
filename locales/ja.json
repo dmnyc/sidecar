@@ -2538,5 +2538,9 @@
   "Rotate left": "左に回転",
   "Rotate right": "右に回転",
   "Reset crop": "切り抜きをリセット",
-  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "極端に横長または縦長の画像は切り抜きが必要です（最大 3:1）。枠を調整して続行してください。"
+  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "極端に横長または縦長の画像は切り抜きが必要です（最大 3:1）。枠を調整して続行してください。",
+  "Align left": "左揃え",
+  "Align center": "中央揃え",
+  "Align right": "右揃え",
+  "Resize width": "幅を変更"
 }

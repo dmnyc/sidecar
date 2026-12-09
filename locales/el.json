@@ -2634,5 +2634,9 @@
   "Rotate left": "Περιστροφή αριστερά",
   "Rotate right": "Περιστροφή δεξιά",
   "Reset crop": "Επαναφορά περικοπής",
-  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "Οι πολύ φαρδιές ή ψηλές εικόνες χρειάζονται περικοπή (έως 3:1). Προσάρμοσε το πλαίσιο για να συνεχίσεις."
+  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "Οι πολύ φαρδιές ή ψηλές εικόνες χρειάζονται περικοπή (έως 3:1). Προσάρμοσε το πλαίσιο για να συνεχίσεις.",
+  "Align left": "Στοίχιση αριστερά",
+  "Align center": "Στοίχιση στο κέντρο",
+  "Align right": "Στοίχιση δεξιά",
+  "Resize width": "Αλλαγή πλάτους"
 }
