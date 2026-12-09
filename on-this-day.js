@@ -1277,12 +1277,18 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '12-24': [
     { year: 1818, text: "Silent Night was sung for the first time, in a church in Oberndorf, to a guitar." },
+    // 1.20.1. The Treaty of Ghent article ("signed on 24 December 1814, in the city of Ghent, United Netherlands").
+    { year: 1814, text: "The United States and Britain signed the Treaty of Ghent in Belgium, ending the War of 1812." }, // Wikipedia, Treaty of Ghent
   ],
   '12-25': [
     { year: 1066, text: "William the Conqueror was crowned King of England at Westminster Abbey on Christmas Day." },
+    // 1.20.1. The Johann Georg Palitzsch and Halley's Comet articles (recovered on 25 December 1758 near Dresden).
+    { year: 1758, text: "German farmer Johann Georg Palitzsch spotted Halley's Comet, confirming Edmond Halley's prediction of its return." }, // Wikipedia, Johann Georg Palitzsch
   ],
   '12-26': [
     { year: 1898, text: "Marie and Pierre Curie announced they had found a new, highly radioactive element called radium." }, // French Academy of Sciences
+    // 1.20.1. The Charles Babbage article ("born 26 December 1791" in London, England).
+    { year: 1791, text: "Charles Babbage, who conceived the programmable mechanical computer, was born in London." }, // Wikipedia, Charles Babbage
   ],
   '12-27': [
     { year: 1831, text: "Charles Darwin set sail from Plymouth on HMS Beagle." },

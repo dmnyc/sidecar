@@ -351,6 +351,10 @@
     // published in Scribner's Monthly, January 1872, now known as In the Bleak Midwinter; its
     // first four lines, run together as the Dickinson entry is. A writer the list did not have.
     { text: 'In the bleak mid-winter frosty wind made moan, earth stood hard as iron, water like a stone.', who: 'Christina Rossetti, 1872' },
+    // 1.20.1. Checked against the Standard Ebooks text of The Count of Monte Cristo (1846
+    // Chapman & Hall translation), chapter CXVII, Edmond Dantes's farewell letter. A writer
+    // the list did not already have.
+    { text: 'There is neither happiness nor misery in the world; there is only the comparison of one state with another, nothing more.', who: 'Alexandre Dumas, 1846' },
   ];
 
   // NEVER THE SAME ONE TWICE RUNNING. Independent draws from a short list collide often

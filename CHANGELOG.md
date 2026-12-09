@@ -9,6 +9,16 @@ Update that section alongside this file as part of every release. The newest hea
 always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
 has entries, and that heading becomes the version heading when the release is cut.
 
+## [1.20.1] — 2026-12-09
+
+### Added
+- **Memeify: add meme text, crop, and rotate staged photos and local animated GIFs before posting.** Tap the **T | crop** pill on any staged photo or local GIF in the panel or full-size composer to add up to five draggable caption boxes across nine bundled local fonts (with magnetic center and rule-of-thirds snap guides — hold Alt/Option to place freely), crop with Free, 1:1, 4:5, 16:9, or eight extra ratios behind **…** (unusable ratios grey out automatically on small photos), or rotate in 90° steps. Edits stay non-destructive in your browser until you post or upload early, local animated GIFs stay animated, plain crops stay watermark-free, and captioned memes carry a quiet `sidecar.top` corner mark. You can also download the edited file without posting.
+
+### Fixed
+- **No phantom blank lines when pasting links or attaching media URLs.** The composer no longer turns invisible empty blocks, trailing newlines before blocks, or cut media-URL lines into stray blank lines in Preview or published notes, and restores spacing cleanly when a link preview lookup misses.
+- **Plain, wrapped Lightning payment errors.** Technical dumps from a Lightning address server, NWC wallet, or CLINK offer (CLI flags, stack traces, gRPC errors, long machine IDs) are replaced with Sidecar’s plain translated wording while keeping short human refusals intact, and error text wraps cleanly without clipping or scrolling sideways.
+- **A last-season special edition comes off quietly when its season returns.** Wearing an edition from an earlier year no longer flashes an “out of season” farewell once that season is open again; the old choice clears quietly and the arrival card offers this year’s edition. The developer date preview also ignores incomplete years before 2000.
+
 ## [1.20.0] — 2026-12-07
 
 ### Added
