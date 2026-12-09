@@ -2730,5 +2730,9 @@
   "Rotate left": "Girar a la izquierda",
   "Rotate right": "Girar a la derecha",
   "Reset crop": "Restablecer recorte",
-  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "Las imágenes muy anchas o altas necesitan recorte (hasta 3:1). Ajusta el marco para continuar."
+  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "Las imágenes muy anchas o altas necesitan recorte (hasta 3:1). Ajusta el marco para continuar.",
+  "Align left": "Alinear a la izquierda",
+  "Align center": "Centrar",
+  "Align right": "Alinear a la derecha",
+  "Resize width": "Cambiar ancho"
 }

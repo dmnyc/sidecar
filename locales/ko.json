@@ -2538,5 +2538,9 @@
   "Rotate left": "왼쪽으로 회전",
   "Rotate right": "오른쪽으로 회전",
   "Reset crop": "자르기 초기화",
-  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "너무 넓거나 긴 이미지는 자르기가 필요합니다 (최대 3:1). 계속하려면 프레임을 조정하세요."
+  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "너무 넓거나 긴 이미지는 자르기가 필요합니다 (최대 3:1). 계속하려면 프레임을 조정하세요.",
+  "Align left": "왼쪽 정렬",
+  "Align center": "가운데 정렬",
+  "Align right": "오른쪽 정렬",
+  "Resize width": "너비 조절"
 }

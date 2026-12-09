@@ -2730,5 +2730,9 @@
   "Rotate left": "Ruota a sinistra",
   "Rotate right": "Ruota a destra",
   "Reset crop": "Ripristina ritaglio",
-  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "Le immagini molto larghe o alte richiedono un ritaglio (fino a 3:1). Regola la cornice per continuare."
+  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "Le immagini molto larghe o alte richiedono un ritaglio (fino a 3:1). Regola la cornice per continuare.",
+  "Align left": "Allinea a sinistra",
+  "Align center": "Centra",
+  "Align right": "Allinea a destra",
+  "Resize width": "Ridimensiona larghezza"
 }

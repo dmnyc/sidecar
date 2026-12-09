@@ -2634,5 +2634,9 @@
   "Rotate left": "Nach links drehen",
   "Rotate right": "Nach rechts drehen",
   "Reset crop": "Zuschnitt zurücksetzen",
-  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "Sehr breite oder hohe Bilder müssen zugeschnitten werden (bis 3:1). Passe den Rahmen an, um fortzufahren."
+  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "Sehr breite oder hohe Bilder müssen zugeschnitten werden (bis 3:1). Passe den Rahmen an, um fortzufahren.",
+  "Align left": "Linksbündig",
+  "Align center": "Zentriert",
+  "Align right": "Rechtsbündig",
+  "Resize width": "Breite ändern"
 }

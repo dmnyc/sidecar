@@ -15,8 +15,12 @@
   const DEFAULT_SIZE = 0.095;
   const MIN_SIZE = 0.04;
   const MAX_SIZE = 0.24;
-  const MIN_WIDTH = 0.25;
+  const DEFAULT_WIDTH = 0.92;
+  const MIN_WIDTH = 0.2;
+  const MAX_WIDTH = 0.96;
   const SIZE_STEP = 0.014;
+  const MEME_ALIGNS = ['left', 'center', 'right'];
+  const ALIGN_SET = new Set(MEME_ALIGNS);
   const SPAWN_SPOTS = [0.86, 0.14, 0.5, 0.32, 0.68];
   // Alignment guides for dragging caption boxes: horizontal center (x = 0.5) plus
   // vertical center (y = 0.5) and upper/lower thirds (y = 1/3, 2/3).
@@ -232,6 +236,10 @@
 
   // ---- Text boxes ----
 
+  function normalizeAlign(align) {
+    return ALIGN_SET.has(align) ? align : 'center';
+  }
+
   function clampBox(box) {
     const src = box || {};
     return {
@@ -239,10 +247,11 @@
       text: typeof src.text === 'string' ? src.text.slice(0, 400) : '',
       x: clamp(src.x != null ? src.x : 0.5, 0.06, 0.94),
       y: clamp(src.y != null ? src.y : 0.86, 0.06, 0.94),
-      w: clamp(src.w != null ? src.w : 0.92, 0.25, 0.96),
+      w: clamp(src.w != null ? src.w : DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH),
       size: clamp(src.size != null ? src.size : DEFAULT_SIZE, MIN_SIZE, MAX_SIZE),
       font: fontFor(src.font).id,
       ink: inkFor(src.ink).id,
+      align: normalizeAlign(src.align),
       caps: src.caps !== false,
     };
   }
@@ -270,10 +279,11 @@
       text: '',
       x: 0.5,
       y: pickSpawnY(list),
-      w: 0.92,
+      w: DEFAULT_WIDTH,
       size: prev && prev.size != null ? prev.size : DEFAULT_SIZE,
       font: prev && prev.font ? prev.font : MEME_FONTS[0].id,
       ink: prev && prev.ink ? prev.ink : MEME_INKS[0].id,
+      align: prev && prev.align ? normalizeAlign(prev.align) : 'center',
       caps: prev && prev.caps !== undefined ? prev.caps : true,
     };
     return clampBox(Object.assign(base, overrides || {}));
@@ -397,7 +407,7 @@
 
   // Computes exact pixel geometry and normalized (0..1) hit rect for one text box on an
   // image of size imgW x imgH. Both the live stage (via transform) and export canvas call this.
-  function measureBoxLayout(ctx, box, imgW, imgH, { placeholder = '' } = {}) {
+  function measureBoxLayout(ctx, box, imgW, imgH, { placeholder = '', showWrapBounds = false } = {}) {
     const b = clampBox(box);
     const fontSpec = fontFor(b.font);
     const inkSpec = inkFor(b.ink);
@@ -417,7 +427,13 @@
     let maxLineW = 0;
     for (const l of lines) maxLineW = Math.max(maxLineW, widthOf(l));
 
-    const contentW = Math.max(fontPx * 2.2, Math.min(maxPx, maxLineW + strokePx * 1.5));
+    // Centered boxes at the default width hug their text tightly so short labels drag freely
+    // anywhere on the photo. Narrowed boxes, left/right-aligned boxes, and boxes actively being
+    // width-resized hold their explicit column width so justification and wrap edges stay steady.
+    const useExplicitW = !!(showWrapBounds || b.align !== 'center' || b.w < DEFAULT_WIDTH - 0.005);
+    const contentW = useExplicitW
+      ? Math.max(fontPx * 2.2, maxPx)
+      : Math.max(fontPx * 2.2, Math.min(maxPx, maxLineW + strokePx * 1.5));
     const totalH = Math.max(lineHeight, lines.length * lineHeight);
     const padX = Math.max(8, fontPx * 0.25);
     const padY = Math.max(6, fontPx * 0.18);
@@ -426,11 +442,18 @@
 
     const cx = clamp(b.x * imgW, boxW / 2, Math.max(boxW / 2, imgW - boxW / 2));
     const cy = clamp(b.y * imgH, boxH / 2, Math.max(boxH / 2, imgH - boxH / 2));
+    const innerHalf = Math.max(0, boxW / 2 - padX);
+    const textX = b.align === 'left'
+      ? cx - innerHalf + strokePx * 0.5
+      : b.align === 'right'
+        ? cx + innerHalf - strokePx * 0.5
+        : cx;
 
     return {
       box: b,
       fontSpec,
       inkSpec,
+      align: b.align,
       fontPx,
       lineHeight,
       strokePx,
@@ -438,12 +461,14 @@
       isPlaceholder,
       cx,
       cy,
+      textX,
       rect: {
         id: b.id,
         left: clamp((cx - boxW / 2) / imgW, 0, 1),
         top: clamp((cy - boxH / 2) / imgH, 0, 1),
         width: clamp(boxW / imgW, 0, 1),
         height: clamp(boxH / imgH, 0, 1),
+        padNorm: (padX * 2) / imgW,
       },
     };
   }
@@ -480,20 +505,23 @@
 
   // Draws the base image (unless already painted with skipClear), every text box, and the
   // corner watermark whenever caption text is present. Returns measured normalized hit rects.
-  function drawMeme(ctx, sourceImg, imgW, imgH, boxes, { showPlaceholders = false, placeholderText = '', skipClear = false } = {}) {
+  function drawMeme(ctx, sourceImg, imgW, imgH, boxes, { showPlaceholders = false, placeholderText = '', skipClear = false, wrapBoundsId = null } = {}) {
     if (!ctx || !(imgW > 0 && imgH > 0)) return [];
     if (!skipClear) ctx.clearRect(0, 0, imgW, imgH);
     if (sourceImg) ctx.drawImage(sourceImg, 0, 0, imgW, imgH);
 
     const rects = [];
     for (const rawBox of boxes || []) {
-      const layout = measureBoxLayout(ctx, rawBox, imgW, imgH, { placeholder: placeholderText });
+      const layout = measureBoxLayout(ctx, rawBox, imgW, imgH, {
+        placeholder: placeholderText,
+        showWrapBounds: !!(wrapBoundsId && rawBox && rawBox.id === wrapBoundsId),
+      });
       if (showPlaceholders) rects.push(layout.rect);
       if (layout.isPlaceholder && !showPlaceholders) continue;
 
       ctx.save();
       ctx.font = cssFont(layout.fontSpec, layout.fontPx);
-      ctx.textAlign = 'center';
+      ctx.textAlign = layout.align;
       ctx.textBaseline = 'middle';
       ctx.lineJoin = 'round';
       ctx.miterLimit = 2;
@@ -507,8 +535,8 @@
         const line = layout.lines[i];
         if (!line) continue;
         const y = startY + i * layout.lineHeight;
-        ctx.strokeText(line, layout.cx, y);
-        ctx.fillText(line, layout.cx, y);
+        ctx.strokeText(line, layout.textX, y);
+        ctx.fillText(line, layout.textX, y);
       }
       ctx.restore();
     }
@@ -1590,6 +1618,8 @@
       let busy = false;
       let closed = false;
       let dragJustEnded = false;
+      let resizingWidthId = null;
+      const latestRects = new Map();
 
       const placeholderLabel = t('Type meme text…');
 
@@ -1792,6 +1822,31 @@
         textContent: 'AA',
       });
 
+      const alignDefs = [
+        { id: 'left', icon: 'align-left', label: t('Align left') },
+        { id: 'center', icon: 'align-center', label: t('Align center') },
+        { id: 'right', icon: 'align-right', label: t('Align right') },
+      ];
+      const alignBtns = alignDefs.map((a) => {
+        const b = h('button', {
+          className: 'secondary meme-ctrl-btn meme-align-btn',
+          type: 'button',
+          title: a.label,
+          'aria-label': a.label,
+          'aria-pressed': a.id === 'center' ? 'true' : 'false',
+        }, [icon(a.icon)]);
+        b.dataset.align = a.id;
+        b.addEventListener('click', () => {
+          const cur = getActive();
+          if (!cur) return;
+          cur.align = a.id;
+          syncControls();
+          drawNow();
+        });
+        return b;
+      });
+      const alignGroup = h('div', { className: 'meme-align-group', role: 'group', 'aria-label': t('Align center') }, alignBtns);
+
       const inkLabels = {
         white: t('White text with black border'),
         black: t('Black text with white border'),
@@ -1822,7 +1877,7 @@
       });
       const inkGroup = h('div', { className: 'meme-ink-group' }, inkBtns);
       const sizeGroup = h('div', { className: 'meme-size-group' }, [smallerBtn, largerBtn, capsBtn]);
-      const controls = h('div', { className: 'meme-controls' }, [fontSelect, sizeGroup, inkGroup]);
+      const controls = h('div', { className: 'meme-controls' }, [fontSelect, sizeGroup, alignGroup, inkGroup]);
       const textTools = h('div', { className: 'meme-tool-pane' }, [inputRow, controls]);
 
       // ---- Crop & rotate panel controls ----
@@ -1956,6 +2011,7 @@
         largerBtn.disabled = !hasBox || cur.size >= MAX_SIZE - 0.001;
         capsBtn.disabled = !hasBox;
         addBoxBtn.disabled = busy || boxes.length >= MAX_BOXES;
+        for (const b of alignBtns) b.disabled = !hasBox;
         for (const b of inkBtns) b.disabled = !hasBox;
 
         if (cur) {
@@ -1963,6 +2019,12 @@
           fontSelect.value = cur.font;
           capsBtn.setAttribute('aria-pressed', cur.caps ? 'true' : 'false');
           capsBtn.classList.toggle('is-active', !!cur.caps);
+          const curAlign = normalizeAlign(cur.align);
+          for (const b of alignBtns) {
+            const on = b.dataset.align === curAlign;
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            b.classList.toggle('is-active', on);
+          }
           for (const b of inkBtns) {
             const on = b.dataset.ink === cur.ink;
             b.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -1972,6 +2034,10 @@
           textInput.value = '';
           capsBtn.setAttribute('aria-pressed', 'false');
           capsBtn.classList.remove('is-active');
+          for (const b of alignBtns) {
+            b.setAttribute('aria-pressed', 'false');
+            b.classList.remove('is-active');
+          }
           for (const b of inkBtns) {
             b.setAttribute('aria-pressed', 'false');
             b.classList.remove('is-active');
@@ -2113,6 +2179,8 @@
       }
 
       function renderOverlayBoxes(rects) {
+        latestRects.clear();
+        for (const r of rects) latestRects.set(r.id, r);
         const existingById = new Map();
         for (const el of [...overlayBoxes.children]) existingById.set(el.dataset.boxId, el);
         const keep = new Set(rects.map((r) => r.id));
@@ -2138,6 +2206,93 @@
               e.stopPropagation();
               removeBox(rect.id);
             });
+
+            const makeWidthHandle = (side) => {
+              const wh = h('button', {
+                className: 'meme-box-width ' + (side === 'left' ? 'meme-box-w-l' : 'meme-box-w-r'),
+                type: 'button',
+                title: t('Resize width'),
+                'aria-label': t('Resize width'),
+              });
+              wh.dataset.side = side;
+              wh.addEventListener('pointerdown', (e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                const cur = boxes.find((b) => b.id === rect.id);
+                if (!cur) return;
+                activeId = cur.id;
+                resizingWidthId = cur.id;
+                syncControls();
+                try { wh.setPointerCapture(e.pointerId); } catch (_) {}
+                const startX = e.clientX;
+                const startRect = latestRects.get(cur.id) || { left: cur.x - cur.w / 2, width: cur.w, padNorm: 0 };
+                const padNorm = startRect.padNorm || 0;
+                const anchorLeft = startRect.left;
+                const anchorRight = startRect.left + startRect.width;
+                const startVisW = startRect.width;
+                const stageRect = stage.getBoundingClientRect();
+                const onMove = (ev) => {
+                  const dxNorm = (ev.clientX - startX) / Math.max(1, stageRect.width);
+                  const minVisW = MIN_WIDTH + padNorm;
+                  if (side === 'right') {
+                    const maxVisW = Math.min(0.98, Math.max(minVisW, 1 - anchorLeft));
+                    const visW = clamp(startVisW + dxNorm, minVisW, maxVisW);
+                    cur.w = clamp(visW - padNorm, MIN_WIDTH, MAX_WIDTH);
+                    const actualVisW = Math.min(maxVisW, cur.w + padNorm);
+                    cur.x = clamp(anchorLeft + actualVisW / 2, 0.06, 0.94);
+                  } else {
+                    const maxVisW = Math.min(0.98, Math.max(minVisW, anchorRight));
+                    const visW = clamp(startVisW - dxNorm, minVisW, maxVisW);
+                    cur.w = clamp(visW - padNorm, MIN_WIDTH, MAX_WIDTH);
+                    const actualVisW = Math.min(maxVisW, cur.w + padNorm);
+                    cur.x = clamp(anchorRight - actualVisW / 2, 0.06, 0.94);
+                  }
+                  scheduleDraw();
+                };
+                const onUp = () => {
+                  resizingWidthId = null;
+                  wh.removeEventListener('pointermove', onMove);
+                  wh.removeEventListener('pointerup', onUp);
+                  wh.removeEventListener('pointercancel', onUp);
+                  drawNow();
+                  dragJustEnded = true;
+                  setTimeout(() => { dragJustEnded = false; }, 0);
+                };
+                wh.addEventListener('pointermove', onMove);
+                wh.addEventListener('pointerup', onUp);
+                wh.addEventListener('pointercancel', onUp);
+              });
+              wh.addEventListener('keydown', (e) => {
+                if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+                e.stopPropagation();
+                e.preventDefault();
+                const cur = boxes.find((b) => b.id === rect.id);
+                if (!cur) return;
+                const r = latestRects.get(cur.id) || { left: cur.x - cur.w / 2, width: cur.w, padNorm: 0 };
+                const padNorm = r.padNorm || 0;
+                const delta = (e.key === 'ArrowRight' ? 0.04 : -0.04);
+                const minVisW = MIN_WIDTH + padNorm;
+                if (side === 'right') {
+                  const anchorLeft = r.left;
+                  const maxVisW = Math.min(0.98, Math.max(minVisW, 1 - anchorLeft));
+                  const visW = clamp(r.width + delta, minVisW, maxVisW);
+                  cur.w = clamp(visW - padNorm, MIN_WIDTH, MAX_WIDTH);
+                  const actualVisW = Math.min(maxVisW, cur.w + padNorm);
+                  cur.x = clamp(anchorLeft + actualVisW / 2, 0.06, 0.94);
+                } else {
+                  const anchorRight = r.left + r.width;
+                  const maxVisW = Math.min(0.98, Math.max(minVisW, anchorRight));
+                  const visW = clamp(r.width - delta, minVisW, maxVisW);
+                  cur.w = clamp(visW - padNorm, MIN_WIDTH, MAX_WIDTH);
+                  const actualVisW = Math.min(maxVisW, cur.w + padNorm);
+                  cur.x = clamp(anchorRight - actualVisW / 2, 0.06, 0.94);
+                }
+                drawNow();
+              });
+              return wh;
+            };
+            const leftWidthHandle = makeWidthHandle('left');
+            const rightWidthHandle = makeWidthHandle('right');
 
             const scaleHandle = h('button', {
               className: 'meme-box-scale',
@@ -2192,8 +2347,9 @@
               el.classList.add('is-dragging');
               const startX = e.clientX;
               const startY = e.clientY;
-              const origX = cur.x;
-              const origY = cur.y;
+              const startRect = latestRects.get(cur.id);
+              const origX = startRect ? clamp(startRect.left + startRect.width / 2, 0.06, 0.94) : cur.x;
+              const origY = startRect ? clamp(startRect.top + startRect.height / 2, 0.06, 0.94) : cur.y;
               let moved = false;
               const stageRect = stage.getBoundingClientRect();
               const onMove = (ev) => {
@@ -2221,6 +2377,11 @@
                 el.removeEventListener('pointercancel', onUp);
                 if (moved) {
                   drawNow();
+                  const endRect = latestRects.get(cur.id);
+                  if (endRect) {
+                    cur.x = clamp(endRect.left + endRect.width / 2, 0.06, 0.94);
+                    cur.y = clamp(endRect.top + endRect.height / 2, 0.06, 0.94);
+                  }
                   dragJustEnded = true;
                   setTimeout(() => { dragJustEnded = false; }, 0);
                 } else if (wasActive || !cur.text) {
@@ -2245,7 +2406,7 @@
               else if (e.key === 'Enter') { e.preventDefault(); selectBox(cur.id, true); }
             });
 
-            el.append(rmBtn, scaleHandle);
+            el.append(leftWidthHandle, rightWidthHandle, rmBtn, scaleHandle);
             overlayBoxes.append(el);
           }
           el.classList.toggle('is-active', rect.id === activeId);
@@ -2321,6 +2482,7 @@
           showPlaceholders: true,
           placeholderText: placeholderLabel,
           skipClear: true,
+          wrapBoundsId: resizingWidthId,
         });
         ctx.restore();
         renderOverlayBoxes(rects);
@@ -2521,7 +2683,7 @@
       addBoxBtn.addEventListener('click', () => {
         if (boxes.length >= MAX_BOXES) return;
         const cur = getActive();
-        const nb = createBox(boxes, cur ? { font: cur.font, ink: cur.ink, caps: cur.caps, size: cur.size } : {});
+        const nb = createBox(boxes, cur ? { font: cur.font, ink: cur.ink, align: cur.align, caps: cur.caps, size: cur.size } : {});
         boxes.push(nb);
         selectBox(nb.id, true);
       });
@@ -2708,13 +2870,16 @@
     WATERMARK_TEXT,
     MEME_FONTS,
     MEME_INKS,
+    MEME_ALIGNS,
     CROP_PRESETS,
     MORE_CROP_PRESETS,
     SPAWN_SPOTS,
     SNAP_GUIDES_X,
     SNAP_GUIDES_Y,
     SNAP_THRESHOLD_PX,
+    DEFAULT_WIDTH,
     MIN_WIDTH,
+    MAX_WIDTH,
     MIN_SIZE,
     MAX_SIZE,
     MAX_BOXES,
@@ -2738,6 +2903,7 @@
     fitCropToRatio,
     canFitCropPreset,
     autoCropForRatio,
+    normalizeAlign,
     createBox,
     clampBox,
     snapBoxPosition,

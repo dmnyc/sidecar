@@ -437,10 +437,55 @@ test('full-size composer + themes + narrow 320px + RTL: Memeify works and fits w
     const tabText = await tab.evaluate(`document.querySelector('.meme-text-input').value`);
     assert.equal(tabText, 'PAR AVION MEME', 'full-size tab inherits saved meme state from panel');
 
-    // Add a second box and verify full-size modal width & zero overflow
+    // Bottom box: long caption, right-aligned, narrowed via left side handle -> stays anchored bottom-right
+    assert.ok(await tab.evaluate(setVal('.meme-text-input', "No, Neo. I'm trying to tell you that when you're ready, you won't have to")));
+    assert.ok(await tab.evaluate(click('.meme-align-btn[data-align="right"]')));
+    assert.equal(await tab.evaluate(`document.querySelector('.meme-align-btn[data-align="right"]').getAttribute('aria-pressed')`), 'true');
+    const rightBlock = await tab.evaluate(`(() => {
+      const box = document.querySelector('.meme-box.is-active');
+      const handle = box.querySelector('.meme-box-w-l');
+      const stage = document.querySelector('.meme-stage');
+      const sr = stage.getBoundingClientRect();
+      const beforeLeft = parseFloat(box.style.left);
+      const beforeRight = beforeLeft + parseFloat(box.style.width);
+      const hr = handle.getBoundingClientRect();
+      const sx = hr.left + hr.width / 2;
+      const sy = hr.top + hr.height / 2;
+      handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 2, clientX: sx, clientY: sy }));
+      handle.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 2, clientX: sx + sr.width * 0.44, clientY: sy }));
+      handle.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 2, clientX: sx + sr.width * 0.44, clientY: sy }));
+      const afterLeft = parseFloat(box.style.left);
+      const afterW = parseFloat(box.style.width);
+      return { beforeLeft, beforeRight, afterLeft, afterW, afterRight: afterLeft + afterW };
+    })()`);
+    assert.ok(rightBlock.afterW < 58, `left handle narrowed bottom-right box (w=${rightBlock.afterW}%)`);
+    assert.ok(rightBlock.afterLeft > 40, `bottom-right box sits in right half (left=${rightBlock.afterLeft}%)`);
+    assert.ok(Math.abs(rightBlock.afterRight - rightBlock.beforeRight) < 3, `right edge stayed anchored (${rightBlock.beforeRight}% -> ${rightBlock.afterRight}%)`);
+
+    // Add a second box at top: left-aligned, narrowed via right side handle -> stays anchored top-left
     assert.ok(await tab.evaluate(click('.meme-add-btn')));
     await until(() => tab.evaluate(`document.querySelectorAll('.meme-box').length === 2`));
-    assert.ok(await tab.evaluate(setVal('.meme-text-input', 'FULL SIZE TAB')));
+    assert.ok(await tab.evaluate(setVal('.meme-text-input', 'What are you trying to tell me? That I can dodge bullets?')));
+    assert.ok(await tab.evaluate(click('.meme-align-btn[data-align="left"]')));
+    const leftBlock = await tab.evaluate(`(() => {
+      const box = document.querySelector('.meme-box.is-active');
+      const handle = box.querySelector('.meme-box-w-r');
+      const stage = document.querySelector('.meme-stage');
+      const sr = stage.getBoundingClientRect();
+      const beforeLeft = parseFloat(box.style.left);
+      const hr = handle.getBoundingClientRect();
+      const sx = hr.left + hr.width / 2;
+      const sy = hr.top + hr.height / 2;
+      handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 3, clientX: sx, clientY: sy }));
+      handle.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 3, clientX: sx - sr.width * 0.44, clientY: sy }));
+      handle.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 3, clientX: sx - sr.width * 0.44, clientY: sy }));
+      const afterLeft = parseFloat(box.style.left);
+      const afterW = parseFloat(box.style.width);
+      return { beforeLeft, afterLeft, afterW, afterRight: afterLeft + afterW };
+    })()`);
+    assert.ok(leftBlock.afterW < 58, `right handle narrowed top-left box (w=${leftBlock.afterW}%)`);
+    assert.ok(leftBlock.afterRight < 60, `top-left box sits in left half (right=${leftBlock.afterRight}%)`);
+    assert.ok(Math.abs(leftBlock.afterLeft - leftBlock.beforeLeft) < 3, `left edge stayed anchored (${leftBlock.beforeLeft}% -> ${leftBlock.afterLeft}%)`);
     await sleep(150);
 
     const tabMetrics = await tab.evaluate(`(() => {
@@ -463,6 +508,25 @@ test('full-size composer + themes + narrow 320px + RTL: Memeify works and fits w
     assert.ok(await tab.evaluate(click('.meme-apply-btn')));
     await until(() => tab.evaluate(`!document.querySelector('.meme-overlay')`));
     assert.equal(await tab.evaluate('window.__uploads.length'), 0, 'tab Apply never uploads');
+
+    // Reopen and confirm saved align & narrowed widths survived Apply
+    assert.ok(await tab.evaluate(click('#compose-thumbs .compose-thumb-meme')));
+    await until(() => tab.evaluate(`document.querySelectorAll('.meme-box').length === 2`));
+    const reopenedAlign = await tab.evaluate(`(() => {
+      const boxes = [...document.querySelectorAll('.meme-box')];
+      return {
+        b0Left: parseFloat(boxes[0].style.left),
+        b0Width: parseFloat(boxes[0].style.width),
+        b0RightPressed: document.querySelector('.meme-align-btn[data-align="right"]').getAttribute('aria-pressed'),
+        b1Left: parseFloat(boxes[1].style.left),
+        b1Width: parseFloat(boxes[1].style.width),
+      };
+    })()`);
+    assert.equal(reopenedAlign.b0RightPressed, 'true', 'reopening restores box 0 right alignment');
+    assert.ok(reopenedAlign.b0Width < 58 && reopenedAlign.b0Left > 40, 'reopening restores bottom-right narrowed box');
+    assert.ok(reopenedAlign.b1Width < 58 && reopenedAlign.b1Left < 10, 'reopening restores top-left narrowed box');
+    assert.ok(await tab.evaluate(click('.meme-modal .modal-x')));
+    await until(() => tab.evaluate(`!document.querySelector('.meme-overlay')`));
 
     // Close the full-size tab before returning to the side panel for the RTL check.
     await tab.close();

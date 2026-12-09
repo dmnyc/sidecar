@@ -2634,5 +2634,9 @@
   "Rotate left": "بائیں گھمائیں",
   "Rotate right": "دائیں گھمائیں",
   "Reset crop": "کراپ ری سیٹ کریں",
-  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "بہت چوڑی یا لمبی تصویروں کو کراپ کرنا ضروری ہے (زیادہ سے زیادہ 3:1)۔ جاری رکھنے کے لیے فریم ایڈجسٹ کریں۔"
+  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "بہت چوڑی یا لمبی تصویروں کو کراپ کرنا ضروری ہے (زیادہ سے زیادہ 3:1)۔ جاری رکھنے کے لیے فریم ایڈجسٹ کریں۔",
+  "Align left": "بائیں طرف سیدھ",
+  "Align center": "درمیان میں سیدھ",
+  "Align right": "دائیں طرف سیدھ",
+  "Resize width": "چوڑائی تبدیل کریں"
 }

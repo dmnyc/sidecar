@@ -2538,5 +2538,9 @@
   "Rotate left": "หมุนซ้าย",
   "Rotate right": "หมุนขวา",
   "Reset crop": "รีเซ็ตการครอบตัด",
-  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "ภาพที่กว้างหรือสูงเกินไปต้องครอบตัดก่อน (ไม่เกิน 3:1) ปรับกรอบเพื่อดำเนินการต่อ"
+  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "ภาพที่กว้างหรือสูงเกินไปต้องครอบตัดก่อน (ไม่เกิน 3:1) ปรับกรอบเพื่อดำเนินการต่อ",
+  "Align left": "ชิดซ้าย",
+  "Align center": "กึ่งกลาง",
+  "Align right": "ชิดขวา",
+  "Resize width": "ปรับความกว้าง"
 }

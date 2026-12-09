@@ -2634,5 +2634,9 @@
   "Rotate left": "बाएं घुमाएं",
   "Rotate right": "दाएं घुमाएं",
   "Reset crop": "क्रॉप रीसेट करें",
-  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "बहुत चौड़ी या लंबी छवियों को क्रॉप करना ज़रूरी है (3:1 तक)। जारी रखने के लिए फ़्रेम समायोजित करें।"
+  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "बहुत चौड़ी या लंबी छवियों को क्रॉप करना ज़रूरी है (3:1 तक)। जारी रखने के लिए फ़्रेम समायोजित करें।",
+  "Align left": "बाएँ संरेखित करें",
+  "Align center": "बीच में संरेखित करें",
+  "Align right": "दाएँ संरेखित करें",
+  "Resize width": "चौड़ाई बदलें"
 }

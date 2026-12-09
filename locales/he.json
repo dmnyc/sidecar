@@ -2730,5 +2730,9 @@
   "Rotate left": "סיבוב שמאלה",
   "Rotate right": "סיבוב ימינה",
   "Reset crop": "איפוס חיתוך",
-  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "תמונות רחבות או גבוהות מאוד דורשות חיתוך (עד 3:1). התאם את המסגרת כדי להמשיך."
+  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "תמונות רחבות או גבוהות מאוד דורשות חיתוך (עד 3:1). התאם את המסגרת כדי להמשיך.",
+  "Align left": "יישור לשמאל",
+  "Align center": "יישור למרכז",
+  "Align right": "יישור לימין",
+  "Resize width": "שינוי רוחב"
 }

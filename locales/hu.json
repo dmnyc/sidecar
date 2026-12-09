@@ -2634,5 +2634,9 @@
   "Rotate left": "Forgatás balra",
   "Rotate right": "Forgatás jobbra",
   "Reset crop": "Vágás visszaállítása",
-  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "A túl széles vagy magas képeket vágni kell (legfeljebb 3:1). Állítsd be a keretet a folytatáshoz."
+  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "A túl széles vagy magas képeket vágni kell (legfeljebb 3:1). Állítsd be a keretet a folytatáshoz.",
+  "Align left": "Balra igazítás",
+  "Align center": "Középre igazítás",
+  "Align right": "Jobbra igazítás",
+  "Resize width": "Szélesség módosítása"
 }

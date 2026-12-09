@@ -2826,5 +2826,9 @@
   "Rotate left": "Повернуть влево",
   "Rotate right": "Повернуть вправо",
   "Reset crop": "Сбросить обрезку",
-  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "Слишком широкие или высокие изображения нужно обрезать (до 3:1). Настройте рамку, чтобы продолжить."
+  "Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.": "Слишком широкие или высокие изображения нужно обрезать (до 3:1). Настройте рамку, чтобы продолжить.",
+  "Align left": "По левому краю",
+  "Align center": "По центру",
+  "Align right": "По правому краю",
+  "Resize width": "Изменить ширину"
 }
