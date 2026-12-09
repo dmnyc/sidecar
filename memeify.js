@@ -480,7 +480,8 @@
     if (!ctx || !(imgW > 0 && imgH > 0)) return;
     const minDim = Math.min(imgW, imgH);
     let wmSize = Math.max(9, Math.round(minDim * 0.022));
-    const inset = Math.max(6, Math.round(minDim * 0.018));
+    const insetX = Math.max(5, Math.round(minDim * 0.011));
+    const insetY = Math.max(4, Math.round(minDim * 0.008));
 
     ctx.save();
     ctx.font = `500 ${wmSize}px "Manrope", system-ui, sans-serif`;
@@ -499,8 +500,8 @@
     ctx.lineWidth = Math.max(1.2, wmSize * 0.16);
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.34)';
     ctx.fillStyle = 'rgba(255, 255, 255, 0.56)';
-    ctx.strokeText(WATERMARK_TEXT, imgW - inset, imgH - inset);
-    ctx.fillText(WATERMARK_TEXT, imgW - inset, imgH - inset);
+    ctx.strokeText(WATERMARK_TEXT, imgW - insetX, imgH - insetY);
+    ctx.fillText(WATERMARK_TEXT, imgW - insetX, imgH - insetY);
     ctx.restore();
   }
 
