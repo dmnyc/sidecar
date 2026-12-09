@@ -357,10 +357,15 @@
 [data-theme="werkstatte"] .embed-av:not(.theme-card):not(.theme-card *),
 [data-theme="werkstatte"] .ln-recipient-avatar:not(.theme-card):not(.theme-card *),
 [data-theme="werkstatte"] .compose-thumb-x:not(.theme-card):not(.theme-card *),
-/* The reorder steppers ride the same thumbnail as the remove disc, so they square
-   with it — one round control and one square one on the same 72px cell would read
-   as two different designers. */
+/* The reorder steppers ride the same thumbnail as the remove disc, so they keep the
+   same round shape rather than mixing round and square controls on one 72px cell. */
 [data-theme="werkstatte"] .compose-thumb-move:not(.theme-card):not(.theme-card *),
+/* Memeify's floating box handles (remove disc, resize dot), alignment guide center dot,
+   and ink swatches float over the photo canvas rather than sitting as rectangular buttons. */
+[data-theme="werkstatte"] .meme-box-x:not(.theme-card):not(.theme-card *),
+[data-theme="werkstatte"] .meme-box-scale:not(.theme-card):not(.theme-card *),
+[data-theme="werkstatte"] .meme-ink-btn:not(.theme-card):not(.theme-card *),
+[data-theme="werkstatte"] .meme-guide-dot:not(.theme-card):not(.theme-card *),
 /* Relay icons are logos standing in for an identity, the same job an avatar does, so
    they follow the avatar exception rather than the blanket square. */
 [data-theme="werkstatte"] .relay-icon:not(.theme-card):not(.theme-card *),
@@ -380,7 +385,8 @@
 [data-theme="werkstatte"] .fab-drafts-dot:not(.theme-card):not(.theme-card *) {
   border-radius: 50%;
 }
-[data-theme="werkstatte"] .switch-track:not(.theme-card):not(.theme-card *) {
+[data-theme="werkstatte"] .switch-track:not(.theme-card):not(.theme-card *),
+[data-theme="werkstatte"] .compose-thumb-meme:not(.theme-card):not(.theme-card *) {
   border-radius: 999px;
 }
 [data-theme="werkstatte"] .switch-track:not(.theme-card):not(.theme-card *)::after {

@@ -299,7 +299,8 @@
 [data-theme="film-noir"] .compose-thumb.has-frame .compose-thumb-vid,
 [data-theme="film-noir"] .compose-thumb-x,
 [data-theme="film-noir"] .compose-thumb-move { background: rgba(0, 0, 0, 0.7); }
-[data-theme="film-noir"] .compose-thumb-alt { background: rgba(0, 0, 0, 0.85); }
+[data-theme="film-noir"] .compose-thumb-alt,
+[data-theme="film-noir"] .compose-thumb-meme { background: rgba(0, 0, 0, 0.85); }
 [data-theme="film-noir"] .modal {
   background:
     radial-gradient(120% 120% at 0% 0%, rgba(255, 255, 255, 0.035), transparent 55%),

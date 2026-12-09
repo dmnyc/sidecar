@@ -2254,6 +2254,7 @@
     const picturesGroup = qi >= 0 ? SC.buildAttachmentsLabel(pics, {
       items: draft.media.filter((x) => x && !x.quote),
       onUploadNow: uploadPictureNow,
+      onMemeify: (slot) => { const idx = draft.media.indexOf(slot); if (idx >= 0) openMemeifyFor(idx); },
       canUp: qi === 0,
       canDown: qi > 0,
       onUp: () => { closeAltEditor(); SC.replaceMedia(draft.media, SC.moveQuoteEntry(draft.media, qi, 1)); scheduleSave(); renderThumbs(); },
@@ -2329,6 +2330,18 @@
       alt.textContent = m.alt ? '✓ ALT' : '+ ALT';
       alt.addEventListener('click', () => openAltEditor(i));
       cell.append(alt);
+      if (SC.isMemeableSlot(m) && window.SidecarMemeify) {
+        const memeLabel = m.memed ? t('Edit meme text') : t('Memeify');
+        const memeBtn = h('button', {
+          className: 'compose-thumb-meme' + (m.memed ? ' has-meme' : ''),
+          title: memeLabel,
+          'aria-label': memeLabel,
+          type: 'button',
+        });
+        memeBtn.append(icon('type'), h('span', { className: 'compose-thumb-meme-sep', 'aria-hidden': 'true' }), icon('crop'));
+        memeBtn.addEventListener('click', () => openMemeifyFor(i));
+        cell.append(memeBtn);
+      }
       // THE STRIP REORDERS BY MORE THAN DRAG. HTML5 drag-and-drop never fires
       // on touch, so a touchscreen had no way to reorder at all and a keyboard
       // had none either; the steppers are the cheapest reorder there is, and
@@ -2392,9 +2405,41 @@
     paintCount();
     renderThumbs();
   }
+  async function openMemeifyFor(i) {
+    const m = draft.media[i];
+    if (!m || !SC.isMemeableSlot(m) || !window.SidecarMemeify) return;
+    if (SC.isStagedUploading(m.localId)) return;
+    closeAltEditor();
+    const data = await SC.readStagedMeme(m);
+    if (!data) {
+      toast(t('This picture is no longer saved in this browser. Remove it, or add it again.'), 'error');
+      renderThumbs();
+      return;
+    }
+    try {
+      await window.SidecarMemeify.open({
+        ...data,
+        onApply: async (rendered) => {
+          await SC.saveStagedMeme(m, rendered);
+          scheduleSave();
+          paintCount();
+          renderThumbs();
+        },
+        onReset: async () => {
+          await SC.clearStagedMeme(m);
+          scheduleSave();
+          paintCount();
+          renderThumbs();
+        },
+      });
+    } catch (e) {
+      toast(e && e.message ? e.message : t('Could not decode the image.'), 'error');
+    }
+  }
   const mediaDrawer = SC.buildMediaDrawer(() => draft.media, {
     getText: () => draft.text,
     onUploadNow: uploadPictureNow,
+    onMemeify: (slot) => { const idx = draft.media.indexOf(slot); if (idx >= 0) openMemeifyFor(idx); },
     // THE QUOTE MOVES INTO THE STRIP: cut from the end of the words, appended as a card
     // after the pictures (the order that shows them as part of the post), and from there
     // it drags and steps like any of them. The editor is re-read after the cut so the

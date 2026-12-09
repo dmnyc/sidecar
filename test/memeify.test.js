@@ -1,0 +1,603 @@
+'use strict';
+
+// MEMEIFY UNIT TESTS — pure box geometry, text wrapping, canvas draw/watermark contract,
+// non-destructive staged-media store round-trip, and HTML/font wiring.
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { webcrypto } = require('node:crypto');
+
+const ROOT = path.join(__dirname, '..');
+const memeifySrc = fs.readFileSync(path.join(ROOT, 'memeify.js'), 'utf8');
+const coreSrc = fs.readFileSync(path.join(ROOT, 'composer-core.js'), 'utf8');
+const M = require(path.join(ROOT, 'memeify.js'));
+
+function coreHarness() {
+  const ctx = {
+    window: {
+      SidecarI18n: {
+        t: (k, v = {}) => k.replace(/\{\{(\w+)\}\}/g, (_, key) => v[key]),
+        tn: (one, other, n, v = {}) => (n === 1 ? one : other).replace(/\{\{(\w+)\}\}/g, (_, key) => (key === 'count' ? n : v[key])),
+      },
+    },
+    Date, URL, TextEncoder, crypto: webcrypto, Uint8Array, Blob, File,
+    AbortController, setTimeout, clearTimeout, btoa, FormData,
+    console: { warn() {}, log() {} },
+    fetch: async () => ({ ok: false, status: 404, headers: { get: () => null }, text: async () => '' }),
+  };
+  ctx.self = ctx.window;
+  vm.createContext(ctx);
+  vm.runInContext(coreSrc, ctx);
+  vm.runInContext(memeifySrc, ctx);
+  const SC = ctx.window.SidecarCore;
+  const backend = SC.memoryStagedBackend();
+  let now = 1_800_000_000_000;
+  SC.useStagedBackend(backend, { now: () => now });
+  return { SC, Memeify: ctx.window.SidecarMemeify, backend, advance: (ms) => { now += ms; } };
+}
+
+function fakeCtx() {
+  const calls = [];
+  return {
+    calls,
+    font: '',
+    textAlign: '',
+    textBaseline: '',
+    lineJoin: '',
+    miterLimit: 10,
+    lineWidth: 1,
+    strokeStyle: '',
+    fillStyle: '',
+    globalAlpha: 1,
+    save() { calls.push({ op: 'save' }); },
+    restore() { calls.push({ op: 'restore' }); },
+    clearRect(x, y, w, h) { calls.push({ op: 'clearRect', x, y, w, h }); },
+    drawImage(img, x, y, w, h) { calls.push({ op: 'drawImage', img, x, y, w, h }); },
+    measureText(s) {
+      const m = this.font.match(/(\d+(?:\.\d+)?)px/);
+      const px = m ? parseFloat(m[1]) : 16;
+      return { width: String(s || '').length * px * 0.55 };
+    },
+    strokeText(text, x, y) {
+      calls.push({ op: 'strokeText', text, x, y, font: this.font, strokeStyle: this.strokeStyle, lineWidth: this.lineWidth, globalAlpha: this.globalAlpha });
+    },
+    fillText(text, x, y) {
+      calls.push({ op: 'fillText', text, x, y, font: this.font, fillStyle: this.fillStyle, textAlign: this.textAlign, textBaseline: this.textBaseline, globalAlpha: this.globalAlpha });
+    },
+  };
+}
+
+test('isMemeable accepts staged local images (including local GIFs) and rejects remote GIF URLs, videos, quotes, and uploaded URLs', () => {
+  assert.equal(M.isMemeable({ localId: 'st1', mime: 'image/jpeg' }), true);
+  assert.equal(M.isMemeable({ localId: 'st1', mime: 'image/png' }), true);
+  assert.equal(M.isMemeable({ localId: 'st1', mime: 'image/webp' }), true);
+  assert.equal(M.isMemeable({ localId: 'st1', mime: 'image/gif' }), true, 'local staged GIFs can be memeified');
+
+  assert.equal(M.isMemeable({ url: 'https://image.nostr.build/abc.gif', mime: 'image/gif' }), false, 'remote GIF-picker URLs are excluded');
+  assert.equal(M.isMemeable({ localId: 'st1', url: 'https://image.nostr.build/abc.gif', mime: 'image/gif' }), false);
+  assert.equal(M.isMemeable({ localId: 'st1', mime: 'video/mp4', isVideo: true }), false);
+  assert.equal(M.isMemeable({ localId: 'st1', mime: 'image/png', isVideo: true }), false);
+  assert.equal(M.isMemeable({ localId: 'st1', mime: 'image/png', url: 'https://cdn.example/a.png' }), false);
+  assert.equal(M.isMemeable({ quote: 'nostr:nevent1abc' }), false);
+  assert.equal(M.isMemeable({ mime: 'image/png' }), false);
+  assert.equal(M.isMemeable(null), false);
+});
+
+test('createBox defaults to bottom classic white/black caps Oswald, and cycles spawn spots for added boxes', () => {
+  const b1 = M.createBox([]);
+  assert.equal(b1.font, 'oswald');
+  assert.equal(b1.ink, 'white');
+  assert.equal(b1.caps, true);
+  assert.equal(b1.x, 0.5);
+  assert.equal(b1.y, M.SPAWN_SPOTS[0]);
+
+  b1.font = 'bangers';
+  b1.ink = 'yellow';
+  b1.caps = false;
+  const b2 = M.createBox([b1]);
+  assert.equal(b2.y, M.SPAWN_SPOTS[1], 'second box spawns at top');
+  assert.equal(b2.font, 'bangers', 'inherits active font');
+  assert.equal(b2.ink, 'yellow', 'inherits active ink');
+  assert.equal(b2.caps, false, 'inherits caps toggle');
+
+  const b3 = M.createBox([b1, b2]);
+  assert.equal(b3.y, M.SPAWN_SPOTS[2], 'third box spawns in middle');
+
+  // Cross-page / fresh-session collision guard: existing boxes named b1..b20 must never collide
+  const existing = Array.from({ length: 20 }, (_, i) => ({ id: 'b' + (i + 1), text: 'x', y: 0.5 }));
+  const fresh = M.createBox(existing);
+  assert.ok(!existing.some((b) => b.id === fresh.id), 'new box id never collides with deserialized ids');
+});
+
+test('clampBox and serialize/deserialize keep state valid and bounded', () => {
+  const dirty = M.clampBox({ x: -5, y: 9, w: 0.01, size: 5, font: 'nope', ink: 'nope', caps: false, text: 'hi' });
+  assert.equal(dirty.x, 0.06);
+  assert.equal(dirty.y, 0.94);
+  assert.equal(dirty.w, M.MIN_WIDTH);
+  assert.equal(dirty.size, M.MAX_SIZE);
+  assert.equal(dirty.font, M.MEME_FONTS[0].id);
+  assert.equal(dirty.ink, M.MEME_INKS[0].id);
+  assert.equal(dirty.caps, false);
+
+  const many = Array.from({ length: 15 }, (_, i) => ({ id: 'x' + i, text: 'line ' + i }));
+  const state = M.serializeMemeState(many);
+  assert.equal(M.MAX_BOXES, 5);
+  assert.equal(state.version, 1);
+  assert.equal(state.boxes.length, M.MAX_BOXES);
+
+  const restored = M.deserializeBoxes(state);
+  assert.equal(restored.length, M.MAX_BOXES);
+  assert.equal(restored[0].text, 'line 0');
+
+  const fallback = M.deserializeBoxes(null);
+  assert.equal(fallback.length, 1);
+  assert.equal(fallback[0].text, '');
+});
+
+test('wrapLines wraps words, respects newlines, and breaks overlong words by code points', () => {
+  const ctx = fakeCtx();
+  ctx.font = '700 20px "Oswald"';
+  // Each char is ~11px wide in fakeCtx. maxPx = 70 fits ~6 chars.
+  assert.deepEqual(M.wrapLines(ctx, 'one two\nthree four', 70), ['one', 'two', 'three', 'four']);
+  const broken = M.wrapLines(ctx, '🔥'.repeat(10), 40);
+  assert.ok(broken.length > 1, 'splits overlong emoji sequence across lines');
+  assert.equal(broken.join(''), '🔥'.repeat(10), 'never splits surrogate pairs');
+});
+
+test('drawMeme draws base image, text boxes, and bottom-right sidecar.top watermark', () => {
+  const ctx = fakeCtx();
+  const img = { fake: true };
+  const boxes = [
+    M.createBox([], { id: 'b1', text: 'when the relay answers', x: 0.5, y: 0.14, caps: true }),
+    M.createBox([], { id: 'b2', text: 'on the first try', x: 0.5, y: 0.86, caps: false, ink: 'yellow' }),
+  ];
+
+  // Export mode (showPlaceholders: false)
+  const exportRects = M.drawMeme(ctx, img, 800, 600, boxes, { showPlaceholders: false });
+  assert.equal(exportRects.length, 0);
+  assert.equal(ctx.calls.filter((c) => c.op === 'drawImage').length, 1);
+
+  const fills = ctx.calls.filter((c) => c.op === 'fillText');
+  const strokes = ctx.calls.filter((c) => c.op === 'strokeText');
+  assert.ok(fills.some((c) => c.text.includes('WHEN THE RELAY')), 'caps box renders uppercase');
+  assert.ok(fills.some((c) => c.text.includes('on the first try') && c.fillStyle === '#ffd83d'), 'yellow ink + mixed case');
+  assert.equal(fills.length, strokes.length, 'every filled line has a matching border stroke');
+
+  const wm = fills.find((c) => c.text === 'sidecar.top');
+  assert.ok(wm, 'bottom-right sidecar.top watermark is baked into export');
+  assert.equal(wm.textAlign, 'right');
+  assert.equal(wm.textBaseline, 'bottom');
+  assert.ok(wm.x > 750 && wm.x < 800, 'watermark sits inset from right edge');
+  assert.ok(wm.y > 550 && wm.y < 600, 'watermark sits inset from bottom edge');
+  assert.match(wm.font, /Manrope/);
+
+  // Live preview mode with empty placeholder shows box rect, but NO watermark until text is entered
+  const liveCtx = fakeCtx();
+  const liveRects = M.drawMeme(liveCtx, img, 600, 400, [M.createBox([], { id: 'empty', text: '' })], {
+    showPlaceholders: true,
+    placeholderText: 'Meme text',
+  });
+  assert.equal(liveRects.length, 1);
+  assert.equal(liveRects[0].id, 'empty');
+  assert.ok(liveRects[0].left >= 0 && liveRects[0].left + liveRects[0].width <= 1.0001);
+  assert.ok(liveRects[0].top >= 0 && liveRects[0].top + liveRects[0].height <= 1.0001);
+  assert.ok(!liveCtx.calls.some((c) => c.op === 'fillText' && c.text === 'sidecar.top'), 'no watermark until caption text is added');
+
+  // Live preview with actual text DOES show the watermark WYSIWYG
+  const liveTextCtx = fakeCtx();
+  M.drawMeme(liveTextCtx, img, 600, 400, [M.createBox([], { id: 'typed', text: 'hello' })], {
+    showPlaceholders: true,
+    placeholderText: 'Meme text',
+  });
+  assert.ok(liveTextCtx.calls.some((c) => c.op === 'fillText' && c.text === 'sidecar.top'), 'live preview shows watermark once text exists');
+
+  // Export mode with empty text draws no text and no watermark (crop/rotate-only edits stay clean)
+  const emptyCtx = fakeCtx();
+  M.drawMeme(emptyCtx, img, 600, 400, [M.createBox([], { text: '   ' })], { showPlaceholders: false });
+  assert.equal(emptyCtx.calls.filter((c) => c.op === 'fillText').length, 0);
+});
+
+test('downloadFileName picks clean extension and suffix for captioned memes vs edited photos', () => {
+  assert.equal(M.downloadFileName('cat.png', 'image/jpeg'), 'cat-meme.jpg');
+  assert.equal(M.downloadFileName('sticker.png', 'image/png'), 'sticker-meme.png');
+  assert.equal(M.downloadFileName('cat-meme.jpg', 'image/webp'), 'cat-meme.webp');
+  assert.equal(M.downloadFileName('', 'image/jpeg'), 'meme-meme.jpg');
+  assert.equal(M.downloadFileName('photo.png', 'image/jpeg', false), 'photo-edited.jpg');
+});
+
+test('validateDimensions enforces 200px minimum and 3:1 / 1:3 aspect bounds', () => {
+  assert.equal(M.validateDimensions(199, 400).reason, 'too-small');
+  assert.equal(M.validateDimensions(400, 120).reason, 'too-small');
+  assert.equal(M.validateDimensions(200, 200).ok, true);
+  assert.equal(M.validateDimensions(600, 200).ok, true, 'exact 3:1 wide is allowed');
+  assert.equal(M.validateDimensions(200, 600).ok, true, 'exact 1:3 tall is allowed');
+  assert.equal(M.validateDimensions(1200, 300).reason, 'too-wide', '4:1 wide requires crop');
+  assert.equal(M.validateDimensions(300, 1200).reason, 'too-tall', '1:4 tall requires crop');
+});
+
+test('autoCropForRatio and fitCropToRatio compute valid centered frames for wide and tall images', () => {
+  assert.equal(M.autoCropForRatio(800, 600), null, 'normal 4:3 needs no auto-crop');
+  assert.equal(M.autoCropForRatio(120, 600), null, 'too-small images cannot be fixed by cropping');
+
+  const wideCrop = M.autoCropForRatio(1600, 400);
+  const widePx = M.croppedPixelRect(1600, 400, wideCrop);
+  assert.equal(widePx.sw, 1200);
+  assert.equal(widePx.sh, 400);
+  assert.equal(widePx.sx, 200, 'centered horizontally');
+  assert.equal(M.validateDimensions(widePx.sw, widePx.sh).ok, true);
+
+  const tallCrop = M.autoCropForRatio(400, 1600);
+  const tallPx = M.croppedPixelRect(400, 1600, tallCrop);
+  assert.equal(tallPx.sw, 400);
+  assert.equal(tallPx.sh, 1200);
+  assert.equal(tallPx.sy, 200, 'centered vertically');
+  assert.equal(M.validateDimensions(tallPx.sw, tallPx.sh).ok, true);
+
+  const sq = M.fitCropToRatio(1200, 800, 1);
+  const sqPx = M.croppedPixelRect(1200, 800, sq);
+  assert.equal(sqPx.sw, 800);
+  assert.equal(sqPx.sh, 800);
+});
+
+test('rotation, crop transforms, export cap, and state round-trip stay consistent', () => {
+  assert.equal(M.normalizeRotate(-90), 270);
+  assert.equal(M.normalizeRotate(450), 90);
+  assert.deepEqual(M.rotatedDimensions(1200, 800, 90), { width: 800, height: 1200 });
+  assert.deepEqual(M.rotatedDimensions(1200, 800, 180), { width: 1200, height: 800 });
+
+  // Four 90° clockwise turns return the exact original crop rectangle
+  const orig = { x: 0.1, y: 0.2, w: 0.5, h: 0.4 };
+  let cur = orig;
+  for (let i = 0; i < 4; i++) cur = M.rotateCropRect(cur, 90);
+  assert.ok(Math.abs(cur.x - orig.x) < 1e-9);
+  assert.ok(Math.abs(cur.y - orig.y) < 1e-9);
+  assert.ok(Math.abs(cur.w - orig.w) < 1e-9);
+  assert.ok(Math.abs(cur.h - orig.h) < 1e-9);
+
+  // Export dimensions cap long edge at 2048px while preserving aspect ratio
+  assert.deepEqual(M.exportDimensions(1200, 800), { width: 1200, height: 800 });
+  assert.deepEqual(M.exportDimensions(4000, 2000), { width: 2048, height: 1024 });
+  assert.deepEqual(M.exportDimensions(1500, 3000), { width: 1024, height: 2048 });
+
+  // Full-frame crop normalizes to null; crop/rotate-only counts as an edit
+  assert.equal(M.normalizeCrop({ x: 0, y: 0, w: 1, h: 1 }), null);
+  const saved = M.serializeMemeState([], { rotate: 90, crop: orig });
+  assert.equal(M.hasMemeEdits(saved), true);
+  assert.equal(M.hasCaptionText(saved.boxes), false);
+  const restored = M.deserializeState(saved);
+  assert.equal(restored.rotate, 90);
+  assert.deepEqual(restored.crop, orig);
+  assert.deepEqual(restored.boxes, []);
+});
+
+test('staged store preserves originalBlob non-destructively across apply, re-edit, reset, and upload', async () => {
+  const { SC } = coreHarness();
+  const store = SC.stagedStore();
+  const origBytes = new Uint8Array([0x89, 0x50, 0x4E, 0x47, 1, 2, 3, 4]);
+  const origFile = new File([origBytes], 'photo.png', { type: 'image/png' });
+  const id = await store.add(origFile, { dim: '640x480' });
+  const slot = { localId: id, isVideo: false, mime: 'image/png', dim: '640x480', name: 'photo.png' };
+
+  assert.equal(SC.isMemeableSlot(slot), true);
+  const pk = 'a'.repeat(64);
+  const sum0 = SC.draftSum({ text: '', media: [slot] });
+  const fp0 = await SC.postFingerprint(pk, { text: '', media: [slot] });
+
+  // First apply saves rendered blob while keeping originalBlob intact
+  const memeBlob1 = new Blob([new Uint8Array([0xFF, 0xD8, 0xFF, 9, 9])], { type: 'image/jpeg' });
+  const state1 = M.serializeMemeState([M.createBox([], { text: 'first pass' })]);
+  await SC.saveStagedMeme(slot, { blob: memeBlob1, mime: 'image/jpeg', dim: '640x480', meme: state1 });
+
+  assert.equal(slot.memed, true);
+  assert.equal(slot.memeRev, 1);
+  assert.equal(slot.mime, 'image/jpeg');
+  assert.notEqual(SC.draftSum({ text: '', media: [slot] }), sum0, 'draftSum changes when meme is applied');
+  assert.notEqual(await SC.postFingerprint(pk, { text: '', media: [slot] }), fp0, 'postFingerprint changes when meme is applied');
+
+  // Re-opening Memeify reads the UNTOUCHED originalBlob + saved meme state
+  const reopened = await SC.readStagedMeme(slot);
+  assert.equal(reopened.blob.size, origBytes.length, 're-edit reads originalBlob, not the baked meme');
+  assert.equal(reopened.mime, 'image/png', 'originalMime is preserved');
+  assert.equal(reopened.meme.boxes[0].text, 'first pass');
+
+  // Second apply overwrites rendered blob without clobbering originalBlob
+  const memeBlob2 = new Blob([new Uint8Array([0xFF, 0xD8, 0xFF, 7, 7, 7])], { type: 'image/jpeg' });
+  const state2 = M.serializeMemeState([M.createBox([], { text: 'second pass' })]);
+  await SC.saveStagedMeme(slot, { blob: memeBlob2, mime: 'image/jpeg', dim: '640x480', meme: state2 });
+  assert.equal(slot.memeRev, 2);
+  const reopened2 = await SC.readStagedMeme(slot);
+  assert.equal(reopened2.blob.size, origBytes.length, 'originalBlob still untouched after multiple edits');
+  assert.equal(reopened2.meme.boxes[0].text, 'second pass');
+
+  // Reset restores original blob and clears meme state
+  await SC.clearStagedMeme(slot);
+  assert.equal(slot.memed, undefined);
+  assert.equal(slot.mime, 'image/png');
+  const recAfterReset = await store.get(id);
+  assert.equal(recAfterReset.blob.size, origBytes.length);
+  assert.equal(recAfterReset.originalBlob, undefined);
+  assert.equal(recAfterReset.meme, undefined);
+
+  // Re-apply and markUploaded drops BOTH blobs cleanly
+  await SC.saveStagedMeme(slot, { blob: memeBlob2, mime: 'image/jpeg', dim: '640x480', meme: state2 });
+  await store.markUploaded(id, { url: 'https://blossom.example/abc.jpg', mime: 'image/jpeg', dim: '640x480' });
+  const recAfterUpload = await store.get(id);
+  assert.equal(recAfterUpload.blob, undefined);
+  assert.equal(recAfterUpload.originalBlob, undefined);
+  assert.equal(recAfterUpload.meme, undefined);
+  assert.equal(recAfterUpload.url, 'https://blossom.example/abc.jpg');
+});
+
+test('sidepanel.html and compose.html load memeify.js after composer-core.js and before page scripts', () => {
+  for (const [html, pageScript] of [['sidepanel.html', 'sidepanel.js'], ['compose.html', 'compose.js']]) {
+    const src = fs.readFileSync(path.join(ROOT, html), 'utf8');
+    const coreIdx = src.indexOf('src="composer-core.js"');
+    const memeIdx = src.indexOf('src="memeify.js"');
+    const pageIdx = src.indexOf(`src="${pageScript}"`);
+    assert.ok(coreIdx > 0, html + ' loads composer-core.js');
+    assert.ok(memeIdx > coreIdx, html + ' loads memeify.js after composer-core.js');
+    assert.ok(pageIdx > memeIdx, html + ' loads ' + pageScript + ' after memeify.js');
+  }
+});
+
+test('every Memeify font family is bundled in fonts.css', () => {
+  const fontsCss = fs.readFileSync(path.join(ROOT, 'fonts.css'), 'utf8');
+  for (const f of M.MEME_FONTS) {
+    assert.ok(
+      fontsCss.includes(`'${f.family}'`) || fontsCss.includes(`"${f.family}"`),
+      `fonts.css declares bundled font ${f.family}`
+    );
+  }
+  assert.ok(fontsCss.includes("'Manrope'") || fontsCss.includes('"Manrope"'), 'fonts.css declares watermark font Manrope');
+});
+
+test('GIF89a codec round-trips animated frames, timing, loop count, transparency, and seed colors', () => {
+  assert.equal(M.downloadFileName('dance.gif', 'image/gif'), 'dance-meme.gif');
+  assert.equal(M.downloadFileName('dance.gif', 'image/gif', false), 'dance-edited.gif');
+  assert.deepEqual(M.exportDimensions(1280, 720, M.MAX_GIF_EXPORT_EDGE), { width: 640, height: 360 });
+  assert.equal(M.isGifBytes(new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61])), true);
+  assert.equal(M.isGifBytes(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a])), false);
+
+  const w = 16;
+  const h = 12;
+  const makeFrame = (bg, boxColor, boxX, delayMs) => {
+    const rgba = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const p = (y * w + x) * 4;
+        const inBox = x >= boxX && x < boxX + 4 && y >= 2 && y < 6;
+        const c = inBox ? boxColor : bg;
+        rgba[p] = c[0]; rgba[p + 1] = c[1]; rgba[p + 2] = c[2]; rgba[p + 3] = 255;
+      }
+    }
+    return { rgba, delayMs };
+  };
+
+  // Opaque multi-frame GIF with dirty-rect delta encoding + seeded meme ink colors
+  const frames = [
+    makeFrame([20, 40, 80], [255, 255, 255], 1, 80),
+    makeFrame([20, 40, 80], [255, 216, 61], 6, 120),
+    makeFrame([20, 40, 80], [220, 60, 40], 10, 160),
+  ];
+  const bytes = M.encodeGif({
+    width: w,
+    height: h,
+    frames,
+    loopCount: 3,
+    seedColors: [[255, 255, 255], [0, 0, 0], [255, 216, 61]],
+  });
+  assert.equal(M.isGifBytes(bytes), true);
+
+  const decoded = M.decodeGif(bytes);
+  assert.equal(decoded.width, w);
+  assert.equal(decoded.height, h);
+  assert.equal(decoded.loopCount, 3);
+  assert.equal(decoded.frames.length, 3);
+  assert.deepEqual(decoded.frames.map((f) => f.delayMs), [80, 120, 160]);
+
+  const pxAt = (f, x, y) => {
+    const o = (y * w + x) * 4;
+    return [f.rgba[o], f.rgba[o + 1], f.rgba[o + 2], f.rgba[o + 3]];
+  };
+  assert.deepEqual(pxAt(decoded.frames[0], 2, 3), [255, 255, 255, 255], 'seeded white preserved exactly');
+  assert.deepEqual(pxAt(decoded.frames[1], 7, 3), [255, 216, 61, 255], 'seeded yellow preserved exactly');
+  // Frame 1 clears frame 0's white square back to background via delta frame
+  assert.ok(Math.abs(pxAt(decoded.frames[1], 2, 3)[0] - 20) <= 8);
+  assert.ok(Math.abs(pxAt(decoded.frames[2], 11, 3)[0] - 220) <= 8);
+
+  // Transparent animated GIF (uses disposal = 2 so moving pixels do not smear)
+  const tFrame = (xOn, delayMs) => {
+    const rgba = new Uint8ClampedArray(8 * 8 * 4);
+    const o = (3 * 8 + xOn) * 4;
+    rgba[o] = 255; rgba[o + 1] = 0; rgba[o + 2] = 0; rgba[o + 3] = 255;
+    return { rgba, delayMs };
+  };
+  const tBytes = M.encodeGif({ width: 8, height: 8, frames: [tFrame(1, 90), tFrame(5, 110)] });
+  const tDec = M.decodeGif(tBytes);
+  assert.equal(tDec.frames.length, 2);
+  assert.equal(tDec.frames[0].rgba[(3 * 8 + 1) * 4 + 3], 255);
+  assert.equal(tDec.frames[0].rgba[(3 * 8 + 5) * 4 + 3], 0);
+  assert.equal(tDec.frames[1].rgba[(3 * 8 + 1) * 4 + 3], 0, 'disposal 2 clears prior opaque pixel back to transparent');
+  assert.equal(tDec.frames[1].rgba[(3 * 8 + 5) * 4 + 3], 255);
+
+  // Consecutive identical frames merge their delays
+  const dupBytes = M.encodeGif({ width: w, height: h, frames: [frames[0], frames[0], frames[1]] });
+  const dupDec = M.decodeGif(dupBytes);
+  assert.equal(dupDec.frames.length, 2);
+  assert.deepEqual(dupDec.frames.map((f) => f.delayMs), [160, 120]);
+});
+
+test('decodeGif handles disposal 3 (restore previous), interlaced frames, and >200 frame downsampling', () => {
+  // Build a valid 4x8 GIF89a with:
+  // - Frame 0: full red background (disposal 1)
+  // - Frame 1: 2x2 green patch at (1,1) with disposal 3 (restore to previous)
+  // - Frame 2: 1x1 blue pixel at (0,0) -> (1,1) must be restored to red!
+  // Plus test interlacing on frame 0 by marking the interlaced bit (0x40) and supplying rows in interlace order.
+  const pushU16 = (arr, v) => arr.push(v & 0xff, (v >> 8) & 0xff);
+  const encodeRaw2Bit = (pixels) => {
+    // Minimal uncompressed-style LZW stream with minCodeSize = 2 (clear=4, eoi=5), emitting clear before table grows past 3-bit codes
+    let bits = 0; let bc = 0;
+    const data = [];
+    const emit = (c) => {
+      bits |= c << bc;
+      bc += 3;
+      while (bc >= 8) { data.push(bits & 0xff); bits >>= 8; bc -= 8; }
+    };
+    emit(4);
+    let sinceClear = 0;
+    for (const p of pixels) {
+      emit(p);
+      sinceClear++;
+      if (sinceClear === 2) { emit(4); sinceClear = 0; }
+    }
+    emit(5);
+    if (bc > 0) data.push(bits & 0xff);
+    return [2, data.length, ...data, 0];
+  };
+
+  const g = [];
+  g.push(0x47, 0x49, 0x46, 0x38, 0x39, 0x61);
+  pushU16(g, 4); pushU16(g, 8);
+  g.push(0x91, 0, 0); // GCT 4 colors: 0=red, 1=green, 2=blue, 3=white
+  g.push(255, 0, 0,  0, 255, 0,  0, 0, 255,  255, 255, 255);
+
+  // Frame 0: interlaced 4x8 where pass rows are: pass0=[0], pass1=[4], pass2=[2,6], pass3=[1,3,5,7]
+  // Put white (3) on logical row 4 (which is the 2nd row in interlaced stream) and red (0) everywhere else.
+  g.push(0x21, 0xf9, 0x04, 0x04, 5, 0, 0, 0); // disposal 1, 50ms
+  g.push(0x2c); pushU16(g, 0); pushU16(g, 0); pushU16(g, 4); pushU16(g, 8); g.push(0x40); // interlaced
+  const f0 = new Array(32).fill(0);
+  f0[4] = 3; f0[5] = 3; f0[6] = 3; f0[7] = 3; // 2nd row of stream -> logical y = 4
+  g.push(...encodeRaw2Bit(f0));
+
+  // Frame 1: 2x2 green at (1,1) with disposal 3
+  g.push(0x21, 0xf9, 0x04, 0x0c, 6, 0, 0, 0); // disposal 3, 60ms
+  g.push(0x2c); pushU16(g, 1); pushU16(g, 1); pushU16(g, 2); pushU16(g, 2); g.push(0x00);
+  g.push(...encodeRaw2Bit([1, 1, 1, 1]));
+
+  // Frame 2: 1x1 blue at (0,0) with disposal 1
+  g.push(0x21, 0xf9, 0x04, 0x04, 7, 0, 0, 0); // disposal 1, 70ms
+  g.push(0x2c); pushU16(g, 0); pushU16(g, 0); pushU16(g, 1); pushU16(g, 1); g.push(0x00);
+  g.push(...encodeRaw2Bit([2]));
+  g.push(0x3b);
+
+  const dec = M.decodeGif(new Uint8Array(g));
+  assert.equal(dec.frames.length, 3);
+  // Check interlacing placed white on row y=4 (and row y=1 stayed red)
+  assert.equal(dec.frames[0].rgba[(4 * 4 + 0) * 4 + 1], 255, 'interlaced row y=4 decoded as white');
+  assert.equal(dec.frames[0].rgba[(1 * 4 + 0) * 4 + 1], 0, 'row y=1 remained red');
+  // Frame 1 shows green at (1,1); Frame 2 restored (1,1) back to red and drew blue at (0,0)
+  assert.equal(dec.frames[1].rgba[(1 * 4 + 1) * 4 + 1], 255);
+  assert.equal(dec.frames[2].rgba[(1 * 4 + 1) * 4 + 0], 255, 'disposal 3 restored red at (1,1)');
+  assert.equal(dec.frames[2].rgba[(1 * 4 + 1) * 4 + 1], 0);
+  assert.equal(dec.frames[2].rgba[2], 255, 'frame 2 drew blue at (0,0)');
+
+  // Frame capping: 250 alternating frames -> downsampled to MAX_GIF_FRAMES (200) with total duration preserved
+  const fA = new Uint8ClampedArray([255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255]);
+  const fB = new Uint8ClampedArray([0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255]);
+  const many = Array.from({ length: 250 }, (_, i) => ({ rgba: i % 2 ? fB : fA, delayMs: 40 }));
+  const longBytes = M.encodeGif({ width: 2, height: 2, frames: many });
+  const capped = M.decodeGif(longBytes);
+  assert.equal(capped.frames.length, M.MAX_GIF_FRAMES);
+  const totalMs = capped.frames.reduce((s, f) => s + f.delayMs, 0);
+  assert.equal(totalMs, 250 * 40, 'downsampling preserves total playback duration');
+});
+
+test('staged store keeps .gif filename and originalBlob across Memeify apply and reset for local GIFs', async () => {
+  const { SC } = coreHarness();
+  const store = SC.stagedStore();
+  const origBytes = new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 2, 3]);
+  const origFile = new File([origBytes], 'party.gif', { type: 'image/gif' });
+  const id = await store.add(origFile, { dim: '320x240' });
+  const slot = { localId: id, isVideo: false, mime: 'image/gif', dim: '320x240', name: 'party.gif' };
+
+  assert.equal(SC.isMemeableSlot(slot), true, 'local staged GIF slot is memeable');
+  assert.equal(SC.isMemeableSlot({ url: 'https://image.nostr.build/cat.gif', mime: 'image/gif' }), false, 'remote GIF-picker slot is not memeable');
+
+  const bakedBytes = new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 9, 9, 9, 9]);
+  const state = M.serializeMemeState([M.createBox([], { text: 'GIF MEME' })]);
+  await SC.saveStagedMeme(slot, {
+    blob: new Blob([bakedBytes], { type: 'image/gif' }),
+    mime: 'image/gif',
+    dim: '320x240',
+    meme: state,
+  });
+  assert.equal(slot.mime, 'image/gif');
+  assert.equal(slot.name, 'party.gif', 'saveMeme preserves .gif extension');
+  assert.equal(slot.memed, true);
+
+  const reopened = await SC.readStagedMeme(slot);
+  assert.equal(reopened.blob.size, origBytes.length);
+  assert.equal(reopened.mime, 'image/gif');
+
+  await SC.clearStagedMeme(slot);
+  assert.equal(slot.memed, undefined);
+  assert.equal(slot.mime, 'image/gif');
+  assert.equal(slot.name, 'party.gif');
+});
+
+test('snapBoxPosition locks to horizontal/vertical centers and upper/lower thirds, and honors Alt bypass', () => {
+  const stage = { stageWidth: 400, stageHeight: 300 };
+
+  // Dead center (both X and Y lock)
+  const center = M.snapBoxPosition(0.512, 0.488, stage);
+  assert.equal(center.x, 0.5);
+  assert.equal(center.y, 0.5);
+  assert.equal(center.guideX, 0.5);
+  assert.equal(center.guideY, 0.5);
+
+  // Upper third + horizontal center
+  const upper = M.snapBoxPosition(0.495, 0.345, stage);
+  assert.equal(upper.x, 0.5);
+  assert.ok(Math.abs(upper.y - 1 / 3) < 1e-9);
+  assert.equal(upper.guideX, 0.5);
+  assert.ok(Math.abs(upper.guideY - 1 / 3) < 1e-9);
+
+  // Lower third off-center horizontally (only Y locks)
+  const lower = M.snapBoxPosition(0.28, 0.655, stage);
+  assert.equal(lower.x, 0.28);
+  assert.ok(Math.abs(lower.y - 2 / 3) < 1e-9);
+  assert.equal(lower.guideX, null);
+  assert.ok(Math.abs(lower.guideY - 2 / 3) < 1e-9);
+
+  // Away from all guides -> free placement
+  const free = M.snapBoxPosition(0.25, 0.82, stage);
+  assert.equal(free.x, 0.25);
+  assert.equal(free.y, 0.82);
+  assert.equal(free.guideX, null);
+  assert.equal(free.guideY, null);
+
+  // Alt/disabled bypasses magnetic snapping even right next to center
+  const bypassed = M.snapBoxPosition(0.505, 0.496, { ...stage, disabled: true });
+  assert.equal(bypassed.x, 0.505);
+  assert.equal(bypassed.y, 0.496);
+  assert.equal(bypassed.guideX, null);
+  assert.equal(bypassed.guideY, null);
+});
+
+test('MORE_CROP_PRESETS all stay within 3:1 / 1:3 bounds and fit cleanly', () => {
+  assert.ok(Array.isArray(M.MORE_CROP_PRESETS) && M.MORE_CROP_PRESETS.length >= 6);
+  const seen = new Set(M.CROP_PRESETS.map((p) => p.id));
+  for (const p of M.MORE_CROP_PRESETS) {
+    assert.ok(!seen.has(p.id), 'no duplicate preset id: ' + p.id);
+    seen.add(p.id);
+    const crop = M.fitCropToRatio(1200, 1200, p.ratio);
+    const px = M.croppedPixelRect(1200, 1200, crop);
+    assert.equal(M.validateDimensions(px.sw, px.sh).ok, true, `${p.id} produces valid dimensions (${px.sw}x${px.sh})`);
+  }
+});
+
+test('canFitCropPreset disables ratios that cannot meet the 200px minimum and flips on rotation', () => {
+  assert.equal(M.canFitCropPreset(220, 220, null), true, 'Free always fits');
+  assert.equal(M.canFitCropPreset(220, 220, 1), true, '1:1 fits 220x220');
+  assert.equal(M.canFitCropPreset(220, 220, 4 / 3), false, '4:3 fails on 220x220 (220x165)');
+  assert.equal(M.canFitCropPreset(1200, 300, 9 / 16), false, '9:16 fails on 1200x300 (168x300)');
+  assert.equal(M.canFitCropPreset(1200, 300, 1 / 2), false, '1:2 fails on 1200x300 (150x300)');
+  assert.equal(M.canFitCropPreset(1200, 300, 16 / 9), true, '16:9 fits on 1200x300 (533x300)');
+  assert.equal(M.canFitCropPreset(300, 1200, 9 / 16), true, '9:16 fits after 90° rotation (300x533)');
+  assert.equal(M.canFitCropPreset(300, 1200, 16 / 9), false, '16:9 fails after 90° rotation (300x168)');
+  assert.equal(M.canFitCropPreset(300, 1200, 3 / 1), false, '3:1 fails after 90° rotation (300x100)');
+});
+

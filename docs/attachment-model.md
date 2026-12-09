@@ -216,3 +216,24 @@ whatever no saved draft points at, older than an hour.
 
 Videos upload when they are added, as before, and so does everything outside a note:
 articles, recipes, profile pictures and banners.
+
+### Memeify on staged photos and local GIFs
+
+While a local image (`image/jpeg`, `image/png`, `image/webp`, or local `image/gif`, at least
+200 × 200 px; remote GIF-picker URLs are excluded) waits in `sidecar-staged-media`, Memeify
+(`memeify.js`) can rotate (90° steps), crop (Free, `1:1`, `4:5`, `16:9`, plus `4:3`, `3:2`,
+`2:1`, `3:1`, `3:4`, `2:3`, `9:16`, `1:2` under `…`, with ratios that cannot fit 200 × 200 px
+disabled; required before applying when wider than 3:1 or taller than 1:3), and render up to
+five draggable, resizable caption boxes (snapping to horizontal center and vertical thirds /
+center, Alt/Option to bypass) onto a fresh EXIF-free canvas without uploading anything. Static
+photos export capped at 2048 px; animated local GIFs decode and re-encode frame-by-frame in pure
+JS (GIF89a, capped at 640 px and 200 frames, preserving frame delays, loop count, and
+transparency). Exported images with caption text carry a small `sidecar.top` corner watermark;
+plain crop or rotate edits omit the watermark. The store keeps the original file in
+`originalBlob` alongside the rendered `blob` and structured `meme` state (`rotate`, `crop`,
+`boxes`), while the draft slot carries only lightweight flags (`memed`, `memeRev`) so
+thumbnails, Preview, Post, "Upload media now", and Save to relays all use the rendered image
+automatically. Re-opening Memeify edits against `originalBlob`, Reset restores `originalBlob`
+and clears `meme`, and `markUploaded` drops both blobs once the file leaves the browser. Videos
+and remote GIF URLs bypass Memeify.
+
