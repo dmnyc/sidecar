@@ -174,6 +174,14 @@ test('drawMeme draws base image, text boxes, and bottom-right sidecar.top waterm
   assert.ok(wm.y > 550 && wm.y < 600, 'watermark sits inset from bottom edge');
   assert.match(wm.font, /Manrope/);
 
+  // Watermark scales proportionally on high-res photos (no tiny pixel cap at 2048px)
+  const hiCtx = fakeCtx();
+  M.drawMeme(hiCtx, img, 2048, 2048, [M.createBox([], { id: 'hi', text: 'TEST' })], { showPlaceholders: false });
+  const hiWm = hiCtx.calls.find((c) => c.op === 'fillText' && c.text === 'sidecar.top');
+  const loPx = parseFloat((wm.font.match(/(\d+(?:\.\d+)?)px/) || [])[1] || '0');
+  const hiPx = parseFloat((hiWm.font.match(/(\d+(?:\.\d+)?)px/) || [])[1] || '0');
+  assert.ok(hiPx > loPx * 3, `2048px watermark (${hiPx}px) scales proportionally over 600px (${loPx}px)`);
+
   // Live preview mode with empty placeholder shows box rect, but NO watermark until text is entered
   const liveCtx = fakeCtx();
   const liveRects = M.drawMeme(liveCtx, img, 600, 400, [M.createBox([], { id: 'empty', text: '' })], {

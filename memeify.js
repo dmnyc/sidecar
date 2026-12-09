@@ -474,12 +474,13 @@
   }
 
   // Draws the subtle "sidecar.top" corner watermark in the bottom-right corner.
-  // Scales down if needed so it never exceeds 45% of a narrow image's width.
+  // Scales proportionally with the image's shorter edge (matching caption scaling) and
+  // shrinks if needed so it never exceeds 45% of a narrow image's width.
   function drawWatermark(ctx, imgW, imgH) {
     if (!ctx || !(imgW > 0 && imgH > 0)) return;
     const minDim = Math.min(imgW, imgH);
-    let wmSize = clamp(Math.round(minDim * 0.022), 10, 22);
-    const inset = Math.max(8, Math.round(minDim * 0.018));
+    let wmSize = Math.max(9, Math.round(minDim * 0.022));
+    const inset = Math.max(6, Math.round(minDim * 0.018));
 
     ctx.save();
     ctx.font = `500 ${wmSize}px "Manrope", system-ui, sans-serif`;
@@ -495,7 +496,7 @@
     ctx.textBaseline = 'bottom';
     ctx.lineJoin = 'round';
     ctx.miterLimit = 2;
-    ctx.lineWidth = Math.max(1.5, wmSize * 0.16);
+    ctx.lineWidth = Math.max(1.2, wmSize * 0.16);
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.34)';
     ctx.fillStyle = 'rgba(255, 255, 255, 0.56)';
     ctx.strokeText(WATERMARK_TEXT, imgW - inset, imgH - inset);
