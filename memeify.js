@@ -479,7 +479,7 @@
   function drawWatermark(ctx, imgW, imgH) {
     if (!ctx || !(imgW > 0 && imgH > 0)) return;
     const minDim = Math.min(imgW, imgH);
-    let wmSize = Math.max(9, Math.round(minDim * 0.022));
+    let wmSize = Math.max(9, Math.round(minDim * 0.018));
     const insetX = Math.max(5, Math.round(minDim * 0.011));
     const insetY = Math.max(4, Math.round(minDim * 0.008));
 
