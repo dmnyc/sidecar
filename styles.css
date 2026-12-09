@@ -3782,6 +3782,54 @@ html[dir="rtl"] :is(input, textarea)[dir="auto"]:placeholder-shown { direction: 
    shows its own color rather than all of them collapsing to white. Same trick and the
    same reason as .peek-pay-on; color-mix is safe at this project's floors. */
 .compose-thumb-alt.has-alt { color: color-mix(in srgb, var(--lav) 50%, #fff); }
+/* The Memeify pill on a staged photo/GIF thumbnail: T | crop icons inside a dark pill
+   with a lifted accent rim and shadow so it pops off both dark and bright photos without
+   needing translated text. On a 72px panel thumbnail, a single reorder stepper tucks the
+   pill into the opposite corner; when both steppers are visible (middle of 3+ images), it
+   compacts to a 20px rimmed T disc so 3px clearance remains on both sides. On the 128px
+   full-composer thumb, the full pill stays centered even between both steppers. */
+.compose-thumb-meme {
+  position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%);
+  box-sizing: border-box; height: 20px; padding: 0 6px; margin: 0; gap: 4px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 999px; cursor: pointer;
+  color: #fff;
+  background: rgba(5, 0, 12, 0.88);
+  border: 1px solid color-mix(in srgb, color-mix(in srgb, var(--lav) 55%, #fff) 68%, transparent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+.compose-thumb-meme:hover {
+  background: rgba(5, 0, 12, 0.96);
+  border-color: color-mix(in srgb, var(--lav) 50%, #fff);
+}
+.compose-thumb-meme svg { width: 10px; height: 10px; display: block; flex-shrink: 0; stroke-width: 2.2; }
+.compose-thumb-meme-sep {
+  width: 1px; height: 9px; flex-shrink: 0;
+  background: currentColor; opacity: 0.34;
+}
+.compose-thumb-meme.has-meme {
+  color: color-mix(in srgb, var(--lav) 50%, #fff);
+  border-color: color-mix(in srgb, var(--lav) 50%, #fff);
+}
+.compose-page .compose-thumb .compose-thumb-meme {
+  bottom: 4px; height: 24px; padding: 0 8px; gap: 5px;
+}
+.compose-page .compose-thumb .compose-thumb-meme svg { width: 12px; height: 12px; }
+.compose-page .compose-thumb .compose-thumb-meme-sep { height: 11px; }
+body:not(.compose-page) .compose-thumb:has(.compose-thumb-move.right):not(:has(.compose-thumb-move.left)) .compose-thumb-meme {
+  left: auto; right: auto; inset-inline-start: 3px; transform: none;
+}
+body:not(.compose-page) .compose-thumb:has(.compose-thumb-move.left):not(:has(.compose-thumb-move.right)) .compose-thumb-meme {
+  left: auto; right: auto; inset-inline-end: 3px; transform: none;
+}
+body:not(.compose-page) .compose-thumb:has(.compose-thumb-move.left):has(.compose-thumb-move.right) .compose-thumb-meme {
+  width: 20px; padding: 0; gap: 0;
+}
+body:not(.compose-page) .compose-thumb:has(.compose-thumb-move.left):has(.compose-thumb-move.right) .compose-thumb-meme-sep,
+body:not(.compose-page) .compose-thumb:has(.compose-thumb-move.left):has(.compose-thumb-move.right) .compose-thumb-meme svg[data-icon="crop"] {
+  display: none;
+}
 /* The ALT editor: one full-width row under the strip — thumbnail and explainer on
    top, the multiline field beneath, the count and Save stretched under that. Stacked,
    per the only grammar a column this narrow has; nothing beside anything, nothing
@@ -3899,15 +3947,20 @@ html[dir="rtl"] :is(input, textarea)[dir="auto"]:placeholder-shown { direction: 
    uploads. Prose, so not the URL rows' monospace, and nothing to select and copy yet. */
 .compose-media-row.is-staged .compose-media-url { font-family: inherit; user-select: auto; }
 .compose-media-when { flex-shrink: 0; font-size: 12px; color: var(--muted); }
-/* Its one action, an icon in the slot the URL rows keep their copy button, and drawn the same.
+/* Its actions, icons in the slot the URL rows keep their copy button, and drawn the same.
    While it uploads it pulses; with motion reduced it only dims. */
-.compose-media-upload {
+.compose-media-upload,
+.compose-media-meme {
   flex-shrink: 0; width: 24px; height: 24px; padding: 0;
   display: flex; align-items: center; justify-content: center;
   border-radius: 6px; border: none; cursor: pointer; color: var(--muted); background: none;
 }
-.compose-media-upload:hover { color: var(--text); }
-.compose-media-upload svg { width: 13px; height: 13px; }
+.compose-media-upload:hover,
+.compose-media-meme:hover { color: var(--text); }
+.compose-media-upload svg,
+.compose-media-meme svg { width: 13px; height: 13px; }
+.compose-media-meme.has-meme { color: var(--lav); }
+.compose-media-meme:disabled { opacity: 0.4; cursor: default; }
 .compose-media-upload.is-busy { cursor: default; color: var(--lav); animation: compose-upload-pulse 1s ease-in-out infinite alternate; }
 @keyframes compose-upload-pulse { from { opacity: 1; } to { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .compose-media-upload.is-busy { animation: none; opacity: 0.6; } }
@@ -4219,6 +4272,285 @@ html.compose-booting .compose-brand { visibility: hidden; }
 .compose-sheet .compose-drafts-btn { top: 24px; inset-inline-end: 62px; }
 .compose-drafts-title { margin: 0 0 12px; }
 .compose-drafts-back { margin-top: 12px; }
+/* ---- Memeify editor modal ----
+   Stacks above the panel composer (.modal-overlay at 100) and below toasts (200),
+   reusing .modal so every theme's surface, border, and shadow apply unchanged. */
+.modal-overlay.meme-overlay { z-index: 130; padding: 12px; }
+.modal.meme-modal {
+  max-width: 344px;
+  padding: 16px;
+  gap: 10px;
+}
+.compose-page .modal.meme-modal {
+  max-width: 600px;
+  padding: 20px;
+  gap: 12px;
+}
+.meme-head {
+  display: flex; align-items: center; justify-content: center;
+  padding-inline: 34px;
+}
+.meme-title {
+  margin: 0; font-size: 15px; font-weight: 600; color: var(--text);
+  line-height: 1.3;
+}
+.meme-mode-switch {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+  padding: 3px; border-radius: 10px;
+  background: var(--velvet-2); border: 1px solid var(--border);
+}
+.meme-mode-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 30px; padding: 4px 10px; margin: 0;
+  border-radius: 7px; border: 1px solid transparent;
+  background: none; color: var(--muted);
+  font-family: inherit; font-size: 12.5px; font-weight: 600;
+  cursor: pointer; transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.meme-mode-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+.meme-mode-btn:hover:not(:disabled) { color: var(--text); }
+.meme-mode-btn.is-active {
+  background: var(--velvet-1); color: var(--text);
+  border-color: var(--border-strong);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+}
+.meme-mode-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+/* Neutral dark framing behind the photo so bright pictures and white captions read clearly
+   on light themes too, with 10px padding so box corner handles stay unclipped near edges. */
+.meme-stage-outer {
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; min-height: 112px; padding: 10px; box-sizing: border-box;
+  border-radius: 12px;
+  background: rgba(8, 6, 14, 0.34);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.meme-stage-outer.is-tall-scroll {
+  align-items: flex-start;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.meme-stage {
+  position: relative; line-height: 0; flex-shrink: 0;
+  border-radius: 6px; overflow: visible;
+  user-select: none; touch-action: none;
+}
+.meme-canvas {
+  display: block; border-radius: 6px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.32);
+}
+.meme-overlay-guides {
+  position: absolute; inset: 0; pointer-events: none;
+  overflow: hidden; border-radius: 6px;
+  opacity: 0;
+  transition: opacity 110ms ease;
+}
+.meme-overlay-guides.is-active { opacity: 1; }
+.meme-guide-line {
+  position: absolute;
+  opacity: 0.28;
+  transition: opacity 90ms ease, background-color 90ms ease;
+}
+.meme-guide-v {
+  top: 0; bottom: 0; width: 1px;
+  transform: translateX(-0.5px);
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.85) 0 4px,
+    transparent 4px 8px
+  );
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.55);
+}
+.meme-guide-h {
+  left: 0; right: 0; height: 1px;
+  transform: translateY(-0.5px);
+  background: repeating-linear-gradient(
+    to right,
+    rgba(255, 255, 255, 0.85) 0 4px,
+    transparent 4px 8px
+  );
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.55);
+}
+.meme-guide-line.is-snapped {
+  opacity: 0.96;
+  background: var(--lav);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 0 6px color-mix(in srgb, var(--lav) 65%, transparent);
+}
+.meme-guide-dot {
+  position: absolute; width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--lav);
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
+  transform: translate(-50%, -50%) scale(0.5);
+  opacity: 0;
+  transition: opacity 90ms ease, transform 90ms ease;
+}
+.meme-guide-dot.is-snapped {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+.meme-overlay-boxes,
+.meme-overlay-crop { position: absolute; inset: 0; pointer-events: none; }
+.meme-crop-frame {
+  position: absolute; box-sizing: border-box;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
+  border-radius: 2px;
+  cursor: grab; pointer-events: auto; touch-action: none;
+}
+.meme-crop-frame.is-dragging { cursor: grabbing; }
+.meme-crop-frame.is-invalid { border-color: var(--red, #e5484d); }
+.meme-crop-frame:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.meme-crop-handle {
+  position: absolute; width: 16px; height: 16px; padding: 0;
+  border-radius: 3px; border: 2px solid #ffffff;
+  background: var(--lav);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+  touch-action: none;
+}
+.meme-crop-nw { top: -8px; left: -8px; cursor: nwse-resize; }
+.meme-crop-ne { top: -8px; right: -8px; cursor: nesw-resize; }
+.meme-crop-sw { bottom: -8px; left: -8px; cursor: nesw-resize; }
+.meme-crop-se { bottom: -8px; right: -8px; cursor: nwse-resize; }
+.meme-box {
+  position: absolute; box-sizing: border-box;
+  border: 1.5px dashed rgba(255, 255, 255, 0.55);
+  border-radius: 6px;
+  cursor: grab; pointer-events: auto; touch-action: none;
+  transition: border-color 120ms ease;
+}
+.meme-box.is-active {
+  border: 1.5px solid var(--lav);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
+}
+.meme-box.is-dragging { cursor: grabbing; }
+.meme-box:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.meme-box-x {
+  position: absolute; top: -10px; inset-inline-end: -10px;
+  width: 22px; height: 22px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.9);
+  background: rgba(12, 8, 20, 0.92); color: #fff;
+  cursor: pointer; opacity: 0;
+  transition: opacity 120ms ease, background-color 120ms ease;
+}
+.meme-box-x svg { width: 12px; height: 12px; display: block; }
+.meme-box.is-active .meme-box-x,
+.meme-box:hover .meme-box-x,
+.meme-box:focus-within .meme-box-x { opacity: 1; }
+.meme-box-x:hover { background: var(--red, #e5484d); border-color: #fff; }
+.meme-box-scale {
+  position: absolute; bottom: -8px; right: -8px;
+  width: 18px; height: 18px; padding: 0;
+  border-radius: 50%; border: 2px solid #fff;
+  background: var(--lav);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  cursor: nwse-resize; touch-action: none; opacity: 0;
+  transition: opacity 120ms ease;
+}
+.meme-box.is-active .meme-box-scale,
+.meme-box:hover .meme-box-scale,
+.meme-box:focus-within .meme-box-scale { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .meme-mode-btn, .meme-box, .meme-box-x, .meme-box-scale,
+  .meme-overlay-guides, .meme-guide-line, .meme-guide-dot { transition: none; }
+}
+.meme-tool-pane { display: flex; flex-direction: column; gap: 8px; }
+.meme-input-row { display: flex; align-items: stretch; gap: 8px; }
+.meme-text-input {
+  flex: 1; min-width: 0;
+  min-height: 36px; max-height: 82px;
+  padding: 8px 10px; box-sizing: border-box;
+  font-family: inherit; font-size: 14px; line-height: 1.35;
+  overflow-y: hidden;
+  resize: none;
+}
+.meme-add-btn {
+  flex-shrink: 0; width: 38px; min-height: 36px; padding: 0; margin: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.meme-add-btn svg { width: 16px; height: 16px; display: block; }
+.meme-controls {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+}
+.meme-font-select {
+  flex: 1 1 116px; min-width: 108px; height: 32px;
+  padding-block: 4px; padding-inline-start: 9px;
+  font-size: 12.5px;
+}
+.meme-size-group { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.meme-ctrl-btn {
+  min-width: 32px; height: 32px; padding: 0 7px; margin: 0;
+  font-size: 12px; font-weight: 600;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.meme-rot-btn svg { width: 14px; height: 14px; display: block; }
+.meme-caps-btn.is-active,
+.meme-preset-btn.is-active {
+  border-color: var(--lav); color: var(--lav);
+  background: rgba(var(--accent-rgb), 0.14);
+}
+.meme-preset-group {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 36px; gap: 6px;
+}
+.meme-preset-more {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+}
+.meme-preset-more.hidden { display: none; }
+.meme-preset-more-btn { padding: 0; font-size: 15px; line-height: 1; }
+.meme-preset-btn {
+  height: 32px; padding: 0 6px; margin: 0;
+  font-size: 12px; font-weight: 600;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.meme-preset-btn:disabled {
+  opacity: 0.35; color: var(--muted); cursor: not-allowed;
+}
+.meme-crop-actions {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+}
+.meme-crop-reset {
+  padding: 5px 8px; margin: 0; font-size: 12px; min-height: 30px;
+}
+.meme-dim-readout {
+  margin-inline-start: auto;
+  font-size: 12px; color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.meme-dim-readout.is-invalid { color: var(--red, #e5484d); font-weight: 600; }
+.meme-ink-group { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.meme-ink-btn {
+  width: 24px; height: 24px; padding: 0;
+  border-radius: 50%; cursor: pointer;
+  border: 2px solid transparent;
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+.meme-ink-btn:disabled { opacity: 0.4; cursor: default; }
+.meme-ink-white { background: #ffffff; border-color: #111111; }
+.meme-ink-black { background: #111111; border-color: #ffffff; }
+.meme-ink-yellow { background: #ffd83d; border-color: #111111; }
+.meme-ink-btn.is-active {
+  box-shadow: 0 0 0 2px var(--velvet-1), 0 0 0 4px var(--lav);
+}
+.meme-hint { margin: 0; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.meme-hint:empty { display: none; }
+.meme-err { margin: 0; font-size: 12px; }
+.meme-err:empty { display: none; }
+.meme-foot {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; flex-wrap: wrap; margin-top: 2px;
+}
+.meme-foot-left, .meme-foot-right { display: flex; align-items: center; gap: 6px; }
+.meme-foot-right { margin-inline-start: auto; }
+.meme-foot .ghost,
+.meme-foot .primary { padding: 8px 13px; font-size: 13px; margin: 0; }
+.meme-foot .meme-icon-foot {
+  width: 34px; height: 34px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.meme-icon-foot svg { width: 16px; height: 16px; display: block; }
+.meme-foot .meme-reset-btn { padding: 8px 10px; }
 /* The way out of Saved drafts: a real button with the composer's feather, full width like the
    relay buttons above it (AGENTS.md row grammar), so it is not mistaken for a hint. */
 .drafts-back { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }

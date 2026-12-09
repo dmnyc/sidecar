@@ -356,9 +356,9 @@ test('THE PUBLISHERS COMPOSE; THE UPLOADS NEVER TOUCH THE EDITOR', () => {
     const taps = name === 'sidepanel.js'
       ? src.match(/scheduleSave\(\);\n\s*updatePostState\(\);\n\s*renderThumbs\(\);/g) || []
       : src.match(/scheduleSave\(\);\n\s*paintCount\(\);\n\s*renderThumbs\(\);/g) || [];
-    // Each includes the pasted quote that no relay showed; the tab adds the Quote the panel
-    // hands it while it holds the draft (takeQuote).
-    const want = 9;
+    // Each includes the pasted quote that no relay showed and Memeify's Apply/Reset; the tab
+    // adds the Quote the panel hands it while it holds the draft (takeQuote).
+    const want = 11;
     assert.equal(taps.length, want, name + ' repaints the button at every media change (found ' + taps.length + ')');
   }
 });

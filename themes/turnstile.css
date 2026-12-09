@@ -205,6 +205,10 @@
 [data-theme="turnstile"] .ln-recipient-avatar:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .compose-thumb-x:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .compose-thumb-move:not(.theme-card):not(.theme-card *),
+[data-theme="turnstile"] .meme-box-x:not(.theme-card):not(.theme-card *),
+[data-theme="turnstile"] .meme-box-scale:not(.theme-card):not(.theme-card *),
+[data-theme="turnstile"] .meme-ink-btn:not(.theme-card):not(.theme-card *),
+[data-theme="turnstile"] .meme-guide-dot:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .relay-icon:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .reply-target-av:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .compose-done-mark:not(.theme-card):not(.theme-card *),
@@ -214,7 +218,8 @@
 [data-theme="turnstile"] .fab-drafts-dot:not(.theme-card):not(.theme-card *) {
   border-radius: 50%;
 }
-[data-theme="turnstile"] .switch-track:not(.theme-card):not(.theme-card *) {
+[data-theme="turnstile"] .switch-track:not(.theme-card):not(.theme-card *),
+[data-theme="turnstile"] .compose-thumb-meme:not(.theme-card):not(.theme-card *) {
   border-radius: 999px;
 }
 [data-theme="turnstile"] .switch-track:not(.theme-card):not(.theme-card *)::after {

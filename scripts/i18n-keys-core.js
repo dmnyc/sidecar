@@ -11,7 +11,7 @@ const ROOT = path.join(__dirname, '..');
 
 // The files whose strings are translated through i18n.js. content.js is not among them:
 // it follows the browser through chrome.i18n and _locales (docs/i18n-design.md §3.2).
-const JS_FILES = ['i18n.js', 'sidepanel.js', 'prompt.js', 'welcome.js', 'compose.js', 'composer-core.js',
+const JS_FILES = ['i18n.js', 'sidepanel.js', 'prompt.js', 'welcome.js', 'compose.js', 'composer-core.js', 'memeify.js',
   'wallets.js', 'help.js', 'scan-qr.js', 'relay-rider.js', 'theme-tile.js', 'background.js',
   'replaceable-baseline.js', 'highlight.js', 'thread.js', 'streams.js', 'stream-chat.js', 'stream-details.js',
   'longform.js'];

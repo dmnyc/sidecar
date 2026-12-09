@@ -92,8 +92,12 @@ window.SidecarCore = (function () {
     'download-cloud': '<polyline points="8 17 12 21 16 17"></polyline><line x1="12" y1="12" x2="12" y2="21"></line><path d="M20.88 18.09A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.29"></path>',
     // Feather's upload: one staged picture sent up now, from its row in the attachments list.
     upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line>',
+    // Feather's type, crop, and rotate-cw: for adding meme text, cropping, and rotating a staged photo.
+    type: '<polyline points="4 7 4 4 20 4 20 7"></polyline><line x1="9" y1="20" x2="15" y2="20"></line><line x1="12" y1="4" x2="12" y2="20"></line>',
+    crop: '<path d="M6.13 1 6 16a2 2 0 0 0 2 2h15"></path><path d="M1 6.13 16 6a2 2 0 0 1 2 2v15"></path>',
     'upload-cloud': '<polyline points="16 16 12 12 8 16"></polyline><line x1="12" y1="12" x2="12" y2="21"></line><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"></path>',
     'rotate-ccw': '<polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>',
+    'rotate-cw': '<polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>',
     eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle>',
     'eye-off': '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line>',
     // Mute: the speaker, and the speaker with a cross when it is muted. An eye says
@@ -2547,7 +2551,7 @@ window.SidecarCore = (function () {
     return candidate && candidate.size > 0 && candidate.size < original.size ? candidate : original;
   }
 
-  const EXT_FOR_TYPE = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
+  const EXT_FOR_TYPE = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' };
 
   async function downscaleImage(file) {
     if (!file || !DOWNSCALE_TYPES.has(file.type) || typeof createImageBitmap !== 'function') return file;
@@ -2882,6 +2886,48 @@ window.SidecarCore = (function () {
       const at = now();
       await backend.put({ id, url: info.url, mime: info.mime || '', x: info.x || '', dim: info.dim || '', uploadedAt: at, createdAt: at });
     }
+    // Non-destructive Memeify edit: keeps the untouched original blob beside the rendered
+    // meme blob and overlay state so reopening Memeify always edits the clean photo, and
+    // Reset restores it cleanly. markUploaded drops both blobs once the picture goes up.
+    async function saveMeme(id, rendered) {
+      const rec = await backend.get(id);
+      if (!rec || rec.url) return null;
+      const originalBlob = rec.originalBlob || rec.blob;
+      const originalMime = rec.originalMime || rec.mime || '';
+      const originalDim = rec.originalDim || rec.dim || '';
+      const originalName = rec.originalName || rec.name || '';
+      const mime = (rendered && rendered.mime) || rec.mime || 'image/jpeg';
+      const ext = EXT_FOR_TYPE[mime] || '.jpg';
+      const stem = String(originalName || 'image').replace(/\.[^.]+$/, '');
+      const updated = {
+        ...rec,
+        blob: rendered.blob,
+        mime,
+        dim: (rendered && rendered.dim) || rec.dim || '',
+        name: stem + ext,
+        originalBlob,
+        originalMime,
+        originalDim,
+        originalName,
+        meme: rendered.meme || null,
+      };
+      await backend.put(updated);
+      return updated;
+    }
+    async function clearMeme(id) {
+      const rec = await backend.get(id);
+      if (!rec || rec.url) return null;
+      const restored = {
+        id: rec.id,
+        blob: rec.originalBlob || rec.blob,
+        mime: rec.originalMime || rec.mime || '',
+        name: rec.originalName || rec.name || '',
+        dim: rec.originalDim || rec.dim || '',
+        createdAt: rec.createdAt || now(),
+      };
+      await backend.put(restored);
+      return restored;
+    }
     // Every record no saved draft points at, once it is older than the grace period.
     // Returns how many went.
     async function sweep(referenced, { graceMs = STAGED_GRACE_MS } = {}) {
@@ -2896,11 +2942,13 @@ window.SidecarCore = (function () {
       }
       return gone;
     }
-    return { add, get: (id) => backend.get(id), markUploaded, remove: (id) => backend.del(id), sweep };
+    return { add, get: (id) => backend.get(id), markUploaded, saveMeme, clearMeme, remove: (id) => backend.del(id), sweep };
   }
 
   // A slot waiting for its upload: a picture with a localId and no URL yet.
   const isStagedSlot = (m) => !!(m && m.localId && !m.url && !m.quote);
+  const MEME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+  const isMemeableSlot = (m) => isStagedSlot(m) && !m.isVideo && MEME_TYPES.has(m.mime);
   function hasStaged(media) { return (media || []).some(isStagedSlot); }
 
   // Every localId a set of saved drafts points at: the drafts store's values, each slot of
@@ -2922,6 +2970,8 @@ window.SidecarCore = (function () {
     if (info.dim) m.dim = info.dim;
     delete m.localId;
     delete m.name;
+    delete m.memed;
+    delete m.memeRev;
   }
 
   // The staged slots whose picture is not in this browser any more (another profile's
@@ -3208,12 +3258,52 @@ window.SidecarCore = (function () {
     rowEl.classList.toggle('is-uploading', on);
     const name = rowEl.querySelector('.compose-media-url');
     if (name) name.textContent = on ? t('Uploading…') : (rowEl.dataset.name || '');
+    const memeBtn = rowEl.querySelector('.compose-media-meme');
+    if (memeBtn) memeBtn.disabled = on;
     const btn = rowEl.querySelector('.compose-media-upload');
     if (!btn) return;
     btn.disabled = on;
     btn.classList.toggle('is-busy', on);
     if (on) btn.setAttribute('aria-busy', 'true'); else btn.removeAttribute('aria-busy');
     btn.title = on ? t('Uploading…') : t('Upload media now');
+  }
+  function isStagedUploading(localId) { return !!(localId && uploadsNow.has(localId)); }
+  async function readStagedMeme(m) {
+    if (!isMemeableSlot(m)) return null;
+    const rec = await stagedStore().get(m.localId);
+    if (!rec || rec.url) return null;
+    const blob = rec.originalBlob || rec.blob;
+    if (!blob) return null;
+    return {
+      blob,
+      mime: rec.originalMime || rec.mime || m.mime || '',
+      name: rec.originalName || rec.name || m.name || '',
+      meme: rec.meme || null,
+    };
+  }
+  async function saveStagedMeme(m, rendered) {
+    if (!isStagedSlot(m) || !rendered || !rendered.blob) return null;
+    const updated = await stagedStore().saveMeme(m.localId, rendered);
+    if (!updated) return null;
+    m.mime = updated.mime || m.mime;
+    if (updated.dim) m.dim = updated.dim;
+    if (updated.name) m.name = String(updated.name).slice(0, 200);
+    m.memed = true;
+    m.memeRev = (m.memeRev || 0) + 1;
+    revokeStagedSrc(m.localId);
+    return updated;
+  }
+  async function clearStagedMeme(m) {
+    if (!isStagedSlot(m)) return null;
+    const restored = await stagedStore().clearMeme(m.localId);
+    if (!restored) return null;
+    m.mime = restored.mime || m.mime;
+    if (restored.dim) m.dim = restored.dim;
+    if (restored.name) m.name = String(restored.name).slice(0, 200);
+    delete m.memed;
+    m.memeRev = (m.memeRev || 0) + 1;
+    revokeStagedSrc(m.localId);
+    return restored;
   }
   async function finalizeMedia(media, forPubkey, { onProgress } = {}) {
     // A picture already going up from its row lands first; a failed one is tried again here.
@@ -4346,15 +4436,32 @@ window.SidecarCore = (function () {
   // in a 300px row would leave the name no room. The page repaints the strip when it lands,
   // and the row becomes a link row like any other. Without the handler the row says it
   // uploads at Post.
-  function stagedRow(m, onUploadNow) {
+  function stagedRow(m, onUploadNow, onMemeify) {
     const rowEl = h('div', { className: 'compose-media-row is-staged' });
     rowEl.dataset.localId = m.localId;
     rowEl.dataset.name = m.name || '';
     const name = h('span', { className: 'compose-media-url', textContent: m.name || '' });
     if (m.name) name.title = m.name;
     name.setAttribute('dir', 'auto');
+    let memeBtn = null;
+    if (onMemeify && isMemeableSlot(m)) {
+      const memeLabel = m.memed ? t('Edit meme text') : t('Memeify');
+      memeBtn = h('button', {
+        className: 'compose-media-meme' + (m.memed ? ' has-meme' : ''),
+        title: memeLabel,
+        type: 'button',
+      });
+      memeBtn.setAttribute('aria-label', memeLabel);
+      memeBtn.append(icon('type'));
+      memeBtn.addEventListener('click', () => {
+        if (memeBtn.disabled || uploadsNow.has(m.localId)) return;
+        onMemeify(m);
+      });
+    }
     if (!onUploadNow) {
-      rowEl.append(name, h('span', { className: 'compose-media-when', textContent: t('Uploads when you post') }));
+      rowEl.append(name);
+      if (memeBtn) rowEl.append(memeBtn);
+      rowEl.append(h('span', { className: 'compose-media-when', textContent: t('Uploads when you post') }));
     } else {
       const label = t('Upload media now');
       const btn = h('button', { className: 'compose-media-upload', title: label, type: 'button' });
@@ -4371,7 +4478,9 @@ window.SidecarCore = (function () {
         // Still here: it did not go up (or the page has not repainted yet).
         paintStagedRow(rowEl, uploadsNow.has(m.localId));
       });
-      rowEl.append(name, btn);
+      rowEl.append(name);
+      if (memeBtn) rowEl.append(memeBtn);
+      rowEl.append(btn);
     }
     // Built while its upload is going (the strip repainted, or the list opened during Post's
     // upload): busy from the start. paintUploadingNow clears it when the picture lands.
@@ -4404,7 +4513,7 @@ window.SidecarCore = (function () {
     const items = (c.items || (c.urls || []).map((url) => ({ url }))).filter((m) => m && (m.url || isStagedSlot(m)));
     const urls = items;
     const list = h('div', { className: 'compose-media-drawer attach-group-list' });
-    for (const m of items) list.append(m.url ? buildUrlRow(m.url) : stagedRow(m, c.onUploadNow));
+    for (const m of items) list.append(m.url ? buildUrlRow(m.url) : stagedRow(m, c.onUploadNow, c.onMemeify));
     const toggle = h('button', { className: 'attach-group-toggle', type: 'button' });
     const countEl = h('span');
     const line = uploadLine(countEl, () => items, () => attachmentUrlsOpen, () => tn('{{count}} attachment', '{{count}} attachments', count));
@@ -4487,11 +4596,11 @@ window.SidecarCore = (function () {
       toggle.title = where;
       toggle.setAttribute('aria-label', where);
       // The rows only when the links changed: sync also runs on every keystroke, for the offer.
-      const shown = urls.map((m) => m.url || 'staged:' + m.localId).join('\n');
+      const shown = urls.map((m) => m.url || 'staged:' + m.localId + (m.memed ? ':m' : '') + (m.name ? ':' + m.name : '')).join('\n');
       if (shown === rowsFor) return;
       rowsFor = shown;
       drawer.innerHTML = '';
-      for (const m of urls) drawer.append(m.url ? buildUrlRow(m.url) : stagedRow(m, opts && opts.onUploadNow));
+      for (const m of urls) drawer.append(m.url ? buildUrlRow(m.url) : stagedRow(m, opts && opts.onUploadNow, opts && opts.onMemeify));
     }
     let rowsFor = null;
     toggle.addEventListener('click', () => {
@@ -5304,7 +5413,7 @@ window.SidecarCore = (function () {
     const d = draft || {};
     const src = JSON.stringify([
       String(d.text || '').trim(),
-      (d.media || []).map((m) => (m && (m.url || m.quote || (m.localId ? 'local:' + m.localId : ''))) + '|' + ((m && m.alt) || '')),
+      (d.media || []).map((m) => (m && (m.url || m.quote || (m.localId ? 'local:' + m.localId + (m.memeRev ? ':m' + m.memeRev : '') : ''))) + '|' + ((m && m.alt) || '')),
       (d.replyTo && d.replyTo.id) || '',
     ]);
     let hsh = 0x811c9dc5;
@@ -7857,7 +7966,7 @@ window.SidecarCore = (function () {
     const d = draft || {};
     const poll = d.poll ? (d.poll.options || []).map((o) => String(o || '').trim()) : null;
     const shape = JSON.stringify([
-      pubkey || '', String(d.text || '').trim(), (d.media || []).map((m) => m && (m.url || m.quote || (m.localId ? 'local:' + m.localId : ''))),
+      pubkey || '', String(d.text || '').trim(), (d.media || []).map((m) => m && (m.url || m.quote || (m.localId ? 'local:' + m.localId + (m.memeRev ? ':m' + m.memeRev : '') : ''))),
       (replyTo && replyTo.id) || '', poll,
     ]);
     return sha256Hex(new TextEncoder().encode(shape));
@@ -8244,8 +8353,9 @@ window.SidecarCore = (function () {
     // Pictures staged in this browser until the post goes out: pure of deps.
     DOWNSCALE_MAX_EDGE, downscalePlan, keepSmaller, downscaleImage,
     createStagedStore, memoryStagedBackend, idbStagedBackend, useStagedBackend, stagedStore,
-    isStagedSlot, hasStaged, stagedIdsIn, finalizeStaged, resolveUploaded, mergeUploaded, missingStaged,
+    isStagedSlot, isMemeableSlot, isStagedUploading, hasStaged, stagedIdsIn, finalizeStaged, resolveUploaded, mergeUploaded, missingStaged,
     stagedSrc, revokeStagedSrc, revokeAllStagedSrc, fillStagedThumb, markStagedMissing, discardStaged,
+    readStagedMeme, saveStagedMeme, clearStagedMeme,
     sweepStagedOnce, previewNoteContent, STAGED_PREVIEW_PREFIX,
     resolveUploadedMedia: (media) => resolveUploaded(media, stagedStore()),
     missingStagedMedia: (media) => missingStaged(media, stagedStore()), isTextFile, textFileRefusal, pngHdrInfo, pqToSdrTable, emojiGroupLabel,
