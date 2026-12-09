@@ -478,26 +478,26 @@
   function drawWatermark(ctx, imgW, imgH) {
     if (!ctx || !(imgW > 0 && imgH > 0)) return;
     const minDim = Math.min(imgW, imgH);
-    let wmSize = clamp(Math.round(minDim * 0.026), 11, 28);
+    let wmSize = clamp(Math.round(minDim * 0.022), 10, 22);
     const inset = Math.max(8, Math.round(minDim * 0.018));
 
     ctx.save();
-    ctx.font = `600 ${wmSize}px "Manrope", system-ui, sans-serif`;
+    ctx.font = `500 ${wmSize}px "Manrope", system-ui, sans-serif`;
     if (typeof ctx.measureText === 'function') {
       const measured = ctx.measureText(WATERMARK_TEXT).width;
       const maxWmW = Math.max(48, imgW * 0.45);
       if (measured > maxWmW) {
         wmSize = Math.max(9, Math.floor(wmSize * (maxWmW / measured)));
-        ctx.font = `600 ${wmSize}px "Manrope", system-ui, sans-serif`;
+        ctx.font = `500 ${wmSize}px "Manrope", system-ui, sans-serif`;
       }
     }
     ctx.textAlign = 'right';
     ctx.textBaseline = 'bottom';
     ctx.lineJoin = 'round';
     ctx.miterLimit = 2;
-    ctx.lineWidth = Math.max(2, wmSize * 0.22);
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.62)';
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+    ctx.lineWidth = Math.max(1.5, wmSize * 0.16);
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.34)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.56)';
     ctx.strokeText(WATERMARK_TEXT, imgW - inset, imgH - inset);
     ctx.fillText(WATERMARK_TEXT, imgW - inset, imgH - inset);
     ctx.restore();
@@ -581,7 +581,7 @@
 
   async function ensureFontsLoaded(boxes) {
     if (typeof document === 'undefined' || !document.fonts || typeof document.fonts.load !== 'function') return;
-    const loads = [document.fonts.load('600 16px "Manrope"')];
+    const loads = [document.fonts.load('500 16px "Manrope"')];
     const seen = new Set();
     for (const b of boxes || []) {
       const f = fontFor(b && b.font);

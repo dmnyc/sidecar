@@ -660,11 +660,11 @@ test('crop & rotate: blocks <200px, auto-crops >3:1 wide/tall, omits watermark w
       const c = new OffscreenCanvas(bmp.width, bmp.height);
       const g = c.getContext('2d');
       g.drawImage(bmp, 0, 0);
-      // Sample bottom-right corner (where watermark would be) for bright white text pixels
+      // Sample bottom-right corner (where watermark would be) for subtle white text pixels
       const corner = g.getImageData(bmp.width - 110, bmp.height - 32, 105, 28).data;
       let bright = 0;
       for (let i = 0; i < corner.length; i += 4) {
-        if (corner[i] > 180 && corner[i + 1] > 180 && corner[i + 2] > 180) bright++;
+        if (corner[i] > 115 && corner[i + 1] > 115 && corner[i + 2] > 115) bright++;
       }
       const dims = { w: bmp.width, h: bmp.height, bright, rotate: rec.meme && rec.meme.rotate, hasCrop: !!(rec.meme && rec.meme.crop) };
       bmp.close();
@@ -705,7 +705,7 @@ test('crop & rotate: blocks <200px, auto-crops >3:1 wide/tall, omits watermark w
       const corner = g.getImageData(bmp.width - 110, bmp.height - 32, 105, 28).data;
       let bright = 0;
       for (let i = 0; i < corner.length; i += 4) {
-        if (corner[i] > 180 && corner[i + 1] > 180 && corner[i + 2] > 180) bright++;
+        if (corner[i] > 115 && corner[i + 1] > 115 && corner[i + 2] > 115) bright++;
       }
       bmp.close();
       return { bright };
