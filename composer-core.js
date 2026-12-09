@@ -723,7 +723,8 @@ window.SidecarCore = (function () {
     // last line of a note, with a <br> that only holds the line open: Enter in an empty
     // editor leaves two of them (or two blocks), which is one line break, not two. Read as
     // breaks, a lone Enter came out as "\n\n" and a note ending on a new line gained one.
-    // Each block is a line of its own, an empty one too.
+    // Each non-empty block is a line of its own; a completely empty block (no text, pill or
+    // <br>) has zero height on screen and is not a line.
     let started = false;   // anything at all has been read
     let lineStart = true;  // a break was just written, so a block needs no other
     // WHAT FOLLOWS A BLOCK STARTS A LINE OF ITS OWN, even when it is not in a block itself.
@@ -732,15 +733,27 @@ window.SidecarCore = (function () {
     // line; read as more of the block before it, the blank line above it was lost.
     let afterBlock = false;
     const endBlock = () => { if (afterBlock) { out += '\n'; afterBlock = false; afterPill = false; lineStart = true; } };
+    const isBlockEl = (n) => !!(n && n.nodeType === 1 && (n.nodeName === 'DIV' || n.nodeName === 'P'));
+    const hasContent = (n) => {
+      if (n.nodeType === Node.TEXT_NODE) return !!n.textContent.replace(/\u200B/g, '');
+      if (n.nodeType !== 1) return false;
+      if (n.nodeName === 'BR' || (n.dataset && n.dataset.bech32)) return true;
+      for (let c = n.firstChild; c; c = c.nextSibling) if (hasContent(c)) return true;
+      return false;
+    };
     const holdsLineOpen = (br) => {
-      let next = br.nextSibling;
-      while (next && next.nodeType === Node.TEXT_NODE && !next.textContent.replace(/\u200B/g, '')) next = next.nextSibling;
-      return !next;
+      for (let cur = br; cur && cur !== el; cur = cur.parentNode) {
+        let next = cur.nextSibling;
+        while (next && !hasContent(next)) next = next.nextSibling;
+        if (next) return false;
+        if (isBlockEl(cur.parentNode)) return true;
+      }
+      return true;
     };
     const walk = (node) => {
       if (node.nodeType === Node.TEXT_NODE) {
         const s = node.textContent.replace(/\u200B/g, '').replace(/\u00a0/g, ' ');
-        if (s) { endBlock(); started = true; lineStart = false; }
+        if (s) { endBlock(); started = true; lineStart = s.endsWith('\n'); }
         put(s);
       } else if (node.nodeName === 'BR') {
         endBlock();
@@ -752,7 +765,8 @@ window.SidecarCore = (function () {
         put(node.dataset.bech32);
         afterPill = true;
       } else {
-        const isBlock = node.nodeName === 'DIV' || node.nodeName === 'P';
+        const isBlock = isBlockEl(node);
+        if (isBlock && !hasContent(node)) return;
         if (isBlock) afterBlock = false;
         // A block inside a block that has just started a line is on that line, not another.
         if (isBlock && started && !lineStart) { out += '\n'; afterPill = false; lineStart = true; }
@@ -1122,15 +1136,68 @@ window.SidecarCore = (function () {
 
   // Cut a URL line back out of the editor — the reverse of appending it. Text-node
   // surgery rather than a rebuild, so the caret and every other word stay where the
-  // user left them.
+  // user left them. When the URL stood alone on its line, drop the empty block or line
+  // break it sat on too: a leftover <div></div> has zero height in the editor yet
+  // serialized as a blank line in Preview, and a leftover <br> left an extra blank line.
   function removeUrlFromEditor(editor, url) {
+    const isBlock = (n) => !!(n && n.nodeType === 1 && (n.nodeName === 'DIV' || n.nodeName === 'P'));
+    const hasRealContent = (n) => {
+      if (n.nodeType === Node.TEXT_NODE) return !!n.textContent.replace(/\u200B/g, '').trim();
+      if (n.nodeType !== 1) return false;
+      if (n.dataset && n.dataset.bech32) return true;
+      for (let c = n.firstChild; c; c = c.nextSibling) if (hasRealContent(c)) return true;
+      return false;
+    };
     const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
     let wn;
     while ((wn = walker.nextNode())) {
-      if (wn.textContent.includes(url)) {
-        wn.textContent = wn.textContent.replace('\n' + url, '').replace(url, '');
+      if (!wn.textContent.includes(url)) continue;
+      let next = wn.textContent;
+      let tookBreak = false;
+      if (next.includes('\n' + url)) { next = next.replace('\n' + url, ''); tookBreak = true; }
+      else if (next.includes(url + '\n')) { next = next.replace(url + '\n', ''); tookBreak = true; }
+      else next = next.replace(url, '');
+      wn.textContent = next;
+      if (tookBreak || next.replace(/\u200B/g, '').trim()) return true;
+
+      let block = wn.parentNode;
+      while (block && block !== editor && !isBlock(block)) block = block.parentNode;
+      if (!block) return true;
+      let slot = wn;
+      while (slot.parentNode && slot.parentNode !== block) slot = slot.parentNode;
+
+      const lineEmpty = (from, step) => {
+        for (let s = from[step]; s && s.nodeName !== 'BR'; s = s[step]) {
+          if (hasRealContent(s)) return false;
+        }
+        return true;
+      };
+      if (!lineEmpty(slot, 'previousSibling') || !lineEmpty(slot, 'nextSibling') || (slot !== wn && hasRealContent(slot))) {
+        if (!wn.textContent) {
+          let p = wn.parentNode;
+          wn.remove();
+          while (p && p !== block && !p.childNodes.length) { const up = p.parentNode; p.remove(); p = up; }
+        }
         return true;
       }
+
+      let prevBr = slot.previousSibling;
+      while (prevBr && prevBr.nodeName !== 'BR') prevBr = prevBr.previousSibling;
+      let nextBr = slot.nextSibling;
+      while (nextBr && nextBr.nodeName !== 'BR') nextBr = nextBr.nextSibling;
+      for (let s = slot.previousSibling; s && s !== prevBr; ) { const p = s.previousSibling; s.remove(); s = p; }
+      for (let s = slot.nextSibling; s && s !== nextBr; ) { const n = s.nextSibling; s.remove(); s = n; }
+      slot.remove();
+
+      if (prevBr) { if (block === editor || prevBr.previousSibling || prevBr.nextSibling) prevBr.remove(); }
+      else if (nextBr) nextBr.remove();
+
+      while (block && block !== editor && !block.querySelector('[data-bech32], br') && !block.textContent.replace(/\u200B/g, '')) {
+        const up = block.parentNode;
+        block.remove();
+        block = up;
+      }
+      return true;
     }
     return false;
   }
@@ -6881,11 +6948,19 @@ window.SidecarCore = (function () {
     const embeds = [];
     let last = 0;
     let skipLead = false; // see pushBlock in renderNoteText
+    let leadOwner = null;
     let m;
     PREVIEW_RE.lastIndex = 0;
     const flushText = (s) => {
       if (!s) return;
-      if (skipLead) { s = s.replace(/^\s+/, ''); skipLead = false; if (!s) return; }
+      if (skipLead) {
+        const trimmed = s.match(/^\s+/);
+        if (trimmed && leadOwner) leadOwner._trimmedLead = trimmed[0];
+        s = s.replace(/^\s+/, '');
+        skipLead = false;
+        leadOwner = null;
+        if (!s) return;
+      }
       container.append(document.createTextNode(s));
     };
     // Same pre-wrap blank-line problem as renderNoteText, for this pane's own
@@ -6893,8 +6968,10 @@ window.SidecarCore = (function () {
     const pushBlock = (el) => {
       const tail = container.lastChild;
       if (tail && tail.nodeType === Node.TEXT_NODE) tail.textContent = tail.textContent.replace(/\s+$/, '');
+      else if (tail && tail._trimmedLead) tail._trimmedLead = '';
       container.append(el);
       skipLead = true;
+      leadOwner = el;
     };
     while ((m = PREVIEW_RE.exec(text)) !== null) {
       if (m.index > last) flushText(text.slice(last, m.index));
@@ -7225,7 +7302,14 @@ window.SidecarCore = (function () {
 
   function renderLinkCard(container, url, meta) {
     container.classList.remove('loading');
-    if (!meta) { container.remove(); return; }
+    if (!meta) {
+      if (container._trimmedLead && container.nextSibling) {
+        container.replaceWith(document.createTextNode(container._trimmedLead));
+      } else {
+        container.remove();
+      }
+      return;
+    }
     container.innerHTML = '';
     const body = h('div', { className: 'link-card-body' });
     if (meta.site) body.append(h('div', { className: 'link-card-site', textContent: decodeHtml(meta.site) }));
