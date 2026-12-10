@@ -6085,6 +6085,11 @@ html .balances-hidden .wallet-balance.btc-joke::after { content: none; }
    starts cleanly below it and still scrolls all the way up to the line. */
 .modal-tabs ~ .notif-scroll { padding-top: 14px; }
 .modal-tabs ~ .notif-scroll > .notif-list, .modal-tabs ~ .bm-scroll > .bm-list:first-child { margin-top: 0; }
+/* Notes and Reactions hide the zap chart, so .notif-list starts at the top of the pane.
+   Each .notif-item already carries 10px of top padding, so offset most of it to keep the
+   first visible row aligned with the zap chart and polls card (~14-16px below the divider)
+   instead of stacking 14px + 10px into a 24px gap. */
+.modal-tabs ~ .notif-scroll > .zap-activity-section.hidden + .notif-list { margin-top: -8px; }
 /* A list picker above the rows (the Library's Bookmarks and Reads) keeps the room a row's own
    padding gives its first line, so it does not sit on the line. */
 .modal-tabs ~ .bm-scroll > select.bm-pick:first-child { margin-top: 10px; }

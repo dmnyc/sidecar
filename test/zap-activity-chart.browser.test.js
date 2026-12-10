@@ -278,17 +278,19 @@ test('notification tabs: All, Notes, Reactions, Zaps, Polls, chart visibility, a
     assert.equal(await x.evaluate(`document.querySelector('#modal .modal-tabs .modal-tab[data-filter="all"]').classList.contains('active')`), true);
     assert.ok(await topGap('.zap-activity-section') >= 12, 'All page leaves top padding below tab bar');
 
-    // 2. Notes: only reply shown, zap chart section hidden, first row has top breathing room.
+    // 2. Notes: only reply shown, zap chart section hidden, first row content starts ~16px below tab bar.
     await x.evaluate(`document.querySelector('#modal .modal-tabs .modal-tab[data-filter="notes"]').click()`);
     assert.deepEqual(await readIds(), [replyEv.id]);
     assert.equal(await chartVisible(), false);
-    assert.ok(await topGap('.notif-list .notif-item') >= 12, 'Notes page leaves top padding below tab bar');
+    const notesGap = await topGap('.notif-list .notif-item .notif-top');
+    assert.ok(notesGap >= 12 && notesGap <= 18, `Notes first row content gap (${notesGap}px) stays balanced`);
 
-    // 3. Reactions: emoji reaction + repost shown, zap chart section hidden, first row has top breathing room.
+    // 3. Reactions: emoji reaction + repost shown, zap chart section hidden, first row content starts ~16px below tab bar.
     await x.evaluate(`document.querySelector('#modal .modal-tabs .modal-tab[data-filter="reactions"]').click()`);
     assert.deepEqual(new Set(await readIds()), new Set([reactEv.id, repostEv.id]));
     assert.equal(await chartVisible(), false);
-    assert.ok(await topGap('.notif-list .notif-item') >= 12, 'Reactions page leaves top padding below tab bar');
+    const reactGap = await topGap('.notif-list .notif-item .notif-top');
+    assert.ok(reactGap >= 12 && reactGap <= 18, `Reactions first row content gap (${reactGap}px) stays balanced`);
 
     // 4. Zaps: only zap shown, zap chart section visible again with top breathing room and bold zap numbers.
     await x.evaluate(`document.querySelector('#modal .modal-tabs .modal-tab[data-filter="zaps"]').click()`);
