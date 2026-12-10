@@ -2651,5 +2651,21 @@
   "Double-confirm payments": "Ödemeleri çift onayla",
   "Payments at or above this amount ask for a second press and always show the approval card, even on sites with a budget.": "Bu tutar ve üzerindeki ödemeler ikinci bir dokunuş ister ve bütçesi olan sitelerde bile her zaman onay kartını gösterir.",
   "Confirm at": "Onay eşiği",
-  "Double-confirm threshold set to {{amount}} sats": "Çift onay eşiği {{amount}} sat olarak ayarlandı"
+  "Double-confirm threshold set to {{amount}} sats": "Çift onay eşiği {{amount}} sat olarak ayarlandı",
+  "24h": "24s",
+  "7d": "7g",
+  "Zap activity time range": "Zap etkinliği zaman aralığı",
+  "Zap activity": "Zap etkinliği",
+  "Last 24h": "Son 24 saat",
+  "Last 7 days": "Son 7 gün",
+  "Hide zap activity chart": "Zap etkinliği grafiğini gizle",
+  "Show zap activity chart": "Zap etkinliği grafiğini göster",
+  "Zap activity: {{count}}, {{sats}}, {{range}}": "Zap etkinliği: {{count}}, {{sats}}, {{range}}",
+  "{{count}} zap_one": "{{count}} zap",
+  "{{count}} zap_other": "{{count}} zap",
+  "Notes": "Notlar",
+  "Filter notifications": "Bildirimleri filtrele",
+  "No notes yet.": "Henüz not yok.",
+  "No reactions yet.": "Henüz tepki yok.",
+  "No zaps yet.": "Henüz zap yok."
 }

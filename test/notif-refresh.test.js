@@ -142,7 +142,7 @@ test('IT REBUILDS THE LIST FROM THE SORTED CACHE', () => {
   // The cache is newest-first and the sheet's paging is computed from it at open, so the
   // honest way to show a backfill is to build the list again rather than insert into it.
   const sheet = stripComments(lift('async function showNotifModal('));
-  assert.match(sheet, /if \(refreshBtn\.isConnected\) showNotifModal\(a\)/,
+  assert.match(sheet, /if \(refreshBtn\.isConnected\) showNotifModal\(a(?:, [^)]+)?\)/,
     'a refresh that found something does not rebuild the list');
 });
 

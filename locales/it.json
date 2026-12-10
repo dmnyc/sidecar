@@ -2747,5 +2747,22 @@
   "Double-confirm payments": "Doppia conferma dei pagamenti",
   "Payments at or above this amount ask for a second press and always show the approval card, even on sites with a budget.": "I pagamenti pari o superiori a questo importo richiedono una seconda pressione e mostrano sempre la scheda di approvazione, anche sui siti con un budget.",
   "Confirm at": "Conferma da",
-  "Double-confirm threshold set to {{amount}} sats": "Soglia di doppia conferma impostata a {{amount}} sats"
+  "Double-confirm threshold set to {{amount}} sats": "Soglia di doppia conferma impostata a {{amount}} sats",
+  "24h": "24h",
+  "7d": "7g",
+  "Zap activity time range": "Intervallo di attività degli zap",
+  "Zap activity": "Attività zap",
+  "Last 24h": "Ultime 24 ore",
+  "Last 7 days": "Ultimi 7 giorni",
+  "Hide zap activity chart": "Nascondi grafico attività zap",
+  "Show zap activity chart": "Mostra grafico attività zap",
+  "Zap activity: {{count}}, {{sats}}, {{range}}": "Attività zap: {{count}}, {{sats}}, {{range}}",
+  "{{count}} zap_one": "{{count}} zap",
+  "{{count}} zap_many": "{{count}} zap",
+  "{{count}} zap_other": "{{count}} zap",
+  "Notes": "Note",
+  "Filter notifications": "Filtra notifiche",
+  "No notes yet.": "Ancora nessuna nota.",
+  "No reactions yet.": "Ancora nessuna reazione.",
+  "No zaps yet.": "Ancora nessuno zap."
 }

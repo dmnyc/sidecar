@@ -2062,6 +2062,201 @@ a.notif-clickable:hover { background: var(--hover-soft); }
   align-items: center;
   gap: 8px;
 }
+.notif-zap-amount { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); }
+.notif-item.notif-new .notif-zap-amount { color: inherit; }
+
+.notif-filter-empty {
+  margin: 24px 0 12px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* Zap activity graph in notifications modal */
+.zap-activity-section {
+  margin-bottom: 8px;
+}
+.zap-activity-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0 6px;
+}
+.zap-activity-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[dir="rtl"] .zap-activity-title { letter-spacing: 0; }
+.zap-activity-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.zap-period-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--hover-faint);
+  border: 1px solid var(--border);
+}
+.zap-period-btn {
+  min-width: 32px;
+  height: 22px;
+  padding: 0 7px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.14s, background 0.14s;
+}
+.zap-period-btn:hover { color: var(--text); }
+.zap-period-btn.active {
+  background: var(--accent-fill, var(--gold));
+  color: var(--chip-ink, var(--btn-primary-text, #1a0e08));
+}
+.zap-chart-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.14s, border-color 0.14s, background 0.14s;
+}
+.zap-chart-toggle:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+  background: var(--hover-soft);
+}
+.zap-chart-toggle.active {
+  color: var(--gold);
+  border-color: var(--gold-soft);
+  background: rgba(var(--accent-rgb), 0.12);
+}
+.zap-chart-ico {
+  width: 17px;
+  height: 17px;
+  display: block;
+}
+.zap-chart {
+  padding: 10px 10px 6px;
+  border-radius: 12px;
+  background: rgba(var(--velvet-1-rgb), 0.55);
+  border: 1px solid var(--border);
+}
+.zap-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
+  margin-bottom: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.zap-chart-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+.zap-chart-bolt {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--gold);
+}
+.zap-chart-bolt .bolt-ico {
+  width: 9px;
+  height: 13px;
+  display: block;
+}
+[data-theme="film-noir"] .zap-chart-bolt { color: #ffffff; }
+.zap-chart-count { font-weight: 700; white-space: nowrap; }
+.zap-chart-sep { color: var(--faint); flex-shrink: 0; }
+.zap-chart-sats { color: var(--gold); font-weight: 700; white-space: nowrap; }
+.zap-chart-range {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.zap-chart-svg-wrap { width: 100%; }
+.zap-chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  direction: ltr;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: crosshair;
+}
+.zap-chart-grad-top { stop-color: var(--gold); stop-opacity: 0.34; }
+.zap-chart-grad-mid { stop-color: var(--gold); stop-opacity: 0.08; }
+.zap-chart-grad-end { stop-color: var(--gold); stop-opacity: 0; }
+.zap-chart-gridline { stroke: var(--border); stroke-width: 1; }
+.zap-chart-empty-line {
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+.zap-chart-area { pointer-events: none; }
+.zap-chart-line {
+  stroke: var(--gold);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.zap-chart-dot {
+  fill: var(--gold);
+  stroke: var(--bg-2);
+  stroke-width: 1.5;
+}
+.zap-chart-axis-label {
+  fill: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+}
+.zap-chart-y-label { font-size: 9px; }
+.zap-chart-x-label { font-size: 9.5px; }
+.zap-chart-hover { pointer-events: none; }
+.zap-chart-hover-guide {
+  stroke: var(--gold-soft);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+}
+.zap-chart-hover-halo { fill: rgba(var(--accent-rgb), 0.24); }
+.zap-chart-hover-dot {
+  fill: var(--gold);
+  stroke: var(--bg-2);
+  stroke-width: 1.75;
+}
 
 /* What a reply is answering, above the editor. Same role as .webcomment-target. */
 .reply-target {
@@ -5885,13 +6080,19 @@ html .balances-hidden .wallet-balance.btc-joke::after { content: none; }
    right-to-left panel, which puts the scrollbar on the left, mirrors it. */
 .modal-sheet > .modal-tabs:has(~ .notif-scroll, ~ .bm-scroll) { margin-bottom: -9px; margin-inline: -8px 1px; }
 .modal-tabs ~ .notif-scroll, .modal-tabs ~ .bm-scroll { scrollbar-gutter: stable; }
-.modal-tabs ~ .notif-scroll > .notif-list:first-child, .modal-tabs ~ .bm-scroll > .bm-list:first-child { margin-top: 0; }
+/* Breathing room before each bell tab page (All, Notes, Reactions, Zaps, Polls) inside the
+   scroll pane, so the viewport and scrollbar stay flush with the tab divider while content
+   starts cleanly below it and still scrolls all the way up to the line. */
+.modal-tabs ~ .notif-scroll { padding-top: 14px; }
+.modal-tabs ~ .notif-scroll > .notif-list, .modal-tabs ~ .bm-scroll > .bm-list:first-child { margin-top: 0; }
+/* Notes and Reactions hide the zap chart, so .notif-list starts at the top of the pane.
+   Each .notif-item already carries 10px of top padding, so offset most of it to keep the
+   first visible row aligned with the zap chart and polls card (~14-16px below the divider)
+   instead of stacking 14px + 10px into a 24px gap. */
+.modal-tabs ~ .notif-scroll > .zap-activity-section.hidden + .notif-list { margin-top: -8px; }
 /* A list picker above the rows (the Library's Bookmarks and Reads) keeps the room a row's own
    padding gives its first line, so it does not sit on the line. */
 .modal-tabs ~ .bm-scroll > select.bm-pick:first-child { margin-top: 10px; }
-/* A line saying the list is on its way (the bell's Polls) is not a row and has no row's padding,
-   so it takes the same room below the line as a row's first line. */
-.modal-tabs ~ .notif-scroll > .list.empty > .recv-waiting:first-child { padding-top: 10px; }
 .modal-tab {
   flex: 1;
   position: relative;
