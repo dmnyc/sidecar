@@ -2542,5 +2542,18 @@
   "Align left": "靠左對齊",
   "Align center": "置中對齊",
   "Align right": "靠右對齊",
-  "Resize width": "調整寬度"
+  "Resize width": "調整寬度",
+  "Hidden in invoice (hash only)": "發票中已隱藏（僅含雜湊）",
+  "Not included in invoice": "發票中未包含",
+  "Show invoice": "顯示發票",
+  "Hide invoice": "隱藏發票",
+  "Not expecting this?": "未曾預期此請求？",
+  "Disable invoices on this site.": "停用此網站的發票。",
+  "Invoices disabled on {{host}}. Re-enable under Activity → Connected sites.": "已停用 {{host}} 的發票。可在「活動 → 已連線的網站」重新啟用。",
+  "Invoices disabled": "已停用發票",
+  "Re-enable": "重新啟用",
+  "Double-confirm payments": "付款雙重確認",
+  "Payments at or above this amount ask for a second press and always show the approval card, even on sites with a budget.": "達到或超過此金額的付款需要再次點擊確認，即使網站設有預算，也會始終顯示核准卡片。",
+  "Confirm at": "確認門檻",
+  "Double-confirm threshold set to {{amount}} sats": "雙重確認門檻已設為 {{amount}} sats"
 }

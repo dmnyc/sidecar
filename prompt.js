@@ -47,6 +47,8 @@
     autozapOfferLabel: $('autozap-offer-label'),
     payAnywhereOffer: $('payanywhere-offer'),
     payAnywhereOfferBox: $('payanywhere-offer-box'),
+    payDisable: $('pay-disable'),
+    payDisableBtn: $('pay-disable-btn'),
   };
 
   // Same transport, same reason as sidepanel.js — see the long note on bg() there (#224).
@@ -137,11 +139,12 @@
   // and only once pressed becomes the payment. The background also never lets a budget
   // pay this much without this card. Same value as LARGE_SEND_SATS in sidepanel.js and
   // background.js; test/large-send-pages.test.js holds the three together.
-  const LARGE_SEND_SATS = 10000;
+  const LARGE_SEND_SATS = 5000;
   const LARGE_SEND_WINDOW_MS = 15000;
   let largeArmed = false;
   let largeTimer = null;
-  const isLargePayment = () => isPayment && data.amountSats != null && data.amountSats >= LARGE_SEND_SATS;
+  const largeSendLimit = () => (data && Number.isFinite(data.largeSendSats) && data.largeSendSats >= 1 ? data.largeSendSats : LARGE_SEND_SATS);
+  const isLargePayment = () => isPayment && data.amountSats != null && data.amountSats >= largeSendLimit();
   function paintPay() {
     const ask = isLargePayment() && !largeArmed;
     els.allow.textContent = ask ? tSec('Confirm amount above')
@@ -490,9 +493,60 @@
         // wrote it — and a spend card must not lend it authority it has not earned.
         if (who && data.destination) rows.push(row(tSec('Node'), truncMid(data.destination, 10, 8)));
         if (b.message) rows.push(row(tSec('Message from site'), clampText(b.message, 140), 'prose'));
+      } else {
+        if (data.zapRecipient) {
+          rows.push(row(
+            tSec('To'),
+            data.zapRecipientNpub ? shortNpub(data.zapRecipientNpub) : truncMid(data.zapRecipient, 10, 8)
+          ));
+        }
+        if (data.payee) rows.push(row(tSec('Node'), truncMid(data.payee, 10, 8)));
+        if (data.memo) {
+          rows.push(row(tSec('Memo'), clampText(String(data.memo), 200), 'prose'));
+        } else if (!data.zapRecipient) {
+          rows.push(row(
+            tSec('Memo'),
+            data.hasDescriptionHash ? tSec('Hidden in invoice (hash only)') : tSec('Not included in invoice'),
+            'prose muted-val'
+          ));
+        }
       }
-      if (data.memo) rows.push(row(tSec('Memo'), String(data.memo)));
       els.preview.innerHTML = rows.join('');
+      if (data.method !== 'keysend' && data.invoice) {
+        const wrap = document.createElement('div');
+        wrap.className = 'pay-invoice';
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'details-link pay-invoice-toggle';
+        toggle.textContent = tSec('Show invoice');
+        toggle.setAttribute('aria-expanded', 'false');
+        const invBox = document.createElement('div');
+        invBox.className = 'pay-invoice-box hidden';
+        const raw = document.createElement('div');
+        raw.className = 'pay-invoice-raw';
+        raw.textContent = String(data.invoice);
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'pay-invoice-copy';
+        copyBtn.textContent = tSec('Copy');
+        let copyTimer = null;
+        copyBtn.addEventListener('click', () => {
+          if (!navigator.clipboard || !navigator.clipboard.writeText) return;
+          navigator.clipboard.writeText(String(data.invoice)).then(() => {
+            copyBtn.textContent = tSec('Copied');
+            clearTimeout(copyTimer);
+            copyTimer = setTimeout(() => { copyBtn.textContent = tSec('Copy'); }, 1500);
+          }).catch(() => {});
+        });
+        invBox.append(raw, copyBtn);
+        toggle.addEventListener('click', () => {
+          const open = invBox.classList.toggle('hidden') === false;
+          toggle.textContent = open ? tSec('Hide invoice') : tSec('Show invoice');
+          toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+        wrap.append(toggle, invBox);
+        els.preview.appendChild(wrap);
+      }
       els.preview.classList.remove('hidden');
       return;
     }
@@ -947,6 +1001,7 @@
       paintPay();
       els.trust.classList.add('hidden');
       els.remember.classList.remove('hidden');
+      if (els.payDisable) els.payDisable.classList.toggle('hidden', !data.host);
       // Suggest a daily budget; the field is disabled until the box is ticked, so
       // it's unambiguous whether a budget is actually being set.
       const suggested = data.amountSats != null ? Math.max(data.amountSats * 5, 5000) : 5000;
@@ -1064,7 +1119,7 @@
 
   // The flags a payment card adds to its decision when another account was picked to pay from.
   function payFromExtra(action) {
-    if (!isPayment || !data.payerPubkey || !payFrom || action === 'reject') return null;
+    if (!isPayment || !data.payerPubkey || !payFrom || action === 'reject' || action === 'disable_invoices') return null;
     return { payFromPubkey: payFrom, bindPayer: !!els.bindPayerBox.checked };
   }
 
@@ -1355,6 +1410,7 @@
       els.reject.disabled = v;
       els.graduatedYes.disabled = v;
       els.graduatedNo.disabled = v;
+      if (els.payDisableBtn) els.payDisableBtn.disabled = v;
     };
     setDisabled(true);
     try {
@@ -1391,6 +1447,7 @@
   els.relaxHint.addEventListener('click', () => decide('relax', { relaxMs: 30 * 60000 }));
   els.trust.addEventListener('click', () => decide('trust'));
   els.reject.addEventListener('click', () => decide('reject'));
+  if (els.payDisableBtn) els.payDisableBtn.addEventListener('click', () => decide('disable_invoices'));
   // The keystore can lock while this card sits unanswered (idle auto-lock). A card
   // queued while unlocked has no PIN field, and approving it would walk to the sign
   // and fail with "Keystore is locked". This page is a one-shot view of that one entry

@@ -2542,5 +2542,18 @@
   "Align left": "ชิดซ้าย",
   "Align center": "กึ่งกลาง",
   "Align right": "ชิดขวา",
-  "Resize width": "ปรับความกว้าง"
+  "Resize width": "ปรับความกว้าง",
+  "Hidden in invoice (hash only)": "ซ่อนอยู่ในใบแจ้งหนี้ (มีเฉพาะแฮช)",
+  "Not included in invoice": "ไม่ได้ระบุในใบแจ้งหนี้",
+  "Show invoice": "แสดงใบแจ้งหนี้",
+  "Hide invoice": "ซ่อนใบแจ้งหนี้",
+  "Not expecting this?": "ไม่ได้คาดคิดมาก่อน?",
+  "Disable invoices on this site.": "ปิดใบแจ้งหนี้บนไซต์นี้",
+  "Invoices disabled on {{host}}. Re-enable under Activity → Connected sites.": "ปิดใบแจ้งหนี้บน {{host}} แล้ว เปิดอีกครั้งได้ที่ กิจกรรม → ไซต์ที่เชื่อมต่อ",
+  "Invoices disabled": "ปิดใบแจ้งหนี้แล้ว",
+  "Re-enable": "เปิดอีกครั้ง",
+  "Double-confirm payments": "ยืนยันการชำระเงินสองชั้น",
+  "Payments at or above this amount ask for a second press and always show the approval card, even on sites with a budget.": "การชำระเงินที่มีจำนวนเท่ากับหรือมากกว่านี้จะขอให้กดยืนยันอีกครั้ง และแสดงการ์ดอนุมัติเสมอ แม้บนเว็บไซต์ที่มีงบประมาณ",
+  "Confirm at": "ยืนยันตั้งแต่",
+  "Double-confirm threshold set to {{amount}} sats": "ตั้งค่าเกณฑ์การยืนยันสองชั้นเป็น {{amount}} sats แล้ว"
 }

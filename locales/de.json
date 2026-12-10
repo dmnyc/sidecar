@@ -2638,5 +2638,18 @@
   "Align left": "Linksbündig",
   "Align center": "Zentriert",
   "Align right": "Rechtsbündig",
-  "Resize width": "Breite ändern"
+  "Resize width": "Breite ändern",
+  "Hidden in invoice (hash only)": "In der Rechnung verborgen (nur Hash)",
+  "Not included in invoice": "Nicht in der Rechnung enthalten",
+  "Show invoice": "Rechnung anzeigen",
+  "Hide invoice": "Rechnung ausblenden",
+  "Not expecting this?": "Nicht erwartet?",
+  "Disable invoices on this site.": "Rechnungen auf dieser Website deaktivieren.",
+  "Invoices disabled on {{host}}. Re-enable under Activity → Connected sites.": "Rechnungen auf {{host}} deaktiviert. Unter Aktivität → Verbundene Websites wieder aktivieren.",
+  "Invoices disabled": "Rechnungen deaktiviert",
+  "Re-enable": "Wieder aktivieren",
+  "Double-confirm payments": "Zahlungen doppelt bestätigen",
+  "Payments at or above this amount ask for a second press and always show the approval card, even on sites with a budget.": "Zahlungen ab diesem Betrag erfordern einen zweiten Klick und zeigen immer die Freigabekarte, auch auf Websites mit Budget.",
+  "Confirm at": "Bestätigen ab",
+  "Double-confirm threshold set to {{amount}} sats": "Grenze für doppelte Bestätigung auf {{amount}} Sats festgelegt"
 }

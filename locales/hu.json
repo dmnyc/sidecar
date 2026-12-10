@@ -2638,5 +2638,18 @@
   "Align left": "Balra igazítás",
   "Align center": "Középre igazítás",
   "Align right": "Jobbra igazítás",
-  "Resize width": "Szélesség módosítása"
+  "Resize width": "Szélesség módosítása",
+  "Hidden in invoice (hash only)": "Rejtve a számlában (csak hash)",
+  "Not included in invoice": "Nem szerepel a számlában",
+  "Show invoice": "Számla megjelenítése",
+  "Hide invoice": "Számla elrejtése",
+  "Not expecting this?": "Nem erre számítottál?",
+  "Disable invoices on this site.": "Számlák letiltása ezen a webhelyen.",
+  "Invoices disabled on {{host}}. Re-enable under Activity → Connected sites.": "Számlák letiltva itt: {{host}}. Újra engedélyezheted itt: Tevékenység → Csatlakoztatott webhelyek.",
+  "Invoices disabled": "Számlák letiltva",
+  "Re-enable": "Újra engedélyezés",
+  "Double-confirm payments": "Fizetések kettős megerősítése",
+  "Payments at or above this amount ask for a second press and always show the approval card, even on sites with a budget.": "Az ennél az összegnél nagyobb vagy azzal egyenlő fizetések második gombnyomást kérnek, és mindig megjelenítik a jóváhagyási kártyát, még költségkerettel rendelkező oldalakon is.",
+  "Confirm at": "Megerősítés ettől",
+  "Double-confirm threshold set to {{amount}} sats": "Kettős megerősítési határ: {{amount}} sat"
 }

@@ -3022,5 +3022,18 @@
   "Align left": "محاذاة لليسار",
   "Align center": "توسيط",
   "Align right": "محاذاة لليمين",
-  "Resize width": "تغيير العرض"
+  "Resize width": "تغيير العرض",
+  "Hidden in invoice (hash only)": "مخفي في الفاتورة (تجزئة فقط)",
+  "Not included in invoice": "غير مضمّن في الفاتورة",
+  "Show invoice": "عرض الفاتورة",
+  "Hide invoice": "إخفاء الفاتورة",
+  "Not expecting this?": "لم تكن تتوقع هذا؟",
+  "Disable invoices on this site.": "عطّل الفواتير على هذا الموقع.",
+  "Invoices disabled on {{host}}. Re-enable under Activity → Connected sites.": "تم تعطيل الفواتير على {{host}}. أعد التفعيل من النشاط ← المواقع المتصلة.",
+  "Invoices disabled": "الفواتير معطّلة",
+  "Re-enable": "إعادة التفعيل",
+  "Double-confirm payments": "تأكيد مزدوج للمدفوعات",
+  "Payments at or above this amount ask for a second press and always show the approval card, even on sites with a budget.": "تطلب المدفوعات التي تساوي هذا المبلغ أو تتجاوزه ضغطة ثانية وتُظهر بطاقة الموافقة دائماً، حتى على المواقع التي لها ميزانية.",
+  "Confirm at": "التأكيد عند",
+  "Double-confirm threshold set to {{amount}} sats": "تم ضبط حد التأكيد المزدوج على {{amount}} sats"
 }

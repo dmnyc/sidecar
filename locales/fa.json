@@ -2638,5 +2638,18 @@
   "Align left": "چپ‌چین",
   "Align center": "وسط‌چین",
   "Align right": "راست‌چین",
-  "Resize width": "تغییر عرض"
+  "Resize width": "تغییر عرض",
+  "Hidden in invoice (hash only)": "در فاکتور پنهان است (فقط هش)",
+  "Not included in invoice": "در فاکتور درج نشده است",
+  "Show invoice": "نمایش فاکتور",
+  "Hide invoice": "پنهان کردن فاکتور",
+  "Not expecting this?": "انتظارش را نداشتید؟",
+  "Disable invoices on this site.": "فاکتورها را در این سایت غیرفعال کنید.",
+  "Invoices disabled on {{host}}. Re-enable under Activity → Connected sites.": "فاکتورها در {{host}} غیرفعال شدند. از فعالیت ← سایت‌های متصل دوباره فعال کنید.",
+  "Invoices disabled": "فاکتورها غیرفعال است",
+  "Re-enable": "فعال‌سازی دوباره",
+  "Double-confirm payments": "تأیید دومرحله‌ای پرداخت‌ها",
+  "Payments at or above this amount ask for a second press and always show the approval card, even on sites with a budget.": "پرداخت‌های برابر یا بیشتر از این مبلغ نیازمند فشردن دوباره هستند و همیشه کارت تأیید را نشان می‌دهند، حتی در سایت‌هایی که بودجه دارند.",
+  "Confirm at": "تأیید از",
+  "Double-confirm threshold set to {{amount}} sats": "آستانه تأیید دومرحله‌ای روی {{amount}} sats تنظیم شد"
 }

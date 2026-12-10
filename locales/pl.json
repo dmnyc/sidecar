@@ -2830,5 +2830,18 @@
   "Align left": "Wyrównaj do lewej",
   "Align center": "Wyśrodkuj",
   "Align right": "Wyrównaj do prawej",
-  "Resize width": "Zmień szerokość"
+  "Resize width": "Zmień szerokość",
+  "Hidden in invoice (hash only)": "Ukryto na fakturze (tylko skrót)",
+  "Not included in invoice": "Nie zawarto na fakturze",
+  "Show invoice": "Pokaż fakturę",
+  "Hide invoice": "Ukryj fakturę",
+  "Not expecting this?": "Nie spodziewałeś się tego?",
+  "Disable invoices on this site.": "Wyłącz faktury w tej witrynie.",
+  "Invoices disabled on {{host}}. Re-enable under Activity → Connected sites.": "Wyłączono faktury dla {{host}}. Włącz ponownie w Aktywność → Połączone witryny.",
+  "Invoices disabled": "Faktury wyłączone",
+  "Re-enable": "Włącz ponownie",
+  "Double-confirm payments": "Podwójne potwierdzanie płatności",
+  "Payments at or above this amount ask for a second press and always show the approval card, even on sites with a budget.": "Płatności równe tej kwocie lub wyższe wymagają drugiego kliknięcia i zawsze pokazują kartę zatwierdzania, nawet na witrynach z budżetem.",
+  "Confirm at": "Potwierdzaj od",
+  "Double-confirm threshold set to {{amount}} sats": "Próg podwójnego potwierdzenia ustawiony na {{amount}} sats"
 }

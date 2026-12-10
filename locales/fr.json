@@ -2734,5 +2734,18 @@
   "Align left": "Aligner à gauche",
   "Align center": "Centrer",
   "Align right": "Aligner à droite",
-  "Resize width": "Ajuster la largeur"
+  "Resize width": "Ajuster la largeur",
+  "Hidden in invoice (hash only)": "Masqué dans la facture (hachage uniquement)",
+  "Not included in invoice": "Non inclus dans la facture",
+  "Show invoice": "Afficher la facture",
+  "Hide invoice": "Masquer la facture",
+  "Not expecting this?": "Inattendu ?",
+  "Disable invoices on this site.": "Désactiver les factures sur ce site.",
+  "Invoices disabled on {{host}}. Re-enable under Activity → Connected sites.": "Factures désactivées sur {{host}}. Réactivez-les dans Activité → Sites connectés.",
+  "Invoices disabled": "Factures désactivées",
+  "Re-enable": "Réactiver",
+  "Double-confirm payments": "Double confirmation des paiements",
+  "Payments at or above this amount ask for a second press and always show the approval card, even on sites with a budget.": "Les paiements égaux ou supérieurs à ce montant demandent un second appui et affichent toujours la carte d’approbation, même sur les sites disposant d’un budget.",
+  "Confirm at": "Confirmer dès",
+  "Double-confirm threshold set to {{amount}} sats": "Seuil de double confirmation défini sur {{amount}} sats"
 }

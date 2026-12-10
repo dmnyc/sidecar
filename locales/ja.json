@@ -2542,5 +2542,18 @@
   "Align left": "左揃え",
   "Align center": "中央揃え",
   "Align right": "右揃え",
-  "Resize width": "幅を変更"
+  "Resize width": "幅を変更",
+  "Hidden in invoice (hash only)": "請求書内で非表示（ハッシュのみ）",
+  "Not included in invoice": "請求書に記載なし",
+  "Show invoice": "請求書を表示",
+  "Hide invoice": "請求書を非表示",
+  "Not expecting this?": "心当たりがありませんか？",
+  "Disable invoices on this site.": "このサイトでの請求書を無効にする。",
+  "Invoices disabled on {{host}}. Re-enable under Activity → Connected sites.": "{{host}} での請求書を無効にしました。活動 → 接続済みのサイトから再度有効にできます。",
+  "Invoices disabled": "請求書は無効",
+  "Re-enable": "再度有効にする",
+  "Double-confirm payments": "支払いの二重確認",
+  "Payments at or above this amount ask for a second press and always show the approval card, even on sites with a budget.": "この金額以上の支払いでは2回目の操作が必要になり、予算を設定したサイトでも常に承認カードが表示されます。",
+  "Confirm at": "確認する金額",
+  "Double-confirm threshold set to {{amount}} sats": "二重確認のしきい値を{{amount}} satsに設定しました"
 }

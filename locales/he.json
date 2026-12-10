@@ -2734,5 +2734,18 @@
   "Align left": "יישור לשמאל",
   "Align center": "יישור למרכז",
   "Align right": "יישור לימין",
-  "Resize width": "שינוי רוחב"
+  "Resize width": "שינוי רוחב",
+  "Hidden in invoice (hash only)": "מוסתר בחשבונית (גיבוב בלבד)",
+  "Not included in invoice": "לא כלול בחשבונית",
+  "Show invoice": "הצג חשבונית",
+  "Hide invoice": "הסתר חשבונית",
+  "Not expecting this?": "לא ציפית לזה?",
+  "Disable invoices on this site.": "השבת חשבוניות באתר זה.",
+  "Invoices disabled on {{host}}. Re-enable under Activity → Connected sites.": "חשבוניות הושבתו ב-{{host}}. ניתן להפעיל מחדש תחת פעילות ← אתרים מחוברים.",
+  "Invoices disabled": "חשבוניות מושבתות",
+  "Re-enable": "הפעל מחדש",
+  "Double-confirm payments": "אישור כפול לתשלומים",
+  "Payments at or above this amount ask for a second press and always show the approval card, even on sites with a budget.": "תשלומים בסכום זה ומעלה דורשים לחיצה שנייה ותמיד מציגים את כרטיס האישור, גם באתרים עם תקציב.",
+  "Confirm at": "אישור מ-",
+  "Double-confirm threshold set to {{amount}} sats": "סף האישור הכפול הוגדר ל-{{amount}} sats"
 }

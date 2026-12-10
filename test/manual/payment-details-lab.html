@@ -1,0 +1,437 @@
+<!--
+  Payment details lab: test what Sidecar's Lightning payment approval card reveals before
+  you press Pay.
+
+  Built for the report that a site (primal.net) triggered an unexpected 5,000-sat WebLN
+  payment prompt whose card showed only the host and the amount — no memo, no recipient,
+  no node, no raw invoice to inspect, and no background-tab indicator.
+
+  Run it:
+
+      python3 -m http.server 8021
+      open http://localhost:8021/test/manual/payment-details-lab.html
+
+  Needs a wallet connected in Sidecar, because WebLN only enables when a wallet is
+  present. Every generated invoice below is structurally valid BOLT11 (valid bech32
+  checksum, current timestamp, real tagged fields) and completely unpayable (dummy
+  payment hash and dummy signature) — and you should press "Don't allow" anyway.
+-->
+<!doctype html>
+<meta charset="utf-8">
+<title>Sidecar payment details lab</title>
+<style>
+  body { margin: 0; font: 15px/1.55 ui-sans-serif, system-ui, sans-serif; background: #12101a; color: #e7e3f0; }
+  .wrap { max-width: 780px; margin: 0 auto; padding: 32px 24px 120px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  .sub { color: #9a93b0; margin: 0 0 22px; }
+  .bar { position: sticky; top: 0; z-index: 10; background: #171426; border: 1px solid #2c2740; border-radius: 12px;
+         padding: 14px 16px; margin-bottom: 26px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .bar .status { color: #9a93b0; font-size: 13.5px; }
+  .bar .ok { color: #7fb8a0; }
+  .bar .warn { color: #e0a94a; }
+  button { font: inherit; padding: 7px 13px; border-radius: 9px; border: 1px solid #3a3356;
+           background: #221d38; color: #e7e3f0; cursor: pointer; }
+  button:hover { border-color: #6b5bb0; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .case { border: 1px solid #2c2740; border-radius: 12px; padding: 16px 18px; margin: 0 0 14px; }
+  .case h2 { font-size: 15px; margin: 0 0 4px; }
+  .case p { margin: 0 0 12px; color: #9a93b0; font-size: 13.5px; }
+  .expect { color: #cba14e; }
+  .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .out { margin-top: 10px; font-size: 13px; color: #9a93b0; }
+  .out.err { color: #d98b7a; }
+  .out.ok { color: #7fb8a0; }
+  textarea, input[type=text] {
+    font: 12.5px ui-monospace, monospace; width: 100%; box-sizing: border-box; padding: 9px 10px;
+    border-radius: 8px; border: 1px solid #3a3356; background: #0e0c16; color: #cfc7e6;
+    margin-bottom: 10px;
+  }
+  code { font: 12.5px ui-monospace, monospace; color: #b7aee0; word-break: break-all; }
+  .decoded { background: #0e0c16; border: 1px solid #2c2740; border-radius: 8px; padding: 10px 12px;
+             font: 12.5px/1.5 ui-monospace, monospace; color: #cfc7e6; margin: 8px 0 10px; white-space: pre-wrap; word-break: break-all; }
+  .pill { display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 6px;
+          background: #231e3b; border: 1px solid #3a3356; color: #b7aee0; margin-left: 6px; vertical-align: middle; }
+</style>
+
+<div class="wrap">
+  <h1>Sidecar payment details lab</h1>
+  <p class="sub">Tests every detail the Lightning payment approval card shows on both the side panel and popup:
+  decoded BOLT11 description (<code>d</code>), explicit payee node (<code>n</code>), hash-only invoices
+  (<code>h</code>), NIP-57 zap recipients, raw invoice inspection &amp; copy, and the background-tab banner
+  (<b>From a tab that isn’t in view · Show tab</b>).</p>
+  <p class="sub">Generated invoices in cases 1–5 are structurally valid BOLT11 with dummy hashes and signatures —
+  no wallet can route them, and pressing <b>Don’t allow</b> closes each card cleanly.</p>
+
+  <div class="bar">
+    <button id="btn-connect">1. Connect Nostr &amp; WebLN</button>
+    <span class="status" id="status">Waiting for Sidecar…</span>
+  </div>
+
+  <div class="case">
+    <h2>1. Plain invoice with description + payee node <span class="pill">5,000 sats</span></h2>
+    <p>Carries a UTF-8 <code>d</code> tag (<i>“Primal Pro monthly renewal — order #4821”</i>) and an explicit 33-byte
+    payee node key (<code>n</code> tag). <span class="expect">Expect: <b>Node</b> row, prose <b>Memo</b> row, and a
+    collapsed <b>Show invoice</b> toggle that expands the raw <code>lnbc…</code> string with a <b>Copy</b> button.</span></p>
+    <div class="actions">
+      <button id="btn-case-1">Send 5,000-sat invoice (d + n)</button>
+      <button id="btn-case-1-long">Send with long wrapping memo</button>
+    </div>
+    <div class="out" id="out-1"></div>
+  </div>
+
+  <div class="case">
+    <h2>2. Hash-only mystery invoice (the primal.net repro) <span class="pill">5,000 sats</span></h2>
+    <p>Carries a 32-byte <code>h</code> (<code>description_hash</code>) tag, NO plaintext <code>d</code> description,
+    and NO preceding zap request — the exact blind invoice shape that popped up unexpectedly on primal.net.
+    <span class="expect">Expect: <b>Memo: Hidden in invoice (hash only)</b> in muted italic, <b>Show invoice</b>
+    to inspect/copy it, and a quiet <b>Not expecting this? Disable invoices on this site.</b> link below Reject.
+    Click it to block future invoices on this host (re-enable under <b>Activity → Connected sites</b>) while
+    <code>window.nostr</code> signing keeps working.</span></p>
+    <div class="actions">
+      <button id="btn-case-2">Send 5,000-sat hash-only invoice (with node)</button>
+      <button id="btn-case-2-nonode">Send 5,000-sat hash-only invoice (no node)</button>
+    </div>
+    <div class="out" id="out-2"></div>
+  </div>
+
+  <div class="case">
+    <h2>3. Bare invoice (neither description nor hash) <span class="pill">5,000 sats</span></h2>
+    <p>Carries only a payment hash (<code>p</code>) — no <code>d</code>, no <code>h</code>, no <code>n</code>.
+    <span class="expect">Expect: <b>Memo: Not included in invoice</b> in muted italic, plus <b>Show invoice</b>.</span></p>
+    <div class="actions">
+      <button id="btn-case-3">Send 5,000-sat bare invoice</button>
+    </div>
+    <div class="out" id="out-3"></div>
+  </div>
+
+  <div class="case">
+    <h2>4. Matched NIP-57 zap flow (sign kind:9734 → pay) <span class="pill">5,000 sats</span></h2>
+    <p>Signs a kind:9734 zap request for 5,000 sats to the recipient pubkey below, then immediately calls
+    <code>webln.sendPayment</code> with a 5,000-sat <code>description_hash</code> invoice.
+    <span class="expect">Expect: <b>To</b> row showing the recipient’s @name + npub (panel) / npub (popup), NO
+    redundant “Hidden in invoice” memo row, plus <b>Show invoice</b>.</span></p>
+    <input type="text" id="zap-recipient" value="3bf0c63fcb93463407af97a5e5ee64fa883d107ef9e558472c4eb9aaaefa459d" aria-label="Recipient hex pubkey">
+    <div class="actions">
+      <button id="btn-case-4">Sign zap request &amp; send 5,000-sat invoice</button>
+    </div>
+    <div class="out" id="out-4"></div>
+  </div>
+
+  <div class="case">
+    <h2>5. Background-tab payment (5-second delay) <span class="pill">hidden tab</span></h2>
+    <p>Starts a 5-second countdown, then fires a 5,000-sat hash-only <code>webln.sendPayment</code>. Press the button
+    and <b>immediately switch to another tab</b> before the countdown reaches zero.
+    <span class="expect">Expect: <b>“From a tab that isn’t in view. Show tab”</b> above the card; clicking
+    <b>Show tab</b> jumps straight back here.</span></p>
+    <div class="actions">
+      <button id="btn-case-5">Fire payment in 5 seconds</button>
+    </div>
+    <div class="out" id="out-5"></div>
+  </div>
+
+  <div class="case">
+    <h2>6. Inspect any real BOLT11 invoice</h2>
+    <p>Paste any <code>lnbc…</code> invoice (for instance, one copied from a mystery prompt on primal.net) to decode
+    its tagged fields locally and preview how Sidecar’s card renders it. <b>Press Don’t allow on the card if the
+    invoice is real!</b></p>
+    <textarea id="custom-inv" rows="3" placeholder="lnbc50u1p..."></textarea>
+    <div class="decoded" id="custom-decoded" style="display:none"></div>
+    <div class="actions">
+      <button id="btn-case-6-decode">Decode fields</button>
+      <button id="btn-case-6-send">Send to Sidecar (press Don’t allow!)</button>
+    </div>
+    <div class="out" id="out-6"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---- Minimal BOLT11 bech32 encoder/decoder (zero deps) ----
+  const CHARSET = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
+  const GEN = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
+  function polymod(values) {
+    let chk = 1;
+    for (const v of values) {
+      const b = chk >>> 25;
+      chk = ((chk & 0x1ffffff) << 5) ^ v;
+      for (let i = 0; i < 5; i++) if ((b >>> i) & 1) chk ^= GEN[i];
+    }
+    return chk;
+  }
+  function hrpExpand(hrp) {
+    const out = [];
+    for (let i = 0; i < hrp.length; i++) out.push(hrp.charCodeAt(i) >>> 5);
+    out.push(0);
+    for (let i = 0; i < hrp.length; i++) out.push(hrp.charCodeAt(i) & 31);
+    return out;
+  }
+  function createChecksum(hrp, data) {
+    const mod = polymod(hrpExpand(hrp).concat(data, [0, 0, 0, 0, 0, 0])) ^ 1;
+    const out = [];
+    for (let p = 0; p < 6; p++) out.push((mod >>> (5 * (5 - p))) & 31);
+    return out;
+  }
+  function bytesToWords(bytes) {
+    const words = [];
+    let acc = 0, bits = 0;
+    for (const b of bytes) {
+      acc = (acc << 8) | b;
+      bits += 8;
+      while (bits >= 5) { bits -= 5; words.push((acc >>> bits) & 31); }
+    }
+    if (bits > 0) words.push((acc << (5 - bits)) & 31);
+    return words;
+  }
+  function intToWords(n, len) {
+    const out = new Array(len).fill(0);
+    for (let i = len - 1; i >= 0; i--) { out[i] = n & 31; n = Math.floor(n / 32); }
+    return out;
+  }
+  function hexToBytes(hex) {
+    const out = new Uint8Array(hex.length / 2);
+    for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+    return out;
+  }
+  function randomBytes(n) {
+    const b = new Uint8Array(n);
+    crypto.getRandomValues(b);
+    return b;
+  }
+  function encodeTag(tag, words) {
+    return [tag, (words.length >> 5) & 31, words.length & 31, ...words];
+  }
+  function buildBolt11({ amountHrp = '50u', description = '', descriptionHash = false, payeeHex = '', expirySec = 3600 } = {}) {
+    const hrp = 'lnbc' + amountHrp;
+    const now = Math.floor(Date.now() / 1000);
+    const data = [...intToWords(now, 7)];
+    // 'p' (1): 32-byte dummy payment hash
+    data.push(...encodeTag(1, bytesToWords(randomBytes(32))));
+    if (description) {
+      data.push(...encodeTag(13, bytesToWords(new TextEncoder().encode(description))));
+    }
+    if (descriptionHash) {
+      data.push(...encodeTag(23, bytesToWords(randomBytes(32))));
+    }
+    if (payeeHex) {
+      data.push(...encodeTag(19, bytesToWords(hexToBytes(payeeHex))));
+    }
+    if (expirySec !== 3600) {
+      const expWords = [];
+      let v = expirySec;
+      do { expWords.unshift(v & 31); v = Math.floor(v / 32); } while (v > 0);
+      data.push(...encodeTag(6, expWords));
+    }
+    // 104 zero words for dummy 65-byte signature + recovery flag
+    for (let i = 0; i < 104; i++) data.push(0);
+    const checksum = createChecksum(hrp, data);
+    return hrp + '1' + data.concat(checksum).map((w) => CHARSET[w]).join('');
+  }
+
+  function decodeBolt11(raw) {
+    const s = String(raw || '').replace(/^lightning:/i, '').trim().toLowerCase();
+    const sep = s.lastIndexOf('1');
+    if (sep < 4 || !/^ln(bc|tb)/.test(s)) return { error: 'Not a BOLT11 invoice' };
+    const hrp = s.slice(0, sep);
+    const words = [];
+    for (const c of s.slice(sep + 1)) {
+      const v = CHARSET.indexOf(c);
+      if (v < 0) return { error: 'Invalid bech32 character: ' + c };
+      words.push(v);
+    }
+    const body = words.slice(0, words.length - 6);
+    const end = body.length - 104;
+    if (end < 7) return { error: 'Invoice payload too short' };
+    let ts = 0;
+    for (let i = 0; i < 7; i++) ts = ts * 32 + body[i];
+    const readBytes = (start, len) => {
+      let acc = 0, bits = 0; const bytes = [];
+      for (let k = start; k < start + len; k++) {
+        acc = (acc << 5) | body[k]; bits += 5;
+        if (bits >= 8) { bits -= 8; bytes.push((acc >> bits) & 0xff); }
+      }
+      return new Uint8Array(bytes);
+    };
+    const toHex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+    const out = { hrp, timestamp: new Date(ts * 1000).toISOString(), expirySec: 3600, tags: [] };
+    let i = 7;
+    while (i + 3 <= end) {
+      const tag = body[i];
+      const len = body[i + 1] * 32 + body[i + 2];
+      const start = i + 3;
+      if (start + len > end) break;
+      const ch = CHARSET[tag];
+      if (tag === 1) out.paymentHash = toHex(readBytes(start, len));
+      else if (tag === 13) out.description = new TextDecoder('utf-8', { fatal: false }).decode(readBytes(start, len));
+      else if (tag === 23) out.descriptionHash = toHex(readBytes(start, len));
+      else if (tag === 19) out.payee = toHex(readBytes(start, len));
+      else if (tag === 6) {
+        let n = 0; for (let k = start; k < start + len; k++) n = n * 32 + body[k];
+        out.expirySec = n;
+      }
+      out.tags.push(ch + '(' + len + ')');
+      i = start + len;
+    }
+    out.expiresAt = new Date((ts + out.expirySec) * 1000).toISOString();
+    out.expired = Date.now() / 1000 >= ts + out.expirySec;
+    return out;
+  }
+
+  // ---- Page wiring ----
+  const $ = (id) => document.getElementById(id);
+  const statusEl = $('status');
+  const setOut = (id, msg, cls) => {
+    const el = $(id);
+    el.textContent = msg;
+    el.className = 'out' + (cls ? ' ' + cls : '');
+  };
+
+  function refreshStatus() {
+    const hasNostr = !!window.nostr;
+    const hasWebln = !!window.webln;
+    if (!hasNostr && !hasWebln) {
+      statusEl.textContent = 'Sidecar not detected — serve over http://localhost:8021 with Sidecar loaded.';
+      statusEl.className = 'status warn';
+      return;
+    }
+    statusEl.textContent = `Injected: window.nostr=${hasNostr ? 'yes' : 'no'}, window.webln=${hasWebln ? 'yes' : 'no'}. Press Connect.`;
+    statusEl.className = 'status';
+  }
+  setTimeout(refreshStatus, 250);
+
+  $('btn-connect').addEventListener('click', async () => {
+    try {
+      let pk = '';
+      if (window.nostr) pk = await window.nostr.getPublicKey();
+      if (!window.webln) throw new Error('window.webln missing');
+      await window.webln.enable();
+      statusEl.textContent = `Connected (${pk ? pk.slice(0, 12) + '…' : 'no nostr'}) · WebLN enabled`;
+      statusEl.className = 'status ok';
+    } catch (e) {
+      statusEl.textContent = 'Connect failed: ' + (e && e.message || e);
+      statusEl.className = 'status warn';
+    }
+  });
+
+  async function firePayment(outId, inv) {
+    setOut(outId, 'Waiting for Sidecar approval card…');
+    try {
+      if (!window.webln) throw new Error('window.webln not found');
+      await window.webln.enable();
+      const res = await window.webln.sendPayment(inv);
+      setOut(outId, 'Resolved: ' + JSON.stringify(res), 'ok');
+    } catch (e) {
+      setOut(outId, 'Result: ' + (e && e.message || e), 'err');
+    }
+  }
+
+  const SAMPLE_PAYEE_A = '02a1b2c3d4e5f60718293a4b5c6d7e8f90112233445566778899aabbccddeeff01';
+  const SAMPLE_PAYEE_B = '03ffeeddccbbaa99887766554433221100fedcba9876543210abcdef0123456789';
+
+  $('btn-case-1').addEventListener('click', () => {
+    const inv = buildBolt11({
+      amountHrp: '50u',
+      description: 'Primal Pro monthly renewal — order #4821',
+      payeeHex: SAMPLE_PAYEE_A,
+    });
+    firePayment('out-1', inv);
+  });
+
+  $('btn-case-1-long').addEventListener('click', () => {
+    const inv = buildBolt11({
+      amountHrp: '50u',
+      description: 'Subscription invoice for annual relay storage, media hosting, and push notification gateway access across all synced devices for account backup #99104',
+      payeeHex: SAMPLE_PAYEE_A,
+    });
+    firePayment('out-1', inv);
+  });
+
+  $('btn-case-2').addEventListener('click', () => {
+    const inv = buildBolt11({
+      amountHrp: '50u',
+      descriptionHash: true,
+      payeeHex: SAMPLE_PAYEE_B,
+    });
+    firePayment('out-2', inv);
+  });
+
+  $('btn-case-2-nonode').addEventListener('click', () => {
+    const inv = buildBolt11({
+      amountHrp: '50u',
+      descriptionHash: true,
+    });
+    firePayment('out-2', inv);
+  });
+
+  $('btn-case-3').addEventListener('click', () => {
+    const inv = buildBolt11({ amountHrp: '50u' });
+    firePayment('out-3', inv);
+  });
+
+  $('btn-case-4').addEventListener('click', async () => {
+    const recipient = $('zap-recipient').value.trim();
+    if (!/^[0-9a-f]{64}$/i.test(recipient)) {
+      setOut('out-4', 'Enter a 64-character hex pubkey for the recipient.', 'err');
+      return;
+    }
+    setOut('out-4', 'Signing kind:9734 zap request…');
+    try {
+      if (!window.nostr) throw new Error('window.nostr not found');
+      await window.nostr.signEvent({
+        kind: 9734,
+        created_at: Math.floor(Date.now() / 1000),
+        tags: [
+          ['p', recipient.toLowerCase()],
+          ['amount', '5000000'],
+          ['relays', 'wss://relay.damus.io'],
+        ],
+        content: 'Testing zap recipient display',
+      });
+      const inv = buildBolt11({
+        amountHrp: '50u',
+        descriptionHash: true,
+        payeeHex: SAMPLE_PAYEE_A,
+      });
+      await firePayment('out-4', inv);
+    } catch (e) {
+      setOut('out-4', 'Result: ' + (e && e.message || e), 'err');
+    }
+  });
+
+  let countdownTimer = null;
+  $('btn-case-5').addEventListener('click', () => {
+    clearInterval(countdownTimer);
+    let left = 5;
+    setOut('out-5', `Switch to another tab now! Firing in ${left}s…`);
+    countdownTimer = setInterval(() => {
+      left--;
+      if (left > 0) {
+        setOut('out-5', `Switch to another tab now! Firing in ${left}s…`);
+        return;
+      }
+      clearInterval(countdownTimer);
+      const inv = buildBolt11({
+        amountHrp: '50u',
+        descriptionHash: true,
+        payeeHex: SAMPLE_PAYEE_B,
+      });
+      firePayment('out-5', inv);
+    }, 1000);
+  });
+
+  $('btn-case-6-decode').addEventListener('click', () => {
+    const val = $('custom-inv').value.trim();
+    const box = $('custom-decoded');
+    if (!val) { box.style.display = 'none'; return; }
+    box.style.display = 'block';
+    box.textContent = JSON.stringify(decodeBolt11(val), null, 2);
+  });
+
+  $('btn-case-6-send').addEventListener('click', () => {
+    const val = $('custom-inv').value.trim();
+    if (!val) { setOut('out-6', 'Paste a BOLT11 invoice first.', 'err'); return; }
+    firePayment('out-6', val);
+  });
+})();
+</script>

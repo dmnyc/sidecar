@@ -2830,5 +2830,18 @@
   "Align left": "По левому краю",
   "Align center": "По центру",
   "Align right": "По правому краю",
-  "Resize width": "Изменить ширину"
+  "Resize width": "Изменить ширину",
+  "Hidden in invoice (hash only)": "Скрыто в счёте (только хэш)",
+  "Not included in invoice": "Не указано в счёте",
+  "Show invoice": "Показать счёт",
+  "Hide invoice": "Скрыть счёт",
+  "Not expecting this?": "Не ожидали этого?",
+  "Disable invoices on this site.": "Отключить счета на этом сайте.",
+  "Invoices disabled on {{host}}. Re-enable under Activity → Connected sites.": "Счета отключены для {{host}}. Включите снова в Активность → Подключённые сайты.",
+  "Invoices disabled": "Счета отключены",
+  "Re-enable": "Включить снова",
+  "Double-confirm payments": "Двойное подтверждение платежей",
+  "Payments at or above this amount ask for a second press and always show the approval card, even on sites with a budget.": "Платежи на эту сумму и выше требуют повторного нажатия и всегда показывают карточку подтверждения, даже на сайтах с бюджетом.",
+  "Confirm at": "Подтверждать от",
+  "Double-confirm threshold set to {{amount}} sats": "Порог двойного подтверждения: {{amount}} sats"
 }

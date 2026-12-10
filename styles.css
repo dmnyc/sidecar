@@ -3093,6 +3093,15 @@ select.bm-pick { width: 100%; margin: 2px 0 6px; font-size: 13px; }
   color: var(--lav); font-size: 11.5px; font-weight: 600; padding: 2px 4px;
 }
 .site-shared-manage:hover { color: var(--text); text-decoration: underline; }
+.site-invoices-off {
+  display: flex; align-items: center; gap: 6px;
+  margin-top: 5px; font-size: 11.5px; color: var(--muted);
+}
+.site-invoices-enable {
+  margin-inline-start: auto; background: none; border: none; cursor: pointer;
+  color: var(--lav); font-size: 11.5px; font-weight: 600; padding: 2px 4px;
+}
+.site-invoices-enable:hover { color: var(--text); text-decoration: underline; }
 /* Standing per-kind grants (#482), listed under a site row: what it signs without
    asking, one line per grant, each with a one-tap revoke. The label truncates —
    a `d` tag is page-controlled text of any length — and the ✕ keeps its metrics
@@ -6244,6 +6253,29 @@ html:has(#view-approval:not(.hidden)) .toasts {
    which it would chop mid-word. The value is clamped in JS so it cannot grow the card;
    nothing here is made smaller to fit. Mirrors the same rule in prompt.html. */
 .card .row.prose span:last-child { word-break: break-word; font-family: inherit; min-width: 0; }
+.card .row.muted-val span:last-child { color: var(--muted); font-style: italic; }
+.card .pay-invoice { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border); text-align: center; }
+.card .pay-invoice-box { margin-top: 8px; text-align: start; }
+.card .pay-invoice-raw {
+  background: rgba(var(--well-rgb), 0.6); border-radius: 8px; padding: 8px 10px;
+  font-family: var(--font-mono); font-size: 11px; line-height: 1.45;
+  color: var(--muted); overflow-wrap: anywhere; max-height: 110px; overflow: auto;
+  user-select: all;
+}
+.card .pay-invoice-copy {
+  margin-top: 6px; padding: 4px 10px; border-radius: 7px;
+  border: 1px solid var(--border); background: transparent; color: var(--text);
+  font-family: var(--font-ui); font-size: 11.5px; cursor: pointer;
+}
+.card .pay-invoice-copy:hover { border-color: var(--border-strong); background: rgba(var(--border-rgb), 0.08); }
+.pay-disable { margin-top: 10px; font-size: 11.5px; line-height: 1.45; color: var(--muted); text-align: center; }
+.pay-disable-btn {
+  display: inline; width: auto; padding: 0; border: none; border-radius: 0;
+  background: none; color: var(--muted); font: inherit; font-weight: 500; letter-spacing: 0;
+  text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
+}
+.pay-disable-btn:hover { color: var(--text); }
+.pay-disable-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 /* Encrypt/decrypt counterparty: @name on top, npub beneath as a verifiable key. */
 .card .row .peer-val { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .card .row .peer-val .peer-name { font-family: var(--font-ui); font-weight: 600; }

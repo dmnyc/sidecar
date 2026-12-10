@@ -202,6 +202,21 @@
        which it would chop mid-word. The value is clamped in JS so it cannot grow the card;
        nothing here is made smaller to fit. */
     .card .row.prose span:last-child { word-break: break-word; font-family: inherit; min-width: 0; }
+    .card .row.muted-val span:last-child { color: var(--muted); font-style: italic; }
+    .card .pay-invoice { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border); text-align: center; }
+    .card .pay-invoice-box { margin-top: 8px; text-align: start; }
+    .card .pay-invoice-raw {
+      background: rgba(var(--well-rgb), 0.6); border-radius: 8px; padding: 8px 10px;
+      font-family: var(--font-mono); font-size: 11px; line-height: 1.45;
+      color: var(--muted); overflow-wrap: anywhere; max-height: 110px; overflow: auto;
+      user-select: all;
+    }
+    .card .pay-invoice-copy {
+      margin-top: 6px; padding: 4px 10px; border-radius: 7px;
+      border: 1px solid var(--border); background: transparent; color: var(--text);
+      font-family: var(--font-ui); font-size: 11.5px; cursor: pointer;
+    }
+    .card .pay-invoice-copy:hover { border-color: var(--border-strong); background: rgba(var(--border-rgb), 0.08); }
     /* The plaintext an app is asking to encrypt (#305). Twin of the rule in styles.css:
        this text is about to become unreadable to everyone but its recipient, and the
        padlock says so where color alone would not. */
@@ -493,6 +508,14 @@
        tie it to "Trust this site" right below. */
     .trust-nudge { font-size: 12.5px; line-height: 1.45; color: var(--muted); text-align: center; margin: 0 0 12px; }
     .trust-nudge strong { color: var(--lav); font-weight: 600; }
+    .pay-disable { margin-top: 10px; font-size: 11.5px; line-height: 1.45; color: var(--muted); text-align: center; }
+    .pay-disable-btn {
+      display: inline; width: auto; padding: 0; border: none; border-radius: 0;
+      background: none; color: var(--muted); font: inherit; font-weight: 500; letter-spacing: 0;
+      text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
+    }
+    .pay-disable-btn:hover { color: var(--text); }
+    .pay-disable-btn:disabled { opacity: 0.45; cursor: not-allowed; }
     /* !important, like the panel's: a class rule that sets display outranks a bare
        .hidden, and a control the card did not offer showed anyway. */
     .hidden { display: none !important; }
@@ -604,6 +627,10 @@
       <button class="lav-btn" id="trust" data-i18n="Trust this site" data-i18n-review>Trust this site</button>
       <button class="ghost" id="reject" data-i18n="Reject" data-i18n-review>Reject</button>
       <button type="button" id="relax-hint" class="relax-hint hidden"></button>
+    </div>
+    <div id="pay-disable" class="pay-disable hidden">
+      <span data-i18n="Not expecting this?" data-i18n-review>Not expecting this?</span>
+      <button type="button" id="pay-disable-btn" class="pay-disable-btn" data-i18n="Disable invoices on this site." data-i18n-review>Disable invoices on this site.</button>
     </div>
   </div>
 
