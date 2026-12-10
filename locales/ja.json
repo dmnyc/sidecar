@@ -2555,5 +2555,15 @@
   "Double-confirm payments": "支払いの二重確認",
   "Payments at or above this amount ask for a second press and always show the approval card, even on sites with a budget.": "この金額以上の支払いでは2回目の操作が必要になり、予算を設定したサイトでも常に承認カードが表示されます。",
   "Confirm at": "確認する金額",
-  "Double-confirm threshold set to {{amount}} sats": "二重確認のしきい値を{{amount}} satsに設定しました"
+  "Double-confirm threshold set to {{amount}} sats": "二重確認のしきい値を{{amount}} satsに設定しました",
+  "24h": "24時間",
+  "7d": "7日",
+  "Zap activity time range": "Zapアクティビティの期間",
+  "Zap activity": "Zapアクティビティ",
+  "Last 24h": "過去24時間",
+  "Last 7 days": "過去7日間",
+  "Hide zap activity chart": "Zapアクティビティのグラフを隠す",
+  "Show zap activity chart": "Zapアクティビティのグラフを表示",
+  "Zap activity: {{count}}, {{sats}}, {{range}}": "Zapアクティビティ: {{count}}、{{sats}}、{{range}}",
+  "{{count}} zap_other": "{{count}}件のZap"
 }

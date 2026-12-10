@@ -2651,5 +2651,16 @@
   "Double-confirm payments": "भुगतान की दोहरी पुष्टि",
   "Payments at or above this amount ask for a second press and always show the approval card, even on sites with a budget.": "इस राशि या उससे अधिक के भुगतान के लिए दूसरी बार दबाना होगा और बजट वाली साइटों पर भी हमेशा स्वीकृति कार्ड दिखेगा।",
   "Confirm at": "पुष्टि सीमा",
-  "Double-confirm threshold set to {{amount}} sats": "दोहरी पुष्टि की सीमा {{amount}} sats पर सेट हुई"
+  "Double-confirm threshold set to {{amount}} sats": "दोहरी पुष्टि की सीमा {{amount}} sats पर सेट हुई",
+  "24h": "24घं",
+  "7d": "7दि",
+  "Zap activity time range": "ज़ैप गतिविधि समय सीमा",
+  "Zap activity": "ज़ैप गतिविधि",
+  "Last 24h": "पिछले 24 घंटे",
+  "Last 7 days": "पिछले 7 दिन",
+  "Hide zap activity chart": "ज़ैप गतिविधि चार्ट छिपाएँ",
+  "Show zap activity chart": "ज़ैप गतिविधि चार्ट दिखाएँ",
+  "Zap activity: {{count}}, {{sats}}, {{range}}": "ज़ैप गतिविधि: {{count}}, {{sats}}, {{range}}",
+  "{{count}} zap_one": "{{count}} ज़ैप",
+  "{{count}} zap_other": "{{count}} ज़ैप्स"
 }

@@ -2651,5 +2651,16 @@
   "Double-confirm payments": "Zahlungen doppelt bestätigen",
   "Payments at or above this amount ask for a second press and always show the approval card, even on sites with a budget.": "Zahlungen ab diesem Betrag erfordern einen zweiten Klick und zeigen immer die Freigabekarte, auch auf Websites mit Budget.",
   "Confirm at": "Bestätigen ab",
-  "Double-confirm threshold set to {{amount}} sats": "Grenze für doppelte Bestätigung auf {{amount}} Sats festgelegt"
+  "Double-confirm threshold set to {{amount}} sats": "Grenze für doppelte Bestätigung auf {{amount}} Sats festgelegt",
+  "24h": "24h",
+  "7d": "7T",
+  "Zap activity time range": "Zeitraum der Zap-Aktivität",
+  "Zap activity": "Zap-Aktivität",
+  "Last 24h": "Letzte 24 Std.",
+  "Last 7 days": "Letzte 7 Tage",
+  "Hide zap activity chart": "Zap-Aktivitätsdiagramm ausblenden",
+  "Show zap activity chart": "Zap-Aktivitätsdiagramm anzeigen",
+  "Zap activity: {{count}}, {{sats}}, {{range}}": "Zap-Aktivität: {{count}}, {{sats}}, {{range}}",
+  "{{count}} zap_one": "{{count}} Zap",
+  "{{count}} zap_other": "{{count}} Zaps"
 }

@@ -2555,5 +2555,15 @@
   "Double-confirm payments": "ยืนยันการชำระเงินสองชั้น",
   "Payments at or above this amount ask for a second press and always show the approval card, even on sites with a budget.": "การชำระเงินที่มีจำนวนเท่ากับหรือมากกว่านี้จะขอให้กดยืนยันอีกครั้ง และแสดงการ์ดอนุมัติเสมอ แม้บนเว็บไซต์ที่มีงบประมาณ",
   "Confirm at": "ยืนยันตั้งแต่",
-  "Double-confirm threshold set to {{amount}} sats": "ตั้งค่าเกณฑ์การยืนยันสองชั้นเป็น {{amount}} sats แล้ว"
+  "Double-confirm threshold set to {{amount}} sats": "ตั้งค่าเกณฑ์การยืนยันสองชั้นเป็น {{amount}} sats แล้ว",
+  "24h": "24ชม.",
+  "7d": "7วัน",
+  "Zap activity time range": "ช่วงเวลากิจกรรม Zap",
+  "Zap activity": "กิจกรรม Zap",
+  "Last 24h": "24 ชั่วโมงล่าสุด",
+  "Last 7 days": "7 วันล่าสุด",
+  "Hide zap activity chart": "ซ่อนกราฟกิจกรรม Zap",
+  "Show zap activity chart": "แสดงกราฟกิจกรรม Zap",
+  "Zap activity: {{count}}, {{sats}}, {{range}}": "กิจกรรม Zap: {{count}}, {{sats}}, {{range}}",
+  "{{count}} zap_other": "{{count}} Zap"
 }

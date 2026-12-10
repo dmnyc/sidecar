@@ -473,6 +473,17 @@
     return wrap.firstElementChild;
   }
 
+  function splineChartIcon() {
+    const wrap = document.createElement('span');
+    wrap.innerHTML =
+      '<svg class="zap-chart-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">' +
+      '<path d="M 1.6 14.4 C 4.8 14.4 5.2 4.8 8.4 5.6 C 11.2 6.4 11.6 13.6 14.4 12.4 C 16.8 11.2 17.2 4.4 18.8 3.6 L 18.8 17.6 L 1.6 17.6 Z" fill="currentColor" fill-opacity="0.16"></path>' +
+      '<path d="M 1.6 16.4 C 5.6 15.6 7.2 10.4 10.8 11.6 C 14 12.8 15.6 15.2 18.8 9.6" stroke="currentColor" stroke-opacity="0.4" stroke-width="1.2" stroke-linecap="round"></path>' +
+      '<path d="M 1.6 14.4 C 4.8 14.4 5.2 4.8 8.4 5.6 C 11.2 6.4 11.6 13.6 14.4 12.4 C 16.8 11.2 17.2 4.4 18.8 3.6" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"></path>' +
+      '</svg>';
+    return wrap.firstElementChild;
+  }
+
   // ---- PIN / passphrase strength + confirmation UI ----
   // The keystore is encrypted at rest under a key derived from this secret, so its
   // length is the practical floor on that protection. Require a non-trivial minimum
@@ -1370,6 +1381,43 @@
     try {
       chrome.storage.local.set({
         [POLL_FOLD_KEY]: { ended: !!_pollGroupFolded.ended, untracked: !!_pollGroupFolded.untracked },
+      });
+    } catch (_) {}
+  }
+  // Notifications zap-activity graph preferences: range ('24h' | '7d') and open state.
+  // Loaded once at startup so the first modal paint matches saved state without flashing.
+  const _zapChartPrefs = { period: '24h', open: true };
+  let _zapChartGradSeq = 0;
+  const _zapChartPrefsReady = new Promise((resolve) => {
+    try {
+      chrome.storage.local.get(['zapChartPeriod', 'zapChartOpen'], (got) => {
+        void chrome.runtime.lastError;
+        if (got && (got.zapChartPeriod === '24h' || got.zapChartPeriod === '7d')) {
+          _zapChartPrefs.period = got.zapChartPeriod;
+        }
+        if (got && typeof got.zapChartOpen === 'boolean') {
+          _zapChartPrefs.open = got.zapChartOpen;
+        }
+        resolve();
+      });
+    } catch (_) { resolve(); }
+  });
+  try {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area !== 'local' || !changes) return;
+      if (changes.zapChartPeriod && (changes.zapChartPeriod.newValue === '24h' || changes.zapChartPeriod.newValue === '7d')) {
+        _zapChartPrefs.period = changes.zapChartPeriod.newValue;
+      }
+      if (changes.zapChartOpen && typeof changes.zapChartOpen.newValue === 'boolean') {
+        _zapChartPrefs.open = changes.zapChartOpen.newValue;
+      }
+    });
+  } catch (_) {}
+  function saveZapChartPrefs() {
+    try {
+      chrome.storage.local.set({
+        zapChartPeriod: _zapChartPrefs.period,
+        zapChartOpen: !!_zapChartPrefs.open,
       });
     } catch (_) {}
   }
@@ -9410,19 +9458,34 @@
     const mute = _muteLists.get(pubkey);
     if (!mute || !mute.size) return;
     const cache = _notifCache.get(pubkey);
-    if (!cache || !cache.events.length) return;
+    if (!cache) return;
+    let zapsChanged = false;
+    if (cache.zaps7d && cache.zaps7d.size) {
+      for (const [id, ev] of cache.zaps7d) {
+        if (isMutedNotif(mute, ev)) {
+          cache.zaps7d.delete(id);
+          zapsChanged = true;
+        }
+      }
+    }
     const keep = cache.events.filter((e) => !isMutedNotif(mute, e));
-    if (keep.length === cache.events.length) return;
-    cache.events = keep;
-    if (pubkey === state?.activePubkey) refreshBell();
+    const eventsChanged = keep.length !== cache.events.length;
+    if (!eventsChanged && !zapsChanged) return;
+    if (eventsChanged) {
+      cache.events = keep;
+      if (pubkey === state?.activePubkey) refreshBell();
+    }
     if (_openNotifBell && _openNotifBell.pubkey === pubkey) {
-      // Re-checked against the EVENT, not the row's author: words, hashtags and
-      // threads are properties of the note, and a zap's row carries the LNURL
-      // service's pubkey rather than the zapper's.
-      const ids = new Set(keep.map((e) => e.id));
-      _openNotifBell.list.querySelectorAll('.notif-item[data-notif-id]').forEach((el) => {
-        if (!ids.has(el.dataset.notifId)) el.remove();
-      });
+      if (eventsChanged) {
+        // Re-checked against the EVENT, not the row's author: words, hashtags and
+        // threads are properties of the note, and a zap's row carries the LNURL
+        // service's pubkey rather than the zapper's.
+        const ids = new Set(keep.map((e) => e.id));
+        _openNotifBell.list.querySelectorAll('.notif-item[data-notif-id]').forEach((el) => {
+          if (!ids.has(el.dataset.notifId)) el.remove();
+        });
+      }
+      if (_openNotifBell.refreshZapChart) _openNotifBell.refreshZapChart();
     }
   }
 
@@ -10693,6 +10756,372 @@
     if (started && started.refetch) await started.refetch();
   }
 
+  const ZAP_HISTORY_DAYS = 7;
+  const ZAP_HISTORY_TTL_MS = 60 * 1000;
+  const ZAP_HISTORY_LIMIT = 500;
+
+  // Dedicated 7-day kind:9735 backfill for the bell's zap activity chart. Kept in
+  // cache.zaps7d rather than cache.events so an active account whose mixed notification
+  // stream stopped after 1 day (NOTIF_SPANS stops at 25 mixed items) still gets accurate
+  // 24h and 7d zap totals without disturbing Load more paging or cache.covered.
+  function ensureZapHistory7d(pubkey, force) {
+    if (!pubkey) return Promise.resolve();
+    let cache = _notifCache.get(pubkey);
+    if (!cache) {
+      cache = { events: [], liveSub: null };
+      _notifCache.set(pubkey, cache);
+    }
+    if (!cache.zaps7d) cache.zaps7d = new Map();
+    if (!force && cache.zaps7dLoadedAt && Date.now() - cache.zaps7dLoadedAt < ZAP_HISTORY_TTL_MS) {
+      return Promise.resolve();
+    }
+    if (cache.zaps7dRun) return cache.zaps7dRun;
+
+    cache.zaps7dRun = (async () => {
+      try {
+        const urls = await inboxRelays(pubkey);
+        if (!urls.length) return;
+        const now = Math.floor(Date.now() / 1000);
+        const since = now - ZAP_HISTORY_DAYS * 86400;
+        const cutoff = since - 3600;
+        for (const [id, ev] of cache.zaps7d) {
+          if (!ev || ev.created_at < cutoff) cache.zaps7d.delete(id);
+        }
+        let added = 0;
+        await new Promise((resolve) => {
+          let settled = false;
+          let closer = null;
+          let settleTimer = null;
+          let capTimer = null;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(settleTimer);
+            clearTimeout(capTimer);
+            try { if (closer) closer.close(); } catch (_) {}
+            resolve();
+          };
+          capTimer = setTimeout(finish, NOTIF_FETCH_MAX_MS);
+          try {
+            closer = poolSubscribeAllEose(urls, [{ kinds: [9735], '#p': [pubkey], since, limit: ZAP_HISTORY_LIMIT }], {
+              onevent: (ev) => {
+                if (!ev || ev.kind !== 9735 || !ev.id) return;
+                if (ev.pubkey === pubkey) return;
+                if (isMutedNotif(_muteLists.get(pubkey), ev)) return;
+                if (!cache.zaps7d.has(ev.id)) {
+                  cache.zaps7d.set(ev.id, ev);
+                  added++;
+                }
+                if (!settleTimer) settleTimer = setTimeout(finish, NOTIF_SETTLE_MS);
+              },
+              onclose: finish,
+            });
+            if (settled && closer) closer.close();
+          } catch (_) {
+            finish();
+          }
+        });
+        cache.zaps7dLoadedAt = Date.now();
+        if (added > 0 && _openNotifBell && _openNotifBell.pubkey === pubkey && _openNotifBell.refreshZapChart) {
+          _openNotifBell.refreshZapChart();
+        }
+      } catch (_) {}
+    })().finally(() => { cache.zaps7dRun = null; });
+    return cache.zaps7dRun;
+  }
+
+  function collectAccountZaps(pubkey) {
+    const cache = _notifCache.get(pubkey);
+    if (!cache) return [];
+    const mute = _muteLists.get(pubkey);
+    const seen = new Set();
+    const out = [];
+    const consider = (ev) => {
+      if (!ev || ev.kind !== 9735 || !ev.id || seen.has(ev.id)) return;
+      seen.add(ev.id);
+      if (ev.pubkey === pubkey) return;
+      if (mute && mute.size && isMutedNotif(mute, ev)) return;
+      out.push({
+        id: ev.id,
+        created_at: ev.created_at,
+        sats: Math.floor(zapMsats(ev) / 1000),
+      });
+    };
+    if (Array.isArray(cache.events)) {
+      for (const ev of cache.events) consider(ev);
+    }
+    if (cache.zaps7d) {
+      for (const ev of cache.zaps7d.values()) consider(ev);
+    }
+    return out;
+  }
+
+  function buildZapActivityWidget(pubkey) {
+    const ZC = self.SidecarZapChart;
+    const section = h('div', { className: 'zap-activity-section' });
+    if (!ZC) return { el: section, refresh: () => {} };
+
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    const svgEl = (tag, attrs) => {
+      const node = document.createElementNS(SVG_NS, tag);
+      if (attrs) {
+        for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+      }
+      return node;
+    };
+
+    const btn24h = h('button', { className: 'zap-period-btn', type: 'button', textContent: t('24h') });
+    btn24h.dataset.period = '24h';
+    const btn7d = h('button', { className: 'zap-period-btn', type: 'button', textContent: t('7d') });
+    btn7d.dataset.period = '7d';
+    const periodGroup = h('div', { className: 'zap-period-toggle', role: 'group' }, [btn24h, btn7d]);
+    periodGroup.setAttribute('aria-label', t('Zap activity time range'));
+
+    const toggleBtn = h('button', { className: 'zap-chart-toggle', type: 'button' }, [splineChartIcon()]);
+    const bar = h('div', { className: 'zap-activity-bar' }, [
+      h('span', { className: 'zap-activity-title', textContent: t('Zap activity') }),
+      h('div', { className: 'zap-activity-controls' }, [periodGroup, toggleBtn]),
+    ]);
+
+    const boltWrap = h('span', { className: 'zap-chart-bolt' }, [boltIcon()]);
+    boltWrap.setAttribute('aria-hidden', 'true');
+    const countEl = h('span', { className: 'zap-chart-count' });
+    const sepEl = h('span', { className: 'zap-chart-sep', textContent: '·' });
+    sepEl.setAttribute('aria-hidden', 'true');
+    const satsEl = h('span', { className: 'zap-chart-sats' });
+    const rangeEl = h('span', { className: 'zap-chart-range' });
+    const head = h('div', { className: 'zap-chart-head' }, [
+      h('div', { className: 'zap-chart-summary' }, [boltWrap, countEl, sepEl, satsEl]),
+      rangeEl,
+    ]);
+    const svgWrap = h('div', { className: 'zap-chart-svg-wrap' });
+    const card = h('div', { className: 'zap-chart' }, [head, svgWrap]);
+    section.append(bar, card);
+
+    const gradId = 'zap-chart-grad-' + (++_zapChartGradSeq);
+    let hoverIdx = null;
+    let currentSeries = null;
+    let currentPoints = [];
+    let currentLayout = null;
+    let hoverGroupEl = null;
+    let hoverGuideEl = null;
+    let hoverHaloEl = null;
+    let hoverDotEl = null;
+
+    function fmtZapCount(n) {
+      return tn('{{count}} zap', '{{count}} zaps', n);
+    }
+
+    function fmtZapSats(sats) {
+      return t('{{amount}} sats', { amount: ZC.formatCompactSats(sats, I18N.fmtNum) });
+    }
+
+    function updateSummaryAndHover() {
+      if (!currentSeries) return;
+      const period = _zapChartPrefs.period;
+      const active = hoverIdx != null && currentSeries.buckets[hoverIdx] ? currentSeries.buckets[hoverIdx] : null;
+      const pt = hoverIdx != null && currentPoints[hoverIdx] ? currentPoints[hoverIdx] : null;
+      if (active && pt) {
+        countEl.textContent = fmtZapCount(active.count);
+        satsEl.textContent = fmtZapSats(active.sats);
+        rangeEl.textContent = active.fullLabel;
+        if (hoverGroupEl && hoverGuideEl && hoverHaloEl && hoverDotEl && currentLayout) {
+          hoverGuideEl.setAttribute('x1', pt.x.toFixed(2));
+          hoverGuideEl.setAttribute('x2', pt.x.toFixed(2));
+          hoverGuideEl.setAttribute('y1', String(currentLayout.padTop));
+          hoverGuideEl.setAttribute('y2', String(currentLayout.baselineY));
+          hoverHaloEl.setAttribute('cx', pt.x.toFixed(2));
+          hoverHaloEl.setAttribute('cy', pt.y.toFixed(2));
+          hoverDotEl.setAttribute('cx', pt.x.toFixed(2));
+          hoverDotEl.setAttribute('cy', pt.y.toFixed(2));
+          hoverGroupEl.classList.remove('hidden');
+        }
+      } else {
+        countEl.textContent = fmtZapCount(currentSeries.totalCount);
+        satsEl.textContent = fmtZapSats(currentSeries.totalSats);
+        rangeEl.textContent = period === '7d' ? t('Last 7 days') : t('Last 24h');
+        if (hoverGroupEl) hoverGroupEl.classList.add('hidden');
+      }
+    }
+
+    function syncControls() {
+      const period = _zapChartPrefs.period;
+      const open = !!_zapChartPrefs.open;
+      btn24h.classList.toggle('active', open && period === '24h');
+      btn7d.classList.toggle('active', open && period === '7d');
+      btn24h.setAttribute('aria-pressed', open && period === '24h' ? 'true' : 'false');
+      btn7d.setAttribute('aria-pressed', open && period === '7d' ? 'true' : 'false');
+      toggleBtn.classList.toggle('active', open);
+      toggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      const toggleLabel = open ? t('Hide zap activity chart') : t('Show zap activity chart');
+      toggleBtn.setAttribute('aria-label', toggleLabel);
+      toggleBtn.title = toggleLabel;
+      card.classList.toggle('hidden', !open);
+    }
+
+    function render() {
+      syncControls();
+      if (!_zapChartPrefs.open) return;
+
+      const period = _zapChartPrefs.period;
+      const zaps = collectAccountZaps(pubkey);
+      const locale = I18N.numberLocale ? I18N.numberLocale() : undefined;
+      const series = ZC.buildZapChartSeries(zaps, period, Math.floor(Date.now() / 1000), { locale });
+      const { yMax, ticks: yTicks } = ZC.computeYTicks(series.maxCount);
+      const layout = ZC.chartLayout(yMax);
+      const points = ZC.plotPoints(series, layout, yMax);
+      const { linePath, areaPath } = ZC.buildSmoothSplinePaths(points, layout.baselineY);
+
+      currentSeries = series;
+      currentPoints = points;
+      currentLayout = layout;
+      if (hoverIdx != null && hoverIdx >= series.buckets.length) hoverIdx = null;
+
+      const svg = svgEl('svg', {
+        class: 'zap-chart-svg',
+        viewBox: '0 0 ' + layout.viewW + ' ' + layout.viewH,
+        role: 'img',
+        'aria-label': t('Zap activity: {{count}}, {{sats}}, {{range}}', {
+          count: fmtZapCount(series.totalCount),
+          sats: fmtZapSats(series.totalSats),
+          range: period === '7d' ? t('Last 7 days') : t('Last 24h'),
+        }),
+      });
+
+      const defs = svgEl('defs');
+      const grad = svgEl('linearGradient', { id: gradId, x1: '0', y1: '0', x2: '0', y2: '1' });
+      grad.append(
+        svgEl('stop', { offset: '0%', class: 'zap-chart-grad-top' }),
+        svgEl('stop', { offset: '70%', class: 'zap-chart-grad-mid' }),
+        svgEl('stop', { offset: '100%', class: 'zap-chart-grad-end' }),
+      );
+      defs.appendChild(grad);
+      svg.appendChild(defs);
+
+      for (const tick of yTicks) {
+        const y = layout.baselineY - (tick / yMax) * layout.plotH;
+        svg.appendChild(svgEl('line', {
+          class: 'zap-chart-gridline',
+          x1: layout.padLeft,
+          x2: layout.viewW - layout.padRight,
+          y1: y.toFixed(2),
+          y2: y.toFixed(2),
+        }));
+        const lbl = svgEl('text', {
+          class: 'zap-chart-axis-label zap-chart-y-label',
+          x: layout.padLeft - 5,
+          y: (y + 3).toFixed(2),
+          'text-anchor': 'end',
+        });
+        lbl.textContent = I18N.fmtNum(tick);
+        svg.appendChild(lbl);
+      }
+
+      if (series.totalCount === 0) {
+        svg.appendChild(svgEl('line', {
+          class: 'zap-chart-empty-line',
+          x1: layout.padLeft,
+          x2: layout.viewW - layout.padRight,
+          y1: layout.baselineY,
+          y2: layout.baselineY,
+        }));
+      } else {
+        if (areaPath) {
+          svg.appendChild(svgEl('path', {
+            class: 'zap-chart-area',
+            d: areaPath,
+            fill: 'url(#' + gradId + ')',
+          }));
+        }
+        if (linePath) {
+          svg.appendChild(svgEl('path', {
+            class: 'zap-chart-line',
+            d: linePath,
+            fill: 'none',
+          }));
+        }
+        if (period === '7d') {
+          for (const pt of points) {
+            if (pt.count > 0) {
+              svg.appendChild(svgEl('circle', {
+                class: 'zap-chart-dot',
+                cx: pt.x.toFixed(2),
+                cy: pt.y.toFixed(2),
+                r: '2.5',
+              }));
+            }
+          }
+        }
+      }
+
+      const xTicks = ZC.xTickIndices(period);
+      for (const idx of xTicks) {
+        const pt = points[idx];
+        if (!pt) continue;
+        const anchor = idx === 0 ? 'start' : idx === points.length - 1 ? 'end' : 'middle';
+        const lbl = svgEl('text', {
+          class: 'zap-chart-axis-label zap-chart-x-label',
+          x: pt.x.toFixed(2),
+          y: layout.viewH - 4,
+          'text-anchor': anchor,
+        });
+        lbl.textContent = pt.label;
+        svg.appendChild(lbl);
+      }
+
+      hoverGroupEl = svgEl('g', { class: 'zap-chart-hover hidden' });
+      hoverGuideEl = svgEl('line', { class: 'zap-chart-hover-guide' });
+      hoverHaloEl = svgEl('circle', { class: 'zap-chart-hover-halo', r: '6' });
+      hoverDotEl = svgEl('circle', { class: 'zap-chart-hover-dot', r: '3' });
+      hoverGroupEl.append(hoverGuideEl, hoverHaloEl, hoverDotEl);
+      svg.appendChild(hoverGroupEl);
+
+      const scrubAt = (e) => {
+        const rect = svg.getBoundingClientRect();
+        if (!rect || rect.width <= 0) return;
+        const svgX = ((e.clientX - rect.left) / rect.width) * layout.viewW;
+        hoverIdx = ZC.nearestBucketIndex(svgX, series.buckets.length, layout);
+        updateSummaryAndHover();
+      };
+      const clearScrub = () => {
+        if (hoverIdx == null) return;
+        hoverIdx = null;
+        updateSummaryAndHover();
+      };
+      svg.addEventListener('pointermove', scrubAt);
+      svg.addEventListener('pointerdown', scrubAt);
+      svg.addEventListener('pointerleave', clearScrub);
+      svg.addEventListener('pointercancel', clearScrub);
+
+      svgWrap.textContent = '';
+      svgWrap.appendChild(svg);
+      updateSummaryAndHover();
+    }
+
+    const selectPeriod = (period) => {
+      _zapChartPrefs.period = period;
+      _zapChartPrefs.open = true;
+      hoverIdx = null;
+      saveZapChartPrefs();
+      render();
+      ensureZapHistory7d(pubkey).catch(() => {});
+    };
+    btn24h.addEventListener('click', () => selectPeriod('24h'));
+    btn7d.addEventListener('click', () => selectPeriod('7d'));
+    toggleBtn.addEventListener('click', () => {
+      _zapChartPrefs.open = !_zapChartPrefs.open;
+      hoverIdx = null;
+      saveZapChartPrefs();
+      render();
+      if (_zapChartPrefs.open) ensureZapHistory7d(pubkey).catch(() => {});
+    });
+
+    render();
+    if (_zapChartPrefs.open) ensureZapHistory7d(pubkey).catch(() => {});
+
+    return { el: section, refresh: render };
+  }
+
   // THE ⋮ MENU: the event itself rather than what it says — its kind, and the ids, npub
   // and JSON you reach for when debugging a client or quoting a note somewhere else.
   //
@@ -10953,6 +11382,7 @@
     // for that, briefly, rather than open unsorted with no count and no Rebuild under Load
     // more. Only the read: it starts no build and never waits on one (this account's own
     // build in flight has nothing kept to read), so the bell opens from cache as before.
+    await _zapChartPrefsReady;
     if (notifWotFilter && self.SidecarWot && a.pubkey === state.activePubkey && _wotPubkey !== a.pubkey &&
         !(_wotInflight && _wotBuildFor === a.pubkey)) {
       await Promise.race([adoptKeptWot(a.pubkey).catch(() => null), new Promise((r) => setTimeout(r, 300))]);
@@ -11652,6 +12082,7 @@
         title: t('Check for new notifications'),
       });
       refreshBtn.appendChild(icon('refresh'));
+      let zapWidget = null;
       // auto: the sheet asking for itself on open. Same path as the button, without the
       // "No new notifications" toast, which answers a press nobody made.
       const runRefresh = async ({ auto = false } = {}) => {
@@ -11670,7 +12101,9 @@
             Promise.all([loadOwnPollIds(a.pubkey, askRelays), loadOwnNoteIds(a.pubkey, askRelays)]),
             new Promise((resolve) => setTimeout(resolve, auto ? 1500 : 5000)),
           ]);
+          const zap7dRefresh = _zapChartPrefs.open ? ensureZapHistory7d(a.pubkey, !auto) : Promise.resolve();
           await refreshNotifCache(a.pubkey);
+          await zap7dRefresh;
         } catch (_) {
           // A relay failing is the normal case here, and the answer is simply that the
           // list does not grow. An error toast would be noise on a surface that is
@@ -11695,6 +12128,7 @@
         // an open sheet, so nothing else would. Build the list from the cache, quietly.
         const drawnNothing = !list.children.length && !offNet.length && (cacheNow.events || []).length > 0;
         if (!added && drawnNothing && refreshBtn.isConnected) return void showNotifModal(a);
+        if (refreshBtn.isConnected && zapWidget) zapWidget.refresh();
         if (!added) return auto ? undefined : toast(t('No new notifications'), 'success');
 
         // REBUILT FROM THE CACHE, not streamed in. The cache is sorted newest-first and
@@ -11746,7 +12180,9 @@
       modal.appendChild(heading);
 
       const scroll = h('div', { className: 'notif-scroll' });
+      zapWidget = buildZapActivityWidget(a.pubkey);
       const list = h('div', { className: 'notif-list' });
+      scroll.appendChild(zapWidget.el);
       scroll.appendChild(list);
 
       // THE WAY BACK TO A POLL YOU POSTED, inside the bell rather than out of it.
@@ -11996,6 +12432,11 @@
       // time you reopened — which is exactly when someone is most likely to be looking.
       function addLive(ev) {
         clearEmptyMessage();
+        if (ev && ev.kind === 9735) {
+          const c = _notifCache.get(a.pubkey);
+          if (c && c.zaps7d && ev.id) c.zaps7d.set(ev.id, ev);
+          if (zapWidget) zapWidget.refresh();
+        }
         // A stranger's reply is judged with their others already here, and joins the list if
         // it clears the spam check, as it would have had it been there when the bell opened.
         if (sortArrivals([ev], offNet.filter((x) => x.pubkey === ev.pubkey)).out.length) {
@@ -12124,6 +12565,7 @@
         takeOlderFromCache();
         showNextPage();
         syncMore();
+        if (typeof zapWidget !== 'undefined' && zapWidget) zapWidget.refresh();
       }
 
       // An empty main list can still have notifications in the outside-network group.
@@ -12170,6 +12612,7 @@
       // Let a live event arriving while this modal is open (see addEvent in
       // initNotifSubs) prepend straight into the visible list.
       _openNotifBell = { pubkey: a.pubkey, list, buildItem, clearEmptyMessage, showEndNote, addLive };
+      _openNotifBell.refreshZapChart = () => { if (zapWidget) zapWidget.refresh(); };
 
       // SORTED AGAIN WHEN WHAT IT SORTS BY ARRIVES. The sheet opens with whatever is warm, and
       // a network still building or a model still loading used to leave it sorted without them

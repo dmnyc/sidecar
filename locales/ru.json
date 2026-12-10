@@ -2843,5 +2843,18 @@
   "Double-confirm payments": "Двойное подтверждение платежей",
   "Payments at or above this amount ask for a second press and always show the approval card, even on sites with a budget.": "Платежи на эту сумму и выше требуют повторного нажатия и всегда показывают карточку подтверждения, даже на сайтах с бюджетом.",
   "Confirm at": "Подтверждать от",
-  "Double-confirm threshold set to {{amount}} sats": "Порог двойного подтверждения: {{amount}} sats"
+  "Double-confirm threshold set to {{amount}} sats": "Порог двойного подтверждения: {{amount}} sats",
+  "24h": "24ч",
+  "7d": "7д",
+  "Zap activity time range": "Период активности запов",
+  "Zap activity": "Активность запов",
+  "Last 24h": "За последние 24 ч",
+  "Last 7 days": "За последние 7 дней",
+  "Hide zap activity chart": "Скрыть график активности запов",
+  "Show zap activity chart": "Показать график активности запов",
+  "Zap activity: {{count}}, {{sats}}, {{range}}": "Активность запов: {{count}}, {{sats}}, {{range}}",
+  "{{count}} zap_one": "{{count}} зап",
+  "{{count}} zap_few": "{{count}} запа",
+  "{{count}} zap_many": "{{count}} запов",
+  "{{count}} zap_other": "{{count}} запа"
 }

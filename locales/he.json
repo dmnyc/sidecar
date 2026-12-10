@@ -2747,5 +2747,17 @@
   "Double-confirm payments": "אישור כפול לתשלומים",
   "Payments at or above this amount ask for a second press and always show the approval card, even on sites with a budget.": "תשלומים בסכום זה ומעלה דורשים לחיצה שנייה ותמיד מציגים את כרטיס האישור, גם באתרים עם תקציב.",
   "Confirm at": "אישור מ-",
-  "Double-confirm threshold set to {{amount}} sats": "סף האישור הכפול הוגדר ל-{{amount}} sats"
+  "Double-confirm threshold set to {{amount}} sats": "סף האישור הכפול הוגדר ל-{{amount}} sats",
+  "24h": "24ש",
+  "7d": "7י",
+  "Zap activity time range": "טווח זמן של פעילות זאפים",
+  "Zap activity": "פעילות זאפים",
+  "Last 24h": "24 השעות האחרונות",
+  "Last 7 days": "7 הימים האחרונים",
+  "Hide zap activity chart": "הסתרת תרשים פעילות זאפים",
+  "Show zap activity chart": "הצגת תרשים פעילות זאפים",
+  "Zap activity: {{count}}, {{sats}}, {{range}}": "פעילות זאפים: {{count}}, {{sats}}, {{range}}",
+  "{{count}} zap_one": "זאפ {{count}}",
+  "{{count}} zap_two": "{{count}} זאפים",
+  "{{count}} zap_other": "{{count}} זאפים"
 }
