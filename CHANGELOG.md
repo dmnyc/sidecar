@@ -9,14 +9,6 @@ Update that section alongside this file as part of every release. The newest hea
 always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
 has entries, and that heading becomes the version heading when the release is cut.
 
-## [1.20.2] — 2026-12-10
-
-### Security
-- **Secret-protection gate on NIP-04 and NIP-44 decrypt and encrypt.** If a site decrypts a sensitive secret — a Nostr Wallet Connect URI, a remote signer `bunker://` URI, or an `nsec`/`ncryptsec` key — Sidecar stops before handing the plaintext back to the page and requires an explicit acknowledgement, even on a Trusted site or during a quiet signing window. Encrypting a detected secret to another account triggers the same lock, and self-decrypts are never silently bundled with other decrypt requests.
-- **Suspicious script and secret tripwire on event signing.** Signing a note, comment, or article containing embedded `<script` tags, JavaScript execution primitives, or a wallet/signer/key secret always requires an explicit acknowledgement and cannot be auto-signed or trusted through (code-snippet kind `1337` events remain unaffected, as does self-encrypted app data).
-- **Tighter protection for app-data events (`kind: 30078`).** App-data events whose `d` tag or payload references wallet, NWC, remote-signer, or credential subsettings no longer qualify for silent auto-signing, burst coalescing, or standing kind grants.
-- **Hardened WebLN presence, budget accounting, and NIP-57 zap checks.** `window.webln.isEnabled()` now reports enabled only for sites that actually hold a WebLN permission or budget for the active account. Site budgets and daily auto-zap limits reserve atomically before payment dispatch to prevent concurrent overspending. Automatic zap payments and zap-recipient labels now require a NIP-57 `description_hash` invoice, and if a site swaps in an invoice whose amount disagrees with a zap you just signed, Sidecar refuses silent budget spend and displays a mismatch warning on the approval card.
-
 ## [1.20.1] — 2026-12-09
 
 ### Added

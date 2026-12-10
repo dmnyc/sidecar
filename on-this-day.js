@@ -1297,18 +1297,12 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '12-28': [
     { year: 1895, text: "The Lumiere brothers held their first commercial film screening in a Paris cafe." }, // Salon Indien du Grand Cafe
-    // 1.20.2. The Wilhelm Röntgen article (submitted Ueber eine neue Art von Strahlen on 28 December 1895 in Würzburg).
-    { year: 1895, text: "Wilhelm Röntgen submitted his first paper on X-rays, On a New Kind of Rays, in Würzburg." }, // Wikipedia, Wilhelm Röntgen
   ],
   '12-29': [
     { year: 1170, text: "Thomas Becket was murdered in Canterbury Cathedral by four knights of Henry II." },
-    // 1.20.2. The Pablo Casals article (born 29 December 1876 in El Vendrell, Catalonia).
-    { year: 1876, text: "Catalan cellist Pablo Casals, celebrated for his recordings of Bach's Cello Suites, was born in El Vendrell." }, // Wikipedia, Pablo Casals
   ],
   '12-30': [
     { year: 1922, text: "The Union of Soviet Socialist Republics was formally established." }, // Moscow
-    // 1.20.2. The Ginza Line article (Ueno to Asakusa section opened December 30, 1927, the first subway line in Asia).
-    { year: 1927, text: "Tokyo's Ginza Line opened between Ueno and Asakusa, the first subway line in Asia." }, // Wikipedia, Ginza Line
   ],
   '12-31': [
     { year: 1879, text: "Thomas Edison gave the first public demonstration of his incandescent light bulb in New Jersey." }, // Menlo Park
