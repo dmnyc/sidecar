@@ -2638,5 +2638,18 @@
   "Align left": "Sola hizala",
   "Align center": "Ortala",
   "Align right": "Sağa hizala",
-  "Resize width": "Genişliği ayarla"
+  "Resize width": "Genişliği ayarla",
+  "Hidden in invoice (hash only)": "Faturada gizli (yalnızca özet)",
+  "Not included in invoice": "Faturada yer almıyor",
+  "Show invoice": "Faturayı göster",
+  "Hide invoice": "Faturayı gizle",
+  "Not expecting this?": "Bunu beklemiyor muydunuz?",
+  "Disable invoices on this site.": "Bu sitedeki faturaları devre dışı bırak.",
+  "Invoices disabled on {{host}}. Re-enable under Activity → Connected sites.": "{{host}} sitesinde faturalar devre dışı bırakıldı. Etkinlik → Bağlı siteler altından yeniden etkinleştirin.",
+  "Invoices disabled": "Faturalar devre dışı",
+  "Re-enable": "Yeniden etkinleştir",
+  "Double-confirm payments": "Ödemeleri çift onayla",
+  "Payments at or above this amount ask for a second press and always show the approval card, even on sites with a budget.": "Bu tutar ve üzerindeki ödemeler ikinci bir dokunuş ister ve bütçesi olan sitelerde bile her zaman onay kartını gösterir.",
+  "Confirm at": "Onay eşiği",
+  "Double-confirm threshold set to {{amount}} sats": "Çift onay eşiği {{amount}} sat olarak ayarlandı"
 }

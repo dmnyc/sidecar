@@ -2638,5 +2638,18 @@
   "Align left": "بائیں طرف سیدھ",
   "Align center": "درمیان میں سیدھ",
   "Align right": "دائیں طرف سیدھ",
-  "Resize width": "چوڑائی تبدیل کریں"
+  "Resize width": "چوڑائی تبدیل کریں",
+  "Hidden in invoice (hash only)": "انوائس میں پوشیدہ (صرف ہیش)",
+  "Not included in invoice": "انوائس میں شامل نہیں",
+  "Show invoice": "انوائس دکھائیں",
+  "Hide invoice": "انوائس چھپائیں",
+  "Not expecting this?": "اس کی توقع نہیں تھی؟",
+  "Disable invoices on this site.": "اس سائٹ پر انوائس بند کریں۔",
+  "Invoices disabled on {{host}}. Re-enable under Activity → Connected sites.": "{{host}} پر انوائس بند کر دی گئیں۔ سرگرمی ← جڑی ہوئی سائٹس سے دوبارہ فعال کریں۔",
+  "Invoices disabled": "انوائس بند ہیں",
+  "Re-enable": "دوبارہ فعال کریں",
+  "Double-confirm payments": "ادائیگیوں کی دوہری تصدیق",
+  "Payments at or above this amount ask for a second press and always show the approval card, even on sites with a budget.": "اس رقم یا اس سے زیادہ کی ادائیگیوں کے لیے دوسری بار دبانا پڑتا ہے اور بجٹ والی سائٹوں پر بھی ہمیشہ منظوری کارڈ دکھایا جاتا ہے۔",
+  "Confirm at": "تصدیق کی حد",
+  "Double-confirm threshold set to {{amount}} sats": "دوہری تصدیق کی حد {{amount}} sats پر مقرر ہو گئی"
 }

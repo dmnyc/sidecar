@@ -42,6 +42,7 @@
   // a live invoice on a nostr client you're signed into is a real pay intent; an
   // invoice anywhere else is almost always noise (and invoices are time-sensitive).
   let connectedToSite = false;
+  let invoicesDisabled = false;
   // Whether there is a wallet to pay WITH. Nothing is offered without one: a payment
   // that cannot succeed is pure interruption. Read once on load and re-read the moment
   // an invoice turns up while this is false, so connecting a wallet takes effect without
@@ -2212,6 +2213,9 @@
     if (shownMode === 'flight' || awaitingDecision) return;
     // The first-time offer, waiting on its answer from the panel (see offerWaiting).
     if (offerUp && offerWaiting) return;
+    // Per-site opt-out ("Not expecting this? Disable invoices on this site."):
+    // keep window.nostr signing working, but suppress all invoice overlays and pills.
+    if (invoicesDisabled) return removeCard();
     // TWO SWITCHES, ONE PER KIND OF SITE. showCard is "Show on Nostr sites" and covers
     // sites signed in with Sidecar; pillAnywhere is "Show on unconnected sites" and
     // covers the rest. Neither reaches the other's sites.
@@ -2419,6 +2423,7 @@
   document.addEventListener('click', (e) => {
     if (retired) return;
     if (!hasWallet) return;
+    if (invoicesDisabled) return;
     // A signed-in site answers to "Show on Nostr sites". Any other answers to "Show on
     // unconnected sites", and with that off, to whether the offer was dismissed.
     let offer = false;
@@ -2542,6 +2547,12 @@
     } else if (msg.event === 'payfailed') {
       // Don't dismiss — let the user retry from the same card.
       if (shownInvoice === msg.invoice && cardControls) cardControls.setError(msg.error);
+    } else if (msg.event === 'invoices-disabled-changed') {
+      if (!msg.host || msg.host === host) {
+        invoicesDisabled = msg.disabled === true;
+        if (invoicesDisabled) awaitingDecision = false;
+        scanForInvoice();
+      }
     }
   });
 
@@ -2581,6 +2592,10 @@
   try {
     chrome.runtime.sendMessage({ type: 'SIDECAR_IS_CONNECTED' }, (r) => {
       if (chrome.runtime.lastError) return;
+      if (r && r.invoicesDisabled === true) {
+        invoicesDisabled = true;
+        removeCard();
+      }
       if (r && r.connected) {
         connectedToSite = true;
         scanForInvoice();

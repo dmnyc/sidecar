@@ -1291,6 +1291,7 @@
   // fiatCurrency and zapFlash are: the zap rows are built synchronously inside a sheet
   // that is expected to open without a round trip.
   let defaultZapSats = ZAP_DEFAULT_SATS;
+  let largeSendSats = null;
   // And whether that is this account's OWN amount or just the built-in 21. The row needs
   // the difference: an account that has chosen gets its chip, one that has not gets a [+]
   // offering to choose, and 21 alone cannot tell those apart.
@@ -1945,6 +1946,7 @@
     // Re-resolved on every state change, which includes an account switch — so the zap
     // rows drawn after a switch offer the amount belonging to whoever you switched to.
     defaultZapSats = resolveZapDefault(settings, state.activePubkey);
+    largeSendSats = resolveLargeSendSats(settings);
     defaultZapIsOwn = !!(settings && settings.zapDefaultBy && state.activePubkey &&
       settings.zapDefaultBy[state.activePubkey]);
     // The ACTIVE account's theme, for the same reason and on the same beat: a switch has
@@ -14996,6 +14998,7 @@
     $('livevideo-toggle').checked = settings.liveVideoEnabled !== false;
     $('pinbalance-toggle').checked = settings.pinBalanceBar === true; // default off
     $('btc-sweep-toggle').checked = settings.btcSweep === true; // default off — nothing is looked up until it is on
+    $('large-send-sats').value = String(resolveLargeSendSats(settings));
     $('hidebalance-toggle').checked = settings.hideBalances === true; // default off
     $('balancepeek-toggle').checked = settings.autoHideBalances === true; // default off
     syncPeekRow(); // greyed out until the switch above it is on
@@ -15432,7 +15435,7 @@
   };
 
 
-  function siteRow(host, level, boundPk, authorizedPks, onForget, grants) {
+  function siteRow(host, level, boundPk, authorizedPks, onForget, grants, invoicesOff) {
     const boundAcct = boundPk ? state.accounts.find((a) => a.pubkey === boundPk) : null;
     const isActiveBound = boundPk && boundPk === state.activePubkey;
     // 2+ accounts have signed in here — a multi-login client (Jumble, YakiHonne,
@@ -15459,6 +15462,17 @@
       manage.addEventListener('click', () => sharedSiteModal(host, authorizedPks));
       shared.append(manage);
       main.append(shared);
+    }
+    if (invoicesOff) {
+      const off = h('div', { className: 'site-invoices-off' });
+      off.append(h('span', { textContent: t('Invoices disabled') }));
+      const enable = h('button', { type: 'button', className: 'site-invoices-enable', textContent: t('Re-enable') });
+      enable.addEventListener('click', async () => {
+        await call({ type: 'SIDECAR_SET_INVOICES_DISABLED', host, disabled: false });
+        off.remove();
+      });
+      off.append(enable);
+      main.append(off);
     }
     // Standing per-kind grants (#482): what this site signs without asking.
     // The account axis is the row's own "Signs in as" line above — the list
@@ -15774,12 +15788,13 @@
   let sitesShownN = 0;
   let logShownN = 0;
   async function renderActivity() {
-    const [perms, bindings, authorized, log, kindGrants] = await Promise.all([
+    const [perms, bindings, authorized, log, kindGrants, invoicesDisabled] = await Promise.all([
       call({ type: 'SIDECAR_GET_PERMISSIONS' }),
       call({ type: 'SIDECAR_GET_SITE_BINDINGS' }),
       call({ type: 'SIDECAR_GET_SITE_AUTHORIZED' }),
       call({ type: 'SIDECAR_GET_ACTIVITY' }),
       call({ type: 'SIDECAR_GET_KIND_GRANTS' }),
+      call({ type: 'SIDECAR_GET_INVOICES_DISABLED' }),
     ]);
     // Standing per-kind grants (#482) grouped by host, so each site row can
     // show — and revoke — what that site always signs without asking.
@@ -15792,15 +15807,14 @@
     const sitesMore = $('sites-more');
     // Union of the active account's permissioned hosts and every bound host, so
     // a site pinned to a different account still shows up (and can be switched).
-    // Hosts whose only record is a standing per-kind grant (#482) join too —
-    // otherwise a grant on an otherwise-unrecorded site would be invisible and
-    // irrevocable. Ordered by most-recently-used first (per the activity log,
-    // which is already newest-first) so an active site isn't buried pages deep
-    // behind stale ones; sites with no logged activity yet sort after,
-    // alphabetically among themselves.
+    // Hosts whose only record is a standing per-kind grant (#482) or an
+    // invoices-disabled opt-out join too so they stay visible and reversible.
+    // Ordered by most-recently-used first (per the activity log, which is already
+    // newest-first) so an active site isn't buried pages deep behind stale ones;
+    // sites with no logged activity yet sort after, alphabetically among themselves.
     const lastUsed = new Map();
     for (const e of log) if (e.host && !lastUsed.has(e.host)) lastUsed.set(e.host, e.ts);
-    const hosts = [...new Set([...Object.keys(perms), ...Object.keys(bindings), ...Object.keys(grantsByHost)])].sort((a, b) => {
+    const hosts = [...new Set([...Object.keys(perms), ...Object.keys(bindings), ...Object.keys(grantsByHost), ...Object.keys(invoicesDisabled || {})])].sort((a, b) => {
       const ta = lastUsed.get(a), tb = lastUsed.get(b);
       if (ta != null && tb != null) return tb - ta;
       if (ta != null) return -1;
@@ -15844,7 +15858,7 @@
         const renderSitesPage = () => {
           const target = Math.min(Math.max(SITES_PAGE, sitesShownN), filtered.length);
           filtered.slice(shownSites, target).forEach((host) =>
-            sites.append(siteRow(host, perms[host] ? perms[host].level : 'ask', bindings[host] || null, authorized[host] || null, onSiteForgotten, grantsByHost[host] || null))
+            sites.append(siteRow(host, perms[host] ? perms[host].level : 'ask', bindings[host] || null, authorized[host] || null, onSiteForgotten, grantsByHost[host] || null, !!(invoicesDisabled && invoicesDisabled[host])))
           );
           shownSites = target;
           sitesShownN = target;
@@ -29396,11 +29410,12 @@
   // changes, ask pass(sats) before paying, and repaint instead of restoring a label of
   // their own after a failure. A confirmation holds for one amount and a short while:
   // changing the amount, or leaving it, asks again.
-  const LARGE_SEND_SATS = 10000;
+  const LARGE_SEND_SATS = 5000;
   const LARGE_SEND_WINDOW_MS = 15000;
   function largeSendGate(button, { sats, label, confirmLabel, refuse }) {
     let armed = null; // { sats, timer }
     const disarm = () => { if (armed) { clearTimeout(armed.timer); armed = null; } };
+    const limit = () => (typeof largeSendSats === 'number' && largeSendSats >= 1 ? largeSendSats : LARGE_SEND_SATS);
     function paint() {
       if (button.disabled) return; // mid-payment: the handler's own "Sending…" stands
       const n = sats();
@@ -29411,7 +29426,7 @@
       // Drawn as unavailable, not made `disabled`: that is this gate's "payment in flight"
       // signal above. A press still reaches pass(), which says why and pays nothing.
       button.setAttribute('aria-disabled', String(over));
-      const ask = !over && n >= LARGE_SEND_SATS && !(armed && armed.sats === n);
+      const ask = !over && n >= limit() && !(armed && armed.sats === n);
       button.textContent = ask ? confirmLabel : label(n);
       button.classList.toggle('primary', !ask);
       button.classList.toggle('secondary', ask);
@@ -29424,13 +29439,22 @@
         if (refuse) refuse(overPayLimitText());
         return false;
       }
-      const ok = !(n >= LARGE_SEND_SATS) || !!(armed && armed.sats === n);
+      const ok = !(n >= limit()) || !!(armed && armed.sats === n);
       disarm();
       if (!ok) armed = { sats: n, timer: setTimeout(() => { armed = null; paint(); }, LARGE_SEND_WINDOW_MS) };
       paint();
       return ok;
     }
     return { paint, pass };
+  }
+
+  function clampLargeSendSats(v) {
+    const cleaned = String(v == null ? '' : v).trim().replace(/[,\s_]+/g, '');
+    const n = cleaned ? Math.floor(Number(cleaned)) : NaN;
+    return Number.isFinite(n) && n >= 1 ? Math.min(n, MAX_PAY_SATS) : LARGE_SEND_SATS;
+  }
+  function resolveLargeSendSats(settings) {
+    return clampLargeSendSats(settings && settings.largeSendSats);
   }
 
   function sendModal() {
@@ -31312,6 +31336,14 @@
     await saveAutoZap({ on, perZap: max, daily });
   });
 
+  $('large-send-sats').addEventListener('change', async (e) => {
+    const sats = clampLargeSendSats(e.target.value);
+    e.target.value = String(sats);
+    largeSendSats = sats;
+    await call({ type: 'SIDECAR_SET_SETTINGS', settings: { largeSendSats: sats } });
+    toast(t('Double-confirm threshold set to {{amount}} sats', { amount: fmtSats(sats) }), 'success');
+  });
+
   // Clamped on the way in and written back into the field, the same as the autozap caps
   // below: a value the app silently refused would otherwise sit on screen looking saved.
   $('default-zap').addEventListener('change', async (e) => {
@@ -31585,8 +31617,12 @@
   // in the secondary style until pressed. Armed per approval id, because one Allow button
   // serves every card in turn and a confirmation must not carry over to the next.
   let approvalLargeArmed = null; // { id, timer }
-  const isLargeApproval = (data) =>
-    isPaymentApproval(data) && data.amountSats != null && data.amountSats >= LARGE_SEND_SATS;
+  const isLargeApproval = (data) => {
+    const limit = data && Number.isFinite(data.largeSendSats) && data.largeSendSats >= 1
+      ? data.largeSendSats
+      : (typeof largeSendSats === 'number' && largeSendSats >= 1 ? largeSendSats : LARGE_SEND_SATS);
+    return isPaymentApproval(data) && data.amountSats != null && data.amountSats >= limit;
+  };
   function paintApprovalPay(id, data) {
     const allow = $('approval-allow');
     const ask = isLargeApproval(data) && !(approvalLargeArmed && approvalLargeArmed.id === id);
@@ -31988,8 +32024,52 @@
           r.classList.add('prose');
           box.append(r);
         }
+      } else {
+        if (data.zapRecipient) box.append(peerRow(tSec('To'), data.zapRecipient));
+        if (data.payee) box.append(row(tSec('Node'), truncMid(data.payee, 10, 8)));
+        if (data.memo) {
+          const r = row(tSec('Memo'), clampApprovalText(String(data.memo), 200));
+          r.classList.add('prose');
+          box.append(r);
+        } else if (!data.zapRecipient) {
+          const r = row(
+            tSec('Memo'),
+            data.hasDescriptionHash ? tSec('Hidden in invoice (hash only)') : tSec('Not included in invoice')
+          );
+          r.classList.add('prose', 'muted-val');
+          box.append(r);
+        }
+        if (data.invoice) {
+          const raw = h('div', { className: 'pay-invoice-raw', textContent: String(data.invoice) });
+          const copyBtn = h('button', {
+            type: 'button',
+            className: 'pay-invoice-copy',
+            textContent: tSec('Copy'),
+          });
+          let copyTimer = null;
+          copyBtn.addEventListener('click', () => {
+            if (!navigator.clipboard || !navigator.clipboard.writeText) return;
+            navigator.clipboard.writeText(String(data.invoice)).then(() => {
+              copyBtn.textContent = tSec('Copied');
+              clearTimeout(copyTimer);
+              copyTimer = setTimeout(() => { copyBtn.textContent = tSec('Copy'); }, 1500);
+            }).catch(() => {});
+          });
+          const invBox = h('div', { className: 'pay-invoice-box hidden' }, [raw, copyBtn]);
+          const toggle = h('button', {
+            type: 'button',
+            className: 'details-link pay-invoice-toggle',
+            textContent: tSec('Show invoice'),
+          });
+          toggle.setAttribute('aria-expanded', 'false');
+          toggle.addEventListener('click', () => {
+            const open = invBox.classList.toggle('hidden') === false;
+            toggle.textContent = open ? tSec('Hide invoice') : tSec('Show invoice');
+            toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+          });
+          box.append(h('div', { className: 'pay-invoice' }, [toggle, invBox]));
+        }
       }
-      if (data.memo) box.append(row(tSec('Memo'), String(data.memo)));
     } else if (data.method === 'signEvent') {
       const ev = (data.params && (data.params.event || data.params)) || {};
       const unreadable = approvalKindUnreadable(ev);
@@ -32631,13 +32711,15 @@
     } else {
       hide(nudge);
     }
+    const payDisable = $('approval-pay-disable');
+    if (payDisable) payDisable.classList.toggle('hidden', !(payment && !refused && data.host));
     // The refusal, last so nothing above re-shows what it hides: no account, no Pay, no
     // budget, no offers, no unlock; one button, Close, which only puts the card away. Twin of
     // the refusal in prompt.js init().
     if (refused) {
       for (const id of ['approval-account', 'approval-switch-toggle', 'approval-switch-menu', 'approval-bind-payer',
         'approval-allow', 'approval-trust', 'approval-remember', 'approval-unlock', 'approval-autozap-offer',
-        'approval-payanywhere-offer', 'approval-trust-nudge']) {
+        'approval-payanywhere-offer', 'approval-trust-nudge', 'approval-pay-disable']) {
         const el = $(id);
         if (el) hide(el);
       }
@@ -32647,7 +32729,7 @@
 
   // The flags a payment card adds to its decision when another account was picked to pay from.
   function payFromExtra(data, pending, action, keepOnIt) {
-    if (!isPaymentApproval(data) || !data.payerPubkey || !pending.payFrom || action === 'reject') return null;
+    if (!isPaymentApproval(data) || !data.payerPubkey || !pending.payFrom || action === 'reject' || action === 'disable_invoices') return null;
     return { payFromPubkey: pending.payFrom, bindPayer: !!keepOnIt };
   }
 
@@ -32768,6 +32850,11 @@
         t('Detached. Sign out of {{host}} and back in as {{name}}.', { host: data.host, name: (picked && picked.name) || t('that account') }),
         'success'
       );
+    } else if (action === 'disable_invoices' && data.host) {
+      toast(
+        t('Invoices disabled on {{host}}. Re-enable under Activity → Connected sites.', { host: data.host }),
+        'success'
+      );
     }
     $('approval-pin').value = '';
     // Leave pendingApproval set so refreshApproval() knows an approval was up:
@@ -32785,6 +32872,7 @@
   $('approval-allow').addEventListener('click', () => decideApproval('once'));
   $('approval-trust').addEventListener('click', () => decideApproval('trust'));
   $('approval-reject').addEventListener('click', () => decideApproval('reject'));
+  $('approval-pay-disable-btn').addEventListener('click', () => decideApproval('disable_invoices'));
   // Escape hatch: reject the whole backlog at once (this request + all waiting).
   $('approval-reject-all').addEventListener('click', async () => {
     pendingApproval = null;

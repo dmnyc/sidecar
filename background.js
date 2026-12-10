@@ -258,6 +258,56 @@ async function clearAlwaysActiveHost(host) {
   await sset({ [SITE_ALWAYS_ACTIVE_KEY]: all });
 }
 
+// Per-host opt-out for Lightning invoice/payment prompts ("Not expecting this?
+// Disable invoices on this site."). Keeps window.nostr signing working while
+// silencing WebLN and page-detected invoice prompts on that host until re-enabled
+// under Activity -> Connected sites (or cleared when the site is forgotten).
+const SITE_INVOICES_DISABLED_KEY = 'sidecar_invoices_disabled';
+
+async function getAllInvoicesDisabled() {
+  return (await sget(SITE_INVOICES_DISABLED_KEY))[SITE_INVOICES_DISABLED_KEY] || {};
+}
+async function isInvoicesDisabled(host) {
+  return !!host && (await getAllInvoicesDisabled())[host] === true;
+}
+async function setInvoicesDisabled(host, disabled) {
+  if (!host) return;
+  const all = await getAllInvoicesDisabled();
+  if (disabled) all[host] = true;
+  else delete all[host];
+  await sset({ [SITE_INVOICES_DISABLED_KEY]: all });
+  if (disabled) {
+    // Reject any other queued payment prompts from this host so a burst of
+    // unsolicited invoices stops immediately instead of surfacing one by one.
+    const toDrop = queue
+      .filter((e) => e.host === host && e.scope === 'webln' && (e.method === 'sendPayment' || e.method === 'keysend'))
+      .map((e) => e.id);
+    for (const id of toDrop) settlePrompt(id, 'reject');
+  }
+  if (chrome.tabs) {
+    chrome.tabs.query({}, (tabs) => {
+      for (const t of tabs || []) {
+        if (t.id == null) continue;
+        let th = '';
+        try { th = new URL(t.url || '').host; } catch (_) {}
+        if (th === host) {
+          chrome.tabs.sendMessage(
+            t.id,
+            { type: 'SIDECAR_EVENT', event: 'invoices-disabled-changed', host, disabled: !!disabled },
+            () => void chrome.runtime.lastError
+          );
+        }
+      }
+    });
+  }
+}
+async function clearInvoicesDisabled(host) {
+  if (!host) return;
+  const all = await getAllInvoicesDisabled();
+  if (!(host in all)) return;
+  await setInvoicesDisabled(host, false);
+}
+
 async function getAllAuthorized() {
   return (await sget(SITE_AUTHZ_KEY))[SITE_AUTHZ_KEY] || {};
 }
@@ -2406,7 +2456,10 @@ async function grantWeblnRead(host, pubkey) {
   m[host + '|' + pubkey] = 1;
   await ssetSession({ [WEBLN_READ_GRANT_KEY]: m });
 }
-async function weblnReadGate(host, method, pubkey, originWindowId) {
+function hiddenTabIdFrom(origin) {
+  return origin && origin.inView === false && origin.tabId != null ? origin.tabId : null;
+}
+async function weblnReadGate(host, method, pubkey, originWindowId, origin) {
   if ((await PERMS.getLevel(pubkey, host)) === 'trusted') return;
   if (await hasWeblnReadGrant(host, pubkey)) return;
   const st = await KS.getState();
@@ -2414,6 +2467,7 @@ async function weblnReadGate(host, method, pubkey, originWindowId) {
   const decision = await openPrompt({
     scope: 'webln',
     host,
+    hiddenTabId: hiddenTabIdFrom(origin),
     method: 'webln.' + method,
     npub: self.NostrTools.nip19.npubEncode(pubkey),
     accountName: (acct && acct.name) || '',
@@ -2427,7 +2481,7 @@ async function weblnReadGate(host, method, pubkey, originWindowId) {
   await grantWeblnRead(host, pubkey);
 }
 
-async function handleWeblnRpc(method, params, host, sendResponse, originWindowId) {
+async function handleWeblnRpc(method, params, host, sendResponse, originWindowId, origin) {
   try {
     if (!host) throw new Error('Missing host');
     await KS.ensureLoaded();
@@ -2437,6 +2491,14 @@ async function handleWeblnRpc(method, params, host, sendResponse, originWindowId
 
     // A site blocked for signing is blocked for payments too.
     if ((await PERMS.getLevel(pubkey, host)) === 'blocked') throw new Error('This site is blocked in Sidecar');
+
+    if (await isInvoicesDisabled(host)) {
+      if (method === 'isEnabled') {
+        sendResponse({ ok: true, result: { enabled: false } });
+        return;
+      }
+      throw new Error('Invoices are disabled for this site in Sidecar');
+    }
 
     const hasWallet = await KS.hasNwc(pubkey);
 
@@ -2455,7 +2517,7 @@ async function handleWeblnRpc(method, params, host, sendResponse, originWindowId
 
     let result;
     if (method === 'getInfo') {
-      await weblnReadGate(host, method, pubkey, originWindowId);
+      await weblnReadGate(host, method, pubkey, originWindowId, origin);
       const c = await getSwNwc(pubkey);
       const info = (await c.getInfo()) || {};
       // Prime the capability cache off the round trip we just paid for.
@@ -2477,12 +2539,12 @@ async function handleWeblnRpc(method, params, host, sendResponse, originWindowId
         supports: ['lightning'],
       };
     } else if (method === 'getBalance') {
-      await weblnReadGate(host, method, pubkey, originWindowId);
+      await weblnReadGate(host, method, pubkey, originWindowId, origin);
       const c = await getSwNwc(pubkey);
       const b = await c.getBalance();
       result = { balance: msatToSat(b && b.balance), currency: 'sats' };
     } else if (method === 'makeInvoice') {
-      await weblnReadGate(host, method, pubkey, originWindowId);
+      await weblnReadGate(host, method, pubkey, originWindowId, origin);
       const c = await getSwNwc(pubkey);
       const sats = parseInt(params && params.amount, 10);
       if (!sats || sats < 1) throw new Error('A positive amount is required to make an invoice');
@@ -2491,9 +2553,9 @@ async function handleWeblnRpc(method, params, host, sendResponse, originWindowId
       if (!invoice) throw new Error('Wallet returned no invoice');
       result = { paymentRequest: invoice };
     } else if (method === 'sendPayment') {
-      result = await weblnSendPayment(params, host, pubkey, originWindowId);
+      result = await weblnSendPayment(params, host, pubkey, originWindowId, origin);
     } else if (method === 'keysend') {
-      result = await weblnKeysend(params, host, pubkey, originWindowId);
+      result = await weblnKeysend(params, host, pubkey, originWindowId, origin);
     } else {
       throw new Error('Sidecar does not support webln.' + method);
     }
@@ -2566,8 +2628,17 @@ const NO_AMOUNT_MESSAGE = "Sidecar can't pay an invoice with no amount";
 // its answer already, and the card only tells the person why nothing was paid. It carries no
 // amount and no account, and its one button, Close, settles nothing but itself.
 // `reason`: 'over-limit' or 'no-amount', which picks the sentence the card shows.
-function refusePayment(host, method, originWindowId, reason) {
-  openPrompt({ scope: 'webln', host, method, refused: reason || 'over-limit', maxSats: KEYSEND_MAX_SATS, needUnlock: false, needApproval: true }, originWindowId)
+function refusePayment(host, method, originWindowId, reason, origin) {
+  openPrompt({
+    scope: 'webln',
+    host,
+    hiddenTabId: hiddenTabIdFrom(origin),
+    method,
+    refused: reason || 'over-limit',
+    maxSats: KEYSEND_MAX_SATS,
+    needUnlock: false,
+    needApproval: true,
+  }, originWindowId)
     .catch(() => {});
 }
 
@@ -2692,9 +2763,9 @@ async function keysendPreimage() {
   return { preimage: toHex(bytes), paymentHash: toHex(hash) };
 }
 
-async function weblnSendPayment(params, host, pubkey, originWindowId) {
+async function weblnSendPayment(params, host, pubkey, originWindowId, origin) {
   const invoice = (params && (params.paymentRequest || params.invoice)) || '';
-  return payInvoiceCore(invoice, host, pubkey, params && params.memo, originWindowId);
+  return payInvoiceCore(invoice, host, pubkey, params && params.memo, originWindowId, false, { origin });
 }
 
 // Minimal BOLT11 tagged-field reader — bech32, no deps.
@@ -2741,6 +2812,29 @@ function bolt11PaymentHash(invoice) {
   if (!b || b.length !== 32) return '';
   return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 }
+// The 'd' field — short UTF-8 description of what the invoice is for.
+function bolt11Description(invoice) {
+  const b = bolt11Field(invoice, 13); // 'd'
+  if (!b || !b.length) return '';
+  try {
+    return new TextDecoder('utf-8', { fatal: false }).decode(b).replace(/\0+$/, '').trim();
+  } catch (_) {
+    return '';
+  }
+}
+// The 'h' field — 32-byte SHA-256 description_hash (used by LNURL-pay and NIP-57 zaps,
+// where the real description is committed to rather than carried in the invoice).
+function bolt11HasDescriptionHash(invoice) {
+  const b = bolt11Field(invoice, 23); // 'h'
+  return !!(b && b.length === 32);
+}
+// The 'n' field — explicit 33-byte compressed payee node public key, when present.
+function bolt11Payee(invoice) {
+  const b = bolt11Field(invoice, 19); // 'n'
+  if (!b || b.length !== 33) return '';
+  if (b[0] !== 2 && b[0] !== 3) return '';
+  return toHex(b);
+}
 
 // ---- payment serialization + auto-zap aggregate cap ----
 // Payments run one-at-a-time per account: without this, a burst of concurrent
@@ -2768,7 +2862,11 @@ const AUTOZAP_ABS_MAX = 1000; // sats, per zap
 // the card then takes two presses (prompt.js, and the panel's approval card). Auto-zap
 // cannot reach it: AUTOZAP_ABS_MAX sits well under it. Same value as LARGE_SEND_SATS in
 // sidepanel.js and prompt.js; test/large-send-pages.test.js holds the three together.
-const LARGE_SEND_SATS = 10000;
+const LARGE_SEND_SATS = 5000;
+function largeSendLimit(settings) {
+  const n = Math.floor(Number(settings && settings.largeSendSats));
+  return Number.isFinite(n) && n >= 1 ? Math.min(n, KEYSEND_MAX_SATS) : LARGE_SEND_SATS;
+}
 const AUTOZAP_ABS_DAILY_MAX = 100000; // sats, rolling day
 
 // AUTO ZAPS BELONG TO AN ACCOUNT. settings.autoZapBy = { [pubkey]: { on, perZap, daily } }.
@@ -3208,6 +3306,8 @@ function payInvoiceCore(invoiceRaw, host, pubkey, memo, originWindowId, offerAut
   );
 }
 async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, offerAutoZap, opts) {
+  const origin = opts && opts.origin;
+  if (await isInvoicesDisabled(host)) throw new Error('Invoices are disabled for this site in Sidecar');
   const invoice = String(invoiceRaw || '').replace(/^lightning:/i, '').trim();
   if (!invoice) throw new Error('No invoice provided');
   if (!/^ln(bc|tb)[0-9]/i.test(invoice)) throw new Error('Not a BOLT11 Lightning invoice');
@@ -3215,13 +3315,13 @@ async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, 
   // Over the most Sidecar pays: no payment card and no Pay button, a card saying so, and the
   // page told no. Before the budgets and Auto Zaps, which could never cover it anyway.
   if (sats != null && sats > KEYSEND_MAX_SATS) {
-    refusePayment(host, 'sendPayment', originWindowId, 'over-limit');
+    refusePayment(host, 'sendPayment', originWindowId, 'over-limit', origin);
     throw new Error(OVER_LIMIT_MESSAGE);
   }
   // NO AMOUNT, NO PAYMENT. The wallet would be the one to choose what leaves it, and there is
   // no figure on any card to agree to. The same refusal, saying why.
   if (sats == null) {
-    refusePayment(host, 'sendPayment', originWindowId, 'no-amount');
+    refusePayment(host, 'sendPayment', originWindowId, 'no-amount', origin);
     throw new Error(NO_AMOUNT_MESSAGE);
   }
 
@@ -3229,8 +3329,9 @@ async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, 
   // amount, or "auto-approve zaps" is on and this is a genuine zap within the limit.
   await autoZapMigrated;
   const settings = (await sget('sidecar_settings')).sidecar_settings || {};
+  const largeSendSats = largeSendLimit(settings);
   const unlocked = !KS.isLocked() && sats != null;
-  const budgetOk = unlocked && sats < LARGE_SEND_SATS && (await BUDGETS.covers(pubkey, host, sats));
+  const budgetOk = unlocked && sats < largeSendSats && (await BUDGETS.covers(pubkey, host, sats));
   // Auto-zap is gated by BOTH a per-zap cap and a rolling daily aggregate cap, each
   // held under a hard ceiling (see autoZapLimits).
   const { perZap: zapMax, daily: zapDailyMax } = autoZapLimits(settings, pubkey);
@@ -3245,6 +3346,20 @@ async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, 
   const zapRecipient = (zapInfo && zapInfo.recipient) || '';
   // The note the zap landed on, so the history can link to it; '' on a profile zap.
   const zapEvent = (zapInfo && zapInfo.event) || '';
+  const invoiceDesc = bolt11Description(invoice);
+  const hasDescriptionHash = bolt11HasDescriptionHash(invoice);
+  const payee = bolt11Payee(invoice);
+  const displayMemo = String(memo || '').trim() || invoiceDesc;
+  dlog('info', 'pay', 'invoice request', {
+    host,
+    sats,
+    inView: origin ? origin.inView : null,
+    tabId: origin ? origin.tabId : null,
+    hasMemo: !!displayMemo,
+    hasDescriptionHash,
+    hasPayee: !!payee,
+    hasZap: !!zapRecipient,
+  });
   let zapOk = false;
   // Claim only if the payment actually needs it: the site's budget already covering
   // this one makes autoOk true either way, and a zap approval is single-use, so
@@ -3280,9 +3395,14 @@ async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, 
         });
       }
     }
+    let zapRecipientNpub = '';
+    if (zapRecipient) {
+      try { zapRecipientNpub = self.NostrTools.nip19.npubEncode(zapRecipient); } catch (_) {}
+    }
     const decision = await openPrompt({
       scope: 'webln',
       host,
+      hiddenTabId: hiddenTabIdFrom(origin),
       method: 'sendPayment',
       npub: self.NostrTools.nip19.npubEncode(pubkey),
       accountName: (acct && acct.name) || '',
@@ -3290,7 +3410,13 @@ async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, 
       payerPubkey: pubkey,
       payFromOptions,
       amountSats: sats, // null for amountless invoices
-      memo: memo || '',
+      largeSendSats,
+      memo: displayMemo,
+      hasDescriptionHash,
+      payee,
+      zapRecipient,
+      zapRecipientNpub,
+      invoice: invoice.length > 8192 ? invoice.slice(0, 8192) : invoice,
       needUnlock: KS.isLocked(),
       needApproval: true,
       // The card offered to switch automatic zaps on. It is confirmed HERE, on
@@ -3308,6 +3434,10 @@ async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, 
       // nobody asked for it yet: the card only said Sidecar could pay.
       offerPayAnywhere: !!(opts && opts.offerPayAnywhere) && settings.payPillAnywhere !== true,
     }, originWindowId);
+    if (decision.action === 'disable_invoices') {
+      await setInvoicesDisabled(host, true);
+      throw new Error('Invoices are disabled for this site in Sidecar');
+    }
     if (decision.action === 'reject') throw new Error('You rejected this payment');
     if (KS.isLocked()) throw new Error('Keystore is locked');
     // Paying from another account. Chosen on Sidecar's own card, so a page cannot ask for it,
@@ -3460,8 +3590,8 @@ function tellPanelPayment(event, fields) {
 // a keysend at all — see the ZAPREQ note below. A shared function with a `kind` flag would
 // put that rule behind a boolean; keeping the paths apart makes it structural, because the
 // identifiers simply are not in scope here.
-function payKeysendCore(ks, host, pubkey, originWindowId) {
-  return withPayInFlight(() => withPayLock(pubkey, () => payKeysendLocked(ks, host, pubkey, originWindowId)));
+function payKeysendCore(ks, host, pubkey, originWindowId, origin) {
+  return withPayInFlight(() => withPayLock(pubkey, () => payKeysendLocked(ks, host, pubkey, originWindowId, origin)));
 }
 
 // WHY THERE IS NO AUTO-ZAP PATH HERE.
@@ -3478,7 +3608,8 @@ function payKeysendCore(ks, host, pubkey, originWindowId) {
 // amount-only too, so a boost of 21 or 100 or 1000 sats near a same-sized zap request would
 // be recorded as "Zap to alice" for money that went elsewhere — a false entry in someone's
 // financial record. Keysend is budget-or-prompt, and that is all.
-async function payKeysendLocked(ks, host, pubkey, originWindowId) {
+async function payKeysendLocked(ks, host, pubkey, originWindowId, origin) {
+  if (await isInvoicesDisabled(host)) throw new Error('Invoices are disabled for this site in Sidecar');
   const boost = boostagramFrom(ks.records);
 
   // Reserve inside the lock and BEFORE the spend.
@@ -3489,7 +3620,9 @@ async function payKeysendLocked(ks, host, pubkey, originWindowId) {
   // check reads a balance the previous split has not debited yet, so four of them clear a
   // budget with room for two. Reserving spends the allowance before the request goes out,
   // so the next split sees what is actually left.
-  let reserved = !KS.isLocked() && ks.sats < LARGE_SEND_SATS && (await BUDGETS.reserve(pubkey, host, ks.sats));
+  const settings = (await sget('sidecar_settings')).sidecar_settings || {};
+  const largeSendSats = largeSendLimit(settings);
+  let reserved = !KS.isLocked() && ks.sats < largeSendSats && (await BUDGETS.reserve(pubkey, host, ks.sats));
 
   if (!reserved) {
     const st = await KS.getState();
@@ -3497,11 +3630,13 @@ async function payKeysendLocked(ks, host, pubkey, originWindowId) {
     const decision = await openPrompt({
       scope: 'webln',
       host,
+      hiddenTabId: hiddenTabIdFrom(origin),
       method: 'keysend',
       npub: self.NostrTools.nip19.npubEncode(pubkey),
       accountName: (acct && acct.name) || '',
       accountPicture: (acct && acct.picture) || '',
       amountSats: ks.sats,
+      largeSendSats,
       destination: ks.destination,
       // Page-supplied and verified by nobody — a caption, never a claim Sidecar is making.
       // The card labels it as coming from the site for exactly that reason.
@@ -3509,6 +3644,10 @@ async function payKeysendLocked(ks, host, pubkey, originWindowId) {
       needUnlock: KS.isLocked(),
       needApproval: true,
     }, originWindowId);
+    if (decision.action === 'disable_invoices') {
+      await setInvoicesDisabled(host, true);
+      throw new Error('Invoices are disabled for this site in Sidecar');
+    }
     if (decision.action === 'reject') throw new Error('You rejected this payment');
     if (KS.isLocked()) throw new Error('Keystore is locked');
     if (decision.action === 'budget' && decision.budgetSats) {
@@ -3596,13 +3735,13 @@ async function payKeysendLocked(ks, host, pubkey, originWindowId) {
   return { preimage, sats: ks.sats };
 }
 
-async function weblnKeysend(params, host, pubkey, originWindowId) {
+async function weblnKeysend(params, host, pubkey, originWindowId, origin) {
   // Validate before the lock, the heartbeat and any prompt. Nothing upstream checks this —
   // content.js routes by scope and the router only re-derives the host — so bad input from
   // a page should cost nothing and put no card in front of anyone.
   let ks;
   try { ks = normalizeKeysend(params); } catch (e) {
-    if (e && e.overLimit) refusePayment(host, 'keysend', originWindowId, 'over-limit');
+    if (e && e.overLimit) refusePayment(host, 'keysend', originWindowId, 'over-limit', origin);
     throw e;
   }
   // And ask the wallet whether it can do this at all before spending someone's attention on
@@ -3612,7 +3751,7 @@ async function weblnKeysend(params, host, pubkey, originWindowId) {
   if (!KS.isLocked() && !(await walletHasKeysend(pubkey))) {
     throw new Error("Your wallet doesn't support keysend payments");
   }
-  return payKeysendCore(ks, host, pubkey, originWindowId);
+  return payKeysendCore(ks, host, pubkey, originWindowId, origin);
 }
 
 // ============================================================================
@@ -5155,6 +5294,9 @@ async function handleControl(message, sender, sendResponse) {
         // panel sending the whole map would overwrite another account's.
         delete merged.autoZapBy;
         if (prev.autoZapBy) merged.autoZapBy = prev.autoZapBy;
+        if (message.settings && 'largeSendSats' in message.settings) {
+          merged.largeSendSats = largeSendLimit(message.settings);
+        }
         await sset({ sidecar_settings: merged });
         if (merged.language !== prev.language) {
           await self.SidecarI18n.reload();
@@ -5220,6 +5362,7 @@ async function handleControl(message, sender, sendResponse) {
         await clearSiteAccount(message.host); // forget the binding so a re-login can pick a new account
         await clearAuthorizedForHost(message.host); // and the shared-identity history
         await clearAlwaysActiveHost(message.host); // and any standing instruction to skip the check
+        await clearInvoicesDisabled(message.host); // and any per-site invoice opt-out
         forgetStandingApprovals(message.host); // and the short in-memory approve windows
         await clearApproveCountsForHost(message.host); // and the tally that earns the graduated row
         await RELAX.revokeForHost(message.host); // and a timed Auto-sign window, which outlived the forget
@@ -5235,6 +5378,13 @@ async function handleControl(message, sender, sendResponse) {
         break;
       case 'SIDECAR_SET_ALWAYS_ACTIVE':
         await setAlwaysActiveHost(message.host, message.on === true);
+        result = true;
+        break;
+      case 'SIDECAR_GET_INVOICES_DISABLED':
+        result = await getAllInvoicesDisabled();
+        break;
+      case 'SIDECAR_SET_INVOICES_DISABLED':
+        await setInvoicesDisabled(message.host, message.disabled === true);
         result = true;
         break;
       case 'SIDECAR_GET_SITE_AUTHORIZED':
@@ -5269,7 +5419,7 @@ async function handleControl(message, sender, sendResponse) {
         // history button, because every row in it is a site record.
         await PERMS.clearAll();
         await KINDS.clearAll();
-        await sset({ [SITE_ACCTS_KEY]: {}, [SITE_AUTHZ_KEY]: {}, [SITE_ALWAYS_ACTIVE_KEY]: {}, [ACTIVITY_KEY]: [] });
+        await sset({ [SITE_ACCTS_KEY]: {}, [SITE_AUTHZ_KEY]: {}, [SITE_ALWAYS_ACTIVE_KEY]: {}, [SITE_INVOICES_DISABLED_KEY]: {}, [ACTIVITY_KEY]: [] });
         // The short approve windows end with everything else: the in-memory app-data,
         // decrypt and login-burst windows, and any timed Auto-sign window.
         contentGrants.clear();
@@ -5721,9 +5871,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'SIDECAR_IS_CONNECTED') {
     let h = '';
     try { h = new URL((sender && sender.url) || '').host; } catch (_) {}
-    getSiteAccount(h)
-      .then((pk) => sendResponse({ ok: true, connected: !!pk }))
-      .catch(() => sendResponse({ ok: true, connected: false }));
+    Promise.all([getSiteAccount(h), isInvoicesDisabled(h)])
+      .then(([pk, disabled]) => sendResponse({ ok: true, connected: !!pk, invoicesDisabled: disabled }))
+      .catch(() => sendResponse({ ok: true, connected: false, invoicesDisabled: false }));
     return true; // async response
   }
 
@@ -5887,7 +6037,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return false;
   }
   if (message.type === 'SIDECAR_PROMPT_RESULT') {
+    const entry = message.action === 'disable_invoices' ? queue.find((x) => x.id === message.id) : null;
     settlePrompt(message.id, message.action, message.extra);
+    if (entry && entry.host && entry.scope === 'webln') {
+      setInvoicesDisabled(entry.host, true)
+        .then(() => sendResponse({ ok: true }))
+        .catch(() => sendResponse({ ok: true }));
+      return true;
+    }
     sendResponse({ ok: true });
     return false;
   }

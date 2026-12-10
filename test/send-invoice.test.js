@@ -292,26 +292,26 @@ async function amountless(s, sats) {
   await s.amount.fire('input');
 }
 
-test('UNDER 10,000 SATS THE BUTTON IS THE PAYMENT, AND ONE PRESS SENDS', async () => {
+test('UNDER 5,000 SATS THE BUTTON IS THE PAYMENT, AND ONE PRESS SENDS', async () => {
   const s = openSheet();
-  await amountless(s, 9999);
-  assert.equal(s.pay.textContent, 'Pay 9,999 sats');
+  await amountless(s, 4999);
+  assert.equal(s.pay.textContent, 'Pay 4,999 sats');
   assert.ok(s.pay.cls.has('primary') && !s.pay.cls.has('secondary'));
   await s.pay.fire('click');
-  assert.deepEqual(s.paid, [{ inv: DONATION, msat: 9999000 }]);
+  assert.deepEqual(s.paid, [{ inv: DONATION, msat: 4999000 }]);
 });
 
-test('AT 10,000 SATS THE BUTTON ASKS FIRST, IN ANOTHER STYLE, AND THEN BECOMES THE PAYMENT', async () => {
+test('AT 5,000 SATS THE BUTTON ASKS FIRST, IN ANOTHER STYLE, AND THEN BECOMES THE PAYMENT', async () => {
   const s = openSheet();
-  await amountless(s, 10000);
+  await amountless(s, 5000);
   assert.equal(s.pay.textContent, 'Confirm amount above');
   assert.ok(s.pay.cls.has('secondary') && !s.pay.cls.has('primary'), 'styled apart from the payment');
   await s.pay.fire('click');
   assert.deepEqual(s.paid, []);
-  assert.equal(s.pay.textContent, 'Pay 10,000 sats');
+  assert.equal(s.pay.textContent, 'Pay 5,000 sats');
   assert.ok(s.pay.cls.has('primary') && !s.pay.cls.has('secondary'));
   await s.pay.fire('click');
-  assert.deepEqual(s.paid, [{ inv: DONATION, msat: 10000000 }]);
+  assert.deepEqual(s.paid, [{ inv: DONATION, msat: 5000000 }]);
 });
 
 test('THE PAY BUTTON CARRIES THE AMOUNT IT WILL SEND', async () => {

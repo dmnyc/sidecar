@@ -2638,5 +2638,18 @@
   "Align left": "Στοίχιση αριστερά",
   "Align center": "Στοίχιση στο κέντρο",
   "Align right": "Στοίχιση δεξιά",
-  "Resize width": "Αλλαγή πλάτους"
+  "Resize width": "Αλλαγή πλάτους",
+  "Hidden in invoice (hash only)": "Κρυμμένο στο τιμολόγιο (μόνο hash)",
+  "Not included in invoice": "Δεν περιλαμβάνεται στο τιμολόγιο",
+  "Show invoice": "Εμφάνιση τιμολογίου",
+  "Hide invoice": "Απόκρυψη τιμολογίου",
+  "Not expecting this?": "Δεν το περιμένατε;",
+  "Disable invoices on this site.": "Απενεργοποίηση τιμολογίων σε αυτόν τον ιστότοπο.",
+  "Invoices disabled on {{host}}. Re-enable under Activity → Connected sites.": "Τα τιμολόγια απενεργοποιήθηκαν για το {{host}}. Ενεργοποιήστε τα ξανά από Δράση → Συνδεδεμένοι ιστότοποι.",
+  "Invoices disabled": "Τιμολόγια απενεργοποιημένα",
+  "Re-enable": "Επανενεργοποίηση",
+  "Double-confirm payments": "Διπλή επιβεβαίωση πληρωμών",
+  "Payments at or above this amount ask for a second press and always show the approval card, even on sites with a budget.": "Οι πληρωμές ίσες ή μεγαλύτερες από αυτό το ποσό ζητούν δεύτερο πάτημα και εμφανίζουν πάντα την κάρτα έγκρισης, ακόμη και σε ιστότοπους με προϋπολογισμό.",
+  "Confirm at": "Επιβεβαίωση από",
+  "Double-confirm threshold set to {{amount}} sats": "Το όριο διπλής επιβεβαίωσης ορίστηκε σε {{amount}} sats"
 }
