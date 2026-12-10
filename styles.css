@@ -2072,10 +2072,7 @@ a.notif-clickable:hover { background: var(--hover-soft); }
 
 /* Zap activity graph in notifications modal */
 .zap-activity-section {
-  margin-bottom: 6px;
-}
-.modal-tabs ~ .notif-scroll > .zap-activity-section:first-child {
-  margin-top: 10px;
+  margin-bottom: 8px;
 }
 .zap-activity-bar {
   display: flex;
@@ -6081,13 +6078,14 @@ html .balances-hidden .wallet-balance.btc-joke::after { content: none; }
    right-to-left panel, which puts the scrollbar on the left, mirrors it. */
 .modal-sheet > .modal-tabs:has(~ .notif-scroll, ~ .bm-scroll) { margin-bottom: -9px; margin-inline: -8px 1px; }
 .modal-tabs ~ .notif-scroll, .modal-tabs ~ .bm-scroll { scrollbar-gutter: stable; }
-.modal-tabs ~ .notif-scroll > .notif-list:first-child, .modal-tabs ~ .bm-scroll > .bm-list:first-child { margin-top: 0; }
+/* Breathing room before each bell tab page (All, Notes, Reactions, Zaps, Polls) inside the
+   scroll pane, so the viewport and scrollbar stay flush with the tab divider while content
+   starts cleanly below it and still scrolls all the way up to the line. */
+.modal-tabs ~ .notif-scroll { padding-top: 14px; }
+.modal-tabs ~ .notif-scroll > .notif-list, .modal-tabs ~ .bm-scroll > .bm-list:first-child { margin-top: 0; }
 /* A list picker above the rows (the Library's Bookmarks and Reads) keeps the room a row's own
    padding gives its first line, so it does not sit on the line. */
 .modal-tabs ~ .bm-scroll > select.bm-pick:first-child { margin-top: 10px; }
-/* A line saying the list is on its way (the bell's Polls) is not a row and has no row's padding,
-   so it takes the same room below the line as a row's first line. */
-.modal-tabs ~ .notif-scroll > .list.empty > .recv-waiting:first-child { padding-top: 10px; }
 .modal-tab {
   flex: 1;
   position: relative;

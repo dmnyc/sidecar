@@ -63,9 +63,13 @@ test('zap activity graph: 24h/7d backfill, mute filter, scrubbing, persistence, 
       }, 'bea');
     }
 
-    // Two valid zaps in the last 24h: 210 + 1000 = 1,210 sats -> "1.2k sats".
-    makeZapReceipt(x, { createdAt: now - 30 * 60, sats: 210, by: 'bea', noteId: mine.id });
-    makeZapReceipt(x, { createdAt: now - 3 * HOUR, sats: 1000, by: 'bea', noteId: mine.id });
+    // Two valid zaps in the last 24h (clamped to today's local day so 7d bucket/scrub assertions
+    // stay deterministic right after midnight): 210 + 1000 = 1,210 sats -> "1.2k sats".
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const todayStartSec = Math.floor(todayStart.getTime() / 1000);
+    makeZapReceipt(x, { createdAt: Math.max(todayStartSec, now - 30 * 60), sats: 210, by: 'bea', noteId: mine.id });
+    makeZapReceipt(x, { createdAt: Math.max(todayStartSec, now - 3 * HOUR), sats: 1000, by: 'bea', noteId: mine.id });
     // One valid zap 4 days ago (outside 1-day mixed screenful!): +5,000 sats -> "6.2k sats" in 7d.
     makeZapReceipt(x, { createdAt: now - 4 * DAY, sats: 5000, by: 'bea', noteId: mine.id });
     // One muted zap from Cal inside 24h -> must be excluded from both 24h and 7d.
@@ -262,29 +266,41 @@ test('notification tabs: All, Notes, Reactions, Zaps, Polls, chart visibility, a
       { label: 'Polls', hasSvg: true },
     ]);
 
-    // 1. Default All: all 4 notifications shown, zap chart section visible.
+    const topGap = (sel) => x.evaluate(`(() => {
+      const bar = document.querySelector('#modal .modal-tabs').getBoundingClientRect();
+      const el = document.querySelector('#modal ${sel}').getBoundingClientRect();
+      return Math.round(el.top - bar.bottom);
+    })()`);
+
+    // 1. Default All: all 4 notifications shown, zap chart section visible with top breathing room.
     assert.deepEqual(new Set(await readIds()), new Set([replyEv.id, reactEv.id, repostEv.id, recentZap.id]));
     assert.equal(await chartVisible(), true);
     assert.equal(await x.evaluate(`document.querySelector('#modal .modal-tabs .modal-tab[data-filter="all"]').classList.contains('active')`), true);
+    assert.ok(await topGap('.zap-activity-section') >= 12, 'All page leaves top padding below tab bar');
 
-    // 2. Notes: only reply shown, zap chart section hidden.
+    // 2. Notes: only reply shown, zap chart section hidden, first row has top breathing room.
     await x.evaluate(`document.querySelector('#modal .modal-tabs .modal-tab[data-filter="notes"]').click()`);
     assert.deepEqual(await readIds(), [replyEv.id]);
     assert.equal(await chartVisible(), false);
+    assert.ok(await topGap('.notif-list .notif-item') >= 12, 'Notes page leaves top padding below tab bar');
 
-    // 3. Reactions: emoji reaction + repost shown, zap chart section hidden.
+    // 3. Reactions: emoji reaction + repost shown, zap chart section hidden, first row has top breathing room.
     await x.evaluate(`document.querySelector('#modal .modal-tabs .modal-tab[data-filter="reactions"]').click()`);
     assert.deepEqual(new Set(await readIds()), new Set([reactEv.id, repostEv.id]));
     assert.equal(await chartVisible(), false);
+    assert.ok(await topGap('.notif-list .notif-item') >= 12, 'Reactions page leaves top padding below tab bar');
 
-    // 4. Zaps: only zap shown, zap chart section visible again.
+    // 4. Zaps: only zap shown, zap chart section visible again with top breathing room.
     await x.evaluate(`document.querySelector('#modal .modal-tabs .modal-tab[data-filter="zaps"]').click()`);
     assert.deepEqual(await readIds(), [recentZap.id]);
     assert.equal(await chartVisible(), true);
+    assert.ok(await topGap('.zap-activity-section') >= 12, 'Zaps page leaves top padding below tab bar');
 
-    // 5. Polls tab switches pane, then tapping Zaps returns cleanly.
+    // 5. Polls tab switches pane with top breathing room before the list card, then tapping Zaps returns cleanly.
     await x.evaluate(`document.querySelector('#modal .modal-tabs .modal-tab[aria-label="Polls"]').click()`);
     assert.equal(await x.evaluate(`document.querySelector('#modal .notif-scroll').classList.contains('hidden')`), true);
+    await x.waitFor(`!!document.querySelector('#modal .notif-scroll:not(.hidden) .poll-row')`, 10000);
+    assert.ok(await topGap('.notif-scroll:not(.hidden) > .list.flat') >= 12, 'Polls page leaves top padding below tab bar');
     await x.evaluate(`document.querySelector('#modal .modal-tabs .modal-tab[data-filter="zaps"]').click()`);
     assert.equal(await x.evaluate(`document.querySelector('#modal .notif-scroll').classList.contains('hidden')`), false);
     assert.deepEqual(await readIds(), [recentZap.id]);
