@@ -8378,7 +8378,7 @@
       const amount = zapAmountText(msats);
       // Each label is a phrase of its own, on the line under the sender's name, so it is
       // translated whole rather than attached to the name.
-      return { glyph: '⚡', text: amount ? t('zapped {{amount}}', { amount }) : t('zapped you') };
+      return { glyph: '⚡', text: amount ? t('zapped {{amount}}', { amount }) : t('zapped you'), amount };
     }
     // Bundled SVG rather than 🔁. Emoji are rendered by the OS: they carry their own
     // colors, so they ignore the theme, and they differ between platforms — the same
@@ -11450,7 +11450,7 @@
 
     function buildItem(ev) {
       const isNew = ev.created_at > seenAt;
-      const { glyph, icon: glyphIcon, text, emojiUrl } = notifLabel(ev, a.pubkey);
+      const { glyph, icon: glyphIcon, text, emojiUrl, amount } = notifLabel(ev, a.pubkey);
 
       // Where this notification opens (a renderable note/article/profile URL), or
       // '' when there's no sensible target.
@@ -11569,7 +11569,15 @@
       item.appendChild(topRow);
 
       // Action row
-      const actionRow = h('div', { className: 'notif-action', textContent: text });
+      const actionRow = h('div', { className: 'notif-action' });
+      if (amount) {
+        // Bold the zap amount in place wherever the active language positions {{amount}},
+        // wrapped in a span so .notif-action's flex gap stays between the label and any spam mark.
+        const amtEl = h('strong', { className: 'notif-zap-amount', textContent: amount });
+        actionRow.append(h('span', { className: 'notif-action-text' }, I18N.fill(t('zapped {{amount}}'), { amount: amtEl })));
+      } else {
+        actionRow.textContent = text;
+      }
       // Its own element, never glued onto the action's words: those are a translated sentence.
       if ((spamScores.get(ev.id) || 0) >= NSPAM_LABEL) {
         item.classList.add('notif-likely-spam');

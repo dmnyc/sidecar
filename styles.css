@@ -2062,6 +2062,8 @@ a.notif-clickable:hover { background: var(--hover-soft); }
   align-items: center;
   gap: 8px;
 }
+.notif-zap-amount { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); }
+.notif-item.notif-new .notif-zap-amount { color: inherit; }
 
 .notif-filter-empty {
   margin: 24px 0 12px;
@@ -2192,7 +2194,7 @@ html[dir="rtl"] .zap-activity-title { letter-spacing: 0; }
   display: block;
 }
 [data-theme="film-noir"] .zap-chart-bolt { color: #ffffff; }
-.zap-chart-count { white-space: nowrap; }
+.zap-chart-count { font-weight: 700; white-space: nowrap; }
 .zap-chart-sep { color: var(--faint); flex-shrink: 0; }
 .zap-chart-sats { color: var(--gold); font-weight: 700; white-space: nowrap; }
 .zap-chart-range {

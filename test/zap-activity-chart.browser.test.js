@@ -290,11 +290,25 @@ test('notification tabs: All, Notes, Reactions, Zaps, Polls, chart visibility, a
     assert.equal(await chartVisible(), false);
     assert.ok(await topGap('.notif-list .notif-item') >= 12, 'Reactions page leaves top padding below tab bar');
 
-    // 4. Zaps: only zap shown, zap chart section visible again with top breathing room.
+    // 4. Zaps: only zap shown, zap chart section visible again with top breathing room and bold zap numbers.
     await x.evaluate(`document.querySelector('#modal .modal-tabs .modal-tab[data-filter="zaps"]').click()`);
     assert.deepEqual(await readIds(), [recentZap.id]);
     assert.equal(await chartVisible(), true);
     assert.ok(await topGap('.zap-activity-section') >= 12, 'Zaps page leaves top padding below tab bar');
+    const zapWeights = await x.evaluate(`(() => {
+      const w = (sel) => Number(getComputedStyle(document.querySelector('#modal ' + sel)).fontWeight);
+      const amt = document.querySelector('#modal .notif-list .notif-zap-amount');
+      return {
+        rowAmtText: amt ? amt.textContent : '',
+        rowAmtWeight: amt ? Number(getComputedStyle(amt).fontWeight) : 0,
+        chartCountWeight: w('.zap-chart-count'),
+        chartSatsWeight: w('.zap-chart-sats'),
+      };
+    })()`);
+    assert.equal(zapWeights.rowAmtText, '210 sats');
+    assert.ok(zapWeights.rowAmtWeight >= 700, 'zap row amount is bold');
+    assert.ok(zapWeights.chartCountWeight >= 700, 'zap chart count is bold');
+    assert.ok(zapWeights.chartSatsWeight >= 700, 'zap chart sats is bold');
 
     // 5. Polls tab switches pane with top breathing room before the list card, then tapping Zaps returns cleanly.
     await x.evaluate(`document.querySelector('#modal .modal-tabs .modal-tab[aria-label="Polls"]').click()`);
