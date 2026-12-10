@@ -11440,8 +11440,10 @@
       return { inn: evs, out: [] };
     }
     const opened = sortArrivals(shown);
-    const allEvents = opened.inn;
-    const allOffNet = opened.out;
+    const events = opened.inn;
+    const offNet = opened.out;
+    const allEvents = events.slice();
+    const allOffNet = offNet.slice();
     const offNetLabel = (n) => (spamOnly
       ? tn('{{count}} likely spam', '{{count}} likely spam', n)
       : tn('{{count}} from outside your network', '{{count}} from outside your network', n));
@@ -12370,8 +12372,11 @@
       let moreBtn = null;
       let endNote = null;
       let offNetBox = null;
-      let viewEvents = [];
-      let viewOffNet = [];
+      const masterEvents = typeof allEvents !== 'undefined' ? allEvents : events.slice();
+      const masterOffNet = typeof allOffNet !== 'undefined' ? allOffNet : offNet.slice();
+      const curFilter = () => (typeof activeFilter === 'string' ? activeFilter : 'all');
+      const matchesCur = (ev) => (curFilter() === 'all' || typeof matchesNotifFilter !== 'function'
+        ? true : matchesNotifFilter(ev, curFilter()));
       let viewIds = new Set();
 
       function filterEmptyText(filter) {
@@ -12381,18 +12386,21 @@
         return t('Replies, reactions and zaps show up here.');
       }
 
-      // Compute the filtered view for the active pill. For Zaps, also fold in any
+      // Compute the filtered view for the active tab. For Zaps, also fold in any
       // non-muted 7-day zap receipts fetched for the activity chart without altering
-      // `allEvents` (so switching back to All never introduces a chronological gap).
+      // `masterEvents` (so switching back to All never introduces a chronological gap).
       function computeView(filter) {
+        if (filter === 'all' || typeof matchesNotifFilter !== 'function') {
+          return { inn: masterEvents.slice(), out: masterOffNet.slice() };
+        }
         if (filter !== 'zaps') {
           return {
-            inn: allEvents.filter((e) => matchesNotifFilter(e, filter)),
-            out: allOffNet.filter((e) => matchesNotifFilter(e, filter)),
+            inn: masterEvents.filter((e) => matchesNotifFilter(e, filter)),
+            out: masterOffNet.filter((e) => matchesNotifFilter(e, filter)),
           };
         }
-        const inn = allEvents.filter((e) => e.kind === 9735);
-        const out = allOffNet.filter((e) => e.kind === 9735);
+        const inn = masterEvents.filter((e) => e.kind === 9735);
+        const out = masterOffNet.filter((e) => e.kind === 9735);
         const have = new Set([...inn, ...out].map((e) => e.id));
         const c = _notifCache.get(a.pubkey);
         const mute = _muteLists.get(a.pubkey);
@@ -12474,13 +12482,13 @@
       // sits between the list and the end note, so "you're all caught up" still reads as
       // the end of the list you actually came for.
       function showOffNet() {
-        if (offNetBox || !viewOffNet.length) return;
+        if (offNetBox || !offNet.length) return;
         offNetBox = h('div', { className: 'notif-offnet' });
         const inner = h('div', { className: 'notif-offnet-list hidden' });
         const chev = icon('chevron-down');
         const toggle = h('button', { className: 'notif-offnet-toggle' }, [
           chev,
-          h('span', { textContent: offNetLabel(viewOffNet.length) }),
+          h('span', { textContent: offNetLabel(offNet.length) }),
         ]);
         let open = false;
         toggle.addEventListener('click', () => {
@@ -12492,7 +12500,7 @@
           // The note is already in there, so "empty" means no rows yet, and each row is
           // inserted BEFORE it to keep the explanation at the foot of the group.
           if (open && inner.children.length <= 1) {
-            viewOffNet.forEach((ev) => inner.insertBefore(buildItem(ev), note));
+            offNet.forEach((ev) => inner.insertBefore(buildItem(ev), note));
           }
         });
         // The question people ask HERE is "what is this and how do I turn it off", and
@@ -12529,9 +12537,9 @@
       }
 
       // What this sheet holds, so a page of history adds only what it has not drawn.
-      const drawnIds = new Set([...allEvents, ...allOffNet].map((e) => e.id));
+      const drawnIds = new Set([...masterEvents, ...masterOffNet].map((e) => e.id));
       // Anything older than this is history the sheet has not seen; newer is live or drawn.
-      let oldestDrawn = [...allEvents, ...allOffNet].reduce((m, e) => Math.min(m, e.created_at), Infinity);
+      let oldestDrawn = [...masterEvents, ...masterOffNet].reduce((m, e) => Math.min(m, e.created_at), Infinity);
 
       // A NOTIFICATION ARRIVING WHILE THE BELL IS OPEN goes through the same sort as one
       // that was already cached. It used to be prepended straight to the list, so a
@@ -12541,24 +12549,24 @@
         if (ev && ev.kind === 9735) {
           const c = _notifCache.get(a.pubkey);
           if (c && c.zaps7d && ev.id) c.zaps7d.set(ev.id, ev);
-          if (zapWidget) zapWidget.refresh();
+          if (typeof zapWidget !== 'undefined' && zapWidget) zapWidget.refresh();
         }
         if (ev && ev.id) drawnIds.add(ev.id);
         // A stranger's reply is judged with their others already here, and joins the list if
         // it clears the spam check, as it would have had it been there when the bell opened.
-        const isOut = sortArrivals([ev], allOffNet.filter((x) => x.pubkey === ev.pubkey)).out.length > 0;
-        if (isOut) allOffNet.unshift(ev);
-        else allEvents.unshift(ev);
+        const isOut = sortArrivals([ev], offNet.filter((x) => x.pubkey === ev.pubkey)).out.length > 0;
+        if (isOut) masterOffNet.unshift(ev);
+        else masterEvents.unshift(ev);
 
-        if (!matchesNotifFilter(ev, activeFilter) || (ev && ev.id && viewIds.has(ev.id))) return;
+        if (!matchesCur(ev) || (ev && ev.id && viewIds.has(ev.id))) return;
         if (ev && ev.id) viewIds.add(ev.id);
         clearEmptyMessage();
         if (isOut) {
-          viewOffNet.unshift(ev);
+          offNet.unshift(ev);
           showOffNet();
           if (offNetBox) {
             const lbl = offNetBox.querySelector('.notif-offnet-toggle span');
-            if (lbl) lbl.textContent = offNetLabel(viewOffNet.length);
+            if (lbl) lbl.textContent = offNetLabel(offNet.length);
             // Only when the group is already expanded; collapsed, the count IS the update.
             const inner = offNetBox.querySelector('.notif-offnet-list');
             if (inner && inner.children.length > 1) inner.prepend(buildItem(ev));
@@ -12567,7 +12575,7 @@
         }
         // One from the network answers the "nothing from your network" line.
         if (thinNote) { thinNote.remove(); thinNote = null; }
-        viewEvents.unshift(ev);
+        events.unshift(ev);
         shown++;
         list.prepend(buildItem(ev));
         showEndNote();
@@ -12575,7 +12583,7 @@
 
       function showEndNote() {
         if (endNote || moreBtn) return;
-        if (!list.children.length && !viewOffNet.length) return;
+        if (!list.children.length && !offNet.length) return;
         showOffNet();
         const sub = h('p', { className: 'notif-end-sub' });
         let profileUrl = '';
@@ -12601,7 +12609,7 @@
 
       // The next page of what is already here.
       function showNextPage() {
-        const next = viewEvents.slice(shown, shown + PAGE);
+        const next = events.slice(shown, shown + PAGE);
         next.forEach((ev) => list.appendChild(buildItem(ev)));
         shown += next.length;
       }
@@ -12616,7 +12624,7 @@
       // Load more stays while there is a page in hand OR older history to ask for; the end
       // note takes its place only when neither is left.
       function syncMore() {
-        if (shown < viewEvents.length || ((allEvents.length || allOffNet.length) && olderToAsk())) {
+        if (shown < events.length || ((masterEvents.length || masterOffNet.length) && olderToAsk())) {
           if (!moreBtn) {
             moreBtn = h('button', { className: 'notif-load-more', textContent: t('Load more') });
             moreBtn.addEventListener('click', loadMore);
@@ -12644,29 +12652,29 @@
         if (!fresh.length) return;
         for (const e of fresh) { drawnIds.add(e.id); oldestDrawn = Math.min(oldestDrawn, e.created_at); }
         const part = sortArrivals(fresh);
-        allEvents.push(...part.inn);
-        if (part.out.length) allOffNet.push(...part.out);
+        masterEvents.push(...part.inn);
+        if (part.out.length) masterOffNet.push(...part.out);
 
-        const matchInn = part.inn.filter((e) => matchesNotifFilter(e, activeFilter) && !viewIds.has(e.id));
-        const matchOut = part.out.filter((e) => matchesNotifFilter(e, activeFilter) && !viewIds.has(e.id));
+        const matchInn = part.inn.filter((e) => matchesCur(e) && !viewIds.has(e.id));
+        const matchOut = part.out.filter((e) => matchesCur(e) && !viewIds.has(e.id));
         for (const e of matchInn) viewIds.add(e.id);
         for (const e of matchOut) viewIds.add(e.id);
         if (matchInn.length) {
           clearEmptyMessage();
           if (thinNote) { thinNote.remove(); thinNote = null; }
-          viewEvents.push(...matchInn);
+          events.push(...matchInn);
         }
         if (matchOut.length) {
           clearEmptyMessage();
-          viewOffNet.push(...matchOut);
+          offNet.push(...matchOut);
           if (offNetBox) {
             const lbl = offNetBox.querySelector('.notif-offnet-toggle span');
-            if (lbl) lbl.textContent = offNetLabel(viewOffNet.length);
+            if (lbl) lbl.textContent = offNetLabel(offNet.length);
             const inner = offNetBox.querySelector('.notif-offnet-list');
             const note = inner && inner.querySelector('.notif-offnet-note');
             // Only when expanded; collapsed, the count is the update.
             if (inner && note && inner.children.length > 1) matchOut.forEach((ev) => inner.insertBefore(buildItem(ev), note));
-          } else if (endNote || moreBtn || !viewEvents.length) {
+          } else if (endNote || moreBtn || !events.length) {
             showOffNet();
           }
         }
@@ -12675,7 +12683,7 @@
       // A page in hand is drawn at once. Past it, the relays are asked for the next
       // screenful back, with the button saying so while they answer.
       async function loadMore() {
-        if (shown < viewEvents.length) { showNextPage(); syncMore(); return; }
+        if (shown < events.length) { showNextPage(); syncMore(); return; }
         const c = _notifCache.get(a.pubkey);
         if (!c || !c.loadOlder || !moreBtn) { syncMore(); return; }
         const btn = moreBtn;
@@ -12692,16 +12700,17 @@
       }
 
       function renderView(filter, pagesToShow = 1) {
-        activeFilter = NOTIF_FILTERS.includes(filter) ? filter : 'all';
-        syncTabSelection();
-        const showChart = activeFilter === 'all' || activeFilter === 'zaps';
-        if (zapWidget) {
+        const nextFilter = typeof NOTIF_FILTERS !== 'undefined' && NOTIF_FILTERS.includes(filter) ? filter : 'all';
+        if (typeof activeFilter !== 'undefined') activeFilter = nextFilter;
+        if (typeof syncTabSelection === 'function') syncTabSelection();
+        const showChart = nextFilter === 'all' || nextFilter === 'zaps';
+        if (typeof zapWidget !== 'undefined' && zapWidget) {
           zapWidget.el.classList.toggle('hidden', !showChart);
           if (showChart) zapWidget.refresh();
         }
 
         // Clear any previously rendered list chrome before drawing this filter's rows.
-        list.innerHTML = '';
+        while (list.children.length) list.children[0].remove();
         if (emptyMsg) { emptyMsg.remove(); emptyMsg = null; }
         if (thinNote) { thinNote.remove(); thinNote = null; }
         if (offNetBox) { offNetBox.remove(); offNetBox = null; }
@@ -12710,21 +12719,21 @@
         if (rebuildFoot) { rebuildFoot.remove(); rebuildFoot = null; }
         shown = 0;
 
-        const nextView = computeView(activeFilter);
-        viewEvents = nextView.inn;
-        viewOffNet = nextView.out;
-        viewIds = new Set([...viewEvents, ...viewOffNet].map((e) => e.id));
+        const nextView = computeView(nextFilter);
+        events.splice(0, events.length, ...nextView.inn);
+        offNet.splice(0, offNet.length, ...nextView.out);
+        viewIds = new Set([...events, ...offNet].map((e) => e.id));
 
-        if (!viewEvents.length && !viewOffNet.length) {
-          emptyMsg = activeFilter === 'all'
+        if (!events.length && !offNet.length) {
+          emptyMsg = nextFilter === 'all'
             ? emptyQuote(t('Replies, reactions and zaps show up here.'), panelQuote)
-            : h('p', { className: 'notif-filter-empty', textContent: filterEmptyText(activeFilter) });
+            : h('p', { className: 'notif-filter-empty', textContent: filterEmptyText(nextFilter) });
           scroll.appendChild(emptyMsg);
         }
 
         // Nothing from your network, and plenty from outside it: say so above the group, where
         // the eye lands, instead of leaving an empty list over a collapsed count.
-        if (!viewEvents.length && viewOffNet.length && !spamOnly) {
+        if (!events.length && offNet.length && !spamOnly) {
           thinNote = scroll.appendChild(h('p', { className: 'notif-offnet-note notif-thin' }, [
             ...networkSize(),
             document.createTextNode(t('Nothing from your network here. If that looks wrong, rebuild it.') + ' '),
@@ -12737,16 +12746,25 @@
         // Nothing from the network but some from outside it: the group is drawn straight away,
         // under the line that says so, rather than only after Load more has run dry. Load more
         // then sits above it, as it does whenever the group is up.
-        if (!viewEvents.length && viewOffNet.length) showOffNet();
-        if (viewEvents.length || viewOffNet.length || ((allEvents.length || allOffNet.length) && olderToAsk())) {
+        if (!events.length && offNet.length) showOffNet();
+        if (events.length || offNet.length || ((masterEvents.length || masterOffNet.length) && olderToAsk())) {
           const targetPages = Math.max(1, pagesToShow || 1);
-          for (let i = 0; i < targetPages && (i === 0 || shown < viewEvents.length); i++) showNextPage();
+          for (let i = 0; i < targetPages && (i === 0 || shown < events.length); i++) showNextPage();
           syncMore();
         } else {
           placeRebuildFoot();
         }
       }
 
+      renderView(curFilter(), 1);
+
+      // Back to where you were. The pages first — scrolling to an offset that nothing has
+      // been rendered into yet would just clamp to the bottom of a short list — and then
+      // the offset itself, once the rows exist to give the scroller its height.
+      //
+      // Not exact by construction: a notification that arrived while you were away makes
+      // the list taller, so the offset lands a row or two off. Which is the right kind of
+      // wrong — the alternative is the top of the list, every time.
       for (const [id, b] of filterBtns) {
         b.addEventListener('click', () => {
           const wasPolls = onPollsTab;
@@ -12761,15 +12779,10 @@
           }
         });
       }
-
-      // Back to where you were. The pages first — scrolling to an offset that nothing has
-      // been rendered into yet would just clamp to the bottom of a short list — and then
-      // the offset itself, once the rows exist to give the scroller its height.
-      //
-      // Not exact by construction: a notification that arrived while you were away makes
-      // the list taller, so the offset lands a row or two off. Which is the right kind of
-      // wrong — the alternative is the top of the list, every time.
-      renderView(activeFilter, place && place.pages > 1 ? place.pages : 1);
+      if (place && place.pages > 1) {
+        for (let p = 1; p < place.pages && shown < events.length; p++) showNextPage();
+        syncMore();
+      }
       if (tabs.moveSlider) tabs.moveSlider(filterBtns.get(activeFilter), false);
       if (activeFilter === 'zaps') ensureZapHistory7d(a.pubkey, false);
       if (place && place.scrollTop) {
@@ -12815,8 +12828,8 @@
         };
         keepInPlace(allEvents);
         keepInPlace(allOffNet);
-        keepInPlace(viewEvents);
-        keepInPlace(viewOffNet);
+        keepInPlace(events);
+        keepInPlace(offNet);
         for (const id of [...viewIds]) if (!ids.has(id)) viewIds.delete(id);
         list.querySelectorAll('.notif-item[data-notif-id]').forEach((el) => {
           if (!ids.has(el.dataset.notifId)) el.remove();
@@ -12825,12 +12838,12 @@
           offNetBox.querySelectorAll('.notif-item[data-notif-id]').forEach((el) => {
             if (!ids.has(el.dataset.notifId)) el.remove();
           });
-          if (!viewOffNet.length) {
+          if (!offNet.length) {
             offNetBox.remove();
             offNetBox = null;
           } else {
             const lbl = offNetBox.querySelector('.notif-offnet-toggle span');
-            if (lbl) lbl.textContent = offNetLabel(viewOffNet.length);
+            if (lbl) lbl.textContent = offNetLabel(offNet.length);
           }
         }
       };
