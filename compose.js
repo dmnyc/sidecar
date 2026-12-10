@@ -547,7 +547,7 @@
       return results.map((r) => {
         let name = r.name;
         if (!name) { try { name = shortNpub(NT.nip19.npubEncode(r.pubkey)); } catch (_) { name = r.pubkey.slice(0, 10) + '…'; } }
-        return { pubkey: r.pubkey, name, picture: r.picture };
+        return { pubkey: r.pubkey, name, picture: r.picture, aka: Array.isArray(r.aka) ? r.aka : [] };
       });
     } catch (_) { return []; }
   }
