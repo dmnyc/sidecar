@@ -191,6 +191,7 @@
       if (e.method !== 'signEvent' || !e.data) continue;
       if (e.data.activePubkey !== pubkey) continue;
       if (!e.data.needApproval || e.data.needUnlock) continue;
+      if (e.data.destructive || e.data.suspicious || e.data.secretWarning) continue;
       const ev = e.data.params && (e.data.params.event || e.data.params);
       if (!ev || ev.kind !== kind) continue;
       if (!matchesGrant(d, dTagOf(ev))) continue;

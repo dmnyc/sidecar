@@ -41,6 +41,7 @@ function harness({ active, settings, legacyWindow }) {
     KS: { isLocked: () => false },
     dlog() {},
     invoiceSats: (inv) => Number(inv.split(':')[1]),
+    bolt11HasDescriptionHash: () => true,
     // Each site is bound to the account named in its host.
     resolveSiteAccount: async (host) => (host.startsWith('alice') ? ALICE : BOB),
     getSiteAccount: async (host) => (host.startsWith('alice') ? ALICE : BOB),

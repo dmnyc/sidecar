@@ -32376,6 +32376,9 @@
   // colon, which no language has to build an article around. An unrecognized kind keeps
   // the general line; the preview still gives its number and the warning. Same as prompt.js.
   function approvalAsk(data) {
+    if (data && data.secretWarning && data.secretWarning.direction === 'decrypt') {
+      return tSec('decrypted a sensitive secret and wants to read it');
+    }
     if (data && data.method === 'signEvent') {
       const ev = data.params && (data.params.event || data.params);
       const label = ev && ev.kind != null ? approvalKindLabels()[ev.kind] : null;
@@ -32725,6 +32728,12 @@
           r.classList.add('prose', 'muted-val');
           box.append(r);
         }
+        if (data.zapAmountMismatch) {
+          box.append(h('div', {
+            className: 'kind-warn',
+            textContent: tSec('This invoice amount does not match the zap you just signed. Check the amount carefully before paying.'),
+          }));
+        }
         if (data.invoice) {
           const raw = h('div', { className: 'pay-invoice-raw', textContent: String(data.invoice) });
           const copyBtn = h('button', {
@@ -32770,6 +32779,7 @@
         ? approvalUnreadableWarning()
         : ((!data.destructive && approvalTrustEmptyWarning(ev)) || approvalKindWarning(ev.kind));
       if (warning) box.append(h('div', { className: !unreadable && approvalKindIsNote(ev.kind) ? 'kind-warn kind-note' : 'kind-warn', textContent: warning }));
+      appendApprovalSecurityWarnings(box, data);
       // Destructive replaceable overwrite (see replaceable-baseline.js) — louder than
       // the kind warning above, because this one is about losing data you already have.
       if (data.destructive && data.destructive.message) {
@@ -32787,34 +32797,33 @@
           className: 'destructive-warn-ack',
           textContent: tSec('I understand'),
         });
+        const warnEl = h('div', { className: 'destructive-warn' }, [
+          h('div', { className: 'destructive-warn-title' }, [
+            icon('alert'),
+            // Same as prompt.js: a list that grows by hundreds erases nothing, but is most
+            // likely another account's, and would replace this one's.
+            h('span', { textContent: data.destructive.type === 'growth'
+              ? tSec('This may be another account’s list')
+              : tSec('This action erases data') }),
+          ]),
+          // From the finding's data, in the reader's language (replaceable-baseline.js).
+          h('p', { className: 'destructive-warn-body', textContent: describeFinding(data.destructive) }),
+          h('p', {
+            className: 'destructive-warn-hint',
+            textContent: tSec("If you didn't mean to do this, don't allow it. The version on your relays stays as it is."),
+          }),
+          h('div', { className: 'destructive-warn-actions' }, [reject, ack]),
+        ]);
         ack.addEventListener('click', () => {
-          setApprovalLocked(false);
           ack.remove();
           // Say what changed rather than just removing the button — otherwise the
           // buttons below silently become live and it isn't obvious why.
-          box.querySelector('.destructive-warn').append(
+          warnEl.append(
             h('p', { className: 'destructive-warn-unlocked', textContent: tSec('Approval unlocked below.') })
           );
+          if (!box.querySelector('.destructive-warn-ack')) setApprovalLocked(false);
         });
-        box.append(
-          h('div', { className: 'destructive-warn' }, [
-            h('div', { className: 'destructive-warn-title' }, [
-              icon('alert'),
-              // Same as prompt.js: a list that grows by hundreds erases nothing, but is most
-              // likely another account's, and would replace this one's.
-              h('span', { textContent: data.destructive.type === 'growth'
-                ? tSec('This may be another account’s list')
-                : tSec('This action erases data') }),
-            ]),
-            // From the finding's data, in the reader's language (replaceable-baseline.js).
-            h('p', { className: 'destructive-warn-body', textContent: describeFinding(data.destructive) }),
-            h('p', {
-              className: 'destructive-warn-hint',
-              textContent: tSec("If you didn't mean to do this, don't allow it. The version on your relays stays as it is."),
-            }),
-            h('div', { className: 'destructive-warn-actions' }, [reject, ack]),
-          ])
-        );
+        box.append(warnEl);
       }
       // Unreadable: show the payload even with no content field, because the JSON view
       // is then the only description of what's being signed.
@@ -32831,11 +32840,19 @@
       if (ev.content || unreadable) appendEventContent(box, ev);
     } else if (data.method === 'nip04.decrypt' || data.method === 'nip44.decrypt') {
       box.append(peerRow(tSec('From'), data.params && data.params.pubkey));
+      appendApprovalSecurityWarnings(box, data);
     } else if (data.method === 'nip04.encrypt' || data.method === 'nip44.encrypt') {
       // WHAT, not just to whom. See the twin of this in prompt.js: the plaintext rides
       // along in params already, and an approval nobody can read is one taken blind (#305).
-      const plain = String((data.params && data.params.plaintext) || '');
       const peer = data.params && data.params.pubkey;
+      if (data.secretWarning) {
+        // Never render raw secret material on an exfiltration warning card.
+        box.append(peerRow(tSec('To'), peer));
+        appendApprovalSecurityWarnings(box, data);
+        show(box);
+        return;
+      }
+      const plain = String((data.params && data.params.plaintext) || '');
       const mine = pendingApproval && (pendingApproval.chosenPubkey || data.activePubkey);
       if (plain && sealedDescription(plain)) {
         // Not prose: a centered block that says what it is. Sealing to yourself needs no
@@ -32857,6 +32874,85 @@
       return;
     }
     show(box);
+  }
+
+  function approvalSecretKindLabel(kind) {
+    if (kind === 'wallet') return tSec('a wallet connection');
+    if (kind === 'signer') return tSec('a remote signer connection');
+    if (kind === 'private-key') return tSec('a private key');
+    return tSec('a secret');
+  }
+
+  function buildApprovalDangerWarnBox(previewBox, titleText, bodyText, hintText) {
+    const reject = h('button', {
+      className: 'destructive-warn-reject',
+      textContent: tSec("Don't allow"),
+    });
+    reject.addEventListener('click', () => decideApproval('reject'));
+    const ack = h('button', {
+      className: 'destructive-warn-ack',
+      textContent: tSec('I understand'),
+    });
+    const warnEl = h('div', { className: 'destructive-warn' }, [
+      h('div', { className: 'destructive-warn-title' }, [
+        icon('alert'),
+        h('span', { textContent: titleText }),
+      ]),
+      h('p', { className: 'destructive-warn-body', textContent: bodyText }),
+      h('p', { className: 'destructive-warn-hint', textContent: hintText }),
+      h('div', { className: 'destructive-warn-actions' }, [reject, ack]),
+    ]);
+    ack.addEventListener('click', () => {
+      ack.remove();
+      warnEl.append(
+        h('p', { className: 'destructive-warn-unlocked', textContent: tSec('Approval unlocked below.') })
+      );
+      if (!previewBox.querySelector('.destructive-warn-ack')) setApprovalLocked(false);
+    });
+    return warnEl;
+  }
+
+  function appendApprovalSecurityWarnings(box, data) {
+    if (data.suspicious) {
+      if (data.suspicious.type === 'script-injection') {
+        box.append(buildApprovalDangerWarnBox(
+          box,
+          tSec('Suspicious script detected'),
+          tSec('This event contains script or JavaScript code that looks like a malicious payload or worm.'),
+          tSec("Publishing this could compromise other users or your account. If you didn't write it, don't allow it.")
+        ));
+      } else if (data.suspicious.type === 'secret-leak') {
+        box.append(buildApprovalDangerWarnBox(
+          box,
+          tSec('This event contains a secret'),
+          tSec('This event contains {{secret}}. Signing it could expose your wallet or account.', {
+            secret: approvalSecretKindLabel(data.suspicious.secretKind),
+          }),
+          tSec("Never sign or publish wallet connections, remote signer URLs, or private keys unless you are certain. If you didn't mean to do this, don't allow it.")
+        ));
+      }
+    }
+    if (data.secretWarning) {
+      if (data.secretWarning.direction === 'decrypt') {
+        box.append(buildApprovalDangerWarnBox(
+          box,
+          tSec('This site decrypted a secret'),
+          tSec('This site decrypted {{secret}}. Allow the page to read it?', {
+            secret: approvalSecretKindLabel(data.secretWarning.kind),
+          }),
+          tSec("Anyone who reads this can control your wallet or account. If you didn't expect this, don't allow it.")
+        ));
+      } else if (data.secretWarning.direction === 'encrypt') {
+        box.append(buildApprovalDangerWarnBox(
+          box,
+          tSec('This site is encrypting a secret to someone else'),
+          tSec('This message contains {{secret}} and is being encrypted to another account.', {
+            secret: approvalSecretKindLabel(data.secretWarning.kind),
+          }),
+          tSec("Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.")
+        ));
+      }
+    }
   }
 
   // All accounts selectable in this prompt: the one it opened with, plus (only
@@ -32919,7 +33015,8 @@
   function renderConsentNote(data) {
     const note = $('approval-consent-note');
     if (!note) return;
-    if (data.method === 'nip04.decrypt' || data.method === 'nip44.decrypt') {
+    const isSelfDecrypt = !!(data.params && data.params.pubkey && data.params.pubkey === data.activePubkey);
+    if ((data.method === 'nip04.decrypt' || data.method === 'nip44.decrypt') && !data.secretWarning && !isSelfDecrypt) {
       let text = tSec('Allowing lets {{host}} decrypt your messages for about a minute, enough to load a conversation or inbox without asking for each one.', { host: data.host });
       // Audit K4: decrypt is the sharpest edge of the Trust tier — a trusted site
       // silently reads every future DM until revoked. Only while the Trust button
@@ -33271,10 +33368,11 @@
     $('approval-error').textContent = '';
     $('approval-pin-error').textContent = '';
     // Lock Allow/Trust behind the warning's "I understand" when this event destroys
-    // data. Applied here, after renderApprovalPreview built the warning, so a re-render
+    // data or carries a security warning (suspicious content or secret exposure).
+    // Applied here, after renderApprovalPreview built the warning, so a re-render
     // (queue advance, unlock) re-locks rather than leaving a previous acknowledgement
     // standing for a different event.
-    setApprovalLocked(!!(data.destructive && data.destructive.message));
+    setApprovalLocked(!!((data.destructive && data.destructive.message) || data.suspicious || data.secretWarning));
     const allow = $('approval-allow');
     const trust = $('approval-trust');
     const pin = $('approval-pin');
@@ -33358,8 +33456,9 @@
     // just a detected mismatch, so "Trust this site" can't skip future ones —
     // the same signature that's fine now could be wrong next time. Hide it
     // rather than over-promise (must run after the payment/unlock branches
-    // above, which otherwise re-show it).
+    // above, which otherwise re-show it). Security-flagged cards never offer Trust.
     if (data.sharedIdentity) hide(trust);
+    if (data.suspicious || data.secretWarning) hide(trust);
 
     // Batch: a burst of same-site/same-account/same-kind content signs (e.g.
     // Primal's app-data sync) collapses into one "Allow all (N)" so the user

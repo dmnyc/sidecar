@@ -44,6 +44,8 @@ vm.runInContext(
       'function autoZapLimits(){ return { perZap: 1000 }; }',
       'var autoZapMigrated = Promise.resolve();',
       'function invoiceSats(){ return 21; }', // always under the cap
+      'var __hasDescHash = true;',
+      'function bolt11HasDescriptionHash(){ return __hasDescHash; }',
       'function dlog(){}',
       'var PERMS = { getLevel: async () => "once" };',
       // peek answers true by default: the zap-request gate must NOT be what
@@ -77,6 +79,7 @@ beforeEach(() => {
   ctx.__store = {};
   ctx.__paid = [];
   ctx.__peek = true;
+  ctx.__hasDescHash = true;
   ctx.__bindingAccountExists = true;
 });
 
@@ -115,4 +118,13 @@ test('a bound site with no matching zap request still declines', async () => {
   const r = await probe('snort.social');
   assert.equal(r.paid, false);
   assert.deepEqual(ctx.__paid, [], 'connection alone was never sufficient');
+});
+
+test('an invoice lacking NIP-57 description_hash (h tag) never auto-pays', async () => {
+  ctx.__store[ctx.SITE_ACCTS_KEY] = { 'snort.social': 'acct-active' };
+  ctx.__hasDescHash = false;
+  const r = await probe('snort.social');
+  assert.equal(r.paid, false);
+  assert.equal(r.handled, false);
+  assert.deepEqual(ctx.__paid, [], 'static invoice without h tag must fall back to prompt');
 });

@@ -51,6 +51,21 @@
     return seen;
   }
 
+  // Detect a wallet connection, remote signer URI, or private key anywhere inside a string
+  // (including inside JSON objects, arrays, or prose). Returns only { kind } and NEVER
+  // returns or echoes the secret itself. Kept aligned with SidecarSigningPolicy.findEmbeddedSecret.
+  const EMBEDDED_PRIVKEY_RE = /(?:^|[^a-z0-9])(?:nsec1[02-9ac-hj-np-z]{50,}|ncryptsec1[02-9ac-hj-np-z]{40,})/i;
+  const EMBEDDED_SIGNER_RE = /(?:^|[^a-z0-9+.-])bunker:(?:\/\/|\\\/\\\/)/i;
+  const EMBEDDED_WALLET_RE = /(?:^|[^a-z0-9+.-])nostr\+?walletconnect:(?:\/\/|\\\/\\\/)/i;
+
+  function findEmbeddedSecret(text) {
+    if (typeof text !== 'string' || !text) return null;
+    if (EMBEDDED_PRIVKEY_RE.test(text)) return { kind: 'private-key' };
+    if (EMBEDDED_SIGNER_RE.test(text)) return { kind: 'signer' };
+    if (EMBEDDED_WALLET_RE.test(text)) return { kind: 'wallet' };
+    return null;
+  }
+
   function describe(text) {
     const s = String(text == null ? '' : text).trim();
     if (!s) return null;
@@ -65,6 +80,11 @@
     if (/^(nsec1[02-9ac-hj-np-z]{50,}|ncryptsec1[02-9ac-hj-np-z]{40,})$/i.test(s)) {
       return { kind: 'private-key' };
     }
+
+    // Any wallet/signer/private-key secret embedded inside JSON, an array, or prose must
+    // also be named rather than printed on screen.
+    const embedded = findEmbeddedSecret(s);
+    if (embedded) return embedded;
 
     // A single web address, nothing else around it.
     if (/^https?:\/\/\S+$/i.test(s)) {
@@ -98,7 +118,7 @@
     return null;
   }
 
-  const api = { describe, hostOf };
+  const api = { describe, findEmbeddedSecret, hostOf };
   if (typeof self !== 'undefined') self.SidecarSealedSummary = api;
   if (typeof globalThis !== 'undefined') globalThis.SidecarSealedSummary = api;
 })();
