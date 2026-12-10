@@ -1428,11 +1428,20 @@ window.SidecarCore = (function () {
       let followsReady = false;
       const paint = () => {
         if (seq !== acSeq) return;
-        const seen = new Set(followMatches.map((c) => c.pubkey));
-        const merged = followMatches.slice();
-        for (const g of globals) { if (!seen.has(g.pubkey)) { seen.add(g.pubkey); merged.push(g); } }
+        const ownSet = new Set(ownList.map((c) => c.pubkey));
+        const localByPk = new Map(followMatches.map((c) => [c.pubkey, c]));
+        const tierOf = (c) => (ownSet.has(c.pubkey) ? 2 : localByPk.has(c.pubkey) ? 1 : 0);
+        const localTop = rankPersonCandidates(followMatches, q, tierOf).slice(0, 8);
+        const seen = new Set(localTop.map((c) => c.pubkey));
+        const merged = localTop.slice();
+        for (const g of globals) {
+          if (!seen.has(g.pubkey)) {
+            seen.add(g.pubkey);
+            merged.push(localByPk.get(g.pubkey) || g);
+          }
+        }
         const ask = askEl || (reAsk && followsReady && !merged.length && !reAskDismissed ? reAsk : null);
-        renderAcResults(merged.slice(0, 8), ctx, globalPending, ask);
+        renderAcResults(rankPersonCandidates(merged, q, tierOf), ctx, globalPending, ask);
       };
 
       // Follows: use the cache synchronously if present; otherwise load in the
@@ -8269,10 +8278,77 @@ window.SidecarCore = (function () {
     }
     return out;
   }
+  const ADDRESS_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+  const WORD_CHAR_RE = /[\p{L}\p{N}]/u;
+  function scorePersonText(text, q, raw) {
+    if (!text) return 0;
+    if (text === q) return 6;
+    if (text.startsWith(q)) return 4;
+    let idx = text.indexOf(q);
+    if (idx === -1) return 0;
+    while (idx !== -1) {
+      if (!WORD_CHAR_RE.test(text[idx - 1])) return 3;
+      if (raw && raw.length === text.length && /[a-z]/.test(raw[idx - 1]) && /[A-Z]/.test(raw[idx])) return 3;
+      idx = text.indexOf(q, idx + 1);
+    }
+    return 2;
+  }
+  // Score how directly a candidate matches `query` (0 = none, 1 = address domain only,
+  // 2 = mid-word substring, 3 = word/camelCase boundary, 4 = prefix, 5 = exact handle or
+  // full address, 6 = exact display/profile name or root `_@domain`). Keeping shared
+  // provider domains like `@getalby.com` or `@primal.net` at score 1 keeps address lookup
+  // working while preventing follows with wallet/NIP-05 provider addresses from burying
+  // direct name matches like Alby or Primal.
+  function personMatchScore(c, query) {
+    const q = typeof query === 'string' ? query.trim().toLowerCase() : '';
+    if (!c || !q) return 0;
+    let best = 0;
+    if (typeof c.name === 'string' && c.name) {
+      const raw = c.name.trim();
+      if (raw) best = Math.max(best, scorePersonText(raw.toLowerCase(), q, raw));
+    }
+    if (Array.isArray(c.aka)) {
+      const queryIsAddr = q.includes('@') || q.includes('.');
+      for (const s of c.aka) {
+        if (typeof s !== 'string' || !s) continue;
+        if (ADDRESS_RE.test(s)) {
+          if (queryIsAddr) {
+            best = Math.max(best, Math.min(5, scorePersonText(s, q)));
+          } else {
+            const at = s.indexOf('@');
+            const localScore = Math.min(5, scorePersonText(s.slice(0, at), q));
+            if (localScore > 0) best = Math.max(best, localScore);
+            else if (s.slice(at + 1).includes(q)) best = Math.max(best, 1);
+          }
+        } else {
+          best = Math.max(best, scorePersonText(s, q));
+        }
+      }
+    }
+    return best;
+  }
+  // Three match bands for cross-tier ranking:
+  //   2 = word-start direct match (exact, prefix, word/camelCase boundary)
+  //   1 = mid-word substring match
+  //   0 = address-domain-only or relay-only match
+  // Within the same band, trust tier wins — so a follow named "Sidecar 🍸" (prefix, band 2)
+  // still outranks a stranger impersonator named "sidecar" (exact, band 2).
+  function personMatchBand(score) {
+    return score >= 3 ? 2 : score === 2 ? 1 : 0;
+  }
   function personMatches(c, q) {
-    if (!c || !q) return false;
-    return (typeof c.name === 'string' && c.name.toLowerCase().includes(q))
-      || (Array.isArray(c.aka) && c.aka.some((s) => s.includes(q)));
+    return personMatchScore(c, q) > 0;
+  }
+  function rankPersonCandidates(items, query, tierOf) {
+    const q = typeof query === 'string' ? query.trim().toLowerCase() : '';
+    const getTier = typeof tierOf === 'function' ? tierOf : () => 0;
+    return (items || [])
+      .map((c, i) => {
+        const score = q ? personMatchScore(c, q) : 0;
+        return { c, i, score, band: personMatchBand(score), tier: getTier(c) || 0 };
+      })
+      .sort((a, b) => (b.band - a.band) || (b.tier - a.tier) || (b.score - a.score) || (a.i - b.i))
+      .map((x) => x.c);
   }
 
   // Your own Sidecar accounts as local search / @-mention candidates, enriched with any
@@ -8374,6 +8450,6 @@ window.SidecarCore = (function () {
     queryAnswered, installRelayDrafts, buildRelayDraftsPane,
     publishFailed, publishRefusal, publishToRelays, groupRefusals, PUBLISH_CAP_MS,
     refusalLines, acceptedLine, relayReportNode, CHECK_CAP_MS, checkPublishedEvent, relayCheckNode,
-    personAka, personMatches, ownAccountCandidates, mergeCandidates,
+    personAka, personMatchScore, personMatchBand, personMatches, rankPersonCandidates, ownAccountCandidates, mergeCandidates,
   };
 })();
