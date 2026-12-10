@@ -2591,5 +2591,7 @@
   "Anyone who reads this can control your wallet or account. If you didn't expect this, don't allow it.": "이 내용을 읽는 사람은 누구나 내 지갑이나 계정을 제어할 수 있습니다. 예상치 못한 요청이라면 허용하지 마세요.",
   "This site is encrypting a secret to someone else": "이 사이트가 다른 사람에게 보낼 비밀 정보를 암호화하고 있습니다",
   "This message contains {{secret}} and is being encrypted to another account.": "이 메시지에는 {{secret}}이(가) 포함되어 있으며 다른 계정으로 암호화되고 있습니다.",
-  "Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.": "이를 공유하면 제3자에게 지갑이나 계정의 제어권이 넘어갈 수 있습니다. 보낼 의도가 없었다면 허용하지 마세요."
+  "Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.": "이를 공유하면 제3자에게 지갑이나 계정의 제어권이 넘어갈 수 있습니다. 보낼 의도가 없었다면 허용하지 마세요.",
+  "Trade Scruple (XSL) for Bitcoin sats with limit orders, Lightning transfers, and Nostr sign-in.": "지정가 주문, Lightning 전송, Nostr 로그인을 지원하는 Scruple(XSL)과 비트코인 사토시 거래 앱입니다.",
+  "A Nostr web client built around permanent identities, key rotation, and clean relay feeds.": "영구적인 신원, 키 교체, 깔끔한 릴레이 피드를 중심으로 만든 Nostr 웹 클라이언트입니다."
 }

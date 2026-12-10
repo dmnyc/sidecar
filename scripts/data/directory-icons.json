@@ -139,6 +139,13 @@
     "url": "https://www.google.com/s2/favicons?domain=hivetalk.org&sz=128",
     "kind": "png"
   },
+  "inkan": {
+    "name": "Inkan",
+    "domain": "inkan.cc",
+    "from": "site",
+    "url": "https://www.inkan.cc/pwa-192x192.png",
+    "kind": "png"
+  },
   "iris": {
     "name": "Iris",
     "domain": "iris.to",
@@ -278,6 +285,13 @@
     "from": "google",
     "url": "https://www.google.com/s2/favicons?domain=rizful.com&sz=128",
     "kind": "png"
+  },
+  "scruplex": {
+    "name": "Scruplex",
+    "domain": "scruple.xyz",
+    "from": "site",
+    "url": "https://scruple.xyz/assets/scruple.svg",
+    "kind": "svg"
   },
   "shakespeare": {
     "name": "Shakespeare",

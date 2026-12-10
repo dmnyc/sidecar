@@ -2591,5 +2591,7 @@
   "Anyone who reads this can control your wallet or account. If you didn't expect this, don't allow it.": "これを読んだ人は誰でもあなたのウォレットやアカウントを操作できます。予期しない要求であれば許可しないでください。",
   "This site is encrypting a secret to someone else": "このサイトが別の相手に向けて機密情報を暗号化しています",
   "This message contains {{secret}} and is being encrypted to another account.": "このメッセージには {{secret}} が含まれており、別のアカウント宛てに暗号化されようとしています。",
-  "Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.": "これを共有すると、第三者にウォレットやアカウントの制御権が渡る可能性があります。送信するつもりがなければ許可しないでください。"
+  "Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.": "これを共有すると、第三者にウォレットやアカウントの制御権が渡る可能性があります。送信するつもりがなければ許可しないでください。",
+  "Trade Scruple (XSL) for Bitcoin sats with limit orders, Lightning transfers, and Nostr sign-in.": "指値注文、Lightning送金、Nostrサインインに対応したScruple (XSL)とBitcoin satsの取引所。",
+  "A Nostr web client built around permanent identities, key rotation, and clean relay feeds.": "永続的なアイデンティティ、鍵のローテーション、見やすいリレーフィードを中心としたNostrウェブクライアント。"
 }

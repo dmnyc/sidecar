@@ -2785,5 +2785,7 @@
   "Anyone who reads this can control your wallet or account. If you didn't expect this, don't allow it.": "Toute personne qui lit ceci peut contrôler votre portefeuille ou votre compte. Si vous ne vous y attendiez pas, ne l’autorisez pas.",
   "This site is encrypting a secret to someone else": "Ce site chiffre un secret pour quelqu’un d’autre",
   "This message contains {{secret}} and is being encrypted to another account.": "Ce message contient {{secret}} et est en cours de chiffrement pour un autre compte.",
-  "Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.": "Partager ceci peut donner à un tiers le contrôle de votre portefeuille ou de votre compte. Si vous ne vouliez pas l’envoyer, ne l’autorisez pas."
+  "Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.": "Partager ceci peut donner à un tiers le contrôle de votre portefeuille ou de votre compte. Si vous ne vouliez pas l’envoyer, ne l’autorisez pas.",
+  "Trade Scruple (XSL) for Bitcoin sats with limit orders, Lightning transfers, and Nostr sign-in.": "Échangez du Scruple (XSL) contre des sats Bitcoin avec ordres à cours limité, transferts Lightning et connexion Nostr.",
+  "A Nostr web client built around permanent identities, key rotation, and clean relay feeds.": "Un client web Nostr pensé autour des identités permanentes, de la rotation de clés et de flux de relais épurés."
 }

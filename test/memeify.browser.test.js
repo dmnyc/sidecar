@@ -743,6 +743,57 @@ test('crop & rotate: blocks <200px, auto-crops >3:1 wide/tall, omits watermark w
       await x.screenshot(path.join(SHOTS, 'panel-crop-tall-scroll.png'));
     }
 
+    // 4) White-background meme switches the corner sidecar.top watermark to dark ink in both live preview and export
+    assert.ok(await x.evaluate(click('.meme-overlay .modal-x')));
+    await x.waitFor(`!document.querySelector('.meme-overlay')`);
+    assert.ok(await x.evaluate(click('#modal .compose-thumb-x')));
+    await x.waitFor(`document.querySelectorAll('#modal .compose-thumb img').length === 0`);
+    assert.ok(await x.evaluate(pickSizedPhoto('#modal input[type=file]', 'white-meme.png', 640, 480, '#ffffff')));
+    await x.waitFor(`document.querySelectorAll('#modal .compose-thumb img').length === 1`);
+    assert.ok(await x.evaluate(click('#modal .compose-thumb-meme')));
+    await x.waitFor(`!!document.querySelector('.meme-overlay .meme-text-input')`);
+    assert.ok(await x.evaluate(setVal('.meme-text-input', 'ON WHITE')));
+    await sleep(120);
+
+    const previewDarkWm = await x.evaluate(`(() => {
+      const c = document.querySelector('.meme-overlay .meme-canvas');
+      const g = c.getContext('2d');
+      const sw = Math.min(c.width, Math.round(c.width * 0.3));
+      const sh = Math.min(c.height, Math.round(c.height * 0.14));
+      const d = g.getImageData(c.width - sw, c.height - sh, sw, sh).data;
+      let dark = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] < 175 && d[i + 1] < 175 && d[i + 2] < 175) dark++;
+      }
+      return dark;
+    })()`);
+    assert.ok(previewDarkWm > 15, 'live preview draws dark sidecar.top watermark on white background: ' + previewDarkWm);
+
+    assert.ok(await x.evaluate(click('.meme-apply-btn')));
+    await x.waitFor(`!document.querySelector('.meme-overlay')`);
+
+    const exportDarkWm = await x.evaluate(`(async () => {
+      const rec = await new Promise((res) => {
+        const r = indexedDB.open('sidecar-staged-media', 1);
+        r.onsuccess = () => {
+          const q = r.result.transaction('files').objectStore('files').getAll();
+          q.onsuccess = () => res(q.result[0]);
+        };
+      });
+      const bmp = await createImageBitmap(rec.blob);
+      const c = new OffscreenCanvas(bmp.width, bmp.height);
+      const g = c.getContext('2d');
+      g.drawImage(bmp, 0, 0);
+      const d = g.getImageData(bmp.width - 140, bmp.height - 40, 140, 40).data;
+      let dark = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] < 175 && d[i + 1] < 175 && d[i + 2] < 175) dark++;
+      }
+      bmp.close();
+      return dark;
+    })()`);
+    assert.ok(exportDarkWm > 30, 'exported white-background meme bakes dark sidecar.top watermark: ' + exportDarkWm);
+
     assert.equal(await x.evaluate('window.__uploads.length'), 0, 'none of the crop/rotate/meme edits uploaded anything');
     assert.deepEqual(x.errors, []);
   } finally { x.close(); }

@@ -355,6 +355,10 @@
     // Chapman & Hall translation), chapter CXVII, Edmond Dantes's farewell letter. A writer
     // the list did not already have.
     { text: 'There is neither happiness nor misery in the world; there is only the comparison of one state with another, nothing more.', who: 'Alexandre Dumas, 1846' },
+    // 1.20.2. Checked against the Wikisource and Project Gutenberg transcriptions of the 1859
+    // first edition of On the Origin of Species, Chapter XIV, final sentence. A writer the
+    // list did not already have.
+    { text: '…from so simple a beginning endless forms most beautiful and most wonderful have been, and are being, evolved.', who: 'Charles Darwin, 1859' },
   ];
 
   // NEVER THE SAME ONE TWICE RUNNING. Independent draws from a short list collide often

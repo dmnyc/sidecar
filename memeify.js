@@ -473,41 +473,141 @@
     };
   }
 
-  // Draws the subtle "sidecar.top" corner watermark in the bottom-right corner.
-  // Scales proportionally with the image's shorter edge (matching caption scaling) and
-  // shrinks if needed so it never exceeds 45% of a narrow image's width.
-  function drawWatermark(ctx, imgW, imgH) {
-    if (!ctx || !(imgW > 0 && imgH > 0)) return;
+  // Threshold in perceived sRGB luma (0..1) above which the bottom-right corner switches
+  // from light ink (white + dark halo) to dark ink (charcoal + white halo).
+  const WATERMARK_LIGHT_BG_LUMA = 0.6;
+  const WATERMARK_STYLES = {
+    light: { fill: 'rgba(255, 255, 255, 0.56)', stroke: 'rgba(0, 0, 0, 0.34)' },
+    dark: { fill: 'rgba(0, 0, 0, 0.56)', stroke: 'rgba(255, 255, 255, 0.56)' },
+  };
+
+  function watermarkMetrics(ctx, imgW, imgH) {
     const minDim = Math.min(imgW, imgH);
     let wmSize = Math.max(9, Math.round(minDim * 0.018));
     const insetX = Math.max(5, Math.round(minDim * 0.011));
     const insetY = Math.max(4, Math.round(minDim * 0.008));
+    let font = `500 ${wmSize}px "Manrope", system-ui, sans-serif`;
+    let textW = WATERMARK_TEXT.length * wmSize * 0.56;
 
-    ctx.save();
-    ctx.font = `500 ${wmSize}px "Manrope", system-ui, sans-serif`;
-    if (typeof ctx.measureText === 'function') {
+    if (ctx && typeof ctx.measureText === 'function') {
+      ctx.font = font;
       const measured = ctx.measureText(WATERMARK_TEXT).width;
       const maxWmW = Math.max(48, imgW * 0.45);
       if (measured > maxWmW) {
         wmSize = Math.max(9, Math.floor(wmSize * (maxWmW / measured)));
-        ctx.font = `500 ${wmSize}px "Manrope", system-ui, sans-serif`;
+        font = `500 ${wmSize}px "Manrope", system-ui, sans-serif`;
+        ctx.font = font;
+        const shrunk = ctx.measureText(WATERMARK_TEXT).width;
+        textW = shrunk > 0 ? shrunk : WATERMARK_TEXT.length * wmSize * 0.56;
+      } else if (measured > 0) {
+        textW = measured;
       }
     }
+
+    const lineWidth = Math.max(1.2, wmSize * 0.16);
+    const pad = Math.ceil(lineWidth);
+    const x = Math.max(0, Math.floor(imgW - insetX - textW - pad));
+    const y = Math.max(0, Math.floor(imgH - insetY - wmSize * 1.1 - pad));
+    const w = Math.max(1, Math.min(imgW - x, Math.ceil(textW + pad * 2)));
+    const h = Math.max(1, Math.min(imgH - y, Math.ceil(wmSize * 1.15 + pad * 2)));
+    return { wmSize, insetX, insetY, font, lineWidth, rect: { x, y, w, h } };
+  }
+
+  // Samples the bottom-right corner pixels behind where the watermark will sit (accounting for
+  // any active canvas transform on live preview canvases) and picks 'dark' ink over light/white
+  // backgrounds or 'light' ink over dark/mid/transparent backgrounds.
+  function detectWatermarkTone(ctx, imgW, imgH, precomputedMetrics) {
+    if (!ctx || typeof ctx.getImageData !== 'function' || !(imgW > 0 && imgH > 0)) return 'light';
+    let metrics = precomputedMetrics;
+    if (!metrics) {
+      if (typeof ctx.save === 'function') ctx.save();
+      try {
+        metrics = watermarkMetrics(ctx, imgW, imgH);
+      } finally {
+        if (typeof ctx.restore === 'function') ctx.restore();
+      }
+    }
+    const { x, y, w, h } = metrics.rect;
+    let sx = 1;
+    let sy = 1;
+    let ox = 0;
+    let oy = 0;
+    if (typeof ctx.getTransform === 'function') {
+      try {
+        const tf = ctx.getTransform();
+        if (tf && Number.isFinite(tf.a) && tf.a > 0 && Number.isFinite(tf.d) && tf.d > 0) {
+          sx = tf.a;
+          sy = tf.d;
+          ox = Number.isFinite(tf.e) ? tf.e : 0;
+          oy = Number.isFinite(tf.f) ? tf.f : 0;
+        }
+      } catch (_) {}
+    } else if (ctx.canvas && ctx.canvas.width > 0 && ctx.canvas.height > 0) {
+      sx = ctx.canvas.width / imgW;
+      sy = ctx.canvas.height / imgH;
+    }
+    const maxW = (ctx.canvas && ctx.canvas.width > 0) ? ctx.canvas.width : Math.ceil(imgW * sx);
+    const maxH = (ctx.canvas && ctx.canvas.height > 0) ? ctx.canvas.height : Math.ceil(imgH * sy);
+    const px = clamp(Math.floor(x * sx + ox), 0, Math.max(0, maxW - 1));
+    const py = clamp(Math.floor(y * sy + oy), 0, Math.max(0, maxH - 1));
+    const pw = clamp(Math.ceil(w * sx), 1, Math.max(1, maxW - px));
+    const ph = clamp(Math.ceil(h * sy), 1, Math.max(1, maxH - py));
+
+    let data;
+    try {
+      data = ctx.getImageData(px, py, pw, ph).data;
+    } catch (_) {
+      return 'light';
+    }
+    if (!data || data.length < 4) return 'light';
+
+    const step = Math.max(1, Math.floor(Math.sqrt((pw * ph) / 1024)));
+    let lumaSum = 0;
+    let weightSum = 0;
+    for (let row = 0; row < ph; row += step) {
+      const rowOff = row * pw;
+      for (let col = 0; col < pw; col += step) {
+        const o = (rowOff + col) * 4;
+        const a = data[o + 3] / 255;
+        if (a < 0.15) continue;
+        const luma = (0.299 * data[o] + 0.587 * data[o + 1] + 0.114 * data[o + 2]) / 255;
+        lumaSum += luma * a;
+        weightSum += a;
+      }
+    }
+    if (weightSum <= 0) return 'light';
+    return (lumaSum / weightSum) >= WATERMARK_LIGHT_BG_LUMA ? 'dark' : 'light';
+  }
+
+  // Draws the subtle "sidecar.top" corner watermark in the bottom-right corner.
+  // Scales proportionally with the image's shorter edge (matching caption scaling), shrinks if
+  // needed so it never exceeds 45% of a narrow image's width, and flips to dark ink over bright
+  // or white corners so the tag stays legible on any background.
+  function drawWatermark(ctx, imgW, imgH, { tone = null } = {}) {
+    if (!ctx || !(imgW > 0 && imgH > 0)) return;
+    ctx.save();
+    const metrics = watermarkMetrics(ctx, imgW, imgH);
+    const resolvedTone = (tone === 'dark' || tone === 'light')
+      ? tone
+      : detectWatermarkTone(ctx, imgW, imgH, metrics);
+    const style = WATERMARK_STYLES[resolvedTone] || WATERMARK_STYLES.light;
+
+    ctx.font = metrics.font;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'bottom';
     ctx.lineJoin = 'round';
     ctx.miterLimit = 2;
-    ctx.lineWidth = Math.max(1.2, wmSize * 0.16);
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.34)';
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.56)';
-    ctx.strokeText(WATERMARK_TEXT, imgW - insetX, imgH - insetY);
-    ctx.fillText(WATERMARK_TEXT, imgW - insetX, imgH - insetY);
+    ctx.lineWidth = metrics.lineWidth;
+    ctx.strokeStyle = style.stroke;
+    ctx.fillStyle = style.fill;
+    ctx.strokeText(WATERMARK_TEXT, imgW - metrics.insetX, imgH - metrics.insetY);
+    ctx.fillText(WATERMARK_TEXT, imgW - metrics.insetX, imgH - metrics.insetY);
     ctx.restore();
   }
 
   // Draws the base image (unless already painted with skipClear), every text box, and the
   // corner watermark whenever caption text is present. Returns measured normalized hit rects.
-  function drawMeme(ctx, sourceImg, imgW, imgH, boxes, { showPlaceholders = false, placeholderText = '', skipClear = false, wrapBoundsId = null } = {}) {
+  function drawMeme(ctx, sourceImg, imgW, imgH, boxes, { showPlaceholders = false, placeholderText = '', skipClear = false, wrapBoundsId = null, watermarkTone = null } = {}) {
     if (!ctx || !(imgW > 0 && imgH > 0)) return [];
     if (!skipClear) ctx.clearRect(0, 0, imgW, imgH);
     if (sourceImg) ctx.drawImage(sourceImg, 0, 0, imgW, imgH);
@@ -545,7 +645,7 @@
 
     // Watermark appears only when the image actually carries meme caption text.
     if (hasCaptionText(boxes)) {
-      drawWatermark(ctx, imgW, imgH);
+      drawWatermark(ctx, imgW, imgH, { tone: watermarkTone });
     }
     return rects;
   }
@@ -1418,10 +1518,6 @@
       }
       const out = exportDimensions(cropRect.sw, cropRect.sh, MAX_GIF_EXPORT_EDGE);
 
-      const overlayCanvas = makeSurface(out.width, out.height, true);
-      const overlayCtx = overlayCanvas.getContext('2d');
-      drawMeme(overlayCtx, null, out.width, out.height, boxes, { showPlaceholders: false, skipClear: true });
-
       const srcCanvas = makeSurface(decodedGif.width, decodedGif.height, true);
       const srcCtx = srcCanvas.getContext('2d');
       const rotCanvas = rotate !== 0 ? makeSurface(rotDims.width, rotDims.height, true) : null;
@@ -1429,6 +1525,7 @@
       const outCanvas = makeSurface(out.width, out.height, true);
       const outCtx = outCanvas.getContext('2d', { willReadFrequently: true }) || outCanvas.getContext('2d');
 
+      let overlayCanvas = null;
       const renderedFrames = [];
       for (let i = 0; i < decodedGif.frames.length; i++) {
         const f = decodedGif.frames[i];
@@ -1440,6 +1537,16 @@
         }
         outCtx.clearRect(0, 0, out.width, out.height);
         outCtx.drawImage(frameSurf, cropRect.sx, cropRect.sy, cropRect.sw, cropRect.sh, 0, 0, out.width, out.height);
+        if (!overlayCanvas) {
+          const watermarkTone = hasCaptionText(boxes) ? detectWatermarkTone(outCtx, out.width, out.height) : 'light';
+          overlayCanvas = makeSurface(out.width, out.height, true);
+          const overlayCtx = overlayCanvas.getContext('2d');
+          drawMeme(overlayCtx, null, out.width, out.height, boxes, {
+            showPlaceholders: false,
+            skipClear: true,
+            watermarkTone,
+          });
+        }
         outCtx.drawImage(overlayCanvas, 0, 0);
         renderedFrames.push({
           rgba: outCtx.getImageData(0, 0, out.width, out.height).data,
@@ -2492,7 +2599,7 @@
 
       function drawNow() {
         if (closed) return;
-        const ctx = canvas.getContext('2d');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true }) || canvas.getContext('2d');
         if (!ctx) return;
         if (mode === 'crop') drawCropStage(ctx);
         else drawTextStage(ctx);
@@ -2916,6 +3023,7 @@
     deserializeState,
     wrapLines,
     measureBoxLayout,
+    detectWatermarkTone,
     drawWatermark,
     drawMeme,
     renderMemeBlob,

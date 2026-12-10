@@ -606,6 +606,25 @@ function apps() {
     flush: true,
     desc: t('Complete social tasks and earn sats, or boost your own Nostr events.'),
   },
+  {
+    name: 'Scruplex',
+    url: 'https://scruple.xyz',
+    domain: 'scruple.xyz',
+    cat: 'commerce',
+    // Their own scruple.svg, a green circle on transparency, so it takes the framed treatment.
+    icon: 'icons/apps/scruplex.svg', // a copy of https://scruple.xyz/assets/scruple.svg
+    desc: t('Trade Scruple (XSL) for Bitcoin sats with limit orders, Lightning transfers, and Nostr sign-in.'),
+  },
+  {
+    name: 'Inkan',
+    url: 'https://www.inkan.cc',
+    domain: 'inkan.cc',
+    cat: 'social',
+    // Their 192x192 PWA icon is an opaque dark square tile, so flush.
+    icon: 'icons/apps/inkan.png', // a copy of https://www.inkan.cc/pwa-192x192.png
+    flush: true,
+    desc: t('A Nostr web client built around permanent identities, key rotation, and clean relay feeds.'),
+  },
   ];
 }
 

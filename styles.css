@@ -4620,12 +4620,14 @@ html.compose-booting .compose-brand { visibility: hidden; }
 .meme-box {
   position: absolute; box-sizing: border-box;
   border: 1.5px dashed rgba(255, 255, 255, 0.55);
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.55));
   border-radius: 6px;
   cursor: grab; pointer-events: auto; touch-action: none;
   transition: border-color 120ms ease;
 }
 .meme-box.is-active {
   border: 1.5px solid var(--lav);
+  filter: none;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
 }
 .meme-box.is-dragging { cursor: grabbing; }
