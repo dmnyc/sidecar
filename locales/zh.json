@@ -2591,5 +2591,7 @@
   "Anyone who reads this can control your wallet or account. If you didn't expect this, don't allow it.": "任何读取此内容的人都可能控制您的钱包或账户。如果您未预期此操作，请勿允许。",
   "This site is encrypting a secret to someone else": "此网站正在向他人加密发送机密信息",
   "This message contains {{secret}} and is being encrypted to another account.": "此消息包含{{secret}}，正在加密发送给另一个账户。",
-  "Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.": "分享此内容可能会让第三方控制您的钱包或账户。如果您并非有意发送，请勿允许。"
+  "Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.": "分享此内容可能会让第三方控制您的钱包或账户。如果您并非有意发送，请勿允许。",
+  "Trade Scruple (XSL) for Bitcoin sats with limit orders, Lightning transfers, and Nostr sign-in.": "支持限价单、闪电网络转账和 Nostr 登录的 Scruple (XSL) 与比特币聪交易平台。",
+  "A Nostr web client built around permanent identities, key rotation, and clean relay feeds.": "围绕永久身份、密钥轮换与简洁中继信息流打造的 Nostr 网页客户端。"
 }

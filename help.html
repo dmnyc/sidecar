@@ -1174,6 +1174,17 @@
          linked below. -->
     <section class="guide-section" id="whats-new">
       <h2>What's new</h2>
+      <p class="whatsnew-version">Version 1.20.2</p>
+      <ul class="whatsnew-list">
+        <li><strong>Collapsible 24h / 7d Zap Activity graph in Notifications.</strong> Scrub across the chart on the All or Zaps views to inspect zap counts, sats, and time buckets, toggle 24h or 7d with live backfill, or collapse it out of the way.</li>
+        <li><strong>Unified icon filter tabs in Notifications</strong> for All, Notes, Reactions, Zaps, and Polls (with a live poll count badge), bold zap amounts, and persistent tab state across refreshes.</li>
+        <li><strong>Secret-protection gate on NIP-04 and NIP-44 decrypt and encrypt.</strong> If a site decrypts a wallet connection, remote signer URI, or private key — or tries to encrypt one to another account — Sidecar stops and asks for an explicit confirmation, even on a Trusted site.</li>
+        <li><strong>Suspicious script and secret tripwire on signing.</strong> Notes, comments, or articles containing script-injection payloads or embedded secrets always require an explicit acknowledgement before signing, and wallet- or credential-related app-data events (kind 30078) no longer auto-sign silently.</li>
+        <li><strong>Stricter WebLN and zap payment safeguards.</strong> <code>window.webln.isEnabled()</code> stays false on sites without a WebLN grant, budgets and auto-zap limits reserve atomically to prevent concurrent overspend, auto-zaps require a NIP-57 description hash, and swapped zap amounts drop to a warning card instead of spending a budget silently.</li>
+        <li><strong>Better search and <code>@</code>-mention discovery.</strong> Direct name matches like Alby, Primal, and Snort are no longer buried behind follows whose NIP-05 or Lightning address shares the same provider domain or sliced off by global search pagination, while keeping your follows ranked ahead of lookalike strangers.</li>
+        <li><strong>Readable Memeify corner mark on white images.</strong> The <code>sidecar.top</code> corner tag now switches to dark ink over bright or white corners (in preview, photos, and animated GIFs), and inactive caption box outlines stay visible on white backgrounds.</li>
+        <li><strong>Scruplex and Inkan join the Nostr app directory</strong> under Commerce and Social.</li>
+      </ul>
       <p class="whatsnew-version">Version 1.20.1</p>
       <ul class="whatsnew-list">
         <li><strong>Memeify staged photos and local animated GIFs before you post.</strong> Add up to five draggable, width-resizable caption boxes with left, center, or right alignment in nine bundled fonts with snap guides, crop with preset ratios, or rotate 90° right in the browser — non-destructively, with Download and Reset.</li>

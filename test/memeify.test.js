@@ -208,6 +208,68 @@ test('drawMeme draws base image, text boxes, and bottom-right sidecar.top waterm
   assert.equal(emptyCtx.calls.filter((c) => c.op === 'fillText').length, 0);
 });
 
+test('detectWatermarkTone and drawWatermark switch to dark ink over bright or white corners', () => {
+  function solidCtx(rgba, { width = 800, height = 600, scale = 1 } = {}) {
+    const ctx = fakeCtx();
+    ctx.canvas = { width: Math.round(width * scale), height: Math.round(height * scale) };
+    ctx.getTransform = () => ({ a: scale, b: 0, c: 0, d: scale, e: 0, f: 0 });
+    ctx.sampledRects = [];
+    ctx.getImageData = (x, y, w, h) => {
+      ctx.sampledRects.push({ x, y, w, h });
+      const data = new Uint8ClampedArray(w * h * 4);
+      for (let i = 0; i < data.length; i += 4) {
+        data[i] = rgba[0];
+        data[i + 1] = rgba[1];
+        data[i + 2] = rgba[2];
+        data[i + 3] = rgba[3];
+      }
+      return { data };
+    };
+    return ctx;
+  }
+
+  // Pure white corner -> dark fill + light halo
+  const whiteCtx = solidCtx([255, 255, 255, 255]);
+  assert.equal(M.detectWatermarkTone(whiteCtx, 800, 600), 'dark');
+  M.drawWatermark(whiteCtx, 800, 600);
+  const whiteWm = whiteCtx.calls.find((c) => c.op === 'fillText' && c.text === 'sidecar.top');
+  const whiteStroke = whiteCtx.calls.find((c) => c.op === 'strokeText' && c.text === 'sidecar.top');
+  assert.match(whiteWm.fillStyle, /^rgba\(0,\s*0,\s*0,/, 'white background uses dark watermark fill');
+  assert.match(whiteStroke.strokeStyle, /^rgba\(255,\s*255,\s*255,/, 'white background uses light watermark halo');
+
+  // Bright yellow corner -> dark ink
+  assert.equal(M.detectWatermarkTone(solidCtx([255, 216, 61, 255]), 800, 600), 'dark');
+
+  // Dark corner -> light fill + dark halo
+  const darkCtx = solidCtx([18, 22, 34, 255]);
+  assert.equal(M.detectWatermarkTone(darkCtx, 800, 600), 'light');
+  M.drawWatermark(darkCtx, 800, 600);
+  const darkWm = darkCtx.calls.find((c) => c.op === 'fillText' && c.text === 'sidecar.top');
+  const darkStroke = darkCtx.calls.find((c) => c.op === 'strokeText' && c.text === 'sidecar.top');
+  assert.match(darkWm.fillStyle, /^rgba\(255,\s*255,\s*255,/, 'dark background keeps light watermark fill');
+  assert.match(darkStroke.strokeStyle, /^rgba\(0,\s*0,\s*0,/, 'dark background keeps dark watermark halo');
+
+  // Transparent corner defaults to light ink (with dark halo) rather than misreading (0,0,0,0) as black
+  assert.equal(M.detectWatermarkTone(solidCtx([0, 0, 0, 0]), 800, 600), 'light');
+
+  // Scaled live preview canvas (e.g. 0.5x transform) samples backing-store pixels within canvas bounds
+  const scaledCtx = solidCtx([250, 250, 250, 255], { width: 1000, height: 1000, scale: 0.5 });
+  assert.equal(M.detectWatermarkTone(scaledCtx, 1000, 1000), 'dark');
+  const sr = scaledCtx.sampledRects[0];
+  assert.ok(sr.x + sr.w <= 500 && sr.y + sr.h <= 500, 'scaled sampling stays inside backing canvas bounds');
+  assert.ok(sr.x > 350 && sr.y > 450, 'scaled sampling targets the bottom-right corner');
+
+  // Explicit tone override (used by animated GIF transparent overlay)
+  const gifOverlayCtx = fakeCtx();
+  M.drawMeme(gifOverlayCtx, null, 400, 400, [M.createBox([], { text: 'WHITE GIF' })], {
+    showPlaceholders: false,
+    skipClear: true,
+    watermarkTone: 'dark',
+  });
+  const gifWm = gifOverlayCtx.calls.find((c) => c.op === 'fillText' && c.text === 'sidecar.top');
+  assert.match(gifWm.fillStyle, /^rgba\(0,\s*0,\s*0,/, 'explicit watermarkTone override applies to GIF overlay');
+});
+
 test('downloadFileName picks clean extension and suffix for captioned memes vs edited photos', () => {
   assert.equal(M.downloadFileName('cat.png', 'image/jpeg'), 'cat-meme.jpg');
   assert.equal(M.downloadFileName('sticker.png', 'image/png'), 'sticker-meme.png');
