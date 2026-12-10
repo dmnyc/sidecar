@@ -193,6 +193,24 @@
     return labelFor(host, pubkey, sats, invoice).then((l) => l.recipient);
   }
 
+  // Did the user just sign a kind:9734 zap request on (host, pubkey) within windowMs
+  // for a DIFFERENT amount, while no pending zap request matches `sats`?
+  // Non-consuming: guards site budgets against a compromised client/XSS that intercepts
+  // a zap callback and swaps a small zap for an inflated invoice under the site's budget.
+  async function hasRecentMismatch(host, pubkey, sats, windowMs = 30000) {
+    if (!host || !pubkey) return false;
+    if (sats == null || !Number.isFinite(sats)) return false;
+    const t = now();
+    const msat = Math.round(sats * 1000);
+    const list = await read();
+    if (list.some((z) => matches(z, host, pubkey, msat, t))) return false;
+    const win = Number.isFinite(windowMs) && windowMs > 0 ? windowMs : 30000;
+    return list.some((z) =>
+      !!z && z.host === host && z.pubkey === pubkey && z.msat !== msat &&
+      t - z.ts <= win && t - z.ts <= TTL_MS
+    );
+  }
+
   // Drop everything — used on lock, so a locked keystore leaves no spendable approvals.
   // Queued with the rest, so a record() already in flight cannot land after the clear
   // and leave an approval standing on a locked keystore.
@@ -202,7 +220,7 @@
     return fresh(await read(), now());
   }
 
-  const api = { STORAGE_KEY, TTL_MS, record, claim, peek, labelFor, recipientFor, clear, pending };
+  const api = { STORAGE_KEY, TTL_MS, record, claim, peek, hasRecentMismatch, labelFor, recipientFor, clear, pending };
   if (typeof self !== 'undefined') self.SidecarZapRequests = api;
   if (typeof globalThis !== 'undefined') globalThis.SidecarZapRequests = api;
 })();

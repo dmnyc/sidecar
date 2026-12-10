@@ -689,17 +689,30 @@ function liveEntries() { return queue.filter((e) => e.state !== 'interrupted'); 
 // card names the kind + count so the user sees exactly what they're approving.
 function isBatchableEntry(e) {
   if (e.state === 'interrupted' || !e.data) return false;
+  if (e.data.destructive || e.data.suspicious || e.data.secretWarning) return false;
   const m = e.method;
+  const p = e.data.params;
+  const ev = p && (p.event || p);
   const policy = globalThis.SidecarSigningPolicy;
-  return (m === 'signEvent' || m === 'nip04.encrypt' || m === 'nip44.encrypt') &&
-    !isNip42AuthEvent(e.data && e.data.params && (e.data.params.event || e.data.params)) &&
-    // High-risk kinds never batch: replaceable kinds (0/3/10000-19999), deletions (5/62),
-    // zap requests (9734), relay auth (22242), and account/wallet control (24133/23194/23195).
-    // One tap on "Allow all" must never approve a wipe, deletion, vanish, spend commitment,
-    // or wallet-control burst from a compact member row. Checked via globalThis so tests
-    // that lift isBatchableEntry on its own work directly.
-    !(m === 'signEvent' && globalThis.SidecarBaseline.isTracked(e.kind)) &&
-    !(m === 'signEvent' && (policy ? !policy.isBatchableKind(e.kind) : e.kind === 9734));
+  if (m === 'signEvent') {
+    if (isNip42AuthEvent(ev)) return false;
+    if (globalThis.SidecarBaseline.isTracked(e.kind)) return false;
+    if (policy ? !policy.isBatchableKind(e.kind) : e.kind === 9734) return false;
+    if (policy && policy.isSensitiveAppDataEvent && policy.isSensitiveAppDataEvent(ev)) return false;
+    if (policy && policy.checkSuspiciousSignEvent &&
+        policy.checkSuspiciousSignEvent(ev, { activePubkey: e.data.activePubkey })) return false;
+    return true;
+  }
+  if (m === 'nip04.encrypt' || m === 'nip44.encrypt') {
+    const peer = p && typeof p.pubkey === 'string' ? p.pubkey.trim().toLowerCase() : '';
+    const me = String(e.data.activePubkey || '').trim().toLowerCase();
+    const isSelf = !!peer && !!me && peer === me;
+    if (!isSelf && policy && policy.findEmbeddedSecret && policy.findEmbeddedSecret(p && p.plaintext)) {
+      return false;
+    }
+    return true;
+  }
+  return false;
 }
 function batchKeyOf(e) {
   // Kind alone is not a kind for encrypts: nip04.encrypt and nip44.encrypt both carry
@@ -854,6 +867,14 @@ function queueSnapshot() {
 
 // ---- T1: accept a request. Synchronous registration; never blocks. ----
 function openPrompt(data, originWindowId) {
+  // Security-flagged prompts and sensitive app-data (kind:30078 wallet/NWC) never
+  // offer standing grants, relax shortcuts, or Trust nudges.
+  if (data && (data.suspicious || data.secretWarning || data.sensitiveAppData)) {
+    data.canKindGrant = false;
+    data.graduatedOffer = null;
+    data.relaxHint = false;
+    if (data.suspicious || data.secretWarning) data.nudgeTrust = false;
+  }
   // Fast path: the keystore may have unlocked via an earlier approval. Collapse a
   // now-redundant pure-unlock request without queuing anything.
   if (data && data.needUnlock && !KS.isLocked()) {
@@ -1050,6 +1071,7 @@ async function driveOnce() {
   // handleNostrRpc for why the check has to be repeated here rather than once
   // up front. Never short-circuits a still-needed unlock.
   if (head.data.needApproval && !head.data.needUnlock && head.data.relaxEligible &&
+      !head.data.destructive && !head.data.suspicious && !head.data.secretWarning &&
       (await RELAX.has(head.host, head.data.activePubkey))) {
     settlePrompt(head.id, 'once', { uncounted: true }); // never shown, so never an approval to count
     driveAgain = true;
@@ -1118,10 +1140,14 @@ function settlePrompt(id, action, extra) {
 
   // Decrypt-burst coalescing: one decision on the first decrypt covers the whole
   // same-host, same-account burst (see grantDecrypt). Skip when this settle is
-  // itself a coalesced sibling, so the window isn't extended by its own flush.
-  if (entry && entry.data && DECRYPT_METHODS.has(entry.method) && !(extra && extra.coalesced)) {
-    const { host, activePubkey } = entry.data;
-    if (host && activePubkey) {
+  // itself a coalesced sibling, a self-decrypt (params.pubkey === activePubkey),
+  // or a post-decrypt secret confirmation, so reading DMs never opens a window for
+  // silently self-decrypting stored wallet/signer secrets.
+  if (entry && entry.data && DECRYPT_METHODS.has(entry.method) && !(extra && extra.coalesced) && !entry.data.secretWarning) {
+    const { host, activePubkey, params } = entry.data;
+    const peer = params && typeof params.pubkey === 'string' ? params.pubkey.trim().toLowerCase() : '';
+    const isSelf = !!peer && !!activePubkey && peer === String(activePubkey).trim().toLowerCase();
+    if (host && activePubkey && !isSelf) {
       if (action === 'reject') {
         flushDecryptSiblings(host, activePubkey, 'reject');
       } else if (action === 'once' || action === 'trust') {
@@ -1350,10 +1376,15 @@ function grantDecrypt(host, pubkey) {
 // already sitting in the queue. `coalesced: true` on the resolution marks these
 // as auto-approved so they don't re-trigger the grant/flush (bounded window).
 function flushDecryptSiblings(host, pubkey, action) {
+  const me = String(pubkey || '').trim().toLowerCase();
   for (const e of [...queue]) {
     if (e.state === 'interrupted' || !e.data) continue;
     if (!DECRYPT_METHODS.has(e.method)) continue;
     if (e.data.host !== host || e.data.activePubkey !== pubkey) continue;
+    if (e.data.secretWarning) continue;
+    const peer = e.data.params && typeof e.data.params.pubkey === 'string'
+      ? e.data.params.pubkey.trim().toLowerCase() : '';
+    if (peer && peer === me) continue; // never coalesce self-decrypts
     const cb = callbacks.get(e.id);
     if (cb && !cb.settled) settlePrompt(e.id, action, { coalesced: true });
   }
@@ -1580,14 +1611,24 @@ function armSealSweep() {
   }
 }
 
-function rememberSealed(host, pubkey, ciphertext, plaintext) {
+function rememberSealed(host, pubkey, ciphertext, plaintext, toSelf) {
   if (!host || !pubkey || !ciphertext || typeof plaintext !== 'string' || !plaintext) return;
   if (plaintext.length > SEAL_MAX_CHARS) return; // oversized: the fallback is ciphertext
   sweepSealed(); // a write is also a chance to drop what time already killed
-  sealedText.set(sealKey(host, pubkey, ciphertext), { text: plaintext, at: Date.now() });
+  sealedText.set(sealKey(host, pubkey, ciphertext), { text: plaintext, toSelf: !!toSelf, at: Date.now() });
   // Oldest out first: a Map iterates in insertion order, and re-setting a key moves it.
   while (sealedText.size > SEAL_MAX) sealedText.delete(sealedText.keys().next().value);
   armSealSweep();
+}
+
+function recallSealedInfo(host, pubkey, ciphertext) {
+  const hit = sealedText.get(sealKey(host, pubkey, ciphertext));
+  if (!hit) return null;
+  if (Date.now() - hit.at > SEAL_TTL_MS) {
+    sealedText.delete(sealKey(host, pubkey, ciphertext));
+    return null;
+  }
+  return { text: hit.text, toSelf: !!hit.toSelf };
 }
 
 function recallSealed(host, pubkey, ciphertext) {
@@ -1723,8 +1764,10 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
     // the account still resolves to the site's binding, and every sign is still
     // logged to Activity. Users who want to see each one can turn the exemption
     // off with the "Confirm background app-data syncs" setting.
+    const sensitiveAppData =
+      method === 'signEvent' && !isRelayAuth && POLICY.isSensitiveAppDataEvent(signEvent);
     const isAppDataSync =
-      method === 'signEvent' && !isRelayAuth && signKind != null && COALESCE_KINDS.has(signKind);
+      method === 'signEvent' && !isRelayAuth && !sensitiveAppData && signKind != null && COALESCE_KINDS.has(signKind);
     const appDataExempt =
       isAppDataSync &&
       ((await sget('sidecar_settings')).sidecar_settings || {}).confirmDataSync !== true;
@@ -1787,6 +1830,41 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
     // arbitrary website the user never logged into cannot silently obtain signatures.
     const hostAuthorized = POLICY.isHostAuthorized(authorized, boundPubkey, activePubkey);
 
+    // Self-peer detection for nip04/nip44 encrypt & decrypt. Self-decrypts are
+    // never coalesced (so reading peer DMs never opens a silent window to read
+    // self-encrypted wallet/signer settings), and encrypting a secret to a
+    // third-party pubkey triggers an explicit exfiltration warning.
+    const peerPubkey = params && typeof params.pubkey === 'string'
+      ? POLICY.normalizePubkeyHex(params.pubkey.trim())
+      : '';
+    const isSelfPeer = !!peerPubkey && peerPubkey === activePubkey;
+
+    // Suspicious signEvent tripwire (script/XSS worm payloads and embedded wallet,
+    // remote-signer, or private-key secrets in event content or recently sealed
+    // plaintext). Overrides every silent allow path.
+    const sealedInfo =
+      method === 'signEvent' && params && params.event && typeof params.event.content === 'string'
+        ? recallSealedInfo(host, activePubkey, params.event.content)
+        : null;
+    const suspicious = method === 'signEvent' && !isRelayAuth
+      ? POLICY.checkSuspiciousSignEvent(signEvent, {
+          sealedPlaintext: sealedInfo ? sealedInfo.text : '',
+          sealedToSelf: sealedInfo ? sealedInfo.toSelf : false,
+          activePubkey,
+        })
+      : null;
+
+    // Pre-encrypt exfiltration gate: encrypting a wallet connection, remote signer,
+    // or private key to a DIFFERENT pubkey always requires explicit acknowledgement.
+    let secretWarning = null;
+    if (SEAL_METHODS.has(method) && !isSelfPeer && params && typeof params.plaintext === 'string') {
+      const foundSecret = POLICY.findEmbeddedSecret(params.plaintext);
+      if (foundSecret) {
+        secretWarning = { direction: 'encrypt', kind: foundSecret.kind };
+      }
+    }
+    const hasSecurityWarning = !!(suspicious || secretWarning);
+
     // App-data burst coalescing: if the user just confirmed this exact
     // (host, account, kind) app-data sign, auto-approve the rest of the serial
     // burst without re-nagging. Only bypasses the confirm/ask — never a block
@@ -1794,7 +1872,8 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
     // active this rarely fires — an exempt sync isn't confirmed to begin with —
     // but it still covers the non-shared "ask" host, where a deliberate ask tier
     // is honored and the exemption's auto-allow doesn't apply.)
-    const coalesced = isContentSign && signKind != null && COALESCE_KINDS.has(signKind) &&
+    const coalesced = isContentSign && !sensitiveAppData && !hasSecurityWarning &&
+      signKind != null && COALESCE_KINDS.has(signKind) &&
       hasContentGrant(host, activePubkey, signKind);
     if (coalesced) sharedIdentity = false;
 
@@ -1817,9 +1896,11 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
     const appDataAutoAllow = appDataExempt && sharedHost && hostAuthorized;
     // Decrypt-burst coalescing: within the short window opened by an explicit
     // decrypt approval (see grantDecrypt), further decrypts from the same host +
-    // account skip the prompt. Never bypasses a block (that already threw above)
-    // or an unlock.
-    const decryptCoalesced = DECRYPT_METHODS.has(method) && hasDecryptGrant(host, activePubkey);
+    // account skip the prompt. Never applies to self-decrypts (params.pubkey ===
+    // activePubkey) so reading peer DMs can never open a silent window to decrypt
+    // self-encrypted wallet/signer settings. Never bypasses a block or an unlock.
+    const decryptCoalesced = DECRYPT_METHODS.has(method) && !isSelfPeer &&
+      hasDecryptGrant(host, activePubkey);
     // Login-burst window (see grantPubkey): the same promise for getPublicKey. Same limits.
     const pubkeyCoalesced = method === 'getPublicKey' && hasPubkeyGrant(host, activePubkey);
     // Timed "relax approvals" window: a user-opted auto-approve for this
@@ -1831,7 +1912,7 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
     // half can ride along on the queued entry — see driveOnce()'s re-collapse,
     // which re-checks RELAX.has() right before a prompt surfaces.
     const relaxEligible = isContentSign && !RELAX.neverRelaxes(signKind);
-    const relaxActive = relaxEligible && (await RELAX.has(host, activePubkey));
+    const relaxActive = relaxEligible && !hasSecurityWarning && (await RELAX.has(host, activePubkey));
     if (relaxActive) sharedIdentity = false;
 
     // Persistent per-kind auto-approve (#482): a standing grant saved from the
@@ -1877,13 +1958,15 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
     // A standing grant for this (host, account, kind[, d]) signs without asking,
     // EXCEPT on a shared host when the client did not name the author (sharedIdentity
     // is true): a grant saved before a second account logged in must never silently
-    // bypass the multi-login safeguard.
-    const kindGrantHas = kindGrantEligible && !destructive &&
+    // bypass the multi-login safeguard. Sensitive app-data (30078 wallet/NWC) and
+    // security-flagged requests never silently bypass via standing kind grants.
+    const kindGrantHas = kindGrantEligible && !destructive && !sensitiveAppData && !hasSecurityWarning &&
       (await KINDS.has(host, activePubkey, signKind, signDTag));
 
     const autoPolicy = POLICY.evaluateAutoAllow({
       hostAuthorized,
       destructive,
+      suspicious: hasSecurityWarning,
       sharedIdentity,
       isRelayAuth,
       appDataExempt,
@@ -2096,6 +2179,9 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
         // someone who set it and is then asked for a PIN the next morning.
         autoLockNever: resolveSettings(promptSettings).autoLockMinutes === 0,
         destructive, // null, or { kind, type, from, to, lost, fields, message }
+        suspicious, // null, or { type: 'script-injection' | 'secret-leak', secretKind? }
+        secretWarning, // null, or { direction: 'encrypt' | 'decrypt', kind }
+        sensitiveAppData,
         level: await PERMS.getLevel(activePubkey, host),
         otherAccounts: otherAccounts && otherAccounts.length ? otherAccounts : null,
       }, originWindowId);
@@ -2104,6 +2190,19 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
         // offer down, so recordApprovalTally starts that kind's count over.
         await recordApprovalTally(method, decision, host, activePubkey, signKind, graduatedCapable && needApproval);
         throw rejectionError(decision);
+      }
+
+      // Security-flagged cards can only be approved once (or rejected/blocked/detached):
+      // never let them mint Trust, a relax window, or a standing kind grant, or count
+      // toward the graduated tally. Sensitive 30078 app-data never mints a kind grant.
+      if (hasSecurityWarning && decision && decision.action !== 'block' && decision.action !== 'detach') {
+        decision.action = 'once';
+        decision.alwaysKind = false;
+        decision.grantContent = false;
+        decision.uncounted = true;
+      } else if (sensitiveAppData && decision && decision.alwaysKind) {
+        decision.alwaysKind = false;
+        decision.uncounted = true;
       }
 
       // Resolve a chosen switch-to account BEFORE block/trust, so those apply to
@@ -2226,12 +2325,72 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
       const privBytes = needsKey ? await KS.getPrivkey(activePubkey) : null;
       result = await SIGNER.perform(method, params, privBytes, activePubkey);
     }
+    // Post-decrypt secret gate: inspect the decrypted plaintext BEFORE returning it
+    // to the page. If it contains a wallet connection, remote signer, or private key,
+    // require explicit user acknowledgement (overriding Trusted, decrypt coalescing,
+    // and relax) without ever displaying the raw secret on the card.
+    if (DECRYPT_METHODS.has(method) && typeof result === 'string') {
+      const decryptedSecret = POLICY.findEmbeddedSecret(result);
+      if (decryptedSecret) {
+        const releaseSettings = (await sget('sidecar_settings')).sidecar_settings || {};
+        const releaseSt = await KS.getState();
+        const releaseAcct = releaseSt.accounts.find((a) => a.pubkey === activePubkey);
+        let releasePeerNpub = null;
+        if (params && params.pubkey) {
+          try { releasePeerNpub = self.NostrTools.nip19.npubEncode(params.pubkey); } catch (_) {}
+        }
+        const releaseDecision = await openPrompt({
+          host,
+          hiddenTabId: origin && origin.inView === false && origin.tabId != null ? origin.tabId : null,
+          method,
+          // Never pass decrypted plaintext or ciphertext secret material to the card.
+          params: params && params.pubkey ? { pubkey: params.pubkey } : {},
+          peerNpub: releasePeerNpub,
+          activePubkey,
+          npub: self.NostrTools.nip19.npubEncode(activePubkey),
+          accountName: (releaseAcct && releaseAcct.name) || '',
+          accountPicture: (releaseAcct && releaseAcct.picture) || '',
+          needUnlock: false,
+          needApproval: true,
+          sharedIdentity: false,
+          relaxEligible: false,
+          canKindGrant: false,
+          kindDTag: null,
+          sharedCount: 0,
+          nudgeTrust: false,
+          graduatedOffer: null,
+          relaxHint: false,
+          wrongAccountEscape: false,
+          allAccounts: [],
+          theme: SidecarSeasons.resolve(releaseSettings, activePubkey)
+            || (releaseSettings.themeBy && releaseSettings.themeBy[activePubkey])
+            || releaseSettings.theme || 'speakeasy',
+          autoLockNever: resolveSettings(releaseSettings).autoLockMinutes === 0,
+          destructive: null,
+          suspicious: null,
+          secretWarning: { direction: 'decrypt', kind: decryptedSecret.kind },
+          level: await PERMS.getLevel(activePubkey, host),
+          otherAccounts: null,
+        }, originWindowId);
+        if (releaseDecision.action === 'block') {
+          await clearApproveCount(host, activePubkey);
+          await PERMS.setLevel(activePubkey, host, 'blocked');
+          throw new Error('This site is now blocked');
+        }
+        if (releaseDecision.action !== 'once') {
+          throw rejectionError(releaseDecision);
+        }
+      }
+    }
     // An app that encrypts something is usually about to ask us to sign the event
     // carrying it, a second later, and that second approval could only ever show the
     // ciphertext. Remember what we just sealed so the sign card can say what is inside.
     // See rememberSealed for why this is safe and why it forgets quickly.
     if (SEAL_METHODS.has(method) && typeof result === 'string') {
-      rememberSealed(host, activePubkey, result, params && params.plaintext);
+      const finalPeer = params && typeof params.pubkey === 'string'
+        ? POLICY.normalizePubkeyHex(params.pubkey.trim())
+        : '';
+      rememberSealed(host, activePubkey, result, params && params.plaintext, !!finalPeer && finalPeer === activePubkey);
     }
 
     // The user approved this replaceable overwrite, so it becomes the new baseline —
@@ -2290,7 +2449,7 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
     // client's on-load sync doesn't fire a modal per subkey. Only on an explicit
     // confirm (needApproval), never extended by the coalesced signs themselves,
     // so exposure stays bounded.
-    if (isContentSign && signKind != null && COALESCE_KINDS.has(signKind) && needApproval && !coalesced) {
+    if (isContentSign && !sensitiveAppData && !hasSecurityWarning && signKind != null && COALESCE_KINDS.has(signKind) && needApproval && !coalesced) {
       grantContent(host, activePubkey, signKind);
     }
 
@@ -2502,11 +2661,17 @@ async function handleWeblnRpc(method, params, host, sendResponse, originWindowId
 
     const hasWallet = await KS.hasNwc(pubkey);
 
-    // isEnabled reports availability without throwing. enable() rejects when no
-    // wallet is connected, so apps get the standard WebLN "unavailable" signal
-    // and can fall back. Neither needs an unlock.
+    // isEnabled reports whether this host already has an active WebLN budget or
+    // session read grant, without disclosing wallet presence to ungranted pages.
+    // Pages that explicitly call webln.enable() still set their in-page enabled
+    // flag in nostr-provider.js when enable() succeeds.
     if (method === 'isEnabled') {
-      sendResponse({ ok: true, result: { enabled: hasWallet } });
+      let enabled = false;
+      if (hasWallet) {
+        const budget = await BUDGETS.getBudget(pubkey, host);
+        enabled = (await hasWeblnReadGrant(host, pubkey)) || !!(budget && budget.budgetSats > 0);
+      }
+      sendResponse({ ok: true, result: { enabled } });
       return;
     }
     if (!hasWallet) throw new Error('No wallet connected in Sidecar');
@@ -2824,6 +2989,11 @@ function bolt11Description(invoice) {
 }
 // The 'h' field — 32-byte SHA-256 description_hash (used by LNURL-pay and NIP-57 zaps,
 // where the real description is committed to rather than carried in the invoice).
+function bolt11DescriptionHash(invoice) {
+  const b = bolt11Field(invoice, 23); // 'h'
+  if (!b || b.length !== 32) return '';
+  return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+}
 function bolt11HasDescriptionHash(invoice) {
   const b = bolt11Field(invoice, 23); // 'h'
   return !!(b && b.length === 32);
@@ -2929,6 +3099,32 @@ function recordAutoZap(pubkey, sats) {
   }).catch(() => {});
   return autoZapWindowWrites;
 }
+function reserveAutoZap(pubkey, sats, dailyMax) {
+  const amt = Math.floor(Number(sats) || 0);
+  const cap = Math.floor(Number(dailyMax) || 0);
+  if (!pubkey || amt <= 0 || cap <= 0) return Promise.resolve(false);
+  const run = autoZapWindowWrites.then(async () => {
+    const { spent, resetAt } = await autoZapWindow(pubkey);
+    if (spent + amt > cap) return false;
+    const all = { ...((await sget(AUTOZAP_WINDOW_KEY))[AUTOZAP_WINDOW_KEY] || {}) };
+    all[pubkey] = { spent: spent + amt, resetAt };
+    await sset({ [AUTOZAP_WINDOW_KEY]: all });
+    return true;
+  });
+  autoZapWindowWrites = run.then(() => {}, () => {});
+  return run;
+}
+function refundAutoZap(pubkey, sats) {
+  const amt = Math.floor(Number(sats) || 0);
+  if (!pubkey || amt <= 0) return autoZapWindowWrites;
+  autoZapWindowWrites = autoZapWindowWrites.then(async () => {
+    const { spent, resetAt } = await autoZapWindow(pubkey);
+    const all = { ...((await sget(AUTOZAP_WINDOW_KEY))[AUTOZAP_WINDOW_KEY] || {}) };
+    all[pubkey] = { spent: Math.max(0, spent - amt), resetAt };
+    await sset({ [AUTOZAP_WINDOW_KEY]: all });
+  }).catch(() => {});
+  return autoZapWindowWrites;
+}
 
 // ONCE, FROM THE SHARED SETTING. Auto Zaps that were on for everyone stay on for the
 // account in use at the update, with its limits and what it has spent today, and no
@@ -3019,6 +3215,9 @@ async function tryZapAutopay(invoiceRaw, host, originWindowId, tabId) {
   const amt = invoiceSats(inv);
   if (amt == null) return no('invoice has no amount');
   if (amt > cap) return no(amt + ' sats exceeds the ' + cap + ' cap');
+  if (!bolt11HasDescriptionHash(inv)) {
+    return no('invoice has no NIP-57 description_hash (h tag)');
+  }
   // Auto-pay only on sites we are actually connected to. The card renders only
   // on connected sites (content.js gates on the site binding), and a zap request
   // record can only exist for a host whose signing the user approved — but this
@@ -3326,30 +3525,48 @@ async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, 
   }
 
   // Pay without a prompt when unlocked and either the site's budget covers a known
-  // amount, or "auto-approve zaps" is on and this is a genuine zap within the limit.
-  await autoZapMigrated;
-  const settings = (await sget('sidecar_settings')).sidecar_settings || {};
-  const largeSendSats = largeSendLimit(settings);
-  const unlocked = !KS.isLocked() && sats != null;
-  const budgetOk = unlocked && sats < largeSendSats && (await BUDGETS.covers(pubkey, host, sats));
-  // Auto-zap is gated by BOTH a per-zap cap and a rolling daily aggregate cap, each
-  // held under a hard ceiling (see autoZapLimits).
-  const { perZap: zapMax, daily: zapDailyMax } = autoZapLimits(settings, pubkey);
-  // READ BEFORE THE CLAIM BELOW, which consumes the record on the auto-zap path — after
-  // it, there is nothing left to read. This is only a label (see #253): a zap's recipient
-  // is committed to by description_hash and never travels with the invoice, so the
-  // wallet's own history can never name who was paid. Sidecar signed the request and can.
-  // Non-consuming, so it cannot affect whether the payment is auto-approved. The invoice
-  // binds the record to this payment, so the next same-amount zap is not given this
-  // one's recipient, and the claim takes the same record the label named.
-  const zapInfo = sats == null ? null : await ZAPREQ.labelFor(host, pubkey, sats, invoice).catch(() => null);
-  const zapRecipient = (zapInfo && zapInfo.recipient) || '';
-  // The note the zap landed on, so the history can link to it; '' on a profile zap.
-  const zapEvent = (zapInfo && zapInfo.event) || '';
+  // amount (without a conflicting recent zap request), or "auto-approve zaps" is on
+  // and this is a genuine NIP-57 zap invoice (with description_hash) within limits.
   const invoiceDesc = bolt11Description(invoice);
   const hasDescriptionHash = bolt11HasDescriptionHash(invoice);
   const payee = bolt11Payee(invoice);
   const displayMemo = String(memo || '').trim() || invoiceDesc;
+
+  await autoZapMigrated;
+  const settings = (await sget('sidecar_settings')).sidecar_settings || {};
+  const largeSendSats = largeSendLimit(settings);
+  const unlocked = !KS.isLocked() && sats != null;
+
+  // READ BEFORE THE CLAIM BELOW, which consumes the record on the auto-zap path — after
+  // it, there is nothing left to read. Only attach a zap label ("Zap to @alice") when
+  // the invoice actually carries a NIP-57 description_hash ('h' tag): a swapped static
+  // or regular invoice lacking 'h' must never be mislabeled as a zap to the intended person.
+  const zapInfo = hasDescriptionHash && sats != null
+    ? await ZAPREQ.labelFor(host, pubkey, sats, invoice).catch(() => null)
+    : null;
+  const zapRecipient = (zapInfo && zapInfo.recipient) || '';
+  // The note the zap landed on, so the history can link to it; '' on a profile zap.
+  const zapEvent = (zapInfo && zapInfo.event) || '';
+
+  // Guard site budgets against inflated zap swaps: if the user just signed a
+  // kind:9734 zap request on this (host, pubkey) for a DIFFERENT amount within
+  // ~30s (and no pending zap matches `sats`), refuse silent site-budget auto-pay
+  // so the user sees the payment card with a clear mismatch warning.
+  const zapAmountMismatch = sats != null && ZAPREQ && typeof ZAPREQ.hasRecentMismatch === 'function'
+    ? await ZAPREQ.hasRecentMismatch(host, pubkey, sats).catch(() => false)
+    : false;
+
+  const budgetOk = unlocked && sats < largeSendSats && (await BUDGETS.covers(pubkey, host, sats));
+  // Reserve from the site's budget INSIDE withPayLock BEFORE sending (audit W1),
+  // matching payKeysendLocked so concurrent sendPayment calls see the reduced balance
+  // immediately. Never silently spend a site budget on a mismatched zap swap.
+  // Refunded only on a pre-send error or wallet-proven refusal.
+  let budgetReserved = budgetOk && !zapAmountMismatch &&
+    (typeof BUDGETS.reserve === 'function' ? await BUDGETS.reserve(pubkey, host, sats) : true);
+
+  // Auto-zap is gated by BOTH a per-zap cap and a rolling daily aggregate cap, each
+  // held under a hard ceiling (see autoZapLimits), AND requires a NIP-57 h tag.
+  const { perZap: zapMax, daily: zapDailyMax } = autoZapLimits(settings, pubkey);
   dlog('info', 'pay', 'invoice request', {
     host,
     sats,
@@ -3359,17 +3576,22 @@ async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, 
     hasDescriptionHash,
     hasPayee: !!payee,
     hasZap: !!zapRecipient,
+    zapAmountMismatch,
   });
-  let zapOk = false;
-  // Claim only if the payment actually needs it: the site's budget already covering
-  // this one makes autoOk true either way, and a zap approval is single-use, so
-  // spending one here would be for nothing. The amount is likewise checked first so
-  // an over-cap payment doesn't burn a record it can't use.
-  if (!budgetOk && unlocked && zapMax > 0 && sats <= zapMax && (await ZAPREQ.claim(host, pubkey, sats, invoice))) {
+  let autoZapReserved = false;
+  // Claim only if the payment actually needs it, carries a NIP-57 description_hash,
+  // fits the per-zap cap, and fits the rolling daily cap. Reserve the daily cap
+  // INSIDE withPayLock (audit W3) so concurrent zaps cannot race past zapDailyMax.
+  if (!budgetReserved && unlocked && hasDescriptionHash && zapMax > 0 && sats <= zapMax && zapDailyMax > 0) {
     const { spent } = await autoZapWindow(pubkey);
-    zapOk = zapDailyMax > 0 && spent + sats <= zapDailyMax;
+    if (spent + sats <= zapDailyMax && (await ZAPREQ.claim(host, pubkey, sats, invoice))) {
+      autoZapReserved = typeof reserveAutoZap === 'function'
+        ? await reserveAutoZap(pubkey, sats, zapDailyMax)
+        : true;
+    }
   }
-  const autoOk = budgetOk || zapOk;
+  const zapOk = autoZapReserved;
+  const autoOk = budgetReserved || zapOk;
 
   // Set when the person picks another account on the card. `pubkey` is rebound to it below, so
   // the wallet call, the budget, the activity log and the binding all follow the account that
@@ -3416,6 +3638,7 @@ async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, 
       payee,
       zapRecipient,
       zapRecipientNpub,
+      zapAmountMismatch,
       invoice: invoice.length > 8192 ? invoice.slice(0, 8192) : invoice,
       needUnlock: KS.isLocked(),
       needApproval: true,
@@ -3475,12 +3698,16 @@ async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, 
       await sset({ sidecar_settings: merged });
       pushPageSettings(merged);
     }
-    // 'budget' → remember an allowance for this site before paying.
+    // 'budget' → remember an allowance for this site before paying, and reserve this
+    // payment inside withPayLock so concurrent follow-ups see the reduced remainder.
     if (decision.action === 'budget' && decision.budgetSats) {
       await BUDGETS.setBudget(pubkey, host, {
         budgetSats: decision.budgetSats,
         perPaymentSats: decision.perPaymentSats || 0,
       });
+      budgetReserved = typeof BUDGETS.reserve === 'function'
+        ? await BUDGETS.reserve(pubkey, host, sats)
+        : false;
     }
   }
 
@@ -3490,8 +3717,19 @@ async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, 
   notifyTabAuthorized(invoice);
 
   bumpAutoLock();
-  const c = await getSwNwc(pubkey);
-  if (!c) throw new Error('No wallet connected in Sidecar');
+  let c;
+  try {
+    c = await getSwNwc(pubkey);
+  } catch (e) {
+    if (budgetReserved && typeof BUDGETS.refund === 'function') await BUDGETS.refund(pubkey, host, sats);
+    if (autoZapReserved && typeof refundAutoZap === 'function') await refundAutoZap(pubkey, sats);
+    throw e;
+  }
+  if (!c) {
+    if (budgetReserved && typeof BUDGETS.refund === 'function') await BUDGETS.refund(pubkey, host, sats);
+    if (autoZapReserved && typeof refundAutoZap === 'function') await refundAutoZap(pubkey, sats);
+    throw new Error('No wallet connected in Sidecar');
+  }
   // The money is authorized and the wallet is real: the flight is genuinely going
   // out, so the panel's payment bar picks it up here rather than at settle (#495).
   // `zap` picks the bar's verb the same way the page pill does.
@@ -3511,6 +3749,13 @@ async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, 
       lookupArg: hash ? { payment_hash: hash } : { invoice },
     });
   } catch (e) {
+    // Refund reservations ONLY on wallet-proven refusal (matching payKeysendLocked):
+    // timeouts and dropped replies are indeterminate, so keeping the debit prevents
+    // spending past the cap when a payment may still have settled.
+    if (e && e.walletDenied) {
+      if (budgetReserved && typeof BUDGETS.refund === 'function') await BUDGETS.refund(pubkey, host, sats);
+      if (autoZapReserved && typeof refundAutoZap === 'function') await refundAutoZap(pubkey, sats);
+    }
     // The bar shows the same explained reason the page gets, not the wallet's bare error.
     const refusal = await explainRefusal(e, invoice, c);
     tellPanelPayment('paymentSettled', { ok: false, sats, error: refusal && refusal.message });
@@ -3536,18 +3781,11 @@ async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, 
   // next payment through on a stale count. The reply is not delayed by this; only
   // the worker's eligibility to sleep is.
   settleTail(async () => {
-    // Decrement the budget by the paid amount (known amount only).
-    //
-    // Still the check-then-pay-then-debit order, which has a known gap: this lands after
-    // withPayLock has released, so concurrent sendPayment calls each read a balance the
-    // previous one has not reduced yet. BUDGETS.reserve exists now and closes it (the
-    // keysend path uses it), but moving this one means reworking how budgetOk feeds the
-    // auto-zap accounting below, and that is a change to make deliberately rather than in
-    // passing. Left as it was; the exposure here is unchanged, not newly introduced.
-    if (sats != null) await BUDGETS.consume(pubkey, host, sats);
-    // Count an auto-zap (one authorized solely by the zap allowance) against the
-    // rolling daily total, so the aggregate cap is enforced across the window.
-    if (zapOk && !budgetOk && sats != null) await recordAutoZap(pubkey, sats);
+    // Budget and auto-zap reservations were already debited inside withPayLock
+    // before the payment was sent. Only decrement here for manually approved
+    // payments that did not reserve up front (e.g. above perPaymentSats/largeSendSats).
+    if (sats != null && !budgetReserved) await BUDGETS.consume(pubkey, host, sats);
+    if (zapOk && !budgetOk && !autoZapReserved && sats != null) await recordAutoZap(pubkey, sats);
     // Who this zap paid, keyed by invoice like the rest of payMeta, so the wallet list
     // can say "Zap to alice" instead of "Sent". Bookkeeping, so it sits here with the
     // rest of it — after the money moved and off the caller's path.

@@ -124,6 +124,9 @@
   // build an article around it; an unrecognized kind keeps the general line. Same as
   // approvalAsk in sidepanel.js.
   function signAsk(d) {
+    if (d && d.secretWarning && d.secretWarning.direction === 'decrypt') {
+      return tSec('decrypted a sensitive secret and wants to read it');
+    }
     if (d && d.method === 'signEvent') {
       const ev = d.params && (d.params.event || d.params);
       const label = ev && ev.kind != null ? kindLabels()[ev.kind] : null;
@@ -462,6 +465,107 @@
     container.appendChild(controls);
   }
 
+  function secretKindLabel(kind) {
+    if (kind === 'wallet') return tSec('a wallet connection');
+    if (kind === 'signer') return tSec('a remote signer connection');
+    if (kind === 'private-key') return tSec('a private key');
+    return tSec('a secret');
+  }
+
+  function buildDangerWarnBox(titleText, bodyText, hintText) {
+    const box = document.createElement('div');
+    box.className = 'destructive-warn';
+    const title = document.createElement('div');
+    title.className = 'destructive-warn-title';
+    // Glyph as well as color — the panel's copy has one, and red text alone is
+    // not a signal for a red-green colourblind user.
+    const warnIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    warnIcon.setAttribute('viewBox', '0 0 24 24');
+    warnIcon.setAttribute('fill', 'none');
+    warnIcon.setAttribute('stroke', 'currentColor');
+    warnIcon.setAttribute('stroke-width', '2');
+    warnIcon.setAttribute('stroke-linecap', 'round');
+    warnIcon.setAttribute('aria-hidden', 'true');
+    warnIcon.innerHTML =
+      '<circle cx="12" cy="12" r="10"></circle>' +
+      '<line x1="12" y1="8" x2="12" y2="12"></line>' +
+      '<line x1="12" y1="16" x2="12.01" y2="16"></line>';
+    title.append(warnIcon, document.createTextNode(titleText));
+    const body = document.createElement('p');
+    body.className = 'destructive-warn-body';
+    body.textContent = bodyText;
+    const hint = document.createElement('p');
+    hint.className = 'destructive-warn-hint';
+    hint.textContent = hintText;
+
+    // Reject inside the warning; Allow/Trust disabled until acknowledged.
+    const actions = document.createElement('div');
+    actions.className = 'destructive-warn-actions';
+    const rejectBtn = document.createElement('button');
+    rejectBtn.className = 'destructive-warn-reject';
+    rejectBtn.textContent = tSec("Don't allow");
+    rejectBtn.addEventListener('click', () => decide('reject'));
+    const ackBtn = document.createElement('button');
+    ackBtn.className = 'destructive-warn-ack';
+    ackBtn.textContent = tSec('I understand');
+    ackBtn.addEventListener('click', () => {
+      ackBtn.remove();
+      const note = document.createElement('p');
+      note.className = 'destructive-warn-unlocked';
+      note.textContent = tSec('Approval unlocked below.');
+      box.appendChild(note);
+      if (!els.preview.querySelector('.destructive-warn-ack')) setLocked(false);
+    });
+    actions.append(rejectBtn, ackBtn);
+    box.append(title, body, hint, actions);
+    return box;
+  }
+
+  function renderSecurityWarnings(container) {
+    let added = false;
+    if (data.suspicious) {
+      if (data.suspicious.type === 'script-injection') {
+        container.appendChild(buildDangerWarnBox(
+          tSec('Suspicious script detected'),
+          tSec('This event contains script or JavaScript code that looks like a malicious payload or worm.'),
+          tSec("Publishing this could compromise other users or your account. If you didn't write it, don't allow it.")
+        ));
+        added = true;
+      } else if (data.suspicious.type === 'secret-leak') {
+        container.appendChild(buildDangerWarnBox(
+          tSec('This event contains a secret'),
+          tSec('This event contains {{secret}}. Signing it could expose your wallet or account.', {
+            secret: secretKindLabel(data.suspicious.secretKind),
+          }),
+          tSec("Never sign or publish wallet connections, remote signer URLs, or private keys unless you are certain. If you didn't mean to do this, don't allow it.")
+        ));
+        added = true;
+      }
+    }
+    if (data.secretWarning) {
+      if (data.secretWarning.direction === 'decrypt') {
+        container.appendChild(buildDangerWarnBox(
+          tSec('This site decrypted a secret'),
+          tSec('This site decrypted {{secret}}. Allow the page to read it?', {
+            secret: secretKindLabel(data.secretWarning.kind),
+          }),
+          tSec("Anyone who reads this can control your wallet or account. If you didn't expect this, don't allow it.")
+        ));
+        added = true;
+      } else if (data.secretWarning.direction === 'encrypt') {
+        container.appendChild(buildDangerWarnBox(
+          tSec('This site is encrypting a secret to someone else'),
+          tSec('This message contains {{secret}} and is being encrypted to another account.', {
+            secret: secretKindLabel(data.secretWarning.kind),
+          }),
+          tSec("Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.")
+        ));
+        added = true;
+      }
+    }
+    if (added) setLocked(true);
+  }
+
   function renderPreview() {
     // Payment card offered to enable automatic zaps; show it for confirmation.
     if (data.offerAutoZap > 0) {
@@ -512,6 +616,12 @@
         }
       }
       els.preview.innerHTML = rows.join('');
+      if (data.zapAmountMismatch) {
+        const warn = document.createElement('div');
+        warn.className = 'kind-warn';
+        warn.textContent = tSec('This invoice amount does not match the zap you just signed. Check the amount carefully before paying.');
+        els.preview.appendChild(warn);
+      }
       if (data.method !== 'keysend' && data.invoice) {
         const wrap = document.createElement('div');
         wrap.className = 'pay-invoice';
@@ -569,6 +679,7 @@
         warn.textContent = warning;
         els.preview.appendChild(warn);
       }
+      renderSecurityWarnings(els.preview);
       // Destructive replaceable overwrite (see replaceable-baseline.js). The background
       // resolves this from local state, so this window gets it without needing relay
       // access of its own — the reason the check isn't a relay fetch at prompt time.
@@ -619,12 +730,12 @@
         ackBtn.className = 'destructive-warn-ack';
         ackBtn.textContent = tSec('I understand');
         ackBtn.addEventListener('click', () => {
-          setLocked(false);
           ackBtn.remove();
           const note = document.createElement('p');
           note.className = 'destructive-warn-unlocked';
           note.textContent = tSec('Approval unlocked below.');
           box.appendChild(note);
+          if (!els.preview.querySelector('.destructive-warn-ack')) setLocked(false);
         });
         actions.append(rejectBtn, ackBtn);
         box.append(title, body, hint, actions);
@@ -645,6 +756,7 @@
       els.preview.classList.remove('hidden');
     } else if (data.method === 'nip04.decrypt' || data.method === 'nip44.decrypt') {
       els.preview.innerHTML = row(tSec('From'), peerLabel());
+      renderSecurityWarnings(els.preview);
       els.preview.classList.remove('hidden');
     } else if (data.method === 'nip04.encrypt' || data.method === 'nip44.encrypt') {
       // WHAT, not just to whom. Reported in #305: an app storing settings costs two
@@ -652,6 +764,13 @@
       // "approve" is a decision taken blind. The plaintext is already in this payload,
       // because params is handed over whole; it was simply never drawn. Nothing new is
       // exposed by showing it: the page wrote this text and is asking us to seal it.
+      if (data.secretWarning) {
+        // Never render raw secret material on an exfiltration warning card.
+        els.preview.innerHTML = row(tSec('To'), peerLabel());
+        renderSecurityWarnings(els.preview);
+        els.preview.classList.remove('hidden');
+        return;
+      }
       const plain = String((data.params && data.params.plaintext) || '');
       const self = !!(data.params && data.params.pubkey) && data.params.pubkey === data.activePubkey;
       if (plain && sealedDescription(plain)) {
@@ -901,8 +1020,10 @@
     // Decrypt-burst note: a client loading a DM inbox fires many decrypt requests
     // at once. Allowing covers that whole burst and briefly lets this site keep
     // decrypting, so the signer isn't hammered with one prompt per message — be
-    // upfront that "Allow" here is broader than a single message.
-    if (data.method === 'nip04.decrypt' || data.method === 'nip44.decrypt') {
+    // upfront that "Allow" here is broader than a single message. Self-decrypts
+    // and post-decrypt secret warnings never open a burst window, so omit it.
+    const isSelfDecrypt = !!(data.params && data.params.pubkey && data.params.pubkey === data.activePubkey);
+    if ((data.method === 'nip04.decrypt' || data.method === 'nip44.decrypt') && !data.secretWarning && !isSelfDecrypt) {
       let text = tSec('Allowing lets {{host}} decrypt your messages for about a minute, enough to load a conversation or inbox without asking for each one.', { host: data.host });
       // Audit K4: decrypt is the sharpest edge of the Trust tier — a trusted site
       // silently reads every future DM until revoked. Say so on the one screen
@@ -962,8 +1083,9 @@
     // A sign card asks one question, "may this happen?": Sign or Reject. Trust stays on
     // the cards where it is the right answer (a login, a decrypt, an encrypt, a wallet
     // read); whether a sign should stop asking is the graduated row's to offer. Same as
-    // the panel.
+    // the panel. Security-flagged cards never offer Trust.
     if (data.method === 'signEvent') els.trust.classList.add('hidden');
+    if (data.suspicious || data.secretWarning) els.trust.classList.add('hidden');
     renderGraduated();
     renderRelaxHint();
 

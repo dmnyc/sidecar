@@ -109,17 +109,113 @@
     return Array.isArray(authorizedAccounts) && authorizedAccounts.includes(pubkey);
   }
 
+  // Text / note / comment / article kinds where script-injection payloads must trip an
+  // explicit warning (e.g. Primal web XSS worm self-propagating kind:1 notes).
+  // Deliberately excludes kind:1337 (code snippets).
+  const SCRIPT_CHECK_KINDS = new Set([1, 9, 11, 1111, 1311, 30023, 30024, 30818]);
+
+  // Embedded wallet/signer/key secrets anywhere in a string (including inside JSON/arrays).
+  // Kept aligned with SidecarSealedSummary.findEmbeddedSecret; NEVER returns the raw secret.
+  const EMBEDDED_PRIVKEY_RE = /(?:^|[^a-z0-9])(?:nsec1[02-9ac-hj-np-z]{50,}|ncryptsec1[02-9ac-hj-np-z]{40,})/i;
+  const EMBEDDED_SIGNER_RE = /(?:^|[^a-z0-9+.-])bunker:(?:\/\/|\\\/\\\/)/i;
+  const EMBEDDED_WALLET_RE = /(?:^|[^a-z0-9+.-])nostr\+?walletconnect:(?:\/\/|\\\/\\\/)/i;
+
+  function findEmbeddedSecret(text) {
+    if (typeof text !== 'string' || !text) return null;
+    if (EMBEDDED_PRIVKEY_RE.test(text)) return { kind: 'private-key' };
+    if (EMBEDDED_SIGNER_RE.test(text)) return { kind: 'signer' };
+    if (EMBEDDED_WALLET_RE.test(text)) return { kind: 'wallet' };
+    return null;
+  }
+
+  // Script-injection / XSS worm payload tripwire on text/note/comment/article events:
+  // matches `<script` anywhere, or `javascript:` paired with execution/exfil primitives
+  // (`eval(`, `Function(`, `fetch(`, `import(`, `document.`, `window.`).
+  const SCRIPT_TAG_RE = /<script/i;
+  const JS_URI_RE = /javascript\s*:/i;
+  const JS_PRIMITIVE_RE = /(?:\b(?:eval|Function|fetch|import)\s*\(|\b(?:document|window)\s*(?:\.|\[))/i;
+
+  // Sensitive app-data (kind:30078) keywords that touch wallet connections, NWC, signers,
+  // subsettings, or credentials. Such events must never silently auto-allow on shared
+  // hosts or ride a 30078 burst-coalescing window.
+  const SENSITIVE_APP_DATA_RE =
+    /nwc|wallet|secret|bunker|subsettings|credential|privkey|mnemonic|nsec1|ncryptsec1/i;
+
+  function isSensitiveAppDataEvent(ev) {
+    if (!ev || ev.kind !== 30078) return false;
+    if (Array.isArray(ev.tags)) {
+      for (const t of ev.tags) {
+        if (Array.isArray(t) && t[0] === 'd' && typeof t[1] === 'string' && SENSITIVE_APP_DATA_RE.test(t[1])) {
+          return true;
+        }
+      }
+    }
+    if (typeof ev.content === 'string' && ev.content && SENSITIVE_APP_DATA_RE.test(ev.content)) {
+      return true;
+    }
+    return false;
+  }
+
+  // Classify a signEvent request for high-severity attack indicators (XSS worm notes or
+  // wallet/signer/private-key secret leakage). Returns a structured warning object
+  // (never containing the raw secret) or null when clean.
+  function checkSuspiciousSignEvent(ev, opts) {
+    if (!ev || typeof ev !== 'object') return null;
+    const kind = ev.kind;
+    const content = typeof ev.content === 'string' ? ev.content : '';
+    const sealedPlaintext = opts && typeof opts.sealedPlaintext === 'string' ? opts.sealedPlaintext : '';
+    const activePubkey = opts && typeof opts.activePubkey === 'string' ? opts.activePubkey.trim().toLowerCase() : '';
+
+    // 1. Script-injection payload on text/note/comment/article kinds.
+    if (SCRIPT_CHECK_KINDS.has(kind) && content) {
+      if (SCRIPT_TAG_RE.test(content) || (JS_URI_RE.test(content) && JS_PRIMITIVE_RE.test(content))) {
+        return { type: 'script-injection', kind };
+      }
+    }
+
+    // 2. Unencrypted wallet/signer/private-key secret directly in event.content: ALWAYS
+    //    warn regardless of kind (even kind:30078 — plaintext secrets must never silently
+    //    be signed and published to public relays).
+    const rawSecret = findEmbeddedSecret(content);
+    if (rawSecret) {
+      return { type: 'secret-leak', secretKind: rawSecret.kind, kind };
+    }
+
+    // 3. Embedded secret inside sealedPlaintext (ciphertext Sidecar just encrypted):
+    //    exempt ONLY legitimate self-addressed encrypted app-data backups (kind:30078
+    //    encrypted to self with no third-party `p` tag). Any other kind (e.g. kind:1,
+    //    kind:4 DM to another pubkey) or non-self encryption ALWAYS triggers.
+    const sealedSecret = findEmbeddedSecret(sealedPlaintext);
+    if (sealedSecret) {
+      const hasThirdPartyP = Array.isArray(ev.tags) && ev.tags.some((t) => {
+        if (!Array.isArray(t) || t[0] !== 'p' || typeof t[1] !== 'string' || !t[1].trim()) return false;
+        return !activePubkey || t[1].trim().toLowerCase() !== activePubkey;
+      });
+      const encryptedToSelf = opts && typeof opts.sealedToSelf === 'boolean'
+        ? opts.sealedToSelf
+        : !hasThirdPartyP;
+      const isSelfAppDataBackup = kind === 30078 && encryptedToSelf && !hasThirdPartyP;
+      if (!isSelfAppDataBackup) {
+        return { type: 'secret-leak', secretKind: sealedSecret.kind, kind };
+      }
+    }
+
+    return null;
+  }
+
   // Decide whether a silent auto-allow path may skip the interactive approval prompt
   // for this request. Pure function over already-resolved booleans so every combination
   // can be exhaustively unit-tested without mocking chrome.storage.
   function evaluateAutoAllow(ctx) {
     const hostAuthorized = !!ctx.hostAuthorized;
     const destructive = !!ctx.destructive;
+    const suspicious = !!ctx.suspicious;
     const sharedIdentity = !!ctx.sharedIdentity;
 
-    // Destructive overwrites (wipe / suspicious follow-list growth) override EVERY
+    // Destructive overwrites (wipe / suspicious follow-list growth) and security
+    // tripwires (script injection, secret decryption/exfiltration) override EVERY
     // silent skip — including trusted sites, relax windows, and standing grants.
-    if (destructive) {
+    if (destructive || suspicious) {
       return {
         relayAuthAutoAllow: false,
         appDataAutoAllow: false,
@@ -178,6 +274,7 @@
     DELETION_KINDS,
     PAYMENT_KINDS,
     AUTH_KINDS,
+    SCRIPT_CHECK_KINDS,
     isValidPubkeyHex,
     normalizePubkeyHex,
     isControlKind,
@@ -190,6 +287,9 @@
     isGrantableKind,
     isBatchableKind,
     isHostAuthorized,
+    findEmbeddedSecret,
+    isSensitiveAppDataEvent,
+    checkSuspiciousSignEvent,
     evaluateAutoAllow,
     shouldForceConfirmForAlwaysActive,
   };
