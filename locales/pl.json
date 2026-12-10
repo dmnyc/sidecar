@@ -2856,5 +2856,10 @@
   "{{count}} zap_one": "{{count}} zap",
   "{{count}} zap_few": "{{count}} zapy",
   "{{count}} zap_many": "{{count}} zapów",
-  "{{count}} zap_other": "{{count}} zapa"
+  "{{count}} zap_other": "{{count}} zapa",
+  "Notes": "Notatki",
+  "Filter notifications": "Filtruj powiadomienia",
+  "No notes yet.": "Brak notatek.",
+  "No reactions yet.": "Brak reakcji.",
+  "No zaps yet.": "Brak zapów."
 }

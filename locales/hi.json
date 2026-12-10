@@ -2662,5 +2662,10 @@
   "Show zap activity chart": "ज़ैप गतिविधि चार्ट दिखाएँ",
   "Zap activity: {{count}}, {{sats}}, {{range}}": "ज़ैप गतिविधि: {{count}}, {{sats}}, {{range}}",
   "{{count}} zap_one": "{{count}} ज़ैप",
-  "{{count}} zap_other": "{{count}} ज़ैप्स"
+  "{{count}} zap_other": "{{count}} ज़ैप्स",
+  "Notes": "नोट्स",
+  "Filter notifications": "सूचनाएं फ़िल्टर करें",
+  "No notes yet.": "अभी तक कोई नोट नहीं।",
+  "No reactions yet.": "अभी तक कोई प्रतिक्रिया नहीं।",
+  "No zaps yet.": "अभी तक कोई ज़ैप नहीं।"
 }

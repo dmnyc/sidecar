@@ -2565,5 +2565,10 @@
   "Hide zap activity chart": "隱藏 Zap 活動圖表",
   "Show zap activity chart": "顯示 Zap 活動圖表",
   "Zap activity: {{count}}, {{sats}}, {{range}}": "Zap 活動：{{count}}，{{sats}}，{{range}}",
-  "{{count}} zap_other": "{{count}} 次 Zap"
+  "{{count}} zap_other": "{{count}} 次 Zap",
+  "Notes": "貼文",
+  "Filter notifications": "篩選通知",
+  "No notes yet.": "尚無貼文。",
+  "No reactions yet.": "尚無回應。",
+  "No zaps yet.": "尚無 Zap。"
 }

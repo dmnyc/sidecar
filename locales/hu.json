@@ -2662,5 +2662,10 @@
   "Show zap activity chart": "Zap-aktivitás grafikon megjelenítése",
   "Zap activity: {{count}}, {{sats}}, {{range}}": "Zap-aktivitás: {{count}}, {{sats}}, {{range}}",
   "{{count}} zap_one": "{{count}} zap",
-  "{{count}} zap_other": "{{count}} zap"
+  "{{count}} zap_other": "{{count}} zap",
+  "Notes": "Bejegyzések",
+  "Filter notifications": "Értesítések szűrése",
+  "No notes yet.": "Még nincsenek bejegyzések.",
+  "No reactions yet.": "Még nincsenek reakciók.",
+  "No zaps yet.": "Még nincsenek zapek."
 }

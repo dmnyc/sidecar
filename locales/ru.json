@@ -2856,5 +2856,10 @@
   "{{count}} zap_one": "{{count}} зап",
   "{{count}} zap_few": "{{count}} запа",
   "{{count}} zap_many": "{{count}} запов",
-  "{{count}} zap_other": "{{count}} запа"
+  "{{count}} zap_other": "{{count}} запа",
+  "Notes": "Заметки",
+  "Filter notifications": "Фильтр уведомлений",
+  "No notes yet.": "Заметок пока нет.",
+  "No reactions yet.": "Реакций пока нет.",
+  "No zaps yet.": "Запов пока нет."
 }

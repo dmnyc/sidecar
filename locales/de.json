@@ -2662,5 +2662,10 @@
   "Show zap activity chart": "Zap-Aktivitätsdiagramm anzeigen",
   "Zap activity: {{count}}, {{sats}}, {{range}}": "Zap-Aktivität: {{count}}, {{sats}}, {{range}}",
   "{{count}} zap_one": "{{count}} Zap",
-  "{{count}} zap_other": "{{count}} Zaps"
+  "{{count}} zap_other": "{{count}} Zaps",
+  "Notes": "Notizen",
+  "Filter notifications": "Benachrichtigungen filtern",
+  "No notes yet.": "Noch keine Notizen.",
+  "No reactions yet.": "Noch keine Reaktionen.",
+  "No zaps yet.": "Noch keine Zaps."
 }

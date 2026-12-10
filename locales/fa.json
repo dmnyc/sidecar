@@ -2662,5 +2662,10 @@
   "Show zap activity chart": "نمایش نمودار فعالیت زپ",
   "Zap activity: {{count}}, {{sats}}, {{range}}": "فعالیت زپ: {{count}}، {{sats}}، {{range}}",
   "{{count}} zap_one": "{{count}} زپ",
-  "{{count}} zap_other": "{{count}} زپ"
+  "{{count}} zap_other": "{{count}} زپ",
+  "Notes": "یادداشت‌ها",
+  "Filter notifications": "فیلتر کردن اعلان‌ها",
+  "No notes yet.": "هنوز یادداشتی نیست.",
+  "No reactions yet.": "هنوز واکنشی نیست.",
+  "No zaps yet.": "هنوز زپی نیست."
 }

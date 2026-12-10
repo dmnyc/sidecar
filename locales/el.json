@@ -2662,5 +2662,10 @@
   "Show zap activity chart": "Εμφάνιση γραφήματος δραστηριότητας zap",
   "Zap activity: {{count}}, {{sats}}, {{range}}": "Δραστηριότητα zap: {{count}}, {{sats}}, {{range}}",
   "{{count}} zap_one": "{{count}} zap",
-  "{{count}} zap_other": "{{count}} zaps"
+  "{{count}} zap_other": "{{count}} zaps",
+  "Notes": "Σημειώσεις",
+  "Filter notifications": "Φιλτράρισμα ειδοποιήσεων",
+  "No notes yet.": "Δεν υπάρχουν σημειώσεις ακόμα.",
+  "No reactions yet.": "Δεν υπάρχουν αντιδράσεις ακόμα.",
+  "No zaps yet.": "Δεν υπάρχουν zaps ακόμα."
 }

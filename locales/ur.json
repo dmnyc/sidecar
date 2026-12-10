@@ -2662,5 +2662,10 @@
   "Show zap activity chart": "زیپ سرگرمی کا چارٹ دکھائیں",
   "Zap activity: {{count}}, {{sats}}, {{range}}": "زیپ سرگرمی: {{count}}، {{sats}}، {{range}}",
   "{{count}} zap_one": "{{count}} زیپ",
-  "{{count}} zap_other": "{{count}} زیپس"
+  "{{count}} zap_other": "{{count}} زیپس",
+  "Notes": "نوٹس",
+  "Filter notifications": "اطلاعات فلٹر کریں",
+  "No notes yet.": "ابھی تک کوئی نوٹ نہیں۔",
+  "No reactions yet.": "ابھی تک کوئی ردِعمل نہیں۔",
+  "No zaps yet.": "ابھی تک کوئی زَیپ نہیں۔"
 }

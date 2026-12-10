@@ -15,7 +15,7 @@ const { startExtension, CHROME, sleep } = require('./helpers/real-extension');
 
 const opts = { skip: CHROME ? false : 'no Chrome found', timeout: 180000 };
 
-function makeZapReceipt(x, { createdAt, sats, by, noteId }) {
+function makeZapReceipt(x, { createdAt, sats, by, noteId, live = false }) {
   const req = x.sign({
     kind: 9734,
     created_at: createdAt - 1,
@@ -26,7 +26,8 @@ function makeZapReceipt(x, { createdAt, sats, by, noteId }) {
     ],
     content: '',
   }, by);
-  return x.put({
+  const send = live ? x.push : x.put;
+  return send({
     kind: 9735,
     created_at: createdAt,
     tags: [
@@ -177,7 +178,7 @@ test('zap activity graph: 24h/7d backfill, mute filter, scrubbing, persistence, 
 
     // 5. Live zap arrival updates chart count and sats in place.
     const liveNow = Math.floor(Date.now() / 1000);
-    makeZapReceipt(x, { createdAt: liveNow, sats: 800, by: 'bea', noteId: mine.id });
+    makeZapReceipt(x, { createdAt: liveNow, sats: 800, by: 'bea', noteId: mine.id, live: true });
     await x.waitFor(`document.querySelector('#modal .zap-chart-count')?.textContent === '3 zaps'`, 10000);
     assert.equal(await x.evaluate(`document.querySelector('#modal .zap-chart-sats')?.textContent`), '2k sats');
 
@@ -200,3 +201,118 @@ test('zap activity graph: 24h/7d backfill, mute filter, scrubbing, persistence, 
     assert.deepEqual(x.errors, []);
   } finally { x.close(); }
 });
+
+test('notification tabs: All, Notes, Reactions, Zaps, Polls, chart visibility, and live arrival', opts, async (t) => {
+  let x;
+  try { x = await startExtension(); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+  try {
+    const now = Math.floor(Date.now() / 1000);
+    const DAY = 86400;
+
+    x.put({ kind: 3, created_at: now - 9 * DAY, tags: [['p', x.bea]], content: '' }, 'me');
+    x.put({ kind: 0, created_at: now - 8 * DAY, tags: [], content: JSON.stringify({ name: 'Bea' }) }, 'bea');
+    const mine = x.put({ kind: 1, created_at: now - 7 * DAY, tags: [], content: 'My note' }, 'me');
+    // Include a poll of ours so Polls joins the same tab bar with no duplicate "All".
+    x.put({ kind: 1068, created_at: now - 6 * DAY, tags: [['option', 'a', 'A'], ['option', 'b', 'B'], ['polltype', 'singlechoice']], content: 'Test poll?' }, 'me');
+
+    const replyEv = x.put({
+      kind: 1,
+      created_at: now - 300,
+      tags: [['e', mine.id, '', 'root'], ['p', x.me]],
+      content: 'Hello from Bea',
+    }, 'bea');
+    const reactEv = x.put({
+      kind: 7,
+      created_at: now - 240,
+      tags: [['e', mine.id], ['p', x.me]],
+      content: '+',
+    }, 'bea');
+    const repostEv = x.put({
+      kind: 6,
+      created_at: now - 180,
+      tags: [['e', mine.id], ['p', x.me]],
+      content: '',
+    }, 'bea');
+    const recentZap = makeZapReceipt(x, { createdAt: now - 120, sats: 210, by: 'bea', noteId: mine.id });
+
+    await x.reload();
+
+    for (let i = 0; i < 15; i++) {
+      await x.evaluate(`document.getElementById('notif-bell-btn').click()`);
+      await sleep(1000);
+      const ok = await x.evaluate(`document.querySelectorAll('#modal .notif-item').length >= 4 && document.querySelectorAll('#modal .modal-tabs .modal-tab.icon-tab').length === 5`);
+      if (ok) break;
+      await x.evaluate(`document.querySelector('#modal .modal-x')?.click()`);
+      await sleep(500);
+    }
+
+    const readIds = () => x.evaluate(`[...document.querySelectorAll('#modal .notif-list .notif-item')].map((el) => el.dataset.notifId)`);
+    const chartVisible = () => x.evaluate(`!document.querySelector('#modal .zap-activity-section').classList.contains('hidden')`);
+
+    // 0. Single unified icon-tab bar: 5 icon tabs with accessible labels and SVG glyphs.
+    const tabMeta = await x.evaluate(`[...document.querySelectorAll('#modal .modal-tabs .modal-tab.icon-tab')].map((el) => ({
+      label: el.getAttribute('aria-label'),
+      hasSvg: !!el.querySelector('.tab-glyph svg'),
+    }))`);
+    assert.deepEqual(tabMeta, [
+      { label: 'All', hasSvg: true },
+      { label: 'Notes', hasSvg: true },
+      { label: 'Reactions', hasSvg: true },
+      { label: 'Zaps', hasSvg: true },
+      { label: 'Polls', hasSvg: true },
+    ]);
+
+    // 1. Default All: all 4 notifications shown, zap chart section visible.
+    assert.deepEqual(new Set(await readIds()), new Set([replyEv.id, reactEv.id, repostEv.id, recentZap.id]));
+    assert.equal(await chartVisible(), true);
+    assert.equal(await x.evaluate(`document.querySelector('#modal .modal-tabs .modal-tab[data-filter="all"]').classList.contains('active')`), true);
+
+    // 2. Notes: only reply shown, zap chart section hidden.
+    await x.evaluate(`document.querySelector('#modal .modal-tabs .modal-tab[data-filter="notes"]').click()`);
+    assert.deepEqual(await readIds(), [replyEv.id]);
+    assert.equal(await chartVisible(), false);
+
+    // 3. Reactions: emoji reaction + repost shown, zap chart section hidden.
+    await x.evaluate(`document.querySelector('#modal .modal-tabs .modal-tab[data-filter="reactions"]').click()`);
+    assert.deepEqual(new Set(await readIds()), new Set([reactEv.id, repostEv.id]));
+    assert.equal(await chartVisible(), false);
+
+    // 4. Zaps: only zap shown, zap chart section visible again.
+    await x.evaluate(`document.querySelector('#modal .modal-tabs .modal-tab[data-filter="zaps"]').click()`);
+    assert.deepEqual(await readIds(), [recentZap.id]);
+    assert.equal(await chartVisible(), true);
+
+    // 5. Polls tab switches pane, then tapping Zaps returns cleanly.
+    await x.evaluate(`document.querySelector('#modal .modal-tabs .modal-tab[aria-label="Polls"]').click()`);
+    assert.equal(await x.evaluate(`document.querySelector('#modal .notif-scroll').classList.contains('hidden')`), true);
+    await x.evaluate(`document.querySelector('#modal .modal-tabs .modal-tab[data-filter="zaps"]').click()`);
+    assert.equal(await x.evaluate(`document.querySelector('#modal .notif-scroll').classList.contains('hidden')`), false);
+    assert.deepEqual(await readIds(), [recentZap.id]);
+
+    // 6. Live reply while Zaps is active stays out of Zaps, then shows up in Notes.
+    await x.waitFor(`!document.querySelector('#modal .notif-refresh.spinning')`, 10000);
+    const liveReply = x.push({
+      kind: 1,
+      created_at: Math.floor(Date.now() / 1000),
+      tags: [['e', mine.id, '', 'root'], ['p', x.me]],
+      content: 'Live reply while filtered',
+    }, 'bea');
+    await sleep(1200);
+    assert.deepEqual(await readIds(), [recentZap.id], 'live reply must not appear under Zaps');
+
+    await x.evaluate(`document.querySelector('#modal .modal-tabs .modal-tab[data-filter="notes"]').click()`);
+    await x.waitFor(`[...document.querySelectorAll('#modal .notif-list .notif-item')].some((el) => el.dataset.notifId === ${JSON.stringify(liveReply.id)})`, 8000);
+    assert.deepEqual(new Set(await readIds()), new Set([replyEv.id, liveReply.id]));
+
+    // 7. Narrow 320px + RTL sanity on unified icon-tab bar (no overflow).
+    const tabOverflow = await x.evaluate(`(() => {
+      document.documentElement.dir = 'rtl';
+      document.getElementById('modal').style.width = '320px';
+      const bar = document.querySelector('#modal .modal-tabs');
+      return bar.scrollWidth > bar.clientWidth + 1;
+    })()`);
+    assert.equal(tabOverflow, false);
+    assert.deepEqual(x.errors, []);
+  } finally { x.close(); }
+});
+

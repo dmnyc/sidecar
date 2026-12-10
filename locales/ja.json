@@ -2565,5 +2565,10 @@
   "Hide zap activity chart": "Zapアクティビティのグラフを隠す",
   "Show zap activity chart": "Zapアクティビティのグラフを表示",
   "Zap activity: {{count}}, {{sats}}, {{range}}": "Zapアクティビティ: {{count}}、{{sats}}、{{range}}",
-  "{{count}} zap_other": "{{count}}件のZap"
+  "{{count}} zap_other": "{{count}}件のZap",
+  "Notes": "ノート",
+  "Filter notifications": "通知を絞り込む",
+  "No notes yet.": "ノートはまだありません。",
+  "No reactions yet.": "リアクションはまだありません。",
+  "No zaps yet.": "Zap はまだありません。"
 }

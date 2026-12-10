@@ -2565,5 +2565,10 @@
   "Hide zap activity chart": "잽 활동 차트 숨기기",
   "Show zap activity chart": "잽 활동 차트 보기",
   "Zap activity: {{count}}, {{sats}}, {{range}}": "잽 활동: {{count}}, {{sats}}, {{range}}",
-  "{{count}} zap_other": "잽 {{count}}건"
+  "{{count}} zap_other": "잽 {{count}}건",
+  "Notes": "노트",
+  "Filter notifications": "알림 필터",
+  "No notes yet.": "아직 노트가 없어요.",
+  "No reactions yet.": "아직 반응이 없어요.",
+  "No zaps yet.": "아직 잽이 없어요."
 }

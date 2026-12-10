@@ -2662,5 +2662,10 @@
   "Show zap activity chart": "Zap etkinliği grafiğini göster",
   "Zap activity: {{count}}, {{sats}}, {{range}}": "Zap etkinliği: {{count}}, {{sats}}, {{range}}",
   "{{count}} zap_one": "{{count}} zap",
-  "{{count}} zap_other": "{{count}} zap"
+  "{{count}} zap_other": "{{count}} zap",
+  "Notes": "Notlar",
+  "Filter notifications": "Bildirimleri filtrele",
+  "No notes yet.": "Henüz not yok.",
+  "No reactions yet.": "Henüz tepki yok.",
+  "No zaps yet.": "Henüz zap yok."
 }

@@ -2759,5 +2759,10 @@
   "Zap activity: {{count}}, {{sats}}, {{range}}": "פעילות זאפים: {{count}}, {{sats}}, {{range}}",
   "{{count}} zap_one": "זאפ {{count}}",
   "{{count}} zap_two": "{{count}} זאפים",
-  "{{count}} zap_other": "{{count}} זאפים"
+  "{{count}} zap_other": "{{count}} זאפים",
+  "Notes": "פוסטים",
+  "Filter notifications": "סינון התראות",
+  "No notes yet.": "אין עדיין פוסטים.",
+  "No reactions yet.": "אין עדיין תגובות.",
+  "No zaps yet.": "אין עדיין זאפים."
 }

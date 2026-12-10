@@ -9476,14 +9476,21 @@
       if (pubkey === state?.activePubkey) refreshBell();
     }
     if (_openNotifBell && _openNotifBell.pubkey === pubkey) {
-      if (eventsChanged) {
+      if (eventsChanged || zapsChanged) {
         // Re-checked against the EVENT, not the row's author: words, hashtags and
         // threads are properties of the note, and a zap's row carries the LNURL
         // service's pubkey rather than the zapper's.
         const ids = new Set(keep.map((e) => e.id));
-        _openNotifBell.list.querySelectorAll('.notif-item[data-notif-id]').forEach((el) => {
-          if (!ids.has(el.dataset.notifId)) el.remove();
-        });
+        if (cache.zaps7d) {
+          for (const id of cache.zaps7d.keys()) ids.add(id);
+        }
+        if (_openNotifBell.pruneIds) {
+          _openNotifBell.pruneIds(ids);
+        } else {
+          _openNotifBell.list.querySelectorAll('.notif-item[data-notif-id]').forEach((el) => {
+            if (!ids.has(el.dataset.notifId)) el.remove();
+          });
+        }
       }
       if (_openNotifBell.refreshZapChart) _openNotifBell.refreshZapChart();
     }
@@ -10822,8 +10829,9 @@
           }
         });
         cache.zaps7dLoadedAt = Date.now();
-        if (added > 0 && _openNotifBell && _openNotifBell.pubkey === pubkey && _openNotifBell.refreshZapChart) {
-          _openNotifBell.refreshZapChart();
+        if (added > 0 && _openNotifBell && _openNotifBell.pubkey === pubkey) {
+          if (_openNotifBell.refreshZapChart) _openNotifBell.refreshZapChart();
+          if (_openNotifBell.onZapHistory7d) _openNotifBell.onZapHistory7d();
         }
       } catch (_) {}
     })().finally(() => { cache.zaps7dRun = null; });
@@ -11349,6 +11357,15 @@
       || (modal.contains(document.activeElement) && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)));
   }
 
+  const NOTIF_FILTERS = ['all', 'notes', 'reactions', 'zaps'];
+  function matchesNotifFilter(ev, filter) {
+    if (!ev || !filter || filter === 'all') return true;
+    if (filter === 'zaps') return ev.kind === 9735;
+    if (filter === 'notes') return ev.kind === 1 || ev.kind === WEB_COMMENT_KIND;
+    if (filter === 'reactions') return ev.kind === 7 || ev.kind === 6;
+    return true;
+  }
+
   // `rebuilding` is the open sheet's list when this is the sheet re-sorting itself, not
   // something you asked for.
   async function showNotifModal(a, place, rebuilding) {
@@ -11423,8 +11440,8 @@
       return { inn: evs, out: [] };
     }
     const opened = sortArrivals(shown);
-    const events = opened.inn;
-    const offNet = opened.out;
+    const allEvents = opened.inn;
+    const allOffNet = opened.out;
     const offNetLabel = (n) => (spamOnly
       ? tn('{{count}} likely spam', '{{count}} likely spam', n)
       : tn('{{count}} from outside your network', '{{count}} from outside your network', n));
@@ -12083,6 +12100,10 @@
       });
       refreshBtn.appendChild(icon('refresh'));
       let zapWidget = null;
+      let activeFilter = place && NOTIF_FILTERS.includes(place.filter) ? place.filter : 'all';
+      // Which tab is up, for notifPlace. A tally opened from the Polls tab has to come back
+      // to the Polls tab, or the way back is only half a way back.
+      let onPollsTab = false;
       // auto: the sheet asking for itself on open. Same path as the button, without the
       // "No new notifications" toast, which answers a press nobody made.
       const runRefresh = async ({ auto = false } = {}) => {
@@ -12101,7 +12122,9 @@
             Promise.all([loadOwnPollIds(a.pubkey, askRelays), loadOwnNoteIds(a.pubkey, askRelays)]),
             new Promise((resolve) => setTimeout(resolve, auto ? 1500 : 5000)),
           ]);
-          const zap7dRefresh = _zapChartPrefs.open ? ensureZapHistory7d(a.pubkey, !auto) : Promise.resolve();
+          const zap7dRefresh = (_zapChartPrefs.open || activeFilter === 'zaps')
+            ? ensureZapHistory7d(a.pubkey, !auto)
+            : Promise.resolve();
           await refreshNotifCache(a.pubkey);
           await zap7dRefresh;
         } catch (_) {
@@ -12122,12 +12145,13 @@
         // this app cannot draw.
         const cacheNow = _notifCache.get(a.pubkey) || {};
         const added = cacheNow.refetchAdded || 0;
+        const refreshPlace = { filter: activeFilter, tab: onPollsTab ? 'polls' : 'all' };
         // AN EMPTY SHEET OVER A CACHE THAT HAS NOTES is never the right answer, whatever
         // the count says. Another run (startup's, finishing while this one waited) can have
         // brought them in and left this run counting zero new; history is never drawn into
         // an open sheet, so nothing else would. Build the list from the cache, quietly.
-        const drawnNothing = !list.children.length && !offNet.length && (cacheNow.events || []).length > 0;
-        if (!added && drawnNothing && refreshBtn.isConnected) return void showNotifModal(a);
+        const drawnNothing = !allEvents.length && !allOffNet.length && (cacheNow.events || []).length > 0;
+        if (!added && drawnNothing && refreshBtn.isConnected) return void showNotifModal(a, refreshPlace);
         if (refreshBtn.isConnected && zapWidget) zapWidget.refresh();
         if (!added) return auto ? undefined : toast(t('No new notifications'), 'success');
 
@@ -12139,7 +12163,7 @@
         // Streaming them into the open list instead is what shipped first, and it put
         // two-day-old notes above "just now" while leaving the page indices pointing at
         // the wrong slice of a list that had grown underneath them.
-        if (refreshBtn.isConnected) showNotifModal(a);
+        if (refreshBtn.isConnected) showNotifModal(a, refreshPlace);
         toast(tn('{{count}} new notification', '{{count}} new notifications', added), 'success');
       };
       refreshBtn.addEventListener('click', () => runRefresh());
@@ -12185,6 +12209,33 @@
       scroll.appendChild(zapWidget.el);
       scroll.appendChild(list);
 
+      // ONE ICON TAB BAR FOR THE BELL: All (bell), Notes (message-circle), Reactions (heart),
+      // Zaps (zap) — and Polls (bar-chart) beside them when the account has posted one.
+      // Same .modal-tab.icon-tab pattern as Library: identical visual weight across all 5
+      // tabs, no duplicate "All", never wraps in verbose translations or narrow panels, and
+      // the live poll count hangs off the icon corner via .tab-glyph.
+      const filterDefs = [
+        { id: 'all', label: t('All'), glyph: 'bell' },
+        { id: 'notes', label: t('Notes'), glyph: 'message-circle' },
+        { id: 'reactions', label: t('Reactions'), glyph: 'heart' },
+        { id: 'zaps', label: t('Zaps'), glyph: 'zap' },
+      ];
+      const filterBtns = new Map();
+      const tabs = h('div', { className: 'modal-tabs' });
+      tabs.setAttribute('role', 'tablist');
+      tabs.setAttribute('aria-label', t('Filter notifications'));
+      for (const f of filterDefs) {
+        const b = h('button', { className: 'modal-tab icon-tab', type: 'button', title: f.label });
+        b.dataset.filter = f.id;
+        b.setAttribute('role', 'tab');
+        b.setAttribute('aria-selected', f.id === activeFilter ? 'true' : 'false');
+        b.setAttribute('aria-label', f.label);
+        if (f.id === activeFilter) b.classList.add('active');
+        b.append(h('span', { className: 'tab-glyph' }, [icon(f.glyph)]));
+        filterBtns.set(f.id, b);
+        tabs.appendChild(b);
+      }
+
       // THE WAY BACK TO A POLL YOU POSTED, inside the bell rather than out of it.
       //
       // A vote notification is a one-shot route to a tally: it exists only if somebody
@@ -12203,28 +12254,41 @@
       // filters above. If that load has not landed the tab is simply absent, and Profile
       // still lists polls unconditionally.
       let pollPane = null;
-      // Which tab is up, for notifPlace. A tally opened from the Polls tab has to come back
-      // to the Polls tab, or the way back is only half a way back.
-      let onPollsTab = false;
+      let tabPolls = null;
+      let pickPolls = null;
       let showPollsTab = null;
+      function syncTabSelection() {
+        for (const [id, b] of filterBtns) {
+          const on = !onPollsTab && id === activeFilter;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+        }
+        if (tabPolls) {
+          tabPolls.classList.toggle('active', onPollsTab);
+          tabPolls.setAttribute('aria-selected', onPollsTab ? 'true' : 'false');
+        }
+      }
       if (accountHasPolls(a.pubkey)) {
-        const tabAll = h('button', { className: 'modal-tab active', type: 'button', textContent: t('All') });
-        const tabPolls = h('button', { className: 'modal-tab', type: 'button', textContent: t('Polls') });
-        const tabs = h('div', { className: 'modal-tabs' }, [tabAll, tabPolls]);
+        const pollsLabel = t('Polls');
+        tabPolls = h('button', { className: 'modal-tab icon-tab', type: 'button', title: pollsLabel });
+        tabPolls.setAttribute('role', 'tab');
+        tabPolls.setAttribute('aria-selected', 'false');
+        tabPolls.setAttribute('aria-label', pollsLabel);
+        const pollsGlyph = h('span', { className: 'tab-glyph' }, [icon('bar-chart')]);
+        tabPolls.append(pollsGlyph);
+        tabs.appendChild(tabPolls);
 
         // HOW MANY POLLS ARE IN THERE, which is the only thing a number beside a tab can
         // mean. It counted the open ones first, and beside a list of three rows showing two
         // of them running it simply read as a wrong number.
         //
-        // In a capsule rather than loose in the label: "Polls 3" is one string to the eye
-        // and the number has to be picked back out of it. Removed rather than shown as 0,
-        // because a zero on a tab reads as something broken. Tab width is flex: 1, so this
-        // appearing or changing never moves the slider.
+        // In a capsule hanging off the corner of the icon (via .tab-glyph, same as Library):
+        // removed rather than shown as 0, because a zero on a tab reads as something broken.
         const setCount = (n) => {
-          const cap = tabPolls.querySelector('.modal-tab-count');
+          const cap = pollsGlyph.querySelector('.modal-tab-count');
           if (!n) { if (cap) cap.remove(); return; }
           if (cap) cap.textContent = String(n);
-          else tabPolls.append(h('span', { className: 'modal-tab-count', textContent: String(n) }));
+          else pollsGlyph.append(h('span', { className: 'modal-tab-count', textContent: String(n) }));
         };
         // Seeded from the notification filters' own polls, which cost nothing and are
         // usually right, then corrected by the list when it answers. Live ones only:
@@ -12242,8 +12306,7 @@
         let filled = false;
         const pick = (polls) => {
           onPollsTab = polls;
-          tabAll.classList.toggle('active', !polls);
-          tabPolls.classList.toggle('active', polls);
+          syncTabSelection();
           scroll.classList.toggle('hidden', polls);
           pollPane.classList.toggle('hidden', !polls);
           // On the first switch only, so opening the bell never pays for a poll query
@@ -12265,14 +12328,8 @@
             });
           }
         };
-        tabAll.addEventListener('click', () => pick(false));
+        pickPolls = pick;
         tabPolls.addEventListener('click', () => pick(true));
-
-        modal.appendChild(tabs);
-        // Built per modal open rather than sitting in sidepanel.html like the other three
-        // bars, so this makes a fresh slider and ResizeObserver each time, both on a node
-        // that is discarded with the modal.
-        wireTabSlider(tabs, '.modal-tab');
         // The bar's selection can change from somewhere other than a click, which is what
         // moveSlider is hung on the node for. Not animated: arriving back where you were
         // is not a state change and should not read as one.
@@ -12281,6 +12338,12 @@
           if (tabs.moveSlider) tabs.moveSlider(tabPolls, false);
         };
       }
+
+      modal.appendChild(tabs);
+      // Built per modal open rather than sitting in sidepanel.html like the other three
+      // bars, so this makes a fresh slider and ResizeObserver each time, both on a node
+      // that is discarded with the modal.
+      wireTabSlider(tabs, '.modal-tab');
 
       modal.appendChild(scroll);
       if (pollPane) modal.appendChild(pollPane);
@@ -12292,12 +12355,58 @@
       // in sequence — empty, then a live arrival, then the end of the list — and drawing
       // twice meant the line changed under the reader.
       const panelQuote = pickQuote();
-      // A new account opens this to nothing at all, which is the least welcoming screen in
-      // the app and the one most likely to be someone's first.
-      let emptyMsg = events.length || offNet.length
-        ? null
-        : emptyQuote(t('Replies, reactions and zaps show up here.'), panelQuote);
-      if (emptyMsg) scroll.appendChild(emptyMsg);
+      let emptyMsg = null;
+      let thinNote = null;
+      let rebuildFoot = null;
+      let shown = 0;
+      let moreBtn = null;
+      let endNote = null;
+      let offNetBox = null;
+      let viewEvents = [];
+      let viewOffNet = [];
+      let viewIds = new Set();
+
+      function filterEmptyText(filter) {
+        if (filter === 'notes') return t('No notes yet.');
+        if (filter === 'reactions') return t('No reactions yet.');
+        if (filter === 'zaps') return t('No zaps yet.');
+        return t('Replies, reactions and zaps show up here.');
+      }
+
+      // Compute the filtered view for the active pill. For Zaps, also fold in any
+      // non-muted 7-day zap receipts fetched for the activity chart without altering
+      // `allEvents` (so switching back to All never introduces a chronological gap).
+      function computeView(filter) {
+        if (filter !== 'zaps') {
+          return {
+            inn: allEvents.filter((e) => matchesNotifFilter(e, filter)),
+            out: allOffNet.filter((e) => matchesNotifFilter(e, filter)),
+          };
+        }
+        const inn = allEvents.filter((e) => e.kind === 9735);
+        const out = allOffNet.filter((e) => e.kind === 9735);
+        const have = new Set([...inn, ...out].map((e) => e.id));
+        const c = _notifCache.get(a.pubkey);
+        const mute = _muteLists.get(a.pubkey);
+        if (c && c.zaps7d && c.zaps7d.size) {
+          const extras = [];
+          for (const ev of c.zaps7d.values()) {
+            if (!ev || ev.kind !== 9735 || !ev.id || have.has(ev.id)) continue;
+            if (ev.pubkey === a.pubkey) continue;
+            if (mute && mute.size && isMutedNotif(mute, ev)) continue;
+            have.add(ev.id);
+            extras.push(ev);
+          }
+          if (extras.length) {
+            const part = sortArrivals(extras);
+            inn.push(...part.inn);
+            out.push(...part.out);
+            inn.sort((x, y) => y.created_at - x.created_at);
+            out.sort((x, y) => y.created_at - x.created_at);
+          }
+        }
+        return { inn, out };
+      }
 
       // REBUILD NETWORK, from the bell. A thin network sorts nearly everything outside it, and
       // the bell then looks empty with the answer three screens away in Settings. The button
@@ -12315,25 +12424,15 @@
           b.disabled = true;
           b.textContent = t('Rebuilding…');
           try { await rebuildWot(); } catch (_) {}
+          const currentPlace = notifPlace();
           closeModal();
-          showNotifModal(a, place);
+          showNotifModal(a, currentPlace);
         });
         return b;
-      }
-      // Nothing from your network, and plenty from outside it: say so above the group, where
-      // the eye lands, instead of leaving an empty list over a collapsed count.
-      let thinNote = null;
-      if (!events.length && offNet.length && !spamOnly) {
-        thinNote = scroll.appendChild(h('p', { className: 'notif-offnet-note notif-thin' }, [
-          ...networkSize(),
-          document.createTextNode(t('Nothing from your network here. If that looks wrong, rebuild it.') + ' '),
-          rebuildNetworkBtn(),
-        ]));
       }
       // AND AT THE FOOT, small, under Load more (or the empty state, or the end note): the
       // place someone who scrolled down looking for what is missing ends up. Only while the
       // bell is sorting by a network, and not while the line at the top already offers it.
-      let rebuildFoot = null;
       function placeRebuildFoot() {
         if (!wotSet || thinNote) return;
         if (!rebuildFoot) {
@@ -12351,10 +12450,6 @@
         if (emptyMsg) { emptyMsg.remove(); emptyMsg = null; }
       }
 
-      let shown = 0;
-      let moreBtn = null;
-      let endNote = null;
-
       // THE BOTTOM OF THE LIST, wherever the list came from.
       //
       // This used to be built inline in loadMore, which meant it only ever appeared for a
@@ -12370,15 +12465,14 @@
       // The out-of-network group: collapsed, counted, and never emptied into the void. It
       // sits between the list and the end note, so "you're all caught up" still reads as
       // the end of the list you actually came for.
-      let offNetBox = null;
       function showOffNet() {
-        if (offNetBox || !offNet.length) return;
+        if (offNetBox || !viewOffNet.length) return;
         offNetBox = h('div', { className: 'notif-offnet' });
         const inner = h('div', { className: 'notif-offnet-list hidden' });
         const chev = icon('chevron-down');
         const toggle = h('button', { className: 'notif-offnet-toggle' }, [
           chev,
-          h('span', { textContent: offNetLabel(offNet.length) }),
+          h('span', { textContent: offNetLabel(viewOffNet.length) }),
         ]);
         let open = false;
         toggle.addEventListener('click', () => {
@@ -12390,7 +12484,7 @@
           // The note is already in there, so "empty" means no rows yet, and each row is
           // inserted BEFORE it to keep the explanation at the foot of the group.
           if (open && inner.children.length <= 1) {
-            offNet.forEach((ev) => inner.insertBefore(buildItem(ev), note));
+            viewOffNet.forEach((ev) => inner.insertBefore(buildItem(ev), note));
           }
         });
         // The question people ask HERE is "what is this and how do I turn it off", and
@@ -12426,25 +12520,37 @@
         else scroll.appendChild(offNetBox);
       }
 
+      // What this sheet holds, so a page of history adds only what it has not drawn.
+      const drawnIds = new Set([...allEvents, ...allOffNet].map((e) => e.id));
+      // Anything older than this is history the sheet has not seen; newer is live or drawn.
+      let oldestDrawn = [...allEvents, ...allOffNet].reduce((m, e) => Math.min(m, e.created_at), Infinity);
+
       // A NOTIFICATION ARRIVING WHILE THE BELL IS OPEN goes through the same sort as one
       // that was already cached. It used to be prepended straight to the list, so a
       // stranger landing while you watched went to the top and was only sorted the next
       // time you reopened — which is exactly when someone is most likely to be looking.
       function addLive(ev) {
-        clearEmptyMessage();
         if (ev && ev.kind === 9735) {
           const c = _notifCache.get(a.pubkey);
           if (c && c.zaps7d && ev.id) c.zaps7d.set(ev.id, ev);
           if (zapWidget) zapWidget.refresh();
         }
+        if (ev && ev.id) drawnIds.add(ev.id);
         // A stranger's reply is judged with their others already here, and joins the list if
         // it clears the spam check, as it would have had it been there when the bell opened.
-        if (sortArrivals([ev], offNet.filter((x) => x.pubkey === ev.pubkey)).out.length) {
-          offNet.unshift(ev);
+        const isOut = sortArrivals([ev], allOffNet.filter((x) => x.pubkey === ev.pubkey)).out.length > 0;
+        if (isOut) allOffNet.unshift(ev);
+        else allEvents.unshift(ev);
+
+        if (!matchesNotifFilter(ev, activeFilter) || (ev && ev.id && viewIds.has(ev.id))) return;
+        if (ev && ev.id) viewIds.add(ev.id);
+        clearEmptyMessage();
+        if (isOut) {
+          viewOffNet.unshift(ev);
           showOffNet();
           if (offNetBox) {
             const lbl = offNetBox.querySelector('.notif-offnet-toggle span');
-            if (lbl) lbl.textContent = offNetLabel(offNet.length);
+            if (lbl) lbl.textContent = offNetLabel(viewOffNet.length);
             // Only when the group is already expanded; collapsed, the count IS the update.
             const inner = offNetBox.querySelector('.notif-offnet-list');
             if (inner && inner.children.length > 1) inner.prepend(buildItem(ev));
@@ -12453,13 +12559,15 @@
         }
         // One from the network answers the "nothing from your network" line.
         if (thinNote) { thinNote.remove(); thinNote = null; }
+        viewEvents.unshift(ev);
+        shown++;
         list.prepend(buildItem(ev));
         showEndNote();
       }
 
       function showEndNote() {
         if (endNote || moreBtn) return;
-        if (!list.children.length && !offNet.length) return;
+        if (!list.children.length && !viewOffNet.length) return;
         showOffNet();
         const sub = h('p', { className: 'notif-end-sub' });
         let profileUrl = '';
@@ -12485,7 +12593,7 @@
 
       // The next page of what is already here.
       function showNextPage() {
-        const next = events.slice(shown, shown + PAGE);
+        const next = viewEvents.slice(shown, shown + PAGE);
         next.forEach((ev) => list.appendChild(buildItem(ev)));
         shown += next.length;
       }
@@ -12500,7 +12608,7 @@
       // Load more stays while there is a page in hand OR older history to ask for; the end
       // note takes its place only when neither is left.
       function syncMore() {
-        if (shown < events.length || ((events.length || offNet.length) && olderToAsk())) {
+        if (shown < viewEvents.length || ((allEvents.length || allOffNet.length) && olderToAsk())) {
           if (!moreBtn) {
             moreBtn = h('button', { className: 'notif-load-more', textContent: t('Load more') });
             moreBtn.addEventListener('click', loadMore);
@@ -12517,11 +12625,6 @@
         placeRebuildFoot();
       }
 
-      // What this sheet holds, so a page of history adds only what it has not drawn.
-      const drawnIds = new Set([...events, ...offNet].map((e) => e.id));
-      // Anything older than this is history the sheet has not seen; newer is live or drawn.
-      let oldestDrawn = [...events, ...offNet].reduce((m, e) => Math.min(m, e.created_at), Infinity);
-
       // A page from the relays, sorted the way this sheet sorted the rest: muted dropped,
       // in-network appended to the list, the rest counted into the collapsed group.
       function takeOlderFromCache() {
@@ -12533,17 +12636,29 @@
         if (!fresh.length) return;
         for (const e of fresh) { drawnIds.add(e.id); oldestDrawn = Math.min(oldestDrawn, e.created_at); }
         const part = sortArrivals(fresh);
-        events.push(...part.inn);
-        if (part.out.length) {
-          offNet.push(...part.out);
+        allEvents.push(...part.inn);
+        if (part.out.length) allOffNet.push(...part.out);
+
+        const matchInn = part.inn.filter((e) => matchesNotifFilter(e, activeFilter) && !viewIds.has(e.id));
+        const matchOut = part.out.filter((e) => matchesNotifFilter(e, activeFilter) && !viewIds.has(e.id));
+        for (const e of matchInn) viewIds.add(e.id);
+        for (const e of matchOut) viewIds.add(e.id);
+        if (matchInn.length) {
+          clearEmptyMessage();
+          if (thinNote) { thinNote.remove(); thinNote = null; }
+          viewEvents.push(...matchInn);
+        }
+        if (matchOut.length) {
+          clearEmptyMessage();
+          viewOffNet.push(...matchOut);
           if (offNetBox) {
             const lbl = offNetBox.querySelector('.notif-offnet-toggle span');
-            if (lbl) lbl.textContent = offNetLabel(offNet.length);
+            if (lbl) lbl.textContent = offNetLabel(viewOffNet.length);
             const inner = offNetBox.querySelector('.notif-offnet-list');
             const note = inner && inner.querySelector('.notif-offnet-note');
             // Only when expanded; collapsed, the count is the update.
-            if (inner && note && inner.children.length > 1) part.out.forEach((ev) => inner.insertBefore(buildItem(ev), note));
-          } else if (endNote || moreBtn) {
+            if (inner && note && inner.children.length > 1) matchOut.forEach((ev) => inner.insertBefore(buildItem(ev), note));
+          } else if (endNote || moreBtn || !viewEvents.length) {
             showOffNet();
           }
         }
@@ -12552,7 +12667,7 @@
       // A page in hand is drawn at once. Past it, the relays are asked for the next
       // screenful back, with the button saying so while they answer.
       async function loadMore() {
-        if (shown < events.length) { showNextPage(); syncMore(); return; }
+        if (shown < viewEvents.length) { showNextPage(); syncMore(); return; }
         const c = _notifCache.get(a.pubkey);
         if (!c || !c.loadOlder || !moreBtn) { syncMore(); return; }
         const btn = moreBtn;
@@ -12568,14 +12683,76 @@
         if (typeof zapWidget !== 'undefined' && zapWidget) zapWidget.refresh();
       }
 
-      // An empty main list can still have notifications in the outside-network group.
-      // Run the end-of-list render for that case so its toggle remains reachable.
-      // Nothing from the network but some from outside it: the group is drawn straight away,
-      // under the line that says so, rather than only after Load more has run dry. Load more
-      // then sits above it, as it does whenever the group is up.
-      if (!events.length && offNet.length) showOffNet();
-      if (events.length || offNet.length) { showNextPage(); syncMore(); }
-      else placeRebuildFoot();
+      function renderView(filter, pagesToShow = 1) {
+        activeFilter = NOTIF_FILTERS.includes(filter) ? filter : 'all';
+        syncTabSelection();
+        const showChart = activeFilter === 'all' || activeFilter === 'zaps';
+        if (zapWidget) {
+          zapWidget.el.classList.toggle('hidden', !showChart);
+          if (showChart) zapWidget.refresh();
+        }
+
+        // Clear any previously rendered list chrome before drawing this filter's rows.
+        list.innerHTML = '';
+        if (emptyMsg) { emptyMsg.remove(); emptyMsg = null; }
+        if (thinNote) { thinNote.remove(); thinNote = null; }
+        if (offNetBox) { offNetBox.remove(); offNetBox = null; }
+        if (moreBtn) { moreBtn.remove(); moreBtn = null; }
+        if (endNote) { endNote.remove(); endNote = null; }
+        if (rebuildFoot) { rebuildFoot.remove(); rebuildFoot = null; }
+        shown = 0;
+
+        const nextView = computeView(activeFilter);
+        viewEvents = nextView.inn;
+        viewOffNet = nextView.out;
+        viewIds = new Set([...viewEvents, ...viewOffNet].map((e) => e.id));
+
+        if (!viewEvents.length && !viewOffNet.length) {
+          emptyMsg = activeFilter === 'all'
+            ? emptyQuote(t('Replies, reactions and zaps show up here.'), panelQuote)
+            : h('p', { className: 'notif-filter-empty', textContent: filterEmptyText(activeFilter) });
+          scroll.appendChild(emptyMsg);
+        }
+
+        // Nothing from your network, and plenty from outside it: say so above the group, where
+        // the eye lands, instead of leaving an empty list over a collapsed count.
+        if (!viewEvents.length && viewOffNet.length && !spamOnly) {
+          thinNote = scroll.appendChild(h('p', { className: 'notif-offnet-note notif-thin' }, [
+            ...networkSize(),
+            document.createTextNode(t('Nothing from your network here. If that looks wrong, rebuild it.') + ' '),
+            rebuildNetworkBtn(),
+          ]));
+        }
+
+        // An empty main list can still have notifications in the outside-network group.
+        // Run the end-of-list render for that case so its toggle remains reachable.
+        // Nothing from the network but some from outside it: the group is drawn straight away,
+        // under the line that says so, rather than only after Load more has run dry. Load more
+        // then sits above it, as it does whenever the group is up.
+        if (!viewEvents.length && viewOffNet.length) showOffNet();
+        if (viewEvents.length || viewOffNet.length || ((allEvents.length || allOffNet.length) && olderToAsk())) {
+          const targetPages = Math.max(1, pagesToShow || 1);
+          for (let i = 0; i < targetPages && (i === 0 || shown < viewEvents.length); i++) showNextPage();
+          syncMore();
+        } else {
+          placeRebuildFoot();
+        }
+      }
+
+      for (const [id, b] of filterBtns) {
+        b.addEventListener('click', () => {
+          const wasPolls = onPollsTab;
+          if (wasPolls && pickPolls) pickPolls(false);
+          if (id === activeFilter && !wasPolls) return;
+          if (id !== activeFilter) {
+            scroll.scrollTop = 0;
+            renderView(id, 1);
+            if (id === 'zaps') ensureZapHistory7d(a.pubkey, false);
+          } else {
+            syncTabSelection();
+          }
+        });
+      }
 
       // Back to where you were. The pages first — scrolling to an offset that nothing has
       // been rendered into yet would just clamp to the bottom of a short list — and then
@@ -12584,10 +12761,9 @@
       // Not exact by construction: a notification that arrived while you were away makes
       // the list taller, so the offset lands a row or two off. Which is the right kind of
       // wrong — the alternative is the top of the list, every time.
-      if (place && place.pages > 1) {
-        for (let i = 1; i < place.pages && shown < events.length; i++) showNextPage();
-        syncMore();
-      }
+      renderView(activeFilter, place && place.pages > 1 ? place.pages : 1);
+      if (tabs.moveSlider) tabs.moveSlider(filterBtns.get(activeFilter), false);
+      if (activeFilter === 'zaps') ensureZapHistory7d(a.pubkey, false);
       if (place && place.scrollTop) {
         const want = place.scrollTop;
         // A task rather than a frame: rAF does not run while the document is hidden, and
@@ -12607,12 +12783,49 @@
         pages: Math.max(1, Math.ceil(shown / PAGE)),
         scrollTop: scroll.scrollTop,
         tab: onPollsTab ? 'polls' : 'all',
+        filter: activeFilter,
       });
 
       // Let a live event arriving while this modal is open (see addEvent in
       // initNotifSubs) prepend straight into the visible list.
       _openNotifBell = { pubkey: a.pubkey, list, buildItem, clearEmptyMessage, showEndNote, addLive };
       _openNotifBell.refreshZapChart = () => { if (zapWidget) zapWidget.refresh(); };
+      _openNotifBell.onZapHistory7d = () => {
+        if (activeFilter !== 'zaps' || !list.isConnected || notifSheetBusy(modal)) return;
+        const next = computeView('zaps');
+        const hasNew = next.inn.some((e) => !viewIds.has(e.id)) || next.out.some((e) => !viewIds.has(e.id));
+        if (!hasNew) return;
+        const top = scroll.scrollTop;
+        renderView('zaps', Math.max(1, Math.ceil(shown / PAGE)));
+        if (top) scroll.scrollTop = top;
+      };
+      _openNotifBell.pruneIds = (ids) => {
+        const keepInPlace = (arr) => {
+          for (let i = arr.length - 1; i >= 0; i--) {
+            if (!ids.has(arr[i].id)) arr.splice(i, 1);
+          }
+        };
+        keepInPlace(allEvents);
+        keepInPlace(allOffNet);
+        keepInPlace(viewEvents);
+        keepInPlace(viewOffNet);
+        for (const id of [...viewIds]) if (!ids.has(id)) viewIds.delete(id);
+        list.querySelectorAll('.notif-item[data-notif-id]').forEach((el) => {
+          if (!ids.has(el.dataset.notifId)) el.remove();
+        });
+        if (offNetBox) {
+          offNetBox.querySelectorAll('.notif-item[data-notif-id]').forEach((el) => {
+            if (!ids.has(el.dataset.notifId)) el.remove();
+          });
+          if (!viewOffNet.length) {
+            offNetBox.remove();
+            offNetBox = null;
+          } else {
+            const lbl = offNetBox.querySelector('.notif-offnet-toggle span');
+            if (lbl) lbl.textContent = offNetLabel(viewOffNet.length);
+          }
+        }
+      };
 
       // SORTED AGAIN WHEN WHAT IT SORTS BY ARRIVES. The sheet opens with whatever is warm, and
       // a network still building or a model still loading used to leave it sorted without them
@@ -12698,7 +12911,7 @@
       //    npub (whatever wasn't already cached).
       (async () => {
         const need = new Set();
-        events.forEach((e) => {
+        allEvents.forEach((e) => {
           need.add(zapSender(e)); // the zapper for zaps, the author otherwise
           if ((e.kind === 1 || e.kind === WEB_COMMENT_KIND) && e.content) {
             const re = /nostr:(npub1[0-9a-z]+|nprofile1[0-9a-z]+)/g;
@@ -12732,7 +12945,7 @@
         // Re-clean note snippets too — cleanSnippet falls back to a truncated
         // bech32 for @mentions whose profile wasn't cached yet at build time,
         // and that first pass never gets revisited otherwise.
-        const eventsById = new Map(events.map((e) => [e.id, e]));
+        const eventsById = new Map(allEvents.map((e) => [e.id, e]));
         modal.querySelectorAll('.notif-content[data-note-id]').forEach((el) => {
           const e = eventsById.get(el.dataset.noteId);
           if (!e) return;

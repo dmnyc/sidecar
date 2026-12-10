@@ -2565,5 +2565,10 @@
   "Hide zap activity chart": "ซ่อนกราฟกิจกรรม Zap",
   "Show zap activity chart": "แสดงกราฟกิจกรรม Zap",
   "Zap activity: {{count}}, {{sats}}, {{range}}": "กิจกรรม Zap: {{count}}, {{sats}}, {{range}}",
-  "{{count}} zap_other": "{{count}} Zap"
+  "{{count}} zap_other": "{{count}} Zap",
+  "Notes": "โน้ต",
+  "Filter notifications": "กรองการแจ้งเตือน",
+  "No notes yet.": "ยังไม่มีโน้ต",
+  "No reactions yet.": "ยังไม่มีการตอบสนอง",
+  "No zaps yet.": "ยังไม่มีแซป"
 }

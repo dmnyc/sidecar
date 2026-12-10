@@ -3050,5 +3050,10 @@
   "{{count}} zap_two": "{{count}} زاب",
   "{{count}} zap_few": "{{count}} زابات",
   "{{count}} zap_many": "{{count}} زابًا",
-  "{{count}} zap_other": "{{count}} زاب"
+  "{{count}} zap_other": "{{count}} زاب",
+  "Notes": "المنشورات",
+  "Filter notifications": "تصفية الإشعارات",
+  "No notes yet.": "لا توجد منشورات بعد.",
+  "No reactions yet.": "لا توجد تفاعلات بعد.",
+  "No zaps yet.": "لا توجد زابات بعد."
 }

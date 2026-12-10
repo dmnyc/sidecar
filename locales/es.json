@@ -2759,5 +2759,10 @@
   "Zap activity: {{count}}, {{sats}}, {{range}}": "Actividad de zaps: {{count}}, {{sats}}, {{range}}",
   "{{count}} zap_one": "{{count}} zap",
   "{{count}} zap_many": "{{count}} zaps",
-  "{{count}} zap_other": "{{count}} zaps"
+  "{{count}} zap_other": "{{count}} zaps",
+  "Notes": "Notas",
+  "Filter notifications": "Filtrar notificaciones",
+  "No notes yet.": "Aún no hay notas.",
+  "No reactions yet.": "Aún no hay reacciones.",
+  "No zaps yet.": "Aún no hay zaps."
 }
