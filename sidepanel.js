@@ -4146,11 +4146,20 @@
     let followsReady = false;
     const paint = () => {
       if (seq !== searchAcSeq) return;
-      const seen = new Set(locals.map((c) => c.pubkey));
-      const merged = locals.slice();
-      for (const g of globals) { if (!seen.has(g.pubkey)) { seen.add(g.pubkey); merged.push(g); } }
+      const localByPk = new Map(locals.map((c) => [c.pubkey, c]));
+      const localRanked = window.SidecarCore.rankPersonCandidates(rankByTrust(locals.slice(), follows), q, (c) => c.tier || 0);
+      const localTop = localRanked.slice(0, 8);
+      const seen = new Set(localTop.map((c) => c.pubkey));
+      const merged = localTop.slice();
+      for (const g of globals) {
+        if (!seen.has(g.pubkey)) {
+          seen.add(g.pubkey);
+          merged.push(localByPk.get(g.pubkey) || g);
+        }
+      }
       const ask = askEl || (reAsk && followsReady && !merged.length && !searchReAskDismissed ? reAsk : null);
-      renderSearchResults(rankByTrust(merged, follows).slice(0, 8), globalPending, ask);
+      const ranked = window.SidecarCore.rankPersonCandidates(rankByTrust(merged, follows), q, (c) => c.tier || 0);
+      renderSearchResults(ranked, globalPending, ask);
     };
 
     const cached = (followListCache && followListPubkey === state.activePubkey) ? followListCache : null;
@@ -16746,7 +16755,7 @@
       return results.map((r) => {
         let name = r.name;
         if (!name) { try { name = shortNpub(NT.nip19.npubEncode(r.pubkey)); } catch (_) { name = r.pubkey.slice(0, 10) + '…'; } }
-        return { pubkey: r.pubkey, name, picture: r.picture };
+        return { pubkey: r.pubkey, name, picture: r.picture, aka: Array.isArray(r.aka) ? r.aka : [] };
       });
     } catch (_) { return []; }
   }

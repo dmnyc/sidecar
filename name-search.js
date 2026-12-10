@@ -116,28 +116,94 @@
   const clamp = (s, n) => (s.length > n ? s.slice(0, n) : s);
   const plainName = (v) => (typeof v === 'string' ? clamp(v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim(), 80) : '');
   const imageUrl = (v) => (typeof v === 'string' && v.length <= 2048 && /^https?:\/\/[^\s]+$/i.test(v) ? v : null);
+  const MAX_VERIFY = 64;
+  const MAX_EVENTS = 256;
+  const ADDRESS_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+  const WORD_CHAR_RE = /[\p{L}\p{N}]/u;
 
-  // Search answers as [{ pubkey, name, picture }], in the order the relay ranked them. Only
-  // a kind 0 that verifies and names a real key counts, one profile per key (the newest),
-  // and at most LIMIT: a relay is not obliged to honor the limit it was sent. `name` is null
-  // when the profile has none, and the page shows a short npub in its place.
-  function profiles(events, verify) {
+  function akaOf(c) {
+    if (!c || typeof c !== 'object') return [];
+    const out = [];
+    for (const v of [c.display_name, c.displayName, c.name, c.nip05, c.lud16]) {
+      if (typeof v !== 'string') continue;
+      const s = v.trim().toLowerCase().replace(/^_@/, '');
+      if (s && s.length <= 200 && !out.includes(s)) out.push(s);
+    }
+    return out;
+  }
+
+  function scoreText(text, q, raw) {
+    if (!text) return 0;
+    if (text === q) return 6;
+    if (text.startsWith(q)) return 4;
+    let idx = text.indexOf(q);
+    if (idx === -1) return 0;
+    while (idx !== -1) {
+      if (!WORD_CHAR_RE.test(text[idx - 1])) return 3;
+      if (raw && raw.length === text.length && /[a-z]/.test(raw[idx - 1]) && /[A-Z]/.test(raw[idx])) return 3;
+      idx = text.indexOf(q, idx + 1);
+    }
+    return 2;
+  }
+
+  function profileMatchScore(p, q) {
+    let best = 0;
+    if (p.name) best = Math.max(best, scoreText(p.name.toLowerCase(), q, p.name));
+    const queryIsAddr = q.includes('@') || q.includes('.');
+    for (const s of p.aka || []) {
+      if (ADDRESS_RE.test(s)) {
+        if (queryIsAddr) best = Math.max(best, Math.min(5, scoreText(s, q)));
+        else {
+          const at = s.indexOf('@');
+          const localScore = Math.min(5, scoreText(s.slice(0, at), q));
+          if (localScore > 0) best = Math.max(best, localScore);
+          else if (s.slice(at + 1).includes(q)) best = Math.max(best, 1);
+        }
+      } else {
+        best = Math.max(best, scoreText(s, q));
+      }
+    }
+    return best;
+  }
+
+  // Search answers as [{ pubkey, name, picture, aka }], in the order the relay ranked them.
+  // Only a kind 0 that verifies and names a real key counts, one profile per key (the newest),
+  // and at most LIMIT: a relay is not obliged to honor the limit it was sent. When `query` is
+  // provided, direct name/handle matches (e.g. official accounts Brainstorm appends after
+  // domain-matched results past `limit`) are stably promoted ahead of domain/bio-only matches
+  // before slicing to LIMIT, while preserving relay order within ties. `name` is null when the
+  // profile has none, and the page shows a short npub in its place.
+  function profiles(events, verify, query) {
     const newest = new Map();
     const order = [];
+    let inspected = 0;
     for (const ev of events || []) {
+      if (++inspected > MAX_EVENTS) break;
       if (!ev || ev.kind !== 0 || typeof ev.pubkey !== 'string' || !HEX64.test(ev.pubkey)) continue;
-      try { if (verify && !verify(ev)) continue; } catch (_) { continue; }
       const pk = ev.pubkey.toLowerCase();
       const had = newest.get(pk);
+      if (!had && order.length >= MAX_VERIFY) continue;
+      try { if (verify && !verify(ev)) continue; } catch (_) { continue; }
       if (!had) order.push(pk);
       if (!had || (ev.created_at || 0) > (had.created_at || 0)) newest.set(pk, ev);
     }
-    return order.slice(0, LIMIT).map((pk) => {
+    const items = order.map((pk) => {
       let c = {};
       try { const v = JSON.parse(newest.get(pk).content); if (v && typeof v === 'object') c = v; } catch (_) { /* a profile with no readable content */ }
       const name = plainName(c.display_name) || plainName(c.displayName) || plainName(c.name) || null;
-      return { pubkey: pk, name, picture: imageUrl(c.picture) };
+      return { pubkey: pk, name, picture: imageUrl(c.picture), aka: akaOf(c) };
     });
+    const q = typeof query === 'string' ? query.trim().toLowerCase() : '';
+    if (!q) return items.slice(0, LIMIT);
+    return items
+      .map((item, i) => {
+        const score = profileMatchScore(item, q);
+        const band = score >= 3 ? 2 : score === 2 ? 1 : 0;
+        return { item, i, score, band };
+      })
+      .sort((a, b) => (b.band - a.band) || (b.score - a.score) || (a.i - b.i))
+      .slice(0, LIMIT)
+      .map((x) => x.item);
   }
 
   // The relays an account lists for search (kind 10007, the public relay tags), kept for a
@@ -250,24 +316,24 @@
     if (p.source !== 'default') {
       // The user's own choice: those relays, and no others.
       const r = await askChosen(pool, p.relays.slice(0, 3), q, verify);
-      return { results: profiles(r.events, verify), failed: !r.answered };
+      return { results: profiles(r.events, verify, q), failed: !r.answered };
     }
     if (Date.now() >= downUntil) {
       const r = await ask(pool, [SEARCH_RELAY], { kinds: [0], search: q + ' observer:' + HOUSE_OBSERVER, limit: LIMIT }, ASK_MS);
       if (r.answered) {
-        const ranked = profiles(r.events, verify);
+        const ranked = profiles(r.events, verify, q);
         if (ranked.length) return { results: ranked, failed: false };
         // Below the house observer's trust floor (new, quiet, or test accounts): retry once
         // without the spam floor so the search does not come up blank.
         const unranked = await ask(pool, [SEARCH_RELAY], { kinds: [0], search: q + ' observer:' + HOUSE_OBSERVER + ' include:spam', limit: LIMIT }, ASK_MS);
-        return { results: profiles(unranked.events, verify), failed: false };
+        return { results: profiles(unranked.events, verify, q), failed: false };
       }
       downUntil = Date.now() + DOWN_MS;
     }
     const own = (await accountSearchRelays(pool, deps.pubkey, deps.readRelays || (async () => []))).filter((u) => !sameRelay(u, SEARCH_RELAY));
     if (!own.length) return { results: [], failed: true };
     const r = await ask(pool, own, { kinds: [0], search: q, limit: LIMIT }, ASK_MS);
-    return { results: profiles(r.events, verify), failed: !r.answered };
+    return { results: profiles(r.events, verify, q), failed: !r.answered };
   }
 
   // For tests: forget what a run remembered.

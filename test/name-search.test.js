@@ -320,3 +320,24 @@ test('a pool that throws is a failure, never an exception', async () => {
   const pool = { subscribeMany() { throw new Error('socket'); } };
   assert.deepEqual(plain(await NS.search('ali', deps(pool, { readRelays: async () => { throw new Error('x'); } }))), { results: [], failed: true });
 });
+
+test('direct name matches returned past limit:8 (e.g. Primal/Snort after domain-only hits) are promoted instead of dropped', async () => {
+  const domainHits = [];
+  for (let i = 1; i <= 9; i++) {
+    domainHits.push(profile(i, { display_name: 'Member ' + i, nip05: 'm' + i + '@primal.net', lud16: 'm' + i + '@primal.net' }));
+  }
+  const official = profile(10, { display_name: 'primal', name: 'primal', nip05: 'primal@primal.net' });
+  const pool = scriptedPool(() => [...domainHits, official]);
+  const out = await NS.search('primal', deps(pool));
+  assert.equal(out.results.length, 8);
+  assert.equal(out.results[0].name, 'primal', 'exact name match past index 7 must not be sliced off');
+  assert.equal(out.results[0].pubkey, pk(10));
+});
+
+test('within equal match quality, the search relay’s own ranking order is preserved', async () => {
+  const real = profile(1, { display_name: 'fiatjaf', name: 'fiatjaf' });
+  const copy = profile(2, { display_name: 'fiatjaf', name: 'fiatjaf' });
+  const pool = scriptedPool(() => [real, copy]);
+  const out = await NS.search('fiatjaf', deps(pool));
+  assert.deepEqual(plain(out.results).map((r) => r.pubkey), [pk(1), pk(2)]);
+});
