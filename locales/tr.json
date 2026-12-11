@@ -2711,5 +2711,9 @@
   "Auto": "Otomatik",
   "Format": "Biçim",
   "Quality": "Kalite",
-  "PNG is lossless": "PNG kayıpsızdır"
+  "PNG is lossless": "PNG kayıpsızdır",
+  "Fit": "Sığdır",
+  "Zoom in": "Yakınlaştır",
+  "Zoom out": "Uzaklaştır",
+  "Reset zoom": "Yakınlaştırmayı sıfırla"
 }

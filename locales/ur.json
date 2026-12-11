@@ -2711,5 +2711,9 @@
   "Auto": "آٹو",
   "Format": "فارمیٹ",
   "Quality": "معیار",
-  "PNG is lossless": "PNG بغیر نقصان کے ہے"
+  "PNG is lossless": "PNG بغیر نقصان کے ہے",
+  "Fit": "مناسب",
+  "Zoom in": "زوم ان",
+  "Zoom out": "زوم آؤٹ",
+  "Reset zoom": "زوم ری سیٹ کریں"
 }

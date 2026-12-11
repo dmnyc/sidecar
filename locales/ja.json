@@ -2613,5 +2613,9 @@
   "Auto": "自動",
   "Format": "形式",
   "Quality": "画質",
-  "PNG is lossless": "PNGは可逆圧縮です"
+  "PNG is lossless": "PNGは可逆圧縮です",
+  "Fit": "合わせる",
+  "Zoom in": "拡大",
+  "Zoom out": "縮小",
+  "Reset zoom": "ズームをリセット"
 }

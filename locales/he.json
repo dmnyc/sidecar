@@ -2809,5 +2809,9 @@
   "Auto": "אוטומטי",
   "Format": "פורמט",
   "Quality": "איכות",
-  "PNG is lossless": "PNG הוא ללא אובדן איכות"
+  "PNG is lossless": "PNG הוא ללא אובדן איכות",
+  "Fit": "התאם",
+  "Zoom in": "הגדל",
+  "Zoom out": "הקטן",
+  "Reset zoom": "אפס זום"
 }

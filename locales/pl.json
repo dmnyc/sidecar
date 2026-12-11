@@ -2907,5 +2907,9 @@
   "Auto": "Auto",
   "Format": "Format",
   "Quality": "Jakość",
-  "PNG is lossless": "PNG jest bezstratny"
+  "PNG is lossless": "PNG jest bezstratny",
+  "Fit": "Dopasuj",
+  "Zoom in": "Powiększ",
+  "Zoom out": "Pomniejsz",
+  "Reset zoom": "Resetuj powiększenie"
 }

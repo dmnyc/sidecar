@@ -3103,5 +3103,9 @@
   "Auto": "تلقائي",
   "Format": "التنسيق",
   "Quality": "الجودة",
-  "PNG is lossless": "تنسيق PNG بلا فقدان للجودة"
+  "PNG is lossless": "تنسيق PNG بلا فقدان للجودة",
+  "Fit": "ملاءمة",
+  "Zoom in": "تكبير",
+  "Zoom out": "تصغير",
+  "Reset zoom": "إعادة تعيين التكبير"
 }

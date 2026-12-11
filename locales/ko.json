@@ -2613,5 +2613,9 @@
   "Auto": "자동",
   "Format": "형식",
   "Quality": "품질",
-  "PNG is lossless": "PNG는 무손실 형식입니다"
+  "PNG is lossless": "PNG는 무손실 형식입니다",
+  "Fit": "맞춤",
+  "Zoom in": "확대",
+  "Zoom out": "축소",
+  "Reset zoom": "확대/축소 재설정"
 }

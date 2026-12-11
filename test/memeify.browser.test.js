@@ -1023,11 +1023,21 @@ test('Size & compression: composes with Text + Crop & rotate, supports size-only
     const beforeRec = (await x.evaluate(STORED))[0];
     assert.ok(beforeRec.mime === 'image/jpeg' || beforeRec.mime === 'image/png', 'staged static image stored');
 
-    // Open Memeify -> switch to Size tab
+    // Open Memeify -> zoom bar is hidden in Text mode, visible in Size mode
     assert.ok(await x.evaluate(click('#modal .compose-thumb-meme')));
     await x.waitFor(`!!document.querySelector('.meme-overlay .meme-mode-btn[data-mode="size"]')`);
+    assert.equal(
+      await x.evaluate(`document.querySelector('.meme-zoom-bar')?.classList.contains('hidden')`),
+      true,
+      'zoom bar stays hidden in Text mode'
+    );
     assert.ok(await x.evaluate(click('.meme-mode-btn[data-mode="size"]')));
     await x.waitFor(`!document.querySelector('.meme-size-pane').classList.contains('hidden')`);
+    assert.equal(
+      await x.evaluate(`document.querySelector('.meme-zoom-bar')?.classList.contains('hidden')`),
+      false,
+      'zoom bar appears in Size mode'
+    );
 
     // Check preset disabling (1600 and 1200 cannot downscale a 1200x800 source; 800 and 600 can)
     const initialSizeState = await x.evaluate(`(() => {
@@ -1040,6 +1050,8 @@ test('Size & compression: composes with Text + Crop & rotate, supports size-only
         d600: btn('600')?.disabled,
         w: document.querySelector('.meme-size-w')?.value,
         h: document.querySelector('.meme-size-h')?.value,
+        zoomLabel: document.querySelector('.meme-zoom-reset')?.textContent.trim(),
+        zoomOutDisabled: document.querySelector('.meme-zoom-out')?.disabled,
         over: card.scrollWidth - card.clientWidth,
       };
     })()`);
@@ -1049,7 +1061,9 @@ test('Size & compression: composes with Text + Crop & rotate, supports size-only
     assert.equal(initialSizeState.d600, false, '600 preset enabled');
     assert.equal(initialSizeState.w, '1200');
     assert.equal(initialSizeState.h, '800');
-    assert.ok(initialSizeState.over <= 1, 'Size pane has zero horizontal overflow: ' + JSON.stringify(initialSizeState));
+    assert.equal(initialSizeState.zoomLabel, 'Fit');
+    assert.equal(initialSizeState.zoomOutDisabled, true, 'zoom out disabled at Fit');
+    assert.ok(initialSizeState.over <= 1, 'Size pane + zoom bar have zero horizontal overflow: ' + JSON.stringify(initialSizeState));
 
     // Pick 800px preset + WebP + 70% quality, wait for live before/after summary estimate
     assert.ok(await x.evaluate(click('.meme-size-preset-btn[data-max-edge="800"]')));
@@ -1070,9 +1084,69 @@ test('Size & compression: composes with Text + Crop & rotate, supports size-only
     assert.match(afterSizePick.summary, /800 × 533 · WebP ·/);
     assert.equal(afterSizePick.isSmaller, true, 'live summary highlights byte savings: ' + afterSizePick.summary);
 
-    // Compose with Text + Crop & rotate (add caption + rotate 90° -> maxEdge 800 now yields 533x800!)
+    // Zoom in to inspect detail (+ button, drag pan, wheel zoom, reset pill, double-click toggle)
+    const zoomInteraction = await x.evaluate(`(async () => {
+      const canvas = document.querySelector('.meme-canvas');
+      const stage = document.querySelector('.meme-stage');
+      const sample = () => {
+        const g = canvas.getContext('2d');
+        const d = g.getImageData(Math.floor(canvas.width * 0.25), Math.floor(canvas.height * 0.25), 16, 16).data;
+        let sum = 0;
+        for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] * 2 + d[i + 2] * 3;
+        return sum;
+      };
+      const waitTick = () => new Promise((r) => setTimeout(r, 30));
+
+      const fitSample = sample();
+      document.querySelector('.meme-zoom-in').click();
+      document.querySelector('.meme-zoom-in').click();
+      document.querySelector('.meme-zoom-in').click();
+      await waitTick();
+      const labelAfterPlus = document.querySelector('.meme-zoom-reset').textContent.trim();
+      const zoomedSample = sample();
+      const isZoomedClass = stage.classList.contains('is-zoomed');
+
+      // Drag-pan across the zoomed preview -> sampled pixels shift cleanly
+      const sr = stage.getBoundingClientRect();
+      const sx = sr.left + sr.width * 0.6;
+      const sy = sr.top + sr.height * 0.6;
+      stage.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 9, clientX: sx, clientY: sy }));
+      stage.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, button: 0, pointerId: 9, clientX: sx - sr.width * 0.45, clientY: sy - sr.height * 0.45 }));
+      stage.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 9, clientX: sx - sr.width * 0.45, clientY: sy - sr.height * 0.45 }));
+      await waitTick();
+      const pannedSample = sample();
+
+      // Clicking readout resets to Fit
+      document.querySelector('.meme-zoom-reset').click();
+      await waitTick();
+      const labelAfterReset = document.querySelector('.meme-zoom-reset').textContent.trim();
+
+      // Double-click zooms in to 3×; wheel zooms further in
+      stage.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: sr.left + sr.width * 0.5, clientY: sr.top + sr.height * 0.5 }));
+      await waitTick();
+      const labelAfterDbl = document.querySelector('.meme-zoom-reset').textContent.trim();
+      stage.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -120, clientX: sr.left + sr.width * 0.5, clientY: sr.top + sr.height * 0.5 }));
+      await waitTick();
+      const labelAfterWheel = document.querySelector('.meme-zoom-reset').textContent.trim();
+
+      return { fitSample, zoomedSample, pannedSample, isZoomedClass, labelAfterPlus, labelAfterReset, labelAfterDbl, labelAfterWheel };
+    })()`);
+    assert.equal(zoomInteraction.labelAfterPlus, '3×', 'three zoom-in clicks step Fit -> 1.5× -> 2× -> 3×');
+    assert.equal(zoomInteraction.isZoomedClass, true, 'stage gains .is-zoomed cursor state');
+    assert.notEqual(zoomInteraction.zoomedSample, zoomInteraction.fitSample, 'zooming in visibly magnifies detail on canvas');
+    assert.notEqual(zoomInteraction.pannedSample, zoomInteraction.zoomedSample, 'dragging zoomed preview pans across the image');
+    assert.equal(zoomInteraction.labelAfterReset, 'Fit', 'clicking zoom readout resets to Fit');
+    assert.equal(zoomInteraction.labelAfterDbl, '3×', 'double-clicking stage jumps straight to 3× detail zoom');
+    assert.notEqual(zoomInteraction.labelAfterWheel, '3×', 'mouse wheel smoothly zooms further in');
+
+    // Compose with Text + Crop & rotate (switching away from Size resets zoom & hides zoom bar)
     assert.ok(await x.evaluate(clickText('.meme-mode-btn', 'Text')));
     await x.waitFor(`!!document.querySelector('.meme-overlay .meme-text-input')`);
+    assert.equal(
+      await x.evaluate(`document.querySelector('.meme-zoom-bar')?.classList.contains('hidden')`),
+      true,
+      'leaving Size mode hides zoom bar'
+    );
     assert.ok(await x.evaluate(setVal('.meme-text-input', 'RESIZED MEME')));
     assert.ok(await x.evaluate(clickText('.meme-mode-btn', 'Crop & rotate')));
     await x.waitFor(`!document.querySelector('.meme-overlay-crop').classList.contains('hidden')`);

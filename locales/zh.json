@@ -2613,5 +2613,9 @@
   "Auto": "自动",
   "Format": "格式",
   "Quality": "质量",
-  "PNG is lossless": "PNG 为无损格式"
+  "PNG is lossless": "PNG 为无损格式",
+  "Fit": "适应",
+  "Zoom in": "放大",
+  "Zoom out": "缩小",
+  "Reset zoom": "重置缩放"
 }

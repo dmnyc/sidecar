@@ -2711,5 +2711,9 @@
   "Auto": "Auto",
   "Format": "Formátum",
   "Quality": "Minőség",
-  "PNG is lossless": "A PNG veszteségmentes"
+  "PNG is lossless": "A PNG veszteségmentes",
+  "Fit": "Illesztés",
+  "Zoom in": "Nagyítás",
+  "Zoom out": "Kicsinyítés",
+  "Reset zoom": "Nagyítás visszaállítása"
 }

@@ -4793,6 +4793,7 @@ html.compose-booting .compose-brand { visibility: hidden; }
 /* Neutral dark framing behind the photo so bright pictures and white captions read clearly
    on light themes too, with 10px padding so box corner handles stay unclipped near edges. */
 .meme-stage-outer {
+  position: relative;
   display: flex; align-items: center; justify-content: center;
   width: 100%; min-height: 112px; padding: 10px; box-sizing: border-box;
   border-radius: 12px;
@@ -4810,6 +4811,35 @@ html.compose-booting .compose-brand { visibility: hidden; }
   border-radius: 6px; overflow: visible;
   user-select: none; touch-action: none;
 }
+.meme-stage.is-size-zoomable { cursor: zoom-in; }
+.meme-stage.is-size-zoomable.is-zoomed { cursor: grab; }
+.meme-stage.is-size-zoomable.is-panning { cursor: grabbing; }
+.meme-zoom-bar {
+  position: absolute; bottom: 8px; inset-inline-end: 8px; z-index: 4;
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(12, 8, 20, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.36);
+  backdrop-filter: blur(6px);
+}
+.meme-zoom-bar.hidden { display: none; }
+.meme-zoom-btn {
+  height: 24px; min-width: 26px; padding: 0 6px; margin: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: none; border-radius: 999px;
+  background: transparent; color: #ffffff;
+  font-family: inherit; font-size: 11.5px; font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 120ms ease, opacity 120ms ease;
+}
+.meme-zoom-btn svg { width: 13px; height: 13px; display: block; }
+.meme-zoom-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); }
+.meme-zoom-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.meme-zoom-btn:disabled { opacity: 0.36; cursor: not-allowed; }
+.meme-zoom-reset { min-width: 34px; padding: 0 7px; }
 .meme-canvas {
   display: block; border-radius: 6px;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.32);

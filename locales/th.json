@@ -2613,5 +2613,9 @@
   "Auto": "อัตโนมัติ",
   "Format": "รูปแบบ",
   "Quality": "คุณภาพ",
-  "PNG is lossless": "PNG ไม่สูญเสียคุณภาพ"
+  "PNG is lossless": "PNG ไม่สูญเสียคุณภาพ",
+  "Fit": "พอดี",
+  "Zoom in": "ซูมเข้า",
+  "Zoom out": "ซูมออก",
+  "Reset zoom": "รีเซ็ตการซูม"
 }

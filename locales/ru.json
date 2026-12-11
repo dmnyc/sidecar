@@ -2907,5 +2907,9 @@
   "Auto": "Авто",
   "Format": "Формат",
   "Quality": "Качество",
-  "PNG is lossless": "PNG сжимается без потерь"
+  "PNG is lossless": "PNG сжимается без потерь",
+  "Fit": "Вписать",
+  "Zoom in": "Приблизить",
+  "Zoom out": "Отдалить",
+  "Reset zoom": "Сбросить масштаб"
 }

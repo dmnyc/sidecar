@@ -737,5 +737,40 @@ test('output resize, format, quality, and GIF thinning helpers stay bounded and 
   assert.deepEqual(restored.output, { maxEdge: 800, format: 'image/webp', quality: 0.7 });
 });
 
+test('Size zoom viewport helpers clamp pan bounds, anchor cursor focus, and step cleanly', () => {
+  // Fit (1x) always re-centers pan to (0.5, 0.5)
+  assert.deepEqual(M.clampZoomViewport(1, 0.1, 0.9), { zoom: 1, panX: 0.5, panY: 0.5 });
+  assert.deepEqual(M.clampZoomViewport(0.5, 0.2, 0.8), { zoom: 1, panX: 0.5, panY: 0.5 });
+  assert.deepEqual(M.clampZoomViewport(12, 0, 1), { zoom: 8, panX: 0.0625, panY: 0.9375 });
+
+  // At 4x, pan is bounded to [0.125, 0.875] so the image never pulls off-stage
+  assert.deepEqual(M.clampZoomViewport(4, 0, 1), { zoom: 4, panX: 0.125, panY: 0.875 });
+
+  // Zooming toward a focus point (0.25, 0.75) keeps that exact image point pinned under the cursor
+  const z1 = { zoom: 1, panX: 0.5, panY: 0.5 };
+  const z2 = M.zoomViewportAt(z1, 2, 0.25, 0.75);
+  assert.equal(z2.zoom, 2);
+  // Image coord at cursor (0.25, 0.75) under z2 must still be (0.25, 0.75)
+  const imgXAfter = (z2.panX - 0.5 / z2.zoom) + 0.25 / z2.zoom;
+  const imgYAfter = (z2.panY - 0.5 / z2.zoom) + 0.75 / z2.zoom;
+  assert.ok(Math.abs(imgXAfter - 0.25) < 1e-6);
+  assert.ok(Math.abs(imgYAfter - 0.75) < 1e-6);
+
+  // Stepping zoom levels in/out traverses SIZE_ZOOM_STEPS cleanly
+  assert.equal(M.stepZoomLevel(1, 1), 1.5);
+  assert.equal(M.stepZoomLevel(1.5, 1), 2);
+  assert.equal(M.stepZoomLevel(8, 1), 8);
+  assert.equal(M.stepZoomLevel(2, -1), 1.5);
+  assert.equal(M.stepZoomLevel(1.5, -1), 1);
+  assert.equal(M.stepZoomLevel(1, -1), 1);
+
+  // Labels
+  assert.equal(M.formatZoomLabel(1), 'Fit');
+  assert.equal(M.formatZoomLabel(1.5), '1.5×');
+  assert.equal(M.formatZoomLabel(2), '2×');
+  assert.equal(M.formatZoomLabel(4.02), '4×');
+});
+
+
 
 

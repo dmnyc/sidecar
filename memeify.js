@@ -45,6 +45,9 @@
   const SIZE_PRESETS = [null, 1600, 1200, 800, 600];
   const GIF_SIZE_PRESETS = [null, 480, 360, 240];
   const GIF_COLOR_PRESETS = [256, 128, 64];
+  const MIN_SIZE_ZOOM = 1;
+  const MAX_SIZE_ZOOM = 8;
+  const SIZE_ZOOM_STEPS = [1, 1.5, 2, 3, 4, 6, 8];
 
   const CROP_PRESETS = [
     { id: 'free', ratio: null },
@@ -307,6 +310,49 @@
       return (kb < 10 ? kb.toFixed(1).replace(/\.0$/, '') : Math.round(kb)) + ' KB';
     }
     return (n / (1024 * 1024)).toFixed(2).replace(/\.?0+$/, '') + ' MB';
+  }
+
+  function clampZoomViewport(zoom, panX, panY) {
+    const z = clamp(Number.isFinite(zoom) ? zoom : MIN_SIZE_ZOOM, MIN_SIZE_ZOOM, MAX_SIZE_ZOOM);
+    if (z <= MIN_SIZE_ZOOM + 0.001) return { zoom: MIN_SIZE_ZOOM, panX: 0.5, panY: 0.5 };
+    const half = 0.5 / z;
+    const x = clamp(Number.isFinite(panX) ? panX : 0.5, half, 1 - half);
+    const y = clamp(Number.isFinite(panY) ? panY : 0.5, half, 1 - half);
+    return { zoom: z, panX: x, panY: y };
+  }
+
+  // Changes zoom while keeping the normalized stage point (focusX, focusY) anchored on the same image pixel.
+  function zoomViewportAt(vp, nextZoom, focusX = 0.5, focusY = 0.5) {
+    const cur = clampZoomViewport(vp && vp.zoom, vp && vp.panX, vp && vp.panY);
+    const z2 = clamp(Number.isFinite(nextZoom) ? nextZoom : MIN_SIZE_ZOOM, MIN_SIZE_ZOOM, MAX_SIZE_ZOOM);
+    if (z2 <= MIN_SIZE_ZOOM + 0.001) return { zoom: MIN_SIZE_ZOOM, panX: 0.5, panY: 0.5 };
+    const fx = clamp(Number.isFinite(focusX) ? focusX : 0.5, 0, 1);
+    const fy = clamp(Number.isFinite(focusY) ? focusY : 0.5, 0, 1);
+    const imgX = (cur.panX - 0.5 / cur.zoom) + fx / cur.zoom;
+    const imgY = (cur.panY - 0.5 / cur.zoom) + fy / cur.zoom;
+    const panX = imgX - (fx - 0.5) / z2;
+    const panY = imgY - (fy - 0.5) / z2;
+    return clampZoomViewport(z2, panX, panY);
+  }
+
+  function stepZoomLevel(currentZoom, dir) {
+    const z = clamp(Number.isFinite(currentZoom) ? currentZoom : MIN_SIZE_ZOOM, MIN_SIZE_ZOOM, MAX_SIZE_ZOOM);
+    if (dir > 0) {
+      for (const s of SIZE_ZOOM_STEPS) {
+        if (s > z + 0.05) return s;
+      }
+      return MAX_SIZE_ZOOM;
+    }
+    for (let i = SIZE_ZOOM_STEPS.length - 1; i >= 0; i--) {
+      if (SIZE_ZOOM_STEPS[i] < z - 0.05) return SIZE_ZOOM_STEPS[i];
+    }
+    return MIN_SIZE_ZOOM;
+  }
+
+  function formatZoomLabel(zoom) {
+    const z = clamp(Number.isFinite(zoom) ? zoom : MIN_SIZE_ZOOM, MIN_SIZE_ZOOM, MAX_SIZE_ZOOM);
+    if (z <= MIN_SIZE_ZOOM + 0.001) return 'Fit';
+    return (Math.round(z * 10) / 10).toFixed(1).replace(/\.0$/, '') + '×';
   }
 
   function validateDimensions(w, h) {
@@ -1787,6 +1833,19 @@
       let estimateSeq = 0;
       let lastEstimate = null;
       let lastEstimateKey = '';
+      let sizeZoom = MIN_SIZE_ZOOM;
+      let sizePanX = 0.5;
+      let sizePanY = 0.5;
+      let previewEncoded = null;
+      let sizeFallbackCanvas = null;
+      let sizeFallbackCtx = null;
+
+      function clearPreviewEncoded() {
+        if (previewEncoded && previewEncoded.bitmap && typeof previewEncoded.bitmap.close === 'function') {
+          try { previewEncoded.bitmap.close(); } catch (_) {}
+        }
+        previewEncoded = null;
+      }
 
       let rotatedCache = { deg: -1, surf: null };
       let gifFrameIdx = 0;
@@ -1916,7 +1975,33 @@
       const overlayBoxes = h('div', { className: 'meme-overlay-boxes' });
       const overlayCrop = h('div', { className: 'meme-overlay-crop hidden' });
       stage.append(canvas, overlayGuides, overlayBoxes, overlayCrop);
-      stageOuter.append(stage);
+
+      const zoomOutBtn = h('button', {
+        className: 'meme-zoom-btn meme-zoom-out',
+        type: 'button',
+        title: t('Zoom out'),
+        'aria-label': t('Zoom out'),
+      }, [icon('zoom-out')]);
+      const zoomResetBtn = h('button', {
+        className: 'meme-zoom-btn meme-zoom-reset',
+        type: 'button',
+        title: t('Zoom in'),
+        'aria-label': t('Zoom in'),
+        textContent: t('Fit'),
+      });
+      const zoomInBtn = h('button', {
+        className: 'meme-zoom-btn meme-zoom-in',
+        type: 'button',
+        title: t('Zoom in'),
+        'aria-label': t('Zoom in'),
+      }, [icon('zoom-in')]);
+      const zoomBar = h('div', {
+        className: 'meme-zoom-bar hidden',
+        role: 'group',
+        'aria-label': t('Zoom in'),
+      }, [zoomOutBtn, zoomResetBtn, zoomInBtn]);
+
+      stageOuter.append(stage, zoomBar);
 
       function updateGuides(active, guideX, guideY) {
         const show = !!active;
@@ -2334,10 +2419,41 @@
         sizeSummaryEl.classList.toggle('is-smaller', origBytes > 0 && estBytes < origBytes);
       }
 
+      function syncZoomControls() {
+        const isSize = mode === 'size';
+        const zoomed = sizeZoom > MIN_SIZE_ZOOM + 0.001;
+        zoomBar.classList.toggle('hidden', !isSize);
+        stage.classList.toggle('is-size-zoomable', isSize);
+        stage.classList.toggle('is-zoomed', isSize && zoomed);
+        if (!isSize) stage.classList.remove('is-panning');
+        zoomOutBtn.disabled = busy || !zoomed;
+        zoomInBtn.disabled = busy || sizeZoom >= MAX_SIZE_ZOOM - 0.001;
+        zoomResetBtn.disabled = busy;
+        zoomResetBtn.textContent = zoomed ? formatZoomLabel(sizeZoom) : t('Fit');
+        const resetLabel = zoomed ? t('Reset zoom') : t('Zoom in');
+        zoomResetBtn.title = resetLabel;
+        zoomResetBtn.setAttribute('aria-label', resetLabel);
+      }
+
+      function setSizeZoom(nextZoom, focusX = 0.5, focusY = 0.5) {
+        const vp = zoomViewportAt({ zoom: sizeZoom, panX: sizePanX, panY: sizePanY }, nextZoom, focusX, focusY);
+        sizeZoom = vp.zoom;
+        sizePanX = vp.panX;
+        sizePanY = vp.panY;
+        syncZoomControls();
+        drawNow();
+      }
+
+      function resetSizeZoom() {
+        sizeZoom = MIN_SIZE_ZOOM;
+        sizePanX = 0.5;
+        sizePanY = 0.5;
+      }
+
       function scheduleSizeEstimate(immediate = false) {
         if (closed || mode !== 'size' || !currentCropValidation().ok) return;
         const key = currentEstimateKey();
-        if (lastEstimate && lastEstimateKey === key) {
+        if (lastEstimate && lastEstimateKey === key && previewEncoded && previewEncoded.key === key) {
           renderSizeSummary();
           return;
         }
@@ -2363,6 +2479,28 @@
             lastEstimate = { bytes: res.blob.size, mime: res.mime, dim: res.dim };
             lastEstimateKey = key;
             renderSizeSummary();
+
+            // Decode the actual encoded output so zooming in on Size mode shows real
+            // compression artifacts, sharpness, and (for GIFs) palette/FPS changes.
+            if (isAnimatedGif) {
+              const bytes = new Uint8Array(await res.blob.arrayBuffer());
+              if (closed || seq !== estimateSeq) return;
+              const dec = decodeGif(bytes);
+              if (dec && dec.frames && dec.frames.length) {
+                clearPreviewEncoded();
+                previewEncoded = { key, gif: dec, gifCanvas: null, gifCtx: null, gifRenderedIdx: -1 };
+                if (mode === 'size') drawNow();
+              }
+            } else if (typeof createImageBitmap === 'function') {
+              const bmp = await createImageBitmap(res.blob);
+              if (closed || seq !== estimateSeq) {
+                if (bmp && typeof bmp.close === 'function') bmp.close();
+                return;
+              }
+              clearPreviewEncoded();
+              previewEncoded = { key, bitmap: bmp };
+              if (mode === 'size') drawNow();
+            }
           } catch (_) {
             // Keep prior/placeholder readout if transient encode fails.
           }
@@ -2392,6 +2530,7 @@
         sizeTools.classList.toggle('hidden', !isSize);
         overlayBoxes.classList.toggle('hidden', !isText);
         overlayCrop.classList.toggle('hidden', !isCrop);
+        syncZoomControls();
 
         const cur = getActive();
         const hasBox = !!cur;
@@ -2618,6 +2757,9 @@
           } else if (!getActive()) {
             activeId = boxes[0].id;
           }
+        }
+        if (mode === 'size' && next !== 'size') {
+          resetSizeZoom();
         }
         mode = next;
         syncControls();
@@ -2958,11 +3100,90 @@
         if (mode === 'text') renderOverlayBoxes(rects);
       }
 
+      function drawSizeStage(ctx) {
+        const cropRect = currentCropRect();
+        const out = resolveOutputDimensions(cropRect.sw, cropRect.sh, output, exportMaxEdge);
+        const key = currentEstimateKey();
+        const cw = canvas.width;
+        const ch = canvas.height;
+
+        let src = null;
+        let srcW = out.width;
+        let srcH = out.height;
+
+        if (previewEncoded && previewEncoded.key === key) {
+          if (previewEncoded.bitmap) {
+            src = previewEncoded.bitmap;
+            srcW = src.width;
+            srcH = src.height;
+          } else if (previewEncoded.gif && previewEncoded.gif.frames.length) {
+            const g = previewEncoded.gif;
+            const fi = gifFrameIdx % g.frames.length;
+            if (!previewEncoded.gifCanvas || previewEncoded.gifCanvas.width !== g.width || previewEncoded.gifCanvas.height !== g.height) {
+              previewEncoded.gifCanvas = makeSurface(g.width, g.height, false);
+              previewEncoded.gifCtx = previewEncoded.gifCanvas.getContext('2d');
+              previewEncoded.gifRenderedIdx = -1;
+            }
+            if (previewEncoded.gifRenderedIdx !== fi) {
+              previewEncoded.gifCtx.putImageData(new ImageData(g.frames[fi].rgba, g.width, g.height), 0, 0);
+              previewEncoded.gifRenderedIdx = fi;
+            }
+            src = previewEncoded.gifCanvas;
+            srcW = g.width;
+            srcH = g.height;
+          }
+        }
+
+        if (!src) {
+          // While the debounced encode is still running, render at the exact target
+          // output dimensions so downscale sharpness is immediately visible when zoomed.
+          if (!sizeFallbackCanvas || sizeFallbackCanvas.width !== out.width || sizeFallbackCanvas.height !== out.height) {
+            sizeFallbackCanvas = makeSurface(out.width, out.height, false);
+            sizeFallbackCtx = sizeFallbackCanvas.getContext('2d');
+          }
+          const surf = getRotatedSurface();
+          sizeFallbackCtx.setTransform(1, 0, 0, 1, 0, 0);
+          sizeFallbackCtx.clearRect(0, 0, out.width, out.height);
+          if (!isAnimatedGif && currentEffectiveFormat() === 'image/jpeg' && sourceHasAlpha) {
+            sizeFallbackCtx.fillStyle = '#ffffff';
+            sizeFallbackCtx.fillRect(0, 0, out.width, out.height);
+          }
+          sizeFallbackCtx.drawImage(surf, cropRect.sx, cropRect.sy, cropRect.sw, cropRect.sh, 0, 0, out.width, out.height);
+          drawMeme(sizeFallbackCtx, null, out.width, out.height, boxes, {
+            showPlaceholders: false,
+            skipClear: true,
+          });
+          src = sizeFallbackCanvas;
+          srcW = out.width;
+          srcH = out.height;
+        }
+
+        const vp = clampZoomViewport(sizeZoom, sizePanX, sizePanY);
+        const vw = 1 / vp.zoom;
+        const vh = 1 / vp.zoom;
+        const sx = (vp.panX - vw / 2) * srcW;
+        const sy = (vp.panY - vh / 2) * srcH;
+        const sw = vw * srcW;
+        const sh = vh * srcH;
+
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, cw, ch);
+        // Once magnified >= 2x past native output pixels, show crisp pixel edges so
+        // compression blocks and downscale detail are unmistakably visible.
+        const smooth = (cw / Math.max(1, sw)) < 2;
+        ctx.imageSmoothingEnabled = smooth;
+        if (smooth && 'imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(src, sx, sy, sw, sh, 0, 0, cw, ch);
+        ctx.restore();
+      }
+
       function drawNow() {
         if (closed) return;
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
         if (mode === 'crop') drawCropStage(ctx);
+        else if (mode === 'size') drawSizeStage(ctx);
         else drawTextStage(ctx);
       }
 
@@ -3142,6 +3363,89 @@
       sizeTabBtn.addEventListener('click', () => setMode('size'));
 
       // ---- Size & compression event wiring ----
+      zoomBar.addEventListener('pointerdown', (e) => e.stopPropagation());
+      zoomBar.addEventListener('dblclick', (e) => e.stopPropagation());
+      zoomBar.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
+      zoomOutBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (zoomOutBtn.disabled) return;
+        setSizeZoom(stepZoomLevel(sizeZoom, -1));
+      });
+      zoomInBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (zoomInBtn.disabled) return;
+        setSizeZoom(stepZoomLevel(sizeZoom, 1));
+      });
+      zoomResetBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (zoomResetBtn.disabled) return;
+        if (sizeZoom > MIN_SIZE_ZOOM + 0.001) setSizeZoom(MIN_SIZE_ZOOM);
+        else setSizeZoom(2);
+      });
+
+      function stageFocusPoint(e) {
+        const sr = stage.getBoundingClientRect();
+        if (!(sr.width > 0 && sr.height > 0)) return { fx: 0.5, fy: 0.5 };
+        return {
+          fx: clamp((e.clientX - sr.left) / sr.width, 0, 1),
+          fy: clamp((e.clientY - sr.top) / sr.height, 0, 1),
+        };
+      }
+
+      stage.addEventListener('wheel', (e) => {
+        if (mode !== 'size' || busy) return;
+        e.preventDefault();
+        const { fx, fy } = stageFocusPoint(e);
+        const factor = e.deltaY < 0 ? 1.25 : 1 / 1.25;
+        setSizeZoom(sizeZoom * factor, fx, fy);
+      }, { passive: false });
+
+      stage.addEventListener('dblclick', (e) => {
+        if (mode !== 'size' || busy) return;
+        e.preventDefault();
+        const { fx, fy } = stageFocusPoint(e);
+        if (sizeZoom > MIN_SIZE_ZOOM + 0.001) setSizeZoom(MIN_SIZE_ZOOM);
+        else setSizeZoom(3, fx, fy);
+      });
+
+      stage.addEventListener('pointerdown', (e) => {
+        if (mode !== 'size' || busy || e.button !== 0) return;
+        if (sizeZoom <= MIN_SIZE_ZOOM + 0.001) return;
+        e.preventDefault();
+        e.stopPropagation();
+        try { stage.setPointerCapture(e.pointerId); } catch (_) {}
+        stage.classList.add('is-panning');
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const startPanX = sizePanX;
+        const startPanY = sizePanY;
+        const sr = stage.getBoundingClientRect();
+        const onMove = (ev) => {
+          const dx = ev.clientX - startX;
+          const dy = ev.clientY - startY;
+          const next = clampZoomViewport(
+            sizeZoom,
+            startPanX - (dx / Math.max(1, sr.width)) / sizeZoom,
+            startPanY - (dy / Math.max(1, sr.height)) / sizeZoom
+          );
+          sizePanX = next.panX;
+          sizePanY = next.panY;
+          scheduleDraw();
+        };
+        const onUp = () => {
+          stage.classList.remove('is-panning');
+          stage.removeEventListener('pointermove', onMove);
+          stage.removeEventListener('pointerup', onUp);
+          stage.removeEventListener('pointercancel', onUp);
+          drawNow();
+          dragJustEnded = true;
+          setTimeout(() => { dragJustEnded = false; }, 0);
+        };
+        stage.addEventListener('pointermove', onMove);
+        stage.addEventListener('pointerup', onUp);
+        stage.addEventListener('pointercancel', onUp);
+      });
+
       function applyOutputPatch(patch, { resizePreview = false } = {}) {
         const merged = Object.assign({}, output || {}, patch || {});
         output = normalizeOutput(merged, { isGif: isAnimatedGif });
@@ -3357,6 +3661,34 @@
           e.preventDefault();
           e.stopPropagation();
           if (!busy) cleanup({ action: 'cancel' });
+          return;
+        }
+        if (mode !== 'size' || busy) return;
+        const tag = e.target && e.target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (e.key === '+' || e.key === '=') {
+          e.preventDefault();
+          setSizeZoom(stepZoomLevel(sizeZoom, 1));
+        } else if (e.key === '-' || e.key === '_') {
+          e.preventDefault();
+          setSizeZoom(stepZoomLevel(sizeZoom, -1));
+        } else if (e.key === '0') {
+          e.preventDefault();
+          setSizeZoom(MIN_SIZE_ZOOM);
+        } else if (sizeZoom > MIN_SIZE_ZOOM + 0.001) {
+          const step = (e.shiftKey ? 0.3 : 0.14) / sizeZoom;
+          let dx = 0;
+          let dy = 0;
+          if (e.key === 'ArrowLeft') dx = -step;
+          else if (e.key === 'ArrowRight') dx = step;
+          else if (e.key === 'ArrowUp') dy = -step;
+          else if (e.key === 'ArrowDown') dy = step;
+          else return;
+          e.preventDefault();
+          const next = clampZoomViewport(sizeZoom, sizePanX + dx, sizePanY + dy);
+          sizePanX = next.panX;
+          sizePanY = next.panY;
+          drawNow();
         }
       }
 
@@ -3371,12 +3703,16 @@
           gifAnimTimer = null;
         }
         if (closed || !isAnimatedGif) return;
-        const delay = Math.max(20, Number(decodedGif.frames[gifFrameIdx].delayMs) || 100);
+        const activeGif = (mode === 'size' && previewEncoded && previewEncoded.gif && previewEncoded.key === currentEstimateKey() && previewEncoded.gif.frames.length)
+          ? previewEncoded.gif
+          : decodedGif;
+        const frames = activeGif.frames;
+        const delay = Math.max(20, Number(frames[gifFrameIdx % frames.length].delayMs) || 100);
         gifAnimTimer = setTimeout(() => {
           gifAnimTimer = null;
           if (closed) return;
           if (!busy) {
-            gifFrameIdx = (gifFrameIdx + 1) % decodedGif.frames.length;
+            gifFrameIdx = (gifFrameIdx + 1) % frames.length;
             drawNow();
           }
           scheduleNextGifFrame();
@@ -3414,6 +3750,7 @@
           clearTimeout(estimateTimer);
           estimateTimer = null;
         }
+        clearPreviewEncoded();
         if (gifAnimTimer) {
           clearTimeout(gifAnimTimer);
           gifAnimTimer = null;
@@ -3495,6 +3832,9 @@
     SIZE_PRESETS,
     GIF_SIZE_PRESETS,
     GIF_COLOR_PRESETS,
+    MIN_SIZE_ZOOM,
+    MAX_SIZE_ZOOM,
+    SIZE_ZOOM_STEPS,
     isMemeable,
     isGifBytes,
     decodeGif,
@@ -3515,6 +3855,10 @@
     resolveStaticFormat,
     thinGifFrames,
     formatBytes,
+    clampZoomViewport,
+    zoomViewportAt,
+    stepZoomLevel,
+    formatZoomLabel,
     validateDimensions,
     fitCropToRatio,
     canFitCropPreset,
