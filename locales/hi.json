@@ -2696,5 +2696,8 @@
   "Any amount": "कोई भी राशि",
   "Scan to pay": "भुगतान करने के लिए स्कैन करें",
   "Testnet": "टेस्टनेट",
-  "Regtest": "रेगटेस्ट"
+  "Regtest": "रेगटेस्ट",
+  "Zapped": "ज़ैप हो गया",
+  "Zap {{count}} sat instead_one": "इसके बजाय {{count}} sat ज़ैप करें",
+  "Zap {{count}} sat instead_other": "इसके बजाय {{count}} sats ज़ैप करें"
 }

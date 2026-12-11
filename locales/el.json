@@ -2696,5 +2696,8 @@
   "Any amount": "Οποιοδήποτε ποσό",
   "Scan to pay": "Σαρώστε για πληρωμή",
   "Testnet": "Testnet",
-  "Regtest": "Regtest"
+  "Regtest": "Regtest",
+  "Zapped": "Έγινε zap",
+  "Zap {{count}} sat instead_one": "Zap {{count}} sat αντ’ αυτού",
+  "Zap {{count}} sat instead_other": "Zap {{count}} sats αντ’ αυτού"
 }

@@ -2599,5 +2599,7 @@
   "Any amount": "任意金額",
   "Scan to pay": "掃碼支付",
   "Testnet": "測試網",
-  "Regtest": "回歸測試網"
+  "Regtest": "回歸測試網",
+  "Zapped": "已 Zap",
+  "Zap {{count}} sat instead_other": "改為 Zap {{count}} sats"
 }

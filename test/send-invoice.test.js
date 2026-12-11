@@ -388,8 +388,8 @@ test('BESIDE AN AMOUNT FIELD THE BUTTON ASKS WITH A SHORT WORD, AND KEEPS ITS OW
 test('EVERY SEND THE PANEL MAKES GOES THROUGH A GATE, BEFORE ANYTHING IS SPENT', () => {
   const bare = source.replace(/^\s*\/\/.*$/gm, '');
   const gates = (bare.match(/const (\w+) = largeSendGate\((\w+),/g) || []).map((g) => g.match(/largeSendGate\((\w+)/)[1]).sort();
-  // The Send sheet, the CLINK offer, the profile zap, the notification zap, the notification invoice card, the creator zap.
-  assert.deepEqual(gates, ['invPay', 'offerPay', 'pay', 'send', 'send', 'send']);
+  // The Send sheet, the CLINK offer, the profile zap, the notification zap, the notification invoice card (pay + zap fallback), the creator zap.
+  assert.deepEqual(gates, ['invPay', 'invZap', 'offerPay', 'pay', 'send', 'send', 'send']);
   // Each gate is repainted when its amount changes, or it could not ask before a press.
   assert.equal((bare.match(/\.addEventListener\('input', (refreshPay|\w+Gate\.paint)\)/g) || []).length, 6);
   // And every payInvoice in the panel sits after a pass() in its handler.

@@ -2599,5 +2599,7 @@
   "Any amount": "จำนวนเท่าใดก็ได้",
   "Scan to pay": "สแกนเพื่อชำระเงิน",
   "Testnet": "เทสต์เน็ต",
-  "Regtest": "Regtest"
+  "Regtest": "Regtest",
+  "Zapped": "Zap แล้ว",
+  "Zap {{count}} sat instead_other": "Zap {{count}} sats แทน"
 }

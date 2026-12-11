@@ -2586,6 +2586,51 @@ pre.note-code code {
   word-break: break-word;
 }
 .ln-error:empty { display: none; }
+.ln-fallback {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ln-zap-fallback {
+  width: 100%;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 6px 14px;
+  margin: 0;
+  border-radius: 9999px;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  cursor: pointer;
+  transition: filter 0.15s, opacity 0.15s;
+}
+.ln-zap-fallback.primary {
+  border: none;
+  background: linear-gradient(180deg, var(--btn-primary-top, #f29248), var(--btn-primary-mid, var(--orange)) 55%, var(--btn-primary-bot, #d4621f));
+  color: var(--btn-primary-text, #1c0c00);
+}
+.ln-zap-fallback.primary:hover:not(:disabled) { filter: brightness(1.06); }
+.ln-zap-fallback.secondary {
+  background: var(--velvet-2);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--sheen);
+}
+.ln-zap-fallback.secondary:hover:not(:disabled) {
+  border-color: var(--gold-soft);
+  filter: none;
+}
+.ln-zap-fallback:disabled {
+  opacity: 0.65;
+  cursor: default;
+  filter: none;
+}
 .ln-spinner {
   width: 14px;
   height: 14px;

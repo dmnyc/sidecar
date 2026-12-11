@@ -2696,5 +2696,8 @@
   "Any amount": "Beliebiger Betrag",
   "Scan to pay": "Zum Bezahlen scannen",
   "Testnet": "Testnet",
-  "Regtest": "Regtest"
+  "Regtest": "Regtest",
+  "Zapped": "Gezappt",
+  "Zap {{count}} sat instead_one": "Stattdessen {{count}} Sat zappen",
+  "Zap {{count}} sat instead_other": "Stattdessen {{count}} Sats zappen"
 }

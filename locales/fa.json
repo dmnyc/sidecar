@@ -2696,5 +2696,8 @@
   "Any amount": "هر مبلغی",
   "Scan to pay": "برای پرداخت اسکن کنید",
   "Testnet": "شبکه آزمایشی",
-  "Regtest": "Regtest"
+  "Regtest": "Regtest",
+  "Zapped": "Zap شد",
+  "Zap {{count}} sat instead_one": "به‌جای آن {{count}} sat Zap کنید",
+  "Zap {{count}} sat instead_other": "به‌جای آن {{count}} sats Zap کنید"
 }

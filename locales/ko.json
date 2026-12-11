@@ -2599,5 +2599,7 @@
   "Any amount": "임의 금액",
   "Scan to pay": "스캔하여 결제",
   "Testnet": "테스트넷",
-  "Regtest": "Regtest"
+  "Regtest": "Regtest",
+  "Zapped": "Zap 완료",
+  "Zap {{count}} sat instead_other": "대신 {{count}} sats Zap 보내기"
 }

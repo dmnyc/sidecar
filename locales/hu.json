@@ -2696,5 +2696,8 @@
   "Any amount": "Tetszőleges összeg",
   "Scan to pay": "Beolvasás a fizetéshez",
   "Testnet": "Testnet",
-  "Regtest": "Regtest"
+  "Regtest": "Regtest",
+  "Zapped": "Zappelve",
+  "Zap {{count}} sat instead_one": "Inkább {{count}} sat zappelése",
+  "Zap {{count}} sat instead_other": "Inkább {{count}} sat zappelése"
 }

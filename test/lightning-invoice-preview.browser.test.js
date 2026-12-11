@@ -275,11 +275,12 @@ function buildBellPage() {
     liftBetween(panelSrc, '  function satsInput(', '  const isLnInvoice'),
     liftBetween(panelSrc, '  const LARGE_SEND_SATS =', '  function clampLargeSendSats'),
     liftBetween(panelSrc, '  function cleanSnippet(', '  // ---- mute matching'),
-    liftBetween(panelSrc, '    // Wire a single bell invoice card', '    openModal((modal) => {'),
+    liftBetween(panelSrc, '    function isAlreadyPaidError(', '    openModal((modal) => {'),
   ].join('\n');
   const SMALL_INV = createInvoice({ sats: 69, description: 'Invoices are still cool', expirySeconds: 3600, now: FUTURE_NOW, seed: 7 });
   const LARGE_INV = createInvoice({ sats: 10000, description: 'Big bell zap', expirySeconds: 3600, now: FUTURE_NOW, seed: 8 });
-  const fixtures = JSON.stringify({ SMALL_INV, LARGE_INV });
+  const PAID_ELSEWHERE_INV = createInvoice({ sats: 69, description: 'Already settled', expirySeconds: 3600, now: FUTURE_NOW, seed: 9 });
+  const fixtures = JSON.stringify({ SMALL_INV, LARGE_INV, PAID_ELSEWHERE_INV });
 
   return `<!doctype html>
 <html data-theme="speakeasy">
@@ -306,6 +307,7 @@ function buildBellPage() {
   const h = window.SidecarCore.h;
   const t = (s, vars) => (vars ? s.replace(/\\{\\{(\\w+)\\}\\}/g, (_, k) => String(vars[k])) : s);
   const tSec = t;
+  const tn = (a, b, n) => (n === 1 ? a : b).replace('{{count}}', Number(n).toLocaleString('en-US'));
   const fmtSats = (n) => Number(n).toLocaleString('en-US');
   const fmtFeeMsat = (m) => Math.round(m / 1000) + ' sat';
   const MAX_SATS = 99999999;
@@ -316,6 +318,14 @@ function buildBellPage() {
   const AV_RE = /never-av/g;
   const NT = { nip19: { decode: () => { throw new Error('unused'); } } };
   const notifProfileName = () => null;
+  const state = { activePubkey: 'me'.repeat(32) };
+  const zapSender = (ev) => ev && ev.pubkey;
+  const zapRecipientProfile = async () => ({ profile: { lud16: 'alice@getalby.com' }, answered: true });
+  const lnAddressParams = async () => ({ zappable: true, minSats: 1, maxSats: 1000000 });
+  const zapAmountRefusal = () => '';
+  const zapRequests = [];
+  const zapInvoice = async (args) => { zapRequests.push({ eventId: args.event && args.event.id, msats: args.msats }); return 'lnbc690n1browserzap'; };
+  const markNoteZap = () => {};
 
   const paidStore = new Map();
   const paidCalls = [];
@@ -325,6 +335,9 @@ function buildBellPage() {
   const ensureNwc = async () => ({
     payInvoice: async (inv, amountMsat) => {
       paidCalls.push({ inv, amountMsat: amountMsat ?? null });
+      if (inv === F.PAID_ELSEWHERE_INV) {
+        throw Object.assign(new Error('Invoice already paid or canceled.'), { walletDenied: true });
+      }
       return { fees_paid: 1000 };
     },
   });
@@ -342,13 +355,13 @@ function buildBellPage() {
 
   const modal = document.getElementById('modal');
   let anchorClicks = 0;
-  const makeRow = (noteContent) => {
+  const makeRow = (noteContent, noteEv) => {
     const row = h('a', { className: 'notif-item notif-clickable', href: '#note' });
     row.addEventListener('click', (e) => { e.preventDefault(); anchorClicks++; });
     const cleaned = cleanSnippet(noteContent);
     if (cleaned) row.append(h('p', { className: 'notif-content', textContent: cleaned }));
     const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
-    const wrap = buildNotifInvoices(noteContent, stop);
+    const wrap = buildNotifInvoices(noteContent, stop, noteEv);
     if (wrap) row.append(wrap);
     modal.append(row);
     return row;
@@ -356,6 +369,8 @@ function buildBellPage() {
 
   const smallRow = makeRow('Invoices are still cool 👌\\n' + F.SMALL_INV);
   const largeRow = makeRow('Big one\\n' + F.LARGE_INV);
+  const fallbackEv = { id: 'fb'.repeat(32), pubkey: 'aa'.repeat(32), kind: 1, content: F.PAID_ELSEWHERE_INV, tags: [] };
+  const fallbackRow = makeRow('Try paying this\\n' + F.PAID_ELSEWHERE_INV, fallbackEv);
 
   const out = {};
   out.smallSnippet = smallRow.querySelector('.notif-content').textContent;
@@ -409,6 +424,26 @@ function buildBellPage() {
     badge: largeRow.querySelector('.ln-badge--paid')?.textContent.trim(),
     paidCount: paidCalls.length,
   };
+
+  // Already-paid invoice shows short error + Zap 69 sats instead button with zero overflow, then zaps the note.
+  fallbackRow.querySelector('.ln-pay-btn').click();
+  await new Promise((r) => setTimeout(r, 30));
+  const zapFallbackBtn = fallbackRow.querySelector('.ln-zap-fallback');
+  out.fallbackShown = {
+    error: fallbackRow.querySelector('.ln-error').textContent.trim(),
+    visible: !fallbackRow.querySelector('.ln-fallback').classList.contains('hidden'),
+    btnText: zapFallbackBtn.textContent.trim(),
+    overflow: measureOverflow(),
+  };
+  zapFallbackBtn.click();
+  await new Promise((r) => setTimeout(r, 30));
+  out.fallbackZapped = {
+    hidden: fallbackRow.querySelector('.ln-fallback').classList.contains('hidden'),
+    badge: fallbackRow.querySelector('.ln-badge--paid')?.textContent.trim(),
+    payText: fallbackRow.querySelector('.ln-pay-btn').textContent.trim(),
+    zapRequests,
+  };
+
   out.anchorClicks = anchorClicks;
   out.flightCount = flights.length;
 
@@ -458,8 +493,17 @@ test('Notification bell invoice cards pay cleanly in Chromium without triggering
     assert.equal(out.largePaid.badge, 'Paid ✓');
     assert.equal(out.largePaid.paidCount, 2);
 
+    assert.equal(out.fallbackShown.error, 'Invoice already paid or canceled.');
+    assert.equal(out.fallbackShown.visible, true);
+    assert.equal(out.fallbackShown.btnText, 'Zap 69 sats instead');
+    assert.equal(out.fallbackShown.overflow, false, 'zero overflow with Zap instead button visible at 320px');
+    assert.equal(out.fallbackZapped.hidden, true);
+    assert.equal(out.fallbackZapped.badge, 'Zapped ✓');
+    assert.equal(out.fallbackZapped.payText, '✓ Zapped');
+    assert.deepEqual(out.fallbackZapped.zapRequests, [{ eventId: 'fb'.repeat(32), msats: 69000 }]);
+
     assert.equal(out.anchorClicks, 0, 'no click inside the invoice card ever bubbled to the parent <a> row');
-    assert.equal(out.flightCount, 2);
+    assert.equal(out.flightCount, 4);
     assert.equal(out.overflowDark, false, 'zero overflow at 320px dark');
     assert.equal(out.overflowLight, false, 'zero overflow at 320px light');
     assert.equal(out.overflowRtl, false, 'zero overflow at 320px RTL');

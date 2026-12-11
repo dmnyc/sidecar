@@ -2696,5 +2696,8 @@
   "Any amount": "Herhangi bir tutar",
   "Scan to pay": "Ödemek için tarayın",
   "Testnet": "Testnet",
-  "Regtest": "Regtest"
+  "Regtest": "Regtest",
+  "Zapped": "Zap gönderildi",
+  "Zap {{count}} sat instead_one": "Bunun yerine {{count}} sat zap gönder",
+  "Zap {{count}} sat instead_other": "Bunun yerine {{count}} sat zap gönder"
 }

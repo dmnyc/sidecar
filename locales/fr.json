@@ -2793,5 +2793,9 @@
   "Any amount": "Montant libre",
   "Scan to pay": "Scanner pour payer",
   "Testnet": "Testnet",
-  "Regtest": "Regtest"
+  "Regtest": "Regtest",
+  "Zapped": "Zappé",
+  "Zap {{count}} sat instead_one": "Zapper {{count}} sat à la place",
+  "Zap {{count}} sat instead_many": "Zapper {{count}} sats à la place",
+  "Zap {{count}} sat instead_other": "Zapper {{count}} sats à la place"
 }

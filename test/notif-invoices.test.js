@@ -185,6 +185,8 @@ function buildHarness(opts = {}) {
   const payCalls = [];
   const saveMetaCalls = [];
   const failures = [];
+  const zapInvoiceCalls = [];
+  const zapMarkCalls = [];
   let strikes = 0;
   let walletRenders = 0;
   let barRenders = 0;
@@ -197,12 +199,14 @@ function buildHarness(opts = {}) {
   const client = opts.wallet === null ? null : {
     payInvoice: async (inv, amountMsat) => {
       payCalls.push({ inv, amountMsat });
+      if (typeof opts.onPayInvoice === 'function') return opts.onPayInvoice(inv, amountMsat, payCalls.length);
       if (opts.payError) throw opts.payError;
       return opts.payResult || { fees_paid: 1000 };
     },
   };
 
   const t = (s, vars) => (vars ? s.replace(/\{\{(\w+)\}\}/g, (_, k) => String(vars[k])) : s);
+  const tn = (a, b, n) => (n === 1 ? a : b).replace('{{count}}', Number(n).toLocaleString('en-US'));
   const ctx = {
     window: {},
     document,
@@ -215,17 +219,30 @@ function buildHarness(opts = {}) {
     SidecarI18n: {
       t,
       tSec: t,
-      tn: (a, b, n) => (n === 1 ? a : b).replace('{{count}}', String(n)),
+      tn,
       fmtNum: (n) => Number(n).toLocaleString('en-US'),
     },
     t,
     tSec: t,
+    tn,
     fmtSats: (n) => Number(n).toLocaleString('en-US'),
     fmtFeeMsat: (m) => `${Math.round(m / 1000)} sat`,
     MAX_SATS: 99999999,
     MAX_PAY_SATS: 21000000,
     largeSendSats: opts.largeSendSats != null ? opts.largeSendSats : 5000,
     overPayLimitText: () => 'Over Sidecar limit.',
+    state: { activePubkey: opts.activePubkey || 'me'.repeat(32) },
+    zapSender: (ev) => ev && ev.pubkey,
+    zapRecipientProfile: opts.zapRecipientProfile || (async () => ({ profile: { lud16: 'alice@getalby.com' }, answered: true })),
+    lnAddressParams: opts.lnAddressParams || (async () => ({ zappable: true, minSats: 1, maxSats: 1000000 })),
+    zapAmountRefusal: opts.zapAmountRefusal || ((sats, p) => (p && sats < p.minSats ? 'Too small' : '')),
+    zapInvoice: opts.zapInvoice || (async (args) => {
+      zapInvoiceCalls.push(args);
+      return opts.generatedZapInv || 'lnbc690n1zapgenerated';
+    }),
+    markNoteZap: (id, phase, from, invoice, sats) => {
+      zapMarkCalls.push({ id, phase, from, invoice, sats });
+    },
     paidHere: async (inv) => paidStore.get(inv.toLowerCase()) || null,
     savePayMeta: async (inv, meta) => {
       saveMetaCalls.push({ inv, meta });
@@ -258,7 +275,7 @@ function buildHarness(opts = {}) {
   const satsInputSrc = liftBetween(panelSrc, '  function satsInput(', '  const isLnInvoice');
   const gateSrc = liftBetween(panelSrc, '  const LARGE_SEND_SATS =', '  function clampLargeSendSats');
   const cleanSrc = liftBetween(panelSrc, '  function cleanSnippet(', '  // ---- mute matching');
-  const bellInvSrc = liftBetween(panelSrc, '    // Wire a single bell invoice card', '    openModal((modal) => {');
+  const bellInvSrc = liftBetween(panelSrc, '    function isAlreadyPaidError(', '    openModal((modal) => {');
   vm.runInContext(satsInputSrc + '\n' + gateSrc + '\n' + cleanSrc + '\n' + bellInvSrc, ctx);
 
   const modal = new FakeEl('div');
@@ -273,6 +290,8 @@ function buildHarness(opts = {}) {
     saveMetaCalls,
     flights,
     failures,
+    zapInvoiceCalls,
+    zapMarkCalls,
     getStats: () => ({ strikes, walletRenders, barRenders }),
     setNowMs: (ms) => { nowMs = ms; },
     markPaidExternally: (inv) => { paidStore.set(inv.toLowerCase(), { paid: true }); },
@@ -572,3 +591,152 @@ test('card renders Expires in countdown, Testnet/Regtest badge, and Pay before C
   const rtCard = SC.lightningInvoiceEl(rtInv, rtInv, { now: NOW_SEC });
   assert.equal(rtCard.querySelector('.ln-net-badge').textContent, 'Regtest');
 });
+
+test('already-paid bell invoice offers Zap N sats instead and zaps the note the invoice was attached to', async () => {
+  const noteEv = { id: 'ev'.repeat(32), pubkey: 'aa'.repeat(32), kind: 1, content: SMALL_INV, tags: [] };
+  const err = new Error('Invoice already paid or canceled.');
+  err.walletDenied = true;
+  const { ctx, modal, payCalls, saveMetaCalls, flights, zapInvoiceCalls, zapMarkCalls, getStats } = buildHarness({
+    onPayInvoice: async (inv, _msat, callNum) => {
+      if (callNum === 1) throw err;
+      return { fees_paid: 2000 };
+    },
+  });
+  const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
+  const wrap = ctx.buildNotifInvoices(SMALL_INV, stop, noteEv);
+  modal.appendChild(wrap);
+
+  const fallback = wrap.querySelector('.ln-fallback');
+  const zapBtn = wrap.querySelector('.ln-zap-fallback');
+  assert.ok(fallback.classList.contains('hidden'), 'fallback starts hidden');
+
+  await wrap.querySelector('.ln-pay-btn').fire('click');
+
+  assert.equal(wrap.querySelector('.ln-error').textContent, 'Invoice already paid or canceled.');
+  assert.equal(fallback.classList.contains('hidden'), false, 'fallback appears on already-paid error');
+  assert.equal(zapBtn.textContent, 'Zap 69 sats instead');
+  assert.ok(zapBtn.classList.contains('primary'));
+
+  // One tap zaps the note for 69 sats.
+  await zapBtn.fire('click');
+
+  assert.equal(zapInvoiceCalls.length, 1);
+  assert.equal(zapInvoiceCalls[0].addr, 'alice@getalby.com');
+  assert.equal(zapInvoiceCalls[0].msats, 69000);
+  assert.equal(zapInvoiceCalls[0].comment, '');
+  assert.equal(zapInvoiceCalls[0].recipientPubkey, noteEv.pubkey);
+  assert.equal(zapInvoiceCalls[0].event, noteEv);
+  assert.equal(payCalls.length, 2);
+  assert.equal(payCalls[1].inv, 'lnbc690n1zapgenerated');
+  assert.equal(saveMetaCalls.length, 1);
+  assert.equal(saveMetaCalls[0].meta.zapEvent, noteEv.id);
+  assert.equal(saveMetaCalls[0].meta.zapPubkey, noteEv.pubkey);
+  assert.equal(saveMetaCalls[0].meta.address, 'alice@getalby.com');
+  assert.equal(saveMetaCalls[0].meta.feeMsat, 2000);
+  assert.deepEqual(zapMarkCalls.map((m) => m.phase), ['start', 'ok']);
+  assert.equal(zapMarkCalls[1].id, noteEv.id);
+  assert.equal(zapMarkCalls[1].sats, 69);
+  assert.equal(flights.length, 2);
+  assert.equal(flights[1].settled.ok, true);
+  assert.match(flights[1].settled.msg, /Zapped 69 sats/);
+  assert.equal(fallback.classList.contains('hidden'), true, 'fallback hides after zap succeeds');
+  assert.equal(wrap.querySelector('.ln-error').textContent, '');
+  assert.equal(wrap.querySelector('.ln-badge').textContent, 'Zapped ✓');
+  assert.equal(wrap.querySelector('.ln-pay-btn').disabled, true);
+  assert.match(wrap.querySelector('.ln-pay-btn').textContent, /Zapped/);
+  assert.deepEqual(getStats(), { strikes: 1, walletRenders: 1, barRenders: 1 });
+});
+
+test('large already-paid invoice (>= 5,000 sats) requires double-confirm before zapping instead', async () => {
+  const noteEv = { id: 'ef'.repeat(32), pubkey: 'bb'.repeat(32), kind: 1, content: LARGE_INV, tags: [] };
+  const err = Object.assign(new Error('Already paid.'), { walletDenied: true, code: 'ALREADY_PAID' });
+  const { ctx, modal, payCalls, zapInvoiceCalls } = buildHarness({
+    onPayInvoice: async (_inv, _msat, callNum) => {
+      if (callNum === 1) throw err;
+      return { fees_paid: 0 };
+    },
+  });
+  const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
+  const wrap = ctx.buildNotifInvoices(LARGE_INV, stop, noteEv);
+  modal.appendChild(wrap);
+
+  const payBtn = wrap.querySelector('.ln-pay-btn');
+  await payBtn.fire('click'); // arm invoice pay
+  await payBtn.fire('click'); // fails with ALREADY_PAID
+
+  const zapBtn = wrap.querySelector('.ln-zap-fallback');
+  assert.equal(wrap.querySelector('.ln-fallback').classList.contains('hidden'), false);
+  assert.equal(zapBtn.textContent, 'Zap 10,000 sats instead');
+  assert.ok(zapBtn.classList.contains('secondary'), 'large zap fallback starts secondary');
+
+  // First click arms without creating a zap invoice or touching the wallet.
+  await zapBtn.fire('click');
+  assert.equal(zapInvoiceCalls.length, 0);
+  assert.equal(payCalls.length, 1);
+  assert.equal(zapBtn.textContent, 'Send zap');
+  assert.ok(zapBtn.classList.contains('primary'));
+
+  // Second click zaps the note for 10,000 sats.
+  await zapBtn.fire('click');
+  assert.equal(zapInvoiceCalls.length, 1);
+  assert.equal(zapInvoiceCalls[0].msats, 10000000);
+  assert.equal(zapInvoiceCalls[0].event, noteEv);
+  assert.equal(payCalls.length, 2);
+});
+
+test('Zap instead fallback stays hidden for own notes, target notes without noteEv, non-already-paid errors, and indeterminate failures', async () => {
+  const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
+  const alreadyPaidErr = Object.assign(new Error('Invoice already paid or canceled.'), { walletDenied: true });
+
+  // 1. Own note: do not offer to zap yourself.
+  const ownEv = { id: '11'.repeat(32), pubkey: 'me'.repeat(32), kind: 1, content: SMALL_INV, tags: [] };
+  const hOwn = buildHarness({ payError: alreadyPaidErr, activePubkey: ownEv.pubkey });
+  const wOwn = hOwn.ctx.buildNotifInvoices(SMALL_INV, stop, ownEv);
+  hOwn.modal.appendChild(wOwn);
+  await wOwn.querySelector('.ln-pay-btn').fire('click');
+  assert.ok(wOwn.querySelector('.ln-fallback').classList.contains('hidden'));
+
+  // 2. Omitted noteEv (notif-target): no fallback.
+  const hTarget = buildHarness({ payError: alreadyPaidErr });
+  const wTarget = hTarget.ctx.buildNotifInvoices(SMALL_INV, stop);
+  hTarget.modal.appendChild(wTarget);
+  await wTarget.querySelector('.ln-pay-btn').fire('click');
+  assert.ok(wTarget.querySelector('.ln-fallback').classList.contains('hidden'));
+
+  // 3. Insufficient balance (not already paid): no fallback.
+  const otherEv = { id: '22'.repeat(32), pubkey: 'cc'.repeat(32), kind: 1, content: SMALL_INV, tags: [] };
+  const hBal = buildHarness({ payError: Object.assign(new Error('Insufficient balance.'), { walletDenied: true }) });
+  const wBal = hBal.ctx.buildNotifInvoices(SMALL_INV, stop, otherEv);
+  hBal.modal.appendChild(wBal);
+  await wBal.querySelector('.ln-pay-btn').fire('click');
+  assert.ok(wBal.querySelector('.ln-fallback').classList.contains('hidden'));
+
+  // 4. Indeterminate failure (walletDenied absent): never encourage double-spend.
+  const hIndet = buildHarness({ payError: new Error('Invoice already paid or canceled.') });
+  const wIndet = hIndet.ctx.buildNotifInvoices(SMALL_INV, stop, otherEv);
+  hIndet.modal.appendChild(wIndet);
+  await wIndet.querySelector('.ln-pay-btn').fire('click');
+  assert.ok(wIndet.querySelector('.ln-fallback').classList.contains('hidden'));
+});
+
+test('Zap instead fallback surfaces clean error and hides when author has no lightning address', async () => {
+  const noteEv = { id: '33'.repeat(32), pubkey: 'dd'.repeat(32), kind: 1, content: SMALL_INV, tags: [] };
+  const err = Object.assign(new Error('Invoice already paid or canceled.'), { walletDenied: true });
+  const { ctx, modal, flights, zapInvoiceCalls } = buildHarness({
+    payError: err,
+    zapRecipientProfile: async () => ({ profile: { name: 'NoZap' }, answered: true }),
+  });
+  const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
+  const wrap = ctx.buildNotifInvoices(SMALL_INV, stop, noteEv);
+  modal.appendChild(wrap);
+
+  await wrap.querySelector('.ln-pay-btn').fire('click');
+  assert.equal(wrap.querySelector('.ln-fallback').classList.contains('hidden'), false);
+
+  await wrap.querySelector('.ln-zap-fallback').fire('click');
+  assert.equal(zapInvoiceCalls.length, 0);
+  assert.equal(flights.length, 1, 'no second payment flight started when author has no lightning address');
+  assert.equal(wrap.querySelector('.ln-error').textContent, 'They have no lightning address.');
+  assert.equal(wrap.querySelector('.ln-fallback').classList.contains('hidden'), true);
+});
+

@@ -2890,5 +2890,10 @@
   "Any amount": "Любая сумма",
   "Scan to pay": "Отсканируйте для оплаты",
   "Testnet": "Тестнет",
-  "Regtest": "Regtest"
+  "Regtest": "Regtest",
+  "Zapped": "Отправлен zap",
+  "Zap {{count}} sat instead_one": "Отправить zap {{count}} sat вместо этого",
+  "Zap {{count}} sat instead_few": "Отправить zap {{count}} sats вместо этого",
+  "Zap {{count}} sat instead_many": "Отправить zap {{count}} sats вместо этого",
+  "Zap {{count}} sat instead_other": "Отправить zap {{count}} sats вместо этого"
 }

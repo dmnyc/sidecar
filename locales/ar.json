@@ -3084,5 +3084,12 @@
   "Any amount": "أي مبلغ",
   "Scan to pay": "امسح للدفع",
   "Testnet": "شبكة الاختبار",
-  "Regtest": "Regtest"
+  "Regtest": "Regtest",
+  "Zapped": "تم إرسال Zap",
+  "Zap {{count}} sat instead_zero": "إرسال Zap بقيمة {{count}} sats بدلاً من ذلك",
+  "Zap {{count}} sat instead_one": "إرسال Zap بقيمة {{count}} sat بدلاً من ذلك",
+  "Zap {{count}} sat instead_two": "إرسال Zap بقيمة {{count}} sats بدلاً من ذلك",
+  "Zap {{count}} sat instead_few": "إرسال Zap بقيمة {{count}} sats بدلاً من ذلك",
+  "Zap {{count}} sat instead_many": "إرسال Zap بقيمة {{count}} sats بدلاً من ذلك",
+  "Zap {{count}} sat instead_other": "إرسال Zap بقيمة {{count}} sats بدلاً من ذلك"
 }

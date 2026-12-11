@@ -4947,6 +4947,8 @@ window.SidecarCore = (function () {
         payBtn.append(h('span', { className: 'ln-spinner', 'aria-hidden': 'true' }), document.createTextNode(' ' + t('Paying…')));
       } else if (state === 'paid') {
         payBtn.append(document.createTextNode('✓ ' + t('Paid')));
+      } else if (state === 'zapped') {
+        payBtn.append(document.createTextNode('✓ ' + t('Zapped')));
       } else if (state === 'expired') {
         const b = icon('zap-filled');
         b.setAttribute('aria-hidden', 'true');
@@ -4959,18 +4961,22 @@ window.SidecarCore = (function () {
     };
 
     const errEl = wirePay ? h('div', { className: 'ln-error' }) : null;
-    const markPaid = () => {
+    const fallbackEl = wirePay ? h('div', { className: 'ln-fallback hidden' }) : null;
+    const markSettled = (kind) => {
       payBtn.disabled = true;
       payBtn.classList.remove('primary', 'secondary');
       payBtn.classList.add('ln-pay-btn--disabled');
       payBtn.removeAttribute('aria-disabled');
-      paintPayBtn('paid');
+      paintPayBtn(kind);
       badge.className = 'ln-badge ln-badge--paid';
-      badge.textContent = t('Paid') + ' ✓';
+      badge.textContent = (kind === 'zapped' ? t('Zapped') : t('Paid')) + ' ✓';
       if (!badge.isConnected) header.append(badge);
       if (amountSlot) amountSlot.classList.add('hidden');
       if (errEl) errEl.textContent = '';
+      if (fallbackEl) fallbackEl.classList.add('hidden');
     };
+    const markPaid = () => markSettled('paid');
+    const markZapped = () => markSettled('zapped');
     const markExpired = () => {
       card.classList.add('ln-expired');
       amountEl.classList.add('ln-amount--expired');
@@ -4983,6 +4989,7 @@ window.SidecarCore = (function () {
       badge.textContent = t('Expired');
       if (!badge.isConnected) header.append(badge);
       if (amountSlot) amountSlot.classList.add('hidden');
+      if (fallbackEl) fallbackEl.classList.add('hidden');
     };
     const setPaying = () => {
       payBtn.disabled = true;
@@ -5045,6 +5052,7 @@ window.SidecarCore = (function () {
     actions.append(payBtn, copyBtn, qrBtn);
     card.append(actions);
     if (errEl) card.append(errEl);
+    if (fallbackEl) card.append(fallbackEl);
 
     // Inline QR (toggled by QR button, rendered lazily on first open)
     const qrInline = h('div', { className: 'ln-qr-inline hidden' });
@@ -5072,7 +5080,7 @@ window.SidecarCore = (function () {
     });
 
     if (wirePay) {
-      wirePay({ card, payBtn, badge, header, errEl, amountEl, decoded, invoice: inv, isExpired, markPaid, markExpired, setPaying, setError, paintPayBtn });
+      wirePay({ card, payBtn, badge, header, errEl, fallbackEl, amountEl, decoded, invoice: inv, isExpired, markPaid, markZapped, markExpired, setPaying, setError, paintPayBtn });
     }
 
     return card;

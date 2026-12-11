@@ -2793,5 +2793,9 @@
   "Any amount": "Qualsiasi importo",
   "Scan to pay": "Scansiona per pagare",
   "Testnet": "Testnet",
-  "Regtest": "Regtest"
+  "Regtest": "Regtest",
+  "Zapped": "Zappato",
+  "Zap {{count}} sat instead_one": "Invia uno zap di {{count}} sat invece",
+  "Zap {{count}} sat instead_many": "Invia uno zap di {{count}} sats invece",
+  "Zap {{count}} sat instead_other": "Invia uno zap di {{count}} sats invece"
 }

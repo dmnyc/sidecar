@@ -11655,7 +11655,7 @@
           );
         }
         const stopInv = (e) => { e.preventDefault(); e.stopPropagation(); };
-        const invWrap = buildNotifInvoices(ev.content, stopInv);
+        const invWrap = buildNotifInvoices(ev.content, stopInv, ev);
         if (invWrap) item.appendChild(invWrap);
       }
 
@@ -12111,16 +12111,31 @@
       });
     }
 
+    function isAlreadyPaidError(err) {
+      if (!err || !err.walletDenied || err.overLimit) return false;
+      const code = String(err.code || '').toUpperCase();
+      if (code === 'ALREADY_PAID' || code === 'INVOICE_ALREADY_PAID') return true;
+      const msg = String(err.message || '');
+      return /\b(?:already paid|paid or canceled|invoice paid|already settled|recipientrejected|incorrectpaymentdetails)\b/i.test(msg);
+    }
+
     // Wire a single bell invoice card to Sidecar's NWC wallet with the same safety gates
     // as Send: already-paid lock, expiry re-check at tap time, MAX_PAY_SATS cap,
     // largeSendGate double-confirm, payment flight bar, and local paymeta persistence.
-    function wireNotifInvoicePay(ctl, inv, decoded, amountInput, stop) {
+    function wireNotifInvoicePay(ctl, inv, decoded, amountInput, stop, noteEv) {
       if (ctl.isExpired) return;
       let paid = false;
       let paying = false;
+      let fallbackSats = 0;
       const markCardPaid = () => {
         paid = true;
+        fallbackSats = 0;
         ctl.markPaid();
+      };
+      const markCardZapped = () => {
+        paid = true;
+        fallbackSats = 0;
+        ctl.markZapped();
       };
       // Expose so paying the same invoice on another row in this sheet marks every copy paid.
       ctl.card._lnMarkPaid = markCardPaid;
@@ -12137,7 +12152,34 @@
         confirmLabel: tSec('Confirm'),
         refuse: (msg) => { ctl.setError(msg); },
       });
+
+      const invZap = h('button', { type: 'button', className: 'ln-zap-fallback' });
+      const invZapLimit = () => (typeof largeSendSats === 'number' && largeSendSats >= 1 ? largeSendSats : LARGE_SEND_SATS);
+      const invZapLabel = (n) => tn('Zap {{count}} sat instead', 'Zap {{count}} sats instead', n || 1);
+      const invZapGate = largeSendGate(invZap, {
+        sats: () => (paid || paying ? 0 : fallbackSats),
+        label: (n) => (n >= invZapLimit() ? tSec('Send zap') : invZapLabel(n)),
+        confirmLabel: (n) => invZapLabel(n),
+        refuse: (msg) => { ctl.setError(msg); },
+      });
+      if (ctl.fallbackEl) ctl.fallbackEl.appendChild(invZap);
+      const hideZapFallback = () => {
+        fallbackSats = 0;
+        if (ctl.fallbackEl) ctl.fallbackEl.classList.add('hidden');
+      };
+      const showZapFallback = (sats) => {
+        if (!ctl.fallbackEl || !noteEv || !noteEv.id || !sats || sats < 1) return;
+        const who = zapSender(noteEv);
+        const me = state && state.activePubkey;
+        if (!who || (me && who === me)) return;
+        fallbackSats = sats;
+        invZap.disabled = false;
+        invZapGate.paint();
+        ctl.fallbackEl.classList.remove('hidden');
+      };
+
       if (amountInput) amountInput.addEventListener('input', invGate.paint);
+      if (amountInput) amountInput.addEventListener('input', hideZapFallback);
       invGate.paint();
 
       paidHere(inv).then((meta) => {
@@ -12149,6 +12191,7 @@
         stop(e);
         if (paid || paying) return;
         ctl.setError('');
+        hideZapFallback();
         if (Math.floor(Date.now() / 1000) > decoded.expiresAt) {
           ctl.markExpired();
           ctl.setError(tSec('This invoice has expired. Ask for a new one.'));
@@ -12216,7 +12259,8 @@
           renderPinnedBalanceBar();
         } catch (e2) {
           paying = false;
-          const reason = amountMsat && e2 && e2.walletDenied && !e2.overLimit
+          const alreadyPaid = isAlreadyPaidError(e2);
+          const reason = !alreadyPaid && amountMsat && e2 && e2.walletDenied && !e2.overLimit
             ? tSec('Your wallet may not pay an invoice without an amount. Ask for one that states it.') + ' ' + e2.message
             : (e2 && e2.message ? e2.message : tSec('Payment failed'));
           if (flight) flight.settle(false, null, reason);
@@ -12224,11 +12268,86 @@
           ctl.setError(reason);
           invPay.disabled = false;
           invGate.paint();
+          if (alreadyPaid && paySats >= 1) showZapFallback(paySats);
+        }
+      });
+
+      invZap.addEventListener('click', async (e) => {
+        stop(e);
+        if (paid || paying || !fallbackSats || !noteEv) return;
+        const sats = fallbackSats;
+        ctl.setError('');
+        if (!invZapGate.pass(sats)) return;
+
+        paying = true;
+        invPay.disabled = true;
+        invZap.disabled = true;
+        invZap.textContent = t('Zapping…');
+        const who = zapSender(noteEv);
+        const from = state && state.activePubkey;
+        let flight = null;
+        let zapStarted = false;
+        try {
+          const { profile, answered } = await zapRecipientProfile(who);
+          if (!profile && !answered) throw new Error(t('Could not load their profile.'));
+          const lud = (profile && typeof profile.lud16 === 'string' && profile.lud16.trim()) || '';
+          if (!lud) throw Object.assign(new Error(t('They have no lightning address.')), { noFallbackRetry: true });
+          const p = await lnAddressParams(lud);
+          if (!p.zappable) throw Object.assign(new Error(t('Their lightning address cannot receive zaps.')), { noFallbackRetry: true });
+          const refused = zapAmountRefusal(sats, p);
+          if (refused) throw Object.assign(new Error(refused), { noFallbackRetry: true });
+          const client = await ensureNwc();
+          if (!client) throw new Error(t('Wallet unavailable. Reconnect in the Wallet tab.'));
+          flight = beginPaymentFlight(tSec('Zapping {{amount}} sats', { amount: fmtSats(sats) }));
+          markNoteZap(noteEv.id, 'start', from);
+          zapStarted = true;
+          // `event: noteEv` adds the e tag so the receipt attaches to the note that
+          // carried the already-paid invoice, not just the author's profile.
+          const zapInv = await zapInvoice({
+            addr: lud,
+            msats: sats * 1000,
+            comment: '',
+            recipientPubkey: who,
+            event: noteEv,
+          });
+          const res = await client.payInvoice(zapInv);
+          await savePayMeta(zapInv, {
+            zapPubkey: who,
+            zapEvent: noteEv.id,
+            zapFrom: from,
+            address: lud,
+            comment: '',
+            feeMsat: res && res.fees_paid,
+          });
+          paying = false;
+          markNoteZap(noteEv.id, 'ok', from, zapInv, sats);
+          markCardZapped();
+          flight.settle(true, tSec('Zapped {{amount}} sats', { amount: fmtSats(sats) }));
+          lightningStrike();
+          renderWallet();
+          renderPinnedBalanceBar();
+        } catch (e2) {
+          paying = false;
+          if (zapStarted) markNoteZap(noteEv.id, 'fail', from);
+          const reason = e2 && e2.message ? e2.message : t('They cannot be zapped.');
+          if (flight) {
+            flight.settle(false, null, reason);
+            surfacePaymentFailure(reason);
+          }
+          ctl.setError(reason);
+          invPay.disabled = false;
+          invGate.paint();
+          if (e2 && e2.noFallbackRetry) {
+            hideZapFallback();
+          } else {
+            invZap.disabled = false;
+            invZapGate.paint();
+          }
         }
       });
     }
 
-    function buildNotifInvoices(content, stop) {
+    function buildNotifInvoices(content, stop, noteEv) {
       if (!window.SidecarCore || typeof window.SidecarCore.extractBolt11Invoices !== 'function') return null;
       const invoices = window.SidecarCore.extractBolt11Invoices(content);
       if (!invoices.length) return null;
@@ -12242,7 +12361,7 @@
         if (amountInput) amountInput.className = 'ln-amount-input';
         const card = window.SidecarCore.lightningInvoiceEl(inv, raw, {
           amountSlot: amountInput,
-          wirePay: (ctl) => wireNotifInvoicePay(ctl, inv, decoded, amountInput, stop),
+          wirePay: (ctl) => wireNotifInvoicePay(ctl, inv, decoded, amountInput, stop, noteEv),
         });
         wrap.appendChild(card);
       }
@@ -30174,7 +30293,7 @@
       // signal above. A press still reaches pass(), which says why and pays nothing.
       button.setAttribute('aria-disabled', String(over));
       const ask = !over && n >= limit() && !(armed && armed.sats === n);
-      button.textContent = ask ? confirmLabel : label(n);
+      button.textContent = ask ? (typeof confirmLabel === 'function' ? confirmLabel(n) : confirmLabel) : label(n);
       button.classList.toggle('primary', !ask);
       button.classList.toggle('secondary', ask);
     }
