@@ -756,6 +756,25 @@ test('Size zoom viewport helpers clamp pan bounds, anchor cursor focus, and step
   assert.ok(Math.abs(imgXAfter - 0.25) < 1e-6);
   assert.ok(Math.abs(imgYAfter - 0.75) < 1e-6);
 
+  // Full-artboard projection: tall 400x800 portrait inside wide 400x240 artboard (10px inset)
+  // At 2x, portrait widens across artboard (stays horizontally centered) while panning vertically;
+  // at 4x, portrait fills both artboard axes and pans cleanly without overscroll.
+  const fitPortrait = M.computeArtboardFit(400, 240, 400, 800, 10);
+  assert.ok(Math.abs(fitPortrait.fitScale - 220 / 800) < 1e-6);
+  assert.ok(fitPortrait.visW > 3.5 && fitPortrait.visH > 1.05);
+  const p2 = M.clampZoomViewport(2, 0.1, 0.0, fitPortrait);
+  assert.equal(p2.panX, 0.5, 'axis narrower than artboard stays centered');
+  assert.ok(Math.abs(p2.panY - (fitPortrait.visH / 4)) < 1e-6, 'axis taller than artboard clamps to exact edge');
+  const p4 = M.clampZoomViewport(4, 0.0, 1.0, fitPortrait);
+  assert.ok(p4.panX < 0.5 && p4.panX > 0.4, 'at 4x portrait exceeds artboard width and pans horizontally');
+  assert.ok(p4.panY > 0.8, 'at 4x portrait pans vertically to bottom edge');
+
+  // Cursor-anchored zoom with full-artboard bounds keeps clicked image pixel stationary
+  const f1 = M.zoomViewportAt({ zoom: 1, panX: 0.5, panY: 0.5 }, 3, 0.5, 0.2, fitPortrait);
+  const imgYBefore = 0.5 + (0.2 - 0.5) * fitPortrait.visH;
+  const imgYArtAfter = f1.panY + (0.2 - 0.5) * (fitPortrait.visH / 3);
+  assert.ok(Math.abs(imgYArtAfter - imgYBefore) < 1e-6);
+
   // Stepping zoom levels in/out traverses SIZE_ZOOM_STEPS cleanly
   assert.equal(M.stepZoomLevel(1, 1), 1.5);
   assert.equal(M.stepZoomLevel(1.5, 1), 2);

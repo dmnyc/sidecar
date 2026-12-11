@@ -312,27 +312,52 @@
     return (n / (1024 * 1024)).toFixed(2).replace(/\.?0+$/, '') + ' MB';
   }
 
-  function clampZoomViewport(zoom, panX, panY) {
+  function computeArtboardFit(canvasW, canvasH, srcW, srcH, padPx = 0) {
+    const cw = Math.max(1, Number(canvasW) || 1);
+    const ch = Math.max(1, Number(canvasH) || 1);
+    const sw = Math.max(1, Number(srcW) || 1);
+    const sh = Math.max(1, Number(srcH) || 1);
+    const pad = clamp(Number(padPx) || 0, 0, Math.min(cw, ch) * 0.25);
+    const fitW = Math.max(1, cw - pad * 2);
+    const fitH = Math.max(1, ch - pad * 2);
+    const fitScale = Math.min(fitW / sw, fitH / sh);
+    return {
+      fitScale,
+      visW: cw / (sw * fitScale),
+      visH: ch / (sh * fitScale),
+    };
+  }
+
+  function clampZoomViewport(zoom, panX, panY, bounds) {
     const z = clamp(Number.isFinite(zoom) ? zoom : MIN_SIZE_ZOOM, MIN_SIZE_ZOOM, MAX_SIZE_ZOOM);
     if (z <= MIN_SIZE_ZOOM + 0.001) return { zoom: MIN_SIZE_ZOOM, panX: 0.5, panY: 0.5 };
-    const half = 0.5 / z;
-    const x = clamp(Number.isFinite(panX) ? panX : 0.5, half, 1 - half);
-    const y = clamp(Number.isFinite(panY) ? panY : 0.5, half, 1 - half);
+    const baseVisW = (bounds && Number.isFinite(bounds.visW) && bounds.visW > 0) ? bounds.visW : 1;
+    const baseVisH = (bounds && Number.isFinite(bounds.visH) && bounds.visH > 0) ? bounds.visH : 1;
+    const visW = baseVisW / z;
+    const visH = baseVisH / z;
+    const x = visW >= 1 ? 0.5 : clamp(Number.isFinite(panX) ? panX : 0.5, visW / 2, 1 - visW / 2);
+    const y = visH >= 1 ? 0.5 : clamp(Number.isFinite(panY) ? panY : 0.5, visH / 2, 1 - visH / 2);
     return { zoom: z, panX: x, panY: y };
   }
 
-  // Changes zoom while keeping the normalized stage point (focusX, focusY) anchored on the same image pixel.
-  function zoomViewportAt(vp, nextZoom, focusX = 0.5, focusY = 0.5) {
-    const cur = clampZoomViewport(vp && vp.zoom, vp && vp.panX, vp && vp.panY);
+  // Changes zoom while keeping the normalized artboard point (focusX, focusY) anchored on the same image pixel.
+  function zoomViewportAt(vp, nextZoom, focusX = 0.5, focusY = 0.5, bounds) {
+    const cur = clampZoomViewport(vp && vp.zoom, vp && vp.panX, vp && vp.panY, bounds);
     const z2 = clamp(Number.isFinite(nextZoom) ? nextZoom : MIN_SIZE_ZOOM, MIN_SIZE_ZOOM, MAX_SIZE_ZOOM);
     if (z2 <= MIN_SIZE_ZOOM + 0.001) return { zoom: MIN_SIZE_ZOOM, panX: 0.5, panY: 0.5 };
+    const baseVisW = (bounds && Number.isFinite(bounds.visW) && bounds.visW > 0) ? bounds.visW : 1;
+    const baseVisH = (bounds && Number.isFinite(bounds.visH) && bounds.visH > 0) ? bounds.visH : 1;
     const fx = clamp(Number.isFinite(focusX) ? focusX : 0.5, 0, 1);
     const fy = clamp(Number.isFinite(focusY) ? focusY : 0.5, 0, 1);
-    const imgX = (cur.panX - 0.5 / cur.zoom) + fx / cur.zoom;
-    const imgY = (cur.panY - 0.5 / cur.zoom) + fy / cur.zoom;
-    const panX = imgX - (fx - 0.5) / z2;
-    const panY = imgY - (fy - 0.5) / z2;
-    return clampZoomViewport(z2, panX, panY);
+    const curVisW = baseVisW / cur.zoom;
+    const curVisH = baseVisH / cur.zoom;
+    const nextVisW = baseVisW / z2;
+    const nextVisH = baseVisH / z2;
+    const imgX = clamp(cur.panX + (fx - 0.5) * curVisW, 0, 1);
+    const imgY = clamp(cur.panY + (fy - 0.5) * curVisH, 0, 1);
+    const panX = imgX - (fx - 0.5) * nextVisW;
+    const panY = imgY - (fy - 0.5) * nextVisH;
+    return clampZoomViewport(z2, panX, panY, bounds);
   }
 
   function stepZoomLevel(currentZoom, dir) {
@@ -2435,8 +2460,16 @@
         zoomResetBtn.setAttribute('aria-label', resetLabel);
       }
 
+      function currentSizeArtboardFit() {
+        const cropRect = currentCropRect();
+        const out = resolveOutputDimensions(cropRect.sw, cropRect.sh, output, exportMaxEdge);
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        return computeArtboardFit(canvas.width || stageCssW || 1, canvas.height || stageCssH || 1, out.width, out.height, 10 * dpr);
+      }
+
       function setSizeZoom(nextZoom, focusX = 0.5, focusY = 0.5) {
-        const vp = zoomViewportAt({ zoom: sizeZoom, panX: sizePanX, panY: sizePanY }, nextZoom, focusX, focusY);
+        const bounds = currentSizeArtboardFit();
+        const vp = zoomViewportAt({ zoom: sizeZoom, panX: sizePanX, panY: sizePanY }, nextZoom, focusX, focusY, bounds);
         sizeZoom = vp.zoom;
         sizePanX = vp.panX;
         sizePanY = vp.panY;
@@ -2700,14 +2733,39 @@
       }
 
       // Fits the active stage inside stageOuter while preserving exact aspect ratio and
-      // respecting stageOuter's padding so corner handles are never clipped.
+      // respecting stageOuter's padding so corner handles are never clipped. In Size mode,
+      // the stage spans the full artboard area edge-to-edge so zooming expands across the
+      // entire preview instead of cropping inside a small fitted box.
       function sizeStage() {
+        const isTab = document.body.classList.contains('compose-page');
+        const maxOuterH = isTab
+          ? Math.min(440, Math.round(window.innerHeight * 0.5))
+          : Math.min(280, Math.round(window.innerHeight * 0.36));
+
+        if (mode === 'size') {
+          stageOuter.classList.add('is-size-artboard');
+          stageOuter.classList.remove('is-tall-scroll');
+          const artW = Math.max(160, stageOuter.clientWidth || (card.clientWidth - 36) || 260);
+          const artH = Math.max(160, maxOuterH - 2);
+          stageOuter.style.maxHeight = (artH + 2) + 'px';
+          stageCssW = artW;
+          stageCssH = artH;
+          stage.style.width = stageCssW + 'px';
+          stage.style.height = stageCssH + 'px';
+          const dpr = Math.min(2, window.devicePixelRatio || 1);
+          canvas.width = Math.max(1, Math.round(stageCssW * dpr));
+          canvas.height = Math.max(1, Math.round(stageCssH * dpr));
+          canvas.style.width = stageCssW + 'px';
+          canvas.style.height = stageCssH + 'px';
+          return;
+        }
+
+        stageOuter.classList.remove('is-size-artboard');
         const cs = typeof getComputedStyle === 'function' ? getComputedStyle(stageOuter) : null;
         const padX = cs ? (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) : 20;
         const padY = cs ? (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0) : 20;
         const availW = Math.max(160, (stageOuter.clientWidth - padX) || (card.clientWidth - 48) || 260);
-        const isTab = document.body.classList.contains('compose-page');
-        const maxH = (isTab ? Math.min(440, Math.round(window.innerHeight * 0.5)) : Math.min(280, Math.round(window.innerHeight * 0.36))) - padY;
+        const maxH = maxOuterH - padY;
 
         let srcW;
         let srcH;
@@ -3158,23 +3216,49 @@
           srcH = out.height;
         }
 
-        const vp = clampZoomViewport(sizeZoom, sizePanX, sizePanY);
-        const vw = 1 / vp.zoom;
-        const vh = 1 / vp.zoom;
-        const sx = (vp.panX - vw / 2) * srcW;
-        const sy = (vp.panY - vh / 2) * srcH;
-        const sw = vw * srcW;
-        const sh = vh * srcH;
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const fit = computeArtboardFit(cw, ch, srcW, srcH, 10 * dpr);
+        const vp = clampZoomViewport(sizeZoom, sizePanX, sizePanY, fit);
+        sizeZoom = vp.zoom;
+        sizePanX = vp.panX;
+        sizePanY = vp.panY;
+
+        const dispW = srcW * fit.fitScale * vp.zoom;
+        const dispH = srcH * fit.fitScale * vp.zoom;
+        const dx = cw / 2 - vp.panX * dispW;
+        const dy = ch / 2 - vp.panY * dispH;
 
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, cw, ch);
-        // Once magnified >= 2x past native output pixels, show crisp pixel edges so
-        // compression blocks and downscale detail are unmistakably visible.
-        const smooth = (cw / Math.max(1, sw)) < 2;
-        ctx.imageSmoothingEnabled = smooth;
-        if (smooth && 'imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(src, sx, sy, sw, sh, 0, 0, cw, ch);
+
+        const destL = Math.max(0, dx);
+        const destT = Math.max(0, dy);
+        const destR = Math.min(cw, dx + dispW);
+        const destB = Math.min(ch, dy + dispH);
+        if (destR > destL && destB > destT) {
+          const sx = ((destL - dx) / dispW) * srcW;
+          const sy = ((destT - dy) / dispH) * srcH;
+          const sw = ((destR - destL) / dispW) * srcW;
+          const sh = ((destB - destT) / dispH) * srcH;
+          // Once magnified >= 2x past native output pixels, show crisp pixel edges so
+          // compression blocks and downscale detail are unmistakably visible.
+          const smooth = (fit.fitScale * vp.zoom) < 2;
+          ctx.imageSmoothingEnabled = smooth;
+          if (smooth && 'imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(src, sx, sy, sw, sh, destL, destT, destR - destL, destB - destT);
+          // Subtle frame edge only while the image does not fill the entire artboard.
+          if (dx > 0.5 || dy > 0.5 || dx + dispW < cw - 0.5 || dy + dispH < ch - 0.5) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+            ctx.lineWidth = Math.max(1, dpr);
+            ctx.strokeRect(
+              destL + 0.5,
+              destT + 0.5,
+              Math.max(0, destR - destL - 1),
+              Math.max(0, destB - destT - 1)
+            );
+          }
+        }
         ctx.restore();
       }
 
@@ -3343,6 +3427,7 @@
         syncControls();
         sizeStage();
         drawNow();
+        if (mode === 'size') scheduleSizeEstimate(false);
       }
 
       rotLeftBtn.addEventListener('click', () => rotateBy(-90));
@@ -3420,13 +3505,15 @@
         const startPanX = sizePanX;
         const startPanY = sizePanY;
         const sr = stage.getBoundingClientRect();
+        const bounds = currentSizeArtboardFit();
         const onMove = (ev) => {
           const dx = ev.clientX - startX;
           const dy = ev.clientY - startY;
           const next = clampZoomViewport(
             sizeZoom,
-            startPanX - (dx / Math.max(1, sr.width)) / sizeZoom,
-            startPanY - (dy / Math.max(1, sr.height)) / sizeZoom
+            startPanX - (dx / Math.max(1, sr.width)) * (bounds.visW / sizeZoom),
+            startPanY - (dy / Math.max(1, sr.height)) * (bounds.visH / sizeZoom),
+            bounds
           );
           sizePanX = next.panX;
           sizePanY = next.panY;
@@ -3676,16 +3763,19 @@
           e.preventDefault();
           setSizeZoom(MIN_SIZE_ZOOM);
         } else if (sizeZoom > MIN_SIZE_ZOOM + 0.001) {
-          const step = (e.shiftKey ? 0.3 : 0.14) / sizeZoom;
+          const bounds = currentSizeArtboardFit();
+          const frac = e.shiftKey ? 0.3 : 0.14;
+          const stepX = frac * (bounds.visW / sizeZoom);
+          const stepY = frac * (bounds.visH / sizeZoom);
           let dx = 0;
           let dy = 0;
-          if (e.key === 'ArrowLeft') dx = -step;
-          else if (e.key === 'ArrowRight') dx = step;
-          else if (e.key === 'ArrowUp') dy = -step;
-          else if (e.key === 'ArrowDown') dy = step;
+          if (e.key === 'ArrowLeft') dx = -stepX;
+          else if (e.key === 'ArrowRight') dx = stepX;
+          else if (e.key === 'ArrowUp') dy = -stepY;
+          else if (e.key === 'ArrowDown') dy = stepY;
           else return;
           e.preventDefault();
-          const next = clampZoomViewport(sizeZoom, sizePanX + dx, sizePanY + dy);
+          const next = clampZoomViewport(sizeZoom, sizePanX + dx, sizePanY + dy, bounds);
           sizePanX = next.panX;
           sizePanY = next.panY;
           drawNow();
@@ -3855,6 +3945,7 @@
     resolveStaticFormat,
     thinGifFrames,
     formatBytes,
+    computeArtboardFit,
     clampZoomViewport,
     zoomViewportAt,
     stepZoomLevel,

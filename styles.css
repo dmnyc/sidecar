@@ -4806,6 +4806,17 @@ html.compose-booting .compose-brand { visibility: hidden; }
   overflow-y: auto;
   overflow-x: hidden;
 }
+.meme-stage-outer.is-size-artboard {
+  padding: 0;
+}
+.meme-stage-outer.is-size-artboard .meme-stage {
+  border-radius: 0;
+  overflow: hidden;
+}
+.meme-stage-outer.is-size-artboard .meme-canvas {
+  border-radius: 0;
+  box-shadow: none;
+}
 .meme-stage {
   position: relative; line-height: 0; flex-shrink: 0;
   border-radius: 6px; overflow: visible;

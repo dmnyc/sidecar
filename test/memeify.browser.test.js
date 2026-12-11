@@ -1085,18 +1085,25 @@ test('Size & compression: composes with Text + Crop & rotate, supports size-only
     assert.equal(afterSizePick.isSmaller, true, 'live summary highlights byte savings: ' + afterSizePick.summary);
 
     // Zoom in to inspect detail (+ button, drag pan, wheel zoom, reset pill, double-click toggle)
+    // and confirm zoomed preview fills the ENTIRE artboard area edge-to-edge (not a tight Fit crop)
     const zoomInteraction = await x.evaluate(`(async () => {
+      const outer = document.querySelector('.meme-stage-outer');
       const canvas = document.querySelector('.meme-canvas');
       const stage = document.querySelector('.meme-stage');
+      const g = canvas.getContext('2d');
       const sample = () => {
-        const g = canvas.getContext('2d');
         const d = g.getImageData(Math.floor(canvas.width * 0.25), Math.floor(canvas.height * 0.25), 16, 16).data;
         let sum = 0;
         for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] * 2 + d[i + 2] * 3;
         return sum;
       };
+      const alphaAt = (px, py) => g.getImageData(px, py, 1, 1).data[3];
       const waitTick = () => new Promise((r) => setTimeout(r, 30));
 
+      const artboardFull = outer.classList.contains('is-size-artboard')
+        && stage.clientWidth >= outer.clientWidth - 2
+        && stage.clientHeight >= outer.clientHeight - 2;
+      const fitCornerAlpha = alphaAt(2, 2);
       const fitSample = sample();
       document.querySelector('.meme-zoom-in').click();
       document.querySelector('.meme-zoom-in').click();
@@ -1104,6 +1111,8 @@ test('Size & compression: composes with Text + Crop & rotate, supports size-only
       await waitTick();
       const labelAfterPlus = document.querySelector('.meme-zoom-reset').textContent.trim();
       const zoomedSample = sample();
+      const zoomedTopLeftAlpha = alphaAt(2, 2);
+      const zoomedBotRightAlpha = alphaAt(canvas.width - 3, canvas.height - 3);
       const isZoomedClass = stage.classList.contains('is-zoomed');
 
       // Drag-pan across the zoomed preview -> sampled pixels shift cleanly
@@ -1129,8 +1138,25 @@ test('Size & compression: composes with Text + Crop & rotate, supports size-only
       await waitTick();
       const labelAfterWheel = document.querySelector('.meme-zoom-reset').textContent.trim();
 
-      return { fitSample, zoomedSample, pannedSample, isZoomedClass, labelAfterPlus, labelAfterReset, labelAfterDbl, labelAfterWheel };
+      return {
+        artboardFull,
+        fitCornerAlpha,
+        zoomedTopLeftAlpha,
+        zoomedBotRightAlpha,
+        fitSample,
+        zoomedSample,
+        pannedSample,
+        isZoomedClass,
+        labelAfterPlus,
+        labelAfterReset,
+        labelAfterDbl,
+        labelAfterWheel,
+      };
     })()`);
+    assert.equal(zoomInteraction.artboardFull, true, 'Size mode stage spans the full artboard area');
+    assert.equal(zoomInteraction.fitCornerAlpha, 0, 'Fit view keeps breathing mat around fitted image');
+    assert.equal(zoomInteraction.zoomedTopLeftAlpha, 255, '3× zoom expands image pixels into top-left artboard corner');
+    assert.equal(zoomInteraction.zoomedBotRightAlpha, 255, '3× zoom expands image pixels into bottom-right artboard corner');
     assert.equal(zoomInteraction.labelAfterPlus, '3×', 'three zoom-in clicks step Fit -> 1.5× -> 2× -> 3×');
     assert.equal(zoomInteraction.isZoomedClass, true, 'stage gains .is-zoomed cursor state');
     assert.notEqual(zoomInteraction.zoomedSample, zoomInteraction.fitSample, 'zooming in visibly magnifies detail on canvas');
@@ -1139,13 +1165,18 @@ test('Size & compression: composes with Text + Crop & rotate, supports size-only
     assert.equal(zoomInteraction.labelAfterDbl, '3×', 'double-clicking stage jumps straight to 3× detail zoom');
     assert.notEqual(zoomInteraction.labelAfterWheel, '3×', 'mouse wheel smoothly zooms further in');
 
-    // Compose with Text + Crop & rotate (switching away from Size resets zoom & hides zoom bar)
+    // Compose with Text + Crop & rotate (switching away from Size resets zoom, leaves artboard mode, & hides zoom bar)
     assert.ok(await x.evaluate(clickText('.meme-mode-btn', 'Text')));
     await x.waitFor(`!!document.querySelector('.meme-overlay .meme-text-input')`);
     assert.equal(
       await x.evaluate(`document.querySelector('.meme-zoom-bar')?.classList.contains('hidden')`),
       true,
       'leaving Size mode hides zoom bar'
+    );
+    assert.equal(
+      await x.evaluate(`document.querySelector('.meme-stage-outer')?.classList.contains('is-size-artboard')`),
+      false,
+      'leaving Size mode restores fitted stage layout'
     );
     assert.ok(await x.evaluate(setVal('.meme-text-input', 'RESIZED MEME')));
     assert.ok(await x.evaluate(clickText('.meme-mode-btn', 'Crop & rotate')));
