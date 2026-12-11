@@ -66,10 +66,18 @@
     { id: 'bangers', label: 'Bangers', family: 'Bangers', weight: 400 },
     { id: 'rowdies', label: 'Rowdies', family: 'Rowdies', weight: 700 },
     { id: 'archivo', label: 'Archivo', family: 'Archivo', weight: 800 },
-    { id: 'barlow-condensed', label: 'Barlow Condensed', family: 'Barlow Condensed', weight: 700 },
     { id: 'manrope', label: 'Manrope', family: 'Manrope', weight: 700 },
     { id: 'comic-neue', label: 'Comic Neue', family: 'Comic Neue', weight: 700 },
     { id: 'special-elite', label: 'Special Elite', family: 'Special Elite', weight: 400 },
+    { id: 'fascinate', label: 'Fascinate', family: 'Fascinate', weight: 400 },
+    { id: 'limelight', label: 'Limelight', family: 'Limelight', weight: 400 },
+    { id: 'film-noir', label: 'Film Noir', family: 'Noto Serif Display Condensed', weight: 800 },
+    { id: 'yuji-syuku', label: 'Yuji Syuku', family: 'Yuji Syuku', weight: 400 },
+    { id: 'cinzel', label: 'Cinzel', family: 'Cinzel', weight: 700 },
+    { id: 'im-fell', label: 'IM FELL English', family: 'IM FELL English SC', weight: 400 },
+    { id: 'syncopate', label: 'Syncopate', family: 'Syncopate', weight: 700 },
+    { id: 'nixie-gothic', label: 'Nixie Gothic', family: 'Nixie Gothic', weight: 400 },
+    { id: 'fraunces', label: 'Fraunces', family: 'Fraunces', weight: 700 },
     { id: 'playfair', label: 'Playfair Display', family: 'Playfair Display', weight: 700 },
   ];
 
@@ -477,17 +485,17 @@
   // from light ink (white + dark halo) to dark ink (charcoal + white halo).
   const WATERMARK_LIGHT_BG_LUMA = 0.6;
   const WATERMARK_STYLES = {
-    light: { fill: 'rgba(255, 255, 255, 0.56)', stroke: 'rgba(0, 0, 0, 0.34)' },
-    dark: { fill: 'rgba(0, 0, 0, 0.56)', stroke: 'rgba(255, 255, 255, 0.56)' },
+    light: { fill: 'rgba(255, 255, 255, 0.72)', stroke: 'rgba(0, 0, 0, 0.48)' },
+    dark: { fill: 'rgba(0, 0, 0, 0.68)', stroke: 'rgba(255, 255, 255, 0.68)' },
   };
 
   function watermarkMetrics(ctx, imgW, imgH) {
     const minDim = Math.min(imgW, imgH);
-    let wmSize = Math.max(9, Math.round(minDim * 0.018));
-    const insetX = Math.max(5, Math.round(minDim * 0.011));
-    const insetY = Math.max(4, Math.round(minDim * 0.008));
-    let font = `500 ${wmSize}px "Manrope", system-ui, sans-serif`;
-    let textW = WATERMARK_TEXT.length * wmSize * 0.56;
+    let wmSize = Math.max(11, Math.round(minDim * 0.026));
+    const insetX = Math.max(6, Math.round(minDim * 0.014));
+    const insetY = Math.max(5, Math.round(minDim * 0.011));
+    let font = `600 ${wmSize}px "Manrope", system-ui, sans-serif`;
+    let textW = WATERMARK_TEXT.length * wmSize * 0.58;
 
     if (ctx && typeof ctx.measureText === 'function') {
       ctx.font = font;
@@ -495,16 +503,16 @@
       const maxWmW = Math.max(48, imgW * 0.45);
       if (measured > maxWmW) {
         wmSize = Math.max(9, Math.floor(wmSize * (maxWmW / measured)));
-        font = `500 ${wmSize}px "Manrope", system-ui, sans-serif`;
+        font = `600 ${wmSize}px "Manrope", system-ui, sans-serif`;
         ctx.font = font;
         const shrunk = ctx.measureText(WATERMARK_TEXT).width;
-        textW = shrunk > 0 ? shrunk : WATERMARK_TEXT.length * wmSize * 0.56;
+        textW = shrunk > 0 ? shrunk : WATERMARK_TEXT.length * wmSize * 0.58;
       } else if (measured > 0) {
         textW = measured;
       }
     }
 
-    const lineWidth = Math.max(1.2, wmSize * 0.16);
+    const lineWidth = Math.max(1.5, wmSize * 0.18);
     const pad = Math.ceil(lineWidth);
     const x = Math.max(0, Math.floor(imgW - insetX - textW - pad));
     const y = Math.max(0, Math.floor(imgH - insetY - wmSize * 1.1 - pad));
@@ -683,7 +691,7 @@
 
   async function ensureFontsLoaded(boxes) {
     if (typeof document === 'undefined' || !document.fonts || typeof document.fonts.load !== 'function') return;
-    const loads = [document.fonts.load('500 16px "Manrope"')];
+    const loads = [document.fonts.load('600 24px "Manrope"')];
     const seen = new Set();
     for (const b of boxes || []) {
       const f = fontFor(b && b.font);

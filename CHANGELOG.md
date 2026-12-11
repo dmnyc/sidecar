@@ -14,6 +14,7 @@ has entries, and that heading becomes the version heading when the release is cu
 ### Added
 - **Collapsible 24h / 7d Zap Activity graph in Notifications.** Open the notification bell to see a smooth, interactive zap activity chart on the **All** and **Zaps** views. Scrub across the chart to inspect zap counts, sats received, and time windows, toggle between **24h** and **7d** (backed by a dedicated 7-day zap backfill that respects your mute list and updates live), or collapse the card when you want more room for the feed.
 - **Unified icon filter tabs in Notifications.** Switch between **All**, **Notes**, **Reactions**, **Zaps**, and **Polls** (with a live corner count badge when your account has polls) from a single flush icon tab bar matching the Library. The active tab persists across refreshes and returning from a reply or poll tally, and zap amounts stand out in bold in notification rows.
+- **Nine new bundled fonts in Memeify.** Added **Fascinate**, **Limelight**, **Film Noir** (Noto Serif Display Condensed), **Yuji Syuku**, **Cinzel**, **IM FELL English**, **Syncopate**, **Nixie Gothic**, and **Fraunces** to Memeify's local font picker (17 fonts total, zero extra bundle size; retired duplicate Barlow Condensed).
 - **Scruplex and Inkan join the app directory.** Scruplex (`scruple.xyz`, by [shocknet-justin](https://github.com/shocknet-justin)) joins Commerce for trading Scruple (XSL) against Bitcoin sats over Lightning with Nostr sign-in, and Inkan (`inkan.cc`, by `npub10ukg94kvrvk4qqr3482zdekfsuaw2x56wa899mnpkxqwfxl6dlkqrux0x9`) joins Social for permanent identities, key rotation, and clean relay feeds.
 
 ### Security
@@ -24,7 +25,7 @@ has entries, and that heading becomes the version heading when the release is cu
 
 ### Fixed
 - **Discovering accounts like Alby, Primal, and Snort in People search and `@`-mentions.** Follows whose NIP-05 or Lightning address merely shares a provider domain (such as `@getalby.com`, `@primal.net`, or `@snort.social`) no longer crowd out direct name matches, and global relay results promote direct name matches before trimming so official accounts returned past the initial page are never dropped. Direct follows still outrank stranger impersonators in the same match band, stronger matches rank ahead of mid-word substrings within your follows, and global matches remain reachable even when more than eight follows match the query.
-- **Readable Memeify corner mark on white and bright backgrounds.** Memeify now samples the bottom-right corner behind the `sidecar.top` watermark (in live preview, static export, and animated GIFs) and switches to dark ink with a soft white halo whenever the corner is bright or white. Inactive caption-box dashed borders also carry a subtle dark drop-shadow so they stay visible on white images.
+- **Clearer, adaptive Memeify corner mark on light and dark images.** Memeify restores a legible proportional scale (`2.6%` of the shorter edge, uncapped) and crisper contrast for the `sidecar.top` watermark, samples the bottom-right corner behind it (in live preview, static export, and animated GIFs) to switch to dark ink with a soft white halo over bright or white corners, and adds a subtle dark drop-shadow to inactive caption-box outlines on white images.
 
 ## [1.20.1] — 2026-12-09
 
