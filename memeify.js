@@ -66,10 +66,19 @@
     { id: 'bangers', label: 'Bangers', family: 'Bangers', weight: 400 },
     { id: 'rowdies', label: 'Rowdies', family: 'Rowdies', weight: 700 },
     { id: 'archivo', label: 'Archivo', family: 'Archivo', weight: 800 },
-    { id: 'barlow-condensed', label: 'Barlow Condensed', family: 'Barlow Condensed', weight: 700 },
     { id: 'manrope', label: 'Manrope', family: 'Manrope', weight: 700 },
     { id: 'comic-neue', label: 'Comic Neue', family: 'Comic Neue', weight: 700 },
     { id: 'special-elite', label: 'Special Elite', family: 'Special Elite', weight: 400 },
+    { id: 'fascinate', label: 'Fascinate', family: 'Fascinate', weight: 400 },
+    { id: 'limelight', label: 'Limelight', family: 'Limelight', weight: 400 },
+    { id: 'film-noir', label: 'Film Noir', family: 'Noto Serif Display Condensed', weight: 800 },
+    { id: 'film-noir-italic', label: 'Film Noir Italic', family: 'Noto Serif Display Condensed Italic', weight: 800 },
+    { id: 'yuji-syuku', label: 'Yuji Syuku', family: 'Yuji Syuku', weight: 400 },
+    { id: 'cinzel', label: 'Cinzel', family: 'Cinzel', weight: 700 },
+    { id: 'im-fell', label: 'IM FELL English', family: 'IM FELL English SC', weight: 400 },
+    { id: 'syncopate', label: 'Syncopate', family: 'Syncopate', weight: 700 },
+    { id: 'nixie-gothic', label: 'Nixie Gothic', family: 'Nixie Gothic', weight: 400 },
+    { id: 'fraunces', label: 'Fraunces', family: 'Fraunces', weight: 700 },
     { id: 'playfair', label: 'Playfair Display', family: 'Playfair Display', weight: 700 },
   ];
 
@@ -683,7 +692,7 @@
 
   async function ensureFontsLoaded(boxes) {
     if (typeof document === 'undefined' || !document.fonts || typeof document.fonts.load !== 'function') return;
-    const loads = [document.fonts.load('500 16px "Manrope"')];
+    const loads = [document.fonts.load('600 24px "Manrope"')];
     const seen = new Set();
     for (const b of boxes || []) {
       const f = fontFor(b && b.font);
