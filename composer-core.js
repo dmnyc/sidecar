@@ -4807,6 +4807,39 @@ window.SidecarCore = (function () {
     return new TextDecoder('utf-8').decode(new Uint8Array(out));
   }
 
+  // Extract valid, deduplicated BOLT11 invoices from note text using PREVIEW_RE so URLs,
+  // fenced code blocks, and inline code automatically take precedence over bare invoices.
+  function extractBolt11Invoices(text) {
+    if (!text || typeof text !== 'string') return [];
+    const re = new RegExp(PREVIEW_RE.source, PREVIEW_RE.flags);
+    const seen = new Set();
+    const out = [];
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      if (!m[5]) continue;
+      const inv = m[5];
+      const key = inv.toLowerCase();
+      if (seen.has(key)) continue;
+      const decoded = decodeBolt11(inv);
+      if (!decoded) continue;
+      seen.add(key);
+      out.push({ invoice: inv, raw: m[0], decoded });
+    }
+    return out;
+  }
+
+  // Remove valid BOLT11 invoice tokens from snippet text (leaving URLs, code blocks,
+  // inline code, and malformed lnbc... strings intact) so rows that render invoice cards
+  // underneath do not also show truncated bech32 noise in the text snippet.
+  function stripBolt11Invoices(text) {
+    if (!text || typeof text !== 'string') return '';
+    const re = new RegExp(PREVIEW_RE.source, PREVIEW_RE.flags);
+    return text.replace(re, (full, _u, _n, _cb, _ci, inv) => {
+      if (!inv) return full;
+      return decodeBolt11(inv) ? '' : full;
+    });
+  }
+
   // Interactive Lightning invoice card matching ZapCooking's LightningInvoiceCard format:
   // header (bolt + title + Expired/Paid badge), bold sat amount (or "Any amount"), optional
   // decoded description, and Copy / Pay / inline QR actions. Falls back to raw inline text
@@ -4821,6 +4854,8 @@ window.SidecarCore = (function () {
     const nowSecs = opts && typeof opts.now === 'number' ? opts.now : Math.floor(Date.now() / 1000);
     const isExpired = nowSecs > decoded.expiresAt;
     const onPay = opts && typeof opts.onPay === 'function' ? opts.onPay : null;
+    const wirePay = opts && typeof opts.wirePay === 'function' ? opts.wirePay : null;
+    const amountSlot = opts && opts.amountSlot ? opts.amountSlot : null;
 
     const card = h('div', { className: 'ln-card' + (isExpired ? ' ln-expired' : '') });
     card.dataset.invoice = inv;
@@ -4854,6 +4889,11 @@ window.SidecarCore = (function () {
     // Description (when present)
     if (decoded.description) {
       card.append(h('div', { className: 'ln-description', textContent: decoded.description }));
+    }
+
+    // Optional amountless-invoice input slot (shown only while payable)
+    if (amountSlot && !isExpired) {
+      card.append(amountSlot);
     }
 
     // Actions: Copy | Pay | QR
@@ -4901,10 +4941,46 @@ window.SidecarCore = (function () {
       }
     };
 
+    const errEl = wirePay ? h('div', { className: 'ln-error' }) : null;
+    const markPaid = () => {
+      payBtn.disabled = true;
+      payBtn.classList.remove('primary', 'secondary');
+      payBtn.classList.add('ln-pay-btn--disabled');
+      payBtn.removeAttribute('aria-disabled');
+      paintPayBtn('paid');
+      badge.className = 'ln-badge ln-badge--paid';
+      badge.textContent = t('Paid') + ' ✓';
+      if (!badge.isConnected) header.append(badge);
+      if (amountSlot) amountSlot.classList.add('hidden');
+      if (errEl) errEl.textContent = '';
+    };
+    const markExpired = () => {
+      card.classList.add('ln-expired');
+      amountEl.classList.add('ln-amount--expired');
+      payBtn.disabled = true;
+      payBtn.classList.remove('primary', 'secondary');
+      payBtn.classList.add('ln-pay-btn--disabled');
+      payBtn.removeAttribute('aria-disabled');
+      paintPayBtn('expired');
+      badge.className = 'ln-badge ln-badge--expired';
+      badge.textContent = t('Expired');
+      if (!badge.isConnected) header.append(badge);
+      if (amountSlot) amountSlot.classList.add('hidden');
+    };
+    const setPaying = () => {
+      payBtn.disabled = true;
+      paintPayBtn('paying');
+    };
+    const setError = (msg) => {
+      if (errEl) errEl.textContent = msg || '';
+    };
+
     if (isExpired) {
       payBtn.classList.add('ln-pay-btn--disabled');
       payBtn.disabled = true;
       paintPayBtn('expired');
+    } else if (wirePay) {
+      paintPayBtn('ready');
     } else if (onPay) {
       paintPayBtn('ready');
       let paying = false;
@@ -4914,17 +4990,12 @@ window.SidecarCore = (function () {
         e.stopPropagation();
         if (paying || paid) return;
         paying = true;
-        payBtn.disabled = true;
-        paintPayBtn('paying');
+        setPaying();
         try {
           const res = await onPay(inv, decoded);
           if (res && res.ok !== false && res.success !== false) {
             paid = true;
-            payBtn.classList.add('ln-pay-btn--disabled');
-            paintPayBtn('paid');
-            badge.className = 'ln-badge ln-badge--paid';
-            badge.textContent = t('Paid') + ' ✓';
-            if (!badge.isConnected) header.append(badge);
+            markPaid();
           } else {
             payBtn.disabled = false;
             paintPayBtn('ready');
@@ -4956,6 +5027,7 @@ window.SidecarCore = (function () {
 
     actions.append(copyBtn, payBtn, qrBtn);
     card.append(actions);
+    if (errEl) card.append(errEl);
 
     // Inline QR (toggled by QR button, rendered lazily on first open)
     const qrInline = h('div', { className: 'ln-qr-inline hidden' });
@@ -4981,6 +5053,10 @@ window.SidecarCore = (function () {
         } catch (_) {}
       }
     });
+
+    if (wirePay) {
+      wirePay({ card, payBtn, badge, header, errEl, amountEl, decoded, invoice: inv, isExpired, markPaid, markExpired, setPaying, setError, paintPayBtn });
+    }
 
     return card;
   }
@@ -8745,6 +8821,6 @@ window.SidecarCore = (function () {
     publishFailed, publishRefusal, publishToRelays, groupRefusals, PUBLISH_CAP_MS,
     refusalLines, acceptedLine, relayReportNode, CHECK_CAP_MS, checkPublishedEvent, relayCheckNode,
     personAka, personMatchScore, personMatchBand, personMatches, rankPersonCandidates, ownAccountCandidates, mergeCandidates,
-    bolt11Sats, decodeBolt11, bech32WordsToText, lightningInvoiceEl,
+    bolt11Sats, decodeBolt11, bech32WordsToText, extractBolt11Invoices, stripBolt11Invoices, lightningInvoiceEl,
   };
 })();

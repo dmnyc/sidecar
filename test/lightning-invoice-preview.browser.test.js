@@ -256,3 +256,211 @@ test('Lightning invoice preview cards render, copy, toggle QR, handle onPay, and
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+function liftBetween(src, startMarker, endMarker) {
+  const start = src.indexOf(startMarker);
+  assert.ok(start >= 0, 'Missing start marker: ' + startMarker);
+  const end = src.indexOf(endMarker, start);
+  assert.ok(end > start, 'Missing end marker: ' + endMarker);
+  return src.slice(start, end);
+}
+
+function buildBellPage() {
+  const panelSrc = fs.readFileSync(path.join(ROOT, 'sidepanel.js'), 'utf8');
+  const lifted = [
+    liftBetween(panelSrc, '  function satsInput(', '  const isLnInvoice'),
+    liftBetween(panelSrc, '  const LARGE_SEND_SATS =', '  function clampLargeSendSats'),
+    liftBetween(panelSrc, '  function cleanSnippet(', '  // ---- mute matching'),
+    liftBetween(panelSrc, '    // Wire a single bell invoice card', '    openModal((modal) => {'),
+  ].join('\n');
+  const SMALL_INV = createInvoice({ sats: 69, description: 'Invoices are still cool', expirySeconds: 3600, now: FUTURE_NOW, seed: 7 });
+  const LARGE_INV = createInvoice({ sats: 10000, description: 'Big bell zap', expirySeconds: 3600, now: FUTURE_NOW, seed: 8 });
+  const fixtures = JSON.stringify({ SMALL_INV, LARGE_INV });
+
+  return `<!doctype html>
+<html data-theme="speakeasy">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="file://${ROOT}/styles.css">
+<link rel="stylesheet" href="file://${ROOT}/themes/speakeasy.css">
+<link rel="stylesheet" href="file://${ROOT}/themes/wabi-sabi.css">
+<link rel="stylesheet" href="file://${ROOT}/themes/werkstatte.css">
+<style>
+  body { width: 320px; margin: 0; padding: 0; box-sizing: border-box; background: var(--bg); color: var(--text); }
+  #modal { width: 320px; padding: 12px; box-sizing: border-box; }
+</style>
+</head>
+<body>
+<div id="modal"></div>
+<script src="file://${ROOT}/i18n.js"></script>
+<script src="file://${ROOT}/qrcode-generator.js"></script>
+<script src="file://${ROOT}/qr.js"></script>
+<script src="file://${ROOT}/composer-core.js"></script>
+<script>
+(async () => {
+  const F = ${fixtures};
+  const h = window.SidecarCore.h;
+  const t = (s, vars) => (vars ? s.replace(/\\{\\{(\\w+)\\}\\}/g, (_, k) => String(vars[k])) : s);
+  const tSec = t;
+  const fmtSats = (n) => Number(n).toLocaleString('en-US');
+  const fmtFeeMsat = (m) => Math.round(m / 1000) + ' sat';
+  const MAX_SATS = 99999999;
+  const MAX_PAY_SATS = 21000000;
+  let largeSendSats = 5000;
+  const overPayLimitText = () => 'Over Sidecar limit.';
+  const IMG_RE = /never-img/g;
+  const AV_RE = /never-av/g;
+  const NT = { nip19: { decode: () => { throw new Error('unused'); } } };
+  const notifProfileName = () => null;
+
+  const paidStore = new Map();
+  const paidCalls = [];
+  const flights = [];
+  const paidHere = async (inv) => paidStore.get(inv.toLowerCase()) || null;
+  const savePayMeta = async (inv, meta) => { paidStore.set(inv.toLowerCase(), meta); };
+  const ensureNwc = async () => ({
+    payInvoice: async (inv, amountMsat) => {
+      paidCalls.push({ inv, amountMsat: amountMsat ?? null });
+      return { fees_paid: 1000 };
+    },
+  });
+  const beginPaymentFlight = (label) => {
+    const f = { label, settled: null, settle: (ok, msg, err) => { f.settled = { ok, msg, err }; } };
+    flights.push(f);
+    return f;
+  };
+  const surfacePaymentFailure = () => {};
+  const lightningStrike = () => {};
+  const renderWallet = () => {};
+  const renderPinnedBalanceBar = () => {};
+
+  ${lifted}
+
+  const modal = document.getElementById('modal');
+  let anchorClicks = 0;
+  const makeRow = (noteContent) => {
+    const row = h('a', { className: 'notif-item notif-clickable', href: '#note' });
+    row.addEventListener('click', (e) => { e.preventDefault(); anchorClicks++; });
+    const cleaned = cleanSnippet(noteContent);
+    if (cleaned) row.append(h('p', { className: 'notif-content', textContent: cleaned }));
+    const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
+    const wrap = buildNotifInvoices(noteContent, stop);
+    if (wrap) row.append(wrap);
+    modal.append(row);
+    return row;
+  };
+
+  const smallRow = makeRow('Invoices are still cool 👌\\n' + F.SMALL_INV);
+  const largeRow = makeRow('Big one\\n' + F.LARGE_INV);
+
+  const out = {};
+  out.smallSnippet = smallRow.querySelector('.notif-content').textContent;
+  out.smallAmount = smallRow.querySelector('.ln-amount').textContent.trim();
+
+  // Check overflow across dark, light, RTL, and Werkstätte square theme at 320px.
+  const measureOverflow = () => {
+    const mb = modal.getBoundingClientRect();
+    if (document.body.scrollWidth > 320 || modal.scrollWidth > 320) return true;
+    for (const card of modal.querySelectorAll('.ln-card')) {
+      const cb = card.getBoundingClientRect();
+      if (card.scrollWidth > card.clientWidth + 1 || cb.left < mb.left - 1 || cb.right > mb.right + 1) return true;
+    }
+    return false;
+  };
+  out.overflowDark = measureOverflow();
+  document.documentElement.setAttribute('data-theme', 'wabi-sabi');
+  out.overflowLight = measureOverflow();
+  document.documentElement.setAttribute('dir', 'rtl');
+  out.overflowRtl = measureOverflow();
+  document.documentElement.setAttribute('dir', 'ltr');
+  document.documentElement.setAttribute('data-theme', 'werkstatte');
+  out.overflowWerkstatte = measureOverflow();
+  document.documentElement.setAttribute('data-theme', 'speakeasy');
+
+  // Clicking the card body, amount, QR button, and Pay button must NEVER trigger the parent <a> row.
+  smallRow.querySelector('.ln-card').click();
+  smallRow.querySelector('.ln-amount').click();
+  smallRow.querySelector('.ln-actions .ln-icon-btn:last-child').click();
+  out.smallQrOpen = !smallRow.querySelector('.ln-qr-inline').classList.contains('hidden');
+  smallRow.querySelector('.ln-pay-btn').click();
+  await new Promise((r) => setTimeout(r, 30));
+
+  out.smallPaid = {
+    disabled: smallRow.querySelector('.ln-pay-btn').disabled,
+    text: smallRow.querySelector('.ln-pay-btn').textContent.trim(),
+    badge: smallRow.querySelector('.ln-badge--paid')?.textContent.trim(),
+  };
+
+  // Large invoice starts on Confirm (secondary), arms on first click, pays on second.
+  const largeBtn = largeRow.querySelector('.ln-pay-btn');
+  out.largeBefore = { text: largeBtn.textContent.trim(), secondary: largeBtn.classList.contains('secondary') };
+  largeBtn.click();
+  await new Promise((r) => setTimeout(r, 20));
+  out.largeArmed = { text: largeBtn.textContent.trim(), primary: largeBtn.classList.contains('primary'), paidCount: paidCalls.length };
+  largeBtn.click();
+  await new Promise((r) => setTimeout(r, 30));
+  out.largePaid = {
+    disabled: largeBtn.disabled,
+    text: largeBtn.textContent.trim(),
+    badge: largeRow.querySelector('.ln-badge--paid')?.textContent.trim(),
+    paidCount: paidCalls.length,
+  };
+  out.anchorClicks = anchorClicks;
+  out.flightCount = flights.length;
+
+  const pre = document.createElement('pre');
+  pre.id = 'result';
+  pre.textContent = JSON.stringify(out);
+  document.body.append(pre);
+})();
+</script>
+</body>
+</html>`;
+}
+
+test('Notification bell invoice cards pay cleanly in Chromium without triggering row anchor or overflowing 320px', { skip: !CHROME && 'Chrome/Chromium not found' }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sidecar-ln-bell-'));
+  const htmlPath = path.join(dir, 'test.html');
+  fs.writeFileSync(htmlPath, buildBellPage());
+  try {
+    const res = spawnSync(CHROME, [
+      '--headless=new',
+      '--no-sandbox',
+      '--disable-gpu',
+      '--window-size=320,900',
+      '--virtual-time-budget=2000',
+      '--dump-dom',
+      'file://' + htmlPath,
+    ], { encoding: 'utf8', timeout: 20000 });
+    assert.equal(res.status, 0, res.stderr || 'Chrome exited non-zero');
+    const m = res.stdout.match(/<pre id="result">([\s\S]*?)<\/pre>/);
+    assert.ok(m, 'result payload missing from DOM dump');
+    const out = JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'));
+
+    assert.equal(out.smallSnippet, 'Invoices are still cool 👌');
+    assert.equal(out.smallAmount, '69 sats');
+    assert.equal(out.smallQrOpen, true);
+    assert.equal(out.smallPaid.disabled, true);
+    assert.equal(out.smallPaid.text, '✓ Paid');
+    assert.equal(out.smallPaid.badge, 'Paid ✓');
+
+    assert.equal(out.largeBefore.text, 'Confirm');
+    assert.equal(out.largeBefore.secondary, true);
+    assert.equal(out.largeArmed.text, 'Pay');
+    assert.equal(out.largeArmed.primary, true);
+    assert.equal(out.largeArmed.paidCount, 1);
+    assert.equal(out.largePaid.disabled, true);
+    assert.equal(out.largePaid.text, '✓ Paid');
+    assert.equal(out.largePaid.badge, 'Paid ✓');
+    assert.equal(out.largePaid.paidCount, 2);
+
+    assert.equal(out.anchorClicks, 0, 'no click inside the invoice card ever bubbled to the parent <a> row');
+    assert.equal(out.flightCount, 2);
+    assert.equal(out.overflowDark, false, 'zero overflow at 320px dark');
+    assert.equal(out.overflowLight, false, 'zero overflow at 320px light');
+    assert.equal(out.overflowRtl, false, 'zero overflow at 320px RTL');
+    assert.equal(out.overflowWerkstatte, false, 'zero overflow at 320px Werkstätte');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

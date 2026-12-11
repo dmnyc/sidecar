@@ -9307,7 +9307,10 @@
   }
 
   function cleanSnippet(content) {
-    return content
+    const base = window.SidecarCore && typeof window.SidecarCore.stripBolt11Invoices === 'function'
+      ? window.SidecarCore.stripBolt11Invoices(content)
+      : content;
+    return base
       .replace(/nostr:((?:npub1|nprofile1)[0-9a-z]+)/g, (_, run) => {
         try {
           // The key alone, read to its checksum; a word joined onto it stays a word.
@@ -11651,6 +11654,9 @@
             h('div', { className: 'notif-media-chip', textContent: (isVideo ? '🎬 ' : '🎵 ') + (isVideo ? 'Video' : 'Audio') })
           );
         }
+        const stopInv = (e) => { e.preventDefault(); e.stopPropagation(); };
+        const invWrap = buildNotifInvoices(ev.content, stopInv);
+        if (invWrap) item.appendChild(invWrap);
       }
 
       // What you reacted with, under the note. Built for every note-like row (empty and
@@ -11754,7 +11760,11 @@
                 return;
               }
               const text = cleanSnippet(got.content || '');
-              body.textContent = text || '(no text)';
+              const invWrap = buildNotifInvoices(got.content || '', stop);
+              if (text) body.textContent = text;
+              else if (invWrap) body.classList.add('hidden');
+              else body.textContent = '(no text)';
+              if (invWrap) note.appendChild(invWrap);
             });
           }
         }
@@ -12099,6 +12109,144 @@
           }
         }
       });
+    }
+
+    // Wire a single bell invoice card to Sidecar's NWC wallet with the same safety gates
+    // as Send: already-paid lock, expiry re-check at tap time, MAX_PAY_SATS cap,
+    // largeSendGate double-confirm, payment flight bar, and local paymeta persistence.
+    function wireNotifInvoicePay(ctl, inv, decoded, amountInput, stop) {
+      if (ctl.isExpired) return;
+      let paid = false;
+      let paying = false;
+      const markCardPaid = () => {
+        paid = true;
+        ctl.markPaid();
+      };
+      // Expose so paying the same invoice on another row in this sheet marks every copy paid.
+      ctl.card._lnMarkPaid = markCardPaid;
+
+      const invPay = ctl.payBtn;
+      const paySatsNow = () => {
+        if (paid || paying) return 0;
+        if (Math.floor(Date.now() / 1000) > decoded.expiresAt) return 0;
+        return decoded.sats != null ? decoded.sats : parseInt(amountInput.value, 10) || 0;
+      };
+      const invGate = largeSendGate(invPay, {
+        sats: paySatsNow,
+        label: () => tSec('Pay'),
+        confirmLabel: tSec('Confirm'),
+        refuse: (msg) => { ctl.setError(msg); },
+      });
+      if (amountInput) amountInput.addEventListener('input', invGate.paint);
+      invGate.paint();
+
+      paidHere(inv).then((meta) => {
+        if (!meta || !ctl.card.isConnected || paid || paying) return;
+        markCardPaid();
+      }).catch(() => {});
+
+      invPay.addEventListener('click', async (e) => {
+        stop(e);
+        if (paid || paying) return;
+        ctl.setError('');
+        if (Math.floor(Date.now() / 1000) > decoded.expiresAt) {
+          ctl.markExpired();
+          ctl.setError(tSec('This invoice has expired. Ask for a new one.'));
+          return;
+        }
+        if (decoded.sats != null && decoded.sats > MAX_PAY_SATS) {
+          ctl.setError(overPayLimitText());
+          return;
+        }
+        if (await paidHere(inv).catch(() => null)) {
+          markCardPaid();
+          ctl.setError(tSec('This invoice has already been paid.'));
+          return;
+        }
+        let amountMsat;
+        let paySats;
+        if (decoded.sats == null) {
+          const sats = parseInt(amountInput.value, 10);
+          if (!sats || sats < 1) {
+            ctl.setError(tSec('This invoice has no amount. Enter one in sats.'));
+            return;
+          }
+          amountMsat = sats * 1000;
+          paySats = sats;
+        } else {
+          paySats = decoded.sats;
+        }
+        if (!invGate.pass(paySats)) return;
+
+        paying = true;
+        ctl.setPaying();
+        let flight = null;
+        try {
+          const client = await ensureNwc();
+          if (!client) throw new Error(t('Wallet unavailable. Reconnect in the Wallet tab.'));
+          flight = beginPaymentFlight(
+            paySats != null ? tSec('Sending {{amount}} sats', { amount: fmtSats(paySats) }) : tSec('Sending payment')
+          );
+          const res = await client.payInvoice(inv, amountMsat);
+          const feeMsat = res && res.fees_paid;
+          await savePayMeta(inv, {
+            comment: decoded.description || '',
+            feeMsat,
+            paid: true,
+          });
+          paying = false;
+          const sheet = ctl.card.closest('#modal');
+          if (sheet) {
+            const key = inv.toLowerCase();
+            sheet.querySelectorAll('.ln-card').forEach((el) => {
+              if ((el.dataset.invoice || '').toLowerCase() === key && typeof el._lnMarkPaid === 'function') {
+                el._lnMarkPaid();
+              }
+            });
+          } else {
+            markCardPaid();
+          }
+          flight.settle(
+            true,
+            (paySats != null ? tSec('Sent {{amount}} sats', { amount: fmtSats(paySats) }) : tSec('Payment sent')) +
+              (feeMsat != null ? ' · ' + tSec('fee {{fee}}', { fee: fmtFeeMsat(feeMsat) }) : '')
+          );
+          lightningStrike();
+          renderWallet();
+          renderPinnedBalanceBar();
+        } catch (e2) {
+          paying = false;
+          const reason = amountMsat && e2 && e2.walletDenied && !e2.overLimit
+            ? tSec('Your wallet may not pay an invoice without an amount. Ask for one that states it.') + ' ' + e2.message
+            : (e2 && e2.message ? e2.message : tSec('Payment failed'));
+          if (flight) flight.settle(false, null, reason);
+          surfacePaymentFailure(reason);
+          ctl.setError(reason);
+          invPay.disabled = false;
+          invGate.paint();
+        }
+      });
+    }
+
+    function buildNotifInvoices(content, stop) {
+      if (!window.SidecarCore || typeof window.SidecarCore.extractBolt11Invoices !== 'function') return null;
+      const invoices = window.SidecarCore.extractBolt11Invoices(content);
+      if (!invoices.length) return null;
+      const wrap = h('div', { className: 'notif-invoices' });
+      // The row is an anchor that opens the note in a client. Stop every click inside
+      // the invoice strip (card body, inputs, disabled buttons, gaps) so tapping around
+      // an invoice never opens a tab behind the bell.
+      wrap.addEventListener('click', stop);
+      for (const { invoice: inv, raw, decoded } of invoices) {
+        const amountInput = decoded.sats == null ? satsInput(tSec('Amount in sats')) : null;
+        if (amountInput) amountInput.className = 'ln-amount-input';
+        const card = window.SidecarCore.lightningInvoiceEl(inv, raw, {
+          amountSlot: amountInput,
+          wirePay: (ctl) => wireNotifInvoicePay(ctl, inv, decoded, amountInput, stop),
+        });
+        wrap.appendChild(card);
+      }
+      return wrap;
     }
 
     openModal((modal) => {

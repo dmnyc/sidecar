@@ -2531,14 +2531,43 @@ pre.note-code code {
 }
 .ln-pay-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
 .ln-pay-btn:hover:not(:disabled) { filter: brightness(1.06); }
-.ln-pay-btn--preview { cursor: default; opacity: 1; }
-.ln-pay-btn--disabled {
+.ln-pay-btn.secondary {
+  background: var(--velvet-2);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--sheen);
+}
+.ln-pay-btn.secondary:hover:not(:disabled) {
+  border-color: var(--gold-soft);
+  filter: none;
+}
+.ln-pay-btn[aria-disabled="true"]:not(.ln-pay-btn--preview) {
+  opacity: 0.45;
+  cursor: default;
+  filter: none;
+}
+.ln-pay-btn.ln-pay-btn--preview { cursor: default; opacity: 1; }
+.ln-pay-btn.ln-pay-btn--disabled {
   background: var(--velvet-2);
   color: var(--muted);
   border: 1px solid var(--border);
   cursor: default;
   opacity: 1;
 }
+.ln-amount-input {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+.ln-error {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--red);
+  word-break: break-word;
+}
+.ln-error:empty { display: none; }
 .ln-spinner {
   width: 14px;
   height: 14px;
@@ -2670,6 +2699,20 @@ a.notif-clickable:hover .notif-link { color: var(--lav); }
   font-size: 11.5px;
   color: var(--muted);
 }
+.notif-invoices {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-block: 7px 0;
+  margin-inline: 22px 0;
+}
+.notif-target .notif-invoices { margin-inline: 0; }
+.notif-invoices .ln-card {
+  margin: 0;
+  padding: 11px 12px;
+  gap: 6px;
+}
+.notif-invoices .ln-amount { font-size: 20px; }
 .item.item-pending { border-color: var(--gold-soft); box-shadow: var(--sheen), 0 0 0 1px var(--gold-soft); }
 .item.item-pending .item-label { color: var(--gold); }
 /* Same pending sub-label, on the settings-style rows. See .acct-row-pending above. */
@@ -3653,7 +3696,7 @@ select.bm-pick { width: 100%; margin: 2px 0 6px; font-size: 13px; }
 .notif-spam-mark { color: var(--muted); font-weight: 500; white-space: nowrap; }
 .notif-spam-mark::before { content: '· '; }
 .notif-item.notif-likely-spam .notif-action { flex-wrap: wrap; column-gap: 4px; row-gap: 0; }
-.notif-item.notif-likely-spam .notif-content, .notif-item.notif-likely-spam .notif-media { opacity: 0.6; }
+.notif-item.notif-likely-spam .notif-content, .notif-item.notif-likely-spam .notif-media, .notif-item.notif-likely-spam .notif-invoices { opacity: 0.6; }
 /* The explanation sits at the FOOT of the expanded group: it answers "what is this" for
    someone who just opened it, without standing between them and the rows. */
 .notif-offnet-note {
