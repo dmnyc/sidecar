@@ -2694,5 +2694,7 @@
   "Lightning Invoice": "Lightning Faturası",
   "Expired": "Süresi doldu",
   "Any amount": "Herhangi bir tutar",
-  "Scan to pay": "Ödemek için tarayın"
+  "Scan to pay": "Ödemek için tarayın",
+  "Testnet": "Testnet",
+  "Regtest": "Regtest"
 }

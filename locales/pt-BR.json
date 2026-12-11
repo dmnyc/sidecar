@@ -2791,5 +2791,7 @@
   "Lightning Invoice": "Fatura Lightning",
   "Expired": "Expirada",
   "Any amount": "Qualquer valor",
-  "Scan to pay": "Escaneie para pagar"
+  "Scan to pay": "Escaneie para pagar",
+  "Testnet": "Testnet",
+  "Regtest": "Regtest"
 }

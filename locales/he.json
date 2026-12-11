@@ -2791,5 +2791,7 @@
   "Lightning Invoice": "חשבונית Lightning",
   "Expired": "פג תוקף",
   "Any amount": "כל סכום",
-  "Scan to pay": "סרקו לתשלום"
+  "Scan to pay": "סרקו לתשלום",
+  "Testnet": "רשת בדיקות",
+  "Regtest": "Regtest"
 }

@@ -2597,5 +2597,7 @@
   "Lightning Invoice": "Lightning 인보이스",
   "Expired": "만료됨",
   "Any amount": "임의 금액",
-  "Scan to pay": "스캔하여 결제"
+  "Scan to pay": "스캔하여 결제",
+  "Testnet": "테스트넷",
+  "Regtest": "Regtest"
 }

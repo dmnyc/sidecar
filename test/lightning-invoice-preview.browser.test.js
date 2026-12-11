@@ -91,6 +91,8 @@ function buildPage() {
     expiredClass: active.classList.contains('ln-expired'),
     title: active.querySelector('.ln-title')?.textContent.trim(),
     badge: active.querySelector('.ln-badge')?.textContent || null,
+    expiryBadgeClass: active.querySelector('.ln-badge')?.classList.contains('ln-badge--expiry') || false,
+    actionClasses: [...active.querySelectorAll('.ln-actions > button')].map((b) => b.classList[0]),
     amount: active.querySelector('.ln-amount')?.textContent.trim(),
     description: active.querySelector('.ln-description')?.textContent.trim(),
     payText: active.querySelector('.ln-pay-btn')?.textContent.trim(),
@@ -211,7 +213,9 @@ test('Lightning invoice preview cards render, copy, toggle QR, handle onPay, and
 
     assert.equal(out.active.expiredClass, false);
     assert.equal(out.active.title, 'Lightning Invoice');
-    assert.equal(out.active.badge, null);
+    assert.equal(out.active.expiryBadgeClass, true);
+    assert.equal(out.active.badge, 'Expires in 1 h');
+    assert.deepEqual(out.active.actionClasses, ['ln-pay-btn', 'ln-icon-btn', 'ln-icon-btn']);
     assert.equal(out.active.amount, '21,000 sats');
     assert.equal(out.active.description, 'Sourdough pizza night');
     assert.equal(out.active.payText, 'Pay');

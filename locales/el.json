@@ -2694,5 +2694,7 @@
   "Lightning Invoice": "Τιμολόγιο Lightning",
   "Expired": "Έληξε",
   "Any amount": "Οποιοδήποτε ποσό",
-  "Scan to pay": "Σαρώστε για πληρωμή"
+  "Scan to pay": "Σαρώστε για πληρωμή",
+  "Testnet": "Testnet",
+  "Regtest": "Regtest"
 }

@@ -529,3 +529,46 @@ test('wallet refusal on amountless invoice explains why and restores Confirm on 
   assert.equal(payBtn.disabled, false);
   assert.equal(payBtn.textContent, 'Confirm', 'large amount re-arms Confirm after failure');
 });
+
+test('card renders Expires in countdown, Testnet/Regtest badge, and Pay before Copy/QR', () => {
+  const { SC } = buildHarness();
+  const makeNetInv = (hrp) => {
+    const wordsOf = (n, len) => {
+      const out = new Array(len).fill(0);
+      for (let i = len - 1; i >= 0; i--) { out[i] = n & 31; n = Math.floor(n / 32); }
+      return out;
+    };
+    const data = [...wordsOf(NOW_SEC, 7), ...new Array(104).fill(0)];
+    const hrpExpand = [];
+    for (const c of hrp) hrpExpand.push(c.charCodeAt(0) >> 5);
+    hrpExpand.push(0);
+    for (const c of hrp) hrpExpand.push(c.charCodeAt(0) & 31);
+    const GEN = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
+    let chk = 1;
+    for (const v of [...hrpExpand, ...data, 0, 0, 0, 0, 0, 0]) {
+      const top = chk >>> 25;
+      chk = ((chk & 0x1ffffff) << 5) ^ v;
+      for (let i = 0; i < 5; i++) if ((top >>> i) & 1) chk ^= GEN[i];
+    }
+    const mod = chk ^ 1;
+    const check = Array.from({ length: 6 }, (_, i) => (mod >>> (5 * (5 - i))) & 31);
+    return hrp + '1' + [...data, ...check].map((w) => CHARSET[w]).join('');
+  };
+
+  const mainnetCard = SC.lightningInvoiceEl(SMALL_INV, SMALL_INV, { now: NOW_SEC });
+  assert.equal(mainnetCard.querySelector('.ln-net-badge'), null);
+  assert.equal(mainnetCard.querySelector('.ln-badge--expiry').textContent, 'Expires in 1 h');
+  const actions = mainnetCard.querySelector('.ln-actions').children;
+  assert.equal(actions.length, 3);
+  assert.ok(actions[0].classList.contains('ln-pay-btn'), 'Pay button comes first');
+  assert.ok(actions[1].classList.contains('ln-icon-btn'), 'Copy button comes second');
+  assert.ok(actions[2].classList.contains('ln-icon-btn'), 'QR button comes third');
+
+  const tbInv = makeNetInv('lntb100n');
+  const tbCard = SC.lightningInvoiceEl(tbInv, tbInv, { now: NOW_SEC });
+  assert.equal(tbCard.querySelector('.ln-net-badge').textContent, 'Testnet');
+
+  const rtInv = makeNetInv('lnbcrt100n');
+  const rtCard = SC.lightningInvoiceEl(rtInv, rtInv, { now: NOW_SEC });
+  assert.equal(rtCard.querySelector('.ln-net-badge').textContent, 'Regtest');
+});

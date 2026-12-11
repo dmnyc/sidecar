@@ -2694,5 +2694,7 @@
   "Lightning Invoice": "فاکتور Lightning",
   "Expired": "منقضی شده",
   "Any amount": "هر مبلغی",
-  "Scan to pay": "برای پرداخت اسکن کنید"
+  "Scan to pay": "برای پرداخت اسکن کنید",
+  "Testnet": "شبکه آزمایشی",
+  "Regtest": "Regtest"
 }

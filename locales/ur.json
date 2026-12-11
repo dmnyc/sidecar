@@ -2694,5 +2694,7 @@
   "Lightning Invoice": "Lightning انوائس",
   "Expired": "معیاد ختم",
   "Any amount": "کوئی بھی رقم",
-  "Scan to pay": "ادائیگی کے لیے اسکین کریں"
+  "Scan to pay": "ادائیگی کے لیے اسکین کریں",
+  "Testnet": "ٹیسٹ نیٹ",
+  "Regtest": "Regtest"
 }

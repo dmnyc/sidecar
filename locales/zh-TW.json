@@ -2597,5 +2597,7 @@
   "Lightning Invoice": "Lightning 發票",
   "Expired": "已過期",
   "Any amount": "任意金額",
-  "Scan to pay": "掃碼支付"
+  "Scan to pay": "掃碼支付",
+  "Testnet": "測試網",
+  "Regtest": "回歸測試網"
 }

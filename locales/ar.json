@@ -3082,5 +3082,7 @@
   "Lightning Invoice": "فاتورة Lightning",
   "Expired": "منتهية الصلاحية",
   "Any amount": "أي مبلغ",
-  "Scan to pay": "امسح للدفع"
+  "Scan to pay": "امسح للدفع",
+  "Testnet": "شبكة الاختبار",
+  "Regtest": "Regtest"
 }

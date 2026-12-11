@@ -2597,5 +2597,7 @@
   "Lightning Invoice": "ใบแจ้งหนี้ Lightning",
   "Expired": "หมดอายุ",
   "Any amount": "จำนวนเท่าใดก็ได้",
-  "Scan to pay": "สแกนเพื่อชำระเงิน"
+  "Scan to pay": "สแกนเพื่อชำระเงิน",
+  "Testnet": "เทสต์เน็ต",
+  "Regtest": "Regtest"
 }

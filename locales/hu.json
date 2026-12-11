@@ -2694,5 +2694,7 @@
   "Lightning Invoice": "Lightning-számla",
   "Expired": "Lejárt",
   "Any amount": "Tetszőleges összeg",
-  "Scan to pay": "Beolvasás a fizetéshez"
+  "Scan to pay": "Beolvasás a fizetéshez",
+  "Testnet": "Testnet",
+  "Regtest": "Regtest"
 }

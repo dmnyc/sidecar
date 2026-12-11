@@ -2694,5 +2694,7 @@
   "Lightning Invoice": "Lightning इनवॉइस",
   "Expired": "समय समाप्त",
   "Any amount": "कोई भी राशि",
-  "Scan to pay": "भुगतान करने के लिए स्कैन करें"
+  "Scan to pay": "भुगतान करने के लिए स्कैन करें",
+  "Testnet": "टेस्टनेट",
+  "Regtest": "रेगटेस्ट"
 }

@@ -4840,10 +4840,17 @@ window.SidecarCore = (function () {
     });
   }
 
-  // Interactive Lightning invoice card matching ZapCooking's LightningInvoiceCard format:
-  // header (bolt + title + Expired/Paid badge), bold sat amount (or "Any amount"), optional
-  // decoded description, and Copy / Pay / inline QR actions. Falls back to raw inline text
-  // when BOLT11 checksum/structure decoding fails so note content is never dropped.
+  function fmtInvoiceExpiry(seconds) {
+    if (seconds < 60) return t('under a minute');
+    if (seconds < 3600) return t('{{count}} min', { count: Math.round(seconds / 60) });
+    if (seconds < 48 * 3600) return t('{{count}} h', { count: Math.round(seconds / 3600) });
+    return tn('{{count}} day', '{{count}} days', Math.round(seconds / 86400));
+  }
+
+  // Interactive Lightning invoice card: header (bolt + title + optional testnet badge +
+  // expiry/expired/paid badge), bold sat amount (or "Any amount"), optional decoded
+  // description, and Pay / Copy / inline QR actions. Falls back to raw inline text when
+  // BOLT11 checksum/structure decoding fails so note content is never dropped.
   function lightningInvoiceEl(invoice, rawMatch, opts) {
     const inv = String(invoice || '').trim();
     const decoded = decodeBolt11(inv);
@@ -4852,7 +4859,10 @@ window.SidecarCore = (function () {
     }
 
     const nowSecs = opts && typeof opts.now === 'number' ? opts.now : Math.floor(Date.now() / 1000);
-    const isExpired = nowSecs > decoded.expiresAt;
+    const leftSecs = decoded.expiresAt - nowSecs;
+    const isExpired = leftSecs <= 0;
+    const lowerInv = inv.toLowerCase();
+    const netLabel = lowerInv.startsWith('lnbcrt') ? t('Regtest') : lowerInv.startsWith('lntb') ? t('Testnet') : '';
     const onPay = opts && typeof opts.onPay === 'function' ? opts.onPay : null;
     const wirePay = opts && typeof opts.wirePay === 'function' ? opts.wirePay : null;
     const amountSlot = opts && opts.amountSlot ? opts.amountSlot : null;
@@ -4865,15 +4875,22 @@ window.SidecarCore = (function () {
     const bolt = icon('zap-filled');
     bolt.classList.add('ln-bolt');
     bolt.setAttribute('aria-hidden', 'true');
-    const title = h('div', { className: 'ln-title' }, [bolt, h('span', { textContent: t('Lightning Invoice') })]);
+    const titleKids = [bolt, h('span', { textContent: t('Lightning Invoice') })];
+    if (netLabel) {
+      titleKids.push(h('span', { className: 'ln-net-badge', textContent: netLabel }));
+    }
+    const title = h('div', { className: 'ln-title' }, titleKids);
     header.append(title);
 
     const badge = h('span', { className: 'ln-badge' });
     if (isExpired) {
       badge.classList.add('ln-badge--expired');
       badge.textContent = t('Expired');
-      header.append(badge);
+    } else {
+      badge.classList.add('ln-badge--expiry');
+      badge.textContent = t('Expires in {{time}}', { time: fmtInvoiceExpiry(leftSecs) });
     }
+    header.append(badge);
     card.append(header);
 
     // Amount
@@ -4896,7 +4913,7 @@ window.SidecarCore = (function () {
       card.append(amountSlot);
     }
 
-    // Actions: Copy | Pay | QR
+    // Actions: Pay | Copy | QR (primary CTA first, utility icon buttons grouped at end)
     const actions = h('div', { className: 'ln-actions' });
 
     const copyBtn = h('button', {
@@ -5025,7 +5042,7 @@ window.SidecarCore = (function () {
     });
     qrBtn.append(icon('qr'));
 
-    actions.append(copyBtn, payBtn, qrBtn);
+    actions.append(payBtn, copyBtn, qrBtn);
     card.append(actions);
     if (errEl) card.append(errEl);
 

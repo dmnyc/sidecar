@@ -2694,5 +2694,7 @@
   "Lightning Invoice": "Lightning-Rechnung",
   "Expired": "Abgelaufen",
   "Any amount": "Beliebiger Betrag",
-  "Scan to pay": "Zum Bezahlen scannen"
+  "Scan to pay": "Zum Bezahlen scannen",
+  "Testnet": "Testnet",
+  "Regtest": "Regtest"
 }

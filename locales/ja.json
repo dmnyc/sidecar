@@ -2597,5 +2597,7 @@
   "Lightning Invoice": "Lightningインボイス",
   "Expired": "期限切れ",
   "Any amount": "任意の金額",
-  "Scan to pay": "スキャンして支払う"
+  "Scan to pay": "スキャンして支払う",
+  "Testnet": "テストネット",
+  "Regtest": "Regtest"
 }

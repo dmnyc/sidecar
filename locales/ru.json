@@ -2888,5 +2888,7 @@
   "Lightning Invoice": "Lightning-инвойс",
   "Expired": "Истёк",
   "Any amount": "Любая сумма",
-  "Scan to pay": "Отсканируйте для оплаты"
+  "Scan to pay": "Отсканируйте для оплаты",
+  "Testnet": "Тестнет",
+  "Regtest": "Regtest"
 }
