@@ -143,6 +143,7 @@ window.SidecarCore = (function () {
     repeat: '<polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path>',
     heart: '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>',
     zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>',
+    'zap-filled': '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>',
     wallet: '<path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"></path><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"></path><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"></path>',
     'help-circle': '<circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line>',
     // Proof of work. A pickaxe rather than the hash it computes: the hash is the subject
@@ -200,7 +201,7 @@ window.SidecarCore = (function () {
   // A solid glyph needs its own path, and then it must render with fill and no stroke —
   // which is what this set is for. The zap already lives outside ICONS for the same
   // reason (boltIcon).
-  const FILLED_ICONS = new Set(['message-filled']);
+  const FILLED_ICONS = new Set(['message-filled', 'zap-filled']);
 
   function icon(name) {
     const solid = FILLED_ICONS.has(name);
@@ -2168,6 +2169,15 @@ window.SidecarCore = (function () {
         if (!truncated) {
           if (used + m[4].length > maxLen) { pushText('…'); truncated = true; }
           else { container.append(codeInlineEl(m[4])); used += m[4].length; }
+        }
+      } else if (m[5]) {
+        // A valid BOLT11 renders as a fixed-size card (like media or a quote box) rather
+        // than counting its 250+ bech32 characters against maxLen. An invalid match falls
+        // back to raw text so content is never silently dropped and still honors maxLen.
+        if (!truncated) {
+          const card = lightningInvoiceEl(m[5], m[0]);
+          if (card.classList.contains('ln-card')) pushBlock(card);
+          else pushText(m[0]);
         }
       }
       last = PREVIEW_RE.lastIndex;
@@ -4647,7 +4657,10 @@ window.SidecarCore = (function () {
   // Fenced first, then inline, or ``` would match as an empty inline pair followed by a
   // stray backtick. Inline refuses newlines, so an unclosed backtick in prose cannot
   // swallow the rest of a note looking for its partner.
-  const PREVIEW_RE = /(https?:\/\/[^\s]+)|(?:nostr:)?(npub1[0-9a-z]{58}|nprofile1[0-9a-z]{50,}|note1[0-9a-z]{58}|nevent1[0-9a-z]{50,}|naddr1[0-9a-z]{50,})|(```[\s\S]*?```)|(`[^`\n]+`)/gi;
+  //
+  // BOLT11 invoices are appended as m[5] (never prepended) so m[1..4] keep their numbers
+  // across every branch, and so URLs, fenced code, and inline code still win leftmost.
+  const PREVIEW_RE = /(https?:\/\/[^\s]+)|(?:nostr:)?(npub1[0-9a-z]{58}|nprofile1[0-9a-z]{50,}|note1[0-9a-z]{58}|nevent1[0-9a-z]{50,}|naddr1[0-9a-z]{50,})|(```[\s\S]*?```)|(`[^`\n]+`)|(?:(?:lightning|nostr):)?((?:lnbc|lntb|lnbcrt)[0-9a-z]{50,})/gi;
 
   // The text inside a fence, without the fences and without the language tag authors put
   // on the opening line. The tag is dropped rather than shown: it is an instruction to a
@@ -4693,6 +4706,283 @@ window.SidecarCore = (function () {
 
     wrap.append(pre, copy);
     return wrap;
+  }
+
+  // ---- BOLT11 Lightning invoice decoder and preview card -------------------------
+  //
+  // Shared between the Send sheet (sidepanel.js) and the composer/note preview renderer
+  // here, so both validate BIP-173 bech32 checksums and read amount/description/expiry
+  // with one pure-JS decoder.
+
+  // Amount encoded in a BOLT11's human-readable part, in sats. Mirrors invoiceSats()
+  // in background.js — pure string math (no full decode). Returns null for an amountless
+  // invoice, which is a valid thing to be handed.
+  function bolt11Sats(bolt11) {
+    if (!bolt11) return null;
+    // The amount must be followed by a multiplier or the '1' separator. Without that
+    // anchor, an AMOUNTLESS invoice ("lnbc1p3x…") matches its own separator as the
+    // digits and reports 0 sats — i.e. it would claim "Sent 0 sats" for an invoice
+    // whose amount we don't actually know.
+    const m = /^ln(?:bc|tb|bcrt)(\d+)([munp])?1/i.exec(String(bolt11).replace(/^(?:lightning|nostr):/i, '').trim());
+    if (!m || !m[1]) return null;
+    const FACTOR = { m: 1e5, u: 1e2, n: 1e-1, p: 1e-4, '': 1e8 };
+    const sats = Math.round(Number(m[1]) * FACTOR[(m[2] || '').toLowerCase()]);
+    return sats > 0 ? sats : null;
+  }
+
+  // A BOLT11 read far enough to render a card or confirm a payment before it is made:
+  // the amount, the payee's description, and when it expires.
+  //
+  // The bech32 checksum is verified, so a truncated paste or false-positive regex match
+  // reads as "not an invoice" (null) rather than a card with bogus details. The signature
+  // is not verified here: the wallet checks it, and nothing it says changes the card.
+  //
+  // Returns null for anything that is not a well-formed invoice, or:
+  // { sats (null when amountless), timestamp, expiry, expiresAt (unix seconds),
+  //   description (null when absent), descriptionHash (true when only a hash is given) }
+  const BECH32_CHARSET = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
+  function decodeBolt11(raw) {
+    const inv = String(raw || '').replace(/^(?:lightning|nostr):/i, '').trim().toLowerCase();
+    const sep = inv.lastIndexOf('1');
+    if (!/^ln(bc|tb|bcrt)/.test(inv) || sep < 4 || inv.length - sep < 8) return null;
+    const hrp = inv.slice(0, sep);
+    const words = [];
+    for (const c of inv.slice(sep + 1)) {
+      const v = BECH32_CHARSET.indexOf(c);
+      if (v === -1) return null;
+      words.push(v);
+    }
+    // BIP-173's checksum: the polymod over the expanded prefix and the data must be 1.
+    const GEN = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
+    let chk = 1;
+    const step = (v) => {
+      const top = chk >>> 25;
+      chk = ((chk & 0x1ffffff) << 5) ^ v;
+      for (let i = 0; i < 5; i++) if ((top >>> i) & 1) chk ^= GEN[i];
+    };
+    for (const c of hrp) step(c.charCodeAt(0) >>> 5);
+    step(0);
+    for (const c of hrp) step(c.charCodeAt(0) & 31);
+    for (const w of words) step(w);
+    if (chk !== 1) return null;
+
+    // After the checksum: a 35-bit timestamp (7 words), tagged fields, and a 520-bit
+    // signature (104 words) at the end.
+    const data = words.slice(0, -6);
+    if (data.length < 7 + 104) return null;
+    const num = (ws) => ws.reduce((n, w) => n * 32 + w, 0);
+    const timestamp = num(data.slice(0, 7));
+    const fields = data.slice(7, data.length - 104);
+    let description = null;
+    let expiry = 3600; // BOLT11's default when the invoice carries no x field
+    let descriptionHash = false;
+    for (let i = 0; i < fields.length;) {
+      if (i + 3 > fields.length) return null;
+      const type = fields[i];
+      const len = fields[i + 1] * 32 + fields[i + 2];
+      const val = fields.slice(i + 3, i + 3 + len);
+      if (val.length < len) return null;
+      if (type === 13) description = bech32WordsToText(val);      // d
+      else if (type === 6) expiry = num(val);                     // x
+      else if (type === 23) descriptionHash = true;               // h
+      i += 3 + len;
+    }
+    return { sats: bolt11Sats(inv), timestamp, expiry, expiresAt: timestamp + expiry, description, descriptionHash };
+  }
+
+  // 5-bit words to UTF-8 text, dropping the padding bits at the end.
+  function bech32WordsToText(ws) {
+    const out = [];
+    let acc = 0;
+    let bits = 0;
+    for (const w of ws) {
+      acc = (acc << 5) | w;
+      bits += 5;
+      while (bits >= 8) {
+        bits -= 8;
+        out.push((acc >> bits) & 255);
+      }
+      acc &= (1 << bits) - 1;
+    }
+    return new TextDecoder('utf-8').decode(new Uint8Array(out));
+  }
+
+  // Interactive Lightning invoice card matching ZapCooking's LightningInvoiceCard format:
+  // header (bolt + title + Expired/Paid badge), bold sat amount (or "Any amount"), optional
+  // decoded description, and Copy / Pay / inline QR actions. Falls back to raw inline text
+  // when BOLT11 checksum/structure decoding fails so note content is never dropped.
+  function lightningInvoiceEl(invoice, rawMatch, opts) {
+    const inv = String(invoice || '').trim();
+    const decoded = decodeBolt11(inv);
+    if (!decoded) {
+      return h('span', { className: 'ln-invalid', textContent: rawMatch != null ? rawMatch : inv });
+    }
+
+    const nowSecs = opts && typeof opts.now === 'number' ? opts.now : Math.floor(Date.now() / 1000);
+    const isExpired = nowSecs > decoded.expiresAt;
+    const onPay = opts && typeof opts.onPay === 'function' ? opts.onPay : null;
+
+    const card = h('div', { className: 'ln-card' + (isExpired ? ' ln-expired' : '') });
+    card.dataset.invoice = inv;
+
+    // Header
+    const header = h('div', { className: 'ln-header' });
+    const bolt = icon('zap-filled');
+    bolt.classList.add('ln-bolt');
+    bolt.setAttribute('aria-hidden', 'true');
+    const title = h('div', { className: 'ln-title' }, [bolt, h('span', { textContent: t('Lightning Invoice') })]);
+    header.append(title);
+
+    const badge = h('span', { className: 'ln-badge' });
+    if (isExpired) {
+      badge.classList.add('ln-badge--expired');
+      badge.textContent = t('Expired');
+      header.append(badge);
+    }
+    card.append(header);
+
+    // Amount
+    const fmtAmount = (n) => (I18N && typeof I18N.fmtNum === 'function' ? I18N.fmtNum(n) : n.toLocaleString());
+    const amountEl = h('div', {
+      className: 'ln-amount' + (isExpired ? ' ln-amount--expired' : ''),
+      textContent: decoded.sats != null
+        ? t('{{amount}} sats', { amount: fmtAmount(decoded.sats) })
+        : t('Any amount'),
+    });
+    card.append(amountEl);
+
+    // Description (when present)
+    if (decoded.description) {
+      card.append(h('div', { className: 'ln-description', textContent: decoded.description }));
+    }
+
+    // Actions: Copy | Pay | QR
+    const actions = h('div', { className: 'ln-actions' });
+
+    const copyBtn = h('button', {
+      type: 'button',
+      className: 'ln-icon-btn',
+      title: t('Copy invoice'),
+      'aria-label': t('Copy invoice'),
+    });
+    copyBtn.append(icon('copy'));
+    copyBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!navigator.clipboard || !navigator.clipboard.writeText) return;
+      navigator.clipboard.writeText(inv).then(() => {
+        copyBtn.innerHTML = '';
+        copyBtn.append(icon('check'));
+        copyBtn.classList.add('ok');
+        setTimeout(() => {
+          if (!copyBtn.isConnected) return;
+          copyBtn.innerHTML = '';
+          copyBtn.append(icon('copy'));
+          copyBtn.classList.remove('ok');
+        }, 1200);
+      }, () => {});
+    });
+
+    const payBtn = h('button', { type: 'button', className: 'ln-pay-btn' });
+    const paintPayBtn = (state) => {
+      payBtn.innerHTML = '';
+      if (state === 'paying') {
+        payBtn.append(h('span', { className: 'ln-spinner', 'aria-hidden': 'true' }), document.createTextNode(' ' + t('Paying…')));
+      } else if (state === 'paid') {
+        payBtn.append(document.createTextNode('✓ ' + t('Paid')));
+      } else if (state === 'expired') {
+        const b = icon('zap-filled');
+        b.setAttribute('aria-hidden', 'true');
+        payBtn.append(b, document.createTextNode(' ' + t('Expired')));
+      } else {
+        const b = icon('zap-filled');
+        b.setAttribute('aria-hidden', 'true');
+        payBtn.append(b, document.createTextNode(' ' + t('Pay')));
+      }
+    };
+
+    if (isExpired) {
+      payBtn.classList.add('ln-pay-btn--disabled');
+      payBtn.disabled = true;
+      paintPayBtn('expired');
+    } else if (onPay) {
+      paintPayBtn('ready');
+      let paying = false;
+      let paid = false;
+      payBtn.addEventListener('click', async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (paying || paid) return;
+        paying = true;
+        payBtn.disabled = true;
+        paintPayBtn('paying');
+        try {
+          const res = await onPay(inv, decoded);
+          if (res && res.ok !== false && res.success !== false) {
+            paid = true;
+            payBtn.classList.add('ln-pay-btn--disabled');
+            paintPayBtn('paid');
+            badge.className = 'ln-badge ln-badge--paid';
+            badge.textContent = t('Paid') + ' ✓';
+            if (!badge.isConnected) header.append(badge);
+          } else {
+            payBtn.disabled = false;
+            paintPayBtn('ready');
+          }
+        } catch (_) {
+          payBtn.disabled = false;
+          paintPayBtn('ready');
+        } finally {
+          paying = false;
+        }
+      });
+    } else {
+      // Composer preview: render the same Pay pill readers will see, kept inert so you
+      // cannot accidentally pay your own draft before posting.
+      payBtn.classList.add('ln-pay-btn--preview');
+      payBtn.disabled = true;
+      payBtn.setAttribute('aria-disabled', 'true');
+      paintPayBtn('ready');
+    }
+
+    const qrBtn = h('button', {
+      type: 'button',
+      className: 'ln-icon-btn',
+      title: t('Show QR code'),
+      'aria-label': t('Show QR code'),
+      'aria-expanded': 'false',
+    });
+    qrBtn.append(icon('qr'));
+
+    actions.append(copyBtn, payBtn, qrBtn);
+    card.append(actions);
+
+    // Inline QR (toggled by QR button, rendered lazily on first open)
+    const qrInline = h('div', { className: 'ln-qr-inline hidden' });
+    const qrInner = h('div', { className: 'ln-qr-inner' });
+    const qrCanvas = h('canvas', { className: 'ln-qr-canvas', width: 192, height: 192 });
+    qrInner.append(qrCanvas);
+    qrInline.append(qrInner, h('p', { className: 'ln-qr-hint', textContent: t('Scan to pay') }));
+    card.append(qrInline);
+
+    let qrDrawn = false;
+    qrBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const open = qrInline.classList.toggle('hidden') === false;
+      qrBtn.classList.toggle('ln-icon-btn--active', open);
+      qrBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open && !qrDrawn) {
+        qrDrawn = true;
+        try {
+          if (window.SidecarQR && typeof window.SidecarQR.draw === 'function') {
+            window.SidecarQR.draw(qrCanvas, inv.toUpperCase(), 192, 'M');
+          }
+        } catch (_) {}
+      }
+    });
+
+    return card;
   }
 
   // ---- polls, shared by both composers -------------------------------------------
@@ -7156,6 +7446,10 @@ window.SidecarCore = (function () {
         pushBlock(codeBlockEl(m[3]));
       } else if (m[4]) {
         container.append(codeInlineEl(m[4]));
+      } else if (m[5]) {
+        const card = lightningInvoiceEl(m[5], m[0]);
+        if (card.classList.contains('ln-card')) pushBlock(card);
+        else container.append(card);
       }
       last = PREVIEW_RE.lastIndex;
     }
@@ -8451,5 +8745,6 @@ window.SidecarCore = (function () {
     publishFailed, publishRefusal, publishToRelays, groupRefusals, PUBLISH_CAP_MS,
     refusalLines, acceptedLine, relayReportNode, CHECK_CAP_MS, checkPublishedEvent, relayCheckNode,
     personAka, personMatchScore, personMatchBand, personMatches, rankPersonCandidates, ownAccountCandidates, mergeCandidates,
+    bolt11Sats, decodeBolt11, bech32WordsToText, lightningInvoiceEl,
   };
 })();

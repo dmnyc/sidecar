@@ -2414,6 +2414,170 @@ pre.note-code code {
   background: color-mix(in srgb, currentColor 10%, transparent);
   word-break: break-word;
 }
+/* ---- Lightning invoice card in composer / note previews ----
+   Matches ZapCooking web's LightningInvoiceCard format while inheriting every Sidecar
+   theme variable (dark, light, and RTL). white-space: normal resets the pre-wrap on
+   .compose-preview / .embed-body so card layout never picks up stray line breaks. */
+.ln-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(var(--accent-rgb), 0.4);
+  background: var(--velvet-1);
+  margin: 8px 0;
+  max-width: 480px;
+  width: 100%;
+  box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.15);
+  white-space: normal;
+  box-sizing: border-box;
+}
+.ln-card.ln-expired {
+  border-color: var(--border-strong);
+  box-shadow: none;
+}
+.ln-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ln-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text);
+  min-width: 0;
+}
+.ln-bolt {
+  width: 16px;
+  height: 16px;
+  color: var(--gold);
+  flex-shrink: 0;
+}
+.ln-badge {
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 6px;
+  padding: 2px 8px;
+  flex-shrink: 0;
+}
+.ln-badge--expired { color: var(--red); }
+.ln-badge--paid { color: var(--success); }
+.ln-amount {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--balance-ink);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.ln-amount--expired { opacity: 0.5; }
+.ln-description {
+  font-size: 14px;
+  color: var(--text-2);
+  line-height: 1.4;
+  word-break: break-word;
+}
+.ln-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.ln-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--velvet-2);
+  color: var(--muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+.ln-icon-btn svg { width: 18px; height: 18px; }
+.ln-icon-btn:hover { color: var(--text); border-color: var(--border-strong); }
+.ln-icon-btn.ok { color: var(--success); border-color: var(--success); }
+.ln-icon-btn--active {
+  background: rgba(var(--accent-rgb), 0.15);
+  color: var(--gold);
+  border-color: rgba(var(--accent-rgb), 0.4);
+}
+.ln-pay-btn {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 9999px;
+  border: none;
+  background: linear-gradient(180deg, var(--btn-primary-top, #f29248), var(--btn-primary-mid, var(--orange)) 55%, var(--btn-primary-bot, #d4621f));
+  color: var(--btn-primary-text, #1c0c00);
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  transition: filter 0.15s, opacity 0.15s;
+}
+.ln-pay-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+.ln-pay-btn:hover:not(:disabled) { filter: brightness(1.06); }
+.ln-pay-btn--preview { cursor: default; opacity: 1; }
+.ln-pay-btn--disabled {
+  background: var(--velvet-2);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  cursor: default;
+  opacity: 1;
+}
+.ln-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  flex-shrink: 0;
+}
+.ln-qr-inline {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.ln-qr-inner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 10px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.ln-qr-canvas {
+  display: block;
+  width: 192px;
+  max-width: 100%;
+  height: auto;
+}
+.ln-qr-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ln-invalid { word-break: break-all; }
 .reply-target-body img,
 .reply-target-body video { max-width: 100%; border-radius: 6px; }
 /* ---- media in a quoted note ----

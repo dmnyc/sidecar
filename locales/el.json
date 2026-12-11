@@ -2690,5 +2690,9 @@
   "This message contains {{secret}} and is being encrypted to another account.": "Αυτό το μήνυμα περιέχει {{secret}} και κρυπτογραφείται προς άλλον λογαριασμό.",
   "Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.": "Η κοινοποίηση αυτού μπορεί να δώσει σε τρίτον τον έλεγχο του πορτοφολιού ή του λογαριασμού σας. Αν δεν σκοπεύατε να το στείλετε, μην το επιτρέψετε.",
   "Trade Scruple (XSL) for Bitcoin sats with limit orders, Lightning transfers, and Nostr sign-in.": "Αντάλλαξε Scruple (XSL) με Bitcoin sats με εντολές ορίου, μεταφορές Lightning και σύνδεση Nostr.",
-  "A Nostr web client built around permanent identities, key rotation, and clean relay feeds.": "Ένας web client για το Nostr βασισμένος σε μόνιμες ταυτότητες, εναλλαγή κλειδιών και καθαρές ροές relay."
+  "A Nostr web client built around permanent identities, key rotation, and clean relay feeds.": "Ένας web client για το Nostr βασισμένος σε μόνιμες ταυτότητες, εναλλαγή κλειδιών και καθαρές ροές relay.",
+  "Lightning Invoice": "Τιμολόγιο Lightning",
+  "Expired": "Έληξε",
+  "Any amount": "Οποιοδήποτε ποσό",
+  "Scan to pay": "Σαρώστε για πληρωμή"
 }

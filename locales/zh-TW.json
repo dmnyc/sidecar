@@ -2593,5 +2593,9 @@
   "This message contains {{secret}} and is being encrypted to another account.": "此訊息包含{{secret}}，正在加密傳送給另一個帳戶。",
   "Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.": "分享此內容可能會讓第三方控制您的錢包或帳戶。如果您並非有意傳送，請勿允許。",
   "Trade Scruple (XSL) for Bitcoin sats with limit orders, Lightning transfers, and Nostr sign-in.": "支援限價單、閃電網路轉帳與 Nostr 登入的 Scruple (XSL) 與比特幣聰交易平台。",
-  "A Nostr web client built around permanent identities, key rotation, and clean relay feeds.": "圍繞永久身分、金鑰輪換與簡潔中繼動態打造的 Nostr 網頁用戶端。"
+  "A Nostr web client built around permanent identities, key rotation, and clean relay feeds.": "圍繞永久身分、金鑰輪換與簡潔中繼動態打造的 Nostr 網頁用戶端。",
+  "Lightning Invoice": "Lightning 發票",
+  "Expired": "已過期",
+  "Any amount": "任意金額",
+  "Scan to pay": "掃碼支付"
 }

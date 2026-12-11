@@ -1,0 +1,258 @@
+'use strict';
+
+// Real Chromium test for Lightning invoice cards rendered in composer & note previews:
+// active invoice (amount + memo), amountless invoice, expired invoice, invalid checksum
+// fallback, code-fence precedence, Copy button feedback, inline QR toggle via SidecarQR,
+// live onPay flow, and zero horizontal overflow at 320px (dark, light wabi-sabi, and RTL).
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { createInvoice } = require('../scripts/store-screenshots/wallet-sim.js');
+
+const ROOT = path.join(__dirname, '..');
+const CHROME = require('./helpers/chrome-path').findChrome();
+
+const FUTURE_NOW = Math.floor(Date.now() / 1000) + 300;
+const ACTIVE_INV = createInvoice({ sats: 21000, description: 'Sourdough pizza night', expirySeconds: 3600, now: FUTURE_NOW });
+const EXPIRED_INV = createInvoice({ sats: 500, description: 'Old coffee tab', expirySeconds: 60, now: 1600000000 });
+const AMOUNTLESS_EXPIRED = 'lnbc1pvjluezpp5qqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqypqdpl2pkx2ctnv5sxxmmwwd5kgetjypeh2ursdae8g6twvus8g6rfwvs8qun0dfjkxaq8rkx3yf5tcsyz3d73gafnh3cax9rn449d9p5uxz9ezhhypd0elx87sjle52x86fux2ypatgddc6k63n7erqz25le42c4u4ecky03ylcqca784w';
+const CORRUPT_INV = ACTIVE_INV.slice(0, -1) + (ACTIVE_INV.endsWith('q') ? 'p' : 'q');
+
+function buildPage() {
+  const fixtures = JSON.stringify({ ACTIVE_INV, EXPIRED_INV, AMOUNTLESS_EXPIRED, CORRUPT_INV, FUTURE_NOW });
+  return `<!doctype html>
+<html data-theme="speakeasy">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="file://${ROOT}/styles.css">
+<link rel="stylesheet" href="file://${ROOT}/themes/speakeasy.css">
+<link rel="stylesheet" href="file://${ROOT}/themes/wabi-sabi.css">
+<style>
+  body { width: 320px; margin: 0; padding: 12px; box-sizing: border-box; background: var(--bg); color: var(--text); }
+</style>
+</head>
+<body>
+<div id="preview" class="compose-preview"></div>
+<div id="reply" class="reply-target-body"></div>
+<div id="live"></div>
+<script src="file://${ROOT}/i18n.js"></script>
+<script src="file://${ROOT}/qrcode-generator.js"></script>
+<script src="file://${ROOT}/qr.js"></script>
+<script src="file://${ROOT}/composer-core.js"></script>
+<script>
+(async () => {
+  const F = ${fixtures};
+  const out = {};
+  const copied = [];
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: (txt) => { copied.push(txt); return Promise.resolve(); } },
+  });
+
+  const composer = window.SidecarCore.installComposer({
+    NT: { nip19: { decode: () => null } },
+    call: () => Promise.resolve({}),
+    query: () => Promise.resolve({ events: [] }),
+    relaysFor: () => [],
+    profileFor: () => null,
+    putProfile: () => {},
+  });
+
+  // 1. Composer preview with active invoice, expired invoice, corrupt fallback, and fenced invoice.
+  const preview = document.getElementById('preview');
+  const note = [
+    'Chip in for dinner:',
+    '',
+    'lightning:' + F.ACTIVE_INV,
+    '',
+    F.EXPIRED_INV,
+    '',
+    'Corrupt: ' + F.CORRUPT_INV,
+    '',
+    '\`\`\`',
+    F.ACTIVE_INV,
+    '\`\`\`',
+  ].join('\\n');
+  composer.renderNotePreview(preview, note);
+
+  const cards = [...preview.querySelectorAll('.ln-card')];
+  out.cardCount = cards.length;
+  out.codeBlocks = preview.querySelectorAll('pre.note-code').length;
+  out.invalidCount = preview.querySelectorAll('.ln-invalid').length;
+  out.invalidText = preview.querySelector('.ln-invalid')?.textContent || '';
+
+  const active = cards[0];
+  const expired = cards[1];
+  out.active = {
+    expiredClass: active.classList.contains('ln-expired'),
+    title: active.querySelector('.ln-title')?.textContent.trim(),
+    badge: active.querySelector('.ln-badge')?.textContent || null,
+    amount: active.querySelector('.ln-amount')?.textContent.trim(),
+    description: active.querySelector('.ln-description')?.textContent.trim(),
+    payText: active.querySelector('.ln-pay-btn')?.textContent.trim(),
+    payDisabled: active.querySelector('.ln-pay-btn')?.disabled,
+    payPreviewClass: active.querySelector('.ln-pay-btn')?.classList.contains('ln-pay-btn--preview'),
+  };
+  out.expired = {
+    expiredClass: expired.classList.contains('ln-expired'),
+    badge: expired.querySelector('.ln-badge--expired')?.textContent.trim(),
+    amount: expired.querySelector('.ln-amount')?.textContent.trim(),
+    amountDimmed: expired.querySelector('.ln-amount')?.classList.contains('ln-amount--expired'),
+    payText: expired.querySelector('.ln-pay-btn')?.textContent.trim(),
+    payDisabled: expired.querySelector('.ln-pay-btn')?.disabled,
+    payDisabledClass: expired.querySelector('.ln-pay-btn')?.classList.contains('ln-pay-btn--disabled'),
+  };
+
+  // 2. Copy button copies bare invoice (without lightning: prefix) and flips to check.
+  const copyBtn = active.querySelectorAll('.ln-icon-btn')[0];
+  copyBtn.click();
+  await new Promise((r) => setTimeout(r, 20));
+  out.copied = copied.slice();
+  out.copyOk = copyBtn.classList.contains('ok');
+
+  // 3. QR button toggles inline QR and draws real black+white modules onto the 192x192 canvas.
+  const qrBtn = active.querySelectorAll('.ln-icon-btn')[1];
+  const qrInline = active.querySelector('.ln-qr-inline');
+  out.qrHiddenInitially = qrInline.classList.contains('hidden');
+  qrBtn.click();
+  out.qrOpenAfterClick = !qrInline.classList.contains('hidden');
+  out.qrBtnActive = qrBtn.classList.contains('ln-icon-btn--active');
+  const canvas = active.querySelector('.ln-qr-canvas');
+  const ctx = canvas.getContext('2d');
+  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  let dark = 0, light = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i] < 32) dark++;
+    else if (pixels[i] > 220) light++;
+  }
+  out.qrPixels = { width: canvas.width, height: canvas.height, dark, light };
+
+  // 4. Layout overflow check across dark (speakeasy), light (wabi-sabi), and RTL at 320px width.
+  const checkOverflow = () => {
+    const r = active.getBoundingClientRect();
+    const pr = preview.getBoundingClientRect();
+    return document.body.scrollWidth <= 320 && r.right <= pr.right + 1 && r.left >= pr.left - 1;
+  };
+  out.overflowDark = !checkOverflow();
+  document.documentElement.setAttribute('data-theme', 'wabi-sabi');
+  out.overflowLight = !checkOverflow();
+  document.documentElement.setAttribute('dir', 'rtl');
+  out.overflowRtl = !checkOverflow();
+  document.documentElement.removeAttribute('dir');
+  document.documentElement.setAttribute('data-theme', 'speakeasy');
+
+  // Toggle QR back closed.
+  qrBtn.click();
+  out.qrClosedAfterSecondClick = qrInline.classList.contains('hidden');
+
+  // 5. renderNoteText (reply target / quoted note) renders amountless invoice card without maxLen eating it.
+  const reply = document.getElementById('reply');
+  composer.renderNoteText(reply, 'Donate:\\n' + F.AMOUNTLESS_EXPIRED, 240);
+  out.replyAmount = reply.querySelector('.ln-amount')?.textContent.trim();
+  out.replyDesc = reply.querySelector('.ln-description')?.textContent.trim();
+
+  // 6. Live onPay callback transition: Pay -> Paying… -> ✓ Paid + Paid ✓ badge.
+  const live = document.getElementById('live');
+  let resolvePay;
+  const liveCard = window.SidecarCore.lightningInvoiceEl(F.ACTIVE_INV, F.ACTIVE_INV, {
+    now: F.FUTURE_NOW,
+    onPay: () => new Promise((r) => { resolvePay = r; }),
+  });
+  live.append(liveCard);
+  const livePayBtn = liveCard.querySelector('.ln-pay-btn');
+  out.liveBefore = { disabled: livePayBtn.disabled, text: livePayBtn.textContent.trim() };
+  livePayBtn.click();
+  out.livePaying = { disabled: livePayBtn.disabled, text: livePayBtn.textContent.trim(), spinner: !!livePayBtn.querySelector('.ln-spinner') };
+  resolvePay({ success: true });
+  await new Promise((r) => setTimeout(r, 20));
+  out.livePaid = {
+    disabled: livePayBtn.disabled,
+    text: livePayBtn.textContent.trim(),
+    badge: liveCard.querySelector('.ln-badge--paid')?.textContent.trim(),
+  };
+
+  const pre = document.createElement('pre');
+  pre.id = 'result';
+  pre.textContent = JSON.stringify(out);
+  document.body.append(pre);
+})();
+</script>
+</body>
+</html>`;
+}
+
+test('Lightning invoice preview cards render, copy, toggle QR, handle onPay, and fit 320px dark/light/RTL in Chromium', { skip: !CHROME && 'Chrome/Chromium not found' }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sidecar-ln-preview-'));
+  const htmlPath = path.join(dir, 'test.html');
+  fs.writeFileSync(htmlPath, buildPage());
+  try {
+    const res = spawnSync(CHROME, [
+      '--headless=new',
+      '--no-sandbox',
+      '--disable-gpu',
+      '--window-size=320,900',
+      '--virtual-time-budget=2000',
+      '--dump-dom',
+      'file://' + htmlPath,
+    ], { encoding: 'utf8', timeout: 20000 });
+    assert.equal(res.status, 0, res.stderr || 'Chrome exited non-zero');
+    const m = res.stdout.match(/<pre id="result">([\s\S]*?)<\/pre>/);
+    assert.ok(m, 'result payload missing from DOM dump');
+    const out = JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'));
+
+    assert.equal(out.cardCount, 2, 'active + expired invoices render as cards');
+    assert.equal(out.codeBlocks, 1, 'fenced invoice stays a code block');
+    assert.equal(out.invalidCount, 1, 'corrupt invoice renders raw fallback');
+    assert.equal(out.invalidText, CORRUPT_INV);
+
+    assert.equal(out.active.expiredClass, false);
+    assert.equal(out.active.title, 'Lightning Invoice');
+    assert.equal(out.active.badge, null);
+    assert.equal(out.active.amount, '21,000 sats');
+    assert.equal(out.active.description, 'Sourdough pizza night');
+    assert.equal(out.active.payText, 'Pay');
+    assert.equal(out.active.payDisabled, true);
+    assert.equal(out.active.payPreviewClass, true);
+
+    assert.equal(out.expired.expiredClass, true);
+    assert.equal(out.expired.badge, 'Expired');
+    assert.equal(out.expired.amount, '500 sats');
+    assert.equal(out.expired.amountDimmed, true);
+    assert.equal(out.expired.payText, 'Expired');
+    assert.equal(out.expired.payDisabled, true);
+    assert.equal(out.expired.payDisabledClass, true);
+
+    assert.deepEqual(out.copied, [ACTIVE_INV], 'Copy copies bare invoice without lightning: prefix');
+    assert.equal(out.copyOk, true);
+
+    assert.equal(out.qrHiddenInitially, true);
+    assert.equal(out.qrOpenAfterClick, true);
+    assert.equal(out.qrBtnActive, true);
+    assert.equal(out.qrPixels.width, 192);
+    assert.equal(out.qrPixels.height, 192);
+    assert.ok(out.qrPixels.dark > 2000 && out.qrPixels.light > 2000, 'QR canvas contains real dark and light modules');
+    assert.equal(out.qrClosedAfterSecondClick, true);
+
+    assert.equal(out.overflowDark, false, 'zero horizontal overflow at 320px dark');
+    assert.equal(out.overflowLight, false, 'zero horizontal overflow at 320px light (wabi-sabi)');
+    assert.equal(out.overflowRtl, false, 'zero horizontal overflow at 320px RTL');
+
+    assert.equal(out.replyAmount, 'Any amount');
+    assert.equal(out.replyDesc, 'Please consider supporting this project');
+
+    assert.equal(out.liveBefore.disabled, false);
+    assert.equal(out.liveBefore.text, 'Pay');
+    assert.equal(out.livePaying.disabled, true);
+    assert.equal(out.livePaying.text, 'Paying…');
+    assert.equal(out.livePaying.spinner, true);
+    assert.equal(out.livePaid.disabled, true);
+    assert.equal(out.livePaid.text, '✓ Paid');
+    assert.equal(out.livePaid.badge, 'Paid ✓');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

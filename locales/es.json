@@ -2787,5 +2787,9 @@
   "This message contains {{secret}} and is being encrypted to another account.": "Este mensaje contiene {{secret}} y se está cifrando para otra cuenta.",
   "Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.": "Compartir esto puede dar a un tercero el control de tu billetera o tu cuenta. Si no pretendías enviarlo, no lo permitas.",
   "Trade Scruple (XSL) for Bitcoin sats with limit orders, Lightning transfers, and Nostr sign-in.": "Intercambia Scruple (XSL) por sats de Bitcoin con órdenes límite, transferencias Lightning e inicio de sesión con Nostr.",
-  "A Nostr web client built around permanent identities, key rotation, and clean relay feeds.": "Un cliente web de Nostr centrado en identidades permanentes, rotación de claves y feeds de relays limpios."
+  "A Nostr web client built around permanent identities, key rotation, and clean relay feeds.": "Un cliente web de Nostr centrado en identidades permanentes, rotación de claves y feeds de relays limpios.",
+  "Lightning Invoice": "Factura Lightning",
+  "Expired": "Vencida",
+  "Any amount": "Cualquier monto",
+  "Scan to pay": "Escanea para pagar"
 }

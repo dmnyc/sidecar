@@ -2690,5 +2690,9 @@
   "This message contains {{secret}} and is being encrypted to another account.": "Ez az üzenet ezt tartalmazza: {{secret}}, és egy másik fiók számára titkosítják.",
   "Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.": "Ennek megosztása egy másik fél kezébe adhatja a tárcád vagy a fiókod irányítását. Ha nem akartad elküldeni, ne engedélyezd.",
   "Trade Scruple (XSL) for Bitcoin sats with limit orders, Lightning transfers, and Nostr sign-in.": "Kereskedj Scruple-lel (XSL) Bitcoin sats ellenében limitmegbízásokkal, Lightning-átutalásokkal és Nostr-bejelentkezéssel.",
-  "A Nostr web client built around permanent identities, key rotation, and clean relay feeds.": "Állandó identitásokra, kulcsrotációra és letisztult közvetítő-hírfolyamokra épülő Nostr webkliens."
+  "A Nostr web client built around permanent identities, key rotation, and clean relay feeds.": "Állandó identitásokra, kulcsrotációra és letisztult közvetítő-hírfolyamokra épülő Nostr webkliens.",
+  "Lightning Invoice": "Lightning-számla",
+  "Expired": "Lejárt",
+  "Any amount": "Tetszőleges összeg",
+  "Scan to pay": "Beolvasás a fizetéshez"
 }
