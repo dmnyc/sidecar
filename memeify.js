@@ -477,17 +477,17 @@
   // from light ink (white + dark halo) to dark ink (charcoal + white halo).
   const WATERMARK_LIGHT_BG_LUMA = 0.6;
   const WATERMARK_STYLES = {
-    light: { fill: 'rgba(255, 255, 255, 0.56)', stroke: 'rgba(0, 0, 0, 0.34)' },
-    dark: { fill: 'rgba(0, 0, 0, 0.56)', stroke: 'rgba(255, 255, 255, 0.56)' },
+    light: { fill: 'rgba(255, 255, 255, 0.72)', stroke: 'rgba(0, 0, 0, 0.48)' },
+    dark: { fill: 'rgba(0, 0, 0, 0.68)', stroke: 'rgba(255, 255, 255, 0.68)' },
   };
 
   function watermarkMetrics(ctx, imgW, imgH) {
     const minDim = Math.min(imgW, imgH);
-    let wmSize = Math.max(9, Math.round(minDim * 0.018));
-    const insetX = Math.max(5, Math.round(minDim * 0.011));
-    const insetY = Math.max(4, Math.round(minDim * 0.008));
-    let font = `500 ${wmSize}px "Manrope", system-ui, sans-serif`;
-    let textW = WATERMARK_TEXT.length * wmSize * 0.56;
+    let wmSize = Math.max(11, Math.round(minDim * 0.026));
+    const insetX = Math.max(6, Math.round(minDim * 0.014));
+    const insetY = Math.max(5, Math.round(minDim * 0.011));
+    let font = `600 ${wmSize}px "Manrope", system-ui, sans-serif`;
+    let textW = WATERMARK_TEXT.length * wmSize * 0.58;
 
     if (ctx && typeof ctx.measureText === 'function') {
       ctx.font = font;
@@ -495,16 +495,16 @@
       const maxWmW = Math.max(48, imgW * 0.45);
       if (measured > maxWmW) {
         wmSize = Math.max(9, Math.floor(wmSize * (maxWmW / measured)));
-        font = `500 ${wmSize}px "Manrope", system-ui, sans-serif`;
+        font = `600 ${wmSize}px "Manrope", system-ui, sans-serif`;
         ctx.font = font;
         const shrunk = ctx.measureText(WATERMARK_TEXT).width;
-        textW = shrunk > 0 ? shrunk : WATERMARK_TEXT.length * wmSize * 0.56;
+        textW = shrunk > 0 ? shrunk : WATERMARK_TEXT.length * wmSize * 0.58;
       } else if (measured > 0) {
         textW = measured;
       }
     }
 
-    const lineWidth = Math.max(1.2, wmSize * 0.16);
+    const lineWidth = Math.max(1.5, wmSize * 0.18);
     const pad = Math.ceil(lineWidth);
     const x = Math.max(0, Math.floor(imgW - insetX - textW - pad));
     const y = Math.max(0, Math.floor(imgH - insetY - wmSize * 1.1 - pad));
