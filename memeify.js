@@ -72,7 +72,6 @@
     { id: 'fascinate', label: 'Fascinate', family: 'Fascinate', weight: 400 },
     { id: 'limelight', label: 'Limelight', family: 'Limelight', weight: 400 },
     { id: 'film-noir', label: 'Film Noir', family: 'Noto Serif Display Condensed', weight: 800 },
-    { id: 'film-noir-italic', label: 'Film Noir Italic', family: 'Noto Serif Display Condensed Italic', weight: 800 },
     { id: 'yuji-syuku', label: 'Yuji Syuku', family: 'Yuji Syuku', weight: 400 },
     { id: 'cinzel', label: 'Cinzel', family: 'Cinzel', weight: 700 },
     { id: 'im-fell', label: 'IM FELL English', family: 'IM FELL English SC', weight: 400 },
