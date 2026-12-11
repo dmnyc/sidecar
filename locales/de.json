@@ -2700,5 +2700,16 @@
   "Zapped": "Gezappt",
   "Zap {{count}} sat instead_one": "Stattdessen {{count}} Sat zappen",
   "Zap {{count}} sat instead_other": "Stattdessen {{count}} Sats zappen",
-  "Apply to keep your changes, or Cancel to close.": "Klicke auf Anwenden, um deine Änderungen zu behalten, oder auf Abbrechen zum Schließen."
+  "Apply to keep your changes, or Cancel to close.": "Klicke auf Anwenden, um deine Änderungen zu behalten, oder auf Abbrechen zum Schließen.",
+  "Size": "Größe",
+  "Original": "Original",
+  "Width": "Breite",
+  "Height": "Höhe",
+  "Reset size": "Größe zurücksetzen",
+  "Half FPS": "Halbe FPS",
+  "Colors": "Farben",
+  "Auto": "Auto",
+  "Format": "Format",
+  "Quality": "Qualität",
+  "PNG is lossless": "PNG ist verlustfrei"
 }

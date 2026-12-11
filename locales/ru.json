@@ -2896,5 +2896,16 @@
   "Zap {{count}} sat instead_few": "Отправить zap {{count}} sats вместо этого",
   "Zap {{count}} sat instead_many": "Отправить zap {{count}} sats вместо этого",
   "Zap {{count}} sat instead_other": "Отправить zap {{count}} sats вместо этого",
-  "Apply to keep your changes, or Cancel to close.": "Нажмите «Применить», чтобы сохранить изменения, или «Отмена», чтобы закрыть."
+  "Apply to keep your changes, or Cancel to close.": "Нажмите «Применить», чтобы сохранить изменения, или «Отмена», чтобы закрыть.",
+  "Size": "Размер",
+  "Original": "Оригинал",
+  "Width": "Ширина",
+  "Height": "Высота",
+  "Reset size": "Сбросить размер",
+  "Half FPS": "Половина FPS",
+  "Colors": "Цвета",
+  "Auto": "Авто",
+  "Format": "Формат",
+  "Quality": "Качество",
+  "PNG is lossless": "PNG сжимается без потерь"
 }

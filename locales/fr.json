@@ -2798,5 +2798,16 @@
   "Zap {{count}} sat instead_one": "Zapper {{count}} sat à la place",
   "Zap {{count}} sat instead_many": "Zapper {{count}} sats à la place",
   "Zap {{count}} sat instead_other": "Zapper {{count}} sats à la place",
-  "Apply to keep your changes, or Cancel to close.": "Utilisez Appliquer pour garder vos modifications, ou Annuler pour fermer."
+  "Apply to keep your changes, or Cancel to close.": "Utilisez Appliquer pour garder vos modifications, ou Annuler pour fermer.",
+  "Size": "Taille",
+  "Original": "Original",
+  "Width": "Largeur",
+  "Height": "Hauteur",
+  "Reset size": "Réinitialiser la taille",
+  "Half FPS": "Demi-FPS",
+  "Colors": "Couleurs",
+  "Auto": "Auto",
+  "Format": "Format",
+  "Quality": "Qualité",
+  "PNG is lossless": "PNG est sans perte"
 }

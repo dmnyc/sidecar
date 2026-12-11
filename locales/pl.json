@@ -2896,5 +2896,16 @@
   "Zap {{count}} sat instead_few": "Zamiast tego wyślij zapa {{count}} sats",
   "Zap {{count}} sat instead_many": "Zamiast tego wyślij zapa {{count}} sats",
   "Zap {{count}} sat instead_other": "Zamiast tego wyślij zapa {{count}} sats",
-  "Apply to keep your changes, or Cancel to close.": "Użyj Zastosuj, aby zachować zmiany, lub Anuluj, aby zamknąć."
+  "Apply to keep your changes, or Cancel to close.": "Użyj Zastosuj, aby zachować zmiany, lub Anuluj, aby zamknąć.",
+  "Size": "Rozmiar",
+  "Original": "Oryginał",
+  "Width": "Szerokość",
+  "Height": "Wysokość",
+  "Reset size": "Resetuj rozmiar",
+  "Half FPS": "Połowa FPS",
+  "Colors": "Kolory",
+  "Auto": "Auto",
+  "Format": "Format",
+  "Quality": "Jakość",
+  "PNG is lossless": "PNG jest bezstratny"
 }

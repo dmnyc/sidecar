@@ -2700,5 +2700,16 @@
   "Zapped": "Zap ہو گیا",
   "Zap {{count}} sat instead_one": "اس کے بجائے {{count}} sat کا Zap کریں",
   "Zap {{count}} sat instead_other": "اس کے بجائے {{count}} sats کا Zap کریں",
-  "Apply to keep your changes, or Cancel to close.": "اپنی تبدیلیاں برقرار رکھنے کے لیے لاگو کریں، یا بند کرنے کے لیے منسوخ کریں استعمال کریں۔"
+  "Apply to keep your changes, or Cancel to close.": "اپنی تبدیلیاں برقرار رکھنے کے لیے لاگو کریں، یا بند کرنے کے لیے منسوخ کریں استعمال کریں۔",
+  "Size": "سائز",
+  "Original": "اصل",
+  "Width": "چوڑائی",
+  "Height": "اونچائی",
+  "Reset size": "سائز ری سیٹ کریں",
+  "Half FPS": "نصف FPS",
+  "Colors": "رنگ",
+  "Auto": "آٹو",
+  "Format": "فارمیٹ",
+  "Quality": "معیار",
+  "PNG is lossless": "PNG بغیر نقصان کے ہے"
 }

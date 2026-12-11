@@ -2798,5 +2798,16 @@
   "Zap {{count}} sat instead_one": "Enviar zap de {{count}} sat em vez disso",
   "Zap {{count}} sat instead_many": "Enviar zap de {{count}} sats em vez disso",
   "Zap {{count}} sat instead_other": "Enviar zap de {{count}} sats em vez disso",
-  "Apply to keep your changes, or Cancel to close.": "Usa Aplicar para manter as tuas alterações ou Cancelar para fechar."
+  "Apply to keep your changes, or Cancel to close.": "Usa Aplicar para manter as tuas alterações ou Cancelar para fechar.",
+  "Size": "Tamanho",
+  "Original": "Original",
+  "Width": "Largura",
+  "Height": "Altura",
+  "Reset size": "Repor tamanho",
+  "Half FPS": "Metade dos FPS",
+  "Colors": "Cores",
+  "Auto": "Auto",
+  "Format": "Formato",
+  "Quality": "Qualidade",
+  "PNG is lossless": "PNG é sem perdas"
 }

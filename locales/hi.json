@@ -2700,5 +2700,16 @@
   "Zapped": "ज़ैप हो गया",
   "Zap {{count}} sat instead_one": "इसके बजाय {{count}} sat ज़ैप करें",
   "Zap {{count}} sat instead_other": "इसके बजाय {{count}} sats ज़ैप करें",
-  "Apply to keep your changes, or Cancel to close.": "अपने बदलाव रखने के लिए लागू करें, या बंद करने के लिए रद्द करें चुनें।"
+  "Apply to keep your changes, or Cancel to close.": "अपने बदलाव रखने के लिए लागू करें, या बंद करने के लिए रद्द करें चुनें।",
+  "Size": "आकार",
+  "Original": "मूल",
+  "Width": "चौड़ाई",
+  "Height": "ऊँचाई",
+  "Reset size": "आकार रीसेट करें",
+  "Half FPS": "आधा FPS",
+  "Colors": "रंग",
+  "Auto": "ऑटो",
+  "Format": "फ़ॉर्मैट",
+  "Quality": "गुणवत्ता",
+  "PNG is lossless": "PNG बिना गुणवत्ता हानि के होता है"
 }

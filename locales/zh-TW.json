@@ -2602,5 +2602,16 @@
   "Regtest": "回歸測試網",
   "Zapped": "已 Zap",
   "Zap {{count}} sat instead_other": "改為 Zap {{count}} sats",
-  "Apply to keep your changes, or Cancel to close.": "請按「套用」保留變更，或按「取消」關閉。"
+  "Apply to keep your changes, or Cancel to close.": "請按「套用」保留變更，或按「取消」關閉。",
+  "Size": "尺寸",
+  "Original": "原始",
+  "Width": "寬度",
+  "Height": "高度",
+  "Reset size": "重設尺寸",
+  "Half FPS": "減半幀率",
+  "Colors": "顏色",
+  "Auto": "自動",
+  "Format": "格式",
+  "Quality": "品質",
+  "PNG is lossless": "PNG 為無損格式"
 }

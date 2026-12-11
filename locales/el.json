@@ -2700,5 +2700,16 @@
   "Zapped": "Έγινε zap",
   "Zap {{count}} sat instead_one": "Zap {{count}} sat αντ’ αυτού",
   "Zap {{count}} sat instead_other": "Zap {{count}} sats αντ’ αυτού",
-  "Apply to keep your changes, or Cancel to close.": "Επιλέξτε Εφαρμογή για να διατηρήσετε τις αλλαγές σας ή Ακύρωση για να κλείσετε."
+  "Apply to keep your changes, or Cancel to close.": "Επιλέξτε Εφαρμογή για να διατηρήσετε τις αλλαγές σας ή Ακύρωση για να κλείσετε.",
+  "Size": "Μέγεθος",
+  "Original": "Αρχικό",
+  "Width": "Πλάτος",
+  "Height": "Ύψος",
+  "Reset size": "Επαναφορά μεγέθους",
+  "Half FPS": "Μισά FPS",
+  "Colors": "Χρώματα",
+  "Auto": "Αυτόματο",
+  "Format": "Μορφή",
+  "Quality": "Ποιότητα",
+  "PNG is lossless": "Το PNG είναι χωρίς απώλειες"
 }

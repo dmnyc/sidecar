@@ -2700,5 +2700,16 @@
   "Zapped": "Zap gönderildi",
   "Zap {{count}} sat instead_one": "Bunun yerine {{count}} sat zap gönder",
   "Zap {{count}} sat instead_other": "Bunun yerine {{count}} sat zap gönder",
-  "Apply to keep your changes, or Cancel to close.": "Değişiklikleri korumak için Uygula’yı, kapatmak için İptal’i kullanın."
+  "Apply to keep your changes, or Cancel to close.": "Değişiklikleri korumak için Uygula’yı, kapatmak için İptal’i kullanın.",
+  "Size": "Boyut",
+  "Original": "Orijinal",
+  "Width": "Genişlik",
+  "Height": "Yükseklik",
+  "Reset size": "Boyutu sıfırla",
+  "Half FPS": "Yarı FPS",
+  "Colors": "Renkler",
+  "Auto": "Otomatik",
+  "Format": "Biçim",
+  "Quality": "Kalite",
+  "PNG is lossless": "PNG kayıpsızdır"
 }

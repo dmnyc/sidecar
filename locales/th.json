@@ -2602,5 +2602,16 @@
   "Regtest": "Regtest",
   "Zapped": "Zap แล้ว",
   "Zap {{count}} sat instead_other": "Zap {{count}} sats แทน",
-  "Apply to keep your changes, or Cancel to close.": "กด “ใช้” เพื่อเก็บการเปลี่ยนแปลง หรือ “ยกเลิก” เพื่อปิด"
+  "Apply to keep your changes, or Cancel to close.": "กด “ใช้” เพื่อเก็บการเปลี่ยนแปลง หรือ “ยกเลิก” เพื่อปิด",
+  "Size": "ขนาด",
+  "Original": "ต้นฉบับ",
+  "Width": "ความกว้าง",
+  "Height": "ความสูง",
+  "Reset size": "รีเซ็ตขนาด",
+  "Half FPS": "ลดเฟรมครึ่งหนึ่ง",
+  "Colors": "สี",
+  "Auto": "อัตโนมัติ",
+  "Format": "รูปแบบ",
+  "Quality": "คุณภาพ",
+  "PNG is lossless": "PNG ไม่สูญเสียคุณภาพ"
 }

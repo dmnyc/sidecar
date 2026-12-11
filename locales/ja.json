@@ -2602,5 +2602,16 @@
   "Regtest": "Regtest",
   "Zapped": "Zap済み",
   "Zap {{count}} sat instead_other": "代わりに{{count}} satsをZapする",
-  "Apply to keep your changes, or Cancel to close.": "変更を反映するには適用を、閉じるにはキャンセルを使ってください。"
+  "Apply to keep your changes, or Cancel to close.": "変更を反映するには適用を、閉じるにはキャンセルを使ってください。",
+  "Size": "サイズ",
+  "Original": "オリジナル",
+  "Width": "幅",
+  "Height": "高さ",
+  "Reset size": "サイズをリセット",
+  "Half FPS": "フレーム半減",
+  "Colors": "色数",
+  "Auto": "自動",
+  "Format": "形式",
+  "Quality": "画質",
+  "PNG is lossless": "PNGは可逆圧縮です"
 }

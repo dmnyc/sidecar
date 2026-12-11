@@ -2602,5 +2602,16 @@
   "Regtest": "Regtest",
   "Zapped": "Zap 완료",
   "Zap {{count}} sat instead_other": "대신 {{count}} sats Zap 보내기",
-  "Apply to keep your changes, or Cancel to close.": "변경 사항을 유지하려면 적용을, 닫으려면 취소를 누르세요."
+  "Apply to keep your changes, or Cancel to close.": "변경 사항을 유지하려면 적용을, 닫으려면 취소를 누르세요.",
+  "Size": "크기",
+  "Original": "원본",
+  "Width": "너비",
+  "Height": "높이",
+  "Reset size": "크기 재설정",
+  "Half FPS": "FPS 절반",
+  "Colors": "색상",
+  "Auto": "자동",
+  "Format": "형식",
+  "Quality": "품질",
+  "PNG is lossless": "PNG는 무손실 형식입니다"
 }

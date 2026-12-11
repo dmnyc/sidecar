@@ -9,8 +9,8 @@
 //     attachments drawer; remote GIF-picker URLs do not
 //   - opening Memeify starts with 1 white-on-black uppercase box, lets the user type, add
 //     more boxes with +, remove with ×, drag, resize, pick bundled fonts, toggle AA and ink,
-//     and renders the live preview with the bottom-right sidecar.top watermark
-//   - Apply bakes text + watermark into a new blob without uploading anything, keeps
+//     and renders the live preview with no forced watermark
+//   - Apply bakes text into a new blob without uploading anything, keeps
 //     originalBlob intact for non-destructive re-edit, and Reset restores original bytes
 //   - Post uploads the baked meme image (not the untouched original) once
 //   - Panel -> full-size tab handoff preserves the memeified image and lets the tab edit it
@@ -160,7 +160,7 @@ async function openPanelComposer(x) {
   await x.waitFor(`!!document.querySelector('#modal .compose-editor')`);
 }
 
-test('panel composer: Memeify edits non-destructively, bakes watermark, accepts local GIFs, and uploads baked meme on Post', opts, async (t) => {
+test('panel composer: Memeify edits non-destructively without watermarks, accepts local GIFs, and uploads baked meme on Post', opts, async (t) => {
   let x;
   try { x = await boot({ noteCountdown: false }); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
   try {
@@ -330,8 +330,8 @@ test('panel composer: Memeify edits non-destructively, bakes watermark, accepts 
     assert.notEqual(pngMemed.blobHash, pngBefore.blobHash, 'rendered meme blob differs from original');
     assert.equal(pngMemed.boxes, 2);
 
-    // Inspect actual baked pixels in bottom-right corner to prove sidecar.top watermark was drawn
-    const wmDiff = await x.evaluate(`(async () => {
+    // Inspect actual baked pixels: caption pixels changed, while bottom-right corner has NO watermark
+    const pixelCheck = await x.evaluate(`(async () => {
       const r = indexedDB.open('sidecar-staged-media', 1);
       const rec = await new Promise((res) => { r.onsuccess = () => { const q = r.result.transaction('files').objectStore('files').get(${JSON.stringify(pngBefore.id)}); q.onsuccess = () => res(q.result); }; });
       const origBmp = await createImageBitmap(rec.originalBlob);
@@ -340,18 +340,26 @@ test('panel composer: Memeify edits non-destructively, bakes watermark, accepts 
       const c2 = new OffscreenCanvas(memeBmp.width, memeBmp.height);
       c1.getContext('2d').drawImage(origBmp, 0, 0);
       c2.getContext('2d').drawImage(memeBmp, 0, 0);
-      // Sample bottom-right 140x48 corner where sidecar.top sits
-      const d1 = c1.getContext('2d').getImageData(origBmp.width - 140, origBmp.height - 48, 140, 48).data;
-      const d2 = c2.getContext('2d').getImageData(memeBmp.width - 140, memeBmp.height - 48, 140, 48).data;
-      let brightPixels = 0;
+      const all1 = c1.getContext('2d').getImageData(0, 0, origBmp.width, origBmp.height).data;
+      const all2 = c2.getContext('2d').getImageData(0, 0, memeBmp.width, memeBmp.height).data;
+      let changedPixels = 0;
+      for (let i = 0; i < all1.length; i += 4) {
+        const diff = Math.abs(all2[i] - all1[i]) + Math.abs(all2[i + 1] - all1[i + 1]) + Math.abs(all2[i + 2] - all1[i + 2]);
+        if (diff > 180) changedPixels++;
+      }
+      // Sample bottom-right corner where the old watermark used to sit
+      const d1 = c1.getContext('2d').getImageData(origBmp.width - 110, origBmp.height - 28, 105, 24).data;
+      const d2 = c2.getContext('2d').getImageData(memeBmp.width - 110, memeBmp.height - 28, 105, 24).data;
+      let cornerDiff = 0;
       for (let i = 0; i < d1.length; i += 4) {
         const diff = Math.abs(d2[i] - d1[i]) + Math.abs(d2[i + 1] - d1[i + 1]) + Math.abs(d2[i + 2] - d1[i + 2]);
-        if (diff > 180) brightPixels++;
+        if (diff > 120) cornerDiff++;
       }
       origBmp.close(); memeBmp.close();
-      return brightPixels;
+      return { changedPixels, cornerDiff };
     })()`);
-    assert.ok(wmDiff > 80, `bottom-right watermark pixels rendered on exported image (brightPixels=${wmDiff})`);
+    assert.ok(pixelCheck.changedPixels > 300, `caption text pixels rendered on exported image (changedPixels=${pixelCheck.changedPixels})`);
+    assert.equal(pixelCheck.cornerDiff, 0, `exported meme leaves bottom-right corner watermark-free (cornerDiff=${pixelCheck.cornerDiff})`);
 
     if (SHOTS) {
       await x.screenshot(path.join(SHOTS, 'panel-composer-after-apply.png'));
@@ -562,7 +570,7 @@ test('full-size composer + themes + narrow 320px + RTL: Memeify works and fits w
   } finally { x.close(); }
 });
 
-test('crop & rotate: blocks <200px, auto-crops >3:1 wide/tall, omits watermark without text, and adds it with text', opts, async (t) => {
+test('crop & rotate: blocks <200px, auto-crops >3:1 wide/tall, and composes cleanly with text without watermarks', opts, async (t) => {
   let x;
   try { x = await boot({ noteCountdown: false }); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
   try {
@@ -676,7 +684,7 @@ test('crop & rotate: blocks <200px, auto-crops >3:1 wide/tall, omits watermark w
     assert.equal(cropOnlyCheck.hasCrop, true);
     assert.equal(cropOnlyCheck.bright, 0, 'crop/rotate-only edit leaves NO sidecar.top watermark');
 
-    // Re-open Memeify -> returns to Crop mode with 300x300 preserved, switch to Text, add caption -> watermark appears!
+    // Re-open Memeify -> returns to Crop mode with 300x300 preserved, switch to Text, add caption -> text bakes cleanly with NO watermark
     assert.ok(await x.evaluate(click('#modal .compose-thumb-meme')));
     await x.waitFor(`!!document.querySelector('.meme-overlay .meme-crop-frame') && !document.querySelector('.meme-overlay-crop').classList.contains('hidden')`);
     assert.equal(await x.evaluate(`document.querySelector('.meme-dim-readout').textContent.trim()`), '300 × 300');
@@ -702,15 +710,23 @@ test('crop & rotate: blocks <200px, auto-crops >3:1 wide/tall, omits watermark w
       const c = new OffscreenCanvas(bmp.width, bmp.height);
       const g = c.getContext('2d');
       g.drawImage(bmp, 0, 0);
-      const corner = g.getImageData(bmp.width - 110, bmp.height - 32, 105, 28).data;
-      let bright = 0;
+      // Bottom caption band (around y = 0.86) should have bright white caption pixels
+      const captionBand = g.getImageData(0, Math.floor(bmp.height * 0.7), bmp.width, Math.floor(bmp.height * 0.25)).data;
+      let captionBright = 0;
+      for (let i = 0; i < captionBand.length; i += 4) {
+        if (captionBand[i] > 200 && captionBand[i + 1] > 200 && captionBand[i + 2] > 200) captionBright++;
+      }
+      // Very bottom-right corner strip should remain watermark-free
+      const corner = g.getImageData(bmp.width - 90, bmp.height - 16, 86, 14).data;
+      let cornerBright = 0;
       for (let i = 0; i < corner.length; i += 4) {
-        if (corner[i] > 115 && corner[i + 1] > 115 && corner[i + 2] > 115) bright++;
+        if (corner[i] > 115 && corner[i + 1] > 115 && corner[i + 2] > 115) cornerBright++;
       }
       bmp.close();
-      return { bright };
+      return { captionBright, cornerBright };
     })()`);
-    assert.ok(withTextCheck.bright > 20, 'adding meme text bakes the sidecar.top watermark: ' + withTextCheck.bright);
+    assert.ok(withTextCheck.captionBright > 100, 'adding meme text bakes caption pixels: ' + withTextCheck.captionBright);
+    assert.equal(withTextCheck.cornerBright, 0, 'captioned meme leaves bottom-right corner watermark-free: ' + withTextCheck.cornerBright);
 
     // 3) Very tall 300x1200 (1:4) image opens in Crop mode with 300x900 crop and vertical scroll stage
     assert.ok(await x.evaluate(click('#modal .compose-thumb-x')));
@@ -742,57 +758,6 @@ test('crop & rotate: blocks <200px, auto-crops >3:1 wide/tall, omits watermark w
     if (SHOTS) {
       await x.screenshot(path.join(SHOTS, 'panel-crop-tall-scroll.png'));
     }
-
-    // 4) White-background meme switches the corner sidecar.top watermark to dark ink in both live preview and export
-    assert.ok(await x.evaluate(click('.meme-overlay .modal-x')));
-    await x.waitFor(`!document.querySelector('.meme-overlay')`);
-    assert.ok(await x.evaluate(click('#modal .compose-thumb-x')));
-    await x.waitFor(`document.querySelectorAll('#modal .compose-thumb img').length === 0`);
-    assert.ok(await x.evaluate(pickSizedPhoto('#modal input[type=file]', 'white-meme.png', 640, 480, '#ffffff')));
-    await x.waitFor(`document.querySelectorAll('#modal .compose-thumb img').length === 1`);
-    assert.ok(await x.evaluate(click('#modal .compose-thumb-meme')));
-    await x.waitFor(`!!document.querySelector('.meme-overlay .meme-text-input')`);
-    assert.ok(await x.evaluate(setVal('.meme-text-input', 'ON WHITE')));
-    await sleep(120);
-
-    const previewDarkWm = await x.evaluate(`(() => {
-      const c = document.querySelector('.meme-overlay .meme-canvas');
-      const g = c.getContext('2d');
-      const sw = Math.min(c.width, Math.round(c.width * 0.3));
-      const sh = Math.min(c.height, Math.round(c.height * 0.14));
-      const d = g.getImageData(c.width - sw, c.height - sh, sw, sh).data;
-      let dark = 0;
-      for (let i = 0; i < d.length; i += 4) {
-        if (d[i] < 175 && d[i + 1] < 175 && d[i + 2] < 175) dark++;
-      }
-      return dark;
-    })()`);
-    assert.ok(previewDarkWm > 15, 'live preview draws dark sidecar.top watermark on white background: ' + previewDarkWm);
-
-    assert.ok(await x.evaluate(click('.meme-apply-btn')));
-    await x.waitFor(`!document.querySelector('.meme-overlay')`);
-
-    const exportDarkWm = await x.evaluate(`(async () => {
-      const rec = await new Promise((res) => {
-        const r = indexedDB.open('sidecar-staged-media', 1);
-        r.onsuccess = () => {
-          const q = r.result.transaction('files').objectStore('files').getAll();
-          q.onsuccess = () => res(q.result[0]);
-        };
-      });
-      const bmp = await createImageBitmap(rec.blob);
-      const c = new OffscreenCanvas(bmp.width, bmp.height);
-      const g = c.getContext('2d');
-      g.drawImage(bmp, 0, 0);
-      const d = g.getImageData(bmp.width - 140, bmp.height - 40, 140, 40).data;
-      let dark = 0;
-      for (let i = 0; i < d.length; i += 4) {
-        if (d[i] < 175 && d[i + 1] < 175 && d[i + 2] < 175) dark++;
-      }
-      bmp.close();
-      return dark;
-    })()`);
-    assert.ok(exportDarkWm > 30, 'exported white-background meme bakes dark sidecar.top watermark: ' + exportDarkWm);
 
     assert.equal(await x.evaluate('window.__uploads.length'), 0, 'none of the crop/rotate/meme edits uploaded anything');
     assert.deepEqual(x.errors, []);
@@ -897,12 +862,19 @@ test('animated local GIFs: live preview, caption + crop + rotate, multi-frame GI
         const o = (y * dec.width + x) * 4;
         return [f.rgba[o], f.rgba[o + 1], f.rgba[o + 2]];
       };
-      // Check bottom-right watermark bright pixels on frame 0
-      let wmBright = 0;
-      for (let y = dec.height - 28; y < dec.height; y++) {
-        for (let x = dec.width - 96; x < dec.width; x++) {
+      // Check caption band bright pixels on frame 0 and confirm bottom-right corner has NO watermark
+      let captionBright = 0;
+      for (let y = Math.floor(dec.height * 0.72); y < Math.floor(dec.height * 0.94); y++) {
+        for (let x = 0; x < dec.width; x++) {
           const o = (y * dec.width + x) * 4;
-          if (dec.frames[0].rgba[o] > 180 && dec.frames[0].rgba[o + 1] > 180 && dec.frames[0].rgba[o + 2] > 180) wmBright++;
+          if (dec.frames[0].rgba[o] > 180 && dec.frames[0].rgba[o + 1] > 180 && dec.frames[0].rgba[o + 2] > 180) captionBright++;
+        }
+      }
+      let cornerBright = 0;
+      for (let y = dec.height - 14; y < dec.height; y++) {
+        for (let x = dec.width - 72; x < dec.width; x++) {
+          const o = (y * dec.width + x) * 4;
+          if (dec.frames[0].rgba[o] > 180 && dec.frames[0].rgba[o + 1] > 180 && dec.frames[0].rgba[o + 2] > 180) cornerBright++;
         }
       }
       return {
@@ -917,7 +889,8 @@ test('animated local GIFs: live preview, caption + crop + rotate, multi-frame GI
         bg0: px(dec.frames[0], 10, 10),
         bg1: px(dec.frames[1], 10, 10),
         bg2: px(dec.frames[2], 10, 10),
-        wmBright,
+        captionBright,
+        cornerBright,
       };
     })()`);
 
@@ -931,7 +904,8 @@ test('animated local GIFs: live preview, caption + crop + rotate, multi-frame GI
     assert.deepEqual(gifResult.delays, [80, 120, 160], 'frame delays preserved');
     assert.notDeepEqual(gifResult.bg0, gifResult.bg1, 'frame 0 and frame 1 remain distinct');
     assert.notDeepEqual(gifResult.bg1, gifResult.bg2, 'frame 1 and frame 2 remain distinct');
-    assert.ok(gifResult.wmBright > 15, 'watermark baked onto animated GIF frames (wmBright=' + gifResult.wmBright + ')');
+    assert.ok(gifResult.captionBright > 60, 'caption text baked onto animated GIF frames (captionBright=' + gifResult.captionBright + ')');
+    assert.equal(gifResult.cornerBright, 0, 'animated GIF leaves bottom-right corner watermark-free (cornerBright=' + gifResult.cornerBright + ')');
 
     // Re-open Memeify and Reset -> restores exact original GIF bytes
     assert.ok(await x.evaluate(click('#modal .compose-thumb-meme')));
@@ -1010,4 +984,292 @@ test('accidental backdrop click never discards unapplied Memeify edits, while cl
     assert.deepEqual(x.errors, []);
   } finally { x.close(); }
 });
+
+test('Size & compression: composes with Text + Crop & rotate, supports size-only edits, fits 320px, and shrinks animated GIFs', opts, async (t) => {
+  let x;
+  try { x = await boot({ noteCountdown: false }); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+  try {
+    await openPanelComposer(x);
+
+    // 1) Stage a rich 1200x800 PNG (gradient + stripes so PNG is sizable and WebP/JPEG compression saves real bytes)
+    const stagedStatic = await x.evaluate(`(async () => {
+      const w = 1200; const h = 800;
+      const c = new OffscreenCanvas(w, h);
+      const g = c.getContext('2d');
+      const grad = g.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, '#12263a');
+      grad.addColorStop(0.5, '#2b5876');
+      grad.addColorStop(1, '#c94b4b');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 60; i++) {
+        g.fillStyle = i % 2 ? 'rgba(255,216,61,0.35)' : 'rgba(255,255,255,0.22)';
+        g.beginPath();
+        g.arc((i * 73) % w, (i * 59) % h, 18 + (i % 5) * 11, 0, Math.PI * 2);
+        g.fill();
+      }
+      const blob = await c.convertToBlob({ type: 'image/png' });
+      const f = new File([blob], 'photo-big.png', { type: 'image/png' });
+      const dt = new DataTransfer(); dt.items.add(f);
+      const el = document.querySelector('#modal input[type=file]');
+      if (!el) return null;
+      el.files = dt.files;
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      return { bytes: blob.size };
+    })()`);
+    assert.ok(stagedStatic && stagedStatic.bytes > 10000, 'staged rich 1200x800 PNG');
+    await x.waitFor(`document.querySelectorAll('#modal .compose-thumb img').length === 1`);
+
+    const beforeRec = (await x.evaluate(STORED))[0];
+    assert.ok(beforeRec.mime === 'image/jpeg' || beforeRec.mime === 'image/png', 'staged static image stored');
+
+    // Open Memeify -> switch to Size tab
+    assert.ok(await x.evaluate(click('#modal .compose-thumb-meme')));
+    await x.waitFor(`!!document.querySelector('.meme-overlay .meme-mode-btn[data-mode="size"]')`);
+    assert.ok(await x.evaluate(click('.meme-mode-btn[data-mode="size"]')));
+    await x.waitFor(`!document.querySelector('.meme-size-pane').classList.contains('hidden')`);
+
+    // Check preset disabling (1600 and 1200 cannot downscale a 1200x800 source; 800 and 600 can)
+    const initialSizeState = await x.evaluate(`(() => {
+      const btn = (v) => document.querySelector('.meme-size-preset-btn[data-max-edge="' + v + '"]');
+      const card = document.querySelector('.meme-modal');
+      return {
+        d1600: btn('1600')?.disabled,
+        d1200: btn('1200')?.disabled,
+        d800: btn('800')?.disabled,
+        d600: btn('600')?.disabled,
+        w: document.querySelector('.meme-size-w')?.value,
+        h: document.querySelector('.meme-size-h')?.value,
+        over: card.scrollWidth - card.clientWidth,
+      };
+    })()`);
+    assert.equal(initialSizeState.d1600, true, '1600 preset disabled for 1200px source');
+    assert.equal(initialSizeState.d1200, true, '1200 preset disabled when already 1200px');
+    assert.equal(initialSizeState.d800, false, '800 preset enabled');
+    assert.equal(initialSizeState.d600, false, '600 preset enabled');
+    assert.equal(initialSizeState.w, '1200');
+    assert.equal(initialSizeState.h, '800');
+    assert.ok(initialSizeState.over <= 1, 'Size pane has zero horizontal overflow: ' + JSON.stringify(initialSizeState));
+
+    // Pick 800px preset + WebP + 70% quality, wait for live before/after summary estimate
+    assert.ok(await x.evaluate(click('.meme-size-preset-btn[data-max-edge="800"]')));
+    assert.ok(await x.evaluate(click('.meme-format-btn[data-format="image/webp"]')));
+    assert.ok(await x.evaluate(setVal('.meme-quality-slider', '70')));
+    await x.waitFor(`(document.querySelector('.meme-size-summary')?.textContent || '').includes('\u2192') && !(document.querySelector('.meme-size-summary')?.textContent || '').includes('\u2026')`);
+
+    const afterSizePick = await x.evaluate(`(() => ({
+      w: document.querySelector('.meme-size-w')?.value,
+      h: document.querySelector('.meme-size-h')?.value,
+      qVal: document.querySelector('.meme-quality-val')?.textContent.trim(),
+      summary: document.querySelector('.meme-size-summary')?.textContent.trim(),
+      isSmaller: document.querySelector('.meme-size-summary')?.classList.contains('is-smaller'),
+    }))()`);
+    assert.equal(afterSizePick.w, '800');
+    assert.equal(afterSizePick.h, '533');
+    assert.equal(afterSizePick.qVal, '70%');
+    assert.match(afterSizePick.summary, /800 × 533 · WebP ·/);
+    assert.equal(afterSizePick.isSmaller, true, 'live summary highlights byte savings: ' + afterSizePick.summary);
+
+    // Compose with Text + Crop & rotate (add caption + rotate 90° -> maxEdge 800 now yields 533x800!)
+    assert.ok(await x.evaluate(clickText('.meme-mode-btn', 'Text')));
+    await x.waitFor(`!!document.querySelector('.meme-overlay .meme-text-input')`);
+    assert.ok(await x.evaluate(setVal('.meme-text-input', 'RESIZED MEME')));
+    assert.ok(await x.evaluate(clickText('.meme-mode-btn', 'Crop & rotate')));
+    await x.waitFor(`!document.querySelector('.meme-overlay-crop').classList.contains('hidden')`);
+    assert.ok(await x.evaluate(click('.meme-rot-btn[title="Rotate right"]')));
+    await sleep(60);
+
+    // Apply composed edits (Text + Rotate 90° + Size 800 + WebP 70%)
+    assert.ok(await x.evaluate(click('.meme-apply-btn')));
+    await x.waitFor(`!document.querySelector('.meme-overlay')`);
+    await x.waitFor(`!!document.querySelector('#modal .compose-thumb-meme.has-meme')`);
+    assert.equal(await x.evaluate('window.__uploads.length'), 0, 'Apply never uploads');
+
+    const composed = await x.evaluate(`(async () => {
+      const rec = await new Promise((res) => {
+        const r = indexedDB.open('sidecar-staged-media', 1);
+        r.onsuccess = () => {
+          const q = r.result.transaction('files').objectStore('files').get(${JSON.stringify(beforeRec.id)});
+          q.onsuccess = () => res(q.result);
+        };
+      });
+      const bmp = await createImageBitmap(rec.blob);
+      const origBmp = await createImageBitmap(rec.originalBlob);
+      const out = {
+        mime: rec.mime,
+        name: rec.name,
+        bytes: rec.blob.size,
+        origBytes: rec.originalBlob.size,
+        w: bmp.width,
+        h: bmp.height,
+        origW: origBmp.width,
+        origH: origBmp.height,
+        meme: rec.meme,
+      };
+      bmp.close(); origBmp.close();
+      return out;
+    })()`);
+    assert.equal(composed.mime, 'image/webp');
+    assert.equal(composed.name, 'photo-big.webp');
+    assert.equal(composed.w, 533, 'maxEdge=800 composes cleanly with 90° rotation -> 533x800');
+    assert.equal(composed.h, 800);
+    assert.equal(composed.origW, 1200, 'originalBlob preserved at full 1200x800');
+    assert.equal(composed.origH, 800);
+    assert.ok(composed.bytes < composed.origBytes, `compressed WebP (${composed.bytes} B) smaller than original PNG (${composed.origBytes} B)`);
+    assert.equal(composed.meme.rotate, 90);
+    assert.equal(composed.meme.output.maxEdge, 800);
+    assert.equal(composed.meme.output.format, 'image/webp');
+    assert.equal(composed.meme.output.quality, 0.7);
+
+    // Re-open Memeify -> verify caption, rotation, and Size settings all restore, then Reset -> restores original PNG
+    assert.ok(await x.evaluate(click('#modal .compose-thumb-meme')));
+    await x.waitFor(`!!document.querySelector('.meme-overlay .meme-text-input')`);
+    assert.equal(await x.evaluate(`document.querySelector('.meme-text-input').value`), 'RESIZED MEME');
+    assert.ok(await x.evaluate(click('.meme-mode-btn[data-mode="size"]')));
+    await x.waitFor(`!document.querySelector('.meme-size-pane').classList.contains('hidden')`);
+    const reopenedSize = await x.evaluate(`(() => ({
+      w: document.querySelector('.meme-size-w')?.value,
+      h: document.querySelector('.meme-size-h')?.value,
+      webpPressed: document.querySelector('.meme-format-btn[data-format="image/webp"]')?.getAttribute('aria-pressed'),
+      q: document.querySelector('.meme-quality-slider')?.value,
+    }))()`);
+    assert.deepEqual(reopenedSize, { w: '533', h: '800', webpPressed: 'true', q: '70' });
+
+    assert.ok(await x.evaluate(click('.meme-reset-btn')));
+    await x.waitFor(`!document.querySelector('.meme-overlay')`);
+    await x.waitFor(`!document.querySelector('#modal .compose-thumb-meme.has-meme')`);
+
+    // 2) Size-only edit (no text, no crop): triggers backdrop dirty guard, applies 600x400 JPEG, reopens straight into Size mode
+    assert.ok(await x.evaluate(click('#modal .compose-thumb-meme')));
+    await x.waitFor(`!!document.querySelector('.meme-overlay .meme-mode-btn[data-mode="size"]')`);
+    assert.ok(await x.evaluate(click('.meme-mode-btn[data-mode="size"]')));
+    await x.waitFor(`!document.querySelector('.meme-size-pane').classList.contains('hidden')`);
+    assert.ok(await x.evaluate(setVal('.meme-size-w', '600')));
+    assert.ok(await x.evaluate(click('.meme-format-btn[data-format="image/jpeg"]')));
+    assert.ok(await x.evaluate(setVal('.meme-quality-slider', '65')));
+    await sleep(80);
+
+    // Accidental outside click keeps modal open because size edits are unsaved
+    await x.evaluate(`(() => {
+      const b = document.querySelector('.meme-overlay');
+      b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      b.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    })()`);
+    await sleep(80);
+    assert.equal(await x.evaluate(`!!document.querySelector('.meme-overlay')`), true, 'unsaved size edits trigger backdrop click guard');
+
+    assert.ok(await x.evaluate(click('.meme-apply-btn')));
+    await x.waitFor(`!document.querySelector('.meme-overlay')`);
+
+    const sizeOnlyRec = await x.evaluate(`(async () => {
+      const rec = await new Promise((res) => {
+        const r = indexedDB.open('sidecar-staged-media', 1);
+        r.onsuccess = () => {
+          const q = r.result.transaction('files').objectStore('files').get(${JSON.stringify(beforeRec.id)});
+          q.onsuccess = () => res(q.result);
+        };
+      });
+      const bmp = await createImageBitmap(rec.blob);
+      const out = { mime: rec.mime, name: rec.name, w: bmp.width, h: bmp.height };
+      bmp.close();
+      return out;
+    })()`);
+    assert.deepEqual(sizeOnlyRec, { mime: 'image/jpeg', name: 'photo-big.jpg', w: 600, h: 400 });
+
+    // Reopening a size-only edit lands directly in Size mode
+    assert.ok(await x.evaluate(click('#modal .compose-thumb-meme')));
+    await x.waitFor(`!!document.querySelector('.meme-overlay')`);
+    assert.equal(
+      await x.evaluate(`document.querySelector('.meme-mode-btn[data-mode="size"]').getAttribute('aria-pressed')`),
+      'true',
+      'reopening a size-only edit starts directly in Size mode'
+    );
+    assert.ok(await x.evaluate(clickText('.meme-foot button', 'Cancel')));
+    await x.waitFor(`!document.querySelector('.meme-overlay')`);
+
+    // 3) Animated 4-frame 480x360 GIF: 240px preset is disabled (<200px short side), 360px + 64 colors + Half FPS -> 360x270, 2 frames, preserved loop duration
+    assert.ok(await x.evaluate(click('#modal .compose-thumb-x')));
+    await x.waitFor(`document.querySelectorAll('#modal .compose-thumb img').length === 0`);
+    const stagedGif = await x.evaluate(`(() => {
+      const w = 480; const h = 360;
+      const makeFrame = (r, g, b, delayMs) => {
+        const rgba = new Uint8ClampedArray(w * h * 4);
+        for (let i = 0; i < rgba.length; i += 4) {
+          rgba[i] = r; rgba[i + 1] = g; rgba[i + 2] = b; rgba[i + 3] = 255;
+        }
+        return { rgba, delayMs };
+      };
+      const bytes = window.SidecarMemeify.encodeGif({
+        width: w,
+        height: h,
+        loopCount: 0,
+        frames: [
+          makeFrame(30, 50, 90, 60),
+          makeFrame(80, 40, 60, 70),
+          makeFrame(35, 85, 65, 80),
+          makeFrame(95, 70, 30, 90),
+        ],
+      });
+      const f = new File([bytes], 'clip.gif', { type: 'image/gif' });
+      const dt = new DataTransfer(); dt.items.add(f);
+      const el = document.querySelector('#modal input[type=file]');
+      if (!el) return false;
+      el.files = dt.files; el.dispatchEvent(new Event('change', { bubbles: true }));
+      return true;
+    })()`);
+    assert.ok(stagedGif);
+    await x.waitFor(`document.querySelectorAll('#modal .compose-thumb img').length === 1`);
+    const gifRecBefore = (await x.evaluate(STORED))[0];
+
+    assert.ok(await x.evaluate(click('#modal .compose-thumb-meme')));
+    await x.waitFor(`!!document.querySelector('.meme-overlay .meme-text-input')`);
+    assert.ok(await x.evaluate(setVal('.meme-text-input', 'SMALLER GIF')));
+    assert.ok(await x.evaluate(click('.meme-mode-btn[data-mode="size"]')));
+    await x.waitFor(`!document.querySelector('.meme-size-pane').classList.contains('hidden')`);
+    assert.equal(
+      await x.evaluate(`document.querySelector('.meme-size-preset-btn[data-max-edge="240"]')?.disabled`),
+      true,
+      '240px preset is disabled on 4:3 GIF because height would drop below 200px'
+    );
+    assert.ok(await x.evaluate(click('.meme-size-preset-btn[data-max-edge="360"]')));
+    assert.ok(await x.evaluate(click('.meme-gif-color-btn[data-colors="64"]')));
+    assert.ok(await x.evaluate(click('.meme-gif-fps-btn')));
+    await x.waitFor(`(document.querySelector('.meme-size-summary')?.textContent || '').includes('GIF') && (document.querySelector('.meme-size-summary')?.textContent || '').includes('\u2192')`);
+
+    assert.ok(await x.evaluate(click('.meme-apply-btn')));
+    await x.waitFor(`!document.querySelector('.meme-overlay')`);
+
+    const gifAfter = await x.evaluate(`(async () => {
+      const rec = await new Promise((res) => {
+        const r = indexedDB.open('sidecar-staged-media', 1);
+        r.onsuccess = () => {
+          const q = r.result.transaction('files').objectStore('files').get(${JSON.stringify(gifRecBefore.id)});
+          q.onsuccess = () => res(q.result);
+        };
+      });
+      const bytes = new Uint8Array(await rec.blob.arrayBuffer());
+      const dec = window.SidecarMemeify.decodeGif(bytes);
+      return {
+        mime: rec.mime,
+        name: rec.name,
+        width: dec.width,
+        height: dec.height,
+        frameCount: dec.frames.length,
+        delays: dec.frames.map((f) => f.delayMs),
+        totalMs: dec.frames.reduce((s, f) => s + f.delayMs, 0),
+        output: rec.meme && rec.meme.output,
+      };
+    })()`);
+    assert.equal(gifAfter.mime, 'image/gif');
+    assert.equal(gifAfter.name, 'clip.gif');
+    assert.equal(gifAfter.width, 360);
+    assert.equal(gifAfter.height, 270);
+    assert.equal(gifAfter.frameCount, 2, 'Half FPS halves 4 frames to 2');
+    assert.deepEqual(gifAfter.delays, [130, 170], 'dropped frame delays merge onto kept frames');
+    assert.equal(gifAfter.totalMs, 300, 'total loop duration stays 300ms');
+    assert.deepEqual(gifAfter.output, { maxEdge: 360, gifColors: 64, gifHalfFps: true });
+    assert.deepEqual(x.errors, []);
+  } finally { x.close(); }
+});
+
 

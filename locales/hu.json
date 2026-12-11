@@ -2700,5 +2700,16 @@
   "Zapped": "Zappelve",
   "Zap {{count}} sat instead_one": "Inkább {{count}} sat zappelése",
   "Zap {{count}} sat instead_other": "Inkább {{count}} sat zappelése",
-  "Apply to keep your changes, or Cancel to close.": "A módosítások megtartásához válassza az Alkalmaz, a bezáráshoz a Mégse gombot."
+  "Apply to keep your changes, or Cancel to close.": "A módosítások megtartásához válassza az Alkalmaz, a bezáráshoz a Mégse gombot.",
+  "Size": "Méret",
+  "Original": "Eredeti",
+  "Width": "Szélesség",
+  "Height": "Magasság",
+  "Reset size": "Méret visszaállítása",
+  "Half FPS": "Fél FPS",
+  "Colors": "Színek",
+  "Auto": "Auto",
+  "Format": "Formátum",
+  "Quality": "Minőség",
+  "PNG is lossless": "A PNG veszteségmentes"
 }

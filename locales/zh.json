@@ -2602,5 +2602,16 @@
   "Regtest": "回归测试网",
   "Zapped": "已 zap",
   "Zap {{count}} sat instead_other": "改为 zap {{count}} sats",
-  "Apply to keep your changes, or Cancel to close.": "点按“应用”保留更改，或点按“取消”关闭。"
+  "Apply to keep your changes, or Cancel to close.": "点按“应用”保留更改，或点按“取消”关闭。",
+  "Size": "尺寸",
+  "Original": "原始",
+  "Width": "宽度",
+  "Height": "高度",
+  "Reset size": "重置尺寸",
+  "Half FPS": "减半帧率",
+  "Colors": "颜色",
+  "Auto": "自动",
+  "Format": "格式",
+  "Quality": "质量",
+  "PNG is lossless": "PNG 为无损格式"
 }
