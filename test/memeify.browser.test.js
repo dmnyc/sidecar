@@ -947,3 +947,67 @@ test('animated local GIFs: live preview, caption + crop + rotate, multi-frame GI
     assert.deepEqual(x.errors, []);
   } finally { x.close(); }
 });
+
+test('accidental backdrop click never discards unapplied Memeify edits, while clean backdrop and explicit Cancel still close', opts, async (t) => {
+  let x;
+  try { x = await boot({ noteCountdown: false }); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+  try {
+    await openPanelComposer(x);
+    assert.ok(await x.evaluate(pickSizedPhoto('#modal input[type=file]', 'guard.png', 640, 480, '#2a3d66')));
+    await x.waitFor(`document.querySelectorAll('#modal .compose-thumb img').length === 1`);
+
+    // 1) Clean backdrop click closes immediately
+    assert.ok(await x.evaluate(click('#modal .compose-thumb-meme')));
+    await x.waitFor(`!!document.querySelector('.meme-overlay .meme-text-input')`);
+    assert.ok(await x.evaluate(`(() => { const b = document.querySelector('.meme-overlay'); if (!b) return false; b.click(); return true; })()`));
+    await x.waitFor(`!document.querySelector('.meme-overlay')`);
+
+    // 2) Pointer drag starting inside modal and releasing on backdrop never closes even when clean
+    assert.ok(await x.evaluate(click('#modal .compose-thumb-meme')));
+    await x.waitFor(`!!document.querySelector('.meme-overlay .meme-text-input')`);
+    await x.evaluate(`(() => {
+      const b = document.querySelector('.meme-overlay');
+      const inp = document.querySelector('.meme-text-input');
+      inp.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      b.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    })()`);
+    await sleep(80);
+    assert.equal(await x.evaluate(`!!document.querySelector('.meme-overlay')`), true, 'drag release from inside modal onto backdrop stays open');
+
+    // 3) Unapplied text elements block accidental outside click, keep text + boxes intact, and show inline hint
+    assert.ok(await x.evaluate(setVal('.meme-text-input', 'DO NOT LOSE ME')));
+    assert.ok(await x.evaluate(click('.meme-add-btn')));
+    await x.waitFor(`document.querySelectorAll('.meme-box').length === 2`);
+    assert.ok(await x.evaluate(setVal('.meme-text-input', 'SECOND LINE')));
+    await sleep(60);
+
+    await x.evaluate(`(() => {
+      const b = document.querySelector('.meme-overlay');
+      b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      b.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    })()`);
+    await sleep(100);
+
+    const kept = await x.evaluate(`(() => ({
+      open: !!document.querySelector('.meme-overlay'),
+      boxes: document.querySelectorAll('.meme-box').length,
+      val: document.querySelector('.meme-text-input')?.value || '',
+      hint: document.querySelector('.meme-hint')?.textContent.trim() || '',
+    }))()`);
+    assert.equal(kept.open, true, 'outside click with unapplied text keeps Memeify open');
+    assert.equal(kept.boxes, 2, 'all unapplied text boxes remain intact');
+    assert.equal(kept.val, 'SECOND LINE', 'active text input preserves unsaved text');
+    assert.equal(kept.hint, 'Apply to keep your changes, or Cancel to close.', 'inline hint points to Apply or Cancel');
+
+    // 4) Resuming editing clears the guard notice
+    assert.ok(await x.evaluate(setVal('.meme-text-input', 'SECOND LINE EDITED')));
+    await sleep(60);
+    assert.equal(await x.evaluate(`document.querySelector('.meme-hint')?.textContent.trim() || ''`), '', 'typing again clears the guard hint');
+
+    // 5) Explicit Cancel still closes cleanly
+    assert.ok(await x.evaluate(clickText('.meme-foot button', 'Cancel')));
+    await x.waitFor(`!document.querySelector('.meme-overlay')`);
+    assert.deepEqual(x.errors, []);
+  } finally { x.close(); }
+});
+

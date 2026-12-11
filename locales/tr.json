@@ -2699,5 +2699,6 @@
   "Regtest": "Regtest",
   "Zapped": "Zap gönderildi",
   "Zap {{count}} sat instead_one": "Bunun yerine {{count}} sat zap gönder",
-  "Zap {{count}} sat instead_other": "Bunun yerine {{count}} sat zap gönder"
+  "Zap {{count}} sat instead_other": "Bunun yerine {{count}} sat zap gönder",
+  "Apply to keep your changes, or Cancel to close.": "Değişiklikleri korumak için Uygula’yı, kapatmak için İptal’i kullanın."
 }

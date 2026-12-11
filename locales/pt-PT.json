@@ -2797,5 +2797,6 @@
   "Zapped": "Zap enviado",
   "Zap {{count}} sat instead_one": "Enviar zap de {{count}} sat em vez disso",
   "Zap {{count}} sat instead_many": "Enviar zap de {{count}} sats em vez disso",
-  "Zap {{count}} sat instead_other": "Enviar zap de {{count}} sats em vez disso"
+  "Zap {{count}} sat instead_other": "Enviar zap de {{count}} sats em vez disso",
+  "Apply to keep your changes, or Cancel to close.": "Usa Aplicar para manter as tuas alterações ou Cancelar para fechar."
 }

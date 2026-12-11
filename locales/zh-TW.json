@@ -2601,5 +2601,6 @@
   "Testnet": "測試網",
   "Regtest": "回歸測試網",
   "Zapped": "已 Zap",
-  "Zap {{count}} sat instead_other": "改為 Zap {{count}} sats"
+  "Zap {{count}} sat instead_other": "改為 Zap {{count}} sats",
+  "Apply to keep your changes, or Cancel to close.": "請按「套用」保留變更，或按「取消」關閉。"
 }

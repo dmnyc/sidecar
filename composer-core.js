@@ -682,14 +682,30 @@ window.SidecarCore = (function () {
   // The anchor is that missing position. It is never saved: serializeEditor drops it.
   const PILL_ANCHOR = '\u200B';
   const isPill = (n) => !!(n && n.nodeType === 1 && n.dataset && n.dataset.bech32);
+  const isBlockNode = (n) => !!(n && n.nodeType === 1 && (n.nodeName === 'DIV' || n.nodeName === 'P'));
   const isAnchor = (n) => !!(n && n.nodeType === Node.TEXT_NODE && n.textContent && !n.textContent.replace(/\u200B/g, ''));
+  const isIgnorableInline = (n) => {
+    if (!n) return false;
+    if (n.nodeType === Node.TEXT_NODE) return !n.textContent.replace(/\u200B/g, '');
+    if (n.nodeType !== 1 || isPill(n) || isBlockNode(n) || n.nodeName === 'BR') return false;
+    for (let c = n.firstChild; c; c = c.nextSibling) {
+      if (!isIgnorableInline(c)) return false;
+    }
+    return true;
+  };
   function anchorPills(el) {
     el.querySelectorAll('[data-bech32]').forEach((pill) => {
       let prev = pill.previousSibling;
       // An empty text node is not something a caret can stand on either.
       while (prev && prev.nodeType === Node.TEXT_NODE && !prev.textContent) { const p = prev.previousSibling; prev.remove(); prev = p; }
-      if (prev && prev.nodeName !== 'BR' && !isPill(prev)) return;
       if (isAnchor(prev)) return;
+      if (prev && isIgnorableInline(prev) && prev.textContent.includes(PILL_ANCHOR)) return;
+      const needsAnchor = !prev
+        || prev.nodeName === 'BR'
+        || isPill(prev)
+        || isBlockNode(prev)
+        || (prev.nodeType === Node.TEXT_NODE && prev.textContent.endsWith('\n'));
+      if (!needsAnchor) return;
       pill.before(document.createTextNode(PILL_ANCHOR));
     });
   }
@@ -707,7 +723,7 @@ window.SidecarCore = (function () {
       if (node.textContent.slice(off).replace(/\u200B/g, '')) return null;
       next = node.nextSibling;
     } else next = node.childNodes[off] || null;
-    while (isAnchor(next)) next = next.nextSibling;
+    while (isIgnorableInline(next)) next = next.nextSibling;
     return isPill(next) ? next : null;
   }
   function pillBehind(node, off) {
@@ -716,7 +732,7 @@ window.SidecarCore = (function () {
       if (node.textContent.slice(0, off).replace(/\u200B/g, '')) return null;
       prev = node.previousSibling;
     } else prev = off > 0 ? node.childNodes[off - 1] : null;
-    while (isAnchor(prev)) prev = prev.previousSibling;
+    while (isIgnorableInline(prev)) prev = prev.previousSibling;
     return isPill(prev) ? prev : null;
   }
   function serializeEditor(el) {
@@ -1318,9 +1334,9 @@ window.SidecarCore = (function () {
       // emoji's surrogate half (e.g. 🤝) as a non-space char and inserted an
       // extra space.
       const beforeAt = node.textContent.slice(0, Math.max(0, offset - (query.length + 1)));
-      const trimmed = beforeAt.replace(/\s+$/, '');
+      const trimmed = beforeAt.replace(/[ \t\u00a0]+$/, '');
       const atStart = trimmed.length;
-      const needsLeadingSpace = trimmed.length > 0;
+      const needsLeadingSpace = trimmed.length > 0 && !trimmed.endsWith('\n');
       range.setStart(node, atStart);
       range.setEnd(node, offset);
       range.deleteContents();
@@ -1504,48 +1520,262 @@ window.SidecarCore = (function () {
 
     // JOINING A LINE THAT STARTS WITH A PILL. Backspace with the caret at the start of such a
     // line (on its anchor) and Delete at the end of the line above both take the line break
-    // and nothing else, as they would before a word. Left to the browser, the first deleted
-    // only the anchor (nothing visible happened) and the second deleted the pill too.
+    // and nothing else, as they would before a word. Left to the browser, Backspace deleted
+    // only the anchor (nothing visible happened), and Delete took the pill too whenever the
+    // break was a <br>, a literal \n (Shift+Enter / paste), or a mixed block boundary (bare
+    // text beside a <div>).
+    function firstRealNodeIn(container) {
+      for (let c = container && container.firstChild; c; c = c.nextSibling) {
+        if (isIgnorableInline(c)) continue;
+        if (c.nodeType === 1 && !isPill(c) && !isBlockNode(c) && c.nodeName !== 'BR') {
+          const inner = firstRealNodeIn(c);
+          if (inner) return inner;
+          continue;
+        }
+        return c;
+      }
+      return null;
+    }
+    function pillAfterTextPos(textNode, idx) {
+      if (textNode.textContent.slice(idx).replace(/\u200B/g, '')) return null;
+      let cur = textNode.nextSibling;
+      while (isIgnorableInline(cur)) cur = cur.nextSibling;
+      return isPill(cur) ? cur : null;
+    }
+    function ensurePlainAnchorBefore(pill) {
+      if (!isAnchor(pill.previousSibling)) {
+        pill.before(document.createTextNode(PILL_ANCHOR));
+      }
+      return pill.previousSibling;
+    }
+    // Both Chrome and Firefox merge two sibling <div> blocks cleanly when the second starts
+    // with a plain ZWSP text anchor before the pill, whereas mixing bare top-level text with a
+    // <div> or leaving an unanchored/span-wrapped pill causes native Delete/Backspace to eat
+    // the pill. Normalizing bare lines into <div>s and ensuring a plain anchor preserves the
+    // visible layout, caret position, and native undo stack.
+    function normalizeBlockJoinBeforePill(sel, caretNode, caretOff, pill, placeAtAnchorStart) {
+      const anchor = ensurePlainAnchorBefore(pill);
+      let nextNode = caretNode;
+      let nextOff = caretOff;
+      // Drop any stale anchor-only inline wrapper (e.g. Chrome's style-bearing merge span)
+      // sitting between the block start and the plain anchor, unless it holds the caret.
+      const prevA = anchor.previousSibling;
+      if (prevA && prevA.nodeType === 1 && isIgnorableInline(prevA) && !prevA.contains(caretNode)) {
+        prevA.remove();
+      }
+      // If the line above is bare in the editor root (not wrapped in a block), wrap that line
+      // in a <div> so both sides of the join are blocks.
+      if (!placeAtAnchorStart) {
+        let top1 = caretNode === editor
+          ? (caretOff > 0 ? editor.childNodes[caretOff - 1] : null)
+          : caretNode;
+        while (top1 && top1.parentNode !== editor) top1 = top1.parentNode;
+        if (top1 && !isBlockNode(top1) && top1.nodeName !== 'BR') {
+          let start = top1;
+          while (start.previousSibling && !isBlockNode(start.previousSibling) && start.previousSibling.nodeName !== 'BR') start = start.previousSibling;
+          let end = top1;
+          while (end.nextSibling && !isBlockNode(end.nextSibling) && end.nextSibling.nodeName !== 'BR') end = end.nextSibling;
+          const d = document.createElement('div');
+          start.before(d);
+          let cur = start;
+          while (cur) { const nxt = cur === end ? null : cur.nextSibling; d.append(cur); cur = nxt; }
+          if (caretNode === editor) { nextNode = d; nextOff = d.childNodes.length; }
+        }
+      } else {
+        // Backspace from the pill line: wrap a bare preceding line into a <div> if needed.
+        const pillTop = isBlockNode(pill.parentNode) ? pill.parentNode : anchor;
+        let prev = pillTop.previousSibling;
+        while (isIgnorableInline(prev)) prev = prev.previousSibling;
+        if (prev && !isBlockNode(prev) && prev.nodeName !== 'BR') {
+          let start = prev;
+          while (start.previousSibling && !isBlockNode(start.previousSibling) && start.previousSibling.nodeName !== 'BR') start = start.previousSibling;
+          const d = document.createElement('div');
+          start.before(d);
+          let cur = start;
+          while (cur) { const nxt = cur === prev ? null : cur.nextSibling; d.append(cur); cur = nxt; }
+        }
+      }
+      // If the pill's line is bare in the editor root (after a <div>), wrap that line in a <div>.
+      if (pill.parentNode === editor) {
+        let end = pill;
+        while (end.nextSibling && !isBlockNode(end.nextSibling) && end.nextSibling.nodeName !== 'BR') end = end.nextSibling;
+        const d = document.createElement('div');
+        anchor.before(d);
+        let cur = anchor;
+        while (cur) { const nxt = cur === end ? null : cur.nextSibling; d.append(cur); cur = nxt; }
+        if (d.nextSibling && d.nextSibling.nodeName === 'BR') d.nextSibling.remove();
+      }
+      const r = document.createRange();
+      if (placeAtAnchorStart) r.setStart(anchor, 0);
+      else r.setStart(nextNode, nextOff);
+      r.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(r);
+    }
+
     editor.addEventListener('keydown', (e) => {
-      if ((e.key !== 'Backspace' && e.key !== 'Delete') || e.isComposing || acDropdown) return;
+      const isCtrlD = e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.key === 'd';
+      const isForward = e.key === 'Delete' || isCtrlD;
+      const isBackward = e.key === 'Backspace';
+      if ((!isForward && !isBackward) || e.isComposing || acDropdown) return;
       // Cmd+Backspace (to the start of the line) and its kin are the browser's to do whole.
-      if (e.metaKey || e.ctrlKey) return;
+      if (!isCtrlD && (e.metaKey || e.ctrlKey)) return;
       const sel = window.getSelection();
       if (!sel.rangeCount || !sel.isCollapsed) return;
       const r = sel.getRangeAt(0);
       const node = r.startContainer; const off = r.startOffset;
       if (!editor.contains(node)) return;
-      let br = null;
-      if (e.key === 'Backspace') {
-        // On the anchor, with only the anchor before the caret; or just in front of it.
-        let anchor = null;
-        if (isAnchor(node) && !node.textContent.slice(0, off).replace(/\u200B/g, '')) anchor = node;
-        else if (node.nodeType === 1 && isAnchor(node.childNodes[off])) anchor = node.childNodes[off];
-        else if (node.nodeType === 1 && isPill(node.childNodes[off]) && node.childNodes[off - 1] && node.childNodes[off - 1].nodeName === 'BR') br = node.childNodes[off - 1];
-        if (anchor && anchor.previousSibling && anchor.previousSibling.nodeName === 'BR') br = anchor.previousSibling;
-      } else {
-        // At the end of the line above: the next thing after the caret is the break, and the
-        // line it ends starts with a pill (or its anchor).
-        let next = null;
-        if (node.nodeType === Node.TEXT_NODE) next = off >= node.textContent.length ? node.nextSibling : null;
-        else next = node.childNodes[off] || null;
-        if (next && next.nodeName === 'BR' && (isPill(next.nextSibling) || (isAnchor(next.nextSibling) && isPill(next.nextSibling.nextSibling)))) br = next;
-      }
-      if (!br) {
-        // THE ANCHOR IS NOT A CHARACTER ANYONE CAN SEE, so a key acts as if it were not
-        // there: Delete with only anchors between the caret and a pill takes the pill, and so
-        // does Backspace with only anchors between a pill and the caret. Left to the browser,
-        // a click just left of a pill that starts a line put the caret before its anchor, and
-        // Delete took the anchor and nothing visible happened.
-        const pill = e.key === 'Delete' ? pillAhead(node, off) : pillBehind(node, off);
+
+      if (isBackward) {
+        // Check if the caret sits at the start of a pill line (only invisible anchors before
+        // the caret on its line, and a pill immediately ahead).
+        const ahead = pillAhead(node, off);
+        if (ahead) {
+          let cur = node.nodeType === Node.TEXT_NODE
+            ? (node.textContent.slice(0, off).replace(/\u200B/g, '') ? null : node.previousSibling)
+            : (off > 0 ? node.childNodes[off - 1] : null);
+          const hasTextBefore = node.nodeType === Node.TEXT_NODE && !!node.textContent.slice(0, off).replace(/\u200B/g, '');
+          if (!hasTextBefore) {
+            let parent = node.nodeType === Node.TEXT_NODE ? node.parentNode : node;
+            let exitedBlock = null;
+            while (true) {
+              while (cur && isIgnorableInline(cur)) cur = cur.previousSibling;
+              if (cur) break;
+              if (!parent || parent === editor) break;
+              if (isBlockNode(parent)) exitedBlock = parent;
+              cur = parent.previousSibling;
+              parent = parent.parentNode;
+            }
+            if (cur) {
+              if (!exitedBlock && cur.nodeName === 'BR') {
+                e.preventDefault();
+                deleteNodes(sel, cur, cur);
+                return;
+              }
+              if (!exitedBlock && cur.nodeType === Node.TEXT_NODE) {
+                let idx = cur.textContent.length - 1;
+                while (idx >= 0 && cur.textContent[idx] === PILL_ANCHOR) idx--;
+                if (idx >= 0 && cur.textContent[idx] === '\n') {
+                  e.preventDefault();
+                  ensurePlainAnchorBefore(ahead);
+                  deleteRange(sel, cur, idx, cur, idx + 1);
+                  return;
+                }
+              }
+              if (exitedBlock || isBlockNode(cur)) {
+                normalizeBlockJoinBeforePill(sel, node, off, ahead, true);
+                return;
+              }
+            }
+          }
+        }
+        // THE ANCHOR IS NOT A CHARACTER ANYONE CAN SEE, so Backspace with only anchors
+        // between a pill and the caret takes the pill.
+        const pill = pillBehind(node, off);
         if (!pill) return;
         e.preventDefault();
         deleteNodes(sel, pill, pill);
         return;
       }
-      e.preventDefault();
-      // Only the break: the two lines meet, and the pill stays.
-      deleteNodes(sel, br, br);
+
+      // Forward Delete (or macOS Ctrl+D):
+      // 1) Inside a text node right before a literal '\n' that precedes a pill.
+      if (node.nodeType === Node.TEXT_NODE) {
+        let idx = off;
+        while (idx < node.textContent.length && node.textContent[idx] === PILL_ANCHOR) idx++;
+        if (idx < node.textContent.length) {
+          if (node.textContent[idx] === '\n') {
+            const pill = pillAfterTextPos(node, idx + 1);
+            if (pill) {
+              e.preventDefault();
+              ensurePlainAnchorBefore(pill);
+              deleteRange(sel, node, idx, node, idx + 1);
+            }
+          }
+          return;
+        }
+      }
+
+      // 2) Walk forward from the caret, skipping invisible anchors/empty spans and noting
+      //    whether we crossed out of a block.
+      let cur = node.nodeType === Node.TEXT_NODE ? node.nextSibling : (node.childNodes[off] || null);
+      let parent = node.nodeType === Node.TEXT_NODE ? node.parentNode : node;
+      let exitedBlock = null;
+      while (true) {
+        while (cur && isIgnorableInline(cur)) cur = cur.nextSibling;
+        if (cur) break;
+        if (!parent || parent === editor) break;
+        if (isBlockNode(parent)) exitedBlock = parent;
+        cur = parent.nextSibling;
+        parent = parent.parentNode;
+      }
+      if (!cur) return;
+
+      // 2a) Separate text node starting with '\n' right before a pill.
+      if (!exitedBlock && cur.nodeType === Node.TEXT_NODE) {
+        let idx = 0;
+        while (idx < cur.textContent.length && cur.textContent[idx] === PILL_ANCHOR) idx++;
+        if (idx < cur.textContent.length && cur.textContent[idx] === '\n') {
+          const pill = pillAfterTextPos(cur, idx + 1);
+          if (pill) {
+            e.preventDefault();
+            ensurePlainAnchorBefore(pill);
+            deleteRange(sel, cur, idx, cur, idx + 1);
+          }
+        }
+        return;
+      }
+
+      // 2b) <br> break ahead: either an inline break before a pill (or pill block), or a
+      //     line-holding <br> at the end of a block whose next line starts with a pill.
+      if (!exitedBlock && cur.nodeName === 'BR') {
+        let after = cur.nextSibling;
+        while (isIgnorableInline(after)) after = after.nextSibling;
+        if (isPill(after)) {
+          e.preventDefault();
+          ensurePlainAnchorBefore(after);
+          deleteNodes(sel, cur, cur);
+          return;
+        }
+        if (isBlockNode(after) && isPill(firstRealNodeIn(after))) {
+          const pill = firstRealNodeIn(after);
+          const d = document.createElement('div');
+          cur.before(d);
+          d.append(cur);
+          normalizeBlockJoinBeforePill(sel, d, 0, pill, false);
+          return;
+        }
+        if (!after) {
+          let p = cur.parentNode;
+          let nextLine = null;
+          while (p && p !== editor) {
+            let s = p.nextSibling;
+            while (isIgnorableInline(s)) s = s.nextSibling;
+            if (s) { nextLine = s; break; }
+            p = p.parentNode;
+          }
+          const pill = isPill(nextLine) ? nextLine : (isBlockNode(nextLine) ? firstRealNodeIn(nextLine) : null);
+          if (isPill(pill)) {
+            normalizeBlockJoinBeforePill(sel, node, off, pill, false);
+          }
+        }
+        return;
+      }
+
+      // 2c) Block boundary ahead (leaving a block or entering a block) before a pill.
+      if (exitedBlock || isBlockNode(cur)) {
+        const pill = isPill(cur) ? cur : (isBlockNode(cur) ? firstRealNodeIn(cur) : null);
+        if (isPill(pill)) {
+          normalizeBlockJoinBeforePill(sel, node, off, pill, false);
+        }
+        return;
+      }
+
+      // 2d) Same line, only invisible anchors between caret and pill: Delete takes the pill.
+      if (isPill(cur)) {
+        e.preventDefault();
+        deleteNodes(sel, cur, cur);
+      }
     });
 
     // A WORD TYPED AGAINST A PILL GETS ITS SPACE AS IT IS TYPED. The saved text always has
@@ -1586,6 +1816,14 @@ window.SidecarCore = (function () {
       const r = document.createRange();
       r.setStartBefore(first);
       r.setEndAfter(last);
+      sel.removeAllRanges();
+      sel.addRange(r);
+      document.execCommand('delete');
+    }
+    function deleteRange(sel, sn, so, en, eo) {
+      const r = document.createRange();
+      r.setStart(sn, so);
+      r.setEnd(en, eo);
       sel.removeAllRanges();
       sel.addRange(r);
       document.execCommand('delete');

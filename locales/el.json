@@ -2699,5 +2699,6 @@
   "Regtest": "Regtest",
   "Zapped": "Έγινε zap",
   "Zap {{count}} sat instead_one": "Zap {{count}} sat αντ’ αυτού",
-  "Zap {{count}} sat instead_other": "Zap {{count}} sats αντ’ αυτού"
+  "Zap {{count}} sat instead_other": "Zap {{count}} sats αντ’ αυτού",
+  "Apply to keep your changes, or Cancel to close.": "Επιλέξτε Εφαρμογή για να διατηρήσετε τις αλλαγές σας ή Ακύρωση για να κλείσετε."
 }

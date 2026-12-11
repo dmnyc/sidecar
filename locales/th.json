@@ -2601,5 +2601,6 @@
   "Testnet": "เทสต์เน็ต",
   "Regtest": "Regtest",
   "Zapped": "Zap แล้ว",
-  "Zap {{count}} sat instead_other": "Zap {{count}} sats แทน"
+  "Zap {{count}} sat instead_other": "Zap {{count}} sats แทน",
+  "Apply to keep your changes, or Cancel to close.": "กด “ใช้” เพื่อเก็บการเปลี่ยนแปลง หรือ “ยกเลิก” เพื่อปิด"
 }

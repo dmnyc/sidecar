@@ -2601,5 +2601,6 @@
   "Testnet": "테스트넷",
   "Regtest": "Regtest",
   "Zapped": "Zap 완료",
-  "Zap {{count}} sat instead_other": "대신 {{count}} sats Zap 보내기"
+  "Zap {{count}} sat instead_other": "대신 {{count}} sats Zap 보내기",
+  "Apply to keep your changes, or Cancel to close.": "변경 사항을 유지하려면 적용을, 닫으려면 취소를 누르세요."
 }

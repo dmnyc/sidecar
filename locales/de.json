@@ -2699,5 +2699,6 @@
   "Regtest": "Regtest",
   "Zapped": "Gezappt",
   "Zap {{count}} sat instead_one": "Stattdessen {{count}} Sat zappen",
-  "Zap {{count}} sat instead_other": "Stattdessen {{count}} Sats zappen"
+  "Zap {{count}} sat instead_other": "Stattdessen {{count}} Sats zappen",
+  "Apply to keep your changes, or Cancel to close.": "Klicke auf Anwenden, um deine Änderungen zu behalten, oder auf Abbrechen zum Schließen."
 }

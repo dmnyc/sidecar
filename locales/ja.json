@@ -2601,5 +2601,6 @@
   "Testnet": "テストネット",
   "Regtest": "Regtest",
   "Zapped": "Zap済み",
-  "Zap {{count}} sat instead_other": "代わりに{{count}} satsをZapする"
+  "Zap {{count}} sat instead_other": "代わりに{{count}} satsをZapする",
+  "Apply to keep your changes, or Cancel to close.": "変更を反映するには適用を、閉じるにはキャンセルを使ってください。"
 }

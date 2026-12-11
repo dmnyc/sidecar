@@ -2895,5 +2895,6 @@
   "Zap {{count}} sat instead_one": "Zamiast tego wyślij zapa {{count}} sat",
   "Zap {{count}} sat instead_few": "Zamiast tego wyślij zapa {{count}} sats",
   "Zap {{count}} sat instead_many": "Zamiast tego wyślij zapa {{count}} sats",
-  "Zap {{count}} sat instead_other": "Zamiast tego wyślij zapa {{count}} sats"
+  "Zap {{count}} sat instead_other": "Zamiast tego wyślij zapa {{count}} sats",
+  "Apply to keep your changes, or Cancel to close.": "Użyj Zastosuj, aby zachować zmiany, lub Anuluj, aby zamknąć."
 }

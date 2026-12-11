@@ -2699,5 +2699,6 @@
   "Regtest": "रेगटेस्ट",
   "Zapped": "ज़ैप हो गया",
   "Zap {{count}} sat instead_one": "इसके बजाय {{count}} sat ज़ैप करें",
-  "Zap {{count}} sat instead_other": "इसके बजाय {{count}} sats ज़ैप करें"
+  "Zap {{count}} sat instead_other": "इसके बजाय {{count}} sats ज़ैप करें",
+  "Apply to keep your changes, or Cancel to close.": "अपने बदलाव रखने के लिए लागू करें, या बंद करने के लिए रद्द करें चुनें।"
 }

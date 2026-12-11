@@ -2895,5 +2895,6 @@
   "Zap {{count}} sat instead_one": "Отправить zap {{count}} sat вместо этого",
   "Zap {{count}} sat instead_few": "Отправить zap {{count}} sats вместо этого",
   "Zap {{count}} sat instead_many": "Отправить zap {{count}} sats вместо этого",
-  "Zap {{count}} sat instead_other": "Отправить zap {{count}} sats вместо этого"
+  "Zap {{count}} sat instead_other": "Отправить zap {{count}} sats вместо этого",
+  "Apply to keep your changes, or Cancel to close.": "Нажмите «Применить», чтобы сохранить изменения, или «Отмена», чтобы закрыть."
 }

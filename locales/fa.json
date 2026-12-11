@@ -2699,5 +2699,6 @@
   "Regtest": "Regtest",
   "Zapped": "Zap شد",
   "Zap {{count}} sat instead_one": "به‌جای آن {{count}} sat Zap کنید",
-  "Zap {{count}} sat instead_other": "به‌جای آن {{count}} sats Zap کنید"
+  "Zap {{count}} sat instead_other": "به‌جای آن {{count}} sats Zap کنید",
+  "Apply to keep your changes, or Cancel to close.": "برای نگه داشتن تغییراتتان «اعمال» را بزنید، یا برای بستن «انصراف» را بزنید."
 }

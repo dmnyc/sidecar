@@ -3091,5 +3091,6 @@
   "Zap {{count}} sat instead_two": "إرسال Zap بقيمة {{count}} sats بدلاً من ذلك",
   "Zap {{count}} sat instead_few": "إرسال Zap بقيمة {{count}} sats بدلاً من ذلك",
   "Zap {{count}} sat instead_many": "إرسال Zap بقيمة {{count}} sats بدلاً من ذلك",
-  "Zap {{count}} sat instead_other": "إرسال Zap بقيمة {{count}} sats بدلاً من ذلك"
+  "Zap {{count}} sat instead_other": "إرسال Zap بقيمة {{count}} sats بدلاً من ذلك",
+  "Apply to keep your changes, or Cancel to close.": "استخدم «تطبيق» للاحتفاظ بتغييراتك، أو «إلغاء» للإغلاق."
 }

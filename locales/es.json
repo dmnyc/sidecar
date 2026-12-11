@@ -2797,5 +2797,6 @@
   "Zapped": "Zapeado",
   "Zap {{count}} sat instead_one": "Enviar zap de {{count}} sat en su lugar",
   "Zap {{count}} sat instead_many": "Enviar zap de {{count}} sats en su lugar",
-  "Zap {{count}} sat instead_other": "Enviar zap de {{count}} sats en su lugar"
+  "Zap {{count}} sat instead_other": "Enviar zap de {{count}} sats en su lugar",
+  "Apply to keep your changes, or Cancel to close.": "Usa Aplicar para guardar tus cambios o Cancelar para cerrar."
 }

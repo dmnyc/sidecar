@@ -2797,5 +2797,6 @@
   "Zapped": "נשלח Zap",
   "Zap {{count}} sat instead_one": "שלחו Zap של {{count}} sat במקום",
   "Zap {{count}} sat instead_two": "שלחו Zap של {{count}} sats במקום",
-  "Zap {{count}} sat instead_other": "שלחו Zap של {{count}} sats במקום"
+  "Zap {{count}} sat instead_other": "שלחו Zap של {{count}} sats במקום",
+  "Apply to keep your changes, or Cancel to close.": "לחצו על החלה כדי לשמור את השינויים, או על ביטול כדי לסגור."
 }

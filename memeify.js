@@ -348,6 +348,31 @@
     };
   }
 
+  function stripBoxIds(boxes) {
+    return (boxes || []).slice(0, MAX_BOXES).map((b) => {
+      const c = clampBox(b);
+      return {
+        text: c.text,
+        x: c.x,
+        y: c.y,
+        w: c.w,
+        size: c.size,
+        font: c.font,
+        ink: c.ink,
+        align: c.align,
+        caps: c.caps,
+      };
+    });
+  }
+
+  function hasUnsavedChanges(current, baseline) {
+    const a = serializeMemeState(current && current.boxes, current || {});
+    const b = serializeMemeState(baseline && baseline.boxes, baseline || {});
+    if (a.rotate !== b.rotate) return true;
+    if (JSON.stringify(a.crop) !== JSON.stringify(b.crop)) return true;
+    return JSON.stringify(stripBoxIds(a.boxes)) !== JSON.stringify(stripBoxIds(b.boxes));
+  }
+
   function deserializeBoxes(meme) {
     if (!meme || !Array.isArray(meme.boxes) || !meme.boxes.length) return [createBox([])];
     return meme.boxes.slice(0, MAX_BOXES).map(clampBox);
@@ -1718,6 +1743,11 @@
         boxes = [createBox([])];
         activeId = boxes[0].id;
       }
+      // Snapshot the opened state so an accidental click outside the modal never
+      // discards unapplied text, box placement/styling, crop, or rotation edits.
+      const baselineState = serializeMemeState(boxes, { rotate, crop });
+      let dismissGuardNotice = false;
+      let dismissGuardTimer = null;
 
       let rotatedCache = { deg: -1, surf: null };
       let gifFrameIdx = 0;
@@ -2060,7 +2090,7 @@
       const cropActions = h('div', { className: 'meme-crop-actions' }, [rotLeftBtn, rotRightBtn, resetCropBtn, dimReadout]);
       const cropTools = h('div', { className: 'meme-tool-pane hidden' }, [presetGroup, morePresetGroup, cropActions]);
 
-      const hintEl = h('p', { className: 'meme-hint' });
+      const hintEl = h('p', { className: 'meme-hint', role: 'status', 'aria-live': 'polite' });
       const errEl = h('p', { className: 'error meme-err' });
       errEl.setAttribute('role', 'alert');
 
@@ -2198,9 +2228,13 @@
           errEl.textContent = t('Crop must stay within 3:1 and at least 200 × 200 px.');
         } else {
           if (errEl.textContent === t('Crop must stay within 3:1 and at least 200 × 200 px.')) errEl.textContent = '';
-          hintEl.textContent = (isCrop && autoCropNotice)
-            ? t('Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.')
-            : '';
+          if (dismissGuardNotice) {
+            hintEl.textContent = t('Apply to keep your changes, or Cancel to close.');
+          } else if (isCrop && autoCropNotice) {
+            hintEl.textContent = t('Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.');
+          } else {
+            hintEl.textContent = '';
+          }
         }
 
         const hasEdits = hasMemeEdits({ boxes, rotate, crop });
@@ -2947,12 +2981,39 @@
         }, delay);
       }
 
+      function clearDismissGuardNotice() {
+        if (dismissGuardTimer) {
+          clearTimeout(dismissGuardTimer);
+          dismissGuardTimer = null;
+        }
+        if (dismissGuardNotice) {
+          dismissGuardNotice = false;
+          if (!closed) syncControls();
+        }
+      }
+
+      function showDismissGuardNotice() {
+        dismissGuardNotice = true;
+        if (dismissGuardTimer) clearTimeout(dismissGuardTimer);
+        dismissGuardTimer = setTimeout(() => {
+          dismissGuardTimer = null;
+          if (closed) return;
+          dismissGuardNotice = false;
+          syncControls();
+        }, 4000);
+        syncControls();
+      }
+
       function cleanup(result) {
         if (closed) return;
         closed = true;
         if (gifAnimTimer) {
           clearTimeout(gifAnimTimer);
           gifAnimTimer = null;
+        }
+        if (dismissGuardTimer) {
+          clearTimeout(dismissGuardTimer);
+          dismissGuardTimer = null;
         }
         document.removeEventListener('keydown', onKeyDown, true);
         window.removeEventListener('resize', onResize);
@@ -2964,10 +3025,25 @@
         resolve(result);
       }
 
+      let pointerDownInsideCard = false;
       closeBtn.addEventListener('click', () => { if (!busy) cleanup({ action: 'cancel' }); });
       cancelBtn.addEventListener('click', () => { if (!busy) cleanup({ action: 'cancel' }); });
+      card.addEventListener('pointerdown', clearDismissGuardNotice);
+      card.addEventListener('input', clearDismissGuardNotice);
+      backdrop.addEventListener('pointerdown', (e) => {
+        pointerDownInsideCard = e.target !== backdrop;
+      });
       backdrop.addEventListener('click', (e) => {
-        if (e.target === backdrop && !busy && !dragJustEnded) cleanup({ action: 'cancel' });
+        const startedInside = pointerDownInsideCard;
+        pointerDownInsideCard = false;
+        if (e.target !== backdrop || busy || dragJustEnded || startedInside) return;
+        // Clicking the dim space beside Memeify must never wipe out unapplied text,
+        // box edits, crop, or rotation — keep the user's place and point at Apply/Cancel.
+        if (hasUnsavedChanges({ boxes, rotate, crop }, baselineState)) {
+          showDismissGuardNotice();
+          return;
+        }
+        cleanup({ action: 'cancel' });
       });
       document.addEventListener('keydown', onKeyDown, true);
       window.addEventListener('resize', onResize);
@@ -3026,6 +3102,7 @@
     snapBoxPosition,
     hasCaptionText,
     hasMemeEdits,
+    hasUnsavedChanges,
     serializeMemeState,
     deserializeBoxes,
     deserializeState,

@@ -734,3 +734,24 @@ test('text alignment and explicit box width support top-left and bottom-right bl
   assert.equal(restored.boxes[1].w, 0.42);
 });
 
+test('hasUnsavedChanges detects unapplied text, extra boxes, style/position edits, crop, and rotation', () => {
+  const b0 = M.createBox([]);
+  const baseline = M.serializeMemeState([b0], { rotate: 0, crop: null });
+
+  assert.equal(M.hasUnsavedChanges({ boxes: [M.createBox([])], rotate: 0, crop: null }, baseline), false, 'fresh untouched default box is clean even with a new id');
+  assert.equal(M.hasUnsavedChanges({ boxes: [{ ...b0, text: 'GM' }], rotate: 0, crop: null }, baseline), true, 'typed text marks editor dirty');
+  assert.equal(M.hasUnsavedChanges({ boxes: [b0, M.createBox([b0])], rotate: 0, crop: null }, baseline), true, 'adding a second text box marks editor dirty');
+  assert.equal(M.hasUnsavedChanges({ boxes: [{ ...b0, x: 0.3 }], rotate: 0, crop: null }, baseline), true, 'moving a box marks editor dirty');
+  assert.equal(M.hasUnsavedChanges({ boxes: [{ ...b0, font: 'bangers' }], rotate: 0, crop: null }, baseline), true, 'changing font marks editor dirty');
+  assert.equal(M.hasUnsavedChanges({ boxes: [b0], rotate: 90, crop: null }, baseline), true, 'rotating marks editor dirty');
+  assert.equal(M.hasUnsavedChanges({ boxes: [b0], rotate: 0, crop: { x: 0.1, y: 0.1, w: 0.8, h: 0.8 } }, baseline), true, 'cropping marks editor dirty');
+  assert.equal(M.hasUnsavedChanges({ boxes: [b0], rotate: 0, crop: { x: 0, y: 0, w: 1, h: 1 } }, baseline), false, 'full-frame crop normalizes back to clean');
+
+  // Reopened existing meme is clean until modified
+  const saved = M.serializeMemeState([M.createBox([], { text: 'SAVED', ink: 'yellow' })], { rotate: 90, crop: null });
+  assert.equal(M.hasUnsavedChanges(saved, saved), false, 'reopened applied meme starts clean');
+  assert.equal(M.hasUnsavedChanges({ ...saved, boxes: [{ ...saved.boxes[0], text: 'EDITED' }] }, saved), true, 'editing saved caption marks dirty');
+  assert.equal(M.hasUnsavedChanges({ ...saved, boxes: [] }, saved), true, 'removing saved caption marks dirty');
+});
+
+
