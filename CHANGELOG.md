@@ -9,12 +9,26 @@ Update that section alongside this file as part of every release. The newest hea
 always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
 has entries, and that heading becomes the version heading when the release is cut.
 
+## [1.20.3] — 2026-12-11
+
+### Added
+- **Interactive BOLT11 Lightning invoice cards in the composer and notification bell.** Pasting a valid BOLT11 invoice (`lnbc…`, `lntb…`, `lnbcrt…`, with optional `lightning:` or `nostr:` prefix) into a note, reply, or preview renders as an interactive card showing the amount (or "Any amount"), memo, expiry countdown or expired/testnet badge, **Copy**, **Pay**, and an expandable inline QR code (while leaving URLs, fenced code, and inline code untouched). Invoices inside notification bell items are directly payable from your connected NWC wallet with a Pay-first button layout, clear inline failure feedback, and an automatic **Zap** fallback when an invoice has already been paid.
+- **Composable Size & compression tab with full-artboard zoom in Memeify.** Resize and compress staged photos and local animated GIFs alongside captions, crop, and rotation. Choose longest-edge presets or aspect-locked `W × H` dimensions, pick output format (`Auto`, `WebP`, `JPEG` with white matte for transparency, `PNG`) and quality (`30%–95%`) — or GIF palette size (`256`/`128`/`64` colors) and `Half FPS` (preserving total loop duration) — with a live before/after file-size estimate. Zoom from `Fit` (`1×`) to `8×` across the full artboard area (via the floating zoom bar, cursor-anchored scroll wheel, double-click, drag-to-pan, or keyboard shortcuts) to inspect the actual encoded output and compression detail up close.
+- **Nine new bundled fonts in Memeify.** Added **Fascinate**, **Limelight**, **Film Noir** (Noto Serif Display Condensed), **Yuji Syuku**, **Cinzel**, **IM FELL English**, **Syncopate**, **Nixie Gothic**, and **Fraunces** to Memeify's local font picker (17 bundled fonts total, zero extra bundle size; retired duplicate Barlow Condensed).
+
+### Changed
+- **Clean, watermark-free Memeify exports.** Removed the `sidecar.top` corner watermark from captioned Memeify photos and GIFs so every edited image or GIF leaves your browser completely clean.
+
+### Fixed
+- **Accidental backdrop clicks never discard unapplied Memeify edits.** Clicking outside the Memeify modal closes immediately when nothing has changed, but keeps the modal and all unapplied text, crop, rotation, or size/compression edits intact with an inline hint when unsaved work exists (and ignores pointer drags that started inside the modal).
+- **Forward Delete across line breaks preserves mention pills.** Pressing forward Delete right before a line break followed by an `@mention` pill joins the lines cleanly without deleting the mention pill.
+- **Short, plain NWC invoice payment errors.** Long technical error strings from NWC wallets are shortened into concise, readable messages across invoice cards and the wallet Send view.
+
 ## [1.20.2] — 2026-12-10
 
 ### Added
 - **Collapsible 24h / 7d Zap Activity graph in Notifications.** Open the notification bell to see a smooth, interactive zap activity chart on the **All** and **Zaps** views. Scrub across the chart to inspect zap counts, sats received, and time windows, toggle between **24h** and **7d** (backed by a dedicated 7-day zap backfill that respects your mute list and updates live), or collapse the card when you want more room for the feed.
 - **Unified icon filter tabs in Notifications.** Switch between **All**, **Notes**, **Reactions**, **Zaps**, and **Polls** (with a live corner count badge when your account has polls) from a single flush icon tab bar matching the Library. The active tab persists across refreshes and returning from a reply or poll tally, and zap amounts stand out in bold in notification rows.
-- **Nine new bundled fonts in Memeify.** Added **Fascinate**, **Limelight**, **Film Noir** (Noto Serif Display Condensed), **Yuji Syuku**, **Cinzel**, **IM FELL English**, **Syncopate**, **Nixie Gothic**, and **Fraunces** to Memeify's local font picker (17 fonts total, zero extra bundle size; retired duplicate Barlow Condensed).
 - **Scruplex and Inkan join the app directory.** Scruplex (`scruple.xyz`, by [shocknet-justin](https://github.com/shocknet-justin)) joins Commerce for trading Scruple (XSL) against Bitcoin sats over Lightning with Nostr sign-in, and Inkan (`inkan.cc`, by `npub10ukg94kvrvk4qqr3482zdekfsuaw2x56wa899mnpkxqwfxl6dlkqrux0x9`) joins Social for permanent identities, key rotation, and clean relay feeds.
 
 ### Security
@@ -25,7 +39,7 @@ has entries, and that heading becomes the version heading when the release is cu
 
 ### Fixed
 - **Discovering accounts like Alby, Primal, and Snort in People search and `@`-mentions.** Follows whose NIP-05 or Lightning address merely shares a provider domain (such as `@getalby.com`, `@primal.net`, or `@snort.social`) no longer crowd out direct name matches, and global relay results promote direct name matches before trimming so official accounts returned past the initial page are never dropped. Direct follows still outrank stranger impersonators in the same match band, stronger matches rank ahead of mid-word substrings within your follows, and global matches remain reachable even when more than eight follows match the query.
-- **Clearer, adaptive Memeify corner mark on light and dark images.** Memeify restores a legible proportional scale (`2.6%` of the shorter edge, uncapped) and crisper contrast for the `sidecar.top` watermark, samples the bottom-right corner behind it (in live preview, static export, and animated GIFs) to switch to dark ink with a soft white halo over bright or white corners, and adds a subtle dark drop-shadow to inactive caption-box outlines on white images.
+- **Readable Memeify corner mark on white and bright backgrounds.** Memeify now samples the bottom-right corner behind the `sidecar.top` watermark (in live preview, static export, and animated GIFs) and switches to dark ink with a soft white halo whenever the corner is bright or white. Inactive caption-box dashed borders also carry a subtle dark drop-shadow so they stay visible on white images.
 
 ## [1.20.1] — 2026-12-09
 

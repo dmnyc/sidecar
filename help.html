@@ -790,17 +790,18 @@
       first never leaves it. Saving the draft to your relays uploads it too, so your other
       devices can show it. To get its link sooner, open the attachments list and tap the
       upload button beside it. A photo over 2048 pixels is made smaller first.</p>
-      <p><strong>Memeify</strong> lets you crop, rotate, or place text directly onto a staged
+      <p><strong>Memeify</strong> lets you crop, rotate, resize/compress, or place text directly onto a staged
       photo or local animated GIF before it uploads. Tap the <strong>T | crop</strong> pill on a
       thumbnail (or the <strong>T</strong> button beside it in the attachments list) to crop
-      (Free, 1:1, 4:5, 16:9, or more presets under &hellip;), rotate in 90&deg; turns, or add up
+      (Free, 1:1, 4:5, 16:9, or more presets under &hellip;), rotate in 90&deg; turns, add up
       to five draggable, width- and size-resizable captions with left, center, or right
-      alignment and magnetic snap guides using Sidecar&rsquo;s
-      bundled fonts. Images under 200&nbsp;&times;&nbsp;200&nbsp;px cannot be edited, presets that
+      alignment and magnetic snap guides across 17 bundled local fonts, or switch to the
+      <strong>Size</strong> tab to downscale dimensions, pick format and quality (or GIF palette
+      size and Half FPS) with a live file-size estimate and 1&times;&ndash;8&times; full-artboard
+      zoom to inspect detail. Images under 200&nbsp;&times;&nbsp;200&nbsp;px cannot be edited, presets that
       would fall below that size grey out automatically, and very wide or tall images (past 3:1
       or 1:3) open in crop mode so you can frame them first. Edits stay reversible while the file
-      waits in your browser; captioned memes carry a small <code>sidecar.top</code> mark in the
-      lower-right corner, while crop-and-rotate-only edits leave no watermark.</p>
+      waits in your browser, and every export leaves clean with no watermark.</p>
       <p>A video uploads as soon as you add it. Videos can be large, so waiting would hold up
       your post for minutes and fill this browser&rsquo;s storage; this way the upload runs
       while you write.</p>
@@ -1174,6 +1175,13 @@
          linked below. -->
     <section class="guide-section" id="whats-new">
       <h2>What's new</h2>
+      <p class="whatsnew-version">Version 1.20.3</p>
+      <ul class="whatsnew-list">
+        <li><strong>Interactive Lightning invoice cards in the composer and notification bell.</strong> Pasting a BOLT11 invoice into a note, reply, or preview shows its amount, memo, expiry/testnet badge, Copy, Pay, and an expandable QR code. Invoices in the notification bell can be paid directly from your connected NWC wallet, with plain inline failure feedback and an automatic Zap fallback if an invoice was already paid.</li>
+        <li><strong>Size &amp; compression tab with full-artboard zoom in Memeify.</strong> Resize and compress staged photos and local animated GIFs alongside captions, crop, and rotation — with longest-edge presets, linked W&nbsp;&times;&nbsp;H dimensions, WebP/JPEG/PNG format and quality (or GIF palette size and Half FPS), a live before/after byte estimate, and 1&times;&ndash;8&times; full-artboard zoom and drag-to-pan on the actual encoded output.</li>
+        <li><strong>Nine new bundled fonts and watermark-free exports in Memeify.</strong> Pick from 17 local fonts (adding Fascinate, Limelight, Film Noir, Yuji Syuku, Cinzel, IM FELL English, Syncopate, Nixie Gothic, and Fraunces), with clean watermark-free exports and accidental backdrop-click protection so unapplied edits are never lost.</li>
+        <li><strong>Forward Delete preserves mention pills across line breaks,</strong> and long NWC invoice failure errors are shortened to plain, readable text.</li>
+      </ul>
       <p class="whatsnew-version">Version 1.20.2</p>
       <ul class="whatsnew-list">
         <li><strong>Collapsible 24h / 7d Zap Activity graph in Notifications.</strong> Scrub across the chart on the All or Zaps views to inspect zap counts, sats, and time buckets, toggle 24h or 7d with live backfill, or collapse it out of the way.</li>
@@ -1182,7 +1190,7 @@
         <li><strong>Suspicious script and secret tripwire on signing.</strong> Notes, comments, or articles containing script-injection payloads or embedded secrets always require an explicit acknowledgement before signing, and wallet- or credential-related app-data events (kind 30078) no longer auto-sign silently.</li>
         <li><strong>Stricter WebLN and zap payment safeguards.</strong> <code>window.webln.isEnabled()</code> stays false on sites without a WebLN grant, budgets and auto-zap limits reserve atomically to prevent concurrent overspend, auto-zaps require a NIP-57 description hash, and swapped zap amounts drop to a warning card instead of spending a budget silently.</li>
         <li><strong>Better search and <code>@</code>-mention discovery.</strong> Direct name matches like Alby, Primal, and Snort are no longer buried behind follows whose NIP-05 or Lightning address shares the same provider domain or sliced off by global search pagination, while keeping your follows ranked ahead of lookalike strangers.</li>
-        <li><strong>Nine new bundled fonts and a clearer corner mark in Memeify.</strong> Pick from 17 local fonts including Fascinate, Limelight, Film Noir, Yuji Syuku, Cinzel, IM FELL English, Syncopate, Nixie Gothic, and Fraunces. The <code>sidecar.top</code> corner tag now scales clearly across feed previews, switches to dark ink over bright or white corners (in preview, photos, and animated GIFs), and inactive caption box outlines stay visible on white backgrounds.</li>
+        <li><strong>Readable Memeify corner mark on white and bright backgrounds.</strong> The <code>sidecar.top</code> corner tag switches to dark ink over bright or white corners (in preview, photos, and animated GIFs), and inactive caption box outlines stay visible on white backgrounds.</li>
         <li><strong>Scruplex and Inkan join the Nostr app directory</strong> under Commerce and Social.</li>
       </ul>
       <p class="whatsnew-version">Version 1.20.1</p>
