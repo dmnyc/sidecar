@@ -19403,8 +19403,7 @@
         } else if (composeTabNeedsSwitch(open, wantId)) {
           chrome.runtime.sendMessage({ type: 'SIDECAR_COMPOSE_OPEN', replyId: wantId }).catch(() => {});
         }
-        await chrome.tabs.update(open.tabId, { active: true });
-        await chrome.windows.update(open.windowId, { focused: true });
+        await window.SidecarCore.showComposeTab(open);
       } catch (_) {}
       return;
     }
@@ -19414,7 +19413,7 @@
     const url = chrome.runtime.getURL('compose.html')
       + (wantId ? '?reply=' + encodeURIComponent(wantId) : '')
       + (showDrafts ? '#drafts' : '');
-    chrome.tabs.create({ url });
+    window.SidecarCore.showComposeTab(null, url).catch(() => {});
   }
 
   // WHAT A PREFILL BECOMES. The Quote button hands in the note's reference on a line of its
@@ -19478,8 +19477,7 @@
         const fresh = !quote && !wantList && !wantId && (!!(opts && opts.fresh) || !!prefill);
         if (fresh) chrome.runtime.sendMessage({ type: 'SIDECAR_COMPOSE_NEW', text: prefill }).catch(() => {});
         try {
-          await chrome.tabs.update(open.tabId, { active: true });
-          await chrome.windows.update(open.windowId, { focused: true });
+          await window.SidecarCore.showComposeTab(open);
         } catch (_) { /* the tab went away between the query and the focus */ }
         if (!quote && !wantList && !fresh) toast(t('Your draft is already open in a tab'), 'info');
         return;
@@ -19757,10 +19755,9 @@
         const open = await liveComposeTab();
         if (open) {
           chrome.runtime.sendMessage({ type: 'SIDECAR_COMPOSE_MODE', mode: kind }).catch(() => {});
-          await chrome.tabs.update(open.tabId, { active: true });
-          await chrome.windows.update(open.windowId, { focused: true });
+          await window.SidecarCore.showComposeTab(open);
         } else {
-          chrome.tabs.create({ url: chrome.runtime.getURL('compose.html') + '#' + kind });
+          await window.SidecarCore.showComposeTab(null, chrome.runtime.getURL('compose.html') + '#' + kind);
         }
       } catch (e) { toast(e.message || t('Could not open a tab'), 'error'); }
     }

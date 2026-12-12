@@ -794,9 +794,9 @@ test('ONE COMPOSER PER ACCOUNT, BECAUSE THERE IS ONE DRAFT SLOT PER ACCOUNT', ()
   assert.ok(!(manifest.permissions || []).includes('tabs'), 'this must not have cost a permission');
   assert.match(body, /return null;/, 'an older Chrome falls through to opening the panel one');
 
-  // Focused rather than refused. The tab can be in another window, and a panel that does
-  // nothing when you tap Compose is indistinguishable from a broken one.
-  assert.match(panelBare, /chrome\.tabs\.update\(open\.tabId, \{ active: true \}\)/);
+  // Shown rather than refused, and brought into this window (showComposeTab), since a
+  // panel that does nothing when you tap Compose is indistinguishable from a broken one.
+  assert.match(panelBare, /await window\.SidecarCore\.showComposeTab\(open\);/);
   assert.match(panelBare, /toast\(t\('Your draft is already open in a tab'\), 'info'\)/);
 
   // A reply is a different slot, so it collides only with a tab holding that same
@@ -814,7 +814,7 @@ test('ONE COMPOSER PER ACCOUNT, BECAUSE THERE IS ONE DRAFT SLOT PER ACCOUNT', ()
   const head = handoff.slice(0, handoff.indexOf('\n  }'));
   assert.match(head, /if \(open\) \{/);
   assert.match(head, /SIDECAR_COMPOSE_OPEN/, 'an open tab is never told to switch drafts');
-  assert.match(head, /chrome\.tabs\.create\(\{ url \}\)/);
+  assert.match(head, /window\.SidecarCore\.showComposeTab\(null, url\)/);
   // And Expand still goes through it rather than keeping its own copy.
   const expand = panelBare.slice(panelBare.indexOf("expand.addEventListener('click'"), panelBare.indexOf('if (expand) tabBar.append(expand);'));
   assert.match(expand, /await handOffToTab\(dkey, replyTo, \{ pubkey: postPubkey \}\)/);
