@@ -5086,6 +5086,7 @@ html.compose-booting .compose-brand { visibility: hidden; }
 .meme-size-sep, .meme-size-unit, .meme-size-label {
   font-size: 12px; color: var(--muted); white-space: nowrap;
 }
+.meme-size-double { min-width: 36px; height: 30px; }
 .meme-size-reset { margin-inline-start: auto; }
 .meme-size-compress-col { display: flex; flex-direction: column; gap: 7px; }
 .meme-size-compress-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }

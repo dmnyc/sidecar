@@ -1039,7 +1039,7 @@ test('Size & compression: composes with Text + Crop & rotate, supports size-only
       'zoom bar appears in Size mode'
     );
 
-    // Check preset disabling (1600 and 1200 cannot downscale a 1200x800 source; 800 and 600 can)
+    // Check preset states (1200 is the 1200x800 source itself; 1600 enlarges it; 800 and 600 reduce it)
     const initialSizeState = await x.evaluate(`(() => {
       const btn = (v) => document.querySelector('.meme-size-preset-btn[data-max-edge="' + v + '"]');
       const card = document.querySelector('.meme-modal');
@@ -1055,7 +1055,7 @@ test('Size & compression: composes with Text + Crop & rotate, supports size-only
         over: card.scrollWidth - card.clientWidth,
       };
     })()`);
-    assert.equal(initialSizeState.d1600, true, '1600 preset disabled for 1200px source');
+    assert.equal(initialSizeState.d1600, false, '1600 preset enlarges a 1200px source');
     assert.equal(initialSizeState.d1200, true, '1200 preset disabled when already 1200px');
     assert.equal(initialSizeState.d800, false, '800 preset enabled');
     assert.equal(initialSizeState.d600, false, '600 preset enabled');
@@ -1064,6 +1064,14 @@ test('Size & compression: composes with Text + Crop & rotate, supports size-only
     assert.equal(initialSizeState.zoomLabel, 'Fit');
     assert.equal(initialSizeState.zoomOutDisabled, true, 'zoom out disabled at Fit');
     assert.ok(initialSizeState.over <= 1, 'Size pane + zoom bar have zero horizontal overflow: ' + JSON.stringify(initialSizeState));
+    assert.equal(await x.evaluate(`document.querySelector('.meme-size-w')?.max`), '2048', 'width input allows enlarging to the 2048px cap');
+    assert.equal(await x.evaluate(`document.querySelector('.meme-size-double')?.classList.contains('hidden')`), true, 'no 2x for a 1200px image: doubling passes the 2048px cap');
+
+    // Enlarge: the 1600 preset and a typed width both scale a 1200x800 source up
+    assert.ok(await x.evaluate(click('.meme-size-preset-btn[data-max-edge="1600"]')));
+    assert.deepEqual(await x.evaluate(`[document.querySelector('.meme-size-w')?.value, document.querySelector('.meme-size-h')?.value]`), ['1600', '1067'], '1600 preset enlarges to 1600x1067');
+    assert.ok(await x.evaluate(setVal('.meme-size-w', '2400')));
+    assert.deepEqual(await x.evaluate(`[document.querySelector('.meme-size-w')?.value, document.querySelector('.meme-size-h')?.value]`), ['2048', '1365'], 'a typed width past the cap clamps to 2048');
 
     // Pick 800px preset + WebP + 70% quality, wait for live before/after summary estimate
     assert.ok(await x.evaluate(click('.meme-size-preset-btn[data-max-edge="800"]')));
@@ -1336,6 +1344,7 @@ test('Size & compression: composes with Text + Crop & rotate, supports size-only
       true,
       '240px preset is disabled on 4:3 GIF because height would drop below 200px'
     );
+    assert.equal(await x.evaluate(`document.querySelector('.meme-size-double')?.classList.contains('hidden')`), true, 'no 2x for a 480px GIF: doubling passes the 640px cap');
     assert.ok(await x.evaluate(click('.meme-size-preset-btn[data-max-edge="360"]')));
     assert.ok(await x.evaluate(click('.meme-gif-color-btn[data-colors="64"]')));
     assert.ok(await x.evaluate(click('.meme-gif-fps-btn')));
@@ -1373,6 +1382,53 @@ test('Size & compression: composes with Text + Crop & rotate, supports size-only
     assert.deepEqual(gifAfter.delays, [130, 170], 'dropped frame delays merge onto kept frames');
     assert.equal(gifAfter.totalMs, 300, 'total loop duration stays 300ms');
     assert.deepEqual(gifAfter.output, { maxEdge: 360, gifColors: 64, gifHalfFps: true });
+
+    // 4) A small 240x200 GIF offers 2x; pressing it twice toggles back, once more and Apply renders 480x400 frames
+    assert.ok(await x.evaluate(click('#modal .compose-thumb-x')));
+    await x.waitFor(`document.querySelectorAll('#modal .compose-thumb img').length === 0`);
+    assert.ok(await x.evaluate(`(() => {
+      const w = 240; const h = 200;
+      const frame = (r, delayMs) => {
+        const rgba = new Uint8ClampedArray(w * h * 4);
+        for (let i = 0; i < rgba.length; i += 4) { rgba[i] = r; rgba[i + 1] = 60; rgba[i + 2] = 90; rgba[i + 3] = 255; }
+        return { rgba, delayMs };
+      };
+      const bytes = window.SidecarMemeify.encodeGif({ width: w, height: h, loopCount: 0, frames: [frame(30, 80), frame(200, 80)] });
+      const f = new File([bytes], 'tiny.gif', { type: 'image/gif' });
+      const dt = new DataTransfer(); dt.items.add(f);
+      const el = document.querySelector('#modal input[type=file]');
+      if (!el) return false;
+      el.files = dt.files; el.dispatchEvent(new Event('change', { bubbles: true }));
+      return true;
+    })()`));
+    await x.waitFor(`document.querySelectorAll('#modal .compose-thumb img').length === 1`);
+    const tinyRecBefore = (await x.evaluate(STORED))[0];
+    assert.ok(await x.evaluate(click('#modal .compose-thumb-meme')));
+    await x.waitFor(`!!document.querySelector('.meme-overlay .meme-mode-btn[data-mode="size"]')`);
+    assert.ok(await x.evaluate(click('.meme-mode-btn[data-mode="size"]')));
+    await x.waitFor(`!document.querySelector('.meme-size-pane').classList.contains('hidden')`);
+    const dims = `[document.querySelector('.meme-size-w')?.value, document.querySelector('.meme-size-h')?.value, document.querySelector('.meme-size-double')?.getAttribute('aria-pressed')]`;
+    assert.equal(await x.evaluate(`document.querySelector('.meme-size-double')?.classList.contains('hidden')`), false, '2x offered for a 240px GIF');
+    assert.ok(await x.evaluate(click('.meme-size-double')));
+    assert.deepEqual(await x.evaluate(dims), ['480', '400', 'true'], '2x doubles to 480x400');
+    assert.equal(await x.evaluate(`document.querySelector('.meme-size-preset-btn[data-max-edge="480"]')?.getAttribute('aria-pressed')`), 'false', 'the equal 480 preset stays unlit while 2x is on');
+    assert.ok(await x.evaluate(click('.meme-size-double')));
+    assert.deepEqual(await x.evaluate(dims), ['240', '200', 'false'], 'pressing 2x again returns to the original size');
+    assert.ok(await x.evaluate(click('.meme-size-double')));
+    assert.ok(await x.evaluate(click('.meme-apply-btn')));
+    await x.waitFor(`!document.querySelector('.meme-overlay')`);
+    const tinyAfter = await x.evaluate(`(async () => {
+      const rec = await new Promise((res) => {
+        const r = indexedDB.open('sidecar-staged-media', 1);
+        r.onsuccess = () => {
+          const q = r.result.transaction('files').objectStore('files').get(${JSON.stringify(tinyRecBefore.id)});
+          q.onsuccess = () => res(q.result);
+        };
+      });
+      const dec = window.SidecarMemeify.decodeGif(new Uint8Array(await rec.blob.arrayBuffer()));
+      return { width: dec.width, height: dec.height, frameCount: dec.frames.length, output: rec.meme && rec.meme.output };
+    })()`);
+    assert.deepEqual(tinyAfter, { width: 480, height: 400, frameCount: 2, output: { maxEdge: 480 } }, 'doubled GIF renders every frame at 480x400');
     assert.deepEqual(x.errors, []);
   } finally { x.close(); }
 });

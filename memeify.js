@@ -206,7 +206,7 @@
     const rawEdge = Number(output.maxEdge);
     if (Number.isFinite(rawEdge) && rawEdge > 0) {
       const edge = Math.round(rawEdge);
-      if (edge >= MIN_DIM && edge < cap) out.maxEdge = edge;
+      if (edge >= MIN_DIM && edge <= cap) out.maxEdge = edge;
     }
 
     if (isGif !== true) {
@@ -246,41 +246,63 @@
     return Math.min(maxSide, Math.ceil((maxSide * MIN_DIM) / minSide));
   }
 
-  // Applies the default format cap (2048px static / 640px GIF) and any user-chosen maxEdge
-  // without ever upscaling or dropping below MIN_DIM.
+  // Scales w × h so its longest edge is exactly `edge`, up or down, keeping the aspect ratio.
+  function scaleToEdge(w, h, edge) {
+    const longest = Math.max(w, h);
+    if (edge === longest) return { width: w, height: h };
+    const scale = edge / longest;
+    return {
+      width: Math.max(1, Math.round(w * scale)),
+      height: Math.max(1, Math.round(h * scale)),
+    };
+  }
+
+  // The range a user-chosen longest edge may take for this crop: no lower than keeps both
+  // sides >= MIN_DIM, no higher than the format cap (2048px static / 640px GIF), so a small
+  // image can be enlarged as well as reduced.
+  function outputEdgeRange(base, defaultCap) {
+    const baseMax = Math.max(base.width, base.height);
+    const cap = Math.max(baseMax, Math.round(Number(defaultCap) || MAX_EXPORT_EDGE));
+    const minEdge = Math.min(baseMax, minAllowedMaxEdge(base.width, base.height));
+    return { baseMax, minEdge, maxEdge: cap };
+  }
+
+  // Applies the default format cap and any user-chosen maxEdge, which may enlarge the image
+  // up to that cap or reduce it down to the MIN_DIM floor.
   function resolveOutputDimensions(sw, sh, output, defaultCap = MAX_EXPORT_EDGE) {
     const base = exportDimensions(sw, sh, defaultCap);
     const norm = normalizeOutput(output);
     if (!norm || !norm.maxEdge) return base;
-    const baseMax = Math.max(base.width, base.height);
-    const minEdge = minAllowedMaxEdge(base.width, base.height);
-    if (norm.maxEdge >= baseMax) return base;
-    const target = clamp(norm.maxEdge, minEdge, baseMax);
-    return exportDimensions(base.width, base.height, target);
+    const range = outputEdgeRange(base, defaultCap);
+    const target = clamp(norm.maxEdge, range.minEdge, range.maxEdge);
+    return scaleToEdge(base.width, base.height, target);
+  }
+
+  // Longest edge for a typed width or height; null means the original size.
+  function maxEdgeForSide(sw, sh, target, axis, defaultCap) {
+    const base = exportDimensions(sw, sh, defaultCap);
+    const v = Math.round(Number(target) || 0);
+    if (!(v > 0)) return null;
+    const range = outputEdgeRange(base, defaultCap);
+    const side = axis === 'w' ? base.width : base.height;
+    const edge = clamp(Math.round(range.baseMax * (v / side)), range.minEdge, range.maxEdge);
+    return edge === range.baseMax ? null : edge;
+  }
+
+  // The longest edge that doubles this crop, or null when doubling would pass the format
+  // cap: an image that large already displays well, so 2× is not offered.
+  function doubleEdge(sw, sh, defaultCap = MAX_EXPORT_EDGE) {
+    const base = exportDimensions(sw, sh, defaultCap);
+    const edge = Math.max(base.width, base.height) * 2;
+    return edge <= Math.round(Number(defaultCap) || MAX_EXPORT_EDGE) ? edge : null;
   }
 
   function maxEdgeForWidth(sw, sh, targetW, defaultCap = MAX_EXPORT_EDGE) {
-    const base = exportDimensions(sw, sh, defaultCap);
-    const w = Math.round(Number(targetW) || 0);
-    if (!(w > 0)) return null;
-    const baseMax = Math.max(base.width, base.height);
-    const minEdge = minAllowedMaxEdge(base.width, base.height);
-    const scale = w / base.width;
-    const edge = Math.round(baseMax * scale);
-    if (edge >= baseMax) return null;
-    return clamp(edge, minEdge, baseMax);
+    return maxEdgeForSide(sw, sh, targetW, 'w', defaultCap);
   }
 
   function maxEdgeForHeight(sw, sh, targetH, defaultCap = MAX_EXPORT_EDGE) {
-    const base = exportDimensions(sw, sh, defaultCap);
-    const h = Math.round(Number(targetH) || 0);
-    if (!(h > 0)) return null;
-    const baseMax = Math.max(base.width, base.height);
-    const minEdge = minAllowedMaxEdge(base.width, base.height);
-    const scale = h / base.height;
-    const edge = Math.round(baseMax * scale);
-    if (edge >= baseMax) return null;
-    return clamp(edge, minEdge, baseMax);
+    return maxEdgeForSide(sw, sh, targetH, 'h', defaultCap);
   }
 
   function resolveStaticFormat(sourceType, keepAlpha, requestedFormat) {
@@ -2271,6 +2293,14 @@
       sizeHInput.className = 'meme-size-input meme-size-h';
       sizeHInput.setAttribute('aria-label', t('Height'));
 
+      const sizeDoubleBtn = h('button', {
+        className: 'secondary meme-preset-btn meme-size-double hidden',
+        type: 'button',
+        textContent: '2\u00d7',
+        title: t('Double size'),
+        'aria-label': t('Double size'),
+        'aria-pressed': 'false',
+      });
       const resetSizeBtn = h('button', {
         className: 'ghost meme-crop-reset meme-size-reset hidden',
         type: 'button',
@@ -2283,6 +2313,7 @@
           sizeHInput,
           h('span', { className: 'meme-size-unit', textContent: 'px', 'aria-hidden': 'true' }),
         ]),
+        sizeDoubleBtn,
         resetSizeBtn,
       ]);
 
@@ -2640,11 +2671,13 @@
         dimReadout.classList.toggle('is-invalid', !cropCheck.ok);
 
         // Size & compression controls
-        const baseMax = Math.max(baseOut.width, baseOut.height);
-        const minEdge = minAllowedMaxEdge(baseOut.width, baseOut.height);
-        const activeEdge = (output && output.maxEdge && output.maxEdge < baseMax)
-          ? clamp(output.maxEdge, minEdge, baseMax)
-          : null;
+        const edgeRange = outputEdgeRange(baseOut, exportMaxEdge);
+        const { baseMax, minEdge } = edgeRange;
+        const outMax = Math.max(outDims.width, outDims.height);
+        const activeEdge = outMax === baseMax ? null : outMax;
+        // 2× owns the highlight when a numeric preset happens to equal the doubled edge.
+        const dblEdge = doubleEdge(cropCheck.width, cropCheck.height, exportMaxEdge);
+        const dblOn = dblEdge !== null && outMax === dblEdge;
         for (const b of sizePresetBtns) {
           const raw = b.dataset.maxEdge;
           if (raw === 'original') {
@@ -2654,20 +2687,25 @@
             b.disabled = busy;
           } else {
             const edge = Number(raw);
-            const allowed = edge < baseMax && edge >= minEdge;
-            const on = allowed && activeEdge === edge;
+            const allowed = edge !== baseMax && edge >= minEdge && edge <= edgeRange.maxEdge;
+            const on = allowed && activeEdge === edge && !dblOn;
             b.classList.toggle('is-active', on);
             b.setAttribute('aria-pressed', on ? 'true' : 'false');
             b.disabled = busy || !allowed;
           }
         }
-        const minDims = exportDimensions(baseOut.width, baseOut.height, minEdge);
+        sizeDoubleBtn.classList.toggle('hidden', dblEdge === null);
+        sizeDoubleBtn.classList.toggle('is-active', dblOn);
+        sizeDoubleBtn.setAttribute('aria-pressed', dblOn ? 'true' : 'false');
+        sizeDoubleBtn.disabled = busy || !cropCheck.ok || dblEdge === null;
+        const minDims = scaleToEdge(baseOut.width, baseOut.height, minEdge);
+        const maxDims = scaleToEdge(baseOut.width, baseOut.height, edgeRange.maxEdge);
         sizeWInput.min = String(minDims.width);
-        sizeWInput.max = String(baseOut.width);
+        sizeWInput.max = String(maxDims.width);
         sizeHInput.min = String(minDims.height);
-        sizeHInput.max = String(baseOut.height);
-        sizeWInput.disabled = busy || !cropCheck.ok || baseMax <= minEdge;
-        sizeHInput.disabled = busy || !cropCheck.ok || baseMax <= minEdge;
+        sizeHInput.max = String(maxDims.height);
+        sizeWInput.disabled = busy || !cropCheck.ok || edgeRange.maxEdge <= minEdge;
+        sizeHInput.disabled = busy || !cropCheck.ok || edgeRange.maxEdge <= minEdge;
         if (document.activeElement !== sizeWInput) sizeWInput.value = String(outDims.width);
         if (document.activeElement !== sizeHInput) sizeHInput.value = String(outDims.height);
 
@@ -3550,6 +3588,14 @@
         });
       }
 
+      sizeDoubleBtn.addEventListener('click', () => {
+        if (sizeDoubleBtn.disabled) return;
+        const rect = currentCropRect();
+        const edge = doubleEdge(rect.sw, rect.sh, exportMaxEdge);
+        const on = sizeDoubleBtn.getAttribute('aria-pressed') === 'true';
+        applyOutputPatch({ maxEdge: on || edge === null ? null : edge }, { resizePreview: true });
+      });
+
       function commitDimensionInput(axis) {
         const rect = currentCropRect();
         const rawVal = Number(axis === 'w' ? sizeWInput.value : sizeHInput.value);
@@ -3940,6 +3986,7 @@
     hasOutputEdits,
     minAllowedMaxEdge,
     resolveOutputDimensions,
+    doubleEdge,
     maxEdgeForWidth,
     maxEdgeForHeight,
     resolveStaticFormat,

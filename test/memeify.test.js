@@ -672,7 +672,9 @@ test('hasUnsavedChanges detects unapplied text, extra boxes, style/position edit
 test('output resize, format, quality, and GIF thinning helpers stay bounded and composable', () => {
   // Normalization drops defaults and invalid values
   assert.equal(M.normalizeOutput(null), null);
-  assert.equal(M.normalizeOutput({ maxEdge: 2048, format: 'auto', quality: 0.92, gifColors: 256, gifHalfFps: false }), null);
+  assert.equal(M.normalizeOutput({ maxEdge: 4096, format: 'auto', quality: 0.92, gifColors: 256, gifHalfFps: false }), null, 'an edge past the cap is dropped');
+  assert.deepEqual(M.normalizeOutput({ maxEdge: 2048 }), { maxEdge: 2048 }, 'the cap itself is a valid enlargement target');
+  assert.equal(M.normalizeOutput({ maxEdge: 700 }, { isGif: true }), null, 'GIFs stop at their own 640px cap');
   assert.deepEqual(M.normalizeOutput({ maxEdge: 800.4, format: 'image/webp', quality: 0.75 }), {
     maxEdge: 800,
     format: 'image/webp',
@@ -685,16 +687,29 @@ test('output resize, format, quality, and GIF thinning helpers stay bounded and 
     gifHalfFps: true,
   });
 
-  // Never upscales, never drops below MIN_DIM (200px), preserves aspect ratio
+  // Never drops below MIN_DIM (200px), never passes the format cap, preserves aspect ratio
   assert.equal(M.minAllowedMaxEdge(1200, 800), 300);
   assert.equal(M.minAllowedMaxEdge(1200, 400), 600);
   assert.deepEqual(M.resolveOutputDimensions(1200, 800, { maxEdge: 600 }), { width: 600, height: 400 });
-  assert.deepEqual(M.resolveOutputDimensions(1200, 800, { maxEdge: 1600 }), { width: 1200, height: 800 }, 'never upscales');
+  assert.deepEqual(M.resolveOutputDimensions(1200, 800, { maxEdge: 1600 }), { width: 1600, height: 1067 }, 'enlarges a smaller image');
+  assert.deepEqual(M.resolveOutputDimensions(1200, 800, { maxEdge: 2048 }), { width: 2048, height: 1365 }, 'enlarges up to the static cap');
+  assert.deepEqual(M.resolveOutputDimensions(3000, 2000, { maxEdge: 2048 }), { width: 2048, height: 1365 }, 'a large source still stops at the cap');
+  assert.deepEqual(M.resolveOutputDimensions(220, 266, { maxEdge: 532 }, M.MAX_GIF_EXPORT_EDGE), { width: 440, height: 532 }, 'doubles a small GIF');
+  assert.deepEqual(M.resolveOutputDimensions(220, 266, { maxEdge: 2000 }, M.MAX_GIF_EXPORT_EDGE), { width: 529, height: 640 }, 'GIF enlargement stops at 640');
   assert.deepEqual(M.resolveOutputDimensions(1200, 400, { maxEdge: 300 }), { width: 600, height: 200 }, 'enforces 200px short-side floor on 3:1');
   assert.equal(M.maxEdgeForWidth(1200, 800, 600), 600);
   assert.equal(M.maxEdgeForHeight(1200, 800, 400), 600);
   assert.equal(M.maxEdgeForWidth(800, 1200, 400), 600);
-  assert.equal(M.maxEdgeForWidth(1200, 800, 1400), null, 'width >= source returns Original (null)');
+  assert.equal(M.maxEdgeForWidth(1200, 800, 1200), null, 'the source width returns Original (null)');
+  assert.equal(M.maxEdgeForWidth(1200, 800, 1800), 1800, 'a wider width enlarges');
+  assert.equal(M.maxEdgeForWidth(1200, 800, 9000), 2048, 'enlarging clamps to the static cap');
+  assert.equal(M.maxEdgeForWidth(220, 266, 440, M.MAX_GIF_EXPORT_EDGE), 532, 'typing 2x the width of a GIF');
+  assert.equal(M.maxEdgeForHeight(220, 266, 5000, M.MAX_GIF_EXPORT_EDGE), 640, 'GIF enlarging clamps to 640');
+  assert.equal(M.doubleEdge(220, 266, M.MAX_GIF_EXPORT_EDGE), 532, '2x offered for a small GIF');
+  assert.equal(M.doubleEdge(320, 240, M.MAX_GIF_EXPORT_EDGE), 640, '2x offered right up to the GIF cap');
+  assert.equal(M.doubleEdge(480, 360, M.MAX_GIF_EXPORT_EDGE), null, 'no 2x when doubling passes 640');
+  assert.equal(M.doubleEdge(1024, 700), 2048, '2x offered right up to the static cap');
+  assert.equal(M.doubleEdge(1200, 800), null, 'no 2x for an image already large enough');
 
   // Format resolution
   assert.equal(M.resolveStaticFormat('image/png', true, null), 'image/png');
