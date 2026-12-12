@@ -44,15 +44,18 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '01-03': [
     { year: 1925, text: "Benito Mussolini dissolved the Italian parliament and declared himself dictator." }, // speech to Chamber of Deputies
+    { year: 1888, text: "Marvin Stone of Washington was granted a patent for the paper drinking straw." }, // US Patent 375,962
   ],
   '01-04': [
     { year: 1847, text: "Samuel Colt sold his first revolver pistols to the United States government." }, // Walker Colt contract
   ],
   '01-05': [
     { year: 1914, text: "Henry Ford introduced a five dollar daily wage for an eight hour day." }, // Ford Motor Company
+    { year: 1933, text: "Work began on the Golden Gate Bridge. It opened four years later." }, // Golden Gate Bridge District
   ],
   '01-06': [
     { year: 1838, text: "Samuel Morse gave the first public demonstration of the telegraph in New Jersey." }, // Speedwell Ironworks
+    { year: 1912, text: "Alfred Wegener told geologists in Frankfurt that the continents drift. Few believed him for decades." }, // Geologische Vereinigung
   ],
   '01-07': [
     { year: 1610, text: "Galileo turned a telescope on Jupiter and found it had moons of its own." },
@@ -1312,5 +1315,6 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '12-31': [
     { year: 1879, text: "Thomas Edison gave the first public demonstration of his incandescent light bulb in New Jersey." }, // Menlo Park
+    { year: 1907, text: "A lighted ball was lowered from the New York Times tower for the first time to mark the new year." } // Times Square
   ]
 };

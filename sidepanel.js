@@ -359,6 +359,10 @@
     // first edition of On the Origin of Species, Chapter XIV, final sentence. A writer the
     // list did not already have.
     { text: '…from so simple a beginning endless forms most beautiful and most wonderful have been, and are being, evolved.', who: 'Charles Darwin, 1859' },
+    // 1.20.3. Checked against the Project Gutenberg text of In Memoriam (Edward Moxon, 1850),
+    // canto XXVII, its last two lines run together as the Dickinson entry is. A writer the
+    // list did not already have.
+    { text: '’Tis better to have loved and lost than never to have loved at all.', who: 'Alfred Tennyson, 1850' },
   ];
 
   // NEVER THE SAME ONE TWICE RUNNING. Independent draws from a short list collide often
