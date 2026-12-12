@@ -149,6 +149,24 @@ test('1a. findEmbeddedSecret detects wallet, signer, and private-key secrets ins
     assert.equal(mod.findEmbeddedSecret(null), null);
   }
 
+  // Naming a scheme in prose is not a secret: only a URI carrying its 64-hex pubkey is.
+  const prose = 'if a site decrypts an NWC wallet URI, bunker:// signer link, or nsec/ncryptsec, '
+    + 'or a nostr+walletconnect:// string, Sidecar stops.';
+  for (const mod of [sealed, policy]) {
+    assert.equal(mod.findEmbeddedSecret(prose), null, 'bare schemes in prose are not secrets');
+    assert.equal(mod.findEmbeddedSecret('bunker://not-a-key?relay=wss://r.example'), null, 'no pubkey, no secret');
+    assert.deepEqual(plain(mod.findEmbeddedSecret(prose + ' ' + BUNKER_URI)), { kind: 'signer' }, 'a real URI beside the prose still trips');
+  }
+  // A note about these schemes, and a repost of it, sign without the secret warning.
+  const note = { kind: 1, tags: [], content: prose };
+  assert.equal(policy.checkSuspiciousSignEvent(note, {}), null, 'kind 1 note naming the schemes');
+  assert.equal(policy.checkSuspiciousSignEvent({ kind: 6, tags: [['e', 'a'.repeat(64)]], content: JSON.stringify(note) }, {}), null, 'kind 6 repost of it');
+  assert.deepEqual(
+    plain(policy.checkSuspiciousSignEvent({ kind: 6, tags: [], content: JSON.stringify({ kind: 1, content: 'leaked ' + NWC_URI }) }, {})),
+    { type: 'secret-leak', secretKind: 'wallet', kind: 6 },
+    'a repost carrying a real NWC URI still trips'
+  );
+
   // SidecarSealedSummary.describe must mask embedded secrets inside JSON/prose.
   assert.deepEqual(plain(sealed.describe('{"nwc":"' + NWC_URI + '"}')), { kind: 'wallet' });
   assert.deepEqual(plain(sealed.describe('here is ' + FAKE_NSEC)), { kind: 'private-key' });

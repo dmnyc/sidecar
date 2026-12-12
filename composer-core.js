@@ -95,6 +95,9 @@ window.SidecarCore = (function () {
     // Feather's type, crop, and rotate-cw: for adding meme text, cropping, and rotating a staged photo.
     type: '<polyline points="4 7 4 4 20 4 20 7"></polyline><line x1="9" y1="20" x2="15" y2="20"></line><line x1="12" y1="4" x2="12" y2="20"></line>',
     crop: '<path d="M6.13 1 6 16a2 2 0 0 0 2 2h15"></path><path d="M1 6.13 16 6a2 2 0 0 1 2 2v15"></path>',
+    'minimize-2': '<polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline><line x1="14" y1="10" x2="21" y2="3"></line><line x1="3" y1="21" x2="10" y2="14"></line>',
+    'zoom-in': '<circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line>',
+    'zoom-out': '<circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="8" y1="11" x2="14" y2="11"></line>',
     'upload-cloud': '<polyline points="16 16 12 12 8 16"></polyline><line x1="12" y1="12" x2="12" y2="21"></line><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"></path>',
     'rotate-ccw': '<polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>',
     'rotate-cw': '<polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>',
@@ -143,6 +146,7 @@ window.SidecarCore = (function () {
     repeat: '<polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path>',
     heart: '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>',
     zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>',
+    'zap-filled': '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>',
     wallet: '<path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"></path><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"></path><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"></path>',
     'help-circle': '<circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line>',
     // Proof of work. A pickaxe rather than the hash it computes: the hash is the subject
@@ -200,7 +204,7 @@ window.SidecarCore = (function () {
   // A solid glyph needs its own path, and then it must render with fill and no stroke —
   // which is what this set is for. The zap already lives outside ICONS for the same
   // reason (boltIcon).
-  const FILLED_ICONS = new Set(['message-filled']);
+  const FILLED_ICONS = new Set(['message-filled', 'zap-filled']);
 
   function icon(name) {
     const solid = FILLED_ICONS.has(name);
@@ -681,14 +685,30 @@ window.SidecarCore = (function () {
   // The anchor is that missing position. It is never saved: serializeEditor drops it.
   const PILL_ANCHOR = '\u200B';
   const isPill = (n) => !!(n && n.nodeType === 1 && n.dataset && n.dataset.bech32);
+  const isBlockNode = (n) => !!(n && n.nodeType === 1 && (n.nodeName === 'DIV' || n.nodeName === 'P'));
   const isAnchor = (n) => !!(n && n.nodeType === Node.TEXT_NODE && n.textContent && !n.textContent.replace(/\u200B/g, ''));
+  const isIgnorableInline = (n) => {
+    if (!n) return false;
+    if (n.nodeType === Node.TEXT_NODE) return !n.textContent.replace(/\u200B/g, '');
+    if (n.nodeType !== 1 || isPill(n) || isBlockNode(n) || n.nodeName === 'BR') return false;
+    for (let c = n.firstChild; c; c = c.nextSibling) {
+      if (!isIgnorableInline(c)) return false;
+    }
+    return true;
+  };
   function anchorPills(el) {
     el.querySelectorAll('[data-bech32]').forEach((pill) => {
       let prev = pill.previousSibling;
       // An empty text node is not something a caret can stand on either.
       while (prev && prev.nodeType === Node.TEXT_NODE && !prev.textContent) { const p = prev.previousSibling; prev.remove(); prev = p; }
-      if (prev && prev.nodeName !== 'BR' && !isPill(prev)) return;
       if (isAnchor(prev)) return;
+      if (prev && isIgnorableInline(prev) && prev.textContent.includes(PILL_ANCHOR)) return;
+      const needsAnchor = !prev
+        || prev.nodeName === 'BR'
+        || isPill(prev)
+        || isBlockNode(prev)
+        || (prev.nodeType === Node.TEXT_NODE && prev.textContent.endsWith('\n'));
+      if (!needsAnchor) return;
       pill.before(document.createTextNode(PILL_ANCHOR));
     });
   }
@@ -706,7 +726,7 @@ window.SidecarCore = (function () {
       if (node.textContent.slice(off).replace(/\u200B/g, '')) return null;
       next = node.nextSibling;
     } else next = node.childNodes[off] || null;
-    while (isAnchor(next)) next = next.nextSibling;
+    while (isIgnorableInline(next)) next = next.nextSibling;
     return isPill(next) ? next : null;
   }
   function pillBehind(node, off) {
@@ -715,7 +735,7 @@ window.SidecarCore = (function () {
       if (node.textContent.slice(0, off).replace(/\u200B/g, '')) return null;
       prev = node.previousSibling;
     } else prev = off > 0 ? node.childNodes[off - 1] : null;
-    while (isAnchor(prev)) prev = prev.previousSibling;
+    while (isIgnorableInline(prev)) prev = prev.previousSibling;
     return isPill(prev) ? prev : null;
   }
   function serializeEditor(el) {
@@ -1317,9 +1337,9 @@ window.SidecarCore = (function () {
       // emoji's surrogate half (e.g. 🤝) as a non-space char and inserted an
       // extra space.
       const beforeAt = node.textContent.slice(0, Math.max(0, offset - (query.length + 1)));
-      const trimmed = beforeAt.replace(/\s+$/, '');
+      const trimmed = beforeAt.replace(/[ \t\u00a0]+$/, '');
       const atStart = trimmed.length;
-      const needsLeadingSpace = trimmed.length > 0;
+      const needsLeadingSpace = trimmed.length > 0 && !trimmed.endsWith('\n');
       range.setStart(node, atStart);
       range.setEnd(node, offset);
       range.deleteContents();
@@ -1503,48 +1523,262 @@ window.SidecarCore = (function () {
 
     // JOINING A LINE THAT STARTS WITH A PILL. Backspace with the caret at the start of such a
     // line (on its anchor) and Delete at the end of the line above both take the line break
-    // and nothing else, as they would before a word. Left to the browser, the first deleted
-    // only the anchor (nothing visible happened) and the second deleted the pill too.
+    // and nothing else, as they would before a word. Left to the browser, Backspace deleted
+    // only the anchor (nothing visible happened), and Delete took the pill too whenever the
+    // break was a <br>, a literal \n (Shift+Enter / paste), or a mixed block boundary (bare
+    // text beside a <div>).
+    function firstRealNodeIn(container) {
+      for (let c = container && container.firstChild; c; c = c.nextSibling) {
+        if (isIgnorableInline(c)) continue;
+        if (c.nodeType === 1 && !isPill(c) && !isBlockNode(c) && c.nodeName !== 'BR') {
+          const inner = firstRealNodeIn(c);
+          if (inner) return inner;
+          continue;
+        }
+        return c;
+      }
+      return null;
+    }
+    function pillAfterTextPos(textNode, idx) {
+      if (textNode.textContent.slice(idx).replace(/\u200B/g, '')) return null;
+      let cur = textNode.nextSibling;
+      while (isIgnorableInline(cur)) cur = cur.nextSibling;
+      return isPill(cur) ? cur : null;
+    }
+    function ensurePlainAnchorBefore(pill) {
+      if (!isAnchor(pill.previousSibling)) {
+        pill.before(document.createTextNode(PILL_ANCHOR));
+      }
+      return pill.previousSibling;
+    }
+    // Both Chrome and Firefox merge two sibling <div> blocks cleanly when the second starts
+    // with a plain ZWSP text anchor before the pill, whereas mixing bare top-level text with a
+    // <div> or leaving an unanchored/span-wrapped pill causes native Delete/Backspace to eat
+    // the pill. Normalizing bare lines into <div>s and ensuring a plain anchor preserves the
+    // visible layout, caret position, and native undo stack.
+    function normalizeBlockJoinBeforePill(sel, caretNode, caretOff, pill, placeAtAnchorStart) {
+      const anchor = ensurePlainAnchorBefore(pill);
+      let nextNode = caretNode;
+      let nextOff = caretOff;
+      // Drop any stale anchor-only inline wrapper (e.g. Chrome's style-bearing merge span)
+      // sitting between the block start and the plain anchor, unless it holds the caret.
+      const prevA = anchor.previousSibling;
+      if (prevA && prevA.nodeType === 1 && isIgnorableInline(prevA) && !prevA.contains(caretNode)) {
+        prevA.remove();
+      }
+      // If the line above is bare in the editor root (not wrapped in a block), wrap that line
+      // in a <div> so both sides of the join are blocks.
+      if (!placeAtAnchorStart) {
+        let top1 = caretNode === editor
+          ? (caretOff > 0 ? editor.childNodes[caretOff - 1] : null)
+          : caretNode;
+        while (top1 && top1.parentNode !== editor) top1 = top1.parentNode;
+        if (top1 && !isBlockNode(top1) && top1.nodeName !== 'BR') {
+          let start = top1;
+          while (start.previousSibling && !isBlockNode(start.previousSibling) && start.previousSibling.nodeName !== 'BR') start = start.previousSibling;
+          let end = top1;
+          while (end.nextSibling && !isBlockNode(end.nextSibling) && end.nextSibling.nodeName !== 'BR') end = end.nextSibling;
+          const d = document.createElement('div');
+          start.before(d);
+          let cur = start;
+          while (cur) { const nxt = cur === end ? null : cur.nextSibling; d.append(cur); cur = nxt; }
+          if (caretNode === editor) { nextNode = d; nextOff = d.childNodes.length; }
+        }
+      } else {
+        // Backspace from the pill line: wrap a bare preceding line into a <div> if needed.
+        const pillTop = isBlockNode(pill.parentNode) ? pill.parentNode : anchor;
+        let prev = pillTop.previousSibling;
+        while (isIgnorableInline(prev)) prev = prev.previousSibling;
+        if (prev && !isBlockNode(prev) && prev.nodeName !== 'BR') {
+          let start = prev;
+          while (start.previousSibling && !isBlockNode(start.previousSibling) && start.previousSibling.nodeName !== 'BR') start = start.previousSibling;
+          const d = document.createElement('div');
+          start.before(d);
+          let cur = start;
+          while (cur) { const nxt = cur === prev ? null : cur.nextSibling; d.append(cur); cur = nxt; }
+        }
+      }
+      // If the pill's line is bare in the editor root (after a <div>), wrap that line in a <div>.
+      if (pill.parentNode === editor) {
+        let end = pill;
+        while (end.nextSibling && !isBlockNode(end.nextSibling) && end.nextSibling.nodeName !== 'BR') end = end.nextSibling;
+        const d = document.createElement('div');
+        anchor.before(d);
+        let cur = anchor;
+        while (cur) { const nxt = cur === end ? null : cur.nextSibling; d.append(cur); cur = nxt; }
+        if (d.nextSibling && d.nextSibling.nodeName === 'BR') d.nextSibling.remove();
+      }
+      const r = document.createRange();
+      if (placeAtAnchorStart) r.setStart(anchor, 0);
+      else r.setStart(nextNode, nextOff);
+      r.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(r);
+    }
+
     editor.addEventListener('keydown', (e) => {
-      if ((e.key !== 'Backspace' && e.key !== 'Delete') || e.isComposing || acDropdown) return;
+      const isCtrlD = e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.key === 'd';
+      const isForward = e.key === 'Delete' || isCtrlD;
+      const isBackward = e.key === 'Backspace';
+      if ((!isForward && !isBackward) || e.isComposing || acDropdown) return;
       // Cmd+Backspace (to the start of the line) and its kin are the browser's to do whole.
-      if (e.metaKey || e.ctrlKey) return;
+      if (!isCtrlD && (e.metaKey || e.ctrlKey)) return;
       const sel = window.getSelection();
       if (!sel.rangeCount || !sel.isCollapsed) return;
       const r = sel.getRangeAt(0);
       const node = r.startContainer; const off = r.startOffset;
       if (!editor.contains(node)) return;
-      let br = null;
-      if (e.key === 'Backspace') {
-        // On the anchor, with only the anchor before the caret; or just in front of it.
-        let anchor = null;
-        if (isAnchor(node) && !node.textContent.slice(0, off).replace(/\u200B/g, '')) anchor = node;
-        else if (node.nodeType === 1 && isAnchor(node.childNodes[off])) anchor = node.childNodes[off];
-        else if (node.nodeType === 1 && isPill(node.childNodes[off]) && node.childNodes[off - 1] && node.childNodes[off - 1].nodeName === 'BR') br = node.childNodes[off - 1];
-        if (anchor && anchor.previousSibling && anchor.previousSibling.nodeName === 'BR') br = anchor.previousSibling;
-      } else {
-        // At the end of the line above: the next thing after the caret is the break, and the
-        // line it ends starts with a pill (or its anchor).
-        let next = null;
-        if (node.nodeType === Node.TEXT_NODE) next = off >= node.textContent.length ? node.nextSibling : null;
-        else next = node.childNodes[off] || null;
-        if (next && next.nodeName === 'BR' && (isPill(next.nextSibling) || (isAnchor(next.nextSibling) && isPill(next.nextSibling.nextSibling)))) br = next;
-      }
-      if (!br) {
-        // THE ANCHOR IS NOT A CHARACTER ANYONE CAN SEE, so a key acts as if it were not
-        // there: Delete with only anchors between the caret and a pill takes the pill, and so
-        // does Backspace with only anchors between a pill and the caret. Left to the browser,
-        // a click just left of a pill that starts a line put the caret before its anchor, and
-        // Delete took the anchor and nothing visible happened.
-        const pill = e.key === 'Delete' ? pillAhead(node, off) : pillBehind(node, off);
+
+      if (isBackward) {
+        // Check if the caret sits at the start of a pill line (only invisible anchors before
+        // the caret on its line, and a pill immediately ahead).
+        const ahead = pillAhead(node, off);
+        if (ahead) {
+          let cur = node.nodeType === Node.TEXT_NODE
+            ? (node.textContent.slice(0, off).replace(/\u200B/g, '') ? null : node.previousSibling)
+            : (off > 0 ? node.childNodes[off - 1] : null);
+          const hasTextBefore = node.nodeType === Node.TEXT_NODE && !!node.textContent.slice(0, off).replace(/\u200B/g, '');
+          if (!hasTextBefore) {
+            let parent = node.nodeType === Node.TEXT_NODE ? node.parentNode : node;
+            let exitedBlock = null;
+            while (true) {
+              while (cur && isIgnorableInline(cur)) cur = cur.previousSibling;
+              if (cur) break;
+              if (!parent || parent === editor) break;
+              if (isBlockNode(parent)) exitedBlock = parent;
+              cur = parent.previousSibling;
+              parent = parent.parentNode;
+            }
+            if (cur) {
+              if (!exitedBlock && cur.nodeName === 'BR') {
+                e.preventDefault();
+                deleteNodes(sel, cur, cur);
+                return;
+              }
+              if (!exitedBlock && cur.nodeType === Node.TEXT_NODE) {
+                let idx = cur.textContent.length - 1;
+                while (idx >= 0 && cur.textContent[idx] === PILL_ANCHOR) idx--;
+                if (idx >= 0 && cur.textContent[idx] === '\n') {
+                  e.preventDefault();
+                  ensurePlainAnchorBefore(ahead);
+                  deleteRange(sel, cur, idx, cur, idx + 1);
+                  return;
+                }
+              }
+              if (exitedBlock || isBlockNode(cur)) {
+                normalizeBlockJoinBeforePill(sel, node, off, ahead, true);
+                return;
+              }
+            }
+          }
+        }
+        // THE ANCHOR IS NOT A CHARACTER ANYONE CAN SEE, so Backspace with only anchors
+        // between a pill and the caret takes the pill.
+        const pill = pillBehind(node, off);
         if (!pill) return;
         e.preventDefault();
         deleteNodes(sel, pill, pill);
         return;
       }
-      e.preventDefault();
-      // Only the break: the two lines meet, and the pill stays.
-      deleteNodes(sel, br, br);
+
+      // Forward Delete (or macOS Ctrl+D):
+      // 1) Inside a text node right before a literal '\n' that precedes a pill.
+      if (node.nodeType === Node.TEXT_NODE) {
+        let idx = off;
+        while (idx < node.textContent.length && node.textContent[idx] === PILL_ANCHOR) idx++;
+        if (idx < node.textContent.length) {
+          if (node.textContent[idx] === '\n') {
+            const pill = pillAfterTextPos(node, idx + 1);
+            if (pill) {
+              e.preventDefault();
+              ensurePlainAnchorBefore(pill);
+              deleteRange(sel, node, idx, node, idx + 1);
+            }
+          }
+          return;
+        }
+      }
+
+      // 2) Walk forward from the caret, skipping invisible anchors/empty spans and noting
+      //    whether we crossed out of a block.
+      let cur = node.nodeType === Node.TEXT_NODE ? node.nextSibling : (node.childNodes[off] || null);
+      let parent = node.nodeType === Node.TEXT_NODE ? node.parentNode : node;
+      let exitedBlock = null;
+      while (true) {
+        while (cur && isIgnorableInline(cur)) cur = cur.nextSibling;
+        if (cur) break;
+        if (!parent || parent === editor) break;
+        if (isBlockNode(parent)) exitedBlock = parent;
+        cur = parent.nextSibling;
+        parent = parent.parentNode;
+      }
+      if (!cur) return;
+
+      // 2a) Separate text node starting with '\n' right before a pill.
+      if (!exitedBlock && cur.nodeType === Node.TEXT_NODE) {
+        let idx = 0;
+        while (idx < cur.textContent.length && cur.textContent[idx] === PILL_ANCHOR) idx++;
+        if (idx < cur.textContent.length && cur.textContent[idx] === '\n') {
+          const pill = pillAfterTextPos(cur, idx + 1);
+          if (pill) {
+            e.preventDefault();
+            ensurePlainAnchorBefore(pill);
+            deleteRange(sel, cur, idx, cur, idx + 1);
+          }
+        }
+        return;
+      }
+
+      // 2b) <br> break ahead: either an inline break before a pill (or pill block), or a
+      //     line-holding <br> at the end of a block whose next line starts with a pill.
+      if (!exitedBlock && cur.nodeName === 'BR') {
+        let after = cur.nextSibling;
+        while (isIgnorableInline(after)) after = after.nextSibling;
+        if (isPill(after)) {
+          e.preventDefault();
+          ensurePlainAnchorBefore(after);
+          deleteNodes(sel, cur, cur);
+          return;
+        }
+        if (isBlockNode(after) && isPill(firstRealNodeIn(after))) {
+          const pill = firstRealNodeIn(after);
+          const d = document.createElement('div');
+          cur.before(d);
+          d.append(cur);
+          normalizeBlockJoinBeforePill(sel, d, 0, pill, false);
+          return;
+        }
+        if (!after) {
+          let p = cur.parentNode;
+          let nextLine = null;
+          while (p && p !== editor) {
+            let s = p.nextSibling;
+            while (isIgnorableInline(s)) s = s.nextSibling;
+            if (s) { nextLine = s; break; }
+            p = p.parentNode;
+          }
+          const pill = isPill(nextLine) ? nextLine : (isBlockNode(nextLine) ? firstRealNodeIn(nextLine) : null);
+          if (isPill(pill)) {
+            normalizeBlockJoinBeforePill(sel, node, off, pill, false);
+          }
+        }
+        return;
+      }
+
+      // 2c) Block boundary ahead (leaving a block or entering a block) before a pill.
+      if (exitedBlock || isBlockNode(cur)) {
+        const pill = isPill(cur) ? cur : (isBlockNode(cur) ? firstRealNodeIn(cur) : null);
+        if (isPill(pill)) {
+          normalizeBlockJoinBeforePill(sel, node, off, pill, false);
+        }
+        return;
+      }
+
+      // 2d) Same line, only invisible anchors between caret and pill: Delete takes the pill.
+      if (isPill(cur)) {
+        e.preventDefault();
+        deleteNodes(sel, cur, cur);
+      }
     });
 
     // A WORD TYPED AGAINST A PILL GETS ITS SPACE AS IT IS TYPED. The saved text always has
@@ -1585,6 +1819,14 @@ window.SidecarCore = (function () {
       const r = document.createRange();
       r.setStartBefore(first);
       r.setEndAfter(last);
+      sel.removeAllRanges();
+      sel.addRange(r);
+      document.execCommand('delete');
+    }
+    function deleteRange(sel, sn, so, en, eo) {
+      const r = document.createRange();
+      r.setStart(sn, so);
+      r.setEnd(en, eo);
       sel.removeAllRanges();
       sel.addRange(r);
       document.execCommand('delete');
@@ -2168,6 +2410,15 @@ window.SidecarCore = (function () {
         if (!truncated) {
           if (used + m[4].length > maxLen) { pushText('…'); truncated = true; }
           else { container.append(codeInlineEl(m[4])); used += m[4].length; }
+        }
+      } else if (m[5]) {
+        // A valid BOLT11 renders as a fixed-size card (like media or a quote box) rather
+        // than counting its 250+ bech32 characters against maxLen. An invalid match falls
+        // back to raw text so content is never silently dropped and still honors maxLen.
+        if (!truncated) {
+          const card = lightningInvoiceEl(m[5], m[0]);
+          if (card.classList.contains('ln-card')) pushBlock(card);
+          else pushText(m[0]);
         }
       }
       last = PREVIEW_RE.lastIndex;
@@ -4647,7 +4898,10 @@ window.SidecarCore = (function () {
   // Fenced first, then inline, or ``` would match as an empty inline pair followed by a
   // stray backtick. Inline refuses newlines, so an unclosed backtick in prose cannot
   // swallow the rest of a note looking for its partner.
-  const PREVIEW_RE = /(https?:\/\/[^\s]+)|(?:nostr:)?(npub1[0-9a-z]{58}|nprofile1[0-9a-z]{50,}|note1[0-9a-z]{58}|nevent1[0-9a-z]{50,}|naddr1[0-9a-z]{50,})|(```[\s\S]*?```)|(`[^`\n]+`)/gi;
+  //
+  // BOLT11 invoices are appended as m[5] (never prepended) so m[1..4] keep their numbers
+  // across every branch, and so URLs, fenced code, and inline code still win leftmost.
+  const PREVIEW_RE = /(https?:\/\/[^\s]+)|(?:nostr:)?(npub1[0-9a-z]{58}|nprofile1[0-9a-z]{50,}|note1[0-9a-z]{58}|nevent1[0-9a-z]{50,}|naddr1[0-9a-z]{50,})|(```[\s\S]*?```)|(`[^`\n]+`)|(?:(?:lightning|nostr):)?((?:lnbc|lntb|lnbcrt)[0-9a-z]{50,})/gi;
 
   // The text inside a fence, without the fences and without the language tag authors put
   // on the opening line. The tag is dropped rather than shown: it is an instruction to a
@@ -4693,6 +4947,384 @@ window.SidecarCore = (function () {
 
     wrap.append(pre, copy);
     return wrap;
+  }
+
+  // ---- BOLT11 Lightning invoice decoder and preview card -------------------------
+  //
+  // Shared between the Send sheet (sidepanel.js) and the composer/note preview renderer
+  // here, so both validate BIP-173 bech32 checksums and read amount/description/expiry
+  // with one pure-JS decoder.
+
+  // Amount encoded in a BOLT11's human-readable part, in sats. Mirrors invoiceSats()
+  // in background.js — pure string math (no full decode). Returns null for an amountless
+  // invoice, which is a valid thing to be handed.
+  function bolt11Sats(bolt11) {
+    if (!bolt11) return null;
+    // The amount must be followed by a multiplier or the '1' separator. Without that
+    // anchor, an AMOUNTLESS invoice ("lnbc1p3x…") matches its own separator as the
+    // digits and reports 0 sats — i.e. it would claim "Sent 0 sats" for an invoice
+    // whose amount we don't actually know.
+    const m = /^ln(?:bc|tb|bcrt)(\d+)([munp])?1/i.exec(String(bolt11).replace(/^(?:lightning|nostr):/i, '').trim());
+    if (!m || !m[1]) return null;
+    const FACTOR = { m: 1e5, u: 1e2, n: 1e-1, p: 1e-4, '': 1e8 };
+    const sats = Math.round(Number(m[1]) * FACTOR[(m[2] || '').toLowerCase()]);
+    return sats > 0 ? sats : null;
+  }
+
+  // A BOLT11 read far enough to render a card or confirm a payment before it is made:
+  // the amount, the payee's description, and when it expires.
+  //
+  // The bech32 checksum is verified, so a truncated paste or false-positive regex match
+  // reads as "not an invoice" (null) rather than a card with bogus details. The signature
+  // is not verified here: the wallet checks it, and nothing it says changes the card.
+  //
+  // Returns null for anything that is not a well-formed invoice, or:
+  // { sats (null when amountless), timestamp, expiry, expiresAt (unix seconds),
+  //   description (null when absent), descriptionHash (true when only a hash is given) }
+  const BECH32_CHARSET = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
+  function decodeBolt11(raw) {
+    const inv = String(raw || '').replace(/^(?:lightning|nostr):/i, '').trim().toLowerCase();
+    const sep = inv.lastIndexOf('1');
+    if (!/^ln(bc|tb|bcrt)/.test(inv) || sep < 4 || inv.length - sep < 8) return null;
+    const hrp = inv.slice(0, sep);
+    const words = [];
+    for (const c of inv.slice(sep + 1)) {
+      const v = BECH32_CHARSET.indexOf(c);
+      if (v === -1) return null;
+      words.push(v);
+    }
+    // BIP-173's checksum: the polymod over the expanded prefix and the data must be 1.
+    const GEN = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
+    let chk = 1;
+    const step = (v) => {
+      const top = chk >>> 25;
+      chk = ((chk & 0x1ffffff) << 5) ^ v;
+      for (let i = 0; i < 5; i++) if ((top >>> i) & 1) chk ^= GEN[i];
+    };
+    for (const c of hrp) step(c.charCodeAt(0) >>> 5);
+    step(0);
+    for (const c of hrp) step(c.charCodeAt(0) & 31);
+    for (const w of words) step(w);
+    if (chk !== 1) return null;
+
+    // After the checksum: a 35-bit timestamp (7 words), tagged fields, and a 520-bit
+    // signature (104 words) at the end.
+    const data = words.slice(0, -6);
+    if (data.length < 7 + 104) return null;
+    const num = (ws) => ws.reduce((n, w) => n * 32 + w, 0);
+    const timestamp = num(data.slice(0, 7));
+    const fields = data.slice(7, data.length - 104);
+    let description = null;
+    let expiry = 3600; // BOLT11's default when the invoice carries no x field
+    let descriptionHash = false;
+    for (let i = 0; i < fields.length;) {
+      if (i + 3 > fields.length) return null;
+      const type = fields[i];
+      const len = fields[i + 1] * 32 + fields[i + 2];
+      const val = fields.slice(i + 3, i + 3 + len);
+      if (val.length < len) return null;
+      if (type === 13) description = bech32WordsToText(val);      // d
+      else if (type === 6) expiry = num(val);                     // x
+      else if (type === 23) descriptionHash = true;               // h
+      i += 3 + len;
+    }
+    return { sats: bolt11Sats(inv), timestamp, expiry, expiresAt: timestamp + expiry, description, descriptionHash };
+  }
+
+  // 5-bit words to UTF-8 text, dropping the padding bits at the end.
+  function bech32WordsToText(ws) {
+    const out = [];
+    let acc = 0;
+    let bits = 0;
+    for (const w of ws) {
+      acc = (acc << 5) | w;
+      bits += 5;
+      while (bits >= 8) {
+        bits -= 8;
+        out.push((acc >> bits) & 255);
+      }
+      acc &= (1 << bits) - 1;
+    }
+    return new TextDecoder('utf-8').decode(new Uint8Array(out));
+  }
+
+  // Extract valid, deduplicated BOLT11 invoices from note text using PREVIEW_RE so URLs,
+  // fenced code blocks, and inline code automatically take precedence over bare invoices.
+  function extractBolt11Invoices(text) {
+    if (!text || typeof text !== 'string') return [];
+    const re = new RegExp(PREVIEW_RE.source, PREVIEW_RE.flags);
+    const seen = new Set();
+    const out = [];
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      if (!m[5]) continue;
+      const inv = m[5];
+      const key = inv.toLowerCase();
+      if (seen.has(key)) continue;
+      const decoded = decodeBolt11(inv);
+      if (!decoded) continue;
+      seen.add(key);
+      out.push({ invoice: inv, raw: m[0], decoded });
+    }
+    return out;
+  }
+
+  // Remove valid BOLT11 invoice tokens from snippet text (leaving URLs, code blocks,
+  // inline code, and malformed lnbc... strings intact) so rows that render invoice cards
+  // underneath do not also show truncated bech32 noise in the text snippet.
+  function stripBolt11Invoices(text) {
+    if (!text || typeof text !== 'string') return '';
+    const re = new RegExp(PREVIEW_RE.source, PREVIEW_RE.flags);
+    return text.replace(re, (full, _u, _n, _cb, _ci, inv) => {
+      if (!inv) return full;
+      return decodeBolt11(inv) ? '' : full;
+    });
+  }
+
+  function fmtInvoiceExpiry(seconds) {
+    if (seconds < 60) return t('under a minute');
+    if (seconds < 3600) return t('{{count}} min', { count: Math.round(seconds / 60) });
+    if (seconds < 48 * 3600) return t('{{count}} h', { count: Math.round(seconds / 3600) });
+    return tn('{{count}} day', '{{count}} days', Math.round(seconds / 86400));
+  }
+
+  // Interactive Lightning invoice card: header (bolt + title + optional testnet badge +
+  // expiry/expired/paid badge), bold sat amount (or "Any amount"), optional decoded
+  // description, and Pay / Copy / inline QR actions. Falls back to raw inline text when
+  // BOLT11 checksum/structure decoding fails so note content is never dropped.
+  function lightningInvoiceEl(invoice, rawMatch, opts) {
+    const inv = String(invoice || '').trim();
+    const decoded = decodeBolt11(inv);
+    if (!decoded) {
+      return h('span', { className: 'ln-invalid', textContent: rawMatch != null ? rawMatch : inv });
+    }
+
+    const nowSecs = opts && typeof opts.now === 'number' ? opts.now : Math.floor(Date.now() / 1000);
+    const leftSecs = decoded.expiresAt - nowSecs;
+    const isExpired = leftSecs <= 0;
+    const lowerInv = inv.toLowerCase();
+    const netLabel = lowerInv.startsWith('lnbcrt') ? t('Regtest') : lowerInv.startsWith('lntb') ? t('Testnet') : '';
+    const onPay = opts && typeof opts.onPay === 'function' ? opts.onPay : null;
+    const wirePay = opts && typeof opts.wirePay === 'function' ? opts.wirePay : null;
+    const amountSlot = opts && opts.amountSlot ? opts.amountSlot : null;
+
+    const card = h('div', { className: 'ln-card' + (isExpired ? ' ln-expired' : '') });
+    card.dataset.invoice = inv;
+
+    // Header
+    const header = h('div', { className: 'ln-header' });
+    const bolt = icon('zap-filled');
+    bolt.classList.add('ln-bolt');
+    bolt.setAttribute('aria-hidden', 'true');
+    const titleKids = [bolt, h('span', { textContent: t('Lightning Invoice') })];
+    if (netLabel) {
+      titleKids.push(h('span', { className: 'ln-net-badge', textContent: netLabel }));
+    }
+    const title = h('div', { className: 'ln-title' }, titleKids);
+    header.append(title);
+
+    const badge = h('span', { className: 'ln-badge' });
+    if (isExpired) {
+      badge.classList.add('ln-badge--expired');
+      badge.textContent = t('Expired');
+    } else {
+      badge.classList.add('ln-badge--expiry');
+      badge.textContent = t('Expires in {{time}}', { time: fmtInvoiceExpiry(leftSecs) });
+    }
+    header.append(badge);
+    card.append(header);
+
+    // Amount
+    const fmtAmount = (n) => (I18N && typeof I18N.fmtNum === 'function' ? I18N.fmtNum(n) : n.toLocaleString());
+    const amountEl = h('div', {
+      className: 'ln-amount' + (isExpired ? ' ln-amount--expired' : ''),
+      textContent: decoded.sats != null
+        ? t('{{amount}} sats', { amount: fmtAmount(decoded.sats) })
+        : t('Any amount'),
+    });
+    card.append(amountEl);
+
+    // Description (when present)
+    if (decoded.description) {
+      card.append(h('div', { className: 'ln-description', textContent: decoded.description }));
+    }
+
+    // Optional amountless-invoice input slot (shown only while payable)
+    if (amountSlot && !isExpired) {
+      card.append(amountSlot);
+    }
+
+    // Actions: Pay | Copy | QR (primary CTA first, utility icon buttons grouped at end)
+    const actions = h('div', { className: 'ln-actions' });
+
+    const copyBtn = h('button', {
+      type: 'button',
+      className: 'ln-icon-btn',
+      title: t('Copy invoice'),
+      'aria-label': t('Copy invoice'),
+    });
+    copyBtn.append(icon('copy'));
+    copyBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!navigator.clipboard || !navigator.clipboard.writeText) return;
+      navigator.clipboard.writeText(inv).then(() => {
+        copyBtn.innerHTML = '';
+        copyBtn.append(icon('check'));
+        copyBtn.classList.add('ok');
+        setTimeout(() => {
+          if (!copyBtn.isConnected) return;
+          copyBtn.innerHTML = '';
+          copyBtn.append(icon('copy'));
+          copyBtn.classList.remove('ok');
+        }, 1200);
+      }, () => {});
+    });
+
+    const payBtn = h('button', { type: 'button', className: 'ln-pay-btn' });
+    const paintPayBtn = (state) => {
+      payBtn.innerHTML = '';
+      if (state === 'paying') {
+        payBtn.append(h('span', { className: 'ln-spinner', 'aria-hidden': 'true' }), document.createTextNode(' ' + t('Paying…')));
+      } else if (state === 'paid') {
+        payBtn.append(document.createTextNode('✓ ' + t('Paid')));
+      } else if (state === 'zapped') {
+        payBtn.append(document.createTextNode('✓ ' + t('Zapped')));
+      } else if (state === 'expired') {
+        const b = icon('zap-filled');
+        b.setAttribute('aria-hidden', 'true');
+        payBtn.append(b, document.createTextNode(' ' + t('Expired')));
+      } else {
+        const b = icon('zap-filled');
+        b.setAttribute('aria-hidden', 'true');
+        payBtn.append(b, document.createTextNode(' ' + t('Pay')));
+      }
+    };
+
+    const errEl = wirePay ? h('div', { className: 'ln-error' }) : null;
+    const fallbackEl = wirePay ? h('div', { className: 'ln-fallback hidden' }) : null;
+    const markSettled = (kind) => {
+      payBtn.disabled = true;
+      payBtn.classList.remove('primary', 'secondary');
+      payBtn.classList.add('ln-pay-btn--disabled');
+      payBtn.removeAttribute('aria-disabled');
+      paintPayBtn(kind);
+      badge.className = 'ln-badge ln-badge--paid';
+      badge.textContent = (kind === 'zapped' ? t('Zapped') : t('Paid')) + ' ✓';
+      if (!badge.isConnected) header.append(badge);
+      if (amountSlot) amountSlot.classList.add('hidden');
+      if (errEl) errEl.textContent = '';
+      if (fallbackEl) fallbackEl.classList.add('hidden');
+    };
+    const markPaid = () => markSettled('paid');
+    const markZapped = () => markSettled('zapped');
+    const markExpired = () => {
+      card.classList.add('ln-expired');
+      amountEl.classList.add('ln-amount--expired');
+      payBtn.disabled = true;
+      payBtn.classList.remove('primary', 'secondary');
+      payBtn.classList.add('ln-pay-btn--disabled');
+      payBtn.removeAttribute('aria-disabled');
+      paintPayBtn('expired');
+      badge.className = 'ln-badge ln-badge--expired';
+      badge.textContent = t('Expired');
+      if (!badge.isConnected) header.append(badge);
+      if (amountSlot) amountSlot.classList.add('hidden');
+      if (fallbackEl) fallbackEl.classList.add('hidden');
+    };
+    const setPaying = () => {
+      payBtn.disabled = true;
+      paintPayBtn('paying');
+    };
+    const setError = (msg) => {
+      if (errEl) errEl.textContent = msg || '';
+    };
+
+    if (isExpired) {
+      payBtn.classList.add('ln-pay-btn--disabled');
+      payBtn.disabled = true;
+      paintPayBtn('expired');
+    } else if (wirePay) {
+      paintPayBtn('ready');
+    } else if (onPay) {
+      paintPayBtn('ready');
+      let paying = false;
+      let paid = false;
+      payBtn.addEventListener('click', async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (paying || paid) return;
+        paying = true;
+        setPaying();
+        try {
+          const res = await onPay(inv, decoded);
+          if (res && res.ok !== false && res.success !== false) {
+            paid = true;
+            markPaid();
+          } else {
+            payBtn.disabled = false;
+            paintPayBtn('ready');
+          }
+        } catch (_) {
+          payBtn.disabled = false;
+          paintPayBtn('ready');
+        } finally {
+          paying = false;
+        }
+      });
+    } else {
+      // Composer preview: render the same Pay pill readers will see, kept inert so you
+      // cannot accidentally pay your own draft before posting.
+      payBtn.classList.add('ln-pay-btn--preview');
+      payBtn.disabled = true;
+      payBtn.setAttribute('aria-disabled', 'true');
+      paintPayBtn('ready');
+    }
+
+    const qrBtn = h('button', {
+      type: 'button',
+      className: 'ln-icon-btn',
+      title: t('Show QR code'),
+      'aria-label': t('Show QR code'),
+      'aria-expanded': 'false',
+    });
+    qrBtn.append(icon('qr'));
+
+    actions.append(payBtn, copyBtn, qrBtn);
+    card.append(actions);
+    if (errEl) card.append(errEl);
+    if (fallbackEl) card.append(fallbackEl);
+
+    // Inline QR (toggled by QR button, rendered lazily on first open)
+    const qrInline = h('div', { className: 'ln-qr-inline hidden' });
+    const qrInner = h('div', { className: 'ln-qr-inner' });
+    const qrCanvas = h('canvas', { className: 'ln-qr-canvas', width: 192, height: 192 });
+    qrInner.append(qrCanvas);
+    qrInline.append(qrInner, h('p', { className: 'ln-qr-hint', textContent: t('Scan to pay') }));
+    card.append(qrInline);
+
+    let qrDrawn = false;
+    qrBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const open = qrInline.classList.toggle('hidden') === false;
+      qrBtn.classList.toggle('ln-icon-btn--active', open);
+      qrBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open && !qrDrawn) {
+        qrDrawn = true;
+        try {
+          if (window.SidecarQR && typeof window.SidecarQR.draw === 'function') {
+            window.SidecarQR.draw(qrCanvas, inv.toUpperCase(), 192, 'M');
+          }
+        } catch (_) {}
+      }
+    });
+
+    if (wirePay) {
+      wirePay({ card, payBtn, badge, header, errEl, fallbackEl, amountEl, decoded, invoice: inv, isExpired, markPaid, markZapped, markExpired, setPaying, setError, paintPayBtn });
+    }
+
+    return card;
   }
 
   // ---- polls, shared by both composers -------------------------------------------
@@ -7156,6 +7788,10 @@ window.SidecarCore = (function () {
         pushBlock(codeBlockEl(m[3]));
       } else if (m[4]) {
         container.append(codeInlineEl(m[4]));
+      } else if (m[5]) {
+        const card = lightningInvoiceEl(m[5], m[0]);
+        if (card.classList.contains('ln-card')) pushBlock(card);
+        else container.append(card);
       }
       last = PREVIEW_RE.lastIndex;
     }
@@ -8451,5 +9087,6 @@ window.SidecarCore = (function () {
     publishFailed, publishRefusal, publishToRelays, groupRefusals, PUBLISH_CAP_MS,
     refusalLines, acceptedLine, relayReportNode, CHECK_CAP_MS, checkPublishedEvent, relayCheckNode,
     personAka, personMatchScore, personMatchBand, personMatches, rankPersonCandidates, ownAccountCandidates, mergeCandidates,
+    bolt11Sats, decodeBolt11, bech32WordsToText, extractBolt11Invoices, stripBolt11Invoices, lightningInvoiceEl,
   };
 })();

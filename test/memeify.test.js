@@ -1,7 +1,7 @@
 'use strict';
 
-// MEMEIFY UNIT TESTS — pure box geometry, text wrapping, canvas draw/watermark contract,
-// non-destructive staged-media store round-trip, and HTML/font wiring.
+// MEMEIFY UNIT TESTS — pure box geometry, text wrapping, canvas draw contract,
+// crop/rotate/size helpers, non-destructive staged-media store round-trip, and HTML/font wiring.
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -147,7 +147,7 @@ test('wrapLines wraps words, respects newlines, and breaks overlong words by cod
   assert.equal(broken.join(''), '🔥'.repeat(10), 'never splits surrogate pairs');
 });
 
-test('drawMeme draws base image, text boxes, and bottom-right sidecar.top watermark', () => {
+test('drawMeme draws base image and text boxes without any watermark', () => {
   const ctx = fakeCtx();
   const img = { fake: true };
   const boxes = [
@@ -165,25 +165,9 @@ test('drawMeme draws base image, text boxes, and bottom-right sidecar.top waterm
   assert.ok(fills.some((c) => c.text.includes('WHEN THE RELAY')), 'caps box renders uppercase');
   assert.ok(fills.some((c) => c.text.includes('on the first try') && c.fillStyle === '#ffd83d'), 'yellow ink + mixed case');
   assert.equal(fills.length, strokes.length, 'every filled line has a matching border stroke');
+  assert.ok(!fills.some((c) => c.text.toLowerCase().includes('sidecar')), 'never stamps a watermark on exported memes');
 
-  const wm = fills.find((c) => c.text === 'sidecar.top');
-  assert.ok(wm, 'bottom-right sidecar.top watermark is baked into export');
-  assert.equal(wm.textAlign, 'right');
-  assert.equal(wm.textBaseline, 'bottom');
-  assert.ok(wm.x > 750 && wm.x < 800, 'watermark sits inset from right edge');
-  assert.ok(wm.y > 550 && wm.y < 600, 'watermark sits inset from bottom edge');
-  assert.match(wm.font, /Manrope/);
-
-  // Watermark stays readable on standard landscape memes and scales proportionally on high-res photos
-  const hiCtx = fakeCtx();
-  M.drawMeme(hiCtx, img, 2048, 2048, [M.createBox([], { id: 'hi', text: 'TEST' })], { showPlaceholders: false });
-  const hiWm = hiCtx.calls.find((c) => c.op === 'fillText' && c.text === 'sidecar.top');
-  const loPx = parseFloat((wm.font.match(/(\d+(?:\.\d+)?)px/) || [])[1] || '0');
-  const hiPx = parseFloat((hiWm.font.match(/(\d+(?:\.\d+)?)px/) || [])[1] || '0');
-  assert.ok(loPx >= 15, `800x600 watermark (${loPx}px) stays legible in feed previews`);
-  assert.ok(hiPx > loPx * 3, `2048px watermark (${hiPx}px) scales proportionally over 600px (${loPx}px)`);
-
-  // Live preview mode with empty placeholder shows box rect, but NO watermark until text is entered
+  // Live preview mode with empty placeholder shows box rect and no watermark
   const liveCtx = fakeCtx();
   const liveRects = M.drawMeme(liveCtx, img, 600, 400, [M.createBox([], { id: 'empty', text: '' })], {
     showPlaceholders: true,
@@ -193,82 +177,12 @@ test('drawMeme draws base image, text boxes, and bottom-right sidecar.top waterm
   assert.equal(liveRects[0].id, 'empty');
   assert.ok(liveRects[0].left >= 0 && liveRects[0].left + liveRects[0].width <= 1.0001);
   assert.ok(liveRects[0].top >= 0 && liveRects[0].top + liveRects[0].height <= 1.0001);
-  assert.ok(!liveCtx.calls.some((c) => c.op === 'fillText' && c.text === 'sidecar.top'), 'no watermark until caption text is added');
+  assert.ok(!liveCtx.calls.some((c) => c.op === 'fillText' && c.text.toLowerCase().includes('sidecar')), 'no watermark in live preview');
 
-  // Live preview with actual text DOES show the watermark WYSIWYG
-  const liveTextCtx = fakeCtx();
-  M.drawMeme(liveTextCtx, img, 600, 400, [M.createBox([], { id: 'typed', text: 'hello' })], {
-    showPlaceholders: true,
-    placeholderText: 'Meme text',
-  });
-  assert.ok(liveTextCtx.calls.some((c) => c.op === 'fillText' && c.text === 'sidecar.top'), 'live preview shows watermark once text exists');
-
-  // Export mode with empty text draws no text and no watermark (crop/rotate-only edits stay clean)
+  // Export mode with empty text draws no text at all (crop/rotate/size-only edits stay clean)
   const emptyCtx = fakeCtx();
   M.drawMeme(emptyCtx, img, 600, 400, [M.createBox([], { text: '   ' })], { showPlaceholders: false });
   assert.equal(emptyCtx.calls.filter((c) => c.op === 'fillText').length, 0);
-});
-
-test('detectWatermarkTone and drawWatermark switch to dark ink over bright or white corners', () => {
-  function solidCtx(rgba, { width = 800, height = 600, scale = 1 } = {}) {
-    const ctx = fakeCtx();
-    ctx.canvas = { width: Math.round(width * scale), height: Math.round(height * scale) };
-    ctx.getTransform = () => ({ a: scale, b: 0, c: 0, d: scale, e: 0, f: 0 });
-    ctx.sampledRects = [];
-    ctx.getImageData = (x, y, w, h) => {
-      ctx.sampledRects.push({ x, y, w, h });
-      const data = new Uint8ClampedArray(w * h * 4);
-      for (let i = 0; i < data.length; i += 4) {
-        data[i] = rgba[0];
-        data[i + 1] = rgba[1];
-        data[i + 2] = rgba[2];
-        data[i + 3] = rgba[3];
-      }
-      return { data };
-    };
-    return ctx;
-  }
-
-  // Pure white corner -> dark fill + light halo
-  const whiteCtx = solidCtx([255, 255, 255, 255]);
-  assert.equal(M.detectWatermarkTone(whiteCtx, 800, 600), 'dark');
-  M.drawWatermark(whiteCtx, 800, 600);
-  const whiteWm = whiteCtx.calls.find((c) => c.op === 'fillText' && c.text === 'sidecar.top');
-  const whiteStroke = whiteCtx.calls.find((c) => c.op === 'strokeText' && c.text === 'sidecar.top');
-  assert.match(whiteWm.fillStyle, /^rgba\(0,\s*0,\s*0,/, 'white background uses dark watermark fill');
-  assert.match(whiteStroke.strokeStyle, /^rgba\(255,\s*255,\s*255,/, 'white background uses light watermark halo');
-
-  // Bright yellow corner -> dark ink
-  assert.equal(M.detectWatermarkTone(solidCtx([255, 216, 61, 255]), 800, 600), 'dark');
-
-  // Dark corner -> light fill + dark halo
-  const darkCtx = solidCtx([18, 22, 34, 255]);
-  assert.equal(M.detectWatermarkTone(darkCtx, 800, 600), 'light');
-  M.drawWatermark(darkCtx, 800, 600);
-  const darkWm = darkCtx.calls.find((c) => c.op === 'fillText' && c.text === 'sidecar.top');
-  const darkStroke = darkCtx.calls.find((c) => c.op === 'strokeText' && c.text === 'sidecar.top');
-  assert.match(darkWm.fillStyle, /^rgba\(255,\s*255,\s*255,/, 'dark background keeps light watermark fill');
-  assert.match(darkStroke.strokeStyle, /^rgba\(0,\s*0,\s*0,/, 'dark background keeps dark watermark halo');
-
-  // Transparent corner defaults to light ink (with dark halo) rather than misreading (0,0,0,0) as black
-  assert.equal(M.detectWatermarkTone(solidCtx([0, 0, 0, 0]), 800, 600), 'light');
-
-  // Scaled live preview canvas (e.g. 0.5x transform) samples backing-store pixels within canvas bounds
-  const scaledCtx = solidCtx([250, 250, 250, 255], { width: 1000, height: 1000, scale: 0.5 });
-  assert.equal(M.detectWatermarkTone(scaledCtx, 1000, 1000), 'dark');
-  const sr = scaledCtx.sampledRects[0];
-  assert.ok(sr.x + sr.w <= 500 && sr.y + sr.h <= 500, 'scaled sampling stays inside backing canvas bounds');
-  assert.ok(sr.x > 350 && sr.y > 450, 'scaled sampling targets the bottom-right corner');
-
-  // Explicit tone override (used by animated GIF transparent overlay)
-  const gifOverlayCtx = fakeCtx();
-  M.drawMeme(gifOverlayCtx, null, 400, 400, [M.createBox([], { text: 'WHITE GIF' })], {
-    showPlaceholders: false,
-    skipClear: true,
-    watermarkTone: 'dark',
-  });
-  const gifWm = gifOverlayCtx.calls.find((c) => c.op === 'fillText' && c.text === 'sidecar.top');
-  assert.match(gifWm.fillStyle, /^rgba\(0,\s*0,\s*0,/, 'explicit watermarkTone override applies to GIF overlay');
 });
 
 test('downloadFileName picks clean extension and suffix for captioned memes vs edited photos', () => {
@@ -422,7 +336,6 @@ test('every Memeify font family is bundled in fonts.css', () => {
       `fonts.css declares bundled font ${f.family}`
     );
   }
-  assert.ok(fontsCss.includes("'Manrope'") || fontsCss.includes('"Manrope"'), 'fonts.css declares watermark font Manrope');
 });
 
 test('GIF89a codec round-trips animated frames, timing, loop count, transparency, and seed colors', () => {
@@ -733,4 +646,165 @@ test('text alignment and explicit box width support top-left and bottom-right bl
   assert.equal(restored.boxes[1].align, 'right');
   assert.equal(restored.boxes[1].w, 0.42);
 });
+
+test('hasUnsavedChanges detects unapplied text, extra boxes, style/position edits, crop, and rotation', () => {
+  const b0 = M.createBox([]);
+  const baseline = M.serializeMemeState([b0], { rotate: 0, crop: null });
+
+  assert.equal(M.hasUnsavedChanges({ boxes: [M.createBox([])], rotate: 0, crop: null }, baseline), false, 'fresh untouched default box is clean even with a new id');
+  assert.equal(M.hasUnsavedChanges({ boxes: [{ ...b0, text: 'GM' }], rotate: 0, crop: null }, baseline), true, 'typed text marks editor dirty');
+  assert.equal(M.hasUnsavedChanges({ boxes: [b0, M.createBox([b0])], rotate: 0, crop: null }, baseline), true, 'adding a second text box marks editor dirty');
+  assert.equal(M.hasUnsavedChanges({ boxes: [{ ...b0, x: 0.3 }], rotate: 0, crop: null }, baseline), true, 'moving a box marks editor dirty');
+  assert.equal(M.hasUnsavedChanges({ boxes: [{ ...b0, font: 'bangers' }], rotate: 0, crop: null }, baseline), true, 'changing font marks editor dirty');
+  assert.equal(M.hasUnsavedChanges({ boxes: [b0], rotate: 90, crop: null }, baseline), true, 'rotating marks editor dirty');
+  assert.equal(M.hasUnsavedChanges({ boxes: [b0], rotate: 0, crop: { x: 0.1, y: 0.1, w: 0.8, h: 0.8 } }, baseline), true, 'cropping marks editor dirty');
+  assert.equal(M.hasUnsavedChanges({ boxes: [b0], rotate: 0, crop: { x: 0, y: 0, w: 1, h: 1 } }, baseline), false, 'full-frame crop normalizes back to clean');
+
+  // Reopened existing meme is clean until modified
+  const saved = M.serializeMemeState([M.createBox([], { text: 'SAVED', ink: 'yellow' })], { rotate: 90, crop: null });
+  assert.equal(M.hasUnsavedChanges(saved, saved), false, 'reopened applied meme starts clean');
+  assert.equal(M.hasUnsavedChanges({ ...saved, boxes: [{ ...saved.boxes[0], text: 'EDITED' }] }, saved), true, 'editing saved caption marks dirty');
+  assert.equal(M.hasUnsavedChanges({ ...saved, boxes: [] }, saved), true, 'removing saved caption marks dirty');
+  assert.equal(M.hasUnsavedChanges({ ...saved, output: { maxEdge: 800 } }, saved), true, 'changing output size marks dirty');
+  assert.equal(M.hasUnsavedChanges({ ...saved, output: { format: 'image/webp', quality: 0.75 } }, saved), true, 'changing output compression marks dirty');
+});
+
+test('output resize, format, quality, and GIF thinning helpers stay bounded and composable', () => {
+  // Normalization drops defaults and invalid values
+  assert.equal(M.normalizeOutput(null), null);
+  assert.equal(M.normalizeOutput({ maxEdge: 4096, format: 'auto', quality: 0.92, gifColors: 256, gifHalfFps: false }), null, 'an edge past the cap is dropped');
+  assert.deepEqual(M.normalizeOutput({ maxEdge: 2048 }), { maxEdge: 2048 }, 'the cap itself is a valid enlargement target');
+  assert.equal(M.normalizeOutput({ maxEdge: 700 }, { isGif: true }), null, 'GIFs stop at their own 640px cap');
+  assert.deepEqual(M.normalizeOutput({ maxEdge: 800.4, format: 'image/webp', quality: 0.75 }), {
+    maxEdge: 800,
+    format: 'image/webp',
+    quality: 0.75,
+  });
+  assert.deepEqual(M.normalizeOutput({ format: 'image/png', quality: 0.5 }), { format: 'image/png' }, 'PNG drops lossy quality');
+  assert.deepEqual(M.normalizeOutput({ maxEdge: 360, gifColors: 64, gifHalfFps: true }, { isGif: true }), {
+    maxEdge: 360,
+    gifColors: 64,
+    gifHalfFps: true,
+  });
+
+  // Never drops below MIN_DIM (200px), never passes the format cap, preserves aspect ratio
+  assert.equal(M.minAllowedMaxEdge(1200, 800), 300);
+  assert.equal(M.minAllowedMaxEdge(1200, 400), 600);
+  assert.deepEqual(M.resolveOutputDimensions(1200, 800, { maxEdge: 600 }), { width: 600, height: 400 });
+  assert.deepEqual(M.resolveOutputDimensions(1200, 800, { maxEdge: 1600 }), { width: 1600, height: 1067 }, 'enlarges a smaller image');
+  assert.deepEqual(M.resolveOutputDimensions(1200, 800, { maxEdge: 2048 }), { width: 2048, height: 1365 }, 'enlarges up to the static cap');
+  assert.deepEqual(M.resolveOutputDimensions(3000, 2000, { maxEdge: 2048 }), { width: 2048, height: 1365 }, 'a large source still stops at the cap');
+  assert.deepEqual(M.resolveOutputDimensions(220, 266, { maxEdge: 532 }, M.MAX_GIF_EXPORT_EDGE), { width: 440, height: 532 }, 'doubles a small GIF');
+  assert.deepEqual(M.resolveOutputDimensions(220, 266, { maxEdge: 2000 }, M.MAX_GIF_EXPORT_EDGE), { width: 529, height: 640 }, 'GIF enlargement stops at 640');
+  assert.deepEqual(M.resolveOutputDimensions(1200, 400, { maxEdge: 300 }), { width: 600, height: 200 }, 'enforces 200px short-side floor on 3:1');
+  assert.equal(M.maxEdgeForWidth(1200, 800, 600), 600);
+  assert.equal(M.maxEdgeForHeight(1200, 800, 400), 600);
+  assert.equal(M.maxEdgeForWidth(800, 1200, 400), 600);
+  assert.equal(M.maxEdgeForWidth(1200, 800, 1200), null, 'the source width returns Original (null)');
+  assert.equal(M.maxEdgeForWidth(1200, 800, 1800), 1800, 'a wider width enlarges');
+  assert.equal(M.maxEdgeForWidth(1200, 800, 9000), 2048, 'enlarging clamps to the static cap');
+  assert.equal(M.maxEdgeForWidth(220, 266, 440, M.MAX_GIF_EXPORT_EDGE), 532, 'typing 2x the width of a GIF');
+  assert.equal(M.maxEdgeForHeight(220, 266, 5000, M.MAX_GIF_EXPORT_EDGE), 640, 'GIF enlarging clamps to 640');
+  assert.equal(M.doubleEdge(220, 266, M.MAX_GIF_EXPORT_EDGE), 532, '2x offered for a small GIF');
+  assert.equal(M.doubleEdge(320, 240, M.MAX_GIF_EXPORT_EDGE), 640, '2x offered right up to the GIF cap');
+  assert.equal(M.doubleEdge(480, 360, M.MAX_GIF_EXPORT_EDGE), null, 'no 2x when doubling passes 640');
+  assert.equal(M.doubleEdge(1024, 700), 2048, '2x offered right up to the static cap');
+  assert.equal(M.doubleEdge(1200, 800), null, 'no 2x for an image already large enough');
+
+  // Format resolution
+  assert.equal(M.resolveStaticFormat('image/png', true, null), 'image/png');
+  assert.equal(M.resolveStaticFormat('image/png', false, null), 'image/jpeg');
+  assert.equal(M.resolveStaticFormat('image/png', true, 'image/webp'), 'image/webp');
+  assert.equal(M.resolveStaticFormat('image/jpeg', false, 'image/png'), 'image/png');
+
+  // GIF frame thinning preserves total playback duration
+  const gifFrames = [
+    { rgba: new Uint8ClampedArray(16), delayMs: 60 },
+    { rgba: new Uint8ClampedArray(16), delayMs: 80 },
+    { rgba: new Uint8ClampedArray(16), delayMs: 70 },
+    { rgba: new Uint8ClampedArray(16), delayMs: 90 },
+  ];
+  const thinned = M.thinGifFrames(gifFrames);
+  assert.equal(thinned.length, 2);
+  assert.equal(thinned[0].delayMs, 140);
+  assert.equal(thinned[1].delayMs, 160);
+  assert.equal(M.thinGifFrames(gifFrames.slice(0, 3)).length, 3, 'does not thin GIFs with < 4 frames');
+
+  // GIF encoder supports reduced color cap (64 colors) cleanly
+  const fA = new Uint8ClampedArray(4 * 4 * 4);
+  for (let i = 0; i < 16; i++) { fA[i * 4] = (i * 15) & 255; fA[i * 4 + 1] = 80; fA[i * 4 + 2] = 180; fA[i * 4 + 3] = 255; }
+  const gif64 = M.encodeGif({ width: 4, height: 4, frames: [{ rgba: fA, delayMs: 100 }, { rgba: fA, delayMs: 100 }], maxColors: 64 });
+  const dec64 = M.decodeGif(gif64);
+  assert.equal(dec64.width, 4);
+  assert.equal(dec64.height, 4);
+
+  // Byte formatting
+  assert.equal(M.formatBytes(512), '512 B');
+  assert.equal(M.formatBytes(4300), '4.2 KB');
+  assert.equal(M.formatBytes(250 * 1024), '250 KB');
+  assert.equal(M.formatBytes(1.5 * 1024 * 1024), '1.5 MB');
+
+  // Output-only edit counts as a meme edit and round-trips cleanly
+  const outOnly = M.serializeMemeState([], { output: { maxEdge: 800, format: 'image/webp', quality: 0.7 } });
+  assert.equal(M.hasMemeEdits(outOnly), true);
+  assert.equal(M.hasCaptionText(outOnly.boxes), false);
+  const restored = M.deserializeState(outOnly);
+  assert.deepEqual(restored.output, { maxEdge: 800, format: 'image/webp', quality: 0.7 });
+});
+
+test('Size zoom viewport helpers clamp pan bounds, anchor cursor focus, and step cleanly', () => {
+  // Fit (1x) always re-centers pan to (0.5, 0.5)
+  assert.deepEqual(M.clampZoomViewport(1, 0.1, 0.9), { zoom: 1, panX: 0.5, panY: 0.5 });
+  assert.deepEqual(M.clampZoomViewport(0.5, 0.2, 0.8), { zoom: 1, panX: 0.5, panY: 0.5 });
+  assert.deepEqual(M.clampZoomViewport(12, 0, 1), { zoom: 8, panX: 0.0625, panY: 0.9375 });
+
+  // At 4x, pan is bounded to [0.125, 0.875] so the image never pulls off-stage
+  assert.deepEqual(M.clampZoomViewport(4, 0, 1), { zoom: 4, panX: 0.125, panY: 0.875 });
+
+  // Zooming toward a focus point (0.25, 0.75) keeps that exact image point pinned under the cursor
+  const z1 = { zoom: 1, panX: 0.5, panY: 0.5 };
+  const z2 = M.zoomViewportAt(z1, 2, 0.25, 0.75);
+  assert.equal(z2.zoom, 2);
+  // Image coord at cursor (0.25, 0.75) under z2 must still be (0.25, 0.75)
+  const imgXAfter = (z2.panX - 0.5 / z2.zoom) + 0.25 / z2.zoom;
+  const imgYAfter = (z2.panY - 0.5 / z2.zoom) + 0.75 / z2.zoom;
+  assert.ok(Math.abs(imgXAfter - 0.25) < 1e-6);
+  assert.ok(Math.abs(imgYAfter - 0.75) < 1e-6);
+
+  // Full-artboard projection: tall 400x800 portrait inside wide 400x240 artboard (10px inset)
+  // At 2x, portrait widens across artboard (stays horizontally centered) while panning vertically;
+  // at 4x, portrait fills both artboard axes and pans cleanly without overscroll.
+  const fitPortrait = M.computeArtboardFit(400, 240, 400, 800, 10);
+  assert.ok(Math.abs(fitPortrait.fitScale - 220 / 800) < 1e-6);
+  assert.ok(fitPortrait.visW > 3.5 && fitPortrait.visH > 1.05);
+  const p2 = M.clampZoomViewport(2, 0.1, 0.0, fitPortrait);
+  assert.equal(p2.panX, 0.5, 'axis narrower than artboard stays centered');
+  assert.ok(Math.abs(p2.panY - (fitPortrait.visH / 4)) < 1e-6, 'axis taller than artboard clamps to exact edge');
+  const p4 = M.clampZoomViewport(4, 0.0, 1.0, fitPortrait);
+  assert.ok(p4.panX < 0.5 && p4.panX > 0.4, 'at 4x portrait exceeds artboard width and pans horizontally');
+  assert.ok(p4.panY > 0.8, 'at 4x portrait pans vertically to bottom edge');
+
+  // Cursor-anchored zoom with full-artboard bounds keeps clicked image pixel stationary
+  const f1 = M.zoomViewportAt({ zoom: 1, panX: 0.5, panY: 0.5 }, 3, 0.5, 0.2, fitPortrait);
+  const imgYBefore = 0.5 + (0.2 - 0.5) * fitPortrait.visH;
+  const imgYArtAfter = f1.panY + (0.2 - 0.5) * (fitPortrait.visH / 3);
+  assert.ok(Math.abs(imgYArtAfter - imgYBefore) < 1e-6);
+
+  // Stepping zoom levels in/out traverses SIZE_ZOOM_STEPS cleanly
+  assert.equal(M.stepZoomLevel(1, 1), 1.5);
+  assert.equal(M.stepZoomLevel(1.5, 1), 2);
+  assert.equal(M.stepZoomLevel(8, 1), 8);
+  assert.equal(M.stepZoomLevel(2, -1), 1.5);
+  assert.equal(M.stepZoomLevel(1.5, -1), 1);
+  assert.equal(M.stepZoomLevel(1, -1), 1);
+
+  // Labels
+  assert.equal(M.formatZoomLabel(1), 'Fit');
+  assert.equal(M.formatZoomLabel(1.5), '1.5×');
+  assert.equal(M.formatZoomLabel(2), '2×');
+  assert.equal(M.formatZoomLabel(4.02), '4×');
+});
+
+
+
 

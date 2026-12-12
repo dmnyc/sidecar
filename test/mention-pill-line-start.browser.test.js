@@ -69,7 +69,63 @@ test('a pill that starts a line can be joined to the line above, and is kept', o
     await sleep(700);
     assert.equal(await tab.evaluate(SHOWN), 'If your media uploads hit<br>Hi <pill>@nostr.build</pill>&nbsp;');
     const saved = await x.message({ type: 'SIDECAR_SECRET_GET', store: 'drafts' }).catch(() => null);
-    assert.ok(!JSON.stringify(saved || {}).includes('\\u200b') && !JSON.stringify(saved || {}).includes('​'), 'the anchor was saved with the draft');
+    assert.ok(!JSON.stringify(saved || {}).includes('\\u200b') && !JSON.stringify(saved || {}).includes('\u200B'), 'the anchor was saved with the draft');
+
+    // Forward Delete on the line above a pill-starting line must pull the pill up across EVERY
+    // line-break encoding browsers produce: literal \n (Shift+Enter / paste), <div> blocks,
+    // bare pills after a <div>, empty text / style-span wrappers, and Backspace symmetrically.
+    const SHAPES = [
+      ['literal newline in same text node', `ed.append(T('above\\n'), P(), T('\\u00a0word')); set(ed.firstChild, 5)`, 'above^[@derekross] word'],
+      ['separate literal newline text node', `ed.append(T('above'), T('\\n'), P(), T('\\u00a0word')); set(ed.firstChild, 5)`, 'above^[@derekross] word'],
+      ['blank line via literal newline', `ed.append(T('\\n'), P(), T('\\u00a0word')); set(ed.firstChild, 0)`, '^[@derekross] word'],
+      ['blank line above pill via double newline', `ed.append(T('above\\n\\n'), P(), T('\\u00a0word')); set(ed.firstChild, 6)`, 'above\n^[@derekross] word'],
+      ['bare text above <div>pill</div>', `ed.append(T('above'), D(P(), T('\\u00a0word'))); set(ed.firstChild, 5)`, 'above^[@derekross] word'],
+      ['<div>above</div> above bare pill', `ed.append(D(T('above')), P(), T('\\u00a0word')); set(ed.firstChild.firstChild, 5)`, 'above^[@derekross] word'],
+      ['<div>above</div> above anchored bare pill', `ed.append(D(T('above')), T('\\u200B'), P(), T('\\u00a0word')); set(ed.firstChild.firstChild, 5)`, 'above^[@derekross] word'],
+      ['blank <div><br></div> above bare pill', `ed.append(D(BR()), P(), T('\\u00a0word')); set(ed.firstChild, 0)`, '^[@derekross] word'],
+      ['blank <br> above <div>pill</div>', `ed.append(BR(), D(T('\\u200B'), P(), T('\\u00a0word'))); set(ed, 0)`, '^[@derekross] word'],
+      ['Chrome merge-span anchor before pill', `const s=document.createElement('span'); s.style.backgroundColor='rgba(0,0,0,0)'; s.textContent='\\u200B'; ed.append(T('above'), D(s, P(), T('\\u00a0word'))); set(ed.firstChild, 5)`, 'above^[@derekross] word'],
+      ['<br> followed by empty text node and pill', `ed.append(T('above'), BR(), T(''), P(), T('\\u00a0word')); set(ed.firstChild, 5)`, 'above^[@derekross] word'],
+      ['Backspace at start of pill line after literal newline', `ed.append(T('above\\n'), T('\\u200B'), P(), T('\\u00a0word')); set(ed.childNodes[1], 1)`, 'above^[@derekross] word', { key: 'Backspace' }],
+      ['Backspace at start of bare pill line after <div>', `ed.append(D(T('above')), T('\\u200B'), P(), T('\\u00a0word')); set(ed.childNodes[1], 1)`, 'above^[@derekross] word', { key: 'Backspace' }],
+      ['Backspace at start of <div> pill line after bare text', `ed.append(T('above'), D(T('\\u200B'), P(), T('\\u00a0word'))); set(ed.childNodes[1].firstChild, 1)`, 'above^[@derekross] word', { key: 'Backspace' }],
+    ];
+    for (const [label, setup, want, keyOpts] of SHAPES) {
+      await tab.evaluate(`(() => {
+        const ed = document.querySelector('.compose-editor');
+        ed.innerHTML = '';
+        const T = (s) => document.createTextNode(s);
+        const BR = () => document.createElement('br');
+        const D = (...c) => { const d = document.createElement('div'); d.append(...c); return d; };
+        const P = () => { const p = document.createElement('span'); p.className='mention-pill'; p.contentEditable='false'; p.dataset.bech32='nostr:npub1example'; p.textContent='@derekross'; return p; };
+        const set = (n, o) => { const r = document.createRange(); r.setStart(n, o); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r); };
+        ed.focus();
+        ${setup};
+      })()`);
+      await sleep(50);
+      await tab.press(keyOpts ? keyOpts.key : 'Delete', keyOpts || {});
+      await sleep(80);
+      await tab.type('^');
+      await sleep(60);
+      const got = await tab.evaluate(`(() => {
+        const ed = document.querySelector('.compose-editor');
+        return {
+          hasPill: !!ed.querySelector('.mention-pill'),
+          shown: ed.innerHTML
+            .replace(/\\u200B/g, '')
+            .replace(/<span[^>]*data-bech32[^>]*>([^<]*)<\\/span>/g, '[$1]')
+            .replace(/<span[^>]*>([^<]*)<\\/span>/g, '$1')
+            .replace(/&nbsp;/g, ' ')
+            .replace(/<\\/?div>/g, ''),
+          ser: SidecarCore.serializeEditor(ed),
+        };
+      })()`);
+      assert.equal(got.hasPill, true, `${label}: pill must survive (got ${got.shown})`);
+      assert.equal(got.shown, want, `${label}: expected ${JSON.stringify(want)}, got ${JSON.stringify(got.shown)}`);
+      assert.ok(!got.ser.includes('\u200B'), `${label}: serializer never leaks anchor`);
+      assert.ok(got.ser.includes('nostr:npub1example'), `${label}: serializer keeps mention bech32`);
+    }
+
     assert.deepEqual(x.errors, []);
   } finally { x.close(); }
 });

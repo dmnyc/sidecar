@@ -20,12 +20,12 @@ const { openVault, loadGlobals } = require(path.join(DIR, 'capture.js'));
 
 const NT = loadGlobals();
 
-// The panel's own invoice reader, lifted from the source so the test asks the code that will
-// actually read the invoice.
+// The shared invoice reader, lifted from composer-core.js so the test asks the code that
+// actually reads the invoice in both the Send sheet and composer preview.
 function panelDecoder() {
-  const src = fs.readFileSync(path.join(ROOT, 'sidepanel.js'), 'utf8');
+  const src = fs.readFileSync(path.join(ROOT, 'composer-core.js'), 'utf8');
   const a = src.indexOf('const BECH32_CHARSET');
-  const b = src.indexOf('// "Expires in');
+  const b = src.indexOf('function lightningInvoiceEl(');
   const s0 = src.indexOf('function bolt11Sats');
   const sats = src.slice(s0, src.indexOf('\n  }\n', s0) + 5);
   const ctx = { TextDecoder };

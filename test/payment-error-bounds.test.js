@@ -101,6 +101,20 @@ test('NWC asSentence replaces technical wallet dumps with a plain sentence and k
   assert.equal(ctx.f('insufficient balance'), 'Insufficient balance.');
   assert.equal(ctx.f('already paid.'), 'Already paid.');
   assert.equal(ctx.f('The transaction requested was not found.'), 'The transaction requested was not found.');
+
+  assert.equal(
+    ctx.f('Received payment failed event: RecipientRejected.'),
+    'Invoice already paid or canceled.'
+  );
+  assert.equal(
+    ctx.f('FAILURE_REASON_INCORRECT_PAYMENT_DETAILS'),
+    'Invoice already paid or canceled.'
+  );
+  assert.equal(ctx.f('Received payment failed event: RouteNotFound.'), 'No route found.');
+  assert.equal(ctx.f('Received payment failed event: RetriesExhausted.'), 'Payment failed after retries.');
+  assert.equal(ctx.f('Received payment failed event: PaymentExpired.'), 'Payment timed out.');
+  assert.equal(ctx.f('FAILURE_REASON_INSUFFICIENT_BALANCE'), 'Insufficient balance.');
+  assert.equal(ctx.f('Received payment failed event: SendingFailed.'), 'Payment failed.');
 });
 
 test('CLINK offer refusal falls back to plain wording on technical dumps and keeps short human reasons', async () => {

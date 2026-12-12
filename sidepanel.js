@@ -359,6 +359,10 @@
     // first edition of On the Origin of Species, Chapter XIV, final sentence. A writer the
     // list did not already have.
     { text: '…from so simple a beginning endless forms most beautiful and most wonderful have been, and are being, evolved.', who: 'Charles Darwin, 1859' },
+    // 1.20.3. Checked against the Project Gutenberg text of In Memoriam (Edward Moxon, 1850),
+    // canto XXVII, its last two lines run together as the Dickinson entry is. A writer the
+    // list did not already have.
+    { text: '’Tis better to have loved and lost than never to have loved at all.', who: 'Alfred Tennyson, 1850' },
   ];
 
   // NEVER THE SAME ONE TWICE RUNNING. Independent draws from a short list collide often
@@ -9307,7 +9311,10 @@
   }
 
   function cleanSnippet(content) {
-    return content
+    const base = window.SidecarCore && typeof window.SidecarCore.stripBolt11Invoices === 'function'
+      ? window.SidecarCore.stripBolt11Invoices(content)
+      : content;
+    return base
       .replace(/nostr:((?:npub1|nprofile1)[0-9a-z]+)/g, (_, run) => {
         try {
           // The key alone, read to its checksum; a word joined onto it stays a word.
@@ -11651,6 +11658,9 @@
             h('div', { className: 'notif-media-chip', textContent: (isVideo ? '🎬 ' : '🎵 ') + (isVideo ? 'Video' : 'Audio') })
           );
         }
+        const stopInv = (e) => { e.preventDefault(); e.stopPropagation(); };
+        const invWrap = buildNotifInvoices(ev.content, stopInv, ev);
+        if (invWrap) item.appendChild(invWrap);
       }
 
       // What you reacted with, under the note. Built for every note-like row (empty and
@@ -11754,7 +11764,11 @@
                 return;
               }
               const text = cleanSnippet(got.content || '');
-              body.textContent = text || '(no text)';
+              const invWrap = buildNotifInvoices(got.content || '', stop);
+              if (text) body.textContent = text;
+              else if (invWrap) body.classList.add('hidden');
+              else body.textContent = '(no text)';
+              if (invWrap) note.appendChild(invWrap);
             });
           }
         }
@@ -12099,6 +12113,263 @@
           }
         }
       });
+    }
+
+    function isAlreadyPaidError(err) {
+      if (!err || !err.walletDenied || err.overLimit) return false;
+      const code = String(err.code || '').toUpperCase();
+      if (code === 'ALREADY_PAID' || code === 'INVOICE_ALREADY_PAID') return true;
+      const msg = String(err.message || '');
+      return /\b(?:already paid|paid or canceled|invoice paid|already settled|recipientrejected|incorrectpaymentdetails)\b/i.test(msg);
+    }
+
+    // Wire a single bell invoice card to Sidecar's NWC wallet with the same safety gates
+    // as Send: already-paid lock, expiry re-check at tap time, MAX_PAY_SATS cap,
+    // largeSendGate double-confirm, payment flight bar, and local paymeta persistence.
+    function wireNotifInvoicePay(ctl, inv, decoded, amountInput, stop, noteEv) {
+      if (ctl.isExpired) return;
+      let paid = false;
+      let paying = false;
+      let fallbackSats = 0;
+      const markCardPaid = () => {
+        paid = true;
+        fallbackSats = 0;
+        ctl.markPaid();
+      };
+      const markCardZapped = () => {
+        paid = true;
+        fallbackSats = 0;
+        ctl.markZapped();
+      };
+      // Expose so paying the same invoice on another row in this sheet marks every copy paid.
+      ctl.card._lnMarkPaid = markCardPaid;
+
+      const invPay = ctl.payBtn;
+      const paySatsNow = () => {
+        if (paid || paying) return 0;
+        if (Math.floor(Date.now() / 1000) > decoded.expiresAt) return 0;
+        return decoded.sats != null ? decoded.sats : parseInt(amountInput.value, 10) || 0;
+      };
+      const invGate = largeSendGate(invPay, {
+        sats: paySatsNow,
+        label: () => tSec('Pay'),
+        confirmLabel: tSec('Confirm'),
+        refuse: (msg) => { ctl.setError(msg); },
+      });
+
+      const invZap = h('button', { type: 'button', className: 'ln-zap-fallback' });
+      const invZapLimit = () => (typeof largeSendSats === 'number' && largeSendSats >= 1 ? largeSendSats : LARGE_SEND_SATS);
+      const invZapLabel = (n) => tn('Zap {{count}} sat instead', 'Zap {{count}} sats instead', n || 1);
+      const invZapGate = largeSendGate(invZap, {
+        sats: () => (paid || paying ? 0 : fallbackSats),
+        label: (n) => (n >= invZapLimit() ? tSec('Send zap') : invZapLabel(n)),
+        confirmLabel: (n) => invZapLabel(n),
+        refuse: (msg) => { ctl.setError(msg); },
+      });
+      if (ctl.fallbackEl) ctl.fallbackEl.appendChild(invZap);
+      const hideZapFallback = () => {
+        fallbackSats = 0;
+        if (ctl.fallbackEl) ctl.fallbackEl.classList.add('hidden');
+      };
+      const showZapFallback = (sats) => {
+        if (!ctl.fallbackEl || !noteEv || !noteEv.id || !sats || sats < 1) return;
+        const who = zapSender(noteEv);
+        const me = state && state.activePubkey;
+        if (!who || (me && who === me)) return;
+        fallbackSats = sats;
+        invZap.disabled = false;
+        invZapGate.paint();
+        ctl.fallbackEl.classList.remove('hidden');
+      };
+
+      if (amountInput) amountInput.addEventListener('input', invGate.paint);
+      if (amountInput) amountInput.addEventListener('input', hideZapFallback);
+      invGate.paint();
+
+      paidHere(inv).then((meta) => {
+        if (!meta || !ctl.card.isConnected || paid || paying) return;
+        markCardPaid();
+      }).catch(() => {});
+
+      invPay.addEventListener('click', async (e) => {
+        stop(e);
+        if (paid || paying) return;
+        ctl.setError('');
+        hideZapFallback();
+        if (Math.floor(Date.now() / 1000) > decoded.expiresAt) {
+          ctl.markExpired();
+          ctl.setError(tSec('This invoice has expired. Ask for a new one.'));
+          return;
+        }
+        if (decoded.sats != null && decoded.sats > MAX_PAY_SATS) {
+          ctl.setError(overPayLimitText());
+          return;
+        }
+        if (await paidHere(inv).catch(() => null)) {
+          markCardPaid();
+          ctl.setError(tSec('This invoice has already been paid.'));
+          return;
+        }
+        let amountMsat;
+        let paySats;
+        if (decoded.sats == null) {
+          const sats = parseInt(amountInput.value, 10);
+          if (!sats || sats < 1) {
+            ctl.setError(tSec('This invoice has no amount. Enter one in sats.'));
+            return;
+          }
+          amountMsat = sats * 1000;
+          paySats = sats;
+        } else {
+          paySats = decoded.sats;
+        }
+        if (!invGate.pass(paySats)) return;
+
+        paying = true;
+        ctl.setPaying();
+        let flight = null;
+        try {
+          const client = await ensureNwc();
+          if (!client) throw new Error(t('Wallet unavailable. Reconnect in the Wallet tab.'));
+          flight = beginPaymentFlight(
+            paySats != null ? tSec('Sending {{amount}} sats', { amount: fmtSats(paySats) }) : tSec('Sending payment')
+          );
+          const res = await client.payInvoice(inv, amountMsat);
+          const feeMsat = res && res.fees_paid;
+          await savePayMeta(inv, {
+            comment: decoded.description || '',
+            feeMsat,
+            paid: true,
+          });
+          paying = false;
+          const sheet = ctl.card.closest('#modal');
+          if (sheet) {
+            const key = inv.toLowerCase();
+            sheet.querySelectorAll('.ln-card').forEach((el) => {
+              if ((el.dataset.invoice || '').toLowerCase() === key && typeof el._lnMarkPaid === 'function') {
+                el._lnMarkPaid();
+              }
+            });
+          } else {
+            markCardPaid();
+          }
+          flight.settle(
+            true,
+            (paySats != null ? tSec('Sent {{amount}} sats', { amount: fmtSats(paySats) }) : tSec('Payment sent')) +
+              (feeMsat != null ? ' · ' + tSec('fee {{fee}}', { fee: fmtFeeMsat(feeMsat) }) : '')
+          );
+          lightningStrike();
+          renderWallet();
+          renderPinnedBalanceBar();
+        } catch (e2) {
+          paying = false;
+          const alreadyPaid = isAlreadyPaidError(e2);
+          const reason = !alreadyPaid && amountMsat && e2 && e2.walletDenied && !e2.overLimit
+            ? tSec('Your wallet may not pay an invoice without an amount. Ask for one that states it.') + ' ' + e2.message
+            : (e2 && e2.message ? e2.message : tSec('Payment failed'));
+          if (flight) flight.settle(false, null, reason);
+          surfacePaymentFailure(reason);
+          ctl.setError(reason);
+          invPay.disabled = false;
+          invGate.paint();
+          if (alreadyPaid && paySats >= 1) showZapFallback(paySats);
+        }
+      });
+
+      invZap.addEventListener('click', async (e) => {
+        stop(e);
+        if (paid || paying || !fallbackSats || !noteEv) return;
+        const sats = fallbackSats;
+        ctl.setError('');
+        if (!invZapGate.pass(sats)) return;
+
+        paying = true;
+        invPay.disabled = true;
+        invZap.disabled = true;
+        invZap.textContent = t('Zapping…');
+        const who = zapSender(noteEv);
+        const from = state && state.activePubkey;
+        let flight = null;
+        let zapStarted = false;
+        try {
+          const { profile, answered } = await zapRecipientProfile(who);
+          if (!profile && !answered) throw new Error(t('Could not load their profile.'));
+          const lud = (profile && typeof profile.lud16 === 'string' && profile.lud16.trim()) || '';
+          if (!lud) throw Object.assign(new Error(t('They have no lightning address.')), { noFallbackRetry: true });
+          const p = await lnAddressParams(lud);
+          if (!p.zappable) throw Object.assign(new Error(t('Their lightning address cannot receive zaps.')), { noFallbackRetry: true });
+          const refused = zapAmountRefusal(sats, p);
+          if (refused) throw Object.assign(new Error(refused), { noFallbackRetry: true });
+          const client = await ensureNwc();
+          if (!client) throw new Error(t('Wallet unavailable. Reconnect in the Wallet tab.'));
+          flight = beginPaymentFlight(tSec('Zapping {{amount}} sats', { amount: fmtSats(sats) }));
+          markNoteZap(noteEv.id, 'start', from);
+          zapStarted = true;
+          // `event: noteEv` adds the e tag so the receipt attaches to the note that
+          // carried the already-paid invoice, not just the author's profile.
+          const zapInv = await zapInvoice({
+            addr: lud,
+            msats: sats * 1000,
+            comment: '',
+            recipientPubkey: who,
+            event: noteEv,
+          });
+          const res = await client.payInvoice(zapInv);
+          await savePayMeta(zapInv, {
+            zapPubkey: who,
+            zapEvent: noteEv.id,
+            zapFrom: from,
+            address: lud,
+            comment: '',
+            feeMsat: res && res.fees_paid,
+          });
+          paying = false;
+          markNoteZap(noteEv.id, 'ok', from, zapInv, sats);
+          markCardZapped();
+          flight.settle(true, tSec('Zapped {{amount}} sats', { amount: fmtSats(sats) }));
+          lightningStrike();
+          renderWallet();
+          renderPinnedBalanceBar();
+        } catch (e2) {
+          paying = false;
+          if (zapStarted) markNoteZap(noteEv.id, 'fail', from);
+          const reason = e2 && e2.message ? e2.message : t('They cannot be zapped.');
+          if (flight) {
+            flight.settle(false, null, reason);
+            surfacePaymentFailure(reason);
+          }
+          ctl.setError(reason);
+          invPay.disabled = false;
+          invGate.paint();
+          if (e2 && e2.noFallbackRetry) {
+            hideZapFallback();
+          } else {
+            invZap.disabled = false;
+            invZapGate.paint();
+          }
+        }
+      });
+    }
+
+    function buildNotifInvoices(content, stop, noteEv) {
+      if (!window.SidecarCore || typeof window.SidecarCore.extractBolt11Invoices !== 'function') return null;
+      const invoices = window.SidecarCore.extractBolt11Invoices(content);
+      if (!invoices.length) return null;
+      const wrap = h('div', { className: 'notif-invoices' });
+      // The row is an anchor that opens the note in a client. Stop every click inside
+      // the invoice strip (card body, inputs, disabled buttons, gaps) so tapping around
+      // an invoice never opens a tab behind the bell.
+      wrap.addEventListener('click', stop);
+      for (const { invoice: inv, raw, decoded } of invoices) {
+        const amountInput = decoded.sats == null ? satsInput(tSec('Amount in sats')) : null;
+        if (amountInput) amountInput.className = 'ln-amount-input';
+        const card = window.SidecarCore.lightningInvoiceEl(inv, raw, {
+          amountSlot: amountInput,
+          wirePay: (ctl) => wireNotifInvoicePay(ctl, inv, decoded, amountInput, stop, noteEv),
+        });
+        wrap.appendChild(card);
+      }
+      return wrap;
     }
 
     openModal((modal) => {
@@ -27869,100 +28140,9 @@
   const isLnInvoice = (v) => /^ln(bc|tb)[0-9]/i.test(v);
   const isLnAddress = (v) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
 
-  // Amount encoded in a BOLT11's human-readable part, in sats. Mirrors invoiceSats()
-  // in background.js — the panel pays invoices the user pasted, so it needs to read
-  // the amount for its own confirmation, and this is pure string math (no decode).
-  // Returns null for an amountless invoice, which is a valid thing to be handed.
-  function bolt11Sats(bolt11) {
-    if (!bolt11) return null;
-    // The amount must be followed by a multiplier or the '1' separator. Without that
-    // anchor, an AMOUNTLESS invoice ("lnbc1p3x…") matches its own separator as the
-    // digits and reports 0 sats — i.e. it would claim "Sent 0 sats" for an invoice
-    // whose amount we don't actually know.
-    const m = /^ln(?:bc|tb|bcrt)(\d+)([munp])?1/i.exec(String(bolt11).replace(/^lightning:/i, '').trim());
-    if (!m || !m[1]) return null;
-    const FACTOR = { m: 1e5, u: 1e2, n: 1e-1, p: 1e-4, '': 1e8 };
-    const sats = Math.round(Number(m[1]) * FACTOR[(m[2] || '').toLowerCase()]);
-    return sats > 0 ? sats : null;
-  }
-
-  // A BOLT11 read far enough to confirm a payment before it is made: the amount, the
-  // payee's description, and when it expires. Send used to pay a pasted invoice without
-  // showing any of it; the amount first appeared in the toast, after the money had left.
-  //
-  // The bech32 checksum is verified, so a truncated or mistyped paste reads as "not an
-  // invoice" rather than as an invoice with the wrong details. The signature is not: the
-  // wallet checks it, and nothing it says is something the payer could act on here.
-  // Returns null for anything that is not a well-formed invoice.
-  //
-  // { sats (null when amountless), timestamp, expiry, expiresAt (unix seconds),
-  //   description (null when absent), descriptionHash (true when only a hash is given) }
-  const BECH32_CHARSET = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
-  function decodeBolt11(raw) {
-    const inv = String(raw || '').replace(/^lightning:/i, '').trim().toLowerCase();
-    const sep = inv.lastIndexOf('1');
-    if (!/^ln(bc|tb|bcrt)/.test(inv) || sep < 4 || inv.length - sep < 8) return null;
-    const hrp = inv.slice(0, sep);
-    const words = [];
-    for (const c of inv.slice(sep + 1)) {
-      const v = BECH32_CHARSET.indexOf(c);
-      if (v === -1) return null;
-      words.push(v);
-    }
-    // BIP-173's checksum: the polymod over the expanded prefix and the data must be 1.
-    const GEN = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
-    let chk = 1;
-    const step = (v) => {
-      const top = chk >>> 25;
-      chk = ((chk & 0x1ffffff) << 5) ^ v;
-      for (let i = 0; i < 5; i++) if ((top >>> i) & 1) chk ^= GEN[i];
-    };
-    for (const c of hrp) step(c.charCodeAt(0) >>> 5);
-    step(0);
-    for (const c of hrp) step(c.charCodeAt(0) & 31);
-    for (const w of words) step(w);
-    if (chk !== 1) return null;
-
-    // After the checksum: a 35-bit timestamp (7 words), tagged fields, and a 520-bit
-    // signature (104 words) at the end.
-    const data = words.slice(0, -6);
-    if (data.length < 7 + 104) return null;
-    const num = (ws) => ws.reduce((n, w) => n * 32 + w, 0);
-    const timestamp = num(data.slice(0, 7));
-    const fields = data.slice(7, data.length - 104);
-    let description = null;
-    let expiry = 3600; // BOLT11's default when the invoice carries no x field
-    let descriptionHash = false;
-    for (let i = 0; i < fields.length;) {
-      if (i + 3 > fields.length) return null;
-      const type = fields[i];
-      const len = fields[i + 1] * 32 + fields[i + 2];
-      const val = fields.slice(i + 3, i + 3 + len);
-      if (val.length < len) return null;
-      if (type === 13) description = bech32WordsToText(val);      // d
-      else if (type === 6) expiry = num(val);                     // x
-      else if (type === 23) descriptionHash = true;               // h
-      i += 3 + len;
-    }
-    return { sats: bolt11Sats(inv), timestamp, expiry, expiresAt: timestamp + expiry, description, descriptionHash };
-  }
-
-  // 5-bit words to UTF-8 text, dropping the padding bits at the end.
-  function bech32WordsToText(ws) {
-    const out = [];
-    let acc = 0;
-    let bits = 0;
-    for (const w of ws) {
-      acc = (acc << 5) | w;
-      bits += 5;
-      while (bits >= 8) {
-        bits -= 8;
-        out.push((acc >> bits) & 255);
-      }
-      acc &= (1 << bits) - 1;
-    }
-    return new TextDecoder('utf-8').decode(new Uint8Array(out));
-  }
+  // Shared BOLT11 decoder lives in composer-core.js so both the Send sheet and the
+  // composer/note preview cards use the same BIP-173 checksum & tag parser.
+  const { bolt11Sats, decodeBolt11 } = window.SidecarCore;
 
   // "Expires in …" for the invoice card: coarse on purpose, since it is read once.
   function fmtExpiresIn(seconds) {
@@ -30117,7 +30297,7 @@
       // signal above. A press still reaches pass(), which says why and pays nothing.
       button.setAttribute('aria-disabled', String(over));
       const ask = !over && n >= limit() && !(armed && armed.sats === n);
-      button.textContent = ask ? confirmLabel : label(n);
+      button.textContent = ask ? (typeof confirmLabel === 'function' ? confirmLabel(n) : confirmLabel) : label(n);
       button.classList.toggle('primary', !ask);
       button.classList.toggle('secondary', ask);
     }

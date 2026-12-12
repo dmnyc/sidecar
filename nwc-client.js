@@ -165,6 +165,24 @@
     function asSentence(msg) {
       const clean = String(msg).replace(/\s+/g, ' ').trim();
       if (!clean) return clean;
+      if (/\b(?:RecipientRejected|IncorrectPaymentDetails|incorrect_or_unknown_payment_details|FAILURE_REASON_INCORRECT_PAYMENT_DETAILS)\b/i.test(clean)) {
+        return 'Invoice already paid or canceled.';
+      }
+      if (/\b(?:RouteNotFound|FAILURE_REASON_NO_ROUTE)\b/i.test(clean)) {
+        return 'No route found.';
+      }
+      if (/\bRetriesExhausted\b/i.test(clean)) {
+        return 'Payment failed after retries.';
+      }
+      if (/\b(?:PaymentExpired|FAILURE_REASON_TIMEOUT)\b/i.test(clean)) {
+        return 'Payment timed out.';
+      }
+      if (/\b(?:InsufficientBalance|FAILURE_REASON_INSUFFICIENT_BALANCE)\b/i.test(clean)) {
+        return 'Insufficient balance.';
+      }
+      if (/^Received payment failed event:\s*[A-Za-z0-9_]+\.?$/i.test(clean)) {
+        return 'Payment failed.';
+      }
       const noisy = clean.length > 140
         || /(?:^|\s)--[a-z][a-z0-9._-]*/i.test(clean)
         || /\bUsage:\s|\s\|\s|\bexited\b[^.]{0,40}\bcode\s+\d+|\bexit\s+(?:code|status)\s+\d+/i.test(clean)

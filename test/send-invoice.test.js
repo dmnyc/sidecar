@@ -20,23 +20,24 @@ const vm = require('node:vm');
 const { withI18n } = require('./helpers/i18n.js');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'sidepanel.js'), 'utf8');
-function liftFn(decl) {
-  const at = source.indexOf(decl);
+const coreSource = fs.readFileSync(path.join(__dirname, '..', 'composer-core.js'), 'utf8');
+function liftFn(decl, from = source) {
+  const at = from.indexOf(decl);
   if (at === -1) throw new Error('Could not find ' + decl);
   // The body's brace, not the first one: largeSendGate destructures its options.
-  const open = source.indexOf(') {', at) + 2;
+  const open = from.indexOf(') {', at) + 2;
   let depth = 0;
-  for (let j = open; j < source.length; j++) {
-    if (source[j] === '{') depth++;
-    else if (source[j] === '}' && --depth === 0) return source.slice(at, j + 1);
+  for (let j = open; j < from.length; j++) {
+    if (from[j] === '{') depth++;
+    else if (from[j] === '}' && --depth === 0) return from.slice(at, j + 1);
   }
   throw new Error('Unbalanced braces after ' + decl);
 }
 const DECODER = [
-  source.match(/const BECH32_CHARSET = '[^']*';/)[0],
-  liftFn('function bolt11Sats('),
-  liftFn('function decodeBolt11('),
-  liftFn('function bech32WordsToText('),
+  coreSource.match(/const BECH32_CHARSET = '[^']*';/)[0],
+  liftFn('function bolt11Sats(', coreSource),
+  liftFn('function decodeBolt11(', coreSource),
+  liftFn('function bech32WordsToText(', coreSource),
   liftFn('function fmtExpiresIn('),
 ].join('\n');
 
@@ -387,10 +388,10 @@ test('BESIDE AN AMOUNT FIELD THE BUTTON ASKS WITH A SHORT WORD, AND KEEPS ITS OW
 test('EVERY SEND THE PANEL MAKES GOES THROUGH A GATE, BEFORE ANYTHING IS SPENT', () => {
   const bare = source.replace(/^\s*\/\/.*$/gm, '');
   const gates = (bare.match(/const (\w+) = largeSendGate\((\w+),/g) || []).map((g) => g.match(/largeSendGate\((\w+)/)[1]).sort();
-  // The Send sheet, the CLINK offer, the profile zap, the notification zap, the creator zap.
-  assert.deepEqual(gates, ['offerPay', 'pay', 'send', 'send', 'send']);
+  // The Send sheet, the CLINK offer, the profile zap, the notification zap, the notification invoice card (pay + zap fallback), the creator zap.
+  assert.deepEqual(gates, ['invPay', 'invZap', 'offerPay', 'pay', 'send', 'send', 'send']);
   // Each gate is repainted when its amount changes, or it could not ask before a press.
-  assert.equal((bare.match(/\.addEventListener\('input', (refreshPay|\w+Gate\.paint)\)/g) || []).length, 5);
+  assert.equal((bare.match(/\.addEventListener\('input', (refreshPay|\w+Gate\.paint)\)/g) || []).length, 6);
   // And every payInvoice in the panel sits after a pass() in its handler.
   const handlers = bare.split(/addEventListener\('click'/).slice(1);
   let checked = 0;

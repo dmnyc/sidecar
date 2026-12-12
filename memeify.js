@@ -1,15 +1,13 @@
-// Sidecar Memeify — client-side meme caption, crop, and rotate editor for staged images (including local animated GIFs).
+// Sidecar Memeify — client-side meme caption, crop, rotate, and resize/compression editor for staged images (including local animated GIFs).
 //
 // Runs entirely in the browser on top of SidecarCore's staged-media store (composer-core.js):
 // edits are non-destructive (originalBlob + structured state live alongside the rendered blob
 // in IndexedDB until the user posts or manually uploads), use only Sidecar's bundled local
-// fonts (zero external requests), bake an EXIF-free canvas capped at 2048px (or 640px / 200
-// frames for animated GIFs), and add a subtle "sidecar.top" corner watermark whenever caption
-// text is present (plain crop/rotate edits stay watermark-free).
+// fonts (zero external requests), and bake an EXIF-free canvas capped at 2048px (or 640px / 200
+// frames for animated GIFs) with no forced watermarks.
 (() => {
   'use strict';
 
-  const WATERMARK_TEXT = 'sidecar.top';
   const MEMEABLE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
   const MAX_BOXES = 5;
   const DEFAULT_SIZE = 0.095;
@@ -39,6 +37,17 @@
   const MAX_GIF_EXPORT_EDGE = 640;
   const MAX_GIF_FRAMES = 200;
   const MAX_GIF_BYTES = 25 * 1024 * 1024;
+  const DEFAULT_QUALITY = 0.92;
+  const MIN_QUALITY = 0.30;
+  const MAX_QUALITY = 0.95;
+  const OUTPUT_FORMATS = ['auto', 'image/webp', 'image/jpeg', 'image/png'];
+  const OUTPUT_FORMAT_SET = new Set(['image/webp', 'image/jpeg', 'image/png']);
+  const SIZE_PRESETS = [null, 1600, 1200, 800, 600];
+  const GIF_SIZE_PRESETS = [null, 480, 360, 240];
+  const GIF_COLOR_PRESETS = [256, 128, 64];
+  const MIN_SIZE_ZOOM = 1;
+  const MAX_SIZE_ZOOM = 8;
+  const SIZE_ZOOM_STEPS = [1, 1.5, 2, 3, 4, 6, 8];
 
   const CROP_PRESETS = [
     { id: 'free', ratio: null },
@@ -189,6 +198,210 @@
     };
   }
 
+  function normalizeOutput(output, { isGif = null } = {}) {
+    if (!output || typeof output !== 'object') return null;
+    const cap = isGif === true ? MAX_GIF_EXPORT_EDGE : MAX_EXPORT_EDGE;
+    const out = {};
+
+    const rawEdge = Number(output.maxEdge);
+    if (Number.isFinite(rawEdge) && rawEdge > 0) {
+      const edge = Math.round(rawEdge);
+      if (edge >= MIN_DIM && edge <= cap) out.maxEdge = edge;
+    }
+
+    if (isGif !== true) {
+      if (OUTPUT_FORMAT_SET.has(output.format)) {
+        out.format = output.format;
+      }
+      if (out.format !== 'image/png' && output.quality != null && output.quality !== '') {
+        const rawQ = Number(output.quality);
+        if (Number.isFinite(rawQ)) {
+          const q = Math.round(clamp(rawQ, MIN_QUALITY, MAX_QUALITY) * 100) / 100;
+          if (Math.abs(q - DEFAULT_QUALITY) >= 0.005) out.quality = q;
+        }
+      }
+    }
+
+    if (isGif !== false) {
+      const rawColors = Number(output.gifColors);
+      if (rawColors === 64 || rawColors === 128) out.gifColors = rawColors;
+      if (output.gifHalfFps === true) out.gifHalfFps = true;
+    }
+
+    return Object.keys(out).length ? out : null;
+  }
+
+  function hasOutputEdits(output, opts) {
+    return normalizeOutput(output, opts) !== null;
+  }
+
+  // Smallest longest-edge target that still keeps both dimensions >= MIN_DIM (unless the
+  // cropped source itself is already smaller).
+  function minAllowedMaxEdge(sw, sh) {
+    const w = Math.max(1, Math.round(Number(sw) || 1));
+    const h = Math.max(1, Math.round(Number(sh) || 1));
+    const minSide = Math.min(w, h);
+    const maxSide = Math.max(w, h);
+    if (minSide <= MIN_DIM) return maxSide;
+    return Math.min(maxSide, Math.ceil((maxSide * MIN_DIM) / minSide));
+  }
+
+  // Scales w × h so its longest edge is exactly `edge`, up or down, keeping the aspect ratio.
+  function scaleToEdge(w, h, edge) {
+    const longest = Math.max(w, h);
+    if (edge === longest) return { width: w, height: h };
+    const scale = edge / longest;
+    return {
+      width: Math.max(1, Math.round(w * scale)),
+      height: Math.max(1, Math.round(h * scale)),
+    };
+  }
+
+  // The range a user-chosen longest edge may take for this crop: no lower than keeps both
+  // sides >= MIN_DIM, no higher than the format cap (2048px static / 640px GIF), so a small
+  // image can be enlarged as well as reduced.
+  function outputEdgeRange(base, defaultCap) {
+    const baseMax = Math.max(base.width, base.height);
+    const cap = Math.max(baseMax, Math.round(Number(defaultCap) || MAX_EXPORT_EDGE));
+    const minEdge = Math.min(baseMax, minAllowedMaxEdge(base.width, base.height));
+    return { baseMax, minEdge, maxEdge: cap };
+  }
+
+  // Applies the default format cap and any user-chosen maxEdge, which may enlarge the image
+  // up to that cap or reduce it down to the MIN_DIM floor.
+  function resolveOutputDimensions(sw, sh, output, defaultCap = MAX_EXPORT_EDGE) {
+    const base = exportDimensions(sw, sh, defaultCap);
+    const norm = normalizeOutput(output);
+    if (!norm || !norm.maxEdge) return base;
+    const range = outputEdgeRange(base, defaultCap);
+    const target = clamp(norm.maxEdge, range.minEdge, range.maxEdge);
+    return scaleToEdge(base.width, base.height, target);
+  }
+
+  // Longest edge for a typed width or height; null means the original size.
+  function maxEdgeForSide(sw, sh, target, axis, defaultCap) {
+    const base = exportDimensions(sw, sh, defaultCap);
+    const v = Math.round(Number(target) || 0);
+    if (!(v > 0)) return null;
+    const range = outputEdgeRange(base, defaultCap);
+    const side = axis === 'w' ? base.width : base.height;
+    const edge = clamp(Math.round(range.baseMax * (v / side)), range.minEdge, range.maxEdge);
+    return edge === range.baseMax ? null : edge;
+  }
+
+  // The longest edge that doubles this crop, or null when doubling would pass the format
+  // cap: an image that large already displays well, so 2× is not offered.
+  function doubleEdge(sw, sh, defaultCap = MAX_EXPORT_EDGE) {
+    const base = exportDimensions(sw, sh, defaultCap);
+    const edge = Math.max(base.width, base.height) * 2;
+    return edge <= Math.round(Number(defaultCap) || MAX_EXPORT_EDGE) ? edge : null;
+  }
+
+  function maxEdgeForWidth(sw, sh, targetW, defaultCap = MAX_EXPORT_EDGE) {
+    return maxEdgeForSide(sw, sh, targetW, 'w', defaultCap);
+  }
+
+  function maxEdgeForHeight(sw, sh, targetH, defaultCap = MAX_EXPORT_EDGE) {
+    return maxEdgeForSide(sw, sh, targetH, 'h', defaultCap);
+  }
+
+  function resolveStaticFormat(sourceType, keepAlpha, requestedFormat) {
+    if (OUTPUT_FORMAT_SET.has(requestedFormat)) return requestedFormat;
+    return keepAlpha ? (sourceType === 'image/webp' ? 'image/webp' : 'image/png') : 'image/jpeg';
+  }
+
+  // Drops every other frame while merging its delay into the kept neighbor so total
+  // playback duration stays identical at roughly half the frame count.
+  function thinGifFrames(frames) {
+    if (!Array.isArray(frames) || frames.length < 4) return frames || [];
+    const thinned = [];
+    for (let i = 0; i < frames.length; i += 2) {
+      const f = frames[i];
+      const next = frames[i + 1];
+      const delayMs = (Number(f.delayMs) || 100) + (next ? (Number(next.delayMs) || 100) : 0);
+      thinned.push({ rgba: f.rgba, delayMs });
+    }
+    return thinned;
+  }
+
+  function formatBytes(bytes) {
+    const n = Math.max(0, Number(bytes) || 0);
+    if (n < 1024) return Math.round(n) + ' B';
+    if (n < 1024 * 1024) {
+      const kb = n / 1024;
+      return (kb < 10 ? kb.toFixed(1).replace(/\.0$/, '') : Math.round(kb)) + ' KB';
+    }
+    return (n / (1024 * 1024)).toFixed(2).replace(/\.?0+$/, '') + ' MB';
+  }
+
+  function computeArtboardFit(canvasW, canvasH, srcW, srcH, padPx = 0) {
+    const cw = Math.max(1, Number(canvasW) || 1);
+    const ch = Math.max(1, Number(canvasH) || 1);
+    const sw = Math.max(1, Number(srcW) || 1);
+    const sh = Math.max(1, Number(srcH) || 1);
+    const pad = clamp(Number(padPx) || 0, 0, Math.min(cw, ch) * 0.25);
+    const fitW = Math.max(1, cw - pad * 2);
+    const fitH = Math.max(1, ch - pad * 2);
+    const fitScale = Math.min(fitW / sw, fitH / sh);
+    return {
+      fitScale,
+      visW: cw / (sw * fitScale),
+      visH: ch / (sh * fitScale),
+    };
+  }
+
+  function clampZoomViewport(zoom, panX, panY, bounds) {
+    const z = clamp(Number.isFinite(zoom) ? zoom : MIN_SIZE_ZOOM, MIN_SIZE_ZOOM, MAX_SIZE_ZOOM);
+    if (z <= MIN_SIZE_ZOOM + 0.001) return { zoom: MIN_SIZE_ZOOM, panX: 0.5, panY: 0.5 };
+    const baseVisW = (bounds && Number.isFinite(bounds.visW) && bounds.visW > 0) ? bounds.visW : 1;
+    const baseVisH = (bounds && Number.isFinite(bounds.visH) && bounds.visH > 0) ? bounds.visH : 1;
+    const visW = baseVisW / z;
+    const visH = baseVisH / z;
+    const x = visW >= 1 ? 0.5 : clamp(Number.isFinite(panX) ? panX : 0.5, visW / 2, 1 - visW / 2);
+    const y = visH >= 1 ? 0.5 : clamp(Number.isFinite(panY) ? panY : 0.5, visH / 2, 1 - visH / 2);
+    return { zoom: z, panX: x, panY: y };
+  }
+
+  // Changes zoom while keeping the normalized artboard point (focusX, focusY) anchored on the same image pixel.
+  function zoomViewportAt(vp, nextZoom, focusX = 0.5, focusY = 0.5, bounds) {
+    const cur = clampZoomViewport(vp && vp.zoom, vp && vp.panX, vp && vp.panY, bounds);
+    const z2 = clamp(Number.isFinite(nextZoom) ? nextZoom : MIN_SIZE_ZOOM, MIN_SIZE_ZOOM, MAX_SIZE_ZOOM);
+    if (z2 <= MIN_SIZE_ZOOM + 0.001) return { zoom: MIN_SIZE_ZOOM, panX: 0.5, panY: 0.5 };
+    const baseVisW = (bounds && Number.isFinite(bounds.visW) && bounds.visW > 0) ? bounds.visW : 1;
+    const baseVisH = (bounds && Number.isFinite(bounds.visH) && bounds.visH > 0) ? bounds.visH : 1;
+    const fx = clamp(Number.isFinite(focusX) ? focusX : 0.5, 0, 1);
+    const fy = clamp(Number.isFinite(focusY) ? focusY : 0.5, 0, 1);
+    const curVisW = baseVisW / cur.zoom;
+    const curVisH = baseVisH / cur.zoom;
+    const nextVisW = baseVisW / z2;
+    const nextVisH = baseVisH / z2;
+    const imgX = clamp(cur.panX + (fx - 0.5) * curVisW, 0, 1);
+    const imgY = clamp(cur.panY + (fy - 0.5) * curVisH, 0, 1);
+    const panX = imgX - (fx - 0.5) * nextVisW;
+    const panY = imgY - (fy - 0.5) * nextVisH;
+    return clampZoomViewport(z2, panX, panY, bounds);
+  }
+
+  function stepZoomLevel(currentZoom, dir) {
+    const z = clamp(Number.isFinite(currentZoom) ? currentZoom : MIN_SIZE_ZOOM, MIN_SIZE_ZOOM, MAX_SIZE_ZOOM);
+    if (dir > 0) {
+      for (const s of SIZE_ZOOM_STEPS) {
+        if (s > z + 0.05) return s;
+      }
+      return MAX_SIZE_ZOOM;
+    }
+    for (let i = SIZE_ZOOM_STEPS.length - 1; i >= 0; i--) {
+      if (SIZE_ZOOM_STEPS[i] < z - 0.05) return SIZE_ZOOM_STEPS[i];
+    }
+    return MIN_SIZE_ZOOM;
+  }
+
+  function formatZoomLabel(zoom) {
+    const z = clamp(Number.isFinite(zoom) ? zoom : MIN_SIZE_ZOOM, MIN_SIZE_ZOOM, MAX_SIZE_ZOOM);
+    if (z <= MIN_SIZE_ZOOM + 0.001) return 'Fit';
+    return (Math.round(z * 10) / 10).toFixed(1).replace(/\.0$/, '') + '×';
+  }
+
   function validateDimensions(w, h) {
     const width = Math.round(Number(w) || 0);
     const height = Math.round(Number(h) || 0);
@@ -336,16 +549,46 @@
 
   function hasMemeEdits(state) {
     if (!state || typeof state !== 'object') return false;
-    return hasCaptionText(state.boxes) || hasCrop(state.crop) || normalizeRotate(state.rotate) !== 0;
+    return hasCaptionText(state.boxes)
+      || hasCrop(state.crop)
+      || normalizeRotate(state.rotate) !== 0
+      || hasOutputEdits(state.output);
   }
 
-  function serializeMemeState(boxes, { rotate = 0, crop = null } = {}) {
+  function serializeMemeState(boxes, { rotate = 0, crop = null, output = null } = {}) {
     return {
       version: 1,
       rotate: normalizeRotate(rotate),
       crop: normalizeCrop(crop),
+      output: normalizeOutput(output),
       boxes: (boxes || []).slice(0, MAX_BOXES).map(clampBox),
     };
+  }
+
+  function stripBoxIds(boxes) {
+    return (boxes || []).slice(0, MAX_BOXES).map((b) => {
+      const c = clampBox(b);
+      return {
+        text: c.text,
+        x: c.x,
+        y: c.y,
+        w: c.w,
+        size: c.size,
+        font: c.font,
+        ink: c.ink,
+        align: c.align,
+        caps: c.caps,
+      };
+    });
+  }
+
+  function hasUnsavedChanges(current, baseline) {
+    const a = serializeMemeState(current && current.boxes, current || {});
+    const b = serializeMemeState(baseline && baseline.boxes, baseline || {});
+    if (a.rotate !== b.rotate) return true;
+    if (JSON.stringify(a.crop) !== JSON.stringify(b.crop)) return true;
+    if (JSON.stringify(a.output) !== JSON.stringify(b.output)) return true;
+    return JSON.stringify(stripBoxIds(a.boxes)) !== JSON.stringify(stripBoxIds(b.boxes));
   }
 
   function deserializeBoxes(meme) {
@@ -355,12 +598,13 @@
 
   function deserializeState(meme) {
     if (!meme || typeof meme !== 'object') {
-      return { version: 1, rotate: 0, crop: null, boxes: [] };
+      return { version: 1, rotate: 0, crop: null, output: null, boxes: [] };
     }
     return {
       version: 1,
       rotate: normalizeRotate(meme.rotate),
       crop: normalizeCrop(meme.crop),
+      output: normalizeOutput(meme.output),
       boxes: Array.isArray(meme.boxes) ? meme.boxes.slice(0, MAX_BOXES).map(clampBox) : [],
     };
   }
@@ -481,141 +725,9 @@
     };
   }
 
-  // Threshold in perceived sRGB luma (0..1) above which the bottom-right corner switches
-  // from light ink (white + dark halo) to dark ink (charcoal + white halo).
-  const WATERMARK_LIGHT_BG_LUMA = 0.6;
-  const WATERMARK_STYLES = {
-    light: { fill: 'rgba(255, 255, 255, 0.72)', stroke: 'rgba(0, 0, 0, 0.48)' },
-    dark: { fill: 'rgba(0, 0, 0, 0.68)', stroke: 'rgba(255, 255, 255, 0.68)' },
-  };
-
-  function watermarkMetrics(ctx, imgW, imgH) {
-    const minDim = Math.min(imgW, imgH);
-    let wmSize = Math.max(11, Math.round(minDim * 0.026));
-    const insetX = Math.max(6, Math.round(minDim * 0.014));
-    const insetY = Math.max(5, Math.round(minDim * 0.011));
-    let font = `600 ${wmSize}px "Manrope", system-ui, sans-serif`;
-    let textW = WATERMARK_TEXT.length * wmSize * 0.58;
-
-    if (ctx && typeof ctx.measureText === 'function') {
-      ctx.font = font;
-      const measured = ctx.measureText(WATERMARK_TEXT).width;
-      const maxWmW = Math.max(48, imgW * 0.45);
-      if (measured > maxWmW) {
-        wmSize = Math.max(9, Math.floor(wmSize * (maxWmW / measured)));
-        font = `600 ${wmSize}px "Manrope", system-ui, sans-serif`;
-        ctx.font = font;
-        const shrunk = ctx.measureText(WATERMARK_TEXT).width;
-        textW = shrunk > 0 ? shrunk : WATERMARK_TEXT.length * wmSize * 0.58;
-      } else if (measured > 0) {
-        textW = measured;
-      }
-    }
-
-    const lineWidth = Math.max(1.5, wmSize * 0.18);
-    const pad = Math.ceil(lineWidth);
-    const x = Math.max(0, Math.floor(imgW - insetX - textW - pad));
-    const y = Math.max(0, Math.floor(imgH - insetY - wmSize * 1.1 - pad));
-    const w = Math.max(1, Math.min(imgW - x, Math.ceil(textW + pad * 2)));
-    const h = Math.max(1, Math.min(imgH - y, Math.ceil(wmSize * 1.15 + pad * 2)));
-    return { wmSize, insetX, insetY, font, lineWidth, rect: { x, y, w, h } };
-  }
-
-  // Samples the bottom-right corner pixels behind where the watermark will sit (accounting for
-  // any active canvas transform on live preview canvases) and picks 'dark' ink over light/white
-  // backgrounds or 'light' ink over dark/mid/transparent backgrounds.
-  function detectWatermarkTone(ctx, imgW, imgH, precomputedMetrics) {
-    if (!ctx || typeof ctx.getImageData !== 'function' || !(imgW > 0 && imgH > 0)) return 'light';
-    let metrics = precomputedMetrics;
-    if (!metrics) {
-      if (typeof ctx.save === 'function') ctx.save();
-      try {
-        metrics = watermarkMetrics(ctx, imgW, imgH);
-      } finally {
-        if (typeof ctx.restore === 'function') ctx.restore();
-      }
-    }
-    const { x, y, w, h } = metrics.rect;
-    let sx = 1;
-    let sy = 1;
-    let ox = 0;
-    let oy = 0;
-    if (typeof ctx.getTransform === 'function') {
-      try {
-        const tf = ctx.getTransform();
-        if (tf && Number.isFinite(tf.a) && tf.a > 0 && Number.isFinite(tf.d) && tf.d > 0) {
-          sx = tf.a;
-          sy = tf.d;
-          ox = Number.isFinite(tf.e) ? tf.e : 0;
-          oy = Number.isFinite(tf.f) ? tf.f : 0;
-        }
-      } catch (_) {}
-    } else if (ctx.canvas && ctx.canvas.width > 0 && ctx.canvas.height > 0) {
-      sx = ctx.canvas.width / imgW;
-      sy = ctx.canvas.height / imgH;
-    }
-    const maxW = (ctx.canvas && ctx.canvas.width > 0) ? ctx.canvas.width : Math.ceil(imgW * sx);
-    const maxH = (ctx.canvas && ctx.canvas.height > 0) ? ctx.canvas.height : Math.ceil(imgH * sy);
-    const px = clamp(Math.floor(x * sx + ox), 0, Math.max(0, maxW - 1));
-    const py = clamp(Math.floor(y * sy + oy), 0, Math.max(0, maxH - 1));
-    const pw = clamp(Math.ceil(w * sx), 1, Math.max(1, maxW - px));
-    const ph = clamp(Math.ceil(h * sy), 1, Math.max(1, maxH - py));
-
-    let data;
-    try {
-      data = ctx.getImageData(px, py, pw, ph).data;
-    } catch (_) {
-      return 'light';
-    }
-    if (!data || data.length < 4) return 'light';
-
-    const step = Math.max(1, Math.floor(Math.sqrt((pw * ph) / 1024)));
-    let lumaSum = 0;
-    let weightSum = 0;
-    for (let row = 0; row < ph; row += step) {
-      const rowOff = row * pw;
-      for (let col = 0; col < pw; col += step) {
-        const o = (rowOff + col) * 4;
-        const a = data[o + 3] / 255;
-        if (a < 0.15) continue;
-        const luma = (0.299 * data[o] + 0.587 * data[o + 1] + 0.114 * data[o + 2]) / 255;
-        lumaSum += luma * a;
-        weightSum += a;
-      }
-    }
-    if (weightSum <= 0) return 'light';
-    return (lumaSum / weightSum) >= WATERMARK_LIGHT_BG_LUMA ? 'dark' : 'light';
-  }
-
-  // Draws the subtle "sidecar.top" corner watermark in the bottom-right corner.
-  // Scales proportionally with the image's shorter edge (matching caption scaling), shrinks if
-  // needed so it never exceeds 45% of a narrow image's width, and flips to dark ink over bright
-  // or white corners so the tag stays legible on any background.
-  function drawWatermark(ctx, imgW, imgH, { tone = null } = {}) {
-    if (!ctx || !(imgW > 0 && imgH > 0)) return;
-    ctx.save();
-    const metrics = watermarkMetrics(ctx, imgW, imgH);
-    const resolvedTone = (tone === 'dark' || tone === 'light')
-      ? tone
-      : detectWatermarkTone(ctx, imgW, imgH, metrics);
-    const style = WATERMARK_STYLES[resolvedTone] || WATERMARK_STYLES.light;
-
-    ctx.font = metrics.font;
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'bottom';
-    ctx.lineJoin = 'round';
-    ctx.miterLimit = 2;
-    ctx.lineWidth = metrics.lineWidth;
-    ctx.strokeStyle = style.stroke;
-    ctx.fillStyle = style.fill;
-    ctx.strokeText(WATERMARK_TEXT, imgW - metrics.insetX, imgH - metrics.insetY);
-    ctx.fillText(WATERMARK_TEXT, imgW - metrics.insetX, imgH - metrics.insetY);
-    ctx.restore();
-  }
-
-  // Draws the base image (unless already painted with skipClear), every text box, and the
-  // corner watermark whenever caption text is present. Returns measured normalized hit rects.
-  function drawMeme(ctx, sourceImg, imgW, imgH, boxes, { showPlaceholders = false, placeholderText = '', skipClear = false, wrapBoundsId = null, watermarkTone = null } = {}) {
+  // Draws the base image (unless already painted with skipClear) and every text box.
+  // Returns measured normalized hit rects.
+  function drawMeme(ctx, sourceImg, imgW, imgH, boxes, { showPlaceholders = false, placeholderText = '', skipClear = false, wrapBoundsId = null } = {}) {
     if (!ctx || !(imgW > 0 && imgH > 0)) return [];
     if (!skipClear) ctx.clearRect(0, 0, imgW, imgH);
     if (sourceImg) ctx.drawImage(sourceImg, 0, 0, imgW, imgH);
@@ -651,10 +763,6 @@
       ctx.restore();
     }
 
-    // Watermark appears only when the image actually carries meme caption text.
-    if (hasCaptionText(boxes)) {
-      drawWatermark(ctx, imgW, imgH, { tone: watermarkTone });
-    }
     return rects;
   }
 
@@ -691,7 +799,7 @@
 
   async function ensureFontsLoaded(boxes) {
     if (typeof document === 'undefined' || !document.fonts || typeof document.fonts.load !== 'function') return;
-    const loads = [document.fonts.load('600 24px "Manrope"')];
+    const loads = [];
     const seen = new Set();
     for (const b of boxes || []) {
       const f = fontFor(b && b.font);
@@ -1027,13 +1135,14 @@
     return { width, height, loopCount, frames };
   }
 
-  function buildGifPalette(frames, seedColors) {
+  function buildGifPalette(frames, seedColors, maxColors = 256) {
+    const maxOpaque = clamp((Math.round(Number(maxColors) || 256)) - 1, 15, 255);
     const palette = new Uint8Array(256 * 3);
     let palCount = 0;
     const seenSeed = new Set();
     const seedBins = new Set();
     for (const c of seedColors || []) {
-      if (!c || c.length < 3 || palCount >= 254) continue;
+      if (!c || c.length < 3 || palCount >= Math.min(254, maxOpaque - 1)) continue;
       const r = clamp(Math.round(c[0]), 0, 255);
       const g = clamp(Math.round(c[1]), 0, 255);
       const b = clamp(Math.round(c[2]), 0, 255);
@@ -1077,14 +1186,14 @@
     let bi = 0;
     for (let i = 0; i < 32768; i++) if (hist[i] > 0 && !seedBins.has(i)) bins[bi++] = i;
 
-    const budget = Math.max(1, 255 - palCount);
+    const budget = Math.max(1, maxOpaque - palCount);
     if (binCount === 0) {
       if (palCount === 0) palCount = 1;
       return { palette, count: palCount, seedCount };
     }
 
     if (binCount <= budget) {
-      for (let i = 0; i < binCount && palCount < 255; i++) {
+      for (let i = 0; i < binCount && palCount < maxOpaque; i++) {
         const b = bins[i];
         const r5 = (b >> 10) & 31;
         const g5 = (b >> 5) & 31;
@@ -1176,7 +1285,7 @@
     }
 
     for (const box of boxes) {
-      if (palCount >= 255) break;
+      if (palCount >= maxOpaque) break;
       let rSum = 0; let gSum = 0; let bSum = 0; let wSum = 0;
       for (let i = box.start; i < box.end; i++) {
         const v = bins[i];
@@ -1286,7 +1395,7 @@
     out.push(0x00); // Block terminator
   }
 
-  function encodeGif({ width, height, frames, loopCount = 0, seedColors = [] }) {
+  function encodeGif({ width, height, frames, loopCount = 0, seedColors = [], maxColors = 256 }) {
     if (!(width > 0 && height > 0) || !Array.isArray(frames) || !frames.length) {
       throw new Error(t('Could not render the meme image.'));
     }
@@ -1305,7 +1414,7 @@
       }
     }
 
-    const { palette, count: palCount, seedCount } = buildGifPalette(frames, seedColors);
+    const { palette, count: palCount, seedCount } = buildGifPalette(frames, seedColors, maxColors);
     const lut = new Int16Array(32768);
     lut.fill(-1);
     for (let i = 0; i < seedCount; i++) {
@@ -1493,10 +1602,11 @@
     return seeds;
   }
 
-  // Bakes rotation, crop, meme overlays, and (when text is present) the corner watermark
-  // onto a fresh EXIF-free canvas capped at MAX_EXPORT_EDGE (or an animated GIF89a capped
-  // at MAX_GIF_EXPORT_EDGE / MAX_GIF_FRAMES). Accepts either
-  // (sourceBlob, boxes, { mimeHint, rotate, crop, decodedGif }) or (sourceBlob, state, { mimeHint, decodedGif }).
+  // Bakes rotation, crop, optional resize/compression, and meme text overlays onto a fresh
+  // EXIF-free canvas capped at MAX_EXPORT_EDGE (or an animated GIF89a capped at
+  // MAX_GIF_EXPORT_EDGE / MAX_GIF_FRAMES). Accepts either
+  // (sourceBlob, boxes, { mimeHint, rotate, crop, output, decodedGif, decodedBitmap })
+  // or (sourceBlob, state, { mimeHint, decodedGif, decodedBitmap }).
   async function renderMemeBlob(sourceBlob, boxesOrState, opts) {
     if (!sourceBlob) throw new Error(t('Could not read the image.'));
     const options = opts || {};
@@ -1507,13 +1617,19 @@
     const crop = normalizeCrop(
       options.crop !== undefined ? options.crop : (boxesOrState && !Array.isArray(boxesOrState) ? boxesOrState.crop : null)
     );
+    const rawOutput = options.output !== undefined
+      ? options.output
+      : (boxesOrState && !Array.isArray(boxesOrState) ? boxesOrState.output : null);
     const mimeHint = options.mimeHint || '';
+    const isCancelled = typeof options.isCancelled === 'function' ? options.isCancelled : null;
 
     if (hasCaptionText(boxes)) await ensureFontsLoaded(boxes);
+    if (isCancelled && isCancelled()) return null;
 
     // Animated GIF path: decode once (or reuse modal's decodedGif), composite captions once
     // onto a transparent overlay, bake every frame, and re-encode as GIF89a.
     const decodedGif = options.decodedGif || await tryDecodeGifBlob(sourceBlob, mimeHint);
+    if (isCancelled && isCancelled()) return null;
     if (decodedGif && decodedGif.frames.length > 1) {
       if (Math.min(decodedGif.width, decodedGif.height) < MIN_DIM) {
         throw new Error(t('This image is too small to edit (minimum 200 × 200 px).'));
@@ -1524,7 +1640,11 @@
       if (!check.ok) {
         throw new Error(t('Crop must stay within 3:1 and at least 200 × 200 px.'));
       }
-      const out = exportDimensions(cropRect.sw, cropRect.sh, MAX_GIF_EXPORT_EDGE);
+      const gifOutput = normalizeOutput(rawOutput, { isGif: true });
+      const out = resolveOutputDimensions(cropRect.sw, cropRect.sh, gifOutput, MAX_GIF_EXPORT_EDGE);
+      const sourceFrames = (gifOutput && gifOutput.gifHalfFps)
+        ? thinGifFrames(decodedGif.frames)
+        : decodedGif.frames;
 
       const srcCanvas = makeSurface(decodedGif.width, decodedGif.height, true);
       const srcCtx = srcCanvas.getContext('2d');
@@ -1534,9 +1654,17 @@
       const outCtx = outCanvas.getContext('2d', { willReadFrequently: true }) || outCanvas.getContext('2d');
 
       let overlayCanvas = null;
+      if (hasCaptionText(boxes)) {
+        overlayCanvas = makeSurface(out.width, out.height, true);
+        const overlayCtx = overlayCanvas.getContext('2d');
+        drawMeme(overlayCtx, null, out.width, out.height, boxes, {
+          showPlaceholders: false,
+          skipClear: true,
+        });
+      }
       const renderedFrames = [];
-      for (let i = 0; i < decodedGif.frames.length; i++) {
-        const f = decodedGif.frames[i];
+      for (let i = 0; i < sourceFrames.length; i++) {
+        const f = sourceFrames[i];
         srcCtx.putImageData(new ImageData(f.rgba, decodedGif.width, decodedGif.height), 0, 0);
         let frameSurf = srcCanvas;
         if (rotate !== 0 && rotCtx) {
@@ -1545,32 +1673,25 @@
         }
         outCtx.clearRect(0, 0, out.width, out.height);
         outCtx.drawImage(frameSurf, cropRect.sx, cropRect.sy, cropRect.sw, cropRect.sh, 0, 0, out.width, out.height);
-        if (!overlayCanvas) {
-          const watermarkTone = hasCaptionText(boxes) ? detectWatermarkTone(outCtx, out.width, out.height) : 'light';
-          overlayCanvas = makeSurface(out.width, out.height, true);
-          const overlayCtx = overlayCanvas.getContext('2d');
-          drawMeme(overlayCtx, null, out.width, out.height, boxes, {
-            showPlaceholders: false,
-            skipClear: true,
-            watermarkTone,
-          });
-        }
-        outCtx.drawImage(overlayCanvas, 0, 0);
+        if (overlayCanvas) outCtx.drawImage(overlayCanvas, 0, 0);
         renderedFrames.push({
           rgba: outCtx.getImageData(0, 0, out.width, out.height).data,
           delayMs: f.delayMs,
         });
         if ((i & 7) === 7) {
           await new Promise((r) => setTimeout(r, 0));
+          if (isCancelled && isCancelled()) return null;
         }
       }
 
+      if (isCancelled && isCancelled()) return null;
       const gifBytes = encodeGif({
         width: out.width,
         height: out.height,
         frames: renderedFrames,
         loopCount: decodedGif.loopCount,
         seedColors: collectCaptionSeedColors(boxes),
+        maxColors: (gifOutput && gifOutput.gifColors) || 256,
       });
       return {
         blob: new Blob([gifBytes], { type: 'image/gif' }),
@@ -1579,10 +1700,14 @@
       };
     }
 
-    let bmp = null;
+    let ownedBmp = null;
     try {
-      if (typeof createImageBitmap !== 'function') throw new Error(t('Could not decode the image.'));
-      bmp = await createImageBitmap(sourceBlob);
+      let bmp = options.decodedBitmap || null;
+      if (!bmp) {
+        if (typeof createImageBitmap !== 'function') throw new Error(t('Could not decode the image.'));
+        ownedBmp = await createImageBitmap(sourceBlob);
+        bmp = ownedBmp;
+      }
       if (!(bmp.width > 0 && bmp.height > 0)) throw new Error(t('Could not decode the image.'));
       if (Math.min(bmp.width, bmp.height) < MIN_DIM) {
         throw new Error(t('This image is too small to edit (minimum 200 × 200 px).'));
@@ -1594,17 +1719,27 @@
       if (!check.ok) {
         throw new Error(t('Crop must stay within 3:1 and at least 200 × 200 px.'));
       }
-      const out = exportDimensions(cropRect.sw, cropRect.sh);
+      const staticOutput = normalizeOutput(rawOutput, { isGif: false });
+      const out = resolveOutputDimensions(cropRect.sw, cropRect.sh, staticOutput, MAX_EXPORT_EDGE);
       const canvas = makeSurface(out.width, out.height, true);
       const ctx = canvas.getContext('2d', { colorSpace: 'display-p3' }) || canvas.getContext('2d');
       ctx.drawImage(rotated, cropRect.sx, cropRect.sy, cropRect.sw, cropRect.sh, 0, 0, out.width, out.height);
 
       const sourceType = mimeHint || sourceBlob.type || 'image/jpeg';
       const keepAlpha = sourceType !== 'image/jpeg' && hasAlphaPixels(ctx, out.width, out.height);
+      const outType = resolveStaticFormat(sourceType, keepAlpha, staticOutput && staticOutput.format);
+      if (outType === 'image/jpeg' && keepAlpha) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'destination-over';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, out.width, out.height);
+        ctx.restore();
+      }
       drawMeme(ctx, null, out.width, out.height, boxes, { showPlaceholders: false, skipClear: true });
 
-      const outType = keepAlpha ? (sourceType === 'image/webp' ? 'image/webp' : 'image/png') : 'image/jpeg';
-      const quality = outType === 'image/png' ? undefined : 0.92;
+      const quality = outType === 'image/png'
+        ? undefined
+        : (staticOutput && staticOutput.quality != null ? staticOutput.quality : DEFAULT_QUALITY);
       const blob = canvas.convertToBlob
         ? await canvas.convertToBlob(quality == null ? { type: outType } : { type: outType, quality })
         : await new Promise((res) => canvas.toBlob(res, outType, quality));
@@ -1615,7 +1750,7 @@
         dim: out.width + 'x' + out.height,
       };
     } finally {
-      if (bmp && typeof bmp.close === 'function') bmp.close();
+      if (ownedBmp && typeof ownedBmp.close === 'function') ownedBmp.close();
     }
   }
 
@@ -1696,16 +1831,32 @@
 
       let rotate = initial.rotate;
       let crop = initial.crop;
+      let output = normalizeOutput(initial.output, { isGif: isAnimatedGif });
       let boxes = initial.boxes;
       let activeId = boxes.length ? boxes[0].id : null;
       let activePreset = 'free';
       let autoCropNotice = false;
 
+      let sourceHasAlpha = false;
+      if (!isAnimatedGif && imgBmp && (sourceMime || sourceBlob.type) !== 'image/jpeg') {
+        try {
+          const probeW = Math.min(256, imgBmp.width);
+          const probeH = Math.min(256, imgBmp.height);
+          const probeCanvas = makeSurface(probeW, probeH, true);
+          const probeCtx = probeCanvas.getContext('2d', { willReadFrequently: true }) || probeCanvas.getContext('2d');
+          probeCtx.drawImage(imgBmp, 0, 0, probeW, probeH);
+          sourceHasAlpha = hasAlphaPixels(probeCtx, probeW, probeH);
+        } catch (_) {
+          sourceHasAlpha = false;
+        }
+      }
+
       // Determine starting mode:
       // 1) If the uncropped image exceeds 3:1 / 1:3 and has no saved crop, pre-fit a centered
       //    valid crop and open straight into Crop & rotate with a clear notice.
       // 2) If reopening an existing crop/rotate-only edit (no text), open in Crop & rotate.
-      // 3) Otherwise open in Text mode with 1 default caption box ready for typing.
+      // 3) If reopening an existing size/compression-only edit (no text/crop/rotate), open in Size.
+      // 4) Otherwise open in Text mode with 1 default caption box ready for typing.
       const initRot = rotatedDimensions(baseW, baseH, rotate);
       let mode = 'text';
       if (!crop && !validateDimensions(initRot.width, initRot.height).ok) {
@@ -1714,9 +1865,33 @@
         autoCropNotice = true;
       } else if (!hasCaptionText(boxes) && (hasCrop(crop) || rotate !== 0)) {
         mode = 'crop';
+      } else if (!hasCaptionText(boxes) && hasOutputEdits(output, { isGif: isAnimatedGif })) {
+        mode = 'size';
       } else if (!boxes.length) {
         boxes = [createBox([])];
         activeId = boxes[0].id;
+      }
+      // Snapshot the opened state so an accidental click outside the modal never
+      // discards unapplied text, box placement/styling, crop, rotation, or size/compression edits.
+      const baselineState = serializeMemeState(boxes, { rotate, crop, output });
+      let dismissGuardNotice = false;
+      let dismissGuardTimer = null;
+      let estimateTimer = null;
+      let estimateSeq = 0;
+      let lastEstimate = null;
+      let lastEstimateKey = '';
+      let sizeZoom = MIN_SIZE_ZOOM;
+      let sizePanX = 0.5;
+      let sizePanY = 0.5;
+      let previewEncoded = null;
+      let sizeFallbackCanvas = null;
+      let sizeFallbackCtx = null;
+
+      function clearPreviewEncoded() {
+        if (previewEncoded && previewEncoded.bitmap && typeof previewEncoded.bitmap.close === 'function') {
+          try { previewEncoded.bitmap.close(); } catch (_) {}
+        }
+        previewEncoded = null;
       }
 
       let rotatedCache = { deg: -1, surf: null };
@@ -1801,7 +1976,7 @@
       const heading = h('h3', { className: 'meme-title', textContent: t('Memeify') });
       const head = h('div', { className: 'meme-head' }, [heading]);
 
-      // Mode switch: Text | Crop & rotate
+      // Mode switch: Text | Crop & rotate | Size
       const textTabBtn = h('button', {
         className: 'meme-mode-btn',
         type: 'button',
@@ -1812,7 +1987,13 @@
         type: 'button',
         'aria-pressed': 'false',
       }, [icon('crop'), h('span', { textContent: t('Crop & rotate') })]);
-      const modeSwitch = h('div', { className: 'meme-mode-switch', role: 'group', 'aria-label': t('Memeify') }, [textTabBtn, cropTabBtn]);
+      const sizeTabBtn = h('button', {
+        className: 'meme-mode-btn',
+        type: 'button',
+        'aria-pressed': 'false',
+      }, [icon('minimize-2'), h('span', { textContent: t('Size') })]);
+      sizeTabBtn.dataset.mode = 'size';
+      const modeSwitch = h('div', { className: 'meme-mode-switch', role: 'group', 'aria-label': t('Memeify') }, [textTabBtn, cropTabBtn, sizeTabBtn]);
 
       // Canvas stage + interactive box/crop overlays
       const stageOuter = h('div', { className: 'meme-stage-outer' });
@@ -1841,7 +2022,33 @@
       const overlayBoxes = h('div', { className: 'meme-overlay-boxes' });
       const overlayCrop = h('div', { className: 'meme-overlay-crop hidden' });
       stage.append(canvas, overlayGuides, overlayBoxes, overlayCrop);
-      stageOuter.append(stage);
+
+      const zoomOutBtn = h('button', {
+        className: 'meme-zoom-btn meme-zoom-out',
+        type: 'button',
+        title: t('Zoom out'),
+        'aria-label': t('Zoom out'),
+      }, [icon('zoom-out')]);
+      const zoomResetBtn = h('button', {
+        className: 'meme-zoom-btn meme-zoom-reset',
+        type: 'button',
+        title: t('Zoom in'),
+        'aria-label': t('Zoom in'),
+        textContent: t('Fit'),
+      });
+      const zoomInBtn = h('button', {
+        className: 'meme-zoom-btn meme-zoom-in',
+        type: 'button',
+        title: t('Zoom in'),
+        'aria-label': t('Zoom in'),
+      }, [icon('zoom-in')]);
+      const zoomBar = h('div', {
+        className: 'meme-zoom-bar hidden',
+        role: 'group',
+        'aria-label': t('Zoom in'),
+      }, [zoomOutBtn, zoomResetBtn, zoomInBtn]);
+
+      stageOuter.append(stage, zoomBar);
 
       function updateGuides(active, guideX, guideY) {
         const show = !!active;
@@ -2060,7 +2267,130 @@
       const cropActions = h('div', { className: 'meme-crop-actions' }, [rotLeftBtn, rotRightBtn, resetCropBtn, dimReadout]);
       const cropTools = h('div', { className: 'meme-tool-pane hidden' }, [presetGroup, morePresetGroup, cropActions]);
 
-      const hintEl = h('p', { className: 'meme-hint' });
+      // ---- Size & compression panel controls ----
+      const activeSizePresets = isAnimatedGif ? GIF_SIZE_PRESETS : SIZE_PRESETS;
+      const sizePresetBtns = activeSizePresets.map((edge) => {
+        const b = h('button', {
+          className: 'secondary meme-preset-btn meme-size-preset-btn',
+          type: 'button',
+          'aria-pressed': edge == null ? 'true' : 'false',
+          textContent: edge == null ? t('Original') : String(edge),
+        });
+        b.dataset.maxEdge = edge == null ? 'original' : String(edge);
+        return b;
+      });
+      const sizePresetGroup = h('div', { className: 'meme-preset-group meme-size-presets', role: 'group', 'aria-label': t('Size') }, sizePresetBtns);
+
+      const sizeWInput = document.createElement('input');
+      sizeWInput.type = 'number';
+      sizeWInput.inputMode = 'numeric';
+      sizeWInput.className = 'meme-size-input meme-size-w';
+      sizeWInput.setAttribute('aria-label', t('Width'));
+
+      const sizeHInput = document.createElement('input');
+      sizeHInput.type = 'number';
+      sizeHInput.inputMode = 'numeric';
+      sizeHInput.className = 'meme-size-input meme-size-h';
+      sizeHInput.setAttribute('aria-label', t('Height'));
+
+      const sizeDoubleBtn = h('button', {
+        className: 'secondary meme-preset-btn meme-size-double hidden',
+        type: 'button',
+        textContent: '2\u00d7',
+        title: t('Double size'),
+        'aria-label': t('Double size'),
+        'aria-pressed': 'false',
+      });
+      const resetSizeBtn = h('button', {
+        className: 'ghost meme-crop-reset meme-size-reset hidden',
+        type: 'button',
+        textContent: t('Reset size'),
+      });
+      const sizeDimsRow = h('div', { className: 'meme-size-dims-row' }, [
+        h('div', { className: 'meme-size-dims' }, [
+          sizeWInput,
+          h('span', { className: 'meme-size-sep', textContent: '\u00d7', 'aria-hidden': 'true' }),
+          sizeHInput,
+          h('span', { className: 'meme-size-unit', textContent: 'px', 'aria-hidden': 'true' }),
+        ]),
+        sizeDoubleBtn,
+        resetSizeBtn,
+      ]);
+
+      let formatBtns = [];
+      let qualityInput = null;
+      let qualityValEl = null;
+      let gifColorBtns = [];
+      let gifHalfFpsBtn = null;
+      let compressControls = null;
+
+      if (isAnimatedGif) {
+        gifColorBtns = GIF_COLOR_PRESETS.map((n) => {
+          const b = h('button', {
+            className: 'secondary meme-preset-btn meme-gif-color-btn',
+            type: 'button',
+            'aria-pressed': n === 256 ? 'true' : 'false',
+            textContent: String(n),
+          });
+          b.dataset.colors = String(n);
+          return b;
+        });
+        gifHalfFpsBtn = h('button', {
+          className: 'secondary meme-preset-btn meme-gif-fps-btn',
+          type: 'button',
+          'aria-pressed': 'false',
+          textContent: t('Half FPS'),
+        });
+        const gifColorGroup = h('div', { className: 'meme-size-inline-group', role: 'group', 'aria-label': t('Colors') }, [
+          h('span', { className: 'meme-size-label', textContent: t('Colors') }),
+          ...gifColorBtns,
+        ]);
+        compressControls = h('div', { className: 'meme-size-compress-row' }, [gifColorGroup, gifHalfFpsBtn]);
+      } else {
+        const formatLabels = {
+          auto: t('Auto'),
+          'image/webp': 'WebP',
+          'image/jpeg': 'JPEG',
+          'image/png': 'PNG',
+        };
+        formatBtns = OUTPUT_FORMATS.map((fmt) => {
+          const b = h('button', {
+            className: 'secondary meme-preset-btn meme-format-btn',
+            type: 'button',
+            'aria-pressed': fmt === 'auto' ? 'true' : 'false',
+            textContent: formatLabels[fmt],
+          });
+          b.dataset.format = fmt;
+          return b;
+        });
+        const formatGroup = h('div', { className: 'meme-format-group', role: 'group', 'aria-label': t('Format') }, formatBtns);
+
+        qualityInput = document.createElement('input');
+        qualityInput.type = 'range';
+        qualityInput.className = 'meme-quality-slider';
+        qualityInput.min = String(Math.round(MIN_QUALITY * 100));
+        qualityInput.max = String(Math.round(MAX_QUALITY * 100));
+        qualityInput.step = '5';
+        qualityInput.value = String(Math.round(DEFAULT_QUALITY * 100));
+        qualityInput.setAttribute('aria-label', t('Quality'));
+        qualityValEl = h('span', { className: 'meme-quality-val', textContent: Math.round(DEFAULT_QUALITY * 100) + '%' });
+        const qualityRow = h('div', { className: 'meme-quality-row' }, [
+          h('span', { className: 'meme-size-label', textContent: t('Quality') }),
+          qualityInput,
+          qualityValEl,
+        ]);
+        compressControls = h('div', { className: 'meme-size-compress-col' }, [formatGroup, qualityRow]);
+      }
+
+      const sizeSummaryEl = h('div', { className: 'meme-size-summary', role: 'status', 'aria-live': 'polite' });
+      const sizeTools = h('div', { className: 'meme-tool-pane meme-size-pane hidden' }, [
+        sizePresetGroup,
+        sizeDimsRow,
+        compressControls,
+        sizeSummaryEl,
+      ]);
+
+      const hintEl = h('p', { className: 'meme-hint', role: 'status', 'aria-live': 'polite' });
       const errEl = h('p', { className: 'error meme-err' });
       errEl.setAttribute('role', 'alert');
 
@@ -2090,7 +2420,7 @@
       const footRight = h('div', { className: 'meme-foot-right' }, [cancelBtn, applyBtn]);
       const foot = h('div', { className: 'meme-foot' }, [footLeft, footRight]);
 
-      card.append(closeBtn, head, modeSwitch, stageOuter, textTools, cropTools, hintEl, errEl, foot);
+      card.append(closeBtn, head, modeSwitch, stageOuter, textTools, cropTools, sizeTools, hintEl, errEl, foot);
       backdrop.append(card);
       document.body.append(backdrop);
 
@@ -2103,22 +2433,168 @@
         textInput.style.overflowY = next > 82 ? 'auto' : 'hidden';
       }
 
+      function formatShortLabel(mime) {
+        if (mime === 'image/webp') return 'WebP';
+        if (mime === 'image/png') return 'PNG';
+        if (mime === 'image/gif') return 'GIF';
+        return 'JPEG';
+      }
+
+      function currentEffectiveFormat() {
+        if (isAnimatedGif) return 'image/gif';
+        return resolveStaticFormat(sourceMime || sourceBlob.type || 'image/jpeg', sourceHasAlpha, output && output.format);
+      }
+
+      function currentEstimateKey() {
+        return JSON.stringify(serializeMemeState(boxes, { rotate, crop, output }));
+      }
+
+      function renderSizeSummary() {
+        const cropCheck = currentCropValidation();
+        if (!cropCheck.ok) {
+          sizeSummaryEl.textContent = '';
+          sizeSummaryEl.classList.remove('is-larger', 'is-smaller');
+          return;
+        }
+        const outDims = resolveOutputDimensions(cropCheck.width, cropCheck.height, output, exportMaxEdge);
+        const key = currentEstimateKey();
+        const ready = lastEstimate && lastEstimateKey === key;
+        const fmt = formatShortLabel(ready ? lastEstimate.mime : currentEffectiveFormat());
+        const origBytes = sourceBlob.size || 0;
+        if (!ready) {
+          sizeSummaryEl.textContent = `${outDims.width} × ${outDims.height} · ${fmt} · …`;
+          sizeSummaryEl.classList.remove('is-larger', 'is-smaller');
+          return;
+        }
+        const estBytes = lastEstimate.bytes;
+        const pct = origBytes > 0 ? Math.round(((estBytes - origBytes) / origBytes) * 100) : 0;
+        const sign = pct > 0 ? '+' : (pct < 0 ? '−' : '');
+        const delta = origBytes > 0 ? ` (${sign}${Math.abs(pct)}%)` : '';
+        sizeSummaryEl.textContent = `${outDims.width} × ${outDims.height} · ${fmt} · ${formatBytes(origBytes)} → ${formatBytes(estBytes)}${delta}`;
+        sizeSummaryEl.classList.toggle('is-larger', origBytes > 0 && estBytes > origBytes);
+        sizeSummaryEl.classList.toggle('is-smaller', origBytes > 0 && estBytes < origBytes);
+      }
+
+      function syncZoomControls() {
+        const isSize = mode === 'size';
+        const zoomed = sizeZoom > MIN_SIZE_ZOOM + 0.001;
+        zoomBar.classList.toggle('hidden', !isSize);
+        stage.classList.toggle('is-size-zoomable', isSize);
+        stage.classList.toggle('is-zoomed', isSize && zoomed);
+        if (!isSize) stage.classList.remove('is-panning');
+        zoomOutBtn.disabled = busy || !zoomed;
+        zoomInBtn.disabled = busy || sizeZoom >= MAX_SIZE_ZOOM - 0.001;
+        zoomResetBtn.disabled = busy;
+        zoomResetBtn.textContent = zoomed ? formatZoomLabel(sizeZoom) : t('Fit');
+        const resetLabel = zoomed ? t('Reset zoom') : t('Zoom in');
+        zoomResetBtn.title = resetLabel;
+        zoomResetBtn.setAttribute('aria-label', resetLabel);
+      }
+
+      function currentSizeArtboardFit() {
+        const cropRect = currentCropRect();
+        const out = resolveOutputDimensions(cropRect.sw, cropRect.sh, output, exportMaxEdge);
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        return computeArtboardFit(canvas.width || stageCssW || 1, canvas.height || stageCssH || 1, out.width, out.height, 10 * dpr);
+      }
+
+      function setSizeZoom(nextZoom, focusX = 0.5, focusY = 0.5) {
+        const bounds = currentSizeArtboardFit();
+        const vp = zoomViewportAt({ zoom: sizeZoom, panX: sizePanX, panY: sizePanY }, nextZoom, focusX, focusY, bounds);
+        sizeZoom = vp.zoom;
+        sizePanX = vp.panX;
+        sizePanY = vp.panY;
+        syncZoomControls();
+        drawNow();
+      }
+
+      function resetSizeZoom() {
+        sizeZoom = MIN_SIZE_ZOOM;
+        sizePanX = 0.5;
+        sizePanY = 0.5;
+      }
+
+      function scheduleSizeEstimate(immediate = false) {
+        if (closed || mode !== 'size' || !currentCropValidation().ok) return;
+        const key = currentEstimateKey();
+        if (lastEstimate && lastEstimateKey === key && previewEncoded && previewEncoded.key === key) {
+          renderSizeSummary();
+          return;
+        }
+        if (estimateTimer) {
+          clearTimeout(estimateTimer);
+          estimateTimer = null;
+        }
+        renderSizeSummary();
+        const seq = ++estimateSeq;
+        const delay = immediate ? 0 : (isAnimatedGif ? 380 : 140);
+        estimateTimer = setTimeout(async () => {
+          estimateTimer = null;
+          if (closed || seq !== estimateSeq || !currentCropValidation().ok) return;
+          try {
+            const state = serializeMemeState(boxes, { rotate, crop, output });
+            const res = await renderMemeBlob(sourceBlob, state, {
+              mimeHint: sourceMime,
+              decodedGif: isAnimatedGif ? decodedGif : null,
+              decodedBitmap: isAnimatedGif ? null : imgBmp,
+              isCancelled: () => closed || seq !== estimateSeq,
+            });
+            if (!res || closed || seq !== estimateSeq) return;
+            lastEstimate = { bytes: res.blob.size, mime: res.mime, dim: res.dim };
+            lastEstimateKey = key;
+            renderSizeSummary();
+
+            // Decode the actual encoded output so zooming in on Size mode shows real
+            // compression artifacts, sharpness, and (for GIFs) palette/FPS changes.
+            if (isAnimatedGif) {
+              const bytes = new Uint8Array(await res.blob.arrayBuffer());
+              if (closed || seq !== estimateSeq) return;
+              const dec = decodeGif(bytes);
+              if (dec && dec.frames && dec.frames.length) {
+                clearPreviewEncoded();
+                previewEncoded = { key, gif: dec, gifCanvas: null, gifCtx: null, gifRenderedIdx: -1 };
+                if (mode === 'size') drawNow();
+              }
+            } else if (typeof createImageBitmap === 'function') {
+              const bmp = await createImageBitmap(res.blob);
+              if (closed || seq !== estimateSeq) {
+                if (bmp && typeof bmp.close === 'function') bmp.close();
+                return;
+              }
+              clearPreviewEncoded();
+              previewEncoded = { key, bitmap: bmp };
+              if (mode === 'size') drawNow();
+            }
+          } catch (_) {
+            // Keep prior/placeholder readout if transient encode fails.
+          }
+        }, delay);
+      }
+
       function syncControls() {
         const cropCheck = currentCropValidation();
+        const isText = mode === 'text';
         const isCrop = mode === 'crop';
+        const isSize = mode === 'size';
 
-        textTabBtn.classList.toggle('is-active', !isCrop);
-        textTabBtn.setAttribute('aria-pressed', !isCrop ? 'true' : 'false');
-        textTabBtn.disabled = busy || (isCrop && !cropCheck.ok);
+        textTabBtn.classList.toggle('is-active', isText);
+        textTabBtn.setAttribute('aria-pressed', isText ? 'true' : 'false');
+        textTabBtn.disabled = busy || (!isText && !cropCheck.ok);
 
         cropTabBtn.classList.toggle('is-active', isCrop);
         cropTabBtn.setAttribute('aria-pressed', isCrop ? 'true' : 'false');
         cropTabBtn.disabled = busy;
 
-        textTools.classList.toggle('hidden', isCrop);
+        sizeTabBtn.classList.toggle('is-active', isSize);
+        sizeTabBtn.setAttribute('aria-pressed', isSize ? 'true' : 'false');
+        sizeTabBtn.disabled = busy || (!isSize && !cropCheck.ok);
+
+        textTools.classList.toggle('hidden', !isText);
         cropTools.classList.toggle('hidden', !isCrop);
-        overlayBoxes.classList.toggle('hidden', isCrop);
+        sizeTools.classList.toggle('hidden', !isSize);
+        overlayBoxes.classList.toggle('hidden', !isText);
         overlayCrop.classList.toggle('hidden', !isCrop);
+        syncZoomControls();
 
         const cur = getActive();
         const hasBox = !!cur;
@@ -2164,7 +2640,7 @@
 
         // Crop controls & readout
         const rotDims = rotatedDimensions(baseW, baseH, rotate);
-        const sizeLimitMsg = t('Crop must stay within 3:1 and at least 200 \u00d7 200 px.');
+        const sizeLimitMsg = t('Crop must stay within 3:1 and at least 200 × 200 px.');
         for (const b of presetBtns) {
           const p = ALL_CROP_PRESETS.find((x) => x.id === b.dataset.preset);
           const allowed = !p || canFitCropPreset(rotDims.width, rotDims.height, p.ratio);
@@ -2189,21 +2665,105 @@
         resetCropBtn.disabled = busy || (!hasCrop(crop) && rotate === 0) || (!fullValid && !hasCrop(crop));
         resetCropBtn.classList.toggle('hidden', !hasCrop(crop) && rotate === 0);
 
-        const outDims = exportDimensions(cropCheck.width, cropCheck.height, exportMaxEdge);
+        const baseOut = exportDimensions(cropCheck.width, cropCheck.height, exportMaxEdge);
+        const outDims = resolveOutputDimensions(cropCheck.width, cropCheck.height, output, exportMaxEdge);
         dimReadout.textContent = `${outDims.width} × ${outDims.height}`;
         dimReadout.classList.toggle('is-invalid', !cropCheck.ok);
+
+        // Size & compression controls
+        const edgeRange = outputEdgeRange(baseOut, exportMaxEdge);
+        const { baseMax, minEdge } = edgeRange;
+        const outMax = Math.max(outDims.width, outDims.height);
+        const activeEdge = outMax === baseMax ? null : outMax;
+        // 2× owns the highlight when a numeric preset happens to equal the doubled edge.
+        const dblEdge = doubleEdge(cropCheck.width, cropCheck.height, exportMaxEdge);
+        const dblOn = dblEdge !== null && outMax === dblEdge;
+        for (const b of sizePresetBtns) {
+          const raw = b.dataset.maxEdge;
+          if (raw === 'original') {
+            const on = activeEdge === null;
+            b.classList.toggle('is-active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            b.disabled = busy;
+          } else {
+            const edge = Number(raw);
+            const allowed = edge !== baseMax && edge >= minEdge && edge <= edgeRange.maxEdge;
+            const on = allowed && activeEdge === edge && !dblOn;
+            b.classList.toggle('is-active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            b.disabled = busy || !allowed;
+          }
+        }
+        sizeDoubleBtn.classList.toggle('hidden', dblEdge === null);
+        sizeDoubleBtn.classList.toggle('is-active', dblOn);
+        sizeDoubleBtn.setAttribute('aria-pressed', dblOn ? 'true' : 'false');
+        sizeDoubleBtn.disabled = busy || !cropCheck.ok || dblEdge === null;
+        const minDims = scaleToEdge(baseOut.width, baseOut.height, minEdge);
+        const maxDims = scaleToEdge(baseOut.width, baseOut.height, edgeRange.maxEdge);
+        sizeWInput.min = String(minDims.width);
+        sizeWInput.max = String(maxDims.width);
+        sizeHInput.min = String(minDims.height);
+        sizeHInput.max = String(maxDims.height);
+        sizeWInput.disabled = busy || !cropCheck.ok || edgeRange.maxEdge <= minEdge;
+        sizeHInput.disabled = busy || !cropCheck.ok || edgeRange.maxEdge <= minEdge;
+        if (document.activeElement !== sizeWInput) sizeWInput.value = String(outDims.width);
+        if (document.activeElement !== sizeHInput) sizeHInput.value = String(outDims.height);
+
+        const hasOutEdits = hasOutputEdits(output, { isGif: isAnimatedGif });
+        resetSizeBtn.classList.toggle('hidden', !hasOutEdits);
+        resetSizeBtn.disabled = busy || !hasOutEdits;
+
+        if (isAnimatedGif) {
+          const curColors = (output && output.gifColors) || 256;
+          for (const b of gifColorBtns) {
+            const on = Number(b.dataset.colors) === curColors;
+            b.classList.toggle('is-active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            b.disabled = busy;
+          }
+          if (gifHalfFpsBtn) {
+            const canThin = decodedGif.frames.length >= 4;
+            const on = canThin && !!(output && output.gifHalfFps);
+            gifHalfFpsBtn.classList.toggle('is-active', on);
+            gifHalfFpsBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            gifHalfFpsBtn.disabled = busy || !canThin;
+          }
+        } else {
+          const reqFmt = (output && output.format) || 'auto';
+          for (const b of formatBtns) {
+            const on = b.dataset.format === reqFmt;
+            b.classList.toggle('is-active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            b.disabled = busy;
+          }
+          if (qualityInput && qualityValEl) {
+            const isExplicitPng = reqFmt === 'image/png';
+            const qPct = Math.round(((output && output.quality != null) ? output.quality : DEFAULT_QUALITY) * 100);
+            qualityInput.disabled = busy || isExplicitPng;
+            if (isExplicitPng) qualityInput.title = t('PNG is lossless');
+            else qualityInput.removeAttribute('title');
+            if (Number(qualityInput.value) !== qPct) qualityInput.value = String(qPct);
+            qualityValEl.textContent = isExplicitPng ? '—' : `${qPct}%`;
+          }
+        }
+
+        if (isSize) renderSizeSummary();
 
         if (!cropCheck.ok) {
           hintEl.textContent = '';
           errEl.textContent = t('Crop must stay within 3:1 and at least 200 × 200 px.');
         } else {
           if (errEl.textContent === t('Crop must stay within 3:1 and at least 200 × 200 px.')) errEl.textContent = '';
-          hintEl.textContent = (isCrop && autoCropNotice)
-            ? t('Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.')
-            : '';
+          if (dismissGuardNotice) {
+            hintEl.textContent = t('Apply to keep your changes, or Cancel to close.');
+          } else if (isCrop && autoCropNotice) {
+            hintEl.textContent = t('Wide or tall images need a crop (up to 3:1). Adjust the frame to continue.');
+          } else {
+            hintEl.textContent = '';
+          }
         }
 
-        const hasEdits = hasMemeEdits({ boxes, rotate, crop });
+        const hasEdits = hasMemeEdits({ boxes, rotate, crop, output });
         const canApply = cropCheck.ok && (hasEdits || hadExistingMeme);
         applyBtn.disabled = busy || !canApply;
         downloadBtn.disabled = busy || !cropCheck.ok;
@@ -2211,14 +2771,39 @@
       }
 
       // Fits the active stage inside stageOuter while preserving exact aspect ratio and
-      // respecting stageOuter's padding so corner handles are never clipped.
+      // respecting stageOuter's padding so corner handles are never clipped. In Size mode,
+      // the stage spans the full artboard area edge-to-edge so zooming expands across the
+      // entire preview instead of cropping inside a small fitted box.
       function sizeStage() {
+        const isTab = document.body.classList.contains('compose-page');
+        const maxOuterH = isTab
+          ? Math.min(440, Math.round(window.innerHeight * 0.5))
+          : Math.min(280, Math.round(window.innerHeight * 0.36));
+
+        if (mode === 'size') {
+          stageOuter.classList.add('is-size-artboard');
+          stageOuter.classList.remove('is-tall-scroll');
+          const artW = Math.max(160, stageOuter.clientWidth || (card.clientWidth - 36) || 260);
+          const artH = Math.max(160, maxOuterH - 2);
+          stageOuter.style.maxHeight = (artH + 2) + 'px';
+          stageCssW = artW;
+          stageCssH = artH;
+          stage.style.width = stageCssW + 'px';
+          stage.style.height = stageCssH + 'px';
+          const dpr = Math.min(2, window.devicePixelRatio || 1);
+          canvas.width = Math.max(1, Math.round(stageCssW * dpr));
+          canvas.height = Math.max(1, Math.round(stageCssH * dpr));
+          canvas.style.width = stageCssW + 'px';
+          canvas.style.height = stageCssH + 'px';
+          return;
+        }
+
+        stageOuter.classList.remove('is-size-artboard');
         const cs = typeof getComputedStyle === 'function' ? getComputedStyle(stageOuter) : null;
         const padX = cs ? (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) : 20;
         const padY = cs ? (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0) : 20;
         const availW = Math.max(160, (stageOuter.clientWidth - padX) || (card.clientWidth - 48) || 260);
-        const isTab = document.body.classList.contains('compose-page');
-        const maxH = (isTab ? Math.min(440, Math.round(window.innerHeight * 0.5)) : Math.min(280, Math.round(window.innerHeight * 0.36))) - padY;
+        const maxH = maxOuterH - padY;
 
         let srcW;
         let srcH;
@@ -2228,7 +2813,7 @@
           srcH = rot.height;
         } else {
           const rect = currentCropRect();
-          const out = exportDimensions(rect.sw, rect.sh, exportMaxEdge);
+          const out = resolveOutputDimensions(rect.sw, rect.sh, output, exportMaxEdge);
           srcW = out.width;
           srcH = out.height;
         }
@@ -2257,21 +2842,27 @@
       function setMode(next) {
         if (next === mode) return;
         hideGuides();
-        if (next === 'text') {
+        if (next === 'text' || next === 'size') {
           if (!currentCropValidation().ok) return;
+          autoCropNotice = false;
+        }
+        if (next === 'text') {
           if (!boxes.length) {
             boxes = [createBox([])];
             activeId = boxes[0].id;
           } else if (!getActive()) {
             activeId = boxes[0].id;
           }
-          autoCropNotice = false;
+        }
+        if (mode === 'size' && next !== 'size') {
+          resetSizeZoom();
         }
         mode = next;
         syncControls();
         sizeStage();
         drawNow();
         if (mode === 'text') textInput.focus();
+        else if (mode === 'size') scheduleSizeEstimate(true);
       }
 
       function removeBox(id) {
@@ -2583,7 +3174,7 @@
       function drawTextStage(ctx) {
         const surf = getRotatedSurface();
         const cropRect = currentCropRect();
-        const out = exportDimensions(cropRect.sw, cropRect.sh, exportMaxEdge);
+        const out = resolveOutputDimensions(cropRect.sw, cropRect.sh, output, exportMaxEdge);
         const cw = canvas.width;
         const ch = canvas.height;
 
@@ -2591,25 +3182,130 @@
         ctx.clearRect(0, 0, cw, ch);
         ctx.drawImage(surf, cropRect.sx, cropRect.sy, cropRect.sw, cropRect.sh, 0, 0, cw, ch);
 
-        // Draw captions & watermark in true export coordinates (out.width x out.height) scaled
-        // onto the preview canvas so line breaks, stroke weight, and watermark match export 1:1.
+        // Draw captions in true export coordinates (out.width x out.height) scaled
+        // onto the preview canvas so line breaks and stroke weight match export 1:1.
         ctx.save();
         ctx.setTransform(cw / out.width, 0, 0, ch / out.height, 0, 0);
         const rects = drawMeme(ctx, null, out.width, out.height, boxes, {
-          showPlaceholders: true,
+          showPlaceholders: mode === 'text',
           placeholderText: placeholderLabel,
           skipClear: true,
           wrapBoundsId: resizingWidthId,
         });
         ctx.restore();
-        renderOverlayBoxes(rects);
+        if (mode === 'text') renderOverlayBoxes(rects);
+      }
+
+      function drawSizeStage(ctx) {
+        const cropRect = currentCropRect();
+        const out = resolveOutputDimensions(cropRect.sw, cropRect.sh, output, exportMaxEdge);
+        const key = currentEstimateKey();
+        const cw = canvas.width;
+        const ch = canvas.height;
+
+        let src = null;
+        let srcW = out.width;
+        let srcH = out.height;
+
+        if (previewEncoded && previewEncoded.key === key) {
+          if (previewEncoded.bitmap) {
+            src = previewEncoded.bitmap;
+            srcW = src.width;
+            srcH = src.height;
+          } else if (previewEncoded.gif && previewEncoded.gif.frames.length) {
+            const g = previewEncoded.gif;
+            const fi = gifFrameIdx % g.frames.length;
+            if (!previewEncoded.gifCanvas || previewEncoded.gifCanvas.width !== g.width || previewEncoded.gifCanvas.height !== g.height) {
+              previewEncoded.gifCanvas = makeSurface(g.width, g.height, false);
+              previewEncoded.gifCtx = previewEncoded.gifCanvas.getContext('2d');
+              previewEncoded.gifRenderedIdx = -1;
+            }
+            if (previewEncoded.gifRenderedIdx !== fi) {
+              previewEncoded.gifCtx.putImageData(new ImageData(g.frames[fi].rgba, g.width, g.height), 0, 0);
+              previewEncoded.gifRenderedIdx = fi;
+            }
+            src = previewEncoded.gifCanvas;
+            srcW = g.width;
+            srcH = g.height;
+          }
+        }
+
+        if (!src) {
+          // While the debounced encode is still running, render at the exact target
+          // output dimensions so downscale sharpness is immediately visible when zoomed.
+          if (!sizeFallbackCanvas || sizeFallbackCanvas.width !== out.width || sizeFallbackCanvas.height !== out.height) {
+            sizeFallbackCanvas = makeSurface(out.width, out.height, false);
+            sizeFallbackCtx = sizeFallbackCanvas.getContext('2d');
+          }
+          const surf = getRotatedSurface();
+          sizeFallbackCtx.setTransform(1, 0, 0, 1, 0, 0);
+          sizeFallbackCtx.clearRect(0, 0, out.width, out.height);
+          if (!isAnimatedGif && currentEffectiveFormat() === 'image/jpeg' && sourceHasAlpha) {
+            sizeFallbackCtx.fillStyle = '#ffffff';
+            sizeFallbackCtx.fillRect(0, 0, out.width, out.height);
+          }
+          sizeFallbackCtx.drawImage(surf, cropRect.sx, cropRect.sy, cropRect.sw, cropRect.sh, 0, 0, out.width, out.height);
+          drawMeme(sizeFallbackCtx, null, out.width, out.height, boxes, {
+            showPlaceholders: false,
+            skipClear: true,
+          });
+          src = sizeFallbackCanvas;
+          srcW = out.width;
+          srcH = out.height;
+        }
+
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const fit = computeArtboardFit(cw, ch, srcW, srcH, 10 * dpr);
+        const vp = clampZoomViewport(sizeZoom, sizePanX, sizePanY, fit);
+        sizeZoom = vp.zoom;
+        sizePanX = vp.panX;
+        sizePanY = vp.panY;
+
+        const dispW = srcW * fit.fitScale * vp.zoom;
+        const dispH = srcH * fit.fitScale * vp.zoom;
+        const dx = cw / 2 - vp.panX * dispW;
+        const dy = ch / 2 - vp.panY * dispH;
+
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, cw, ch);
+
+        const destL = Math.max(0, dx);
+        const destT = Math.max(0, dy);
+        const destR = Math.min(cw, dx + dispW);
+        const destB = Math.min(ch, dy + dispH);
+        if (destR > destL && destB > destT) {
+          const sx = ((destL - dx) / dispW) * srcW;
+          const sy = ((destT - dy) / dispH) * srcH;
+          const sw = ((destR - destL) / dispW) * srcW;
+          const sh = ((destB - destT) / dispH) * srcH;
+          // Once magnified >= 2x past native output pixels, show crisp pixel edges so
+          // compression blocks and downscale detail are unmistakably visible.
+          const smooth = (fit.fitScale * vp.zoom) < 2;
+          ctx.imageSmoothingEnabled = smooth;
+          if (smooth && 'imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(src, sx, sy, sw, sh, destL, destT, destR - destL, destB - destT);
+          // Subtle frame edge only while the image does not fill the entire artboard.
+          if (dx > 0.5 || dy > 0.5 || dx + dispW < cw - 0.5 || dy + dispH < ch - 0.5) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+            ctx.lineWidth = Math.max(1, dpr);
+            ctx.strokeRect(
+              destL + 0.5,
+              destT + 0.5,
+              Math.max(0, destR - destL - 1),
+              Math.max(0, destB - destT - 1)
+            );
+          }
+        }
+        ctx.restore();
       }
 
       function drawNow() {
         if (closed) return;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true }) || canvas.getContext('2d');
+        const ctx = canvas.getContext('2d');
         if (!ctx) return;
         if (mode === 'crop') drawCropStage(ctx);
+        else if (mode === 'size') drawSizeStage(ctx);
         else drawTextStage(ctx);
       }
 
@@ -2769,6 +3465,7 @@
         syncControls();
         sizeStage();
         drawNow();
+        if (mode === 'size') scheduleSizeEstimate(false);
       }
 
       rotLeftBtn.addEventListener('click', () => rotateBy(-90));
@@ -2786,6 +3483,180 @@
 
       textTabBtn.addEventListener('click', () => setMode('text'));
       cropTabBtn.addEventListener('click', () => setMode('crop'));
+      sizeTabBtn.addEventListener('click', () => setMode('size'));
+
+      // ---- Size & compression event wiring ----
+      zoomBar.addEventListener('pointerdown', (e) => e.stopPropagation());
+      zoomBar.addEventListener('dblclick', (e) => e.stopPropagation());
+      zoomBar.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
+      zoomOutBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (zoomOutBtn.disabled) return;
+        setSizeZoom(stepZoomLevel(sizeZoom, -1));
+      });
+      zoomInBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (zoomInBtn.disabled) return;
+        setSizeZoom(stepZoomLevel(sizeZoom, 1));
+      });
+      zoomResetBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (zoomResetBtn.disabled) return;
+        if (sizeZoom > MIN_SIZE_ZOOM + 0.001) setSizeZoom(MIN_SIZE_ZOOM);
+        else setSizeZoom(2);
+      });
+
+      function stageFocusPoint(e) {
+        const sr = stage.getBoundingClientRect();
+        if (!(sr.width > 0 && sr.height > 0)) return { fx: 0.5, fy: 0.5 };
+        return {
+          fx: clamp((e.clientX - sr.left) / sr.width, 0, 1),
+          fy: clamp((e.clientY - sr.top) / sr.height, 0, 1),
+        };
+      }
+
+      stage.addEventListener('wheel', (e) => {
+        if (mode !== 'size' || busy) return;
+        e.preventDefault();
+        const { fx, fy } = stageFocusPoint(e);
+        const factor = e.deltaY < 0 ? 1.25 : 1 / 1.25;
+        setSizeZoom(sizeZoom * factor, fx, fy);
+      }, { passive: false });
+
+      stage.addEventListener('dblclick', (e) => {
+        if (mode !== 'size' || busy) return;
+        e.preventDefault();
+        const { fx, fy } = stageFocusPoint(e);
+        if (sizeZoom > MIN_SIZE_ZOOM + 0.001) setSizeZoom(MIN_SIZE_ZOOM);
+        else setSizeZoom(3, fx, fy);
+      });
+
+      stage.addEventListener('pointerdown', (e) => {
+        if (mode !== 'size' || busy || e.button !== 0) return;
+        if (sizeZoom <= MIN_SIZE_ZOOM + 0.001) return;
+        e.preventDefault();
+        e.stopPropagation();
+        try { stage.setPointerCapture(e.pointerId); } catch (_) {}
+        stage.classList.add('is-panning');
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const startPanX = sizePanX;
+        const startPanY = sizePanY;
+        const sr = stage.getBoundingClientRect();
+        const bounds = currentSizeArtboardFit();
+        const onMove = (ev) => {
+          const dx = ev.clientX - startX;
+          const dy = ev.clientY - startY;
+          const next = clampZoomViewport(
+            sizeZoom,
+            startPanX - (dx / Math.max(1, sr.width)) * (bounds.visW / sizeZoom),
+            startPanY - (dy / Math.max(1, sr.height)) * (bounds.visH / sizeZoom),
+            bounds
+          );
+          sizePanX = next.panX;
+          sizePanY = next.panY;
+          scheduleDraw();
+        };
+        const onUp = () => {
+          stage.classList.remove('is-panning');
+          stage.removeEventListener('pointermove', onMove);
+          stage.removeEventListener('pointerup', onUp);
+          stage.removeEventListener('pointercancel', onUp);
+          drawNow();
+          dragJustEnded = true;
+          setTimeout(() => { dragJustEnded = false; }, 0);
+        };
+        stage.addEventListener('pointermove', onMove);
+        stage.addEventListener('pointerup', onUp);
+        stage.addEventListener('pointercancel', onUp);
+      });
+
+      function applyOutputPatch(patch, { resizePreview = false } = {}) {
+        const merged = Object.assign({}, output || {}, patch || {});
+        output = normalizeOutput(merged, { isGif: isAnimatedGif });
+        syncControls();
+        if (resizePreview) sizeStage();
+        drawNow();
+        scheduleSizeEstimate(false);
+      }
+
+      for (const b of sizePresetBtns) {
+        b.addEventListener('click', () => {
+          if (b.disabled) return;
+          const raw = b.dataset.maxEdge;
+          applyOutputPatch({ maxEdge: raw === 'original' ? null : Number(raw) }, { resizePreview: true });
+        });
+      }
+
+      sizeDoubleBtn.addEventListener('click', () => {
+        if (sizeDoubleBtn.disabled) return;
+        const rect = currentCropRect();
+        const edge = doubleEdge(rect.sw, rect.sh, exportMaxEdge);
+        const on = sizeDoubleBtn.getAttribute('aria-pressed') === 'true';
+        applyOutputPatch({ maxEdge: on || edge === null ? null : edge }, { resizePreview: true });
+      });
+
+      function commitDimensionInput(axis) {
+        const rect = currentCropRect();
+        const rawVal = Number(axis === 'w' ? sizeWInput.value : sizeHInput.value);
+        if (!Number.isFinite(rawVal) || rawVal <= 0) {
+          syncControls();
+          return;
+        }
+        const nextEdge = axis === 'w'
+          ? maxEdgeForWidth(rect.sw, rect.sh, rawVal, exportMaxEdge)
+          : maxEdgeForHeight(rect.sw, rect.sh, rawVal, exportMaxEdge);
+        applyOutputPatch({ maxEdge: nextEdge }, { resizePreview: true });
+      }
+      sizeWInput.addEventListener('change', () => commitDimensionInput('w'));
+      sizeHInput.addEventListener('change', () => commitDimensionInput('h'));
+      sizeWInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commitDimensionInput('w'); sizeWInput.blur(); } });
+      sizeHInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commitDimensionInput('h'); sizeHInput.blur(); } });
+
+      resetSizeBtn.addEventListener('click', () => {
+        if (busy) return;
+        output = null;
+        syncControls();
+        sizeStage();
+        drawNow();
+        scheduleSizeEstimate(true);
+      });
+
+      if (isAnimatedGif) {
+        for (const b of gifColorBtns) {
+          b.addEventListener('click', () => {
+            if (b.disabled) return;
+            const n = Number(b.dataset.colors);
+            applyOutputPatch({ gifColors: n === 256 ? null : n });
+          });
+        }
+        if (gifHalfFpsBtn) {
+          gifHalfFpsBtn.addEventListener('click', () => {
+            if (gifHalfFpsBtn.disabled) return;
+            applyOutputPatch({ gifHalfFps: !(output && output.gifHalfFps) });
+          });
+        }
+      } else {
+        for (const b of formatBtns) {
+          b.addEventListener('click', () => {
+            if (b.disabled) return;
+            const fmt = b.dataset.format;
+            applyOutputPatch({ format: fmt === 'auto' ? null : fmt });
+          });
+        }
+        if (qualityInput) {
+          qualityInput.addEventListener('input', () => {
+            const q = clamp(Number(qualityInput.value) / 100, MIN_QUALITY, MAX_QUALITY);
+            const patch = { quality: q };
+            // If Auto would output lossless PNG (transparent source), switch to WebP so
+            // dragging Quality compresses immediately while keeping transparency.
+            if (!(output && output.format) && sourceHasAlpha && currentEffectiveFormat() === 'image/png') {
+              patch.format = 'image/webp';
+            }
+            applyOutputPatch(patch);
+          });
+        }
+      }
 
       // ---- Text event wiring ----
       textInput.addEventListener('input', () => {
@@ -2843,10 +3714,11 @@
         busy = true;
         syncControls();
         try {
-          const state = serializeMemeState(boxes, { rotate, crop });
+          const state = serializeMemeState(boxes, { rotate, crop, output });
           const rendered = await renderMemeBlob(sourceBlob, state, {
             mimeHint: sourceMime,
             decodedGif: isAnimatedGif ? decodedGif : null,
+            decodedBitmap: isAnimatedGif ? null : imgBmp,
           });
           const url = URL.createObjectURL(rendered.blob);
           const a = document.createElement('a');
@@ -2882,7 +3754,7 @@
       applyBtn.addEventListener('click', async () => {
         if (busy || !currentCropValidation().ok) return;
         errEl.textContent = '';
-        const state = serializeMemeState(boxes, { rotate, crop });
+        const state = serializeMemeState(boxes, { rotate, crop, output });
         if (!hasMemeEdits(state)) {
           if (hadExistingMeme) {
             busy = true;
@@ -2904,6 +3776,7 @@
           const rendered = await renderMemeBlob(sourceBlob, state, {
             mimeHint: sourceMime,
             decodedGif: isAnimatedGif ? decodedGif : null,
+            decodedBitmap: isAnimatedGif ? null : imgBmp,
           });
           if (typeof onApply === 'function') {
             await onApply({ ...rendered, meme: state });
@@ -2921,6 +3794,37 @@
           e.preventDefault();
           e.stopPropagation();
           if (!busy) cleanup({ action: 'cancel' });
+          return;
+        }
+        if (mode !== 'size' || busy) return;
+        const tag = e.target && e.target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (e.key === '+' || e.key === '=') {
+          e.preventDefault();
+          setSizeZoom(stepZoomLevel(sizeZoom, 1));
+        } else if (e.key === '-' || e.key === '_') {
+          e.preventDefault();
+          setSizeZoom(stepZoomLevel(sizeZoom, -1));
+        } else if (e.key === '0') {
+          e.preventDefault();
+          setSizeZoom(MIN_SIZE_ZOOM);
+        } else if (sizeZoom > MIN_SIZE_ZOOM + 0.001) {
+          const bounds = currentSizeArtboardFit();
+          const frac = e.shiftKey ? 0.3 : 0.14;
+          const stepX = frac * (bounds.visW / sizeZoom);
+          const stepY = frac * (bounds.visH / sizeZoom);
+          let dx = 0;
+          let dy = 0;
+          if (e.key === 'ArrowLeft') dx = -stepX;
+          else if (e.key === 'ArrowRight') dx = stepX;
+          else if (e.key === 'ArrowUp') dy = -stepY;
+          else if (e.key === 'ArrowDown') dy = stepY;
+          else return;
+          e.preventDefault();
+          const next = clampZoomViewport(sizeZoom, sizePanX + dx, sizePanY + dy, bounds);
+          sizePanX = next.panX;
+          sizePanY = next.panY;
+          drawNow();
         }
       }
 
@@ -2935,24 +3839,61 @@
           gifAnimTimer = null;
         }
         if (closed || !isAnimatedGif) return;
-        const delay = Math.max(20, Number(decodedGif.frames[gifFrameIdx].delayMs) || 100);
+        const activeGif = (mode === 'size' && previewEncoded && previewEncoded.gif && previewEncoded.key === currentEstimateKey() && previewEncoded.gif.frames.length)
+          ? previewEncoded.gif
+          : decodedGif;
+        const frames = activeGif.frames;
+        const delay = Math.max(20, Number(frames[gifFrameIdx % frames.length].delayMs) || 100);
         gifAnimTimer = setTimeout(() => {
           gifAnimTimer = null;
           if (closed) return;
           if (!busy) {
-            gifFrameIdx = (gifFrameIdx + 1) % decodedGif.frames.length;
+            gifFrameIdx = (gifFrameIdx + 1) % frames.length;
             drawNow();
           }
           scheduleNextGifFrame();
         }, delay);
       }
 
+      function clearDismissGuardNotice() {
+        if (dismissGuardTimer) {
+          clearTimeout(dismissGuardTimer);
+          dismissGuardTimer = null;
+        }
+        if (dismissGuardNotice) {
+          dismissGuardNotice = false;
+          if (!closed) syncControls();
+        }
+      }
+
+      function showDismissGuardNotice() {
+        dismissGuardNotice = true;
+        if (dismissGuardTimer) clearTimeout(dismissGuardTimer);
+        dismissGuardTimer = setTimeout(() => {
+          dismissGuardTimer = null;
+          if (closed) return;
+          dismissGuardNotice = false;
+          syncControls();
+        }, 4000);
+        syncControls();
+      }
+
       function cleanup(result) {
         if (closed) return;
         closed = true;
+        estimateSeq++;
+        if (estimateTimer) {
+          clearTimeout(estimateTimer);
+          estimateTimer = null;
+        }
+        clearPreviewEncoded();
         if (gifAnimTimer) {
           clearTimeout(gifAnimTimer);
           gifAnimTimer = null;
+        }
+        if (dismissGuardTimer) {
+          clearTimeout(dismissGuardTimer);
+          dismissGuardTimer = null;
         }
         document.removeEventListener('keydown', onKeyDown, true);
         window.removeEventListener('resize', onResize);
@@ -2964,10 +3905,25 @@
         resolve(result);
       }
 
+      let pointerDownInsideCard = false;
       closeBtn.addEventListener('click', () => { if (!busy) cleanup({ action: 'cancel' }); });
       cancelBtn.addEventListener('click', () => { if (!busy) cleanup({ action: 'cancel' }); });
+      card.addEventListener('pointerdown', clearDismissGuardNotice);
+      card.addEventListener('input', clearDismissGuardNotice);
+      backdrop.addEventListener('pointerdown', (e) => {
+        pointerDownInsideCard = e.target !== backdrop;
+      });
       backdrop.addEventListener('click', (e) => {
-        if (e.target === backdrop && !busy && !dragJustEnded) cleanup({ action: 'cancel' });
+        const startedInside = pointerDownInsideCard;
+        pointerDownInsideCard = false;
+        if (e.target !== backdrop || busy || dragJustEnded || startedInside) return;
+        // Clicking the dim space beside Memeify must never wipe out unapplied text,
+        // box edits, crop, rotation, or size/compression — keep the user's place and point at Apply/Cancel.
+        if (hasUnsavedChanges({ boxes, rotate, crop, output }, baselineState)) {
+          showDismissGuardNotice();
+          return;
+        }
+        cleanup({ action: 'cancel' });
       });
       document.addEventListener('keydown', onKeyDown, true);
       window.addEventListener('resize', onResize);
@@ -2979,12 +3935,12 @@
       if (isAnimatedGif) scheduleNextGifFrame();
       ensureFontsLoaded(boxes).then(() => { if (!closed) drawNow(); });
       if (mode === 'text') textInput.focus();
-      else cropFrame.focus();
+      else if (mode === 'crop') cropFrame.focus();
+      else if (mode === 'size') scheduleSizeEstimate(true);
     });
   }
 
   const api = {
-    WATERMARK_TEXT,
     MEME_FONTS,
     MEME_INKS,
     MEME_ALIGNS,
@@ -3005,6 +3961,16 @@
     MAX_EXPORT_EDGE,
     MAX_GIF_EXPORT_EDGE,
     MAX_GIF_FRAMES,
+    DEFAULT_QUALITY,
+    MIN_QUALITY,
+    MAX_QUALITY,
+    OUTPUT_FORMATS,
+    SIZE_PRESETS,
+    GIF_SIZE_PRESETS,
+    GIF_COLOR_PRESETS,
+    MIN_SIZE_ZOOM,
+    MAX_SIZE_ZOOM,
+    SIZE_ZOOM_STEPS,
     isMemeable,
     isGifBytes,
     decodeGif,
@@ -3016,6 +3982,21 @@
     rotateCropRect,
     croppedPixelRect,
     exportDimensions,
+    normalizeOutput,
+    hasOutputEdits,
+    minAllowedMaxEdge,
+    resolveOutputDimensions,
+    doubleEdge,
+    maxEdgeForWidth,
+    maxEdgeForHeight,
+    resolveStaticFormat,
+    thinGifFrames,
+    formatBytes,
+    computeArtboardFit,
+    clampZoomViewport,
+    zoomViewportAt,
+    stepZoomLevel,
+    formatZoomLabel,
     validateDimensions,
     fitCropToRatio,
     canFitCropPreset,
@@ -3026,13 +4007,12 @@
     snapBoxPosition,
     hasCaptionText,
     hasMemeEdits,
+    hasUnsavedChanges,
     serializeMemeState,
     deserializeBoxes,
     deserializeState,
     wrapLines,
     measureBoxLayout,
-    detectWatermarkTone,
-    drawWatermark,
     drawMeme,
     renderMemeBlob,
     downloadFileName,
