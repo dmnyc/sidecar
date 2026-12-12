@@ -117,8 +117,10 @@
   // Embedded wallet/signer/key secrets anywhere in a string (including inside JSON/arrays).
   // Kept aligned with SidecarSealedSummary.findEmbeddedSecret; NEVER returns the raw secret.
   const EMBEDDED_PRIVKEY_RE = /(?:^|[^a-z0-9])(?:nsec1[02-9ac-hj-np-z]{50,}|ncryptsec1[02-9ac-hj-np-z]{40,})/i;
-  const EMBEDDED_SIGNER_RE = /(?:^|[^a-z0-9+.-])bunker:(?:\/\/|\\\/\\\/)/i;
-  const EMBEDDED_WALLET_RE = /(?:^|[^a-z0-9+.-])nostr\+?walletconnect:(?:\/\/|\\\/\\\/)/i;
+  // A connection URI is only a secret with its 64-hex pubkey after the scheme; the bare
+  // scheme in prose ("a bunker:// signer link") connects to nothing and is not flagged.
+  const EMBEDDED_SIGNER_RE = /(?:^|[^a-z0-9+.-])bunker:(?:\/\/|\\\/\\\/)[0-9a-f]{64}/i;
+  const EMBEDDED_WALLET_RE = /(?:^|[^a-z0-9+.-])nostr\+?walletconnect:(?:\/\/|\\\/\\\/)[0-9a-f]{64}/i;
 
   function findEmbeddedSecret(text) {
     if (typeof text !== 'string' || !text) return null;
