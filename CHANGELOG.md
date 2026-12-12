@@ -18,6 +18,7 @@ has entries, and that heading becomes the version heading when the release is cu
 
 ### Changed
 - **Clean, watermark-free Memeify exports.** Removed the `sidecar.top` corner watermark from captioned Memeify photos and GIFs so every edited image or GIF leaves your browser completely clean.
+- **Refreshed borderless square app icon.** Reframed the cocktail-glass mark inside a borderless full-bleed square across `icons/icon.svg` and all bundled PNG sizes (`16`, `32`, `48`, and `128` px) so the goblet sits cleanly inside square, rounded, and circular crops.
 
 ### Fixed
 - **Accidental backdrop clicks never discard unapplied Memeify edits.** Clicking outside the Memeify modal closes immediately when nothing has changed, but keeps the modal and all unapplied text, crop, rotation, or size/compression edits intact with an inline hint when unsaved work exists (and ignores pointer drags that started inside the modal).

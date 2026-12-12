@@ -5,10 +5,9 @@
       <stop offset="1" stop-color="#13072a"/>
     </linearGradient>
   </defs>
-  <rect width="128" height="128" rx="27" fill="url(#bg)"/>
-  <rect x="0.5" y="0.5" width="127" height="127" rx="26.5" fill="none" stroke="#cba14e" stroke-opacity="0.35"/>
-  <!-- cocktail-glass mark, filling the icon top-to-bottom (small safe margin) -->
-  <svg x="13" y="8" width="102" height="114" viewBox="0 0 201 226">
+  <rect width="128" height="128" fill="url(#bg)"/>
+  <!-- cocktail-glass mark, inset with balanced margins inside the borderless square -->
+  <svg x="24" y="19" width="80" height="90" viewBox="0 0 201 226">
     <path d="M200.381 0C200.381 55.1291 155.609 99.8203 100.381 99.8203C45.1539 99.8203 0.381226 55.1281 0.381226 0H200.381Z" fill="white"/>
     <path d="M200.381 0H100.929V99.807C155.904 99.5108 200.381 54.9449 200.381 0Z" fill="#D0D1D3"/>
     <path d="M194.685 33.2253H6.07739C19.1073 70.0701 53.1779 96.9858 93.8872 99.5944V213.036H62.2426C58.6556 213.036 55.7495 215.937 55.7495 219.518C55.7495 223.098 58.6556 225.999 62.2426 225.999H138.52C142.107 225.999 145.013 223.098 145.013 219.518C145.013 215.937 142.107 213.036 138.52 213.036H106.876V99.5944C147.584 96.9858 181.655 70.0701 194.685 33.2253Z" fill="#FFA01B"/>
