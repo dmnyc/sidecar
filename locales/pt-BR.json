@@ -2782,7 +2782,6 @@
   "Never sign or publish wallet connections, remote signer URLs, or private keys unless you are certain. If you didn't mean to do this, don't allow it.": "Nunca assine ou publique conexões de carteira, URLs de assinador remoto ou chaves privadas sem ter certeza. Se não era sua intenção, não permita.",
   "This site decrypted a secret": "Este site descriptografou um segredo",
   "This site decrypted {{secret}}. Allow the page to read it?": "Este site descriptografou {{secret}}. Permitir que a página leia?",
-  "Anyone who reads this can control your wallet or account. If you didn't expect this, don't allow it.": "Qualquer pessoa que ler isso pode controlar sua carteira ou sua conta. Se você não esperava por isso, não permita.",
   "This site is encrypting a secret to someone else": "Este site está criptografando um segredo para outra pessoa",
   "This message contains {{secret}} and is being encrypted to another account.": "Esta mensagem contém {{secret}} e está sendo criptografada para outra conta.",
   "Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.": "Compartilhar isso pode dar a outra pessoa o controle da sua carteira ou da sua conta. Se você não queria enviar isso, não permita.",
@@ -2832,5 +2831,9 @@
   "Saved drafts is full. Delete a note to start another.": "Rascunhos salvos está cheio. Exclua uma nota para começar outra.",
   "Almost full. Delete notes you no longer need.": "Quase cheio. Exclua as notas de que não precisa mais.",
   "Changed since you saved it to your relays": "Alterado desde que você salvou nos seus relays",
-  "In this browser": "Neste navegador"
+  "In this browser": "Neste navegador",
+  "Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.": "Qualquer pessoa que ler isso pode controlar sua carteira ou sua conta. Depois que você permitir, este site poderá ler o mesmo de novo sem perguntar.",
+  "wants to read your wallet connection": "quer ler a conexão da sua carteira",
+  "Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.": "Os apps leem isso para conectar sua carteira, como quando você entra ou restaura uma carteira. Permita apenas se você acabou de fazer isso aqui. Este site não vai perguntar de novo.",
+  "Allow": "Permitir"
 }

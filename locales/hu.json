@@ -2685,7 +2685,6 @@
   "Never sign or publish wallet connections, remote signer URLs, or private keys unless you are certain. If you didn't mean to do this, don't allow it.": "Soha ne írj alá és ne tegyél közzé tárcakapcsolatokat, távoli aláíró URL-eket vagy privát kulcsokat, hacsak nem vagy teljesen biztos benne. Ha nem ezt akartad, ne engedélyezd.",
   "This site decrypted a secret": "Ez az oldal visszafejtett egy titkot",
   "This site decrypted {{secret}}. Allow the page to read it?": "Ez az oldal visszafejtette ezt: {{secret}}. Engedélyezed az oldalnak az olvasását?",
-  "Anyone who reads this can control your wallet or account. If you didn't expect this, don't allow it.": "Bárki, aki ezt elolvassa, átveheti az irányítást a tárcád vagy a fiókod felett. Ha nem számítottál erre, ne engedélyezd.",
   "This site is encrypting a secret to someone else": "Ez az oldal egy titkot titkosít valaki másnak",
   "This message contains {{secret}} and is being encrypted to another account.": "Ez az üzenet ezt tartalmazza: {{secret}}, és egy másik fiók számára titkosítják.",
   "Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.": "Ennek megosztása egy másik fél kezébe adhatja a tárcád vagy a fiókod irányítását. Ha nem akartad elküldeni, ne engedélyezd.",
@@ -2732,5 +2731,9 @@
   "Saved drafts is full. Delete a note to start another.": "A Mentett piszkozatok megtelt. Törölj egy bejegyzést, hogy újat kezdhess.",
   "Almost full. Delete notes you no longer need.": "Majdnem megtelt. Töröld a már nem szükséges bejegyzéseket.",
   "Changed since you saved it to your relays": "Módosult, mióta a reléire mentette",
-  "In this browser": "Ebben a böngészőben"
+  "In this browser": "Ebben a böngészőben",
+  "Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.": "Bárki, aki ezt elolvassa, átveheti az irányítást a tárcád vagy a fiókod felett. Ha egyszer engedélyezed, ez az oldal kérdés nélkül újra elolvashatja ugyanezt.",
+  "wants to read your wallet connection": "szeretné elolvasni a tárcakapcsolatodat",
+  "Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.": "Az alkalmazások ezt olvassák be a tárcád csatlakoztatásához, például bejelentkezéskor vagy egy tárca visszaállításakor. Csak akkor engedélyezd, ha most éppen ezt tetted itt. Ez az oldal nem kérdez többet.",
+  "Allow": "Engedélyezés"
 }

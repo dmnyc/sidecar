@@ -2588,7 +2588,6 @@
   "Never sign or publish wallet connections, remote signer URLs, or private keys unless you are certain. If you didn't mean to do this, don't allow it.": "확실하지 않다면 지갑 연결 정보, 원격 서명자 URL 또는 개인 키를 절대 서명하거나 게시하지 마세요. 의도한 작업이 아니라면 허용하지 마세요.",
   "This site decrypted a secret": "이 사이트가 비밀 정보를 복호화했습니다",
   "This site decrypted {{secret}}. Allow the page to read it?": "이 사이트가 {{secret}}을(를) 복호화했습니다. 페이지가 이를 읽도록 허용할까요?",
-  "Anyone who reads this can control your wallet or account. If you didn't expect this, don't allow it.": "이 내용을 읽는 사람은 누구나 내 지갑이나 계정을 제어할 수 있습니다. 예상치 못한 요청이라면 허용하지 마세요.",
   "This site is encrypting a secret to someone else": "이 사이트가 다른 사람에게 보낼 비밀 정보를 암호화하고 있습니다",
   "This message contains {{secret}} and is being encrypted to another account.": "이 메시지에는 {{secret}}이(가) 포함되어 있으며 다른 계정으로 암호화되고 있습니다.",
   "Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.": "이를 공유하면 제3자에게 지갑이나 계정의 제어권이 넘어갈 수 있습니다. 보낼 의도가 없었다면 허용하지 마세요.",
@@ -2632,5 +2631,9 @@
   "Saved drafts is full. Delete a note to start another.": "저장된 초안이 가득 찼어요. 새로 시작하려면 노트를 하나 삭제하세요.",
   "Almost full. Delete notes you no longer need.": "거의 가득 찼어요. 더 필요 없는 노트를 삭제하세요.",
   "Changed since you saved it to your relays": "릴레이에 저장한 뒤 바뀜",
-  "In this browser": "이 브라우저에 있음"
+  "In this browser": "이 브라우저에 있음",
+  "Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.": "이 내용을 읽는 사람은 누구나 내 지갑이나 계정을 제어할 수 있습니다. 한 번 허용하면 이 사이트는 같은 내용을 묻지 않고 다시 읽을 수 있습니다.",
+  "wants to read your wallet connection": "지갑 연결을 읽으려고 합니다",
+  "Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.": "앱은 지갑을 연결하기 위해 이를 읽습니다. 로그인하거나 지갑을 복원할 때가 그렇습니다. 방금 여기서 그렇게 했을 때만 허용하세요. 이 사이트는 다시 묻지 않습니다.",
+  "Allow": "허용"
 }

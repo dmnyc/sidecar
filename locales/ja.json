@@ -2588,7 +2588,6 @@
   "Never sign or publish wallet connections, remote signer URLs, or private keys unless you are certain. If you didn't mean to do this, don't allow it.": "確実でない限り、ウォレット接続情報、リモート署名者 URL、秘密鍵を署名または公開しないでください。意図した操作でない場合は許可しないでください。",
   "This site decrypted a secret": "このサイトが機密情報を復号しました",
   "This site decrypted {{secret}}. Allow the page to read it?": "このサイトが {{secret}} を復号しました。ページに読み取りを許可しますか？",
-  "Anyone who reads this can control your wallet or account. If you didn't expect this, don't allow it.": "これを読んだ人は誰でもあなたのウォレットやアカウントを操作できます。予期しない要求であれば許可しないでください。",
   "This site is encrypting a secret to someone else": "このサイトが別の相手に向けて機密情報を暗号化しています",
   "This message contains {{secret}} and is being encrypted to another account.": "このメッセージには {{secret}} が含まれており、別のアカウント宛てに暗号化されようとしています。",
   "Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.": "これを共有すると、第三者にウォレットやアカウントの制御権が渡る可能性があります。送信するつもりがなければ許可しないでください。",
@@ -2632,5 +2631,9 @@
   "Saved drafts is full. Delete a note to start another.": "「保存した下書き」がいっぱいです。新しく始めるにはノートを1件削除してください。",
   "Almost full. Delete notes you no longer need.": "もうすぐいっぱいです。不要なノートを削除してください。",
   "Changed since you saved it to your relays": "リレーに保存した後に変更されています",
-  "In this browser": "このブラウザ内"
+  "In this browser": "このブラウザ内",
+  "Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.": "これを読んだ人は誰でもあなたのウォレットやアカウントを操作できます。一度許可すると、このサイトは同じものを確認なしで再び読み取れます。",
+  "wants to read your wallet connection": "ウォレット接続を読み取ろうとしています",
+  "Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.": "アプリはウォレットを接続するためにこれを読み取ります（ログイン時やウォレットの復元時など）。ここで今それを行った場合のみ許可してください。このサイトは今後確認しません。",
+  "Allow": "許可"
 }

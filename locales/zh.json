@@ -2588,7 +2588,6 @@
   "Never sign or publish wallet connections, remote signer URLs, or private keys unless you are certain. If you didn't mean to do this, don't allow it.": "除非完全确定，否则切勿签名或发布钱包连接信息、远程签名器链接或私钥。如果您并非有意为之，请勿允许。",
   "This site decrypted a secret": "此网站解密了一项机密信息",
   "This site decrypted {{secret}}. Allow the page to read it?": "此网站解密了{{secret}}。允许页面读取吗？",
-  "Anyone who reads this can control your wallet or account. If you didn't expect this, don't allow it.": "任何读取此内容的人都可能控制您的钱包或账户。如果您未预期此操作，请勿允许。",
   "This site is encrypting a secret to someone else": "此网站正在向他人加密发送机密信息",
   "This message contains {{secret}} and is being encrypted to another account.": "此消息包含{{secret}}，正在加密发送给另一个账户。",
   "Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.": "分享此内容可能会让第三方控制您的钱包或账户。如果您并非有意发送，请勿允许。",
@@ -2632,5 +2631,9 @@
   "Saved drafts is full. Delete a note to start another.": "“已保存的草稿”已满。请删除一条帖子再开始新的。",
   "Almost full. Delete notes you no longer need.": "快满了。请删除不再需要的帖子。",
   "Changed since you saved it to your relays": "保存到你的 relay 后已更改",
-  "In this browser": "在此浏览器中"
+  "In this browser": "在此浏览器中",
+  "Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.": "任何读取此内容的人都可能控制您的钱包或账户。一旦允许，此网站之后可再次读取相同内容而不再询问。",
+  "wants to read your wallet connection": "想要读取您的钱包连接",
+  "Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.": "应用会读取它来连接您的钱包，例如登录或恢复钱包时。只有在您刚在这里这样做时才允许。此网站不会再询问。",
+  "Allow": "允许"
 }

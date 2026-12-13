@@ -3073,7 +3073,6 @@
   "Never sign or publish wallet connections, remote signer URLs, or private keys unless you are certain. If you didn't mean to do this, don't allow it.": "لا توقّع أو تنشر أبداً اتصالات المحفظة أو روابط الموقّع عن بُعد أو المفاتيح الخاصة ما لم تكن متأكداً. إذا لم تقصد فعل ذلك، فلا تسمح به.",
   "This site decrypted a secret": "قام هذا الموقع بفك تشفير سر",
   "This site decrypted {{secret}}. Allow the page to read it?": "قام هذا الموقع بفك تشفير {{secret}}. هل تسمح للصفحة بقراءته؟",
-  "Anyone who reads this can control your wallet or account. If you didn't expect this, don't allow it.": "يمكن لأي شخص يقرأ هذا التحكم في محفظتك أو حسابك. إذا لم تتوقع ذلك، فلا تسمح به.",
   "This site is encrypting a secret to someone else": "يقوم هذا الموقع بتشفير سر لشخص آخر",
   "This message contains {{secret}} and is being encrypted to another account.": "تحتوي هذه الرسالة على {{secret}} ويجري تشفيرها لحساب آخر.",
   "Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.": "قد تمنح مشاركة هذا طرفاً آخر التحكم في محفظتك أو حسابك. إذا لم تقصد إرساله، فلا تسمح به.",
@@ -3132,5 +3131,9 @@
   "Saved drafts is full. Delete a note to start another.": "المسودات المحفوظة ممتلئة. احذف منشورًا لتبدأ منشورًا آخر.",
   "Almost full. Delete notes you no longer need.": "اقتربت من الامتلاء. احذف المنشورات التي لم تعد تحتاجها.",
   "Changed since you saved it to your relays": "تغيّرت منذ حفظها على مرحّلاتك",
-  "In this browser": "في هذا المتصفح"
+  "In this browser": "في هذا المتصفح",
+  "Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.": "يمكن لأي شخص يقرأ هذا التحكم في محفظتك أو حسابك. بعد أن تسمح به، يمكن لهذا الموقع قراءته مرة أخرى دون أن يسألك.",
+  "wants to read your wallet connection": "يريد قراءة اتصال محفظتك",
+  "Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.": "تقرأ التطبيقات هذا لربط محفظتك، كما عند تسجيل الدخول أو استعادة محفظة. اسمح به فقط إذا كنت قد فعلت ذلك هنا للتو. لن يسألك هذا الموقع مرة أخرى.",
+  "Allow": "سماح"
 }

@@ -66,20 +66,23 @@ test('the Forget site handler ends the windows and revokes the timed Auto-sign w
   const revoked = [];
   const countsCleared = [];
   const invoicesCleared = [];
+  const releasesForgotten = [];
   const body = caseBody('SIDECAR_REMOVE_HOST');
   const handler = new Function('PERMS', 'KS', 'KINDS', 'clearSiteAccount', 'clearAuthorizedForHost', 'clearAlwaysActiveHost', 'clearInvoicesDisabled',
-    'forgetStandingApprovals', 'clearApproveCountsForHost', 'RELAX', 'syncRelaxBadge', 'message',
+    'forgetStandingApprovals', 'clearApproveCountsForHost', 'forgetSecretReleases', 'RELAX', 'syncRelaxBadge', 'message',
     'return (async () => { let result; ' + body + '\n return result; })()');
   ctx.api.grantContent('a.example', 'pk1', 30078);
   const noop = async () => {};
   await handler(
     { removeHost: async () => ({}) }, { getActivePubkey: async () => 'pk1' }, { revokeForHost: noop },
     noop, noop, noop, async (h) => invoicesCleared.push(h), ctx.api.forgetStandingApprovals, async (h) => countsCleared.push(h),
+    async (h, pk) => releasesForgotten.push([h, pk]),
     { revokeForHost: async (h) => revoked.push(h) }, () => {}, { host: 'a.example' });
   assert.equal(ctx.api.hasContentGrant('a.example', 'pk1', 30078), false, 'a sign right after Forget must ask again');
   assert.deepEqual(revoked, ['a.example'], 'a timed Auto-sign window outlived the forget');
   assert.deepEqual(countsCleared, ['a.example'], 'the approval tally outlived the forget');
   assert.deepEqual(invoicesCleared, ['a.example'], 'the invoices-disabled flag outlived the forget');
+  assert.deepEqual(releasesForgotten, [['a.example', undefined]], 'the secrets it may read back outlived the forget, for some account');
 });
 
 test('the Forget all sites handler clears every window and the Auto-sign windows', async () => {
@@ -90,19 +93,20 @@ test('the Forget all sites handler clears every window and the Auto-sign windows
   const body = caseBody('SIDECAR_FORGET_ALL_SITES');
   // KINDS is a stand-in the handler only touches once the standing per-kind grants (#482) exist.
   const handler = new Function('PERMS', 'KINDS', 'sset', 'contentGrants', 'decryptGrants', 'pubkeyGrants', 'clearAllApproveCounts', 'RELAX', 'syncRelaxBadge',
-    'SITE_ACCTS_KEY', 'SITE_AUTHZ_KEY', 'SITE_ALWAYS_ACTIVE_KEY', 'SITE_INVOICES_DISABLED_KEY', 'ACTIVITY_KEY',
+    'SITE_ACCTS_KEY', 'SITE_AUTHZ_KEY', 'SITE_ALWAYS_ACTIVE_KEY', 'SITE_INVOICES_DISABLED_KEY', 'SECRET_RELEASE_KEY', 'ACTIVITY_KEY',
     'return (async () => { let result; ' + body + '\n return result; })()');
   ctx.api.grantContent('a.example', 'pk1', 30078); ctx.api.grantDecrypt('b.example', 'pk1');
   ctx.api.grantPubkey('c.example', 'pk1');
   const noop = async () => {};
   await handler({ clearAll: noop }, { clearAll: noop }, async (o) => { wrote = o; }, ctx.contentGrants, ctx.decryptGrants, ctx.pubkeyGrants,
-    async () => { countsCleared++; }, { revokeAll: async () => { relaxAll++; } }, () => {}, 'a', 'b', 'c', 'inv', 'd');
+    async () => { countsCleared++; }, { revokeAll: async () => { relaxAll++; } }, () => {}, 'a', 'b', 'c', 'inv', 'rel', 'd');
   assert.equal(ctx.api.hasContentGrant('a.example', 'pk1', 30078), false);
   assert.equal(ctx.api.hasDecryptGrant('b.example', 'pk1'), false);
   assert.equal(ctx.api.hasPubkeyGrant('c.example', 'pk1'), false, 'the login-burst window survived Forget all sites');
   assert.equal(relaxAll, 1, 'the timed Auto-sign windows survived Forget all sites');
   assert.equal(countsCleared, 1, 'the approval tallies survived Forget all sites');
   assert.deepEqual(wrote && wrote.inv, {}, 'the invoices-disabled map survived Forget all sites');
+  assert.deepEqual(wrote && wrote.rel, {}, 'the secrets sites may read back survived Forget all sites');
 });
 
 // The real helpers, against a stand-in for session storage: a forgotten host loses every

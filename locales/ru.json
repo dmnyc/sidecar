@@ -2879,7 +2879,6 @@
   "Never sign or publish wallet connections, remote signer URLs, or private keys unless you are certain. If you didn't mean to do this, don't allow it.": "Никогда не подписывайте и не публикуйте подключения кошельков, URL удалённых подписантов или приватные ключи, если не уверены. Если вы не собирались этого делать, не разрешайте.",
   "This site decrypted a secret": "Этот сайт расшифровал секрет",
   "This site decrypted {{secret}}. Allow the page to read it?": "Этот сайт расшифровал {{secret}}. Разрешить странице прочитать его?",
-  "Anyone who reads this can control your wallet or account. If you didn't expect this, don't allow it.": "Любой, кто это прочитает, сможет управлять вашим кошельком или аккаунтом. Если вы этого не ожидали, не разрешайте.",
   "This site is encrypting a secret to someone else": "Этот сайт шифрует секрет для другого получателя",
   "This message contains {{secret}} and is being encrypted to another account.": "Это сообщение содержит {{secret}} и шифруется для другого аккаунта.",
   "Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.": "Передача этих данных может дать третьей стороне контроль над вашим кошельком или аккаунтом. Если вы не собирались это отправлять, не разрешайте.",
@@ -2932,5 +2931,9 @@
   "Saved drafts is full. Delete a note to start another.": "Сохранённые черновики заполнены. Удалите заметку, чтобы начать новую.",
   "Almost full. Delete notes you no longer need.": "Почти заполнено. Удалите заметки, которые больше не нужны.",
   "Changed since you saved it to your relays": "Изменено после сохранения на ваших релеях",
-  "In this browser": "В этом браузере"
+  "In this browser": "В этом браузере",
+  "Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.": "Любой, кто это прочитает, сможет управлять вашим кошельком или аккаунтом. Если вы разрешите, этот сайт сможет снова прочитать то же самое без вопроса.",
+  "wants to read your wallet connection": "хочет прочитать подключение вашего кошелька",
+  "Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.": "Приложения читают его, чтобы подключить ваш кошелёк, например при входе или восстановлении кошелька. Разрешайте, только если вы только что сделали это здесь. Этот сайт больше не спросит.",
+  "Allow": "Разрешить"
 }

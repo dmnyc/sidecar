@@ -2782,7 +2782,6 @@
   "Never sign or publish wallet connections, remote signer URLs, or private keys unless you are certain. If you didn't mean to do this, don't allow it.": "Nunca firmes ni publiques conexiones de billetera, URLs de firmante remoto ni claves privadas salvo que estés seguro. Si no pretendías hacerlo, no lo permitas.",
   "This site decrypted a secret": "Este sitio descifró un secreto",
   "This site decrypted {{secret}}. Allow the page to read it?": "Este sitio descifró {{secret}}. ¿Permitir que la página lo lea?",
-  "Anyone who reads this can control your wallet or account. If you didn't expect this, don't allow it.": "Cualquiera que lea esto puede controlar tu billetera o tu cuenta. Si no lo esperabas, no lo permitas.",
   "This site is encrypting a secret to someone else": "Este sitio está cifrando un secreto para otra persona",
   "This message contains {{secret}} and is being encrypted to another account.": "Este mensaje contiene {{secret}} y se está cifrando para otra cuenta.",
   "Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.": "Compartir esto puede dar a un tercero el control de tu billetera o tu cuenta. Si no pretendías enviarlo, no lo permitas.",
@@ -2832,5 +2831,9 @@
   "Saved drafts is full. Delete a note to start another.": "Borradores guardados está lleno. Elimina una nota para empezar otra.",
   "Almost full. Delete notes you no longer need.": "Casi lleno. Elimina las notas que ya no necesites.",
   "Changed since you saved it to your relays": "Cambió desde que lo guardaste en tus relays",
-  "In this browser": "En este navegador"
+  "In this browser": "En este navegador",
+  "Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.": "Cualquiera que lea esto puede controlar tu billetera o tu cuenta. Una vez que lo permitas, este sitio podrá volver a leer lo mismo sin preguntar.",
+  "wants to read your wallet connection": "quiere leer la conexión de tu billetera",
+  "Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.": "Las apps la leen para conectar tu billetera, como cuando inicias sesión o restauras una. Permítelo solo si acabas de hacerlo aquí. Este sitio no volverá a preguntar.",
+  "Allow": "Permitir"
 }

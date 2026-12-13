@@ -38,13 +38,15 @@ function world() {
     KS: { getActivePubkey: async () => w.active, hasAccount: async (pk) => accounts.has(pk) },
     authorized: ['A', 'B'],
     getAuthorizedAccounts: async () => w.authorized,
+    forgotten: [],
+    forgetSecretReleases: async (host, pk) => { w.forgotten.push([host, pk]); },
   };
   return w;
 }
 function handler(name, w) {
-  const fn = new Function('PERMS', 'KS', 'getAuthorizedAccounts', 'message',
+  const fn = new Function('PERMS', 'KS', 'getAuthorizedAccounts', 'forgetSecretReleases', 'message',
     'return (async () => { let result; do {' + braceCase(name) + '\n} while (false); return result; })()'); // the case’s break needs a loop to leave
-  return (message) => fn(w.PERMS, w.KS, w.getAuthorizedAccounts, message);
+  return (message) => fn(w.PERMS, w.KS, w.getAuthorizedAccounts, w.forgetSecretReleases, message);
 }
 
 test('SET_LEVEL with an account sets that account’s tier and leaves the active account’s alone', async () => {
@@ -52,6 +54,7 @@ test('SET_LEVEL with an account sets that account’s tier and leaves the active
   await handler('SIDECAR_SET_LEVEL', w)({ host: 'a.example', pubkey: 'B', level: 'blocked' });
   assert.equal(w.levels['B|a.example'], 'blocked');
   assert.equal(w.levels['A|a.example'], undefined, 'the active account’s tier moved with it');
+  assert.deepEqual(w.forgotten, [['a.example', 'B']], 'blocking forgets what that account allowed the site to read back');
 });
 
 test('SET_LEVEL without an account still means the active account', async () => {

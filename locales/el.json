@@ -2685,7 +2685,6 @@
   "Never sign or publish wallet connections, remote signer URLs, or private keys unless you are certain. If you didn't mean to do this, don't allow it.": "Μην υπογράφετε και μην δημοσιεύετε ποτέ συνδέσεις πορτοφολιού, διευθύνσεις απομακρυσμένου υπογραφέα ή ιδιωτικά κλειδιά αν δεν είστε βέβαιοι. Αν δεν σκοπεύατε να το κάνετε, μην το επιτρέψετε.",
   "This site decrypted a secret": "Αυτός ο ιστότοπος αποκρυπτογράφησε ένα μυστικό",
   "This site decrypted {{secret}}. Allow the page to read it?": "Αυτός ο ιστότοπος αποκρυπτογράφησε {{secret}}. Να επιτραπεί στη σελίδα να το διαβάσει;",
-  "Anyone who reads this can control your wallet or account. If you didn't expect this, don't allow it.": "Όποιος το διαβάσει μπορεί να ελέγξει το πορτοφόλι ή τον λογαριασμό σας. Αν δεν το περιμένατε, μην το επιτρέψετε.",
   "This site is encrypting a secret to someone else": "Αυτός ο ιστότοπος κρυπτογραφεί ένα μυστικό προς κάποιον άλλον",
   "This message contains {{secret}} and is being encrypted to another account.": "Αυτό το μήνυμα περιέχει {{secret}} και κρυπτογραφείται προς άλλον λογαριασμό.",
   "Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.": "Η κοινοποίηση αυτού μπορεί να δώσει σε τρίτον τον έλεγχο του πορτοφολιού ή του λογαριασμού σας. Αν δεν σκοπεύατε να το στείλετε, μην το επιτρέψετε.",
@@ -2732,5 +2731,9 @@
   "Saved drafts is full. Delete a note to start another.": "Τα Αποθηκευμένα πρόχειρα είναι γεμάτα. Διαγράψτε μια σημείωση για να ξεκινήσετε άλλη.",
   "Almost full. Delete notes you no longer need.": "Σχεδόν γεμάτα. Διαγράψτε σημειώσεις που δεν χρειάζεστε πια.",
   "Changed since you saved it to your relays": "Άλλαξε από τότε που το αποθηκεύσατε στα relay σας",
-  "In this browser": "Σε αυτό το πρόγραμμα περιήγησης"
+  "In this browser": "Σε αυτό το πρόγραμμα περιήγησης",
+  "Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.": "Όποιος το διαβάσει μπορεί να ελέγξει το πορτοφόλι ή τον λογαριασμό σας. Μόλις το επιτρέψετε, αυτός ο ιστότοπος μπορεί να διαβάσει το ίδιο ξανά χωρίς να ρωτήσει.",
+  "wants to read your wallet connection": "θέλει να διαβάσει τη σύνδεση του πορτοφολιού σας",
+  "Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.": "Οι εφαρμογές τη διαβάζουν για να συνδέσουν το πορτοφόλι σας, όπως όταν συνδέεστε ή επαναφέρετε ένα πορτοφόλι. Επιτρέψτε το μόνο αν μόλις το κάνατε εδώ. Αυτός ο ιστότοπος δεν θα ρωτήσει ξανά.",
+  "Allow": "Επιτρέψτε"
 }
