@@ -4804,6 +4804,55 @@ html.compose-booting .compose-brand { visibility: hidden; }
    that cannot hold every label still wraps, as before. */
 .compose-sheet .compose-actions .compose-add { flex: 1 1 0; min-width: max-content; }
 .compose-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+/* THE DOCK (compose.js placeDock). At rest the slot and the dock are two plain columns that
+   keep the card's rhythm: `gap: inherit` passes the sheet's 14px (11px on a short screen)
+   down to the error line and the footer, which were the card's own children before. */
+.compose-dock-slot, .compose-dock { display: flex; flex-direction: column; gap: inherit; }
+.compose-dock-strip { display: none; }
+/* Floating, it is the card's bottom edge seen through the window: the card's surface and
+   border, open at the bottom, with its shadow cast upward over the note. */
+.compose-dock.is-docked {
+  position: fixed; bottom: 0; z-index: 60;
+  box-sizing: border-box; gap: 10px;
+  padding: 12px 24px 14px;
+  background: var(--velvet-1);
+  border: 1px solid var(--border-strong); border-bottom: 0;
+  border-radius: 18px 18px 0 0;
+  box-shadow: var(--sheen), 0 -12px 32px rgba(0, 0, 0, 0.3);
+}
+/* The setting is not something anyone reaches for mid-note; Post and the count are. */
+.compose-dock.is-docked .compose-default { display: none; }
+/* ONE ROW: the pictures at the start, then the count, then Post at the end. On rows of
+   their own, a lone picture sat in a band of empty space above a footer that was mostly
+   gap. An error, when there is one, takes the whole row above them. An empty status took
+   a gap of its own and pushed the count in from the pictures' edge. */
+.compose-dock.is-docked { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 14px; }
+.compose-dock.is-docked #compose-err { flex: 1 0 100%; margin: 0; }
+.compose-dock.is-docked .compose-foot { flex: 1 1 0; min-width: max-content; }
+.compose-dock.is-docked .compose-status:empty { display: none; }
+.compose-dock.is-docked .compose-dock-strip:not(:empty) {
+  display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+  flex: 0 1 auto; min-width: 0;
+}
+/* Post's height, so the row is no taller than the footer it replaces. */
+.compose-dock.is-docked .compose-dock-tile { flex-basis: 44px; height: 44px; border-radius: min(8px, var(--dock-card-r, 8px)); }
+.compose-dock.is-docked .compose-dock-tile.is-quote { font-size: 26px; }
+.compose-dock-tile {
+  position: relative; flex: 0 0 56px; height: 56px;
+  display: grid; place-items: center; overflow: hidden; cursor: pointer;
+  border-radius: 8px; border: 1px solid var(--border);
+  background: var(--velvet-2); color: var(--muted);
+}
+.compose-dock-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.compose-dock-tile .compose-thumb-vid svg { width: 16px; height: 16px; }
+.compose-dock-tile .compose-thumb-vid span { font-size: 8px; }
+.compose-dock-tile.is-quote { font-size: 30px; line-height: 1; font-family: Georgia, serif; }
+.compose-dock-tile.is-new { animation: compose-dock-tile-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+@keyframes compose-dock-tile-in {
+  from { transform: scale(0.6); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .compose-dock-tile.is-new { animation: none; } }
 .compose-status { font-size: 12px; color: var(--muted); }
 /* SAVED DRAFTS in the expanded composer: the folder in the card's corner, the slot the
    panel's sheets keep for their close box. The close box is in the card too, in the very
@@ -5494,6 +5543,17 @@ html.compose-booting .compose-brand { visibility: hidden; }
    because an offer the user never notices is not an offer, and the quiet ghost it
    wore first disappeared against the editor below it. */
 .attach-row { display: flex; margin: 0 0 6px; }
+/* Fixed at the top of the window over a long note in the full-size composer (see
+   placeAttachOffer in composer-core.js). A solid card under it, so the note's text does
+   not show through the offer floating above it. */
+/* Its slot holds the row's margin as well, so the height it keeps while the row is pinned
+   is the whole of the space the row took. */
+.attach-slot { display: flow-root; }
+.attach-row.is-pinned {
+  position: fixed; top: 16px; z-index: 60; margin: 0; box-sizing: border-box;
+  padding: 8px; border-radius: 12px; border: 1px solid var(--border);
+  background: var(--velvet-1); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+}
 .attach-row .attach-accept {
   color: var(--lav); border-color: var(--lav);
   background: rgba(var(--accent-rgb, 189, 161, 255), 0.09);

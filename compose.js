@@ -2235,9 +2235,148 @@
     });
   }
 
+  // ---- the dock: Post and the attachments, in sight on a long note ----
+  //
+  // THE PAGE SCROLLS, NOT THE CARD, so on a note taller than the window the footer is below
+  // the fold, and an image attached from a pasted URL landed there with nothing on screen
+  // to say so. While the footer's own spot is below the window, the footer floats at the
+  // bottom of it, under a strip of the attachments drawn small; once its spot scrolls into
+  // view it is back in place with the full-size thumbnails above it, where the ALT and
+  // Memeify controls are. Fixed rather than sticky: the page's overflow rules make the body
+  // a scroll container that never scrolls, and sticky stops working inside one.
+  //
+  // The slot holds the footer's height while it floats, so the page keeps its length, and
+  // the decision reads the slot's top, which floating does not move: no flicker at the edge.
+  // Notes only. The long forms have their own footer rows, and a review or a mine has none.
+  const dock = { on: false, homeH: 0, seen: new WeakSet(), watching: false };
+  function dockAble() {
+    const sheet = document.querySelector('.compose-sheet');
+    return (sheet.dataset.mode || 'note') === 'note'
+      && !sheet.classList.contains('is-reviewing')
+      && !sheet.classList.contains('is-mining')
+      && $('compose-drafts-pane').classList.contains('hidden')
+      && !document.querySelector('.compose-foot').classList.contains('hidden');
+  }
+  // What the floating footer takes from the card (placeDock): its bottom stays open.
+  const DOCK_FROM_SHEET = [
+    'borderTopLeftRadius', 'borderTopRightRadius',
+    'borderTopWidth', 'borderTopStyle', 'borderTopColor',
+    'borderLeftWidth', 'borderLeftStyle', 'borderLeftColor',
+    'borderRightWidth', 'borderRightStyle', 'borderRightColor',
+    'backgroundColor', 'backgroundImage',
+  ];
+  function placeDock() {
+    const slot = $('compose-dock-slot');
+    const el = $('compose-dock');
+    const home = dock.on ? dock.homeH : el.offsetHeight;
+    const want = dockAble() && home > 0 && slot.getBoundingClientRect().top + home > innerHeight + 1;
+    if (want && !dock.on) {
+      dock.homeH = home;
+      slot.style.minHeight = home + 'px';
+      dock.on = true;
+      el.classList.add('is-docked');
+    } else if (!want && dock.on) {
+      dock.on = false;
+      el.classList.remove('is-docked');
+      el.style.left = el.style.width = '';
+      for (const k of DOCK_FROM_SHEET) el.style[k] = '';
+      el.style.removeProperty('--dock-card-r');
+      slot.style.minHeight = '';
+      document.documentElement.style.scrollPaddingBottom = '';
+    }
+    if (dock.on) {
+      // Lined up with the card, as its bottom edge would be.
+      const sheet = document.querySelector('.compose-sheet');
+      const r = sheet.getBoundingClientRect();
+      el.style.left = r.left + 'px';
+      el.style.width = r.width + 'px';
+      // AND DRAWN LIKE IT, in every theme: its top corners, its sides' line and its
+      // surface, read from the card rather than written for each theme. A square-cornered
+      // theme's card had a rounded bar, and a white card a dark one.
+      const cs = getComputedStyle(sheet);
+      for (const k of DOCK_FROM_SHEET) el.style[k] = cs[k];
+      // The small pictures no rounder than the card: square in a square theme.
+      el.style.setProperty('--dock-card-r', cs.borderTopLeftRadius);
+      // What the browser scrolls into view (the caret on a new line, a focused control)
+      // is kept clear of the dock rather than drawn under it.
+      document.documentElement.style.scrollPaddingBottom = el.offsetHeight + 'px';
+    }
+  }
+  function watchDock() {
+    if (dock.watching) return;
+    dock.watching = true;
+    let queued = false;
+    const soon = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => { queued = false; placeDock(); keepCaretClear(); });
+    };
+    // Capture: the document scrolls, and so can anything inside it.
+    window.addEventListener('scroll', placeDock, { capture: true, passive: true });
+    window.addEventListener('resize', placeDock);
+    // Typing grows the note and moves the footer without any scroll at all.
+    if (window.ResizeObserver) new ResizeObserver(soon).observe(document.querySelector('.compose-sheet'));
+    // THE LINE BEING WRITTEN STAYS ABOVE THE DOCK. The browser follows the caret to the
+    // bottom of the window and no further (scroll-padding does not reach it), which is
+    // exactly where the dock sits. After each move of the caret, the page is nudged up by
+    // whatever of the line the dock covers. A timeout rather than a frame: it has to run
+    // after the browser's own follow, and a background tab draws no frames.
+    document.addEventListener('selectionchange', () => setTimeout(keepCaretClear, 0));
+  }
+  function keepCaretClear() {
+    if (!dock.on) return;
+    const sel = getSelection();
+    if (!sel.rangeCount || !sel.isCollapsed) return;
+    const ed = document.querySelector('#compose-slot .compose-editor');
+    if (!ed || !ed.contains(sel.anchorNode)) return;
+    const range = sel.getRangeAt(0);
+    let r = range.getBoundingClientRect();
+    // A caret on an empty line has no box of its own; its line does.
+    if (!r.height) {
+      const n = range.startContainer;
+      const el = n.nodeType === 1 ? (n.childNodes[range.startOffset] && n.childNodes[range.startOffset].nodeType === 1 ? n.childNodes[range.startOffset] : n) : n.parentElement;
+      if (el) r = el.getBoundingClientRect();
+    }
+    if (!r.height) return;
+    const limit = $('compose-dock').getBoundingClientRect().top - 12;
+    if (r.bottom > limit) window.scrollBy(0, Math.ceil(r.bottom - limit));
+  }
+  // The strip the dock shows: every attachment at 56px, in the note's order. A tap takes
+  // you to the full-size strip. Hidden from assistive tech, which has that strip already.
+  function paintDockStrip() {
+    const strip = $('compose-dock-strip');
+    strip.replaceChildren();
+    for (const m of draft.media) {
+      if (!m) continue;
+      const tile = h('span', { className: 'compose-dock-tile' + (m.quote ? ' is-quote' : '') });
+      if (m.quote) {
+        tile.textContent = '\u201C';
+      } else if (m.isVideo) {
+        tile.append(SC.videoThumbCover(m.url));
+      } else {
+        const img = document.createElement('img');
+        img.referrerPolicy = 'no-referrer';
+        img.alt = '';
+        img.draggable = false;
+        if (!SC.fillStagedThumb(img, null, m)) img.src = m.url;
+        tile.append(img);
+      }
+      // What just arrived says so, while the dock is what is on screen.
+      if (dock.on && !dock.seen.has(m)) tile.classList.add('is-new');
+      dock.seen.add(m);
+      tile.addEventListener('click', () => {
+        $('compose-thumbs').scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      });
+      strip.append(tile);
+    }
+    watchDock();
+    placeDock();
+  }
+
   function renderThumbs() {
     const host = $('compose-thumbs');
     host.innerHTML = '';
+    paintDockStrip();
     // A POLL AND ATTACHMENTS ARE ONE OR THE OTHER, and every change to the attachments
     // comes through here: an upload, a paste, a removal, a draft loaded. The Poll button
     // stood its ground after an upload, because nothing here told it to.

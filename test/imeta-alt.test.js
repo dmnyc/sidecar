@@ -675,7 +675,10 @@ test('THE ATTACHMENT OFFER IS WIRED IN BOTH COMPOSERS, GUARDED IN THE THIRD', ()
   assert.match(core, /urlIsVideo\(url\) \? t\('Attach this video'\) : t\('Attach this image'\)/);
   // And it stays visible, in both senses: seated above the editor where the eye
   // starts, and still standing while the user types beside the pasted line.
-  assert.match(core, /wrap\.prepend\(attachRow\)/, 'the offer sits below the fold');
+  // (Seated in a slot that keeps its place while the full-size composer pins it to the
+  // top of the window over a long note; test/attach-offer-pinned.browser.test.js runs it.)
+  assert.match(core, /h\('div', \{ className: 'attach-slot' \}, \[attachRow\]\)/, 'the offer lost its slot');
+  assert.match(core, /wrap\.prepend\(attachSlot\)/, 'the offer sits below the fold');
   assert.match(core, /function refreshAttachOffer/, 'no re-check on input');
   assert.match(core, /refreshAttachOffer\(\);/, 'input never re-checks the offer');
   assert.match(core, /urlOnBoundary\(serializeEditor\(editor\)\.split\('\\n'\), offeredUrl\)/, 'the offer does not survive its line becoming a sentence');
