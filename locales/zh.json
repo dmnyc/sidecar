@@ -2626,5 +2626,9 @@
   "Show activity chart": "显示活动图表",
   "Hide activity chart": "隐藏活动图表",
   "Activity time range": "活动时间范围",
-  "Activity: {{counts}}, {{range}}": "活动：{{counts}}，{{range}}"
+  "Activity: {{counts}}, {{range}}": "活动：{{counts}}，{{range}}",
+  "New draft": "新草稿",
+  "Notes set aside: {{count}} of {{max}}": "暂存的帖子：{{count}} / {{max}}",
+  "Saved drafts is full. Delete a note to start another.": "“已保存的草稿”已满。请删除一条帖子再开始新的。",
+  "Almost full. Delete notes you no longer need.": "快满了。请删除不再需要的帖子。"
 }

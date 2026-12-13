@@ -2626,5 +2626,9 @@
   "Show activity chart": "활동 차트 보기",
   "Hide activity chart": "활동 차트 숨기기",
   "Activity time range": "활동 기간",
-  "Activity: {{counts}}, {{range}}": "활동: {{counts}}, {{range}}"
+  "Activity: {{counts}}, {{range}}": "활동: {{counts}}, {{range}}",
+  "New draft": "새 초안",
+  "Notes set aside: {{count}} of {{max}}": "보류한 노트: {{max}}개 중 {{count}}개",
+  "Saved drafts is full. Delete a note to start another.": "저장된 초안이 가득 찼어요. 새로 시작하려면 노트를 하나 삭제하세요.",
+  "Almost full. Delete notes you no longer need.": "거의 가득 찼어요. 더 필요 없는 노트를 삭제하세요."
 }

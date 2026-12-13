@@ -2726,5 +2726,9 @@
   "Show activity chart": "गतिविधि चार्ट दिखाएँ",
   "Hide activity chart": "गतिविधि चार्ट छिपाएँ",
   "Activity time range": "गतिविधि समय सीमा",
-  "Activity: {{counts}}, {{range}}": "गतिविधि: {{counts}}, {{range}}"
+  "Activity: {{counts}}, {{range}}": "गतिविधि: {{counts}}, {{range}}",
+  "New draft": "नया ड्राफ़्ट",
+  "Notes set aside: {{count}} of {{max}}": "अलग रखे गए नोट: {{max}} में से {{count}}",
+  "Saved drafts is full. Delete a note to start another.": "सहेजे गए ड्राफ़्ट भर गए हैं। दूसरा शुरू करने के लिए कोई नोट हटाएँ।",
+  "Almost full. Delete notes you no longer need.": "लगभग भर गया है। जिन नोट की अब ज़रूरत नहीं, उन्हें हटाएँ।"
 }

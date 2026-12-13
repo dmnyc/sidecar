@@ -2726,5 +2726,9 @@
   "Show activity chart": "Etkinlik grafiğini göster",
   "Hide activity chart": "Etkinlik grafiğini gizle",
   "Activity time range": "Etkinlik zaman aralığı",
-  "Activity: {{counts}}, {{range}}": "Etkinlik: {{counts}}, {{range}}"
+  "Activity: {{counts}}, {{range}}": "Etkinlik: {{counts}}, {{range}}",
+  "New draft": "Yeni taslak",
+  "Notes set aside: {{count}} of {{max}}": "Kenara ayrılan notlar: {{count}} / {{max}}",
+  "Saved drafts is full. Delete a note to start another.": "Kayıtlı taslaklar dolu. Yenisine başlamak için bir notu silin.",
+  "Almost full. Delete notes you no longer need.": "Neredeyse dolu. Artık gerekmeyen notları silin."
 }

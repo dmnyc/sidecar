@@ -2626,5 +2626,9 @@
   "Show activity chart": "アクティビティのグラフを表示",
   "Hide activity chart": "アクティビティのグラフを隠す",
   "Activity time range": "アクティビティの期間",
-  "Activity: {{counts}}, {{range}}": "アクティビティ: {{counts}}、{{range}}"
+  "Activity: {{counts}}, {{range}}": "アクティビティ: {{counts}}、{{range}}",
+  "New draft": "新しい下書き",
+  "Notes set aside: {{count}} of {{max}}": "保留中のノート：{{count}} / {{max}}",
+  "Saved drafts is full. Delete a note to start another.": "「保存した下書き」がいっぱいです。新しく始めるにはノートを1件削除してください。",
+  "Almost full. Delete notes you no longer need.": "もうすぐいっぱいです。不要なノートを削除してください。"
 }

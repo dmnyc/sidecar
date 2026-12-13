@@ -2826,5 +2826,9 @@
   "Show activity chart": "Mostrar gráfico de atividade",
   "Hide activity chart": "Ocultar gráfico de atividade",
   "Activity time range": "Intervalo de atividade",
-  "Activity: {{counts}}, {{range}}": "Atividade: {{counts}}, {{range}}"
+  "Activity: {{counts}}, {{range}}": "Atividade: {{counts}}, {{range}}",
+  "New draft": "Novo rascunho",
+  "Notes set aside: {{count}} of {{max}}": "Notas postas de parte: {{count}} de {{max}}",
+  "Saved drafts is full. Delete a note to start another.": "Rascunhos guardados está cheio. Elimina uma nota para começares outra.",
+  "Almost full. Delete notes you no longer need.": "Quase cheio. Elimina as notas de que já não precisas."
 }

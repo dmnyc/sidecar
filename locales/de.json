@@ -2726,5 +2726,9 @@
   "Show activity chart": "Aktivitätsdiagramm anzeigen",
   "Hide activity chart": "Aktivitätsdiagramm ausblenden",
   "Activity time range": "Zeitraum der Aktivität",
-  "Activity: {{counts}}, {{range}}": "Aktivität: {{counts}}, {{range}}"
+  "Activity: {{counts}}, {{range}}": "Aktivität: {{counts}}, {{range}}",
+  "New draft": "Neuer Entwurf",
+  "Notes set aside: {{count}} of {{max}}": "Zurückgelegte Notizen: {{count}} von {{max}}",
+  "Saved drafts is full. Delete a note to start another.": "Gespeicherte Entwürfe ist voll. Lösche eine Notiz, um eine neue zu beginnen.",
+  "Almost full. Delete notes you no longer need.": "Fast voll. Lösche Notizen, die du nicht mehr brauchst."
 }

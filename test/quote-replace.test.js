@@ -114,16 +114,46 @@ test('an empty note slot keeps nothing', () => {
   assert.deepEqual(Object.keys(all), []);
 });
 
-test('only the newest notes set aside are kept, and replies are not touched', () => {
+test('a note set aside is never deleted to make room, and replies are not touched', () => {
   const all = { [PK + '|r:' + 'a'.repeat(64)]: { text: 'a reply', savedAt: 1 } };
   for (let i = 0; i < SC.SHELVED_NOTE_MAX; i++) all[PK + '|n:' + i] = { text: 'n' + i, savedAt: 100 + i };
   all[PK] = { text: 'newest' };
+  // A quote tap past the limit still sets the note aside: refusing would write over it.
   SC.shelveNoteDraft(all, PK, 9999);
-  const shelf = Object.keys(all).filter((k) => k.includes('|n:'));
-  assert.equal(shelf.length, SC.SHELVED_NOTE_MAX);
-  assert.equal(all[PK + '|n:0'], undefined, 'the oldest was kept');
+  assert.equal(SC.shelfCount(all, PK), SC.SHELVED_NOTE_MAX + 1);
+  assert.equal(all[PK + '|n:0'].text, 'n0', 'the oldest was deleted');
   assert.equal(all[PK + '|n:9999'].text, 'newest');
   assert.ok(all[PK + '|r:' + 'a'.repeat(64)], 'a reply was pruned');
+});
+
+test('New draft sets the note aside and empties the note slot', () => {
+  const all = { [PK]: { text: 'on hold', media: [], postAs: 'd'.repeat(64), savedAt: 1 } };
+  const res = SC.startNewNote(all, PK, 7000);
+  assert.equal(res.key, PK + '|n:7000');
+  assert.equal(all[PK], undefined);
+  assert.equal(all[res.key].text, 'on hold');
+  assert.equal(all[res.key].postAs, 'd'.repeat(64), 'the account it was written as went missing');
+});
+
+test('New draft on an empty note keeps nothing and clears the slot', () => {
+  const all = { [PK]: { text: '  ', media: [] } };
+  assert.deepEqual(plain(SC.startNewNote(all, PK, 7000)), { key: null });
+  assert.deepEqual(Object.keys(all), []);
+});
+
+test('New draft is refused at the limit, with nothing changed', () => {
+  const all = { [PK]: { text: 'still here' } };
+  for (let i = 0; i < SC.SHELVED_NOTE_MAX; i++) all[PK + '|n:' + i] = { text: 'n' + i, savedAt: i };
+  const before = plain(all);
+  assert.deepEqual(plain(SC.startNewNote(all, PK, 7000)), { refused: true });
+  assert.deepEqual(plain(all), before);
+});
+
+test('the shelf counts this account\'s notes set aside, not its replies or another account\'s', () => {
+  const other = 'e'.repeat(64);
+  const all = { [PK + '|n:1']: {}, [PK + '|n:2']: {}, [PK + '|r:' + 'a'.repeat(64)]: {}, [other + '|n:1']: {}, [PK]: {} };
+  assert.equal(SC.shelfCount(all, PK), 2);
+  assert.equal(SC.shelfCount(null, PK), 0);
 });
 
 test('picking a note set aside swaps it with the note slot, so neither is lost', () => {

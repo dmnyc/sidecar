@@ -2626,5 +2626,9 @@
   "Show activity chart": "顯示活動圖表",
   "Hide activity chart": "隱藏活動圖表",
   "Activity time range": "活動時間範圍",
-  "Activity: {{counts}}, {{range}}": "活動：{{counts}}，{{range}}"
+  "Activity: {{counts}}, {{range}}": "活動：{{counts}}，{{range}}",
+  "New draft": "新草稿",
+  "Notes set aside: {{count}} of {{max}}": "暫存的貼文：{{count}} / {{max}}",
+  "Saved drafts is full. Delete a note to start another.": "「已儲存的草稿」已滿。請刪除一則貼文再開始新的。",
+  "Almost full. Delete notes you no longer need.": "快滿了。請刪除不再需要的貼文。"
 }

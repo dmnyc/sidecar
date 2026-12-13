@@ -2726,5 +2726,9 @@
   "Show activity chart": "سرگرمی کا چارٹ دکھائیں",
   "Hide activity chart": "سرگرمی کا چارٹ چھپائیں",
   "Activity time range": "سرگرمی کا دورانیہ",
-  "Activity: {{counts}}, {{range}}": "سرگرمی: {{counts}}، {{range}}"
+  "Activity: {{counts}}, {{range}}": "سرگرمی: {{counts}}، {{range}}",
+  "New draft": "نیا مسودہ",
+  "Notes set aside: {{count}} of {{max}}": "ایک طرف رکھے گئے نوٹ: {{max}} میں سے {{count}}",
+  "Saved drafts is full. Delete a note to start another.": "محفوظ شدہ مسودے بھر گئے ہیں۔ دوسرا شروع کرنے کے لیے ایک نوٹ حذف کریں۔",
+  "Almost full. Delete notes you no longer need.": "تقریباً بھر گیا ہے۔ جن نوٹس کی اب ضرورت نہیں، انہیں حذف کریں۔"
 }

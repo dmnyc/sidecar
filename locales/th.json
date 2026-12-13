@@ -2626,5 +2626,9 @@
   "Show activity chart": "แสดงกราฟกิจกรรม",
   "Hide activity chart": "ซ่อนกราฟกิจกรรม",
   "Activity time range": "ช่วงเวลากิจกรรม",
-  "Activity: {{counts}}, {{range}}": "กิจกรรม: {{counts}}, {{range}}"
+  "Activity: {{counts}}, {{range}}": "กิจกรรม: {{counts}}, {{range}}",
+  "New draft": "ฉบับร่างใหม่",
+  "Notes set aside: {{count}} of {{max}}": "โน้ตที่พักไว้: {{count}} จาก {{max}}",
+  "Saved drafts is full. Delete a note to start another.": "ฉบับร่างที่บันทึกไว้เต็มแล้ว ลบโน้ตหนึ่งรายการเพื่อเริ่มรายการใหม่",
+  "Almost full. Delete notes you no longer need.": "ใกล้เต็มแล้ว ลบโน้ตที่ไม่ต้องการแล้ว"
 }
