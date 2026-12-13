@@ -90,6 +90,15 @@
       <div class="compose-thumbs" id="compose-thumbs"></div>
 
       <div class="compose-actions" id="compose-actions"></div>
+      <!-- THE DOCK. On a note taller than the window, Post and the attachments were below the
+           fold, so an image attached from a pasted URL arrived out of sight. While this spot is
+           below the window, its contents float at the bottom of it (placeDock), with
+           the attachments as a strip of small pictures; the slot keeps their height, so the
+           page does not change length under the reader. The error line rides along, so a Post
+           pressed in the dock says what went wrong where it was pressed. -->
+      <div class="compose-dock-slot" id="compose-dock-slot">
+      <div class="compose-dock" id="compose-dock">
+      <div class="compose-dock-strip" id="compose-dock-strip" aria-hidden="true"></div>
       <p class="error" id="compose-err" role="alert"></p>
 
       <footer class="compose-foot">
@@ -109,6 +118,8 @@
              a "Cancel" here read as throwing the draft away, which nothing does. -->
         <button type="button" class="primary compose-post" id="compose-post" disabled data-i18n="Post">Post</button>
       </footer>
+      </div>
+      </div>
     </main>
   </div>
 

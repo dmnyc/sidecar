@@ -2146,11 +2146,51 @@ window.SidecarCore = (function () {
     const attachLabel = h('span', { textContent: t('Attach this image') });
     attachBtn.append(icon('plus'), attachLabel);
     attachRow.append(attachBtn);
-    wrap.prepend(attachRow);
+    // PINNED WHERE THE WRITER IS. In the full-size composer the editor grows with the
+    // note and the page scrolls, so on a long note the row above it had scrolled out of
+    // sight by the time a URL was pasted at the end. There the row stays in its place
+    // while that place is on screen, and otherwise sits fixed at the top of the window,
+    // floating over the note, for as long as the editor is in view. Not position: sticky:
+    // .compose-page clips overflow-x, which makes it a scroll box that never scrolls. The
+    // slot keeps the row's height, so the text does not move when it lifts out. The panel's
+    // editor scrolls inside itself, under the row, which never leaves the screen there.
+    const attachSlot = h('div', { className: 'attach-slot' }, [attachRow]);
+    wrap.prepend(attachSlot);
+    const PIN_TOP = 16;
+    let pinWatching = false;
+    function placeAttachOffer() {
+      const hidden = attachRow.classList.contains('hidden');
+      let pin = false;
+      if (!hidden && editor.classList.contains('compose-editor-lg')) {
+        const slot = attachSlot.getBoundingClientRect();
+        const ed = editor.getBoundingClientRect();
+        pin = slot.top < PIN_TOP && ed.bottom > PIN_TOP + attachRow.offsetHeight + 24;
+        if (pin) {
+          attachSlot.style.minHeight = slot.height + 'px';
+          attachRow.style.left = slot.left + 'px';
+          attachRow.style.width = slot.width + 'px';
+        }
+      }
+      attachRow.classList.toggle('is-pinned', pin);
+      if (!pin) {
+        attachSlot.style.minHeight = '';
+        attachRow.style.left = '';
+        attachRow.style.width = '';
+      }
+    }
+    function watchAttachPin(on) {
+      if (on === pinWatching) return;
+      pinWatching = on;
+      const f = on ? 'addEventListener' : 'removeEventListener';
+      window[f]('scroll', placeAttachOffer, { capture: true, passive: true });
+      window[f]('resize', placeAttachOffer, { passive: true });
+    }
     let offeredUrl = null;
     function hideAttachOffer() {
       offeredUrl = null;
       attachRow.classList.add('hidden');
+      watchAttachPin(false);
+      placeAttachOffer();
     }
     function refreshAttachOffer() {
       if (!offeredUrl) return;
@@ -2190,6 +2230,8 @@ window.SidecarCore = (function () {
         offeredUrl = url;
         attachLabel.textContent = urlIsVideo(url) ? t('Attach this video') : t('Attach this image');
         attachRow.classList.remove('hidden');
+        watchAttachPin(true);
+        placeAttachOffer();
       }, 0);
     });
 
