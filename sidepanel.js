@@ -12326,11 +12326,25 @@
       return /\b(?:already paid|paid or canceled|invoice paid|already settled|recipientrejected|incorrectpaymentdetails)\b/i.test(msg);
     }
 
+    // The wallet answered that the invoice itself has expired. Only an explicit refusal
+    // counts, and not "Payment timed out." (PaymentExpired, FAILURE_REASON_TIMEOUT): that
+    // is the payment giving up, not the invoice, and its outcome is not settled.
+    function isExpiredInvoiceError(err) {
+      if (!err || !err.walletDenied || err.overLimit) return false;
+      const msg = String(err.message || '');
+      return /\b(?:invoice (?:has |is )?expired|expired invoice)\b/i.test(msg);
+    }
+
     // Wire a single bell invoice card to Sidecar's NWC wallet with the same safety gates
     // as Send: already-paid lock, expiry re-check at tap time, MAX_PAY_SATS cap,
     // largeSendGate double-confirm, payment flight bar, and local paymeta persistence.
+    //
+    // ZAP INSTEAD. An invoice that can no longer be paid (already paid, or expired) still
+    // tells us what the author asked for, so the card offers to zap the note that carried
+    // it for the same amount. An expired card offers it as soon as it is drawn; the rest
+    // offer it once the wallet refuses. Never for an amountless invoice that expired
+    // (there is no amount to repeat), the viewer's own note, or a row without its note.
     function wireNotifInvoicePay(ctl, inv, decoded, amountInput, stop, noteEv) {
-      if (ctl.isExpired) return;
       let paid = false;
       let paying = false;
       let fallbackSats = 0;
@@ -12389,9 +12403,16 @@
       if (amountInput) amountInput.addEventListener('input', hideZapFallback);
       invGate.paint();
 
+      // A zap sent instead is recorded against this invoice too, so the card says Zapped
+      // when the bell opens again, rather than offering the same zap a second time.
       paidHere(inv).then((meta) => {
-        if (!meta || !ctl.card.isConnected || paid || paying) return;
-        markCardPaid();
+        if (!ctl.card.isConnected || paid || paying) return;
+        if (meta) {
+          if (meta.zappedInstead) markCardZapped();
+          else markCardPaid();
+        } else if (ctl.isExpired) {
+          showZapFallback(decoded.sats);
+        }
       }).catch(() => {});
 
       invPay.addEventListener('click', async (e) => {
@@ -12402,6 +12423,7 @@
         if (Math.floor(Date.now() / 1000) > decoded.expiresAt) {
           ctl.markExpired();
           ctl.setError(tSec('This invoice has expired. Ask for a new one.'));
+          showZapFallback(decoded.sats);
           return;
         }
         if (decoded.sats != null && decoded.sats > MAX_PAY_SATS) {
@@ -12467,11 +12489,18 @@
         } catch (e2) {
           paying = false;
           const alreadyPaid = isAlreadyPaidError(e2);
-          const reason = !alreadyPaid && amountMsat && e2 && e2.walletDenied && !e2.overLimit
+          const expired = !alreadyPaid && isExpiredInvoiceError(e2);
+          const reason = !alreadyPaid && !expired && amountMsat && e2 && e2.walletDenied && !e2.overLimit
             ? tSec('Your wallet may not pay an invoice without an amount. Ask for one that states it.') + ' ' + e2.message
             : (e2 && e2.message ? e2.message : tSec('Payment failed'));
           if (flight) flight.settle(false, null, reason);
           surfacePaymentFailure(reason);
+          if (expired) {
+            ctl.markExpired();
+            ctl.setError(reason);
+            if (decoded.sats != null) showZapFallback(decoded.sats);
+            return;
+          }
           ctl.setError(reason);
           invPay.disabled = false;
           invGate.paint();
@@ -12494,6 +12523,7 @@
         const from = state && state.activePubkey;
         let flight = null;
         let zapStarted = false;
+        let zapSent = false;
         try {
           const { profile, answered } = await zapRecipientProfile(who);
           if (!profile && !answered) throw new Error(t('Could not load their profile.'));
@@ -12517,6 +12547,7 @@
             recipientPubkey: who,
             event: noteEv,
           });
+          zapSent = true;
           const res = await client.payInvoice(zapInv);
           await savePayMeta(zapInv, {
             zapPubkey: who,
@@ -12529,6 +12560,7 @@
           paying = false;
           markNoteZap(noteEv.id, 'ok', from, zapInv, sats);
           markCardZapped();
+          savePayMeta(inv, { zappedInstead: zapInv }).catch(() => {});
           flight.settle(true, tSec('Zapped {{amount}} sats', { amount: fmtSats(sats) }));
           lightningStrike();
           renderWallet();
@@ -12541,12 +12573,21 @@
             flight.settle(false, null, reason);
             surfacePaymentFailure(reason);
           }
-          ctl.setError(reason);
-          invPay.disabled = false;
-          invGate.paint();
-          if (e2 && e2.noFallbackRetry) {
+          // An expired invoice's Pay stays off; any other card can try its invoice again.
+          if (!ctl.card.classList.contains('ln-expired')) {
+            invPay.disabled = false;
+            invGate.paint();
+          }
+          if (zapSent && !(e2 && e2.walletDenied)) {
+            // Sent, but no definite answer: the zap may have gone through, and a second
+            // tap would build a new invoice and pay again. Say so and offer nothing more.
+            ctl.setError(reason + ' ' + tSec("Sidecar can't tell whether the first attempt was paid. Check your wallet's history before trying again."));
+            hideZapFallback();
+          } else if (e2 && e2.noFallbackRetry) {
+            ctl.setError(reason);
             hideZapFallback();
           } else {
+            ctl.setError(reason);
             invZap.disabled = false;
             invZapGate.paint();
           }

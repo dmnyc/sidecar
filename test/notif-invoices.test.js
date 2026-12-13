@@ -628,7 +628,9 @@ test('already-paid bell invoice offers Zap N sats instead and zaps the note the 
   assert.equal(zapInvoiceCalls[0].event, noteEv);
   assert.equal(payCalls.length, 2);
   assert.equal(payCalls[1].inv, 'lnbc690n1zapgenerated');
-  assert.equal(saveMetaCalls.length, 1);
+  assert.equal(saveMetaCalls.length, 2, 'the zap, then a note on the paid invoice that it was zapped instead');
+  assert.equal(saveMetaCalls[1].inv, SMALL_INV);
+  assert.equal(saveMetaCalls[1].meta.zappedInstead, 'lnbc690n1zapgenerated');
   assert.equal(saveMetaCalls[0].meta.zapEvent, noteEv.id);
   assert.equal(saveMetaCalls[0].meta.zapPubkey, noteEv.pubkey);
   assert.equal(saveMetaCalls[0].meta.address, 'alice@getalby.com');
@@ -740,3 +742,145 @@ test('Zap instead fallback surfaces clean error and hides when author has no lig
   assert.equal(wrap.querySelector('.ln-fallback').classList.contains('hidden'), true);
 });
 
+
+const tick = () => new Promise((r) => setImmediate(r));
+const EXPIRED_AMOUNTLESS_INV = createAmountlessInvoice({ description: 'Old tip', expirySeconds: 60, now: NOW_SEC - 3600 });
+
+test('expired bell invoice offers Zap instead as soon as it is drawn, keeps Pay off, and records the zap', async () => {
+  const noteEv = { id: '44'.repeat(32), pubkey: 'ee'.repeat(32), kind: 1, content: EXPIRED_INV, tags: [] };
+  const h1 = buildHarness();
+  const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
+  const wrap = h1.ctx.buildNotifInvoices(EXPIRED_INV, stop, noteEv);
+  h1.modal.appendChild(wrap);
+  await tick();
+
+  const payBtn = wrap.querySelector('.ln-pay-btn');
+  const zapBtn = wrap.querySelector('.ln-zap-fallback');
+  assert.equal(payBtn.disabled, true);
+  assert.match(wrap.querySelector('.ln-badge').textContent, /Expired/);
+  assert.equal(wrap.querySelector('.ln-fallback').classList.contains('hidden'), false, 'pill shows on an expired card');
+  assert.equal(zapBtn.textContent, 'Zap 69 sats instead');
+
+  await zapBtn.fire('click');
+  assert.equal(h1.zapInvoiceCalls.length, 1);
+  assert.equal(h1.zapInvoiceCalls[0].msats, 69000);
+  assert.equal(h1.zapInvoiceCalls[0].event, noteEv);
+  assert.equal(h1.payCalls.length, 1, 'only the zap was paid, never the expired invoice');
+  assert.equal(wrap.querySelector('.ln-badge').textContent, 'Zapped ✓');
+  assert.equal(wrap.querySelector('.ln-fallback').classList.contains('hidden'), true);
+  const recorded = h1.saveMetaCalls.find((c) => c.inv === EXPIRED_INV);
+  assert.ok(recorded && recorded.meta.zappedInstead, 'the zap is recorded against the expired invoice');
+
+  // The bell opens again: the card says Zapped and offers nothing.
+  const h2 = buildHarness({ paidMeta: { [EXPIRED_INV.toLowerCase()]: { zappedInstead: 'lnbc690n1zapgenerated' } } });
+  const again = h2.ctx.buildNotifInvoices(EXPIRED_INV, stop, noteEv);
+  h2.modal.appendChild(again);
+  await tick();
+  assert.equal(again.querySelector('.ln-badge').textContent, 'Zapped ✓');
+  assert.equal(again.querySelector('.ln-fallback').classList.contains('hidden'), true);
+});
+
+test('expired card offers nothing for an amountless invoice, the viewer’s own note, or a row without its note', async () => {
+  const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
+  const other = { id: '55'.repeat(32), pubkey: 'ff'.repeat(32), kind: 1, content: '', tags: [] };
+
+  const hAmt = buildHarness();
+  const wAmt = hAmt.ctx.buildNotifInvoices(EXPIRED_AMOUNTLESS_INV, stop, other);
+  hAmt.modal.appendChild(wAmt);
+  await tick();
+  assert.ok(wAmt.querySelector('.ln-fallback').classList.contains('hidden'), 'amountless: no amount to repeat');
+
+  const own = { ...other, pubkey: 'me'.repeat(32) };
+  const hOwn = buildHarness({ activePubkey: own.pubkey });
+  const wOwn = hOwn.ctx.buildNotifInvoices(EXPIRED_INV, stop, own);
+  hOwn.modal.appendChild(wOwn);
+  await tick();
+  assert.ok(wOwn.querySelector('.ln-fallback').classList.contains('hidden'), 'own note');
+
+  const hNone = buildHarness();
+  const wNone = hNone.ctx.buildNotifInvoices(EXPIRED_INV, stop);
+  hNone.modal.appendChild(wNone);
+  await tick();
+  assert.ok(wNone.querySelector('.ln-fallback').classList.contains('hidden'), 'no note');
+});
+
+test('an invoice that expires while the bell is open offers Zap instead at tap time', async () => {
+  const noteEv = { id: '66'.repeat(32), pubkey: 'ab'.repeat(32), kind: 1, content: SMALL_INV, tags: [] };
+  const hx = buildHarness({ nowMs: NOW_SEC * 1000 });
+  const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
+  const wrap = hx.ctx.buildNotifInvoices(SMALL_INV, stop, noteEv);
+  hx.modal.appendChild(wrap);
+  await tick();
+  assert.ok(wrap.querySelector('.ln-fallback').classList.contains('hidden'));
+  hx.setNowMs((NOW_SEC + 4000) * 1000);
+  await wrap.querySelector('.ln-pay-btn').fire('click');
+  assert.equal(hx.payCalls.length, 0);
+  assert.match(wrap.querySelector('.ln-error').textContent, /expired/i);
+  assert.equal(wrap.querySelector('.ln-fallback').classList.contains('hidden'), false);
+});
+
+test('a wallet refusing the invoice as expired offers Zap instead; a payment timeout does not', async () => {
+  const noteEv = { id: '77'.repeat(32), pubkey: 'ac'.repeat(32), kind: 1, content: SMALL_INV, tags: [] };
+  const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
+
+  const hExp = buildHarness({ payError: Object.assign(new Error('Invoice expired.'), { walletDenied: true }) });
+  const wExp = hExp.ctx.buildNotifInvoices(SMALL_INV, stop, noteEv);
+  hExp.modal.appendChild(wExp);
+  await wExp.querySelector('.ln-pay-btn').fire('click');
+  assert.equal(wExp.querySelector('.ln-error').textContent, 'Invoice expired.');
+  assert.ok(wExp.querySelector('.ln-card').classList.contains('ln-expired'));
+  assert.equal(wExp.querySelector('.ln-pay-btn').disabled, true);
+  assert.equal(wExp.querySelector('.ln-fallback').classList.contains('hidden'), false);
+
+  const hTo = buildHarness({ payError: Object.assign(new Error('Payment timed out.'), { walletDenied: true }) });
+  const wTo = hTo.ctx.buildNotifInvoices(SMALL_INV, stop, noteEv);
+  hTo.modal.appendChild(wTo);
+  await wTo.querySelector('.ln-pay-btn').fire('click');
+  assert.equal(wTo.querySelector('.ln-card').classList.contains('ln-expired'), false);
+  assert.ok(wTo.querySelector('.ln-fallback').classList.contains('hidden'));
+});
+
+test('a Zap instead with no definite answer is never offered again; a definite refusal can be retried', async () => {
+  const noteEv = { id: '88'.repeat(32), pubkey: 'ad'.repeat(32), kind: 1, content: SMALL_INV, tags: [] };
+  const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
+  const alreadyPaid = Object.assign(new Error('Invoice already paid or canceled.'), { walletDenied: true });
+
+  // Sent, then silence: the zap may have landed.
+  const hInd = buildHarness({
+    onPayInvoice: async (_inv, _m, n) => { if (n === 1) throw alreadyPaid; throw new Error('Wallet did not respond.'); },
+  });
+  const wInd = hInd.ctx.buildNotifInvoices(SMALL_INV, stop, noteEv);
+  hInd.modal.appendChild(wInd);
+  await wInd.querySelector('.ln-pay-btn').fire('click');
+  await wInd.querySelector('.ln-zap-fallback').fire('click');
+  assert.equal(hInd.payCalls.length, 2);
+  assert.ok(wInd.querySelector('.ln-fallback').classList.contains('hidden'), 'pill gone after an unknown outcome');
+  assert.match(wInd.querySelector('.ln-error').textContent, /^Wallet did not respond\. Sidecar can't tell/);
+
+  // The wallet said no: nothing moved, so the pill stays for another try.
+  const hDen = buildHarness({
+    onPayInvoice: async (_inv, _m, n) => {
+      if (n === 1) throw alreadyPaid;
+      throw Object.assign(new Error('Insufficient balance.'), { walletDenied: true });
+    },
+  });
+  const wDen = hDen.ctx.buildNotifInvoices(SMALL_INV, stop, noteEv);
+  hDen.modal.appendChild(wDen);
+  await wDen.querySelector('.ln-pay-btn').fire('click');
+  await wDen.querySelector('.ln-zap-fallback').fire('click');
+  assert.equal(wDen.querySelector('.ln-fallback').classList.contains('hidden'), false);
+  assert.equal(wDen.querySelector('.ln-zap-fallback').disabled, false);
+  assert.equal(wDen.querySelector('.ln-error').textContent, 'Insufficient balance.');
+
+  // A failure before anything was sent (the address lookup) also stays retryable.
+  const hPre = buildHarness({
+    payError: alreadyPaid,
+    zapInvoice: async () => { throw new Error('Could not reach their lightning address.'); },
+  });
+  const wPre = hPre.ctx.buildNotifInvoices(SMALL_INV, stop, noteEv);
+  hPre.modal.appendChild(wPre);
+  await wPre.querySelector('.ln-pay-btn').fire('click');
+  await wPre.querySelector('.ln-zap-fallback').fire('click');
+  assert.equal(hPre.payCalls.length, 1);
+  assert.equal(wPre.querySelector('.ln-fallback').classList.contains('hidden'), false);
+});
