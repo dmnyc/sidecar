@@ -52,7 +52,8 @@ test('loaded in the head, after the stylesheets, and lifted by boot on every exi
   assert.match(css, /html\.compose-booting \.compose-sheet,\s*html\.compose-booting \.compose-brand \{ visibility: hidden; \}/);
   const page = read('compose.js');
   assert.match(page, /localStorage\.setItem\('sidecar_compose_theme', name\)/);
-  assert.match(page, /boot\(\)\.then\(shown, \(e\) => \{\s*shown\(\);/);
+  // (And says what the tab is holding to the panel, announce, once it is up.)
+  assert.match(page, /boot\(\)\.then\(\(\) => \{ shown\(\); announce\(\); \}, \(e\) => \{\s*shown\(\);/);
   // The locked/empty exit replaces the body, but the mark is on <html>, so it is lifted too.
   assert.match(page, /expand the composer again\.'\) \}\)\);\s*document\.documentElement\.classList\.remove\('compose-booting'\);/);
 });
