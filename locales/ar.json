@@ -3130,5 +3130,7 @@
   "New draft": "مسودة جديدة",
   "Notes set aside: {{count}} of {{max}}": "المنشورات المؤجلة: {{count}} من {{max}}",
   "Saved drafts is full. Delete a note to start another.": "المسودات المحفوظة ممتلئة. احذف منشورًا لتبدأ منشورًا آخر.",
-  "Almost full. Delete notes you no longer need.": "اقتربت من الامتلاء. احذف المنشورات التي لم تعد تحتاجها."
+  "Almost full. Delete notes you no longer need.": "اقتربت من الامتلاء. احذف المنشورات التي لم تعد تحتاجها.",
+  "Changed since you saved it to your relays": "تغيّرت منذ حفظها على مرحّلاتك",
+  "In this browser": "في هذا المتصفح"
 }

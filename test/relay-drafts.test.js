@@ -51,6 +51,8 @@ const COMMENT = '3'.repeat(64);
 // The worker's three owner messages, done the way the worker does them, plus the store.
 function fakeWorld({ settings = {}, store = {}, accountRelays, known = null } = {}) {
   const relay = [];     // every event published, in order
+  let gone = {};        // the drafts posted or deleted whose relay copy is not yet blanked
+  let offline = false;  // every publish fails, as with the relays unreachable just then
   const published = []; // { relays, event }
   const calls = [];
   let answers = { answered: true, complete: true };
@@ -90,16 +92,19 @@ function fakeWorld({ settings = {}, store = {}, accountRelays, known = null } = 
         .sort((a, b) => b.created_at - a.created_at).slice(0, filter.limit || 1000) : [],
       ...answers,
     }),
-    publish: async (relays, event) => { published.push({ relays, event }); relay.push(event); return relays.length; },
+    publish: async (relays, event) => { if (offline) throw new Error('offline'); published.push({ relays, event }); relay.push(event); return relays.length; },
     readRelays: async () => ['wss://write.example'],
     writeRelays: async () => ['wss://write.example'],
     warn: (m) => calls.push('warn:' + m),
     knownRelayList: async () => known,
     relayListChanged: (pk) => calls.push('changed:' + pk),
+    goneStore: { get: async () => JSON.parse(JSON.stringify(gone)), set: async (g) => { gone = JSON.parse(JSON.stringify(g)); } },
   };
   return {
     io, relay, published, calls,
     get store() { return store; },
+    get gone() { return gone; },
+    setOffline: (v) => { offline = v; },
     setAnswers: (a) => { answers = a; },
     controller: SC.installRelayDrafts(io),
   };
@@ -452,6 +457,51 @@ test('a copy that cannot be blanked is a quiet warning, never an error', async (
   w.setAnswers({ answered: false, complete: true });
   assert.equal(await w.controller.forget(PK, { relay: { d: 'x', k: 1, at: 1 } }), false);
   assert.ok(w.calls.some((c) => c.startsWith('warn:')));
+});
+
+// A post whose blank did not land: the copy on the relays is still live, and it used to come
+// back in "On your relays" as a draft one tap from going out twice. It is written down before
+// the blank is tried, kept out of the list, and blanked when the list is next read.
+test('a posted draft whose blank failed is hidden from the list and blanked when it is next read', async () => {
+  const w = fakeWorld();
+  w.relay.push(privateList(['wss://private.example']));
+  const ptr = await w.controller.save(PK, { text: 'Went out', media: [] }, null);
+  w.setOffline(true);
+  assert.equal(await w.controller.forget(PK, { text: 'Went out', relay: ptr }), false);
+  assert.deepEqual(w.gone[PK].map((x) => x.d), [ptr.d], 'not written down');
+
+  w.setOffline(false);
+  const res = await w.controller.list(PK);
+  assert.equal(res.status, 'ok');
+  assert.ok(!res.items.some((it) => it.d === ptr.d), 'the posted draft is listed as unposted');
+  for (let i = 0; i < 20 && w.gone[PK]; i++) await new Promise((r) => setTimeout(r, 5));
+  const blank = w.published.at(-1).event;
+  assert.equal(blank.content, '');
+  assert.equal(blank.tags[0][1], ptr.d);
+  assert.equal(w.gone[PK], undefined, 'still waiting after the blank landed');
+  assert.ok(!(await w.controller.list(PK)).items.some((it) => it.d === ptr.d));
+});
+
+test('a blank that lands strikes the draft off at once, and a newer copy under the same d is shown and kept', async () => {
+  const w = fakeWorld();
+  w.relay.push(privateList(['wss://private.example']));
+  const ptr = await w.controller.save(PK, { text: 'Posted', media: [] }, null);
+  assert.equal(await w.controller.forget(PK, { relay: ptr }), true);
+  assert.equal(w.gone[PK], undefined);
+
+  // Failed this time, then saved again under the same d by another app, later.
+  const ptr2 = await w.controller.save(PK, { text: 'Second', media: [] }, null);
+  w.setOffline(true);
+  await w.controller.forget(PK, { relay: ptr2 });
+  w.setOffline(false);
+  const later = Math.floor(Date.now() / 1000) + 5000;
+  await w.controller.save(PK, { text: 'Written again elsewhere', media: [] }, { d: ptr2.d, at: later });
+  const published = w.published.length;
+  const res = await w.controller.list(PK);
+  assert.ok(res.items.some((it) => it.d === ptr2.d && it.draft.text === 'Written again elsewhere'), 'the newer draft is hidden');
+  for (let i = 0; i < 20 && w.gone[PK]; i++) await new Promise((r) => setTimeout(r, 5));
+  assert.equal(w.published.length, published, 'the newer draft was blanked');
+  assert.equal(w.gone[PK], undefined);
 });
 
 // ---- opening into the store ----

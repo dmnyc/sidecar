@@ -229,6 +229,7 @@
   // and a relay asking for AUTH on the account's own drafts is answered as the owner, the
   // way a post's relays are.
   const relayDrafts = SC.installRelayDrafts({
+    goneStore: SC.relayGoneStore(chrome.storage.local),
     call, NT,
     query: (relays, filter) => SC.queryAnswered(pool(), relays, filter, { capMs: 8000, onauth: signAuth }),
     publish: async (relays, signed) => {
@@ -1153,6 +1154,7 @@
     if (meter) pane.append(meter);
     pane.append(entries.length ? SC.buildSavedDraftList({
       entries,
+      localHeading: true,
       nameFor,
       onPick: (entry) => (entry.shelved ? unshelve(entry.key) : switchToDraft(entry.replyId, entry.poll)),
       onCurrent: () => showTab('write'),

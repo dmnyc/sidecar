@@ -2730,5 +2730,7 @@
   "New draft": "नया ड्राफ़्ट",
   "Notes set aside: {{count}} of {{max}}": "अलग रखे गए नोट: {{max}} में से {{count}}",
   "Saved drafts is full. Delete a note to start another.": "सहेजे गए ड्राफ़्ट भर गए हैं। दूसरा शुरू करने के लिए कोई नोट हटाएँ।",
-  "Almost full. Delete notes you no longer need.": "लगभग भर गया है। जिन नोट की अब ज़रूरत नहीं, उन्हें हटाएँ।"
+  "Almost full. Delete notes you no longer need.": "लगभग भर गया है। जिन नोट की अब ज़रूरत नहीं, उन्हें हटाएँ।",
+  "Changed since you saved it to your relays": "आपके रिले पर सहेजने के बाद से बदला गया",
+  "In this browser": "इस ब्राउज़र में"
 }

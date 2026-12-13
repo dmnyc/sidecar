@@ -2930,5 +2930,7 @@
   "New draft": "Nowy szkic",
   "Notes set aside: {{count}} of {{max}}": "Odłożone notatki: {{count}} z {{max}}",
   "Saved drafts is full. Delete a note to start another.": "Zapisane szkice są pełne. Usuń notatkę, aby zacząć kolejną.",
-  "Almost full. Delete notes you no longer need.": "Prawie pełne. Usuń notatki, których już nie potrzebujesz."
+  "Almost full. Delete notes you no longer need.": "Prawie pełne. Usuń notatki, których już nie potrzebujesz.",
+  "Changed since you saved it to your relays": "Zmieniono od zapisania na twoich przekaźnikach",
+  "In this browser": "W tej przeglądarce"
 }

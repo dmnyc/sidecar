@@ -32,6 +32,9 @@ const IGNORE = new Set([
   'compose-mode', 'has-draft', // .compose-mode.has-draft span::after: the 6px dot on a composer
                   // tab with a draft waiting. A status mark, not a control; square themes
                   // square it like everything else, and a square dot reads the same
+  'saved-draft-mark', 'is-stale', // .saved-draft-mark.is-stale::after: the 5px dot on the cloud of a draft
+                  // changed since it was saved to relays. A status mark like the one above,
+                  // and as readable square
   'zoom-row',     // the zoom slider's round thumb is drawn inside ::-webkit-slider-thumb /
                   // ::-moz-range-thumb pseudo-elements, which class rules in a theme sheet
                   // cannot reach — it is round everywhere by construction

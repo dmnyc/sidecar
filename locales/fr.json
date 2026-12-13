@@ -2830,5 +2830,7 @@
   "New draft": "Nouveau brouillon",
   "Notes set aside: {{count}} of {{max}}": "Notes mises de côté : {{count}} sur {{max}}",
   "Saved drafts is full. Delete a note to start another.": "Brouillons enregistrés est plein. Supprimez une note pour en commencer une autre.",
-  "Almost full. Delete notes you no longer need.": "Presque plein. Supprimez les notes dont vous n’avez plus besoin."
+  "Almost full. Delete notes you no longer need.": "Presque plein. Supprimez les notes dont vous n’avez plus besoin.",
+  "Changed since you saved it to your relays": "Modifié depuis son enregistrement sur vos relais",
+  "In this browser": "Dans ce navigateur"
 }

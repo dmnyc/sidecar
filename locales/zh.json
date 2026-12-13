@@ -2630,5 +2630,7 @@
   "New draft": "新草稿",
   "Notes set aside: {{count}} of {{max}}": "暂存的帖子：{{count}} / {{max}}",
   "Saved drafts is full. Delete a note to start another.": "“已保存的草稿”已满。请删除一条帖子再开始新的。",
-  "Almost full. Delete notes you no longer need.": "快满了。请删除不再需要的帖子。"
+  "Almost full. Delete notes you no longer need.": "快满了。请删除不再需要的帖子。",
+  "Changed since you saved it to your relays": "保存到你的 relay 后已更改",
+  "In this browser": "在此浏览器中"
 }

@@ -7351,6 +7351,7 @@
   // AUTH challenge from here (they are the account's own, by its own signed list, and
   // NIP-37 asks them to require it).
   const relayDrafts = window.SidecarCore.installRelayDrafts({
+    goneStore: window.SidecarCore.relayGoneStore(chrome.storage.local),
     call, NT,
     query: (relays, filter) => poolQueryAnswered(relays, filter, { capMs: 8000 }),
     publish: (relays, signed) => publishToRelays(relays, signed),
@@ -19631,6 +19632,7 @@
         window.SidecarCore.buildShelfMeter(window.SidecarCore.shelfCount(all, pubkey)) || '',
         entries.length ? buildSavedDraftList({
           entries,
+          localHeading: true,
           nameFor: draftPersonName,
           onPick: (entry) => switchToSavedDraft(entry),
           onCurrent: () => showEditor(),

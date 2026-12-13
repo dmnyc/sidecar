@@ -218,3 +218,52 @@ test('a draft another client keeps on the write relays is listed and opens, with
     assert.deepEqual(x.errors, []);
   } finally { x.close(); }
 });
+
+// THE CLOUD SAYS WHEN THE TWO COPIES DIFFER, AND POSTING BLANKS THE ONE ON THE RELAYS. A draft
+// saved to relays and edited since had the same mark as one that was not, though the copy
+// there is the older text. And the blank that follows a post was only ever checked in the
+// source; this posts one and finds the blank on the relay.
+test('the cloud marks a draft changed since it was saved to relays, and posting it blanks the relay copy', opts, async (t) => {
+  let x;
+  try { x = await startExtension({ settings: { noteCountdown: false } }); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+  try {
+    await x.reload();
+    const { enc } = selfCipher();
+    const now = Math.floor(Date.now() / 1000);
+    x.put({ kind: 10002, created_at: now - 500, tags: [['r', x.relay.url]], content: '' }, 'me');
+    x.put({ kind: 10013, created_at: now - 400, tags: [], content: enc(JSON.stringify([['relay', x.relay.url]])) }, 'me');
+    x.put({ kind: 31234, created_at: now - 300, tags: [['d', 'posted-1'], ['k', '1'], ['expiration', String(now + 3600)]],
+      content: enc(JSON.stringify({ kind: 1, created_at: now - 300, tags: [], content: 'Ready to post' })) }, 'me');
+    const sum = await x.evaluate(`window.SidecarCore.draftSum({ text: 'Ready to post', media: [] })`);
+    await x.message({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: {
+      [x.me]: { text: 'Ready to post', media: [], savedAt: Date.now(), relay: { d: 'posted-1', k: 1, at: now - 300, sum } },
+    } });
+
+    await x.evaluate(click('#compose-note-btn'));
+    await x.waitFor(clickText('#modal button', 'Resume draft'));
+    await x.waitFor(`!!document.querySelector('#modal .compose-drafts-btn:not(.hidden)')`);
+    const mark = `(() => { const m = document.querySelector('#modal .saved-draft-current .saved-draft-mark'); return m ? { stale: m.classList.contains('is-stale'), title: m.title } : null; })()`;
+    assert.ok(await x.evaluate(click('#modal .compose-drafts-btn')));
+    await x.waitFor(`!!document.querySelector('#modal .saved-draft-current')`);
+    assert.equal(await x.evaluate(`(document.querySelector('#modal .saved-drafts-here') || {}).textContent`), 'In this browser');
+    assert.deepEqual(await x.evaluate(mark), { stale: false, title: 'Saved to your relays' });
+    assert.ok(await x.evaluate(click('#modal .drafts-back')));
+    await x.waitFor(`!!document.querySelector('#modal .compose-editor')`);
+
+    // Edited: the copy on the relays is the older text now.
+    await x.evaluate(`(() => { const ed = document.querySelector('#modal .compose-editor'); ed.focus(); document.execCommand('selectAll'); document.execCommand('insertText', false, 'Ready to post, edited'); })()`);
+    await sleep(900);
+    assert.ok(await x.evaluate(click('#modal .compose-drafts-btn')));
+    await x.waitFor(`!!document.querySelector('#modal .saved-draft-current')`);
+    assert.deepEqual(await x.evaluate(mark), { stale: true, title: 'Changed since you saved it to your relays' });
+    assert.ok(await x.evaluate(click('#modal .drafts-back')));
+    await x.waitFor(`!!document.querySelector('#modal .compose-editor')`);
+
+    // Posted: the note goes out, and the copy on the relays is blanked under the same d.
+    await x.evaluate(`document.querySelector('#modal .actions button.primary').click()`);
+    await until(() => x.relay.events.find((e) => e.kind === 1 && e.pubkey === x.me && e.content === 'Ready to post, edited'));
+    const blank = await until(() => x.relay.events.find((e) => e.kind === 31234 && e.content === '' && e.tags.some((tg) => tg[0] === 'd' && tg[1] === 'posted-1')), 15000);
+    assert.ok(blank.created_at > now - 300, 'the blank is newer than the copy it replaces');
+    assert.deepEqual(x.errors, []);
+  } finally { x.close(); }
+});

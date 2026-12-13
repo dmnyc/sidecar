@@ -2730,5 +2730,7 @@
   "New draft": "Yeni taslak",
   "Notes set aside: {{count}} of {{max}}": "Kenara ayrılan notlar: {{count}} / {{max}}",
   "Saved drafts is full. Delete a note to start another.": "Kayıtlı taslaklar dolu. Yenisine başlamak için bir notu silin.",
-  "Almost full. Delete notes you no longer need.": "Neredeyse dolu. Artık gerekmeyen notları silin."
+  "Almost full. Delete notes you no longer need.": "Neredeyse dolu. Artık gerekmeyen notları silin.",
+  "Changed since you saved it to your relays": "Relay’lerinize kaydettiğinizden beri değişti",
+  "In this browser": "Bu tarayıcıda"
 }

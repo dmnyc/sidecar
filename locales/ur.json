@@ -2730,5 +2730,7 @@
   "New draft": "نیا مسودہ",
   "Notes set aside: {{count}} of {{max}}": "ایک طرف رکھے گئے نوٹ: {{max}} میں سے {{count}}",
   "Saved drafts is full. Delete a note to start another.": "محفوظ شدہ مسودے بھر گئے ہیں۔ دوسرا شروع کرنے کے لیے ایک نوٹ حذف کریں۔",
-  "Almost full. Delete notes you no longer need.": "تقریباً بھر گیا ہے۔ جن نوٹس کی اب ضرورت نہیں، انہیں حذف کریں۔"
+  "Almost full. Delete notes you no longer need.": "تقریباً بھر گیا ہے۔ جن نوٹس کی اب ضرورت نہیں، انہیں حذف کریں۔",
+  "Changed since you saved it to your relays": "آپ کے ریلے پر محفوظ کرنے کے بعد سے بدل گیا",
+  "In this browser": "اس براؤزر میں"
 }
