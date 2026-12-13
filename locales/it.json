@@ -2814,5 +2814,17 @@
   "Zoom in": "Ingrandisci",
   "Zoom out": "Riduci",
   "Reset zoom": "Ripristina zoom",
-  "Double size": "Raddoppia dimensioni"
+  "Double size": "Raddoppia dimensioni",
+  "Note activity": "Attività note",
+  "Reaction activity": "Attività reazioni",
+  "{{count}} note_one": "{{count}} nota",
+  "{{count}} note_many": "{{count}} note",
+  "{{count}} note_other": "{{count}} note",
+  "{{count}} reaction_one": "{{count}} reazione",
+  "{{count}} reaction_many": "{{count}} reazioni",
+  "{{count}} reaction_other": "{{count}} reazioni",
+  "Show activity chart": "Mostra grafico attività",
+  "Hide activity chart": "Nascondi grafico attività",
+  "Activity time range": "Intervallo di attività",
+  "Activity: {{counts}}, {{range}}": "Attività: {{counts}}, {{range}}"
 }

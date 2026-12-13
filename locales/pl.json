@@ -2912,5 +2912,19 @@
   "Zoom in": "Powiększ",
   "Zoom out": "Pomniejsz",
   "Reset zoom": "Resetuj powiększenie",
-  "Double size": "Podwój rozmiar"
+  "Double size": "Podwój rozmiar",
+  "Note activity": "Aktywność notatek",
+  "Reaction activity": "Aktywność reakcji",
+  "{{count}} note_one": "{{count}} notatka",
+  "{{count}} note_few": "{{count}} notatki",
+  "{{count}} note_many": "{{count}} notatek",
+  "{{count}} note_other": "{{count}} notatki",
+  "{{count}} reaction_one": "{{count}} reakcja",
+  "{{count}} reaction_few": "{{count}} reakcje",
+  "{{count}} reaction_many": "{{count}} reakcji",
+  "{{count}} reaction_other": "{{count}} reakcji",
+  "Show activity chart": "Pokaż wykres aktywności",
+  "Hide activity chart": "Ukryj wykres aktywności",
+  "Activity time range": "Zakres czasu aktywności",
+  "Activity: {{counts}}, {{range}}": "Aktywność: {{counts}}, {{range}}"
 }

@@ -2618,5 +2618,13 @@
   "Zoom in": "拡大",
   "Zoom out": "縮小",
   "Reset zoom": "ズームをリセット",
-  "Double size": "サイズを2倍にする"
+  "Double size": "サイズを2倍にする",
+  "Note activity": "ノートのアクティビティ",
+  "Reaction activity": "リアクションのアクティビティ",
+  "{{count}} note_other": "{{count}}件のノート",
+  "{{count}} reaction_other": "{{count}}件のリアクション",
+  "Show activity chart": "アクティビティのグラフを表示",
+  "Hide activity chart": "アクティビティのグラフを隠す",
+  "Activity time range": "アクティビティの期間",
+  "Activity: {{counts}}, {{range}}": "アクティビティ: {{counts}}、{{range}}"
 }

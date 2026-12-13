@@ -2716,5 +2716,15 @@
   "Zoom in": "زوم ان",
   "Zoom out": "زوم آؤٹ",
   "Reset zoom": "زوم ری سیٹ کریں",
-  "Double size": "سائز دگنا کریں"
+  "Double size": "سائز دگنا کریں",
+  "Note activity": "نوٹ سرگرمی",
+  "Reaction activity": "ردعمل سرگرمی",
+  "{{count}} note_one": "{{count}} نوٹ",
+  "{{count}} note_other": "{{count}} نوٹس",
+  "{{count}} reaction_one": "{{count}} ردعمل",
+  "{{count}} reaction_other": "{{count}} ردعمل",
+  "Show activity chart": "سرگرمی کا چارٹ دکھائیں",
+  "Hide activity chart": "سرگرمی کا چارٹ چھپائیں",
+  "Activity time range": "سرگرمی کا دورانیہ",
+  "Activity: {{counts}}, {{range}}": "سرگرمی: {{counts}}، {{range}}"
 }

@@ -10787,18 +10787,54 @@
   const ZAP_HISTORY_TTL_MS = 60 * 1000;
   const ZAP_HISTORY_LIMIT = 500;
 
-  // Dedicated 7-day kind:9735 backfill for the bell's zap activity chart. Kept in
-  // cache.zaps7d rather than cache.events so an active account whose mixed notification
-  // stream stopped after 1 day (NOTIF_SPANS stops at 25 mixed items) still gets accurate
-  // 24h and 7d zap totals without disturbing Load more paging or cache.covered.
-  function ensureZapHistory7d(pubkey, force) {
+  // THE BELL'S ACTIVITY CHARTS, one 7-day backfill per account. Kept apart from
+  // cache.events so an active account whose mixed notification stream stopped after a day
+  // (NOTIF_SPANS stops at 25 mixed items) still gets accurate 24h and 7d totals without
+  // disturbing Load more paging or cache.covered. Zaps, notes and reactions are asked for
+  // in one subscription, so a relay sees a single REQ with a filter per chart.
+  //
+  // The kinds are the ones each tab lists (matchesNotifFilter). A relay that answers a
+  // filter with the full ZAP_HISTORY_LIMIT sent its newest events and stopped, so it only
+  // speaks for the time since its oldest one. The latest such time across the capped
+  // relays is where that chart's counts become complete (cache.activityHorizon); before
+  // it, a count is "at least" and the line is not drawn, rather than falling to a zero
+  // the fetch never looked at. Counted per relay, not on the merged set: three relays of
+  // 200 different events each are a complete week, not a capped one.
+  const ACTIVITY_TYPES = {
+    zaps: { map: 'zaps7d', kinds: [9735] },
+    notes: { map: 'notes7d', kinds: [1, WEB_COMMENT_KIND] },
+    reactions: { map: 'reactions7d', kinds: [7, 6] },
+  };
+  function activityTypeOf(kind) {
+    for (const [type, def] of Object.entries(ACTIVITY_TYPES)) if (def.kinds.includes(kind)) return type;
+    return null;
+  }
+  // { type: unix seconds } for each chart some relay cut short; 0 or absent is complete.
+  function activityHorizons(perRelay, seenEv, limit) {
+    const out = {};
+    for (const ids of perRelay.values()) {
+      const byType = {};
+      for (const id of ids) {
+        const e = seenEv.get(id);
+        if (!e) continue;
+        const b = byType[e.type] || (byType[e.type] = { n: 0, oldest: Infinity });
+        b.n++;
+        if (e.at < b.oldest) b.oldest = e.at;
+      }
+      for (const [type, b] of Object.entries(byType)) {
+        if (b.n >= limit && b.oldest > (out[type] || 0)) out[type] = b.oldest;
+      }
+    }
+    return out;
+  }
+  function ensureActivityHistory7d(pubkey, force) {
     if (!pubkey) return Promise.resolve();
     let cache = _notifCache.get(pubkey);
     if (!cache) {
       cache = { events: [], liveSub: null };
       _notifCache.set(pubkey, cache);
     }
-    if (!cache.zaps7d) cache.zaps7d = new Map();
+    for (const def of Object.values(ACTIVITY_TYPES)) if (!cache[def.map]) cache[def.map] = new Map();
     if (!force && cache.zaps7dLoadedAt && Date.now() - cache.zaps7dLoadedAt < ZAP_HISTORY_TTL_MS) {
       return Promise.resolve();
     }
@@ -10811,10 +10847,17 @@
         const now = Math.floor(Date.now() / 1000);
         const since = now - ZAP_HISTORY_DAYS * 86400;
         const cutoff = since - 3600;
-        for (const [id, ev] of cache.zaps7d) {
-          if (!ev || ev.created_at < cutoff) cache.zaps7d.delete(id);
+        for (const def of Object.values(ACTIVITY_TYPES)) {
+          for (const [id, ev] of cache[def.map]) {
+            if (!ev || ev.created_at < cutoff) cache[def.map].delete(id);
+          }
         }
         let added = 0;
+        // Every copy each relay sent (receivedEvent fires before the pool drops
+        // duplicates), and the type and time of each event, own and muted ones included:
+        // they took up the relay's limit all the same.
+        const perRelay = new Map(); // url -> Set of ids
+        const seenEv = new Map(); // id -> { type, at }
         await new Promise((resolve) => {
           let settled = false;
           let closer = null;
@@ -10830,13 +10873,23 @@
           };
           capTimer = setTimeout(finish, NOTIF_FETCH_MAX_MS);
           try {
-            closer = poolSubscribeAllEose(urls, [{ kinds: [9735], '#p': [pubkey], since, limit: ZAP_HISTORY_LIMIT }], {
+            const filters = Object.values(ACTIVITY_TYPES).map((def) => ({ kinds: def.kinds, '#p': [pubkey], since, limit: ZAP_HISTORY_LIMIT }));
+            closer = poolSubscribeAllEose(urls, filters, {
+              receivedEvent: (relay, id) => {
+                if (!relay || !id) return;
+                let ids = perRelay.get(relay.url);
+                if (!ids) perRelay.set(relay.url, (ids = new Set()));
+                ids.add(id);
+              },
               onevent: (ev) => {
-                if (!ev || ev.kind !== 9735 || !ev.id) return;
+                const type = ev && ev.id ? activityTypeOf(ev.kind) : null;
+                if (!type) return;
+                seenEv.set(ev.id, { type, at: ev.created_at });
                 if (ev.pubkey === pubkey) return;
                 if (isMutedNotif(_muteLists.get(pubkey), ev)) return;
-                if (!cache.zaps7d.has(ev.id)) {
-                  cache.zaps7d.set(ev.id, ev);
+                const map = cache[ACTIVITY_TYPES[type].map];
+                if (!map.has(ev.id)) {
+                  map.set(ev.id, ev);
                   added++;
                 }
                 if (!settleTimer) settleTimer = setTimeout(finish, NOTIF_SETTLE_MS);
@@ -10849,6 +10902,7 @@
           }
         });
         cache.zaps7dLoadedAt = Date.now();
+        cache.activityHorizon = activityHorizons(perRelay, seenEv, ZAP_HISTORY_LIMIT);
         if (added > 0 && _openNotifBell && _openNotifBell.pubkey === pubkey) {
           if (_openNotifBell.refreshZapChart) _openNotifBell.refreshZapChart();
           if (_openNotifBell.onZapHistory7d) _openNotifBell.onZapHistory7d();
@@ -10857,37 +10911,64 @@
     })().finally(() => { cache.zaps7dRun = null; });
     return cache.zaps7dRun;
   }
+  // The Zaps list folds the week's receipts in as well (computeView), so its callers keep
+  // this name; the fetch is the shared one.
+  function ensureZapHistory7d(pubkey, force) { return ensureActivityHistory7d(pubkey, force); }
 
-  function collectAccountZaps(pubkey) {
+  // One chart's events for an account: what the bell has loaded plus the week's backfill,
+  // without your own and without anything muted. The Notes and Reactions charts are then
+  // put through the bell's own network sort (see buildActivityWidget's keep), so they count
+  // what their lists show; zaps count every receipt, as they always have.
+  function collectAccountActivity(pubkey, type) {
     const cache = _notifCache.get(pubkey);
-    if (!cache) return [];
+    const def = ACTIVITY_TYPES[type];
+    if (!cache || !def) return [];
     const mute = _muteLists.get(pubkey);
     const seen = new Set();
     const out = [];
     const consider = (ev) => {
-      if (!ev || ev.kind !== 9735 || !ev.id || seen.has(ev.id)) return;
+      if (!ev || !ev.id || seen.has(ev.id) || !def.kinds.includes(ev.kind)) return;
       seen.add(ev.id);
       if (ev.pubkey === pubkey) return;
       if (mute && mute.size && isMutedNotif(mute, ev)) return;
-      out.push({
-        id: ev.id,
-        created_at: ev.created_at,
-        sats: Math.floor(zapMsats(ev) / 1000),
-      });
+      out.push(ev);
     };
     if (Array.isArray(cache.events)) {
       for (const ev of cache.events) consider(ev);
     }
-    if (cache.zaps7d) {
-      for (const ev of cache.zaps7d.values()) consider(ev);
+    if (cache[def.map]) {
+      for (const ev of cache[def.map].values()) consider(ev);
     }
     return out;
   }
 
-  function buildZapActivityWidget(pubkey) {
+  function collectAccountZaps(pubkey) {
+    return collectAccountActivity(pubkey, 'zaps').map((ev) => ({
+      id: ev.id,
+      created_at: ev.created_at,
+      sats: Math.floor(zapMsats(ev) / 1000),
+    }));
+  }
+
+  // THE BELL'S ACTIVITY CHART. One card above the list, drawn for the tab you are on: the
+  // Zaps tab charts zaps (count and sats, as it always has), Notes charts replies, mentions
+  // and comments, Reactions charts reactions and reposts, and All draws all three at once,
+  // a line each in its own color, with a count for each on the summary line. The 24h / 7d
+  // choice and the show/hide toggle are one setting across the four tabs.
+  //
+  // opts.keep(evs) is the bell's network sort: given events, it returns the ones the list
+  // shows rather than folds away (strangers outside your network, likely spam). Notes and
+  // reactions are counted through it, so a burst of spam cannot draw a peak the list
+  // below does not have. Its answer is kept per event for the life of the sheet.
+  // In the order the bell's tabs run: notes, reactions, zaps.
+  const ACTIVITY_SERIES = ['notes', 'reactions', 'zaps'];
+  function buildZapActivityWidget(pubkey, opts) {
     const ZC = self.SidecarZapChart;
     const section = h('div', { className: 'zap-activity-section' });
-    if (!ZC) return { el: section, refresh: () => {} };
+    if (!ZC) return { el: section, refresh: () => {}, setMode: () => {} };
+    const keep = opts && typeof opts.keep === 'function' ? opts.keep : null;
+    const kept = new Map(); // event id -> shown in the list
+    let mode = (opts && opts.mode) || 'all';
 
     const SVG_NS = 'http://www.w3.org/2000/svg';
     const svgEl = (tag, attrs) => {
@@ -10898,93 +10979,177 @@
       return node;
     };
 
+    const SERIES = {
+      zaps: {
+        glyph: () => boltIcon(),
+        count: (n, shown) => tn('{{count}} zap', '{{count}} zaps', n, shown ? { count: shown } : undefined),
+      },
+      notes: {
+        glyph: () => icon('message-circle'),
+        count: (n, shown) => tn('{{count}} note', '{{count}} notes', n, shown ? { count: shown } : undefined),
+      },
+      reactions: {
+        glyph: () => icon('heart'),
+        count: (n, shown) => tn('{{count}} reaction', '{{count}} reactions', n, shown ? { count: shown } : undefined),
+      },
+    };
+    const MODES = {
+      all: { title: () => t('Activity'), series: ACTIVITY_SERIES },
+      notes: { title: () => t('Note activity'), series: ['notes'] },
+      reactions: { title: () => t('Reaction activity'), series: ['reactions'] },
+      zaps: { title: () => t('Zap activity'), series: ['zaps'] },
+    };
+    const isZaps = () => mode === 'zaps';
+
     const btn24h = h('button', { className: 'zap-period-btn', type: 'button', textContent: t('24h') });
     btn24h.dataset.period = '24h';
     const btn7d = h('button', { className: 'zap-period-btn', type: 'button', textContent: t('7d') });
     btn7d.dataset.period = '7d';
     const periodGroup = h('div', { className: 'zap-period-toggle', role: 'group' }, [btn24h, btn7d]);
-    periodGroup.setAttribute('aria-label', t('Zap activity time range'));
 
     const toggleBtn = h('button', { className: 'zap-chart-toggle', type: 'button' }, [splineChartIcon()]);
+    const titleEl = h('span', { className: 'zap-activity-title' });
     const bar = h('div', { className: 'zap-activity-bar' }, [
-      h('span', { className: 'zap-activity-title', textContent: t('Zap activity') }),
+      titleEl,
       h('div', { className: 'zap-activity-controls' }, [periodGroup, toggleBtn]),
     ]);
 
-    const boltWrap = h('span', { className: 'zap-chart-bolt' }, [boltIcon()]);
-    boltWrap.setAttribute('aria-hidden', 'true');
-    const countEl = h('span', { className: 'zap-chart-count' });
-    const sepEl = h('span', { className: 'zap-chart-sep', textContent: '·' });
-    sepEl.setAttribute('aria-hidden', 'true');
-    const satsEl = h('span', { className: 'zap-chart-sats' });
+    // One chart: the glyph, the count and, for zaps, the sats. All three: a glyph in each
+    // line's color and its count, which is the legend as well as the total.
+    const summaryEl = h('div', { className: 'zap-chart-summary' });
     const rangeEl = h('span', { className: 'zap-chart-range' });
-    const head = h('div', { className: 'zap-chart-head' }, [
-      h('div', { className: 'zap-chart-summary' }, [boltWrap, countEl, sepEl, satsEl]),
-      rangeEl,
-    ]);
+    const head = h('div', { className: 'zap-chart-head' }, [summaryEl, rangeEl]);
     const svgWrap = h('div', { className: 'zap-chart-svg-wrap' });
     const card = h('div', { className: 'zap-chart' }, [head, svgWrap]);
-    section.append(bar, card);
+    // The card opens and closes in a slot, as the wallet's price chart does; the inner
+    // wrapper is what clips, so the card's own padding and border fold away with it.
+    const slot = h('div', { className: 'zap-chart-slot' }, [h('div', { className: 'zap-chart-slot-inner' }, [card])]);
+    section.append(bar, slot);
 
-    const gradId = 'zap-chart-grad-' + (++_zapChartGradSeq);
+    let countEl = null;
+    let satsEl = null;
+    const allCountEls = {};
+    function buildSummary() {
+      summaryEl.textContent = '';
+      countEl = null;
+      satsEl = null;
+      for (const k of Object.keys(allCountEls)) delete allCountEls[k];
+      summaryEl.classList.toggle('activity-summary-all', mode === 'all');
+      if (mode === 'all') {
+        for (const type of ACTIVITY_SERIES) {
+          const g = h('span', { className: 'activity-sum-glyph activity-series-' + type }, [SERIES[type].glyph()]);
+          g.setAttribute('aria-hidden', 'true');
+          const n = h('span', { className: 'activity-sum-count' });
+          allCountEls[type] = n;
+          summaryEl.append(h('span', { className: 'activity-sum-item activity-series-' + type }, [g, n]));
+        }
+        return;
+      }
+      const type = MODES[mode].series[0];
+      const glyph = h('span', { className: 'zap-chart-bolt activity-series-' + type }, [SERIES[type].glyph()]);
+      glyph.setAttribute('aria-hidden', 'true');
+      countEl = h('span', { className: 'zap-chart-count' });
+      summaryEl.append(glyph, countEl);
+      if (type === 'zaps') {
+        const sepEl = h('span', { className: 'zap-chart-sep', textContent: '·' });
+        sepEl.setAttribute('aria-hidden', 'true');
+        satsEl = h('span', { className: 'zap-chart-sats' });
+        summaryEl.append(sepEl, satsEl);
+      }
+    }
+
+    const gradSeq = ++_zapChartGradSeq;
+    const gradId = (type) => 'zap-chart-grad-' + gradSeq + '-' + type;
     let hoverIdx = null;
-    let currentSeries = null;
-    let currentPoints = [];
-    let currentLayout = null;
+    let current = null; // { series: {type: series}, points: {type: points}, layout, horizon, firstFull }
     let hoverGroupEl = null;
     let hoverGuideEl = null;
-    let hoverHaloEl = null;
-    let hoverDotEl = null;
-
-    function fmtZapCount(n) {
-      return tn('{{count}} zap', '{{count}} zaps', n);
-    }
+    let hoverDots = {};
 
     function fmtZapSats(sats) {
       return t('{{amount}} sats', { amount: ZC.formatCompactSats(sats, I18N.fmtNum) });
     }
+    // A count reaching back past where a relay's fetch stopped is at least that much: the
+    // whole window's total, or one bucket's when the hover rests on it.
+    const shownCount = (type, n, fromSec) => (current && (current.horizon[type] || 0) > fromSec ? I18N.fmtNum(n) + '+' : null);
+    const rangeText = () => (_zapChartPrefs.period === '7d' ? t('Last 7 days') : t('Last 24h'));
 
     function updateSummaryAndHover() {
-      if (!currentSeries) return;
-      const period = _zapChartPrefs.period;
-      const active = hoverIdx != null && currentSeries.buckets[hoverIdx] ? currentSeries.buckets[hoverIdx] : null;
-      const pt = hoverIdx != null && currentPoints[hoverIdx] ? currentPoints[hoverIdx] : null;
-      if (active && pt) {
-        countEl.textContent = fmtZapCount(active.count);
-        satsEl.textContent = fmtZapSats(active.sats);
-        rangeEl.textContent = active.fullLabel;
-        if (hoverGroupEl && hoverGuideEl && hoverHaloEl && hoverDotEl && currentLayout) {
-          hoverGuideEl.setAttribute('x1', pt.x.toFixed(2));
-          hoverGuideEl.setAttribute('x2', pt.x.toFixed(2));
-          hoverGuideEl.setAttribute('y1', String(currentLayout.padTop));
-          hoverGuideEl.setAttribute('y2', String(currentLayout.baselineY));
-          hoverHaloEl.setAttribute('cx', pt.x.toFixed(2));
-          hoverHaloEl.setAttribute('cy', pt.y.toFixed(2));
-          hoverDotEl.setAttribute('cx', pt.x.toFixed(2));
-          hoverDotEl.setAttribute('cy', pt.y.toFixed(2));
-          hoverGroupEl.classList.remove('hidden');
+      if (!current) return;
+      const types = MODES[mode].series;
+      const lead = current.series[types[0]];
+      const active = hoverIdx != null && lead.buckets[hoverIdx] ? hoverIdx : null;
+      const valueOf = (type) => {
+        const s = current.series[type];
+        if (active == null) return { count: s.totalCount, sats: s.totalSats, plus: shownCount(type, s.totalCount, s.buckets[0].startSec) };
+        const b = s.buckets[active];
+        return { count: b.count, sats: b.sats, plus: shownCount(type, b.count, b.startSec) };
+      };
+      if (mode === 'all') {
+        for (const type of types) {
+          const v = valueOf(type);
+          const el = allCountEls[type];
+          el.textContent = v.plus || I18N.fmtNum(v.count);
+          el.parentNode.setAttribute('aria-label', SERIES[type].count(v.count, v.plus));
+          el.parentNode.title = SERIES[type].count(v.count, v.plus);
         }
       } else {
-        countEl.textContent = fmtZapCount(currentSeries.totalCount);
-        satsEl.textContent = fmtZapSats(currentSeries.totalSats);
-        rangeEl.textContent = period === '7d' ? t('Last 7 days') : t('Last 24h');
-        if (hoverGroupEl) hoverGroupEl.classList.add('hidden');
+        const v = valueOf(types[0]);
+        countEl.textContent = SERIES[types[0]].count(v.count, v.plus);
+        if (satsEl) satsEl.textContent = fmtZapSats(v.sats);
       }
+      rangeEl.textContent = active != null ? lead.buckets[active].fullLabel : rangeText();
+      if (!hoverGroupEl) return;
+      if (active == null) { hoverGroupEl.classList.add('hidden'); return; }
+      const x = current.points[types[0]][active].x.toFixed(2);
+      hoverGuideEl.setAttribute('x1', x);
+      hoverGuideEl.setAttribute('x2', x);
+      hoverGuideEl.setAttribute('y1', String(current.layout.padTop));
+      hoverGuideEl.setAttribute('y2', String(current.layout.baselineY));
+      for (const type of types) {
+        const pt = current.points[type][active];
+        const d = hoverDots[type];
+        if (!d) continue;
+        // No dot where that series' line is not drawn.
+        const off = !pt || active < current.firstFull[type];
+        d[0].parentNode.classList.toggle('hidden', off);
+        if (off) continue;
+        for (const c of d) { c.setAttribute('cx', x); c.setAttribute('cy', pt.y.toFixed(2)); }
+      }
+      hoverGroupEl.classList.remove('hidden');
     }
 
     function syncControls() {
       const period = _zapChartPrefs.period;
       const open = !!_zapChartPrefs.open;
+      titleEl.textContent = MODES[mode].title();
+      periodGroup.setAttribute('aria-label', isZaps() ? t('Zap activity time range') : t('Activity time range'));
       btn24h.classList.toggle('active', open && period === '24h');
       btn7d.classList.toggle('active', open && period === '7d');
       btn24h.setAttribute('aria-pressed', open && period === '24h' ? 'true' : 'false');
       btn7d.setAttribute('aria-pressed', open && period === '7d' ? 'true' : 'false');
       toggleBtn.classList.toggle('active', open);
       toggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      const toggleLabel = open ? t('Hide zap activity chart') : t('Show zap activity chart');
+      const toggleLabel = isZaps()
+        ? (open ? t('Hide zap activity chart') : t('Show zap activity chart'))
+        : (open ? t('Hide activity chart') : t('Show activity chart'));
       toggleBtn.setAttribute('aria-label', toggleLabel);
       toggleBtn.title = toggleLabel;
-      card.classList.toggle('hidden', !open);
+      slot.classList.toggle('open', open);
+      slot.inert = !open;
+    }
+
+    // The events a chart counts, the network sort applied to notes and reactions.
+    function eventsFor(type) {
+      const evs = collectAccountActivity(pubkey, type);
+      if (type === 'zaps' || !keep) return evs;
+      const fresh = evs.filter((ev) => !kept.has(ev.id));
+      if (fresh.length) {
+        let shown;
+        try { shown = new Set(keep(fresh).map((ev) => ev.id)); } catch (_) { shown = new Set(fresh.map((ev) => ev.id)); }
+        for (const ev of fresh) kept.set(ev.id, shown.has(ev.id));
+      }
+      return evs.filter((ev) => kept.get(ev.id));
     }
 
     function render() {
@@ -10992,38 +11157,61 @@
       if (!_zapChartPrefs.open) return;
 
       const period = _zapChartPrefs.period;
-      const zaps = collectAccountZaps(pubkey);
+      const types = MODES[mode].series;
       const locale = I18N.numberLocale ? I18N.numberLocale() : undefined;
-      const series = ZC.buildZapChartSeries(zaps, period, Math.floor(Date.now() / 1000), { locale });
-      const { yMax, ticks: yTicks } = ZC.computeYTicks(series.maxCount);
+      const nowSec = Math.floor(Date.now() / 1000);
+      const cache = _notifCache.get(pubkey);
+      const series = {};
+      let maxCount = 0;
+      for (const type of types) {
+        const evs = type === 'zaps' ? collectAccountZaps(pubkey) : eventsFor(type);
+        series[type] = ZC.buildZapChartSeries(evs, period, nowSec, { locale });
+        if (series[type].maxCount > maxCount) maxCount = series[type].maxCount;
+      }
+      const { yMax, ticks: yTicks } = ZC.computeYTicks(maxCount);
       const layout = ZC.chartLayout(yMax);
-      const points = ZC.plotPoints(series, layout, yMax);
-      const { linePath, areaPath } = ZC.buildSmoothSplinePaths(points, layout.baselineY);
+      const points = {};
+      for (const type of types) points[type] = ZC.plotPoints(series[type], layout, yMax);
+      // The first bucket each series counts in full: one starting at or after its horizon.
+      const horizon = (cache && cache.activityHorizon) || {};
+      const firstFull = {};
+      for (const type of types) {
+        const h = horizon[type] || 0;
+        const i = series[type].buckets.findIndex((b) => b.startSec >= h);
+        firstFull[type] = i < 0 ? series[type].buckets.length : i;
+      }
+      current = { series, points, layout, horizon, firstFull };
+      const lead = series[types[0]];
+      if (hoverIdx != null && hoverIdx >= lead.buckets.length) hoverIdx = null;
 
-      currentSeries = series;
-      currentPoints = points;
-      currentLayout = layout;
-      if (hoverIdx != null && hoverIdx >= series.buckets.length) hoverIdx = null;
-
+      if (!countEl && !Object.keys(allCountEls).length) buildSummary();
+      const summaryText = types.map((type) => SERIES[type].count(series[type].totalCount, shownCount(type, series[type].totalCount, series[type].buckets[0].startSec))).join(', ');
       const svg = svgEl('svg', {
-        class: 'zap-chart-svg',
+        class: 'zap-chart-svg' + (mode === 'all' ? ' activity-chart-all' : ''),
         viewBox: '0 0 ' + layout.viewW + ' ' + layout.viewH,
         role: 'img',
-        'aria-label': t('Zap activity: {{count}}, {{sats}}, {{range}}', {
-          count: fmtZapCount(series.totalCount),
-          sats: fmtZapSats(series.totalSats),
-          range: period === '7d' ? t('Last 7 days') : t('Last 24h'),
-        }),
+        'aria-label': isZaps()
+          ? t('Zap activity: {{count}}, {{sats}}, {{range}}', {
+            count: summaryText,
+            sats: fmtZapSats(lead.totalSats),
+            range: rangeText(),
+          })
+          : t('Activity: {{counts}}, {{range}}', { counts: summaryText, range: rangeText() }),
       });
 
+      // A single chart keeps its fill; three fills over each other would muddy all three,
+      // so All draws lines alone.
       const defs = svgEl('defs');
-      const grad = svgEl('linearGradient', { id: gradId, x1: '0', y1: '0', x2: '0', y2: '1' });
-      grad.append(
-        svgEl('stop', { offset: '0%', class: 'zap-chart-grad-top' }),
-        svgEl('stop', { offset: '70%', class: 'zap-chart-grad-mid' }),
-        svgEl('stop', { offset: '100%', class: 'zap-chart-grad-end' }),
-      );
-      defs.appendChild(grad);
+      if (mode !== 'all') {
+        const type = types[0];
+        const grad = svgEl('linearGradient', { id: gradId(type), class: 'activity-series-' + type, x1: '0', y1: '0', x2: '0', y2: '1' });
+        grad.append(
+          svgEl('stop', { offset: '0%', class: 'zap-chart-grad-top' }),
+          svgEl('stop', { offset: '70%', class: 'zap-chart-grad-mid' }),
+          svgEl('stop', { offset: '100%', class: 'zap-chart-grad-end' }),
+        );
+        defs.appendChild(grad);
+      }
       svg.appendChild(defs);
 
       for (const tick of yTicks) {
@@ -11045,7 +11233,7 @@
         svg.appendChild(lbl);
       }
 
-      if (series.totalCount === 0) {
+      if (types.every((type) => series[type].totalCount === 0)) {
         svg.appendChild(svgEl('line', {
           class: 'zap-chart-empty-line',
           x1: layout.padLeft,
@@ -11054,39 +11242,36 @@
           y2: layout.baselineY,
         }));
       } else {
-        if (areaPath) {
-          svg.appendChild(svgEl('path', {
-            class: 'zap-chart-area',
-            d: areaPath,
-            fill: 'url(#' + gradId + ')',
-          }));
-        }
-        if (linePath) {
-          svg.appendChild(svgEl('path', {
-            class: 'zap-chart-line',
-            d: linePath,
-            fill: 'none',
-          }));
-        }
-        if (period === '7d') {
-          for (const pt of points) {
-            if (pt.count > 0) {
-              svg.appendChild(svgEl('circle', {
-                class: 'zap-chart-dot',
-                cx: pt.x.toFixed(2),
-                cy: pt.y.toFixed(2),
-                r: '2.5',
-              }));
+        // Reactions, then notes, then zaps, the scarcest, on top where they stay visible,
+        // whatever order the summary lists them in.
+        for (const type of ['reactions', 'notes', 'zaps'].filter((k) => types.includes(k))) {
+          if (series[type].totalCount === 0 && mode === 'all') continue;
+          // Only the stretch the fetch covered in full; earlier buckets would read as quiet.
+          const drawn = points[type].slice(firstFull[type]);
+          if (!drawn.length) continue;
+          const { linePath, areaPath } = ZC.buildSmoothSplinePaths(drawn, layout.baselineY);
+          const g = svgEl('g', { class: 'activity-series activity-series-' + type });
+          if (areaPath && mode !== 'all') {
+            g.appendChild(svgEl('path', { class: 'zap-chart-area', d: areaPath, fill: 'url(#' + gradId(type) + ')' }));
+          }
+          if (linePath) g.appendChild(svgEl('path', { class: 'zap-chart-line', d: linePath, fill: 'none' }));
+          if (period === '7d') {
+            for (const pt of drawn) {
+              if (pt.count > 0) {
+                g.appendChild(svgEl('circle', { class: 'zap-chart-dot', cx: pt.x.toFixed(2), cy: pt.y.toFixed(2), r: '2.5' }));
+              }
             }
           }
+          svg.appendChild(g);
         }
       }
 
       const xTicks = ZC.xTickIndices(period);
+      const leadPoints = points[types[0]];
       for (const idx of xTicks) {
-        const pt = points[idx];
+        const pt = leadPoints[idx];
         if (!pt) continue;
-        const anchor = idx === 0 ? 'start' : idx === points.length - 1 ? 'end' : 'middle';
+        const anchor = idx === 0 ? 'start' : idx === leadPoints.length - 1 ? 'end' : 'middle';
         const lbl = svgEl('text', {
           class: 'zap-chart-axis-label zap-chart-x-label',
           x: pt.x.toFixed(2),
@@ -11099,16 +11284,23 @@
 
       hoverGroupEl = svgEl('g', { class: 'zap-chart-hover hidden' });
       hoverGuideEl = svgEl('line', { class: 'zap-chart-hover-guide' });
-      hoverHaloEl = svgEl('circle', { class: 'zap-chart-hover-halo', r: '6' });
-      hoverDotEl = svgEl('circle', { class: 'zap-chart-hover-dot', r: '3' });
-      hoverGroupEl.append(hoverGuideEl, hoverHaloEl, hoverDotEl);
+      hoverGroupEl.appendChild(hoverGuideEl);
+      hoverDots = {};
+      for (const type of types) {
+        const halo = svgEl('circle', { class: 'zap-chart-hover-halo', r: '6' });
+        const dot = svgEl('circle', { class: 'zap-chart-hover-dot', r: '3' });
+        const g = svgEl('g', { class: 'activity-series-' + type });
+        g.append(halo, dot);
+        hoverGroupEl.appendChild(g);
+        hoverDots[type] = [halo, dot];
+      }
       svg.appendChild(hoverGroupEl);
 
       const scrubAt = (e) => {
         const rect = svg.getBoundingClientRect();
         if (!rect || rect.width <= 0) return;
         const svgX = ((e.clientX - rect.left) / rect.width) * layout.viewW;
-        hoverIdx = ZC.nearestBucketIndex(svgX, series.buckets.length, layout);
+        hoverIdx = ZC.nearestBucketIndex(svgX, lead.buckets.length, layout);
         updateSummaryAndHover();
       };
       const clearScrub = () => {
@@ -11132,7 +11324,7 @@
       hoverIdx = null;
       saveZapChartPrefs();
       render();
-      ensureZapHistory7d(pubkey).catch(() => {});
+      ensureActivityHistory7d(pubkey).catch(() => {});
     };
     btn24h.addEventListener('click', () => selectPeriod('24h'));
     btn7d.addEventListener('click', () => selectPeriod('7d'));
@@ -11141,13 +11333,24 @@
       hoverIdx = null;
       saveZapChartPrefs();
       render();
-      if (_zapChartPrefs.open) ensureZapHistory7d(pubkey).catch(() => {});
+      if (_zapChartPrefs.open) ensureActivityHistory7d(pubkey).catch(() => {});
     });
 
-    render();
-    if (_zapChartPrefs.open) ensureZapHistory7d(pubkey).catch(() => {});
+    // The tab changed: draw its chart. The week's history is shared, so nothing new is asked.
+    function setMode(next) {
+      const m = MODES[next] ? next : 'all';
+      if (m === mode && (countEl || Object.keys(allCountEls).length)) return render();
+      mode = m;
+      hoverIdx = null;
+      buildSummary();
+      render();
+    }
 
-    return { el: section, refresh: render };
+    buildSummary();
+    render();
+    if (_zapChartPrefs.open) ensureActivityHistory7d(pubkey).catch(() => {});
+
+    return { el: section, refresh: render, setMode };
   }
 
   // THE ⋮ MENU: the event itself rather than what it says — its kind, and the ids, npub
@@ -12498,7 +12701,8 @@
       modal.appendChild(heading);
 
       const scroll = h('div', { className: 'notif-scroll' });
-      zapWidget = buildZapActivityWidget(a.pubkey);
+      // Notes and reactions are charted through the same sort the list uses (sortArrivals).
+      zapWidget = buildZapActivityWidget(a.pubkey, { mode: activeFilter, keep: (evs) => sortArrivals(evs).inn });
       const list = h('div', { className: 'notif-list' });
       scroll.appendChild(zapWidget.el);
       scroll.appendChild(list);
@@ -12833,8 +13037,9 @@
         if (ev && ev.kind === 9735) {
           const c = _notifCache.get(a.pubkey);
           if (c && c.zaps7d && ev.id) c.zaps7d.set(ev.id, ev);
-          if (typeof zapWidget !== 'undefined' && zapWidget) zapWidget.refresh();
         }
+        // Every tab has a chart now, and an arrival of any kind can move one of them.
+        if (typeof zapWidget !== 'undefined' && zapWidget) zapWidget.refresh();
         if (ev && ev.id) drawnIds.add(ev.id);
         // A stranger's reply is judged with their others already here, and joins the list if
         // it clears the spam check, as it would have had it been there when the bell opened.
@@ -12987,11 +13192,8 @@
         const nextFilter = typeof NOTIF_FILTERS !== 'undefined' && NOTIF_FILTERS.includes(filter) ? filter : 'all';
         if (typeof activeFilter !== 'undefined') activeFilter = nextFilter;
         if (typeof syncTabSelection === 'function') syncTabSelection();
-        const showChart = nextFilter === 'all' || nextFilter === 'zaps';
-        if (typeof zapWidget !== 'undefined' && zapWidget) {
-          zapWidget.el.classList.toggle('hidden', !showChart);
-          if (showChart) zapWidget.refresh();
-        }
+        // Each tab draws its own chart: All all three, the others their one.
+        if (typeof zapWidget !== 'undefined' && zapWidget) zapWidget.setMode(nextFilter);
 
         // Clear any previously rendered list chrome before drawing this filter's rows.
         while (list.children.length) list.children[0].remove();

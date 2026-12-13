@@ -2814,5 +2814,17 @@
   "Zoom in": "הגדל",
   "Zoom out": "הקטן",
   "Reset zoom": "אפס זום",
-  "Double size": "הכפלת הגודל"
+  "Double size": "הכפלת הגודל",
+  "Note activity": "פעילות פוסטים",
+  "Reaction activity": "פעילות ריאקציות",
+  "{{count}} note_one": "פוסט {{count}}",
+  "{{count}} note_two": "{{count}} פוסטים",
+  "{{count}} note_other": "{{count}} פוסטים",
+  "{{count}} reaction_one": "ריאקציה {{count}}",
+  "{{count}} reaction_two": "{{count}} ריאקציות",
+  "{{count}} reaction_other": "{{count}} ריאקציות",
+  "Show activity chart": "הצגת תרשים פעילות",
+  "Hide activity chart": "הסתרת תרשים פעילות",
+  "Activity time range": "טווח זמן של פעילות",
+  "Activity: {{counts}}, {{range}}": "פעילות: {{counts}}, {{range}}"
 }

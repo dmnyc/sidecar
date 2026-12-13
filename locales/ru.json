@@ -2912,5 +2912,19 @@
   "Zoom in": "Приблизить",
   "Zoom out": "Отдалить",
   "Reset zoom": "Сбросить масштаб",
-  "Double size": "Удвоить размер"
+  "Double size": "Удвоить размер",
+  "Note activity": "Активность заметок",
+  "Reaction activity": "Активность реакций",
+  "{{count}} note_one": "{{count}} заметка",
+  "{{count}} note_few": "{{count}} заметки",
+  "{{count}} note_many": "{{count}} заметок",
+  "{{count}} note_other": "{{count}} заметки",
+  "{{count}} reaction_one": "{{count}} реакция",
+  "{{count}} reaction_few": "{{count}} реакции",
+  "{{count}} reaction_many": "{{count}} реакций",
+  "{{count}} reaction_other": "{{count}} реакции",
+  "Show activity chart": "Показать график активности",
+  "Hide activity chart": "Скрыть график активности",
+  "Activity time range": "Период активности",
+  "Activity: {{counts}}, {{range}}": "Активность: {{counts}}, {{range}}"
 }

@@ -2716,5 +2716,15 @@
   "Zoom in": "Μεγέθυνση",
   "Zoom out": "Σμίκρυνση",
   "Reset zoom": "Επαναφορά ζουμ",
-  "Double size": "Διπλασιασμός μεγέθους"
+  "Double size": "Διπλασιασμός μεγέθους",
+  "Note activity": "Δραστηριότητα σημειώσεων",
+  "Reaction activity": "Δραστηριότητα αντιδράσεων",
+  "{{count}} note_one": "{{count}} σημείωση",
+  "{{count}} note_other": "{{count}} σημειώσεις",
+  "{{count}} reaction_one": "{{count}} αντίδραση",
+  "{{count}} reaction_other": "{{count}} αντιδράσεις",
+  "Show activity chart": "Εμφάνιση γραφήματος δραστηριότητας",
+  "Hide activity chart": "Απόκρυψη γραφήματος δραστηριότητας",
+  "Activity time range": "Χρονικό διάστημα δραστηριότητας",
+  "Activity: {{counts}}, {{range}}": "Δραστηριότητα: {{counts}}, {{range}}"
 }

@@ -2716,5 +2716,15 @@
   "Zoom in": "Vergrößern",
   "Zoom out": "Verkleinern",
   "Reset zoom": "Zoom zurücksetzen",
-  "Double size": "Größe verdoppeln"
+  "Double size": "Größe verdoppeln",
+  "Note activity": "Notizaktivität",
+  "Reaction activity": "Reaktionsaktivität",
+  "{{count}} note_one": "{{count}} Notiz",
+  "{{count}} note_other": "{{count}} Notizen",
+  "{{count}} reaction_one": "{{count}} Reaktion",
+  "{{count}} reaction_other": "{{count}} Reaktionen",
+  "Show activity chart": "Aktivitätsdiagramm anzeigen",
+  "Hide activity chart": "Aktivitätsdiagramm ausblenden",
+  "Activity time range": "Zeitraum der Aktivität",
+  "Activity: {{counts}}, {{range}}": "Aktivität: {{counts}}, {{range}}"
 }

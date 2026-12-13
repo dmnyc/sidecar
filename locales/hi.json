@@ -2716,5 +2716,15 @@
   "Zoom in": "ज़ूम इन",
   "Zoom out": "ज़ूम आउट",
   "Reset zoom": "ज़ूम रीसेट करें",
-  "Double size": "आकार दोगुना करें"
+  "Double size": "आकार दोगुना करें",
+  "Note activity": "नोट गतिविधि",
+  "Reaction activity": "प्रतिक्रिया गतिविधि",
+  "{{count}} note_one": "{{count}} नोट",
+  "{{count}} note_other": "{{count}} नोट्स",
+  "{{count}} reaction_one": "{{count}} प्रतिक्रिया",
+  "{{count}} reaction_other": "{{count}} प्रतिक्रियाएँ",
+  "Show activity chart": "गतिविधि चार्ट दिखाएँ",
+  "Hide activity chart": "गतिविधि चार्ट छिपाएँ",
+  "Activity time range": "गतिविधि समय सीमा",
+  "Activity: {{counts}}, {{range}}": "गतिविधि: {{counts}}, {{range}}"
 }
