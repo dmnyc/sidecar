@@ -3105,7 +3105,11 @@
 
   // The card was held back by compose-boot.js until it had a theme and a draft in it.
   const shown = () => document.documentElement.classList.remove('compose-booting');
-  boot().then(shown, (e) => {
+  // Up and holding a draft: the side panel keeps a list of composer tabs, to say "Draft
+  // saved" when one is closed, and this is how it hears of one that opened after its
+  // last look (sidepanel.js noteComposeTabs).
+  const announce = () => { try { chrome.runtime.sendMessage({ type: 'SIDECAR_EVENT', event: 'composeTabUp' }).catch(() => {}); } catch (_) {} };
+  boot().then(() => { shown(); announce(); }, (e) => {
     shown();
     document.body.innerHTML = '';
     document.body.append(h('p', { className: 'hint compose-empty', textContent: e.message || t('Sidecar could not open the composer.') }));

@@ -1506,6 +1506,9 @@
     // expanded composer tab was not in it, so replies to that note stayed out of
     // notifications until this panel next queried its own notes from relays. The tab says
     // so instead of waiting to be found.
+    // A full-size composer tab finished opening (compose.js announce): note it now, so
+    // closing it can be answered with "Draft saved" (onComposeTabClosed).
+    if (msg.event === 'composeTabUp') { noteComposeTabs(); return; }
     if (msg.event === 'notePublished' && msg.pubkey && msg.id) {
       if (msg.kind === WEB_COMMENT_KIND) rememberOwnComment(msg.pubkey, msg.id);
       else rememberOwnNote(msg.pubkey, msg.id);
@@ -19046,6 +19049,61 @@
       return null;
     }
   }
+
+  // "DRAFT SAVED" WHEN THE FULL-SIZE COMPOSER IS CLOSED. Closing its tab keeps the draft
+  // (compose.js saves as the tab is hidden, which a close does first), but the page is gone
+  // before it could say so, and a closed tab with no word reads as a note thrown away. The
+  // panel says it instead: it keeps the id of each composer tab open in its own window,
+  // and when one closes it reads that tab's draft back and says "Draft saved" if there is
+  // something in it. Quiet for a tab on its receipt (it posted), a discarded or empty
+  // draft, and a tab in another window, whose own panel (if it has one) speaks for it.
+  // A closed panel has nowhere to say it, and stays quiet.
+  const _composeTabsSeen = new Map(); // tabId -> { windowId, replyId, poll, done }
+  async function noteComposeTabs() {
+    try {
+      if (!chrome.runtime.getContexts) return;
+      const url = chrome.runtime.getURL('compose.html');
+      const ctxs = await chrome.runtime.getContexts({ contextTypes: ['TAB'] });
+      const live = new Set();
+      for (const c of ctxs || []) {
+        if (!c.documentUrl || c.documentUrl.split(/[?#]/)[0] !== url || c.tabId == null || c.tabId < 0) continue;
+        let replyId = null;
+        let poll = false;
+        try {
+          const q = new URL(c.documentUrl).searchParams;
+          replyId = q.get('reply') || null;
+          poll = !replyId && q.has('poll');
+        } catch (_) {}
+        _composeTabsSeen.set(c.tabId, { windowId: c.windowId, replyId, poll, done: /#done$/.test(c.documentUrl) });
+        live.add(c.tabId);
+      }
+      for (const id of [..._composeTabsSeen.keys()]) if (!live.has(id)) _composeTabsSeen.delete(id);
+    } catch (_) {}
+  }
+  let _composeTabsTimer = null;
+  const noteComposeTabsSoon = () => { clearTimeout(_composeTabsTimer); _composeTabsTimer = setTimeout(noteComposeTabs, 250); };
+  async function onComposeTabClosed(tabId, info) {
+    const seen = _composeTabsSeen.get(tabId);
+    _composeTabsSeen.delete(tabId);
+    if (!seen || seen.done || !state || !state.activePubkey) return;
+    if (info && info.isWindowClosing) return;
+    const win = await panelWindowId();
+    if (win != null && seen.windowId != null && seen.windowId !== win) return;
+    // The page's last save is a round trip through the worker that it started as it was
+    // hidden; give it a moment to land before reading what it wrote.
+    await new Promise((r) => setTimeout(r, 400));
+    try {
+      const all = (await call({ type: 'SIDECAR_SECRET_GET', store: 'drafts' })) || {};
+      if (window.SidecarCore.draftHasContent(all[composeTabSlot(seen, state.activePubkey)])) toast(t('Draft saved'), 'success');
+    } catch (_) {}
+  }
+  try {
+    chrome.tabs.onRemoved.addListener(onComposeTabClosed);
+    chrome.tabs.onCreated.addListener(noteComposeTabsSoon);
+    chrome.tabs.onUpdated.addListener(noteComposeTabsSoon);
+    chrome.tabs.onActivated.addListener(noteComposeTabsSoon);
+    noteComposeTabs();
+  } catch (_) {}
 
   // Whether the open compose tab is editing THIS draft. A tab on its receipt is editing
   // nothing: treating it as an open composer refused every new note and reply until it
