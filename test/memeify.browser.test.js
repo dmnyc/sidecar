@@ -1434,3 +1434,57 @@ test('Size & compression: composes with Text + Crop & rotate, supports size-only
 });
 
 
+
+// THE CROP HANDLES STAY ON SCREEN WITH MORE SIZES OPEN. Its two rows of ratios took height
+// from a dialog with a height limit, the stage gave, and it ended up shorter than the
+// picture, so a frame on the whole picture (4:3 on a 4:3 one) had its top and bottom
+// handles drawn outside the stage and clipped. The picture shrinks to the room instead,
+// and grows back when More sizes closes.
+test('full-size Memeify: with More sizes open, every crop handle is inside the stage', opts, async (t) => {
+  let x;
+  try { x = await boot({ noteCountdown: false }); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+  try {
+    const tab = await x.openPage(`chrome-extension://${x.extId}/compose.html`);
+    await tab.viewport({ width: 1280, height: 700, scale: 1 });
+    await until(() => tab.evaluate(`!!document.querySelector('.compose-editor') && !document.documentElement.classList.contains('compose-booting')`));
+    await tab.evaluate(STUB);
+    assert.ok(await tab.evaluate(pickSizedPhoto('input[accept="image/*,video/*"]', 'taz.png', 480, 360, '#3d405b')));
+    await until(() => tab.evaluate(`!!document.querySelector('#compose-thumbs .compose-thumb-meme')`));
+    assert.ok(await tab.evaluate(click('#compose-thumbs .compose-thumb-meme')));
+    await until(() => tab.evaluate(`!!document.querySelector('.meme-overlay .meme-mode-btn')`));
+    assert.ok(await tab.evaluate(clickText('.meme-mode-btn', 'Crop & rotate')));
+    await until(() => tab.evaluate(`!!document.querySelector('.meme-crop-frame') && !document.querySelector('.meme-overlay-crop').classList.contains('hidden')`));
+    // How far each handle is inside the stage's box, on its worst side; negative is clipped.
+    const inside = `(() => {
+      const o = document.querySelector('.meme-stage-outer').getBoundingClientRect();
+      return Math.min(...[...document.querySelectorAll('.meme-crop-handle')].map((h) => {
+        const r = h.getBoundingClientRect();
+        return Math.min(r.left - o.left, r.top - o.top, o.right - r.right, o.bottom - r.bottom);
+      }));
+    })()`;
+    const height = `document.querySelector('.meme-stage').getBoundingClientRect().height`;
+    assert.ok(await tab.evaluate(inside) >= 0, 'a handle is clipped before More sizes opens');
+    const before = await tab.evaluate(height);
+    assert.ok(await tab.evaluate(click('.meme-preset-more-btn')));
+    await sleep(200);
+    assert.ok(await tab.evaluate(click('.meme-preset-btn[data-preset="4:3"]')));
+    await sleep(200);
+    assert.ok(await tab.evaluate(inside) >= 0, 'with More sizes open and 4:3 chosen, a handle is clipped: ' + await tab.evaluate(inside));
+    assert.ok(await tab.evaluate(click('.meme-preset-more-btn')));
+    await sleep(200);
+    assert.equal(await tab.evaluate(height), before, 'the picture did not grow back when More sizes closed');
+    assert.ok(await tab.evaluate(inside) >= 0);
+    // At this height nothing scrolls, so the row with Apply is plain, no band behind it.
+    assert.equal(await tab.evaluate(`document.querySelector('.meme-modal').classList.contains('is-overflowing')`), false);
+
+    // A window too short for even the smallest picture: the dialog scrolls, the handles are
+    // still inside, and Apply stays on screen, held at the dialog's bottom edge.
+    await tab.viewport({ width: 1280, height: 420, scale: 1 });
+    await tab.evaluate(`window.dispatchEvent(new Event('resize'))`);
+    assert.ok(await tab.evaluate(click('.meme-preset-more-btn')));
+    await sleep(300);
+    assert.ok(await tab.evaluate(inside) >= 0, 'a handle is clipped in a short window');
+    const short = await tab.evaluate(`(() => { const m = document.querySelector('.meme-modal'); const a = document.querySelector('.meme-apply-btn').getBoundingClientRect(); return { scrolls: m.scrollHeight > m.clientHeight, marked: m.classList.contains('is-overflowing'), applyIn: a.bottom <= m.getBoundingClientRect().bottom && a.bottom <= innerHeight }; })()`);
+    assert.deepEqual(short, { scrolls: true, marked: true, applyIn: true });
+  } finally { x.close(); }
+});

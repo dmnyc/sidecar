@@ -2242,6 +2242,8 @@
       morePresetsBtn.addEventListener('click', () => {
         morePresetsOpen = !morePresetsOpen;
         syncControls();
+        sizeStage(); // two rows of buttons come or go, and the stage's room with them
+        drawNow();
       });
       const presetGroup = h('div', { className: 'meme-preset-group' }, [...primaryPresetBtns, morePresetsBtn]);
       const morePresetGroup = h('div', { className: 'meme-preset-more hidden' }, morePresetBtns);
@@ -2795,6 +2797,7 @@
           canvas.height = Math.max(1, Math.round(stageCssH * dpr));
           canvas.style.width = stageCssW + 'px';
           canvas.style.height = stageCssH + 'px';
+          card.classList.toggle('is-overflowing', card.scrollHeight > card.clientHeight + 1);
           return;
         }
 
@@ -2818,20 +2821,34 @@
           srcH = out.height;
         }
 
-        let scale = Math.min(availW / srcW, Math.max(80, maxH) / srcH, 2);
-        // On very tall uncropped images in Crop mode, avoid crushing them into a skinny
-        // sliver: hold a usable width and let stageOuter scroll vertically instead.
-        const minUsableW = Math.min(availW, isTab ? 220 : 150);
-        if (mode === 'crop' && srcW * scale < minUsableW && srcH > srcW) {
-          scale = minUsableW / srcW;
-        }
-        stageCssW = Math.max(24, Math.round(srcW * scale));
-        stageCssH = Math.max(24, Math.round(srcH * scale));
-        stageOuter.classList.toggle('is-tall-scroll', stageCssH > maxH + 2);
+        const fit = (h) => {
+          let scale = Math.min(availW / srcW, Math.max(80, h) / srcH, 2);
+          // On very tall uncropped images in Crop mode, avoid crushing them into a skinny
+          // sliver: hold a usable width and let stageOuter scroll vertically instead.
+          const minUsableW = Math.min(availW, isTab ? 220 : 150);
+          if (mode === 'crop' && srcW * scale < minUsableW && srcH > srcW) {
+            scale = minUsableW / srcW;
+          }
+          stageCssW = Math.max(24, Math.round(srcW * scale));
+          stageCssH = Math.max(24, Math.round(srcH * scale));
+          stageOuter.classList.toggle('is-tall-scroll', stageCssH > maxH + 2);
+          stage.style.width = stageCssW + 'px';
+          stage.style.height = stageCssH + 'px';
+        };
         stageOuter.style.maxHeight = (Math.max(120, maxH) + padY) + 'px';
-
-        stage.style.width = stageCssW + 'px';
-        stage.style.height = stageCssH + 'px';
+        fit(maxH);
+        // NO TALLER THAN THE ROOM THE DIALOG LEAVES IT. The dialog has a height limit and
+        // the stage is the part of it that gives: with More sizes open (two more rows of
+        // buttons), or a short window, the frame squeezed it below the picture, and the
+        // crop frame's top and bottom handles were drawn outside it and clipped. Measured
+        // after the stage is sized, so closing More sizes gives the picture its room back.
+        if (!stageOuter.classList.contains('is-tall-scroll')) {
+          const room = stageOuter.clientHeight - padY;
+          if (room >= 40 && stageCssH > room + 1) fit(room);
+        }
+        // Too short a window for even the smallest picture: the card scrolls, and the row
+        // with Apply, held at its bottom, takes a surface so nothing shows through it.
+        card.classList.toggle('is-overflowing', card.scrollHeight > card.clientHeight + 1);
         const dpr = Math.min(2, window.devicePixelRatio || 1);
         canvas.width = Math.max(1, Math.round(stageCssW * dpr));
         canvas.height = Math.max(1, Math.round(stageCssH * dpr));

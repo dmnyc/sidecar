@@ -5208,6 +5208,19 @@ html.compose-booting .compose-brand { visibility: hidden; }
   display: flex; align-items: center; justify-content: space-between;
   gap: 8px; flex-wrap: wrap; margin-top: 2px;
 }
+/* APPLY STAYS IN SIGHT ON A SHORT SCREEN. Below about 500px the dialog cannot hold the
+   picture at its smallest and every control, so it scrolls; the row with Cancel and Apply
+   is held at its bottom edge rather than scrolled out of reach. It reaches through the
+   card's bottom padding (16px, 20px in the tab) so nothing scrolls by beneath it. It has
+   a surface and an edge only while the card scrolls (memeify.js sizeStage marks it): on
+   a tall screen it is the plain row it always was, with no band behind it. */
+.meme-modal .meme-foot {
+  position: sticky; bottom: -16px; z-index: 3;
+  margin: 2px -16px -16px; padding: 10px 16px 16px;
+  border-top: 1px solid transparent;
+}
+.meme-modal.is-overflowing .meme-foot { background: var(--velvet-2); border-top-color: var(--border); }
+.compose-page .meme-modal .meme-foot { bottom: -20px; margin: 2px -20px -20px; padding: 10px 20px 20px; }
 .meme-foot-left, .meme-foot-right { display: flex; align-items: center; gap: 6px; }
 .meme-foot-right { margin-inline-start: auto; }
 .meme-foot .ghost,
