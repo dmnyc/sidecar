@@ -2630,5 +2630,7 @@
   "New draft": "新草稿",
   "Notes set aside: {{count}} of {{max}}": "暫存的貼文：{{count}} / {{max}}",
   "Saved drafts is full. Delete a note to start another.": "「已儲存的草稿」已滿。請刪除一則貼文再開始新的。",
-  "Almost full. Delete notes you no longer need.": "快滿了。請刪除不再需要的貼文。"
+  "Almost full. Delete notes you no longer need.": "快滿了。請刪除不再需要的貼文。",
+  "Changed since you saved it to your relays": "儲存到您的中繼站後已有變更",
+  "In this browser": "在此瀏覽器中"
 }

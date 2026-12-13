@@ -5360,6 +5360,14 @@ html.compose-booting .compose-brand { visibility: hidden; }
 /* The mark on a row with a copy on relays, at the time's size, touching it. */
 .saved-draft-mark { flex-shrink: 0; display: inline-flex; color: var(--muted); }
 .saved-draft-mark svg { width: 12px; height: 12px; }
+/* Edited since it was saved to the relays: the copy there is older. A dot on the cloud in
+   the warning color, the words in its title and label. */
+.saved-draft-mark.is-stale { position: relative; color: var(--warn); }
+.saved-draft-mark.is-stale::after {
+  content: ''; position: absolute; top: -1px; right: -2px;
+  width: 5px; height: 5px; border-radius: 50%; background: var(--warn);
+}
+.saved-drafts-here { margin-top: 2px; }
 .saved-draft-current { border-style: dashed; }
 /* Drafts on relays: their own block under the local list, words and buttons stacked
    full width (AGENTS.md row grammar), never beside the rows. */

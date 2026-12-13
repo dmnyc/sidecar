@@ -2830,5 +2830,7 @@
   "New draft": "Nuova bozza",
   "Notes set aside: {{count}} of {{max}}": "Note messe da parte: {{count}} di {{max}}",
   "Saved drafts is full. Delete a note to start another.": "Bozze salvate è pieno. Elimina una nota per iniziarne un’altra.",
-  "Almost full. Delete notes you no longer need.": "Quasi pieno. Elimina le note che non ti servono più."
+  "Almost full. Delete notes you no longer need.": "Quasi pieno. Elimina le note che non ti servono più.",
+  "Changed since you saved it to your relays": "Modificata da quando l’hai salvata sui tuoi relay",
+  "In this browser": "In questo browser"
 }

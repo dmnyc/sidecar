@@ -2830,5 +2830,7 @@
   "New draft": "Novo rascunho",
   "Notes set aside: {{count}} of {{max}}": "Notas postas de parte: {{count}} de {{max}}",
   "Saved drafts is full. Delete a note to start another.": "Rascunhos guardados está cheio. Elimina uma nota para começares outra.",
-  "Almost full. Delete notes you no longer need.": "Quase cheio. Elimina as notas de que já não precisas."
+  "Almost full. Delete notes you no longer need.": "Quase cheio. Elimina as notas de que já não precisas.",
+  "Changed since you saved it to your relays": "Alterado desde que o guardaste nos teus relays",
+  "In this browser": "Neste navegador"
 }

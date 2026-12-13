@@ -2730,5 +2730,7 @@
   "New draft": "Új piszkozat",
   "Notes set aside: {{count}} of {{max}}": "Félretett bejegyzések: {{count}} / {{max}}",
   "Saved drafts is full. Delete a note to start another.": "A Mentett piszkozatok megtelt. Törölj egy bejegyzést, hogy újat kezdhess.",
-  "Almost full. Delete notes you no longer need.": "Majdnem megtelt. Töröld a már nem szükséges bejegyzéseket."
+  "Almost full. Delete notes you no longer need.": "Majdnem megtelt. Töröld a már nem szükséges bejegyzéseket.",
+  "Changed since you saved it to your relays": "Módosult, mióta a reléire mentette",
+  "In this browser": "Ebben a böngészőben"
 }

@@ -2730,5 +2730,7 @@
   "New draft": "پیش‌نویس جدید",
   "Notes set aside: {{count}} of {{max}}": "یادداشت‌های کنارگذاشته: {{count}} از {{max}}",
   "Saved drafts is full. Delete a note to start another.": "پیش‌نویس‌های ذخیره‌شده پر است. برای شروع یادداشتی دیگر، یکی را حذف کنید.",
-  "Almost full. Delete notes you no longer need.": "تقریباً پر است. یادداشت‌هایی را که دیگر لازم ندارید حذف کنید."
+  "Almost full. Delete notes you no longer need.": "تقریباً پر است. یادداشت‌هایی را که دیگر لازم ندارید حذف کنید.",
+  "Changed since you saved it to your relays": "پس از ذخیره روی ریلی‌های شما تغییر کرده است",
+  "In this browser": "در این مرورگر"
 }

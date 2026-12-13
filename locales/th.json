@@ -2630,5 +2630,7 @@
   "New draft": "ฉบับร่างใหม่",
   "Notes set aside: {{count}} of {{max}}": "โน้ตที่พักไว้: {{count}} จาก {{max}}",
   "Saved drafts is full. Delete a note to start another.": "ฉบับร่างที่บันทึกไว้เต็มแล้ว ลบโน้ตหนึ่งรายการเพื่อเริ่มรายการใหม่",
-  "Almost full. Delete notes you no longer need.": "ใกล้เต็มแล้ว ลบโน้ตที่ไม่ต้องการแล้ว"
+  "Almost full. Delete notes you no longer need.": "ใกล้เต็มแล้ว ลบโน้ตที่ไม่ต้องการแล้ว",
+  "Changed since you saved it to your relays": "มีการแก้ไขหลังจากบันทึกไว้บนรีเลย์ของคุณ",
+  "In this browser": "ในเบราว์เซอร์นี้"
 }

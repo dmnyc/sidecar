@@ -5796,6 +5796,9 @@ window.SidecarCore = (function () {
 
   function buildSavedDraftList(d) {
     const list = h('div', { className: 'saved-drafts' });
+    // THE DRAFTS IN THIS BROWSER, named as such over the local list, so it reads as the
+    // pair of the "On your relays" part below it rather than as every draft there is.
+    if (d.localHeading) list.append(h('h4', { className: 'relay-drafts-title saved-drafts-here', textContent: t('In this browser') }));
     d.entries.forEach((entry) => {
       const label = h('span', { className: 'saved-draft-label', textContent: draftKindLabel(entry, null) });
       const whenText = () => (entry.current ? (entry.openLabel != null ? entry.openLabel : t('Open now'))
@@ -5806,10 +5809,15 @@ window.SidecarCore = (function () {
       // heights from the title and each other.
       const meta = h('span', { className: 'saved-draft-meta' });
       const top = h('span', { className: 'saved-draft-top' }, [label, meta]);
-      // The mark: this one has a copy on the account's private relays.
+      // The mark: this one has a copy on the account's private relays. EDITED SINCE, it
+      // says so: the copy there is the older text until it is saved again, and the plain
+      // mark read as though the two were the same. Known from the sum taken at the save
+      // (draftSum); a copy saved before sums were kept has none and reads as saved.
       if (entry.relayItem || (entry.draft.relay && entry.draft.relay.d)) {
-        const mark = h('span', { className: 'saved-draft-mark',
-          title: entry.relayItem ? t('On your relays') : t('Saved to your relays') });
+        const ptr = entry.draft.relay;
+        const stale = !entry.relayItem && !!(ptr && ptr.sum) && draftSum(entry.draft) !== ptr.sum;
+        const mark = h('span', { className: 'saved-draft-mark' + (stale ? ' is-stale' : ''),
+          title: entry.relayItem ? t('On your relays') : stale ? t('Changed since you saved it to your relays') : t('Saved to your relays') });
         mark.setAttribute('aria-label', mark.title);
         mark.append(icon('cloud'));
         meta.append(mark);
@@ -6331,6 +6339,15 @@ window.SidecarCore = (function () {
     unreachable: () => t('Couldn’t reach your relays.'),
     unreadable: () => t('Your private relay list could not be read.'),
   };
+  // Where installRelayDrafts keeps the drafts whose relay copy is waiting to be blanked:
+  // one key in a storage area the page hands in (chrome.storage.local in the extension).
+  const RELAY_GONE_KEY = 'sidecar_relay_drafts_gone';
+  function relayGoneStore(area) {
+    return {
+      get: async () => { try { const g = (await area.get(RELAY_GONE_KEY))[RELAY_GONE_KEY]; return g && typeof g === 'object' ? g : {}; } catch (_) { return {}; } },
+      set: async (g) => { try { await area.set({ [RELAY_GONE_KEY]: g }); } catch (_) {} },
+    };
+  }
   function installRelayDrafts(io) {
     const known = new Map();    // pubkey -> private relays, once read
     const listed = new Map();   // pubkey -> the last list read back
@@ -6481,6 +6498,39 @@ window.SidecarCore = (function () {
     // A draft that was READ from the account's relays (ptr.wide) is blanked on the same wider
     // set it was read from, since another client may be holding it on a write relay; one this
     // composer saved goes back only to the private relays it was sent to.
+    // POSTED OR DELETED, ITS RELAY COPY NOT YET BLANKED. A copy that could not be blanked
+    // (the relays unreachable just then) came back in "On your relays" as though it had
+    // never gone out, one tap from posting it twice. Each one is written down BEFORE the
+    // blank is tried (the page may close first: a tab that has just posted), struck off
+    // when the blank lands, hidden from the list while it is waiting, and tried again
+    // whenever the list is read. Only the d and its time are kept, which the relays
+    // already show; a copy saved again after it (by another app, later) is shown again.
+    // Kept where the page says (io.goneStore, relayGoneStore over the extension's local
+    // storage), so a tab that posts and closes leaves it for the panel to finish; in memory
+    // for a page that gives none.
+    const GONE_MAX = 200;
+    let goneMem = {};
+    const goneStore = io.goneStore || { get: async () => goneMem, set: async (g) => { goneMem = g; } };
+    async function markGone(pubkey, ptr) {
+      const g = await goneStore.get();
+      const list = (Array.isArray(g[pubkey]) ? g[pubkey] : []).filter((x) => x && x.d !== ptr.d);
+      list.push({ d: ptr.d, k: ptr.k || 1, at: ptr.at || 0, ...(ptr.wide ? { wide: true } : {}), gone: nowSecs() });
+      // The oldest go first past the cap, and any older than a relay keeps a draft for.
+      g[pubkey] = list.filter((x) => nowSecs() - (x.gone || 0) < RELAY_DRAFT_TTL_SECS).slice(-GONE_MAX);
+      await goneStore.set(g);
+    }
+    async function unmarkGone(pubkey, d) {
+      const g = await goneStore.get();
+      if (!Array.isArray(g[pubkey])) return;
+      g[pubkey] = g[pubkey].filter((x) => x && x.d !== d);
+      if (!g[pubkey].length) delete g[pubkey];
+      await goneStore.set(g);
+    }
+    async function goneFor(pubkey) {
+      const g = await goneStore.get();
+      return Array.isArray(g[pubkey]) ? g[pubkey] : [];
+    }
+
     async function blank(pubkey, ptr) {
       if (!ptr || !ptr.d) return false;
       let targets;
@@ -6503,12 +6553,20 @@ window.SidecarCore = (function () {
     // A local draft is gone, posted or deleted: its relay copy goes too. Best effort, and
     // never in the way: a draft that was never saved there costs nothing, and one that
     // cannot be blanked is a quiet word, not an error on top of a post that went out.
-    function forget(pubkey, removed) {
-      if (!removed || !removed.relay || !removed.relay.d) return Promise.resolve(false);
-      return blank(pubkey, removed.relay).catch(() => {
+    // Written down first (markGone), so a copy whose blank never lands stays hidden and is
+    // tried again from the list.
+    async function forget(pubkey, removed) {
+      if (!removed || !removed.relay || !removed.relay.d) return false;
+      const ptr = removed.relay;
+      await markGone(pubkey, ptr);
+      try {
+        await blank(pubkey, ptr);
+        await unmarkGone(pubkey, ptr.d);
+        return true;
+      } catch (_) {
         try { if (io.warn) io.warn(t('The copy on your relays could not be removed.')); } catch (_) {}
         return false;
-      });
+      }
     }
 
     // Every kind 31234 of the account's on each relay, a page at a time, newest first.
@@ -6562,7 +6620,20 @@ window.SidecarCore = (function () {
       const { live, otherKinds, otherKindCounts } = liveRelayDrafts(events, pubkey, nowSecs());
       const opened = await openRelayDrafts(live, (c) => decrypt(pubkey, c), pubkey);
       // Marked as read from the account's relays, so it is blanked there too (see blank).
-      const items = opened.items.map((it) => ({ ...it, wide: true }));
+      // Not the ones already posted or deleted here whose blank has not landed (markGone):
+      // those are tried again, quietly, and kept out of sight while they wait. A copy
+      // saved after it went (at is newer) is somebody's newer draft, and is shown.
+      const gone = await goneFor(pubkey);
+      const waiting = new Map(gone.map((x) => [x.d, x]));
+      const held = (it) => { const w = waiting.get(it.d); return !!w && (it.at || 0) <= Math.max(w.at || 0, w.gone || 0); };
+      const items = opened.items.map((it) => ({ ...it, wide: true })).filter((it) => !held(it));
+      for (const w of gone) {
+        const live = opened.items.find((it) => it.d === w.d);
+        // Still there as it was: blanked again. Gone already, or saved again since (a newer
+        // draft under the same d, shown above): nothing left to do, and it is struck off.
+        if (live && held(live)) blank(pubkey, w).then(() => unmarkGone(pubkey, w.d)).catch(() => {});
+        else unmarkGone(pubkey, w.d).catch(() => {});
+      }
       const unopenable = opened.unopenable;
       const out = { status: 'ok', relays, items, otherKinds, otherKindCounts, unopenable };
       listed.set(pubkey, out);
@@ -9163,7 +9234,7 @@ window.SidecarCore = (function () {
     draftHasWork, shelveNoteDraft, unshelveNoteDraft, SHELVED_NOTE_MAX, shelfCount, startNewNote, buildShelfMeter, pollSlotKey, movePollOutOfNote,
     RELAY_DRAFT_KIND, PRIVATE_RELAYS_KIND, RELAY_DRAFT_KINDS, RELAY_DRAFT_TTL_SECS,
     draftToEvent, draftFromEvent, splitDraftContent, relayDraftWrap, relayDraftBlank, newRelayDraftId,
-    draftSum, liveRelayDrafts, openRelayDrafts, parsePrivateRelayList, adoptRelayDraft, relayDraftIsLocal,
+    draftSum, relayGoneStore, liveRelayDrafts, openRelayDrafts, parsePrivateRelayList, adoptRelayDraft, relayDraftIsLocal,
     queryAnswered, installRelayDrafts, buildRelayDraftsPane,
     publishFailed, publishRefusal, publishToRelays, groupRefusals, PUBLISH_CAP_MS,
     refusalLines, acceptedLine, relayReportNode, CHECK_CAP_MS, checkPublishedEvent, relayCheckNode,

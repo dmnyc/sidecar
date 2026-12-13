@@ -2830,5 +2830,7 @@
   "New draft": "טיוטה חדשה",
   "Notes set aside: {{count}} of {{max}}": "פוסטים בהמתנה: {{count}} מתוך {{max}}",
   "Saved drafts is full. Delete a note to start another.": "הטיוטות השמורות מלאות. מחקו פוסט כדי להתחיל אחר.",
-  "Almost full. Delete notes you no longer need.": "כמעט מלא. מחקו פוסטים שכבר אינכם צריכים."
+  "Almost full. Delete notes you no longer need.": "כמעט מלא. מחקו פוסטים שכבר אינכם צריכים.",
+  "Changed since you saved it to your relays": "השתנה מאז ששמרתם אותו בריליים שלכם",
+  "In this browser": "בדפדפן הזה"
 }

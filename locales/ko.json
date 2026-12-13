@@ -2630,5 +2630,7 @@
   "New draft": "새 초안",
   "Notes set aside: {{count}} of {{max}}": "보류한 노트: {{max}}개 중 {{count}}개",
   "Saved drafts is full. Delete a note to start another.": "저장된 초안이 가득 찼어요. 새로 시작하려면 노트를 하나 삭제하세요.",
-  "Almost full. Delete notes you no longer need.": "거의 가득 찼어요. 더 필요 없는 노트를 삭제하세요."
+  "Almost full. Delete notes you no longer need.": "거의 가득 찼어요. 더 필요 없는 노트를 삭제하세요.",
+  "Changed since you saved it to your relays": "릴레이에 저장한 뒤 바뀜",
+  "In this browser": "이 브라우저에 있음"
 }

@@ -2730,5 +2730,7 @@
   "New draft": "Neuer Entwurf",
   "Notes set aside: {{count}} of {{max}}": "Zurückgelegte Notizen: {{count}} von {{max}}",
   "Saved drafts is full. Delete a note to start another.": "Gespeicherte Entwürfe ist voll. Lösche eine Notiz, um eine neue zu beginnen.",
-  "Almost full. Delete notes you no longer need.": "Fast voll. Lösche Notizen, die du nicht mehr brauchst."
+  "Almost full. Delete notes you no longer need.": "Fast voll. Lösche Notizen, die du nicht mehr brauchst.",
+  "Changed since you saved it to your relays": "Seit dem Speichern auf deinen Relays geändert",
+  "In this browser": "In diesem Browser"
 }

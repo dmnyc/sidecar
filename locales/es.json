@@ -2830,5 +2830,7 @@
   "New draft": "Nuevo borrador",
   "Notes set aside: {{count}} of {{max}}": "Notas apartadas: {{count}} de {{max}}",
   "Saved drafts is full. Delete a note to start another.": "Borradores guardados está lleno. Elimina una nota para empezar otra.",
-  "Almost full. Delete notes you no longer need.": "Casi lleno. Elimina las notas que ya no necesites."
+  "Almost full. Delete notes you no longer need.": "Casi lleno. Elimina las notas que ya no necesites.",
+  "Changed since you saved it to your relays": "Cambió desde que lo guardaste en tus relays",
+  "In this browser": "En este navegador"
 }
