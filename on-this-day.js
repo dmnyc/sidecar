@@ -118,6 +118,7 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '01-25': [
     { year: 1924, text: "The first Winter Olympics opened in Chamonix, under the shadow of Mont Blanc." },
+    { year: 1915, text: "Alexander Graham Bell in New York spoke to Thomas Watson in San Francisco, the first telephone call across the continent." }, // AT&T transcontinental line
   ],
   '01-26': [
     { year: 1926, text: "John Logie Baird showed moving pictures by wire to a roomful of scientists in Soho." }, // Royal Institution members, Frith Street
@@ -561,6 +562,7 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '06-14': [
     { year: 1777, text: "Congress adopted a flag of thirteen stripes and thirteen stars." },
+    { year: 1919, text: "Alcock and Brown took off from Newfoundland and landed in an Irish bog the next morning, the first nonstop flight across the Atlantic." }, // Clifden, Connemara
   ],
   '06-15': [
     { year: 1919, text: "Alcock and Brown came down in an Irish bog, having crossed the Atlantic without stopping." }, // first nonstop transatlantic flight
@@ -822,6 +824,7 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '09-04': [
     { year: 1882, text: "Pearl Street Station switched on in Manhattan, and electric light came to a square mile of the city." },
+    { year: 1888, text: "George Eastman patented his roll-film camera and registered the name Kodak." }, // US Patent 388,850
   ],
   '09-05': [
     { year: 1774, text: "The First Continental Congress met in secret at Carpenters' Hall in Philadelphia." },

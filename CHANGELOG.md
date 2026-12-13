@@ -9,13 +9,24 @@ Update that section alongside this file as part of every release. The newest hea
 always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
 has entries, and that heading becomes the version heading when the release is cut.
 
-## [Unreleased]
+## [1.20.4] — 2026-12-13
 
 ### Added
 - **Activity charts for comments and likes in the notification bell.** The zap activity chart now has company: the Notes and Reactions tabs each draw their own chart, and the first tab draws comments, likes, and zaps together, one line each in its own theme color (with dashes as well in Film Noir and Cast Iron, whose colors are all one family). The counts above double as the legend. They count what the bell lists: muted accounts and the strangers it folds away are left out, so a burst of spam cannot draw a peak. On a week busier than a single fetch returns, a count reads as at least that many (“500+”), and its line starts where the fetch does rather than falling to zero across days it never reached.
+- **Put a note on hold and start another.** New draft, in Saved drafts in the side panel and the full-size composer, sets the note you are writing aside there and opens an empty one. New note, On this day’s share, and the first-post tip do the same when the full-size composer is open on a note: that tab sets its note aside and opens the new one, where before they said the draft was already open and dropped their text. Saved drafts holds 50 notes set aside, with a bar at its top that shows how full it is and warns as it nears the limit.
+- **Post and your attachments stay in sight on a long note in the full-size composer.** When the footer is below the window, Post and the character count float at its bottom edge on one row, with small versions of your attachments beside them; a tap on one scrolls to the full-size strip. The bar is drawn like the composer’s card in every theme, square corners included. The offer to attach a pasted image or video link stays pinned at the top of the window too.
+- **“Draft saved” when you close the full-size composer** with something in it, said in the side panel, since the closed tab cannot say it.
 
 ### Changed
+- **Saved drafts tells your drafts apart.** Drafts kept in this browser are listed under “In this browser”, beside “On your relays”, and a draft edited since you saved it to your relays says so on its mark until you save it again.
 - **The bell’s activity chart opens and closes with motion,** as the wallet’s price chart does, and instantly when reduced motion is set.
+- **Firefox installs come from the release zip.** Sidecar is no longer submitted to Firefox Add-ons for now. Each release carries `sidecar-X.Y.Z-firefox.zip`, which Firefox loads from `about:debugging` as a temporary add-on, and the README and help page point there instead of the Add-ons listing. Releases up to 1.20.2 also carry a Mozilla-signed `.xpi`.
+
+### Fixed
+- **Start fresh no longer deletes your note.** In the side panel’s “Resume your draft?” prompt it sets the note aside in Saved drafts, and Saved drafts is no longer trimmed: past 20 notes it used to drop the oldest without a word.
+- **A posted note no longer comes back as a draft from your relays.** When the copy on your relays cannot be cleared right after posting, Sidecar now remembers it, keeps it out of “On your relays”, and clears it the next time the list is read.
+- **Memeify’s crop handles stay on screen in a short window.** Opening More sizes no longer squeezes the picture area below the picture, which clipped the crop frame’s top and bottom handles, and in a window too short for everything, Cancel and Apply stay pinned at the bottom of the dialog.
+- **“Zap instead” on expired invoices in the bell, and never twice after an unknown result.** A bell invoice that has expired, expires while the bell is open, or is refused by the wallet as expired now offers “Zap N sats instead” at once, with Pay kept off. A zap sent instead is remembered against the invoice, so the card reads Zapped ✓ the next time the bell opens. If the zap was sent and the wallet gave no definite answer, the offer goes away and the card asks you to check your wallet first, where before a second tap could pay again.
 
 ## [1.20.3] — 2026-12-12
 

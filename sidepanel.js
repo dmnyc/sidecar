@@ -363,6 +363,10 @@
     // canto XXVII, its last two lines run together as the Dickinson entry is. A writer the
     // list did not already have.
     { text: '’Tis better to have loved and lost than never to have loved at all.', who: 'Alfred Tennyson, 1850' },
+    // 1.20.4. Checked against the Project Gutenberg text of Shelley's Complete Poetical
+    // Works: the last line of Ode to the West Wind, published with Prometheus Unbound
+    // (1820). A poet the list did not already have.
+    { text: 'If Winter comes, can Spring be far behind?', who: 'Percy Bysshe Shelley, 1820' },
   ];
 
   // NEVER THE SAME ONE TWICE RUNNING. Independent draws from a short list collide often
