@@ -9,6 +9,14 @@ Update that section alongside this file as part of every release. The newest hea
 always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
 has entries, and that heading becomes the version heading when the release is cut.
 
+## [Unreleased]
+
+### Added
+- **Activity charts for comments and likes in the notification bell.** The zap activity chart now has company: the Notes and Reactions tabs each draw their own chart, and the first tab draws comments, likes, and zaps together, one line each in its own theme color (with dashes as well in Film Noir and Cast Iron, whose colors are all one family). The counts above double as the legend. They count what the bell lists: muted accounts and the strangers it folds away are left out, so a burst of spam cannot draw a peak. On a week busier than a single fetch returns, a count reads as at least that many (“500+”), and its line starts where the fetch does rather than falling to zero across days it never reached.
+
+### Changed
+- **The bell’s activity chart opens and closes with motion,** as the wallet’s price chart does, and instantly when reduced motion is set.
+
 ## [1.20.3] — 2026-12-12
 
 ### Added

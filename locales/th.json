@@ -2618,5 +2618,13 @@
   "Zoom in": "ซูมเข้า",
   "Zoom out": "ซูมออก",
   "Reset zoom": "รีเซ็ตการซูม",
-  "Double size": "เพิ่มขนาดเป็นสองเท่า"
+  "Double size": "เพิ่มขนาดเป็นสองเท่า",
+  "Note activity": "กิจกรรมโน้ต",
+  "Reaction activity": "กิจกรรมปฏิกิริยา",
+  "{{count}} note_other": "{{count}} โน้ต",
+  "{{count}} reaction_other": "{{count}} ปฏิกิริยา",
+  "Show activity chart": "แสดงกราฟกิจกรรม",
+  "Hide activity chart": "ซ่อนกราฟกิจกรรม",
+  "Activity time range": "ช่วงเวลากิจกรรม",
+  "Activity: {{counts}}, {{range}}": "กิจกรรม: {{counts}}, {{range}}"
 }

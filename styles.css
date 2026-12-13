@@ -2076,6 +2076,21 @@ a.notif-clickable:hover { background: var(--hover-soft); }
 .zap-activity-section {
   margin-bottom: 8px;
 }
+/* Opens and closes like the wallet's price chart (.wallet-chart-slot): the same 0.24s on
+   height and 0.18s on the fade. Rows from 0fr to 1fr rather than max-height, so the card
+   grows to its own height whatever the language or theme makes it. The chart stays drawn
+   while it closes, so it folds away rather than blanking first. */
+.zap-chart-slot {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.24s ease, opacity 0.18s ease;
+}
+.zap-chart-slot.open { grid-template-rows: 1fr; opacity: 1; }
+.zap-chart-slot-inner { min-height: 0; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .zap-chart-slot { transition: none; }
+}
 .zap-activity-bar {
   display: flex;
   align-items: center;
@@ -2158,6 +2173,34 @@ html[dir="rtl"] .zap-activity-title { letter-spacing: 0; }
   height: 17px;
   display: block;
 }
+/* One color per series, from the theme's own accents: zaps keep the gold they always had,
+   notes take the lavender, reactions the red. A theme whose accents sit too close to tell
+   apart sets --act-* itself. Every mark below reads --series, which each series' group,
+   gradient and summary glyph set from these. */
+.zap-chart {
+  --act-zaps: var(--gold);
+  --act-notes: var(--lav);
+  --act-reactions: var(--red);
+}
+/* Themes whose gold, lavender and red sit too close to tell apart, measured (CIE ΔE under
+   20) against each theme's own palette: each borrows another accent it already has. Film
+   Noir is all grays and Cast Iron all steel, so there the lines differ in their dash as
+   well as their shade. */
+[data-theme="aegean"] .zap-chart,
+[data-theme="par-avion"] .zap-chart,
+[data-theme="ukiyo-e"] .zap-chart { --act-notes: var(--success); }
+[data-theme="bauhaus"] .zap-chart { --act-reactions: var(--success); }
+[data-theme="brownstone"] .zap-chart,
+[data-theme="industria"] .zap-chart,
+[data-theme="werkstatte"] .zap-chart { --act-notes: var(--success); }
+[data-theme="phantom-bouquet"] .zap-chart { --act-notes: var(--success); --act-reactions: var(--text-2); }
+[data-theme="cast-iron"] .zap-chart { --act-notes: var(--success); --act-notes-dash: 5 3; --act-reactions-dash: 1.5 3; }
+[data-theme="film-noir"] .zap-chart { --act-notes: var(--orange); --act-reactions: var(--lav); --act-notes-dash: 5 3; --act-reactions-dash: 1.5 3; }
+.activity-chart-all .activity-series-notes .zap-chart-line { stroke-dasharray: var(--act-notes-dash, none); }
+.activity-chart-all .activity-series-reactions .zap-chart-line { stroke-dasharray: var(--act-reactions-dash, none); }
+.activity-series-zaps { --series: var(--act-zaps); }
+.activity-series-notes { --series: var(--act-notes); }
+.activity-series-reactions { --series: var(--act-reactions); }
 .zap-chart {
   padding: 10px 10px 6px;
   border-radius: 12px;
@@ -2186,14 +2229,41 @@ html[dir="rtl"] .zap-activity-title { letter-spacing: 0; }
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
-  color: var(--gold);
+  color: var(--series, var(--gold));
+}
+.zap-chart-bolt > svg:not(.bolt-ico),
+.activity-sum-glyph > svg:not(.bolt-ico) {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+/* All: a glyph and a count per series, which doubles as the legend. */
+.activity-summary-all { gap: 10px; }
+.activity-sum-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.activity-sum-glyph {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--series);
+}
+.activity-sum-glyph .bolt-ico {
+  width: 9px;
+  height: 13px;
+  display: block;
 }
 .zap-chart-bolt .bolt-ico {
   width: 9px;
   height: 13px;
   display: block;
 }
-[data-theme="film-noir"] .zap-chart-bolt { color: #ffffff; }
+[data-theme="film-noir"] .zap-chart-bolt.activity-series-zaps,
+[data-theme="film-noir"] .activity-sum-glyph.activity-series-zaps { color: #ffffff; }
 .zap-chart-count { font-weight: 700; white-space: nowrap; }
 .zap-chart-sep { color: var(--faint); flex-shrink: 0; }
 .zap-chart-sats { color: var(--gold); font-weight: 700; white-space: nowrap; }
@@ -2216,9 +2286,9 @@ html[dir="rtl"] .zap-activity-title { letter-spacing: 0; }
   -webkit-user-select: none;
   cursor: crosshair;
 }
-.zap-chart-grad-top { stop-color: var(--gold); stop-opacity: 0.34; }
-.zap-chart-grad-mid { stop-color: var(--gold); stop-opacity: 0.08; }
-.zap-chart-grad-end { stop-color: var(--gold); stop-opacity: 0; }
+.zap-chart-grad-top { stop-color: var(--series, var(--gold)); stop-opacity: 0.34; }
+.zap-chart-grad-mid { stop-color: var(--series, var(--gold)); stop-opacity: 0.08; }
+.zap-chart-grad-end { stop-color: var(--series, var(--gold)); stop-opacity: 0; }
 .zap-chart-gridline { stroke: var(--border); stroke-width: 1; }
 .zap-chart-empty-line {
   stroke: var(--border-strong);
@@ -2227,13 +2297,13 @@ html[dir="rtl"] .zap-activity-title { letter-spacing: 0; }
 }
 .zap-chart-area { pointer-events: none; }
 .zap-chart-line {
-  stroke: var(--gold);
+  stroke: var(--series, var(--gold));
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 .zap-chart-dot {
-  fill: var(--gold);
+  fill: var(--series, var(--gold));
   stroke: var(--bg-2);
   stroke-width: 1.5;
 }
@@ -2251,9 +2321,9 @@ html[dir="rtl"] .zap-activity-title { letter-spacing: 0; }
   stroke-width: 1;
   stroke-dasharray: 2 2;
 }
-.zap-chart-hover-halo { fill: rgba(var(--accent-rgb), 0.24); }
+.zap-chart-hover-halo { fill: var(--series, var(--gold)); fill-opacity: 0.24; }
 .zap-chart-hover-dot {
-  fill: var(--gold);
+  fill: var(--series, var(--gold));
   stroke: var(--bg-2);
   stroke-width: 1.75;
 }

@@ -77,10 +77,14 @@ test('zap activity graph: 24h/7d backfill, mute filter, scrubbing, persistence, 
 
     await x.reload();
 
+    // The bell opens on All, whose chart is the combined one; the zap chart is the Zaps tab's.
+    const toZaps = () => x.evaluate(`document.querySelector('#modal .modal-tabs .modal-tab[data-filter="zaps"]')?.click()`);
+
     // Open notifications modal and wait for initial 24h chart data to settle.
     for (let i = 0; i < 15; i++) {
       await x.evaluate(`document.getElementById('notif-bell-btn').click()`);
       await sleep(1200);
+      await toZaps();
       const countText = await x.evaluate(`document.querySelector('#modal .zap-chart-count')?.textContent || ''`);
       if (countText.includes('2')) break;
       await x.evaluate(`document.querySelector('#modal .modal-x')?.click()`);
@@ -89,13 +93,13 @@ test('zap activity graph: 24h/7d backfill, mute filter, scrubbing, persistence, 
 
     // 1. Default 24h state
     const initial = await x.evaluate(`(() => {
-      const card = document.querySelector('#modal .zap-chart');
+      const slot = document.querySelector('#modal .zap-chart-slot');
       const line = document.querySelector('#modal .zap-chart-line');
       const area = document.querySelector('#modal .zap-chart-area');
       const btn24 = document.querySelector('#modal .zap-period-btn[data-period="24h"]');
       const toggle = document.querySelector('#modal .zap-chart-toggle');
       return {
-        open: card && !card.classList.contains('hidden'),
+        open: !!slot && slot.classList.contains('open') && slot.getBoundingClientRect().height > 50,
         active24: btn24 && btn24.classList.contains('active') && btn24.getAttribute('aria-pressed') === 'true',
         expanded: toggle && toggle.getAttribute('aria-expanded') === 'true',
         count: document.querySelector('#modal .zap-chart-count')?.textContent,
@@ -159,9 +163,23 @@ test('zap activity graph: 24h/7d backfill, mute filter, scrubbing, persistence, 
     assert.equal(scrubbed.after.range, 'Last 7 days');
 
     // 4. Collapse persists across reload; clicking 24h while collapsed auto-expands.
-    await x.evaluate(`document.querySelector('#modal .zap-chart-toggle').click()`);
-    await sleep(300);
-    assert.equal(await x.evaluate(`document.querySelector('#modal .zap-chart').classList.contains('hidden')`), true);
+    // It folds away over a moment, as the wallet's chart does, rather than vanishing: the
+    // click starts its height and fade transitions. (The test page is a hidden document,
+    // where the browser does not advance them, so they are read and then finished.)
+    const slotH = `document.querySelector('#modal .zap-chart-slot').getBoundingClientRect().height`;
+    const motion = await x.evaluate(`(() => {
+      const slot = document.querySelector('#modal .zap-chart-slot');
+      document.querySelector('#modal .zap-chart-toggle').click();
+      getComputedStyle(slot).gridTemplateRows;
+      const anims = slot.getAnimations();
+      const out = anims.map((a) => a.transitionProperty + ' ' + a.effect.getTiming().duration).sort();
+      anims.forEach((a) => a.finish());
+      return out;
+    })()`);
+    assert.deepEqual(motion, ['grid-template-rows 240', 'opacity 180']);
+    assert.equal(await x.evaluate(`document.querySelector('#modal .zap-chart-slot').classList.contains('open')`), false);
+    assert.equal(await x.evaluate(slotH), 0);
+    assert.equal(await x.evaluate(`document.querySelector('#modal .zap-chart-slot').inert`), true, 'a closed chart is out of the tab order');
     const savedCollapsed = await x.evaluate(`chrome.storage.local.get(['zapChartPeriod', 'zapChartOpen'])`);
     assert.equal(savedCollapsed.zapChartPeriod, '7d');
     assert.equal(savedCollapsed.zapChartOpen, false);
@@ -170,11 +188,12 @@ test('zap activity graph: 24h/7d backfill, mute filter, scrubbing, persistence, 
     await sleep(1000);
     await x.evaluate(`document.getElementById('notif-bell-btn').click()`);
     await x.waitFor(`!!document.querySelector('#modal .zap-activity-bar')`, 10000);
-    assert.equal(await x.evaluate(`document.querySelector('#modal .zap-chart').classList.contains('hidden')`), true, 'stays collapsed after reload');
+    await toZaps();
+    assert.equal(await x.evaluate(`document.querySelector('#modal .zap-chart-slot').classList.contains('open')`), false, 'stays collapsed after reload');
 
     // Click 24h while collapsed -> auto-expands to 24h
     await x.evaluate(`document.querySelector('#modal .zap-period-btn[data-period="24h"]').click()`);
-    await x.waitFor(`!document.querySelector('#modal .zap-chart').classList.contains('hidden')`, 5000);
+    await x.waitFor(`document.querySelector('#modal .zap-chart-slot').classList.contains('open')`, 5000);
     assert.equal(await x.evaluate(`document.querySelector('#modal .zap-chart-range')?.textContent`), 'Last 24h');
     const savedExpanded = await x.evaluate(`chrome.storage.local.get(['zapChartPeriod', 'zapChartOpen'])`);
     assert.equal(savedExpanded.zapChartPeriod, '24h');
@@ -278,24 +297,28 @@ test('notification tabs: All, Notes, Reactions, Zaps, Polls, chart visibility, a
     assert.equal(await x.evaluate(`document.querySelector('#modal .modal-tabs .modal-tab[data-filter="all"]').classList.contains('active')`), true);
     assert.ok(await topGap('.zap-activity-section') >= 12, 'All page leaves top padding below tab bar');
 
-    // 2. Notes: only reply shown, zap chart section hidden, first row content starts ~16px below tab bar.
+    const chartTitle = () => x.evaluate(`document.querySelector('#modal .zap-activity-title')?.textContent`);
+    assert.equal(await chartTitle(), 'Activity');
+
+    // 2. Notes: only reply shown, with its own chart above the list.
     await x.evaluate(`document.querySelector('#modal .modal-tabs .modal-tab[data-filter="notes"]').click()`);
     assert.deepEqual(await readIds(), [replyEv.id]);
-    assert.equal(await chartVisible(), false);
-    const notesGap = await topGap('.notif-list .notif-item .notif-top');
-    assert.ok(notesGap >= 12 && notesGap <= 18, `Notes first row content gap (${notesGap}px) stays balanced`);
+    assert.equal(await chartVisible(), true);
+    assert.equal(await chartTitle(), 'Note activity');
+    assert.ok(await topGap('.zap-activity-section') >= 12, 'Notes page leaves top padding below tab bar');
 
-    // 3. Reactions: emoji reaction + repost shown, zap chart section hidden, first row content starts ~16px below tab bar.
+    // 3. Reactions: emoji reaction + repost shown, with their chart above the list.
     await x.evaluate(`document.querySelector('#modal .modal-tabs .modal-tab[data-filter="reactions"]').click()`);
     assert.deepEqual(new Set(await readIds()), new Set([reactEv.id, repostEv.id]));
-    assert.equal(await chartVisible(), false);
-    const reactGap = await topGap('.notif-list .notif-item .notif-top');
-    assert.ok(reactGap >= 12 && reactGap <= 18, `Reactions first row content gap (${reactGap}px) stays balanced`);
+    assert.equal(await chartVisible(), true);
+    assert.equal(await chartTitle(), 'Reaction activity');
+    assert.ok(await topGap('.zap-activity-section') >= 12, 'Reactions page leaves top padding below tab bar');
 
     // 4. Zaps: only zap shown, zap chart section visible again with top breathing room and bold zap numbers.
     await x.evaluate(`document.querySelector('#modal .modal-tabs .modal-tab[data-filter="zaps"]').click()`);
     assert.deepEqual(await readIds(), [recentZap.id]);
     assert.equal(await chartVisible(), true);
+    assert.equal(await chartTitle(), 'Zap activity');
     assert.ok(await topGap('.zap-activity-section') >= 12, 'Zaps page leaves top padding below tab bar');
     const zapWeights = await x.evaluate(`(() => {
       const w = (sel) => Number(getComputedStyle(document.querySelector('#modal ' + sel)).fontWeight);

@@ -2618,5 +2618,13 @@
   "Zoom in": "확대",
   "Zoom out": "축소",
   "Reset zoom": "확대/축소 재설정",
-  "Double size": "크기 2배로"
+  "Double size": "크기 2배로",
+  "Note activity": "노트 활동",
+  "Reaction activity": "반응 활동",
+  "{{count}} note_other": "노트 {{count}}개",
+  "{{count}} reaction_other": "반응 {{count}}개",
+  "Show activity chart": "활동 차트 보기",
+  "Hide activity chart": "활동 차트 숨기기",
+  "Activity time range": "활동 기간",
+  "Activity: {{counts}}, {{range}}": "활동: {{counts}}, {{range}}"
 }

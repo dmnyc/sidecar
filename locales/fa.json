@@ -2716,5 +2716,15 @@
   "Zoom in": "بزرگ‌نمایی",
   "Zoom out": "کوچک‌نمایی",
   "Reset zoom": "بازنشانی بزرگ‌نمایی",
-  "Double size": "دو برابر کردن اندازه"
+  "Double size": "دو برابر کردن اندازه",
+  "Note activity": "فعالیت یادداشت‌ها",
+  "Reaction activity": "فعالیت واکنش‌ها",
+  "{{count}} note_one": "{{count}} یادداشت",
+  "{{count}} note_other": "{{count}} یادداشت",
+  "{{count}} reaction_one": "{{count}} واکنش",
+  "{{count}} reaction_other": "{{count}} واکنش",
+  "Show activity chart": "نمایش نمودار فعالیت",
+  "Hide activity chart": "پنهان کردن نمودار فعالیت",
+  "Activity time range": "بازه زمانی فعالیت",
+  "Activity: {{counts}}, {{range}}": "فعالیت: {{counts}}، {{range}}"
 }

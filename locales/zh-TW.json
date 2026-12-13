@@ -2618,5 +2618,13 @@
   "Zoom in": "放大",
   "Zoom out": "縮小",
   "Reset zoom": "重設縮放",
-  "Double size": "放大兩倍"
+  "Double size": "放大兩倍",
+  "Note activity": "貼文活動",
+  "Reaction activity": "回應活動",
+  "{{count}} note_other": "{{count}} 則貼文",
+  "{{count}} reaction_other": "{{count}} 則回應",
+  "Show activity chart": "顯示活動圖表",
+  "Hide activity chart": "隱藏活動圖表",
+  "Activity time range": "活動時間範圍",
+  "Activity: {{counts}}, {{range}}": "活動：{{counts}}，{{range}}"
 }

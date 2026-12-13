@@ -2716,5 +2716,15 @@
   "Zoom in": "Nagyítás",
   "Zoom out": "Kicsinyítés",
   "Reset zoom": "Nagyítás visszaállítása",
-  "Double size": "Méret duplázása"
+  "Double size": "Méret duplázása",
+  "Note activity": "Bejegyzés-aktivitás",
+  "Reaction activity": "Reakció-aktivitás",
+  "{{count}} note_one": "{{count}} bejegyzés",
+  "{{count}} note_other": "{{count}} bejegyzés",
+  "{{count}} reaction_one": "{{count}} reakció",
+  "{{count}} reaction_other": "{{count}} reakció",
+  "Show activity chart": "Aktivitásgrafikon megjelenítése",
+  "Hide activity chart": "Aktivitásgrafikon elrejtése",
+  "Activity time range": "Aktivitás időtartama",
+  "Activity: {{counts}}, {{range}}": "Aktivitás: {{counts}}, {{range}}"
 }

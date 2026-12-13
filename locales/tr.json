@@ -2716,5 +2716,15 @@
   "Zoom in": "Yakınlaştır",
   "Zoom out": "Uzaklaştır",
   "Reset zoom": "Yakınlaştırmayı sıfırla",
-  "Double size": "Boyutu iki katına çıkar"
+  "Double size": "Boyutu iki katına çıkar",
+  "Note activity": "Not etkinliği",
+  "Reaction activity": "Tepki etkinliği",
+  "{{count}} note_one": "{{count}} not",
+  "{{count}} note_other": "{{count}} not",
+  "{{count}} reaction_one": "{{count}} tepki",
+  "{{count}} reaction_other": "{{count}} tepki",
+  "Show activity chart": "Etkinlik grafiğini göster",
+  "Hide activity chart": "Etkinlik grafiğini gizle",
+  "Activity time range": "Etkinlik zaman aralığı",
+  "Activity: {{counts}}, {{range}}": "Etkinlik: {{counts}}, {{range}}"
 }
