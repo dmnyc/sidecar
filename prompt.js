@@ -127,6 +127,9 @@
     if (d && d.secretWarning && d.secretWarning.direction === 'decrypt') {
       return tSec('decrypted a sensitive secret and wants to read it');
     }
+    if (d && d.secretWarning && d.secretWarning.direction === 'read-wallet') {
+      return tSec('wants to read your wallet connection');
+    }
     if (d && d.method === 'signEvent') {
       const ev = d.params && (d.params.event || d.params);
       const label = ev && ev.kind != null ? kindLabels()[ev.kind] : null;
@@ -549,7 +552,7 @@
           tSec('This site decrypted {{secret}}. Allow the page to read it?', {
             secret: secretKindLabel(data.secretWarning.kind),
           }),
-          tSec("Anyone who reads this can control your wallet or account. If you didn't expect this, don't allow it.")
+          tSec('Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.')
         ));
         added = true;
       } else if (data.secretWarning.direction === 'encrypt') {
@@ -1044,6 +1047,17 @@
     // card used to offer to "Sign". A payment, a WebLN read and a pure unlock relabel it
     // further down; nothing else does, so a sign card's button always says Sign.
     els.allow.textContent = data.method === 'signEvent' ? t('Sign') : t('Allow once');
+
+    // YOUR OWN WALLET, READ BY A SITE YOU LOGGED INTO: a precaution, not an alarm. The read
+    // is usually you connecting or restoring a wallet there, so the card asks whether it was,
+    // in the note rather than a red box, and an Allow covers the site from then on (see
+    // walletHere in background.js). Same note and button as the panel's approval card.
+    if (data.secretWarning && data.secretWarning.direction === 'read-wallet') {
+      els.decryptNote.textContent =
+        tSec('Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.');
+      els.decryptNote.classList.remove('hidden');
+      els.allow.textContent = tSec('Allow');
+    }
 
     // Same honesty for WebLN reads: one Allow covers this site's balance/info/
     // invoice reads for the rest of the session (until Sidecar locks), not just

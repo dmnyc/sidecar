@@ -2685,7 +2685,6 @@
   "Never sign or publish wallet connections, remote signer URLs, or private keys unless you are certain. If you didn't mean to do this, don't allow it.": "Signiere oder veröffentliche niemals Wallet-Verbindungen, Remote-Signer-URLs oder private Schlüssel, wenn du dir nicht sicher bist. Wenn du das nicht vorhattest, erlaube es nicht.",
   "This site decrypted a secret": "Diese Website hat ein Geheimnis entschlüsselt",
   "This site decrypted {{secret}}. Allow the page to read it?": "Diese Website hat {{secret}} entschlüsselt. Darf die Seite es lesen?",
-  "Anyone who reads this can control your wallet or account. If you didn't expect this, don't allow it.": "Jeder, der dies liest, kann deine Wallet oder dein Konto steuern. Wenn du das nicht erwartet hast, erlaube es nicht.",
   "This site is encrypting a secret to someone else": "Diese Website verschlüsselt ein Geheimnis für jemand anderen",
   "This message contains {{secret}} and is being encrypted to another account.": "Diese Nachricht enthält {{secret}} und wird für ein anderes Konto verschlüsselt.",
   "Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.": "Das Teilen kann einer anderen Partei die Kontrolle über deine Wallet oder dein Konto geben. Wenn du es nicht senden wolltest, erlaube es nicht.",
@@ -2732,5 +2731,9 @@
   "Saved drafts is full. Delete a note to start another.": "Gespeicherte Entwürfe ist voll. Lösche eine Notiz, um eine neue zu beginnen.",
   "Almost full. Delete notes you no longer need.": "Fast voll. Lösche Notizen, die du nicht mehr brauchst.",
   "Changed since you saved it to your relays": "Seit dem Speichern auf deinen Relays geändert",
-  "In this browser": "In diesem Browser"
+  "In this browser": "In diesem Browser",
+  "Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.": "Jeder, der dies liest, kann deine Wallet oder dein Konto steuern. Erlaubst du es einmal, kann diese Seite dasselbe wieder lesen, ohne zu fragen.",
+  "wants to read your wallet connection": "möchte deine Wallet-Verbindung lesen",
+  "Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.": "Apps lesen sie, um deine Wallet zu verbinden, etwa wenn du dich anmeldest oder eine Wallet wiederherstellst. Erlaube es nur, wenn du das gerade hier getan hast. Diese Seite fragt danach nicht mehr.",
+  "Allow": "Erlauben"
 }

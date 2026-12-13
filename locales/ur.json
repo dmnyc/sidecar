@@ -2685,7 +2685,6 @@
   "Never sign or publish wallet connections, remote signer URLs, or private keys unless you are certain. If you didn't mean to do this, don't allow it.": "جب تک آپ کو پورا یقین نہ ہو کبھی بھی والٹ کنکشن، ریموٹ سائنر URL یا پرائیویٹ کلیدوں پر دستخط یا اشاعت نہ کریں۔ اگر آپ کا یہ ارادہ نہیں تھا تو اجازت نہ دیں۔",
   "This site decrypted a secret": "اس سائٹ نے ایک راز ڈکرپٹ کیا ہے",
   "This site decrypted {{secret}}. Allow the page to read it?": "اس سائٹ نے {{secret}} ڈکرپٹ کیا ہے۔ کیا صفحے کو اسے پڑھنے کی اجازت دیں؟",
-  "Anyone who reads this can control your wallet or account. If you didn't expect this, don't allow it.": "اسے پڑھنے والا کوئی بھی شخص آپ کے والٹ یا اکاؤنٹ کو کنٹرول کر سکتا ہے۔ اگر آپ کو اس کی توقع نہیں تھی تو اجازت نہ دیں۔",
   "This site is encrypting a secret to someone else": "یہ سائٹ کسی اور کے لیے ایک راز انکرپٹ کر رہی ہے",
   "This message contains {{secret}} and is being encrypted to another account.": "اس پیغام میں {{secret}} شامل ہے اور اسے کسی اور اکاؤنٹ کے لیے انکرپٹ کیا جا رہا ہے۔",
   "Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.": "اسے شیئر کرنے سے کسی دوسرے فریق کو آپ کے والٹ یا اکاؤنٹ کا کنٹرول مل سکتا ہے۔ اگر آپ اسے بھیجنا نہیں چاہتے تھے تو اجازت نہ دیں۔",
@@ -2732,5 +2731,9 @@
   "Saved drafts is full. Delete a note to start another.": "محفوظ شدہ مسودے بھر گئے ہیں۔ دوسرا شروع کرنے کے لیے ایک نوٹ حذف کریں۔",
   "Almost full. Delete notes you no longer need.": "تقریباً بھر گیا ہے۔ جن نوٹس کی اب ضرورت نہیں، انہیں حذف کریں۔",
   "Changed since you saved it to your relays": "آپ کے ریلے پر محفوظ کرنے کے بعد سے بدل گیا",
-  "In this browser": "اس براؤزر میں"
+  "In this browser": "اس براؤزر میں",
+  "Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.": "اسے پڑھنے والا کوئی بھی شخص آپ کے والٹ یا اکاؤنٹ کو کنٹرول کر سکتا ہے۔ ایک بار اجازت دینے کے بعد، یہ سائٹ اسے پوچھے بغیر دوبارہ پڑھ سکتی ہے۔",
+  "wants to read your wallet connection": "آپ کے والٹ کنکشن کو پڑھنا چاہتی ہے",
+  "Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.": "ایپس آپ کا والٹ جوڑنے کے لیے اسے پڑھتی ہیں، جیسے لاگ ان کرتے یا والٹ بحال کرتے وقت۔ اجازت صرف تب دیں جب آپ نے ابھی یہاں ایسا کیا ہو۔ یہ سائٹ دوبارہ نہیں پوچھے گی۔",
+  "Allow": "اجازت دیں"
 }

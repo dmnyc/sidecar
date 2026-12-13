@@ -2782,7 +2782,6 @@
   "Never sign or publish wallet connections, remote signer URLs, or private keys unless you are certain. If you didn't mean to do this, don't allow it.": "לעולם אל תחתום ואל תפרסם חיבורי ארנק, כתובות חותם מרוחק או מפתחות פרטיים אלא אם אתה בטוח. אם לא התכוונת לכך, אל תאשר זאת.",
   "This site decrypted a secret": "האתר הזה פענח סוד",
   "This site decrypted {{secret}}. Allow the page to read it?": "האתר הזה פענח {{secret}}. לאפשר לדף לקרוא אותו?",
-  "Anyone who reads this can control your wallet or account. If you didn't expect this, don't allow it.": "כל מי שיקרא זאת יוכל לשלוט בארנק או בחשבון שלך. אם לא ציפית לכך, אל תאשר זאת.",
   "This site is encrypting a secret to someone else": "האתר הזה מצפין סוד עבור מישהו אחר",
   "This message contains {{secret}} and is being encrypted to another account.": "הודעה זו מכילה {{secret}} ומוצפנת עבור חשבון אחר.",
   "Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.": "שיתוף זה עלול לתת לצד אחר שליטה בארנק או בחשבון שלך. אם לא התכוונת לשלוח זאת, אל תאשר זאת.",
@@ -2832,5 +2831,9 @@
   "Saved drafts is full. Delete a note to start another.": "הטיוטות השמורות מלאות. מחקו פוסט כדי להתחיל אחר.",
   "Almost full. Delete notes you no longer need.": "כמעט מלא. מחקו פוסטים שכבר אינכם צריכים.",
   "Changed since you saved it to your relays": "השתנה מאז ששמרתם אותו בריליים שלכם",
-  "In this browser": "בדפדפן הזה"
+  "In this browser": "בדפדפן הזה",
+  "Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.": "כל מי שיקרא זאת יוכל לשלוט בארנק או בחשבון שלך. לאחר שתאשר, האתר הזה יוכל לקרוא אותו שוב בלי לשאול.",
+  "wants to read your wallet connection": "רוצה לקרוא את חיבור הארנק שלך",
+  "Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.": "אפליקציות קוראות את זה כדי לחבר את הארנק שלך, למשל כשאתה מתחבר או משחזר ארנק. אשר רק אם עשית זאת כאן עכשיו. האתר הזה לא ישאל שוב.",
+  "Allow": "אישור"
 }

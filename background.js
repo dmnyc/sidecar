@@ -1641,6 +1641,63 @@ function recallSealed(host, pubkey, ciphertext) {
   return hit.text;
 }
 
+// A SITE THAT ALREADY HOLDS A SECRET IS NOT ASKED AGAIN TO READ IT BACK. The decrypt gate
+// below stops a wallet connection, signer link or private key on its way to the page. A
+// wallet app keeps its connection encrypted to the account and decrypts it on every load,
+// so the gate asked on every visit, and once for each of the several reads a login makes.
+// Handing the page a secret it already holds tells it nothing new, so the gate remembers
+// which secrets each site has held, per account: one it encrypted itself, or one the user
+// allowed once. Only a fingerprint is kept, a SHA-256 of host, account and the decrypted
+// text, never the text; for the account's own wallet on a site it logged into, the mark
+// SECRET_RELEASE_WALLET covers all of them (see walletHere). A different secret, another
+// site or another account still asks, and forgetting the site, blocking it or removing
+// the account forgets these too.
+const SECRET_RELEASE_KEY = 'sidecar_secret_releases';
+const SECRET_RELEASE_PER_PAIR = 16;
+const SECRET_RELEASE_PAIRS = 256;
+// Stored in a pair's list in place of a fingerprint: the site may read this account's own
+// wallet connections (the calm card's Allow, or a wallet it saved itself).
+const SECRET_RELEASE_WALLET = 'wallet';
+// The cards already on screen, so reads made at the same moment wait on one answer.
+const secretReleasesAsking = new Map();
+
+async function secretFingerprint(host, pubkey, text) {
+  const bytes = new TextEncoder().encode(host + '\n' + pubkey + '\n' + text);
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+async function secretReleaseMap() {
+  const m = (await sget(SECRET_RELEASE_KEY))[SECRET_RELEASE_KEY];
+  return m && typeof m === 'object' ? m : {};
+}
+async function hasSecretRelease(host, pubkey, fp) {
+  const list = (await secretReleaseMap())[host + '|' + pubkey];
+  return Array.isArray(list) && list.includes(fp);
+}
+async function rememberSecretRelease(host, pubkey, fp) {
+  const m = await secretReleaseMap();
+  const k = host + '|' + pubkey;
+  const list = (Array.isArray(m[k]) ? m[k] : []).filter((x) => x !== fp);
+  list.push(fp);
+  delete m[k]; // re-added last, so the oldest pair is the first key
+  m[k] = list.slice(-SECRET_RELEASE_PER_PAIR);
+  const keys = Object.keys(m);
+  for (const old of keys.slice(0, Math.max(0, keys.length - SECRET_RELEASE_PAIRS))) delete m[old];
+  await sset({ [SECRET_RELEASE_KEY]: m });
+}
+// host and pubkey both given: one pair. Only host: every account on it. Only pubkey: every
+// site for that account.
+async function forgetSecretReleases(host, pubkey) {
+  const m = await secretReleaseMap();
+  for (const k of Object.keys(m)) {
+    const cut = k.lastIndexOf('|');
+    const h = k.slice(0, cut);
+    const pk = k.slice(cut + 1);
+    if ((host == null || h === host) && (pubkey == null || pk === pubkey)) delete m[k];
+  }
+  await sset({ [SECRET_RELEASE_KEY]: m });
+}
+
 async function handleNostrRpc(method, params, host, sendResponse, originWindowId, origin) {
   try {
     if (!host) throw new Error('Missing host');
@@ -2266,6 +2323,7 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
       if (decision.action === 'block') {
         await clearApproveCount(host, activePubkey);
         await PERMS.setLevel(activePubkey, host, 'blocked');
+        await forgetSecretReleases(host, activePubkey);
         throw new Error('This site is now blocked');
       }
       if (decision.action === 'trust') {
@@ -2328,59 +2386,108 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
     // Post-decrypt secret gate: inspect the decrypted plaintext BEFORE returning it
     // to the page. If it contains a wallet connection, remote signer, or private key,
     // require explicit user acknowledgement (overriding Trusted, decrypt coalescing,
-    // and relax) without ever displaying the raw secret on the card.
+    // and relax) without ever displaying the raw secret on the card. Asked once per
+    // secret, site and account (see SECRET_RELEASE_KEY), and for an account's own wallet
+    // on a site it logged into, once per site on a calm card (walletHere).
     if (DECRYPT_METHODS.has(method) && typeof result === 'string') {
       const decryptedSecret = POLICY.findEmbeddedSecret(result);
-      if (decryptedSecret) {
-        const releaseSettings = (await sget('sidecar_settings')).sidecar_settings || {};
-        const releaseSt = await KS.getState();
-        const releaseAcct = releaseSt.accounts.find((a) => a.pubkey === activePubkey);
-        let releasePeerNpub = null;
-        if (params && params.pubkey) {
-          try { releasePeerNpub = self.NostrTools.nip19.npubEncode(params.pubkey); } catch (_) {}
-        }
-        const releaseDecision = await openPrompt({
-          host,
-          hiddenTabId: origin && origin.inView === false && origin.tabId != null ? origin.tabId : null,
-          method,
-          // Never pass decrypted plaintext or ciphertext secret material to the card.
-          params: params && params.pubkey ? { pubkey: params.pubkey } : {},
-          peerNpub: releasePeerNpub,
-          activePubkey,
-          npub: self.NostrTools.nip19.npubEncode(activePubkey),
-          accountName: (releaseAcct && releaseAcct.name) || '',
-          accountPicture: (releaseAcct && releaseAcct.picture) || '',
-          needUnlock: false,
-          needApproval: true,
-          sharedIdentity: false,
-          relaxEligible: false,
-          canKindGrant: false,
-          kindDTag: null,
-          sharedCount: 0,
-          nudgeTrust: false,
-          graduatedOffer: null,
-          relaxHint: false,
-          wrongAccountEscape: false,
-          allAccounts: [],
-          theme: SidecarSeasons.resolve(releaseSettings, activePubkey)
-            || (releaseSettings.themeBy && releaseSettings.themeBy[activePubkey])
-            || releaseSettings.theme || 'speakeasy',
-          autoLockNever: resolveSettings(releaseSettings).autoLockMinutes === 0,
-          destructive: null,
-          suspicious: null,
-          secretWarning: { direction: 'decrypt', kind: decryptedSecret.kind },
-          level: await PERMS.getLevel(activePubkey, host),
-          otherAccounts: null,
-        }, originWindowId);
-        if (releaseDecision.action === 'block') {
-          await clearApproveCount(host, activePubkey);
-          await PERMS.setLevel(activePubkey, host, 'blocked');
-          throw new Error('This site is now blocked');
-        }
-        if (releaseDecision.action !== 'once') {
-          throw rejectionError(releaseDecision);
+      // YOUR OWN WALLET, ON A SITE THIS ACCOUNT LOGGED INTO, GETS A CALM CARD, ONCE PER SITE.
+      // A wallet app keeps its connection, or a backup of it on the relays, encrypted to the
+      // account, and restoring it is what logging in there is for. The read is usually
+      // expected, so the card only asks whether it was: one card covers every wallet the site
+      // reads (a login checks several backups), and an Allow covers the site from then on.
+      // It is still a card, past Trusted and Auto-sign, because a compromised client that
+      // never used your wallet reads it the same way. The red warning stays, asked once per
+      // secret, for a private key or signer link, a secret someone else encrypted to you,
+      // and any secret on a site this account never logged into.
+      const walletHere = !!decryptedSecret && decryptedSecret.kind === 'wallet' &&
+        isSelfPeer && hostAuthorized;
+      const releaseFp = !decryptedSecret ? ''
+        : walletHere ? SECRET_RELEASE_WALLET
+        : await secretFingerprint(host, activePubkey, result);
+      const releaseKey = host + '|' + activePubkey + '|' + releaseFp;
+      // A read of the same secret already on a card waits on that card's answer.
+      let asking = decryptedSecret ? secretReleasesAsking.get(releaseKey) : null;
+      if (decryptedSecret && !asking && !(await hasSecretRelease(host, activePubkey, releaseFp))) {
+        // Looked again after the await: another read may have put the card up meanwhile.
+        asking = secretReleasesAsking.get(releaseKey);
+        if (!asking) {
+          // Set before anything awaits, so a read arriving meanwhile finds this card. The
+          // answer is acted on inside, before the card is let go, so a read arriving just
+          // after an Allow finds the secret already remembered.
+          asking = (async () => {
+            const releaseSettings = (await sget('sidecar_settings')).sidecar_settings || {};
+            const releaseSt = await KS.getState();
+            const releaseAcct = releaseSt.accounts.find((a) => a.pubkey === activePubkey);
+            let releasePeerNpub = null;
+            if (params && params.pubkey) {
+              try { releasePeerNpub = self.NostrTools.nip19.npubEncode(params.pubkey); } catch (_) {}
+            }
+            const decision = await openPrompt({
+              host,
+              hiddenTabId: origin && origin.inView === false && origin.tabId != null ? origin.tabId : null,
+              method,
+              // Never pass decrypted plaintext or ciphertext secret material to the card.
+              params: params && params.pubkey ? { pubkey: params.pubkey } : {},
+              peerNpub: releasePeerNpub,
+              activePubkey,
+              npub: self.NostrTools.nip19.npubEncode(activePubkey),
+              accountName: (releaseAcct && releaseAcct.name) || '',
+              accountPicture: (releaseAcct && releaseAcct.picture) || '',
+              needUnlock: false,
+              needApproval: true,
+              sharedIdentity: false,
+              relaxEligible: false,
+              canKindGrant: false,
+              kindDTag: null,
+              sharedCount: 0,
+              nudgeTrust: false,
+              graduatedOffer: null,
+              relaxHint: false,
+              wrongAccountEscape: false,
+              allAccounts: [],
+              theme: SidecarSeasons.resolve(releaseSettings, activePubkey)
+                || (releaseSettings.themeBy && releaseSettings.themeBy[activePubkey])
+                || releaseSettings.theme || 'speakeasy',
+              autoLockNever: resolveSettings(releaseSettings).autoLockMinutes === 0,
+              destructive: null,
+              suspicious: null,
+              secretWarning: { direction: walletHere ? 'read-wallet' : 'decrypt', kind: decryptedSecret.kind },
+              level: await PERMS.getLevel(activePubkey, host),
+              otherAccounts: null,
+            }, originWindowId);
+            if (decision.action === 'block') {
+              await clearApproveCount(host, activePubkey);
+              await PERMS.setLevel(activePubkey, host, 'blocked');
+              await forgetSecretReleases(host, activePubkey);
+            } else if (decision.action === 'once') {
+              await rememberSecretRelease(host, activePubkey, releaseFp);
+            }
+            return decision;
+          })();
+          secretReleasesAsking.set(releaseKey, asking);
+          const settle = () => { if (secretReleasesAsking.get(releaseKey) === asking) secretReleasesAsking.delete(releaseKey); };
+          asking.then(settle, settle);
         }
       }
+      if (asking) {
+        const releaseDecision = await asking;
+        if (releaseDecision.action === 'block') throw new Error('This site is now blocked');
+        if (releaseDecision.action !== 'once') throw rejectionError(releaseDecision);
+      }
+    }
+    // A secret the site just encrypted is one it already holds: reading it back later is
+    // not asked about (see SECRET_RELEASE_KEY). A wallet it saved for this account marks the
+    // site as one that uses your wallet, so the calm card has nothing to ask either.
+    const sealedSecretKind = SEAL_METHODS.has(method) && typeof result === 'string' && params &&
+      typeof params.plaintext === 'string' ? POLICY.findEmbeddedSecret(params.plaintext) : null;
+    if (sealedSecretKind) {
+      try {
+        await rememberSecretRelease(host, activePubkey, await secretFingerprint(host, activePubkey, params.plaintext));
+        if (sealedSecretKind.kind === 'wallet' && isSelfPeer) {
+          await rememberSecretRelease(host, activePubkey, SECRET_RELEASE_WALLET);
+        }
+      } catch (_) {}
     }
     // An app that encrypts something is usually about to ask us to sign the event
     // carrying it, a second later, and that second approval could only ever show the
@@ -5133,6 +5240,7 @@ async function handleControl(message, sender, sendResponse) {
         await PERMS.clearAccount(message.pubkey);
         await BUDGETS.clearAccount(message.pubkey);
         await KINDS.clearAccount(message.pubkey); // and its standing per-kind grants
+        await forgetSecretReleases(null, message.pubkey); // and the secrets sites may read back
         await clearSiteAccountsForPubkey(message.pubkey);
         await BASELINE.forget(message.pubkey); // don't leave overwrite baselines behind
         await new Promise((r) => chrome.storage.local.remove('sidecar_reaction_use:' + message.pubkey, r)); // its quick-reaction row
@@ -5584,6 +5692,8 @@ async function handleControl(message, sender, sendResponse) {
           target = message.pubkey;
         }
         result = await PERMS.setLevel(target, message.host, message.level);
+        // A blocked site loses the secrets it was allowed to read back (SECRET_RELEASE_KEY).
+        if (message.level === 'blocked') await forgetSecretReleases(message.host, target);
         break;
       }
       case 'SIDECAR_GET_SITE_LEVELS': {
@@ -5603,6 +5713,7 @@ async function handleControl(message, sender, sendResponse) {
         await clearInvoicesDisabled(message.host); // and any per-site invoice opt-out
         forgetStandingApprovals(message.host); // and the short in-memory approve windows
         await clearApproveCountsForHost(message.host); // and the tally that earns the graduated row
+        await forgetSecretReleases(message.host); // and the secrets it may read back without a card
         await RELAX.revokeForHost(message.host); // and a timed Auto-sign window, which outlived the forget
         syncRelaxBadge();
         break;
@@ -5657,7 +5768,7 @@ async function handleControl(message, sender, sendResponse) {
         // history button, because every row in it is a site record.
         await PERMS.clearAll();
         await KINDS.clearAll();
-        await sset({ [SITE_ACCTS_KEY]: {}, [SITE_AUTHZ_KEY]: {}, [SITE_ALWAYS_ACTIVE_KEY]: {}, [SITE_INVOICES_DISABLED_KEY]: {}, [ACTIVITY_KEY]: [] });
+        await sset({ [SITE_ACCTS_KEY]: {}, [SITE_AUTHZ_KEY]: {}, [SITE_ALWAYS_ACTIVE_KEY]: {}, [SITE_INVOICES_DISABLED_KEY]: {}, [SECRET_RELEASE_KEY]: {}, [ACTIVITY_KEY]: [] });
         // The short approve windows end with everything else: the in-memory app-data,
         // decrypt and login-burst windows, and any timed Auto-sign window.
         contentGrants.clear();
