@@ -1149,6 +1149,8 @@
       onOpen: (res) => openAdopted(res),
     });
     pane.append(h('h3', { className: 'compose-drafts-title', textContent: t('Saved drafts') }));
+    const meter = SC.buildShelfMeter(SC.shelfCount(all, pubkey));
+    if (meter) pane.append(meter);
     pane.append(entries.length ? SC.buildSavedDraftList({
       entries,
       nameFor,
@@ -1180,7 +1182,32 @@
     // the note's, so they are listed apart too.
     if (window.SidecarLongform) pane.append(window.SidecarLongform.draftsSection());
     pane.append(relayPane.el);
-    pane.append(back);
+    const newBtn = h('button', { className: 'secondary drafts-new compose-drafts-new', type: 'button' }, [icon('plus'), h('span', { textContent: t('New draft') })]);
+    newBtn.addEventListener('click', () => newDraft());
+    pane.append(newBtn, back);
+  }
+
+  // NEW DRAFT, from Saved drafts: the note in progress goes aside there and an empty note
+  // opens. A reply on screen keeps its own slot (it was flushed when the list was drawn),
+  // so starting a note never touches it. Not while the panel is writing the note, whose
+  // next autosave would put it straight back, and not past the shelf's limit.
+  // `text`: words the new note opens with (On this day, sent from the panel).
+  async function newDraft(text = '') {
+    if (busy()) return;
+    const pubkey = state.activePubkey;
+    if (await draftOpenInPanel() === pubkey) { toast(t('That draft is open in the side panel.'), 'info'); return; }
+    await flushDraft();
+    const all = await readAllDrafts();
+    const res = SC.startNewNote(all, pubkey, Date.now());
+    if (res.refused) { toast(t('Saved drafts is full. Delete a note to start another.'), 'error'); return; }
+    if (text.trim()) all[pubkey] = { text, media: [], savedAt: Date.now() };
+    await call({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: all });
+    replyId = null;
+    pollSlot = false;
+    try { history.replaceState(null, '', addressFor()); } catch (_) {}
+    await reopenDraft();
+    showTab('write');
+    if (res.key) toast(t('Your draft is in Saved drafts.'), 'success');
   }
 
   // THE DRAFT ON SCREEN, THROWN AWAY from its row in Saved drafts. The editor is cleared
@@ -3040,6 +3067,14 @@
       // SWITCH TO ANOTHER DRAFT, sent by the panel when Expand is pressed while this tab
       // is already open on something else. Focusing it without this showed whatever was
       // already here, which is how a reply arrived looking like a blank new note.
+      // NEW NOTE, tapped on the panel's compose button while this tab holds the note: it
+      // goes aside in Saved drafts and an empty note opens (newDraft). Same senders only.
+      if (msg && msg.type === 'SIDECAR_COMPOSE_NEW') {
+        if (!sender || sender.id !== chrome.runtime.id ||
+            !String(sender.url || '').startsWith(chrome.runtime.getURL(''))) return;
+        if (!receiptShown && !replyId && !pollSlot) newDraft(typeof msg.text === 'string' ? msg.text : '').catch(() => {});
+        return;
+      }
       if (msg && msg.type === 'SIDECAR_COMPOSE_OPEN') {
         handleComposeOpen(msg);
         return;

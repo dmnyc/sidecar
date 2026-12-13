@@ -5541,7 +5541,19 @@ window.SidecarCore = (function () {
   // in a fresh note. Only a draft with something of its own in it is kept: one holding
   // nothing but an older quote is simply re-pointed (placeQuote), since there is nothing
   // in it to lose. Shelved notes sit beside the reply slots, under `pubkey|n:` and a time.
-  const SHELVED_NOTE_MAX = 20;
+  //
+  // THE SHELF IS NEVER TRIMMED. It used to keep the newest 20 and drop the rest without a
+  // word, which was rare while only a quote tap could set a note aside; with New draft it
+  // is something you do on purpose, and a note you set aside is one you meant to keep. The
+  // limit stops New draft instead (startNewNote), and Saved drafts shows how full the shelf
+  // is (buildShelfMeter). A quote tap or a draft read back from the relays still sets the
+  // note aside past it: refusing those would mean writing over the note.
+  const SHELVED_NOTE_MAX = 50;
+  // The share of the limit at which the meter starts warning.
+  const SHELF_WARN_AT = 0.8;
+  function shelfCount(all, pubkey) {
+    return Object.keys(all || {}).filter((k) => k.startsWith(pubkey + '|n:')).length;
+  }
   function draftHasWork(d) {
     return !!(d && ((d.text && d.text.trim()) || (d.media || []).some((m) => m && !m.quote)
       || (d.poll && d.poll.options && d.poll.options.some((o) => o && o.trim()))));
@@ -5562,12 +5574,39 @@ window.SidecarCore = (function () {
     delete kept.replyTo;      // never set on the note slot; a note set aside stays a note
     all[key] = kept;
     delete all[slot];
-    const shelf = Object.keys(all).filter((k) => k.startsWith(pubkey + '|n:'));
-    if (shelf.length > SHELVED_NOTE_MAX) {
-      shelf.sort((a, b) => (all[b].savedAt || 0) - (all[a].savedAt || 0))
-        .slice(SHELVED_NOTE_MAX).forEach((k) => delete all[k]);
-    }
     return key;
+  }
+  // NEW DRAFT: the note in progress goes aside under Saved drafts and the note slot is left
+  // empty for the next one. Refused, with nothing changed, while the shelf is full; an
+  // empty note slot needs nothing set aside and is simply cleared. Mutates `all`; returns
+  // { key } (null when there was nothing to keep) or { refused: true }.
+  function startNewNote(all, pubkey, now) {
+    if (!draftHasContent(all[pubkey])) { delete all[pubkey]; return { key: null }; }
+    if (shelfCount(all, pubkey) >= SHELVED_NOTE_MAX) return { refused: true };
+    return { key: shelveNoteDraft(all, pubkey, now) };
+  }
+  // HOW FULL THE SHELF IS, at the top of Saved drafts in the panel and the full-size
+  // composer alike: a count and a bar, gold until it nears the limit, then a warning, then
+  // the reason New draft is refused. Nothing is drawn while no note is set aside.
+  function buildShelfMeter(count, max = SHELVED_NOTE_MAX) {
+    if (!count) return null;
+    const full = count >= max;
+    const warn = !full && count >= Math.ceil(max * SHELF_WARN_AT);
+    const label = t('Notes set aside: {{count}} of {{max}}', { count: I18N.fmtNum(count), max: I18N.fmtNum(max) });
+    const fill = h('span', { className: 'draft-shelf-fill' });
+    fill.style.width = Math.min(100, Math.round((count / max) * 100)) + '%';
+    const bar = h('div', { className: 'draft-shelf-bar', 'aria-label': label,
+      'aria-valuemin': '0', 'aria-valuemax': String(max), 'aria-valuenow': String(Math.min(count, max)) }, [fill]);
+    bar.setAttribute('role', 'meter');
+    const el = h('div', { className: 'draft-shelf' + (full ? ' is-full' : warn ? ' is-warn' : '') }, [
+      h('div', { className: 'draft-shelf-label', textContent: label, 'aria-hidden': 'true' }),
+      bar,
+    ]);
+    if (full || warn) {
+      el.append(h('p', { className: 'draft-shelf-warn',
+        textContent: full ? t('Saved drafts is full. Delete a note to start another.') : t('Almost full. Delete notes you no longer need.') }));
+    }
+    return el;
   }
   // Picking a note set aside: whatever is in the note slot goes aside in its place, and
   // the picked one becomes the note. A poll set aside goes back to the poll slot the same
@@ -9121,7 +9160,7 @@ window.SidecarCore = (function () {
     loneMediaUrl, removeUrlFromEditor, urlOnBoundary,
     postFingerprint, freshRecentPosts, RECENT_POSTS_KEY,
     draftHasContent, otherDraftEntries, buildSavedDraftList,
-    draftHasWork, shelveNoteDraft, unshelveNoteDraft, SHELVED_NOTE_MAX, pollSlotKey, movePollOutOfNote,
+    draftHasWork, shelveNoteDraft, unshelveNoteDraft, SHELVED_NOTE_MAX, shelfCount, startNewNote, buildShelfMeter, pollSlotKey, movePollOutOfNote,
     RELAY_DRAFT_KIND, PRIVATE_RELAYS_KIND, RELAY_DRAFT_KINDS, RELAY_DRAFT_TTL_SECS,
     draftToEvent, draftFromEvent, splitDraftContent, relayDraftWrap, relayDraftBlank, newRelayDraftId,
     draftSum, liveRelayDrafts, openRelayDrafts, parsePrivateRelayList, adoptRelayDraft, relayDraftIsLocal,

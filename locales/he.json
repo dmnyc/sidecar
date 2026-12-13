@@ -2826,5 +2826,9 @@
   "Show activity chart": "הצגת תרשים פעילות",
   "Hide activity chart": "הסתרת תרשים פעילות",
   "Activity time range": "טווח זמן של פעילות",
-  "Activity: {{counts}}, {{range}}": "פעילות: {{counts}}, {{range}}"
+  "Activity: {{counts}}, {{range}}": "פעילות: {{counts}}, {{range}}",
+  "New draft": "טיוטה חדשה",
+  "Notes set aside: {{count}} of {{max}}": "פוסטים בהמתנה: {{count}} מתוך {{max}}",
+  "Saved drafts is full. Delete a note to start another.": "הטיוטות השמורות מלאות. מחקו פוסט כדי להתחיל אחר.",
+  "Almost full. Delete notes you no longer need.": "כמעט מלא. מחקו פוסטים שכבר אינכם צריכים."
 }

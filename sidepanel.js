@@ -2417,9 +2417,9 @@
       _firstPostSeenPubkeys.add(state.activePubkey);
       chrome.storage.local.set({ firstPostTipSeenPubkeys: [..._firstPostSeenPubkeys] });
       balloon.classList.add('hidden');
-      openComposer(t('Just setting up my #Sidecar 🍸'));
+      openComposer(t('Just setting up my #Sidecar 🍸'), { fresh: true });
     } else {
-      openComposer();
+      openComposer('', { fresh: true });
     }
   });
 
@@ -19247,11 +19247,18 @@
         // The Saved drafts shortcut: the tab shows its list, so it is a different thing to say.
         const wantList = !!(opts && opts.showDrafts);
         if (wantList) chrome.runtime.sendMessage({ type: 'SIDECAR_COMPOSE_OPEN', replyId: wantId, showDrafts: true }).catch(() => {});
+        // A NEW NOTE, from the compose button or with words of its own (On this day, the
+        // first-post tip): the tab sets its note aside in Saved drafts and opens a fresh one
+        // holding those words (its newDraft), and says so. Only the tab can do it, since its
+        // next autosave would write back over anything done to the store from here.
+        const prefill = (!quote && !wantList && !wantId && typeof initialText === 'string' && initialText.trim()) ? initialText : '';
+        const fresh = !quote && !wantList && !wantId && (!!(opts && opts.fresh) || !!prefill);
+        if (fresh) chrome.runtime.sendMessage({ type: 'SIDECAR_COMPOSE_NEW', text: prefill }).catch(() => {});
         try {
           await chrome.tabs.update(open.tabId, { active: true });
           await chrome.windows.update(open.windowId, { focused: true });
         } catch (_) { /* the tab went away between the query and the focus */ }
-        if (!quote && !wantList) toast(t('Your draft is already open in a tab'), 'info');
+        if (!quote && !wantList && !fresh) toast(t('Your draft is already open in a tab'), 'info');
         return;
       }
     }
@@ -19286,6 +19293,17 @@
           all[dk] = { text: '', media: [quote], savedAt: Date.now() };
           await call({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: all });
           if (kept) toast(t('Your draft is in Saved drafts.'), 'success');
+        } else if (initialText && slotBusy && !(opts && opts.replyTo) && seedFrom(initialText).text.trim()) {
+          // WORDS OF ITS OWN over a note in progress (On this day, the first-post tip): a
+          // fresh note, the one in progress set aside, as a quote is. They used to be dropped
+          // and the tab opened on the old note. Past the shelf's limit, the note stays.
+          const res = window.SidecarCore.startNewNote(all, dk, Date.now());
+          if (res.refused) toast(t('Saved drafts is full. Delete a note to start another.'), 'error');
+          else {
+            all[dk] = { ...seedFrom(initialText), savedAt: Date.now() };
+            await call({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: all });
+            if (res.key) toast(t('Your draft is in Saved drafts.'), 'success');
+          }
         } else if (initialText && !slotBusy) {
           const seed = seedFrom(initialText);
           all[dk] = { ...(slot || { media: [] }), text: seed.text, media: [...((slot && slot.media) || []), ...seed.media], savedAt: Date.now() };
@@ -19604,9 +19622,13 @@
         },
         onOpen: (res) => openAdoptedRelayDraft(res),
       });
+      const newBtn = h('button', { className: 'secondary drafts-new', type: 'button' }, [icon('plus'), h('span', { textContent: t('New draft') })]);
+      newBtn.addEventListener('click', () => newNoteDraft());
       modal.append(
         inTab,
         h('h3', { className: 'drafts-title', textContent: t('Saved drafts') }),
+        // Nothing while no note is set aside; append() would write a missing one as "null".
+        window.SidecarCore.buildShelfMeter(window.SidecarCore.shelfCount(all, pubkey)) || '',
         entries.length ? buildSavedDraftList({
           entries,
           nameFor: draftPersonName,
@@ -19644,8 +19666,26 @@
           },
         }),
         pane.el,
-        h('div', { className: 'actions' }, [back]),
+        h('div', { className: 'actions' }, [newBtn, back]),
       );
+    }
+
+    // NEW DRAFT, from Saved drafts: the note in progress goes aside there and an empty note
+    // opens, the way picking a draft does (switchingDraft: this composer closes without
+    // saving over what it set aside). A reply on screen keeps its own slot. Not while a tab
+    // is writing the note, whose next autosave would put it back, and not past the limit.
+    async function newNoteDraft() {
+      const open = await liveComposeTab();
+      if (open && !open.done && composeTabSlot(open, pubkey) === pubkey) { toast(t('Your draft is already open in a tab'), 'info'); return; }
+      await flushDraftNow();
+      const all = (await call({ type: 'SIDECAR_SECRET_GET', store: 'drafts' })) || {};
+      const res = window.SidecarCore.startNewNote(all, pubkey, Date.now());
+      if (res.refused) { toast(t('Saved drafts is full. Delete a note to start another.'), 'error'); return; }
+      await call({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: all });
+      switchingDraft = true;
+      closeModal();
+      if (res.key) toast(t('Your draft is in Saved drafts.'), 'success');
+      openComposer('', { resumeSaved: true });
     }
 
     // THE DRAFT ON SCREEN, THROWN AWAY from its row in Saved drafts. This composer closes
@@ -21149,11 +21189,23 @@
 
       const resume = h('button', { className: 'primary', textContent: t('Resume draft') });
       resume.addEventListener('click', () => resumeFrom(saved));
+      // A NOTE IS SET ASIDE, NOT DELETED. Start fresh read as "put this one on hold" and
+      // threw it away; it now goes to Saved drafts, where its trash is the way to delete
+      // it. A reply has a slot per note it answers, with nowhere to set it aside, and
+      // starting it over is what its Start fresh means. False when the shelf is full.
+      async function setSavedAside() {
+        if (dkey !== pubkey || saved.replyTo) { clearComposeDraft(dkey); return true; }
+        const all = (await call({ type: 'SIDECAR_SECRET_GET', store: 'drafts' }).catch(() => null)) || {};
+        const res = window.SidecarCore.startNewNote(all, pubkey, Date.now());
+        if (res.refused) { toast(t('Saved drafts is full. Delete a note to start another.'), 'error'); return false; }
+        await call({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: all });
+        if (res.key) toast(t('Your draft is in Saved drafts.'), 'success');
+        return true;
+      }
       const fresh = h('button', { className: 'ghost', textContent: t('Start fresh') });
-      fresh.addEventListener('click', () => {
-        clearComposeDraft(dkey);
-        // The target you ARRIVED with, not the saved one. Discarding an old draft must
-        // not also discard the Reply you just tapped to get here.
+      fresh.addEventListener('click', async () => {
+        if (!(await setSavedAside())) return;
+        // The target you ARRIVED with, not the saved one: the Reply just tapped stays.
         postPubkey = pubkey;
         replyTo = (opts && opts.replyTo) || null;
         draft = { ...seedFrom(initialText), replyTo, poll: null };

@@ -3126,5 +3126,9 @@
   "Show activity chart": "إظهار مخطط النشاط",
   "Hide activity chart": "إخفاء مخطط النشاط",
   "Activity time range": "النطاق الزمني للنشاط",
-  "Activity: {{counts}}, {{range}}": "النشاط: {{counts}}، {{range}}"
+  "Activity: {{counts}}, {{range}}": "النشاط: {{counts}}، {{range}}",
+  "New draft": "مسودة جديدة",
+  "Notes set aside: {{count}} of {{max}}": "المنشورات المؤجلة: {{count}} من {{max}}",
+  "Saved drafts is full. Delete a note to start another.": "المسودات المحفوظة ممتلئة. احذف منشورًا لتبدأ منشورًا آخر.",
+  "Almost full. Delete notes you no longer need.": "اقتربت من الامتلاء. احذف المنشورات التي لم تعد تحتاجها."
 }

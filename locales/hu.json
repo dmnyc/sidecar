@@ -2726,5 +2726,9 @@
   "Show activity chart": "Aktivitásgrafikon megjelenítése",
   "Hide activity chart": "Aktivitásgrafikon elrejtése",
   "Activity time range": "Aktivitás időtartama",
-  "Activity: {{counts}}, {{range}}": "Aktivitás: {{counts}}, {{range}}"
+  "Activity: {{counts}}, {{range}}": "Aktivitás: {{counts}}, {{range}}",
+  "New draft": "Új piszkozat",
+  "Notes set aside: {{count}} of {{max}}": "Félretett bejegyzések: {{count}} / {{max}}",
+  "Saved drafts is full. Delete a note to start another.": "A Mentett piszkozatok megtelt. Törölj egy bejegyzést, hogy újat kezdhess.",
+  "Almost full. Delete notes you no longer need.": "Majdnem megtelt. Töröld a már nem szükséges bejegyzéseket."
 }

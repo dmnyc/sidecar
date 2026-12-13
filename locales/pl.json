@@ -2926,5 +2926,9 @@
   "Show activity chart": "Pokaż wykres aktywności",
   "Hide activity chart": "Ukryj wykres aktywności",
   "Activity time range": "Zakres czasu aktywności",
-  "Activity: {{counts}}, {{range}}": "Aktywność: {{counts}}, {{range}}"
+  "Activity: {{counts}}, {{range}}": "Aktywność: {{counts}}, {{range}}",
+  "New draft": "Nowy szkic",
+  "Notes set aside: {{count}} of {{max}}": "Odłożone notatki: {{count}} z {{max}}",
+  "Saved drafts is full. Delete a note to start another.": "Zapisane szkice są pełne. Usuń notatkę, aby zacząć kolejną.",
+  "Almost full. Delete notes you no longer need.": "Prawie pełne. Usuń notatki, których już nie potrzebujesz."
 }

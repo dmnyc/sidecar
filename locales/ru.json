@@ -2926,5 +2926,9 @@
   "Show activity chart": "Показать график активности",
   "Hide activity chart": "Скрыть график активности",
   "Activity time range": "Период активности",
-  "Activity: {{counts}}, {{range}}": "Активность: {{counts}}, {{range}}"
+  "Activity: {{counts}}, {{range}}": "Активность: {{counts}}, {{range}}",
+  "New draft": "Новый черновик",
+  "Notes set aside: {{count}} of {{max}}": "Отложенные заметки: {{count}} из {{max}}",
+  "Saved drafts is full. Delete a note to start another.": "Сохранённые черновики заполнены. Удалите заметку, чтобы начать новую.",
+  "Almost full. Delete notes you no longer need.": "Почти заполнено. Удалите заметки, которые больше не нужны."
 }

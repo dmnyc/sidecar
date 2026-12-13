@@ -2726,5 +2726,9 @@
   "Show activity chart": "Εμφάνιση γραφήματος δραστηριότητας",
   "Hide activity chart": "Απόκρυψη γραφήματος δραστηριότητας",
   "Activity time range": "Χρονικό διάστημα δραστηριότητας",
-  "Activity: {{counts}}, {{range}}": "Δραστηριότητα: {{counts}}, {{range}}"
+  "Activity: {{counts}}, {{range}}": "Δραστηριότητα: {{counts}}, {{range}}",
+  "New draft": "Νέο πρόχειρο",
+  "Notes set aside: {{count}} of {{max}}": "Σημειώσεις σε αναμονή: {{count}} από {{max}}",
+  "Saved drafts is full. Delete a note to start another.": "Τα Αποθηκευμένα πρόχειρα είναι γεμάτα. Διαγράψτε μια σημείωση για να ξεκινήσετε άλλη.",
+  "Almost full. Delete notes you no longer need.": "Σχεδόν γεμάτα. Διαγράψτε σημειώσεις που δεν χρειάζεστε πια."
 }

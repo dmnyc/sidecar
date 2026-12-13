@@ -2826,5 +2826,9 @@
   "Show activity chart": "Afficher le graphique d’activité",
   "Hide activity chart": "Masquer le graphique d’activité",
   "Activity time range": "Période d’activité",
-  "Activity: {{counts}}, {{range}}": "Activité : {{counts}}, {{range}}"
+  "Activity: {{counts}}, {{range}}": "Activité : {{counts}}, {{range}}",
+  "New draft": "Nouveau brouillon",
+  "Notes set aside: {{count}} of {{max}}": "Notes mises de côté : {{count}} sur {{max}}",
+  "Saved drafts is full. Delete a note to start another.": "Brouillons enregistrés est plein. Supprimez une note pour en commencer une autre.",
+  "Almost full. Delete notes you no longer need.": "Presque plein. Supprimez les notes dont vous n’avez plus besoin."
 }

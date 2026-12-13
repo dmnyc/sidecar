@@ -2826,5 +2826,9 @@
   "Show activity chart": "Mostra grafico attività",
   "Hide activity chart": "Nascondi grafico attività",
   "Activity time range": "Intervallo di attività",
-  "Activity: {{counts}}, {{range}}": "Attività: {{counts}}, {{range}}"
+  "Activity: {{counts}}, {{range}}": "Attività: {{counts}}, {{range}}",
+  "New draft": "Nuova bozza",
+  "Notes set aside: {{count}} of {{max}}": "Note messe da parte: {{count}} di {{max}}",
+  "Saved drafts is full. Delete a note to start another.": "Bozze salvate è pieno. Elimina una nota per iniziarne un’altra.",
+  "Almost full. Delete notes you no longer need.": "Quasi pieno. Elimina le note che non ti servono più."
 }
