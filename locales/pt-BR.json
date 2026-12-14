@@ -2835,5 +2835,9 @@
   "Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.": "Qualquer pessoa que ler isso pode controlar sua carteira ou sua conta. Depois que você permitir, este site poderá ler o mesmo de novo sem perguntar.",
   "wants to read your wallet connection": "quer ler a conexão da sua carteira",
   "Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.": "Os apps leem isso para conectar sua carteira, como quando você entra ou restaura uma carteira. Permita apenas se você acabou de fazer isso aqui. Este site não vai perguntar de novo.",
-  "Allow": "Permitir"
+  "Allow": "Permitir",
+  "Only http(s) image URLs can be edited.": "Só é possível editar links de imagem http(s).",
+  "Could not load this image for editing.": "Não foi possível carregar esta imagem para edição.",
+  "Image is too large to edit (max 25 MB).": "A imagem é grande demais para editar (máx. 25 MB).",
+  "Only JPEG, PNG, WebP, and GIF images can be edited.": "Só é possível editar imagens JPEG, PNG, WebP e GIF."
 }

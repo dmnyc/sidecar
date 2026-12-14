@@ -2835,5 +2835,9 @@
   "Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.": "כל מי שיקרא זאת יוכל לשלוט בארנק או בחשבון שלך. לאחר שתאשר, האתר הזה יוכל לקרוא אותו שוב בלי לשאול.",
   "wants to read your wallet connection": "רוצה לקרוא את חיבור הארנק שלך",
   "Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.": "אפליקציות קוראות את זה כדי לחבר את הארנק שלך, למשל כשאתה מתחבר או משחזר ארנק. אשר רק אם עשית זאת כאן עכשיו. האתר הזה לא ישאל שוב.",
-  "Allow": "אישור"
+  "Allow": "אישור",
+  "Only http(s) image URLs can be edited.": "ניתן לערוך רק קישורי תמונה מסוג http(s).",
+  "Could not load this image for editing.": "לא ניתן היה לטעון את התמונה לעריכה.",
+  "Image is too large to edit (max 25 MB).": "התמונה גדולה מדי לעריכה (עד 25 MB).",
+  "Only JPEG, PNG, WebP, and GIF images can be edited.": "ניתן לערוך רק תמונות JPEG,‏ PNG,‏ WebP ו־GIF."
 }

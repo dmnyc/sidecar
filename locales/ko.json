@@ -2635,5 +2635,9 @@
   "Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.": "이 내용을 읽는 사람은 누구나 내 지갑이나 계정을 제어할 수 있습니다. 한 번 허용하면 이 사이트는 같은 내용을 묻지 않고 다시 읽을 수 있습니다.",
   "wants to read your wallet connection": "지갑 연결을 읽으려고 합니다",
   "Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.": "앱은 지갑을 연결하기 위해 이를 읽습니다. 로그인하거나 지갑을 복원할 때가 그렇습니다. 방금 여기서 그렇게 했을 때만 허용하세요. 이 사이트는 다시 묻지 않습니다.",
-  "Allow": "허용"
+  "Allow": "허용",
+  "Only http(s) image URLs can be edited.": "http(s) 이미지 링크만 편집할 수 있습니다.",
+  "Could not load this image for editing.": "이 이미지를 편집용으로 불러오지 못했습니다.",
+  "Image is too large to edit (max 25 MB).": "이미지가 너무 커서 편집할 수 없습니다(최대 25MB).",
+  "Only JPEG, PNG, WebP, and GIF images can be edited.": "JPEG, PNG, WebP, GIF 이미지만 편집할 수 있습니다."
 }

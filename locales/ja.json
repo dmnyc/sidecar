@@ -2635,5 +2635,9 @@
   "Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.": "これを読んだ人は誰でもあなたのウォレットやアカウントを操作できます。一度許可すると、このサイトは同じものを確認なしで再び読み取れます。",
   "wants to read your wallet connection": "ウォレット接続を読み取ろうとしています",
   "Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.": "アプリはウォレットを接続するためにこれを読み取ります（ログイン時やウォレットの復元時など）。ここで今それを行った場合のみ許可してください。このサイトは今後確認しません。",
-  "Allow": "許可"
+  "Allow": "許可",
+  "Only http(s) image URLs can be edited.": "編集できるのは http(s) の画像リンクだけです。",
+  "Could not load this image for editing.": "この画像を編集用に読み込めませんでした。",
+  "Image is too large to edit (max 25 MB).": "画像が大きすぎて編集できません（最大 25 MB）。",
+  "Only JPEG, PNG, WebP, and GIF images can be edited.": "編集できるのは JPEG、PNG、WebP、GIF の画像だけです。"
 }

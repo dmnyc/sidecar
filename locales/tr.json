@@ -2735,5 +2735,9 @@
   "Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.": "Bunu okuyan herkes cüzdanınızı veya hesabınızı kontrol edebilir. İzin verdiğinizde bu site aynısını sormadan yeniden okuyabilir.",
   "wants to read your wallet connection": "cüzdan bağlantınızı okumak istiyor",
   "Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.": "Uygulamalar cüzdanınızı bağlamak için bunu okur; örneğin giriş yaptığınızda veya bir cüzdanı geri yüklediğinizde. Yalnızca bunu az önce burada yaptıysanız izin verin. Bu site bir daha sormayacak.",
-  "Allow": "İzin ver"
+  "Allow": "İzin ver",
+  "Only http(s) image URLs can be edited.": "Yalnızca http(s) görsel bağlantıları düzenlenebilir.",
+  "Could not load this image for editing.": "Bu görsel düzenleme için yüklenemedi.",
+  "Image is too large to edit (max 25 MB).": "Görsel düzenlemek için çok büyük (en fazla 25 MB).",
+  "Only JPEG, PNG, WebP, and GIF images can be edited.": "Yalnızca JPEG, PNG, WebP ve GIF görselleri düzenlenebilir."
 }

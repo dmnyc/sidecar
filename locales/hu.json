@@ -2735,5 +2735,9 @@
   "Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.": "Bárki, aki ezt elolvassa, átveheti az irányítást a tárcád vagy a fiókod felett. Ha egyszer engedélyezed, ez az oldal kérdés nélkül újra elolvashatja ugyanezt.",
   "wants to read your wallet connection": "szeretné elolvasni a tárcakapcsolatodat",
   "Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.": "Az alkalmazások ezt olvassák be a tárcád csatlakoztatásához, például bejelentkezéskor vagy egy tárca visszaállításakor. Csak akkor engedélyezd, ha most éppen ezt tetted itt. Ez az oldal nem kérdez többet.",
-  "Allow": "Engedélyezés"
+  "Allow": "Engedélyezés",
+  "Only http(s) image URLs can be edited.": "Csak http(s) képhivatkozások szerkeszthetők.",
+  "Could not load this image for editing.": "Ezt a képet nem sikerült betölteni szerkesztésre.",
+  "Image is too large to edit (max 25 MB).": "A kép túl nagy a szerkesztéshez (max. 25 MB).",
+  "Only JPEG, PNG, WebP, and GIF images can be edited.": "Csak JPEG, PNG, WebP és GIF képek szerkeszthetők."
 }

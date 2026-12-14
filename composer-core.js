@@ -3257,6 +3257,109 @@ window.SidecarCore = (function () {
   const isMemeableSlot = (m) => isStagedSlot(m) && !m.isVideo && MEME_TYPES.has(m.mime);
   function hasStaged(media) { return (media || []).some(isStagedSlot); }
 
+  // MEMEIFY ON A PICTURE THAT IS ONLY A LINK: a pasted image URL, a GIF from the picker, a
+  // picture already uploaded. The link itself never changes; its bytes are read when
+  // Memeify is asked for, and only an Apply with edits turns the slot into a staged picture
+  // (the edited copy goes up at Post, under the author's own server). Videos and quotes stay
+  // out, as they do for staged pictures.
+  const isRemoteMemeableSlot = (m) => !!(m && !m.localId && !m.quote && !m.isVideo
+    && typeof m.url === 'string' && /^https?:\/\//i.test(m.url) && !urlIsVideo(m.url));
+  const MAX_REMOTE_IMAGE_BYTES = 25 * 1024 * 1024;
+
+  // What the bytes say they are, never what the server said: the four types Memeify edits,
+  // and '' for anything else (SVG, HTML, AVIF, HEIC, a video, a truncated file).
+  function sniffImageMime(bytes) {
+    const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+    const at = (i, ...xs) => xs.every((x, k) => b[i + k] === x);
+    if (b.length >= 3 && at(0, 0xFF, 0xD8, 0xFF)) return 'image/jpeg';
+    if (b.length >= 8 && at(0, 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)) return 'image/png';
+    if (b.length >= 6 && (at(0, 0x47, 0x49, 0x46, 0x38, 0x37, 0x61) || at(0, 0x47, 0x49, 0x46, 0x38, 0x39, 0x61))) return 'image/gif';
+    if (b.length >= 12 && at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50)) return 'image/webp';
+    return '';
+  }
+
+  // A file name for a picture read from a link: the last part of its path, its extension
+  // matched to what the bytes are, and nothing a file system or a screen reader trips on.
+  function filenameFromUrl(url, mime) {
+    let last = '';
+    try { last = decodeURIComponent(new URL(url).pathname.split('/').pop() || ''); } catch (_) {}
+    const stem = last.replace(/\.[^.]*$/, '').replace(/[\u0000-\u001f\u007f/\\:*?"<>|]+/g, '').trim().slice(0, 80) || 'image';
+    return stem + (EXT_FOR_TYPE[mime] || '.jpg');
+  }
+
+  // The address is someone else's choice, and this page can read any https host, so it
+  // gets the same guard the other fetches of chosen addresses do: http(s) only, no
+  // credentials in it, no private, loopback or single-label host (private-host.js, loaded
+  // before this file; without it nothing is fetched). Returns the parsed URL or throws.
+  function remoteImageUrl(raw) {
+    let u;
+    try { u = new URL(raw); } catch (_) { throw new Error(t('Only http(s) image URLs can be edited.')); }
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error(t('Only http(s) image URLs can be edited.'));
+    const root = typeof self !== 'undefined' ? self : globalThis;
+    const PH = root.SidecarPrivateHost;
+    const host = u.hostname;
+    if (u.username || u.password || !PH || PH.isPrivateHostname(host) || (!host.includes('.') && !host.includes(':'))) {
+      throw new Error(t('Could not load this image for editing.'));
+    }
+    return u;
+  }
+
+  // THE PICTURE BEHIND A LINK, READ FOR EDITING: no cookies and no referrer go with it, a
+  // redirect is followed but must land on a host the guard allows (a fetch cannot show
+  // the hops in between, so the last one is checked, as the link previews do), at most
+  // 25 MB is read, and the bytes must be one of the four types Memeify edits. Resolves
+  // with a File named for the link.
+  async function fetchRemoteImageForMemeify(url, { fetch: f, maxBytes = MAX_REMOTE_IMAGE_BYTES, timeoutMs = 20000 } = {}) {
+    const u = remoteImageUrl(url);
+    const doFetch = f || ((typeof self !== 'undefined' ? self : globalThis).fetch);
+    const loadFail = () => new Error(t('Could not load this image for editing.'));
+    const tooBig = () => new Error(t('Image is too large to edit (max 25 MB).'));
+    let res;
+    try {
+      res = await doFetch(u.href, {
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        redirect: 'follow',
+        cache: 'no-store',
+        signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(timeoutMs) : undefined,
+      });
+    } catch (_) {
+      throw loadFail();
+    }
+    if (!res || !res.ok) throw loadFail();
+    if (res.url) remoteImageUrl(res.url); // landed somewhere the guard refuses: throws
+    const declared = Number(res.headers && res.headers.get && res.headers.get('content-length'));
+    if (Number.isFinite(declared) && declared > maxBytes) throw tooBig();
+    const chunks = [];
+    let total = 0;
+    if (res.body && typeof res.body.getReader === 'function') {
+      const reader = res.body.getReader();
+      for (;;) {
+        let step;
+        try { step = await reader.read(); } catch (_) { throw loadFail(); }
+        if (step.done) break;
+        total += step.value.byteLength;
+        if (total > maxBytes) {
+          try { await reader.cancel(); } catch (_) {}
+          throw tooBig();
+        }
+        chunks.push(step.value);
+      }
+    } else {
+      let buf;
+      try { buf = new Uint8Array(await res.arrayBuffer()); } catch (_) { throw loadFail(); }
+      if (buf.byteLength > maxBytes) throw tooBig();
+      chunks.push(buf);
+      total = buf.byteLength;
+    }
+    const bytes = new Uint8Array(total);
+    let off = 0;
+    for (const c of chunks) { bytes.set(c, off); off += c.byteLength; }
+    const mime = sniffImageMime(bytes.subarray(0, 16));
+    if (!mime) throw new Error(t('Only JPEG, PNG, WebP, and GIF images can be edited.'));
+    return new File([bytes], filenameFromUrl(u.href, mime), { type: mime });
+  }
+
   // Every localId a set of saved drafts points at: the drafts store's values, each slot of
   // each, whatever account or kind of slot it is (note, reply, poll, set aside).
   function stagedIdsIn(drafts) {
@@ -3278,6 +3381,7 @@ window.SidecarCore = (function () {
     delete m.name;
     delete m.memed;
     delete m.memeRev;
+    delete m.sourceUrl;
   }
 
   // The staged slots whose picture is not in this browser any more (another profile's
@@ -3610,6 +3714,162 @@ window.SidecarCore = (function () {
     m.memeRev = (m.memeRev || 0) + 1;
     revokeStagedSrc(m.localId);
     return restored;
+  }
+  // A REMOTE PICTURE IN MEMEIFY, from the moment it is asked for to Apply or Reset. Shared
+  // by both composers so they cannot drift. The link's bytes are read with its buttons busy
+  // (remoteMemeLoads, by URL, painted on every button that edits it), and prepared the way
+  // a staged picture is (metadata stripped, a large photo drawn smaller), so what Memeify
+  // edits is what would be kept. Nothing is stored and the slot is untouched until Apply
+  // with edits: then the prepared original is kept in this browser, the edited copy saved
+  // beside it, and the slot replaced by that staged picture, its description kept and
+  // `sourceUrl` remembering the link. Cancel, or Apply with nothing changed, leaves the link
+  // as it was. `getMedia()` is the draft's list, read again after every wait, since the
+  // picture may have been removed or the draft switched meanwhile; `onChange()` repaints.
+  const remoteMemeLoads = new Set();
+  function isRemoteMemeLoading(url) { return !!(url && remoteMemeLoads.has(url)); }
+  function paintRemoteMemeLoading(url, on) {
+    if (typeof document === 'undefined') return;
+    for (const b of document.querySelectorAll('.compose-thumb-meme[data-meme-url], .compose-media-meme[data-meme-url]')) {
+      if (b.dataset.memeUrl !== url) continue;
+      b.classList.toggle('is-loading', on);
+      b.disabled = on;
+      if (on) b.setAttribute('aria-busy', 'true'); else b.removeAttribute('aria-busy');
+    }
+  }
+  // Marks a Memeify button built for a link, busy from the start when its picture is
+  // still being read (the strip repainted meanwhile).
+  function markRemoteMemeButton(btn, url) {
+    btn.dataset.memeUrl = url;
+    if (isRemoteMemeLoading(url)) {
+      btn.classList.add('is-loading');
+      btn.disabled = true;
+      btn.setAttribute('aria-busy', 'true');
+    }
+    return btn;
+  }
+  // The staged picture an Apply makes of a link. With no store to keep it in, the edited
+  // copy goes up now instead and the slot becomes its link: the edit, never the original.
+  async function stageRemoteMeme(m, prepared, rendered, forPubkey) {
+    let dim = '';
+    if (typeof createImageBitmap === 'function') {
+      try {
+        const bmp = await createImageBitmap(prepared);
+        if (bmp.width > 0 && bmp.height > 0) dim = bmp.width + 'x' + bmp.height;
+        bmp.close();
+      } catch (_) {}
+    }
+    const keepAlt = (slot) => (m.alt ? Object.assign(slot, { alt: m.alt }) : slot);
+    let localId;
+    try {
+      localId = await stagedStore().add(prepared, { dim });
+    } catch (e) {
+      uploadLog('warn', 'could not keep the edited picture in this browser; uploading it now', { error: String((e && e.message) || e) });
+      const mime = rendered.mime || rendered.blob.type || prepared.type;
+      const file = new File([rendered.blob], filenameFromUrl(m.url, mime), { type: mime });
+      const info = {};
+      const url = await uploadPrepared(file, forPubkey || deps.activePubkey(), { info });
+      return keepAlt({ url, isVideo: false, ...info });
+    }
+    const slot = { localId, isVideo: false, mime: prepared.type, name: String(prepared.name || '').slice(0, 200), sourceUrl: m.url };
+    if (dim) slot.dim = dim;
+    keepAlt(slot);
+    if (!(await saveStagedMeme(slot, rendered))) {
+      try { await stagedStore().remove(localId); } catch (_) {}
+      throw new Error(t('Could not render the meme image.'));
+    }
+    return slot;
+  }
+  // RESET ON A LINK THAT WAS MEMEIFIED: the copy kept in this browser goes, and the slot is
+  // the link again, its description kept. Nothing is uploaded.
+  async function revertRemoteMeme(m, media) {
+    const idx = (media || []).indexOf(m);
+    const back = { url: m.sourceUrl, isVideo: false };
+    if (m.alt) back.alt = m.alt;
+    await discardStaged([m]);
+    if (idx >= 0) media.splice(idx, 1, back);
+    return back;
+  }
+  async function openRemoteMemeify(m, { getMedia, forPubkey, onChange } = {}) {
+    const SM = typeof window !== 'undefined' ? window.SidecarMemeify : null;
+    if (!SM || !isRemoteMemeableSlot(m) || remoteMemeLoads.has(m.url)) return;
+    const url = m.url;
+    remoteMemeLoads.add(url);
+    paintRemoteMemeLoading(url, true);
+    let prepared;
+    try {
+      // The page says how links are read (Sidecar's pages: fetchRemoteImageForMemeify; a site
+      // embedding the composer: its own, a same-origin proxy where it has no host
+      // permission). The bytes are checked here either way.
+      const fetched = deps && typeof deps.fetchRemoteImage === 'function'
+        ? await deps.fetchRemoteImage(url)
+        : await fetchRemoteImageForMemeify(url);
+      const head = new Uint8Array(await fetched.slice(0, 16).arrayBuffer());
+      const mime = sniffImageMime(head);
+      if (!mime) throw new Error(t('Only JPEG, PNG, WebP, and GIF images can be edited.'));
+      if (fetched.size > MAX_REMOTE_IMAGE_BYTES) throw new Error(t('Image is too large to edit (max 25 MB).'));
+      const typed = fetched.type === mime && fetched.name ? fetched : new File([fetched], filenameFromUrl(url, mime), { type: mime });
+      prepared = await prepareMedia(typed, { downscale: true });
+    } finally {
+      remoteMemeLoads.delete(url);
+      paintRemoteMemeLoading(url, false);
+    }
+    if (!(getMedia() || []).includes(m)) return; // removed, or another draft, while it loaded
+    await SM.open({
+      blob: prepared,
+      mime: prepared.type,
+      name: prepared.name,
+      meme: null,
+      onApply: async (rendered) => {
+        const media = getMedia() || [];
+        if (!media.includes(m)) return;
+        const slot = await stageRemoteMeme(m, prepared, rendered, typeof forPubkey === 'function' ? forPubkey() : forPubkey);
+        const idx = media.indexOf(m);
+        if (idx < 0) { await discardStaged([slot]); return; }
+        media.splice(idx, 1, slot);
+        if (onChange) onChange(slot);
+      },
+    });
+  }
+  // A Memeify button's whole job, for either kind of slot: a staged picture opens on its
+  // kept original (and Reset on one that began as a link makes it that link again), a link
+  // is read first. `ui` is the page's: { getMedia, forPubkey, onChange, onError, closeAlt }.
+  async function memeifySlot(m, ui) {
+    const SM = typeof window !== 'undefined' ? window.SidecarMemeify : null;
+    if (!m || !SM) return;
+    const u = ui || {};
+    try {
+      if (isRemoteMemeableSlot(m)) {
+        if (u.closeAlt) u.closeAlt();
+        await openRemoteMemeify(m, u);
+        return;
+      }
+      if (!isMemeableSlot(m) || isStagedUploading(m.localId)) return;
+      if (u.closeAlt) u.closeAlt();
+      const data = await readStagedMeme(m);
+      if (!data) {
+        if (u.onError) u.onError(t('This picture is no longer saved in this browser. Remove it, or add it again.'));
+        if (u.onChange) u.onChange(null);
+        return;
+      }
+      await SM.open({
+        ...data,
+        onApply: async (rendered) => {
+          await saveStagedMeme(m, rendered);
+          if (u.onChange) u.onChange(m);
+        },
+        onReset: async () => {
+          if (m.sourceUrl) {
+            const back = await revertRemoteMeme(m, u.getMedia ? u.getMedia() : null);
+            if (u.onChange) u.onChange(back);
+            return;
+          }
+          await clearStagedMeme(m);
+          if (u.onChange) u.onChange(m);
+        },
+      });
+    } catch (e) {
+      if (u.onError) u.onError(e && e.message ? e.message : t('Could not decode the image.'));
+    }
   }
   async function finalizeMedia(media, forPubkey, { onProgress } = {}) {
     // A picture already going up from its row lands first; a failed one is tried again here.
@@ -4710,7 +4970,9 @@ window.SidecarCore = (function () {
 
   // One row per link: the URL, truncated, and a copy button in the icon slot. The rows of
   // the reference drawer and of the pictures' own list are this.
-  function buildUrlRow(url) {
+  // With `opts.slot` a picture Memeify can edit and `opts.onMemeify`, the row carries the
+  // Memeify button before the copy button, as a staged picture's row does.
+  function buildUrlRow(url, opts) {
     const rowEl = h('div', { className: 'compose-media-row' });
     const u = h('span', { className: 'compose-media-url', textContent: url });
     u.title = url;
@@ -4718,7 +4980,21 @@ window.SidecarCore = (function () {
     cp.setAttribute('aria-label', t('Copy link'));
     cp.append(icon('copy'));
     cp.addEventListener('click', () => copyWithCheck(cp, url));
-    rowEl.append(u, cp);
+    rowEl.append(u);
+    const slot = opts && opts.slot;
+    if (opts && opts.onMemeify && isRemoteMemeableSlot(slot) && slot.url === url) {
+      const memeLabel = t('Memeify');
+      const memeBtn = h('button', { className: 'compose-media-meme', title: memeLabel, type: 'button' });
+      memeBtn.setAttribute('aria-label', memeLabel);
+      memeBtn.append(icon('type'));
+      markRemoteMemeButton(memeBtn, url);
+      memeBtn.addEventListener('click', () => {
+        if (memeBtn.disabled || isRemoteMemeLoading(url)) return;
+        opts.onMemeify(slot);
+      });
+      rowEl.append(memeBtn);
+    }
+    rowEl.append(cp);
     // Just uploaded from its row: the check says it landed, then the button is a copy button.
     if (justUploaded.delete(url)) {
       cp.innerHTML = '';
@@ -4819,7 +5095,7 @@ window.SidecarCore = (function () {
     const items = (c.items || (c.urls || []).map((url) => ({ url }))).filter((m) => m && (m.url || isStagedSlot(m)));
     const urls = items;
     const list = h('div', { className: 'compose-media-drawer attach-group-list' });
-    for (const m of items) list.append(m.url ? buildUrlRow(m.url) : stagedRow(m, c.onUploadNow, c.onMemeify));
+    for (const m of items) list.append(m.url ? buildUrlRow(m.url, { slot: m, onMemeify: c.onMemeify }) : stagedRow(m, c.onUploadNow, c.onMemeify));
     const toggle = h('button', { className: 'attach-group-toggle', type: 'button' });
     const countEl = h('span');
     const line = uploadLine(countEl, () => items, () => attachmentUrlsOpen, () => tn('{{count}} attachment', '{{count}} attachments', count));
@@ -4906,7 +5182,7 @@ window.SidecarCore = (function () {
       if (shown === rowsFor) return;
       rowsFor = shown;
       drawer.innerHTML = '';
-      for (const m of urls) drawer.append(m.url ? buildUrlRow(m.url) : stagedRow(m, opts && opts.onUploadNow, opts && opts.onMemeify));
+      for (const m of urls) drawer.append(m.url ? buildUrlRow(m.url, { slot: m, onMemeify: opts && opts.onMemeify }) : stagedRow(m, opts && opts.onUploadNow, opts && opts.onMemeify));
     }
     let rowsFor = null;
     toggle.addEventListener('click', () => {
@@ -9224,6 +9500,8 @@ window.SidecarCore = (function () {
     isStagedSlot, isMemeableSlot, isStagedUploading, hasStaged, stagedIdsIn, finalizeStaged, resolveUploaded, mergeUploaded, missingStaged,
     stagedSrc, revokeStagedSrc, revokeAllStagedSrc, fillStagedThumb, markStagedMissing, discardStaged,
     readStagedMeme, saveStagedMeme, clearStagedMeme,
+    isRemoteMemeableSlot, MAX_REMOTE_IMAGE_BYTES, sniffImageMime, filenameFromUrl, fetchRemoteImageForMemeify,
+    isRemoteMemeLoading, markRemoteMemeButton, stageRemoteMeme, revertRemoteMeme, memeifySlot,
     sweepStagedOnce, previewNoteContent, STAGED_PREVIEW_PREFIX,
     resolveUploadedMedia: (media) => resolveUploaded(media, stagedStore()),
     missingStagedMedia: (media) => missingStaged(media, stagedStore()), isTextFile, textFileRefusal, pngHdrInfo, pqToSdrTable, emojiGroupLabel,

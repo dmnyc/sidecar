@@ -3135,5 +3135,9 @@
   "Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.": "يمكن لأي شخص يقرأ هذا التحكم في محفظتك أو حسابك. بعد أن تسمح به، يمكن لهذا الموقع قراءته مرة أخرى دون أن يسألك.",
   "wants to read your wallet connection": "يريد قراءة اتصال محفظتك",
   "Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.": "تقرأ التطبيقات هذا لربط محفظتك، كما عند تسجيل الدخول أو استعادة محفظة. اسمح به فقط إذا كنت قد فعلت ذلك هنا للتو. لن يسألك هذا الموقع مرة أخرى.",
-  "Allow": "سماح"
+  "Allow": "سماح",
+  "Only http(s) image URLs can be edited.": "يمكن تعديل روابط الصور http(s) فقط.",
+  "Could not load this image for editing.": "تعذر تحميل هذه الصورة لتعديلها.",
+  "Image is too large to edit (max 25 MB).": "الصورة أكبر من أن تُعدَّل (الحد الأقصى 25 ميغابايت).",
+  "Only JPEG, PNG, WebP, and GIF images can be edited.": "يمكن تعديل صور JPEG وPNG وWebP وGIF فقط."
 }

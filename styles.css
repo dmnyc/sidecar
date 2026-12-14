@@ -4505,6 +4505,9 @@ body:not(.compose-page) .compose-thumb:has(.compose-thumb-move.left):has(.compos
 .compose-media-meme svg { width: 13px; height: 13px; }
 .compose-media-meme.has-meme { color: var(--lav); }
 .compose-media-meme:disabled { opacity: 0.4; cursor: default; }
+/* A linked picture being read for Memeify: held, and saying it is working. */
+.compose-thumb-meme.is-loading,
+.compose-media-meme.is-loading { opacity: 0.65; cursor: progress; }
 .compose-media-upload.is-busy { cursor: default; color: var(--lav); animation: compose-upload-pulse 1s ease-in-out infinite alternate; }
 @keyframes compose-upload-pulse { from { opacity: 1; } to { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .compose-media-upload.is-busy { animation: none; opacity: 0.6; } }

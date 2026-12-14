@@ -2935,5 +2935,9 @@
   "Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.": "Любой, кто это прочитает, сможет управлять вашим кошельком или аккаунтом. Если вы разрешите, этот сайт сможет снова прочитать то же самое без вопроса.",
   "wants to read your wallet connection": "хочет прочитать подключение вашего кошелька",
   "Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.": "Приложения читают его, чтобы подключить ваш кошелёк, например при входе или восстановлении кошелька. Разрешайте, только если вы только что сделали это здесь. Этот сайт больше не спросит.",
-  "Allow": "Разрешить"
+  "Allow": "Разрешить",
+  "Only http(s) image URLs can be edited.": "Редактировать можно только ссылки на изображения http(s).",
+  "Could not load this image for editing.": "Не удалось загрузить это изображение для редактирования.",
+  "Image is too large to edit (max 25 MB).": "Изображение слишком большое для редактирования (макс. 25 МБ).",
+  "Only JPEG, PNG, WebP, and GIF images can be edited.": "Редактировать можно только изображения JPEG, PNG, WebP и GIF."
 }
