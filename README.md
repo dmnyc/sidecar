@@ -11,7 +11,7 @@ that stays up above whatever else you are doing.
 
 Established at Bitcoin block [954179](https://mempool.space/block/954179).
 
-**[Website](https://sidecar.top)** · **[Chrome Web Store](https://chromewebstore.google.com/detail/sidecar-a-classy-nostr-si/moimlikilhheabdafocpmneehpblhiln)** · **[Privacy Policy](https://sidecar.top/privacy)** · **[Changelog](CHANGELOG.md)**
+**[Website](https://sidecar.top)** · **[Chrome Web Store](https://chromewebstore.google.com/detail/sidecar-a-classy-nostr-si/moimlikilhheabdafocpmneehpblhiln)** · **[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/sidecar-a-classy-nostr-signer/)** · **[Privacy Policy](https://sidecar.top/privacy)** · **[Changelog](CHANGELOG.md)**
 
 <img width="1280" height="800" alt="Sidecar" src="https://onlydans.blossom.band/fe36f256c444c75a5b971728dfc2823f38b22bda0eb9263dd45e26b7245131a7.jpg" />
 
@@ -125,7 +125,7 @@ Sidecar is a signer, a Lightning wallet, a composer and a livestream player in o
 
 ## Install
 
-The easiest way is the **[Chrome Web Store](https://chromewebstore.google.com/detail/sidecar-a-classy-nostr-si/moimlikilhheabdafocpmneehpblhiln)** — open the link and click **Add to Chrome**. Works in Chrome, Brave, and Edge. It updates automatically. For Firefox, see **Firefox** below.
+The easiest way is the **[Chrome Web Store](https://chromewebstore.google.com/detail/sidecar-a-classy-nostr-si/moimlikilhheabdafocpmneehpblhiln)** — open the link and click **Add to Chrome**. Works in Chrome, Brave, and Edge. On Firefox, install it from **[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/sidecar-a-classy-nostr-signer/)**. Both update automatically.
 
 <details>
 <summary><strong>Advanced: install from this release zip</strong></summary>
@@ -182,7 +182,7 @@ Sidecar has **no build step** — it's plain JavaScript loaded directly. To run 
 
 Sidecar runs on Firefox **128 and later** — the same signer, wallet, and approval flow as Chrome, in the sidebar instead of the side panel.
 
-Each **[GitHub release](https://github.com/dmnyc/sidecar/releases)** carries the Firefox build as `sidecar-X.Y.Z-firefox.zip`. Firefox runs an unsigned add-on only until it quits: visit `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…** and select the zip. Releases up to 1.20.2 also carry a Mozilla-signed `sidecar-X.Y.Z-firefox.xpi`, which installs like any add-on when you open it in Firefox.
+Install it from **[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/sidecar-a-classy-nostr-signer/)**, which signs it and keeps it up to date. Each GitHub release also carries the same signed build as `sidecar-X.Y.Z-firefox.xpi`, which installs like any add-on when you open it in Firefox.
 
 Then **open the sidebar** (View → Sidebar → Sidecar, or click the Sidecar toolbar button). On first run you'll set a PIN, then add an account, and you use it on a Nostr site the same way as on Chrome.
 
@@ -190,7 +190,7 @@ Two Firefox specifics: extensions stay off in private windows unless you allow t
 
 > **Developers:** to load Sidecar unpacked on Firefox, visit `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…** → select `manifest.json`. Temporary add-ons are removed when Firefox quits.
 
-**Updating:** Chrome Web Store installs update automatically, and you can also trigger a check from **Settings → Updates** or the About dialog. On Firefox, load the new release’s zip the same way. For a source build, pull the latest code (`git pull`), then return to the extensions page and click the **reload** (↻) icon on the Sidecar card. Reloading is required after changing `background.js` or any provider script.
+**Updating:** Chrome Web Store and Firefox Add-ons installs update automatically. On Chrome you can also trigger a check from **Settings → Updates** or the About dialog (Firefox manages updates on its own). For a source build, pull the latest code (`git pull`), then return to the extensions page and click the **reload** (↻) icon on the Sidecar card. Reloading is required after changing `background.js` or any provider script.
 
 </details>
 

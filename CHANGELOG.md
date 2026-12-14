@@ -20,7 +20,7 @@ has entries, and that heading becomes the version heading when the release is cu
 ### Changed
 - **Saved drafts tells your drafts apart.** Drafts kept in this browser are listed under “In this browser”, beside “On your relays”, and a draft edited since you saved it to your relays says so on its mark until you save it again.
 - **The bell’s activity chart opens and closes with motion,** as the wallet’s price chart does, and instantly when reduced motion is set.
-- **Firefox installs come from the release zip.** Sidecar is no longer submitted to Firefox Add-ons for now. Each release carries `sidecar-X.Y.Z-firefox.zip`, which Firefox loads from `about:debugging` as a temporary add-on, and the README and help page point there instead of the Add-ons listing. Releases up to 1.20.2 also carry a Mozilla-signed `.xpi`.
+- **Back on Firefox Add-ons.** Sidecar 1.20.4 is on Firefox Add-ons again, and this release carries a Mozilla-signed `.xpi`.
 
 ### Fixed
 - **Start fresh no longer deletes your note.** In the side panel’s “Resume your draft?” prompt it sets the note aside in Saved drafts, and Saved drafts is no longer trimmed: past 20 notes it used to drop the oldest without a word.
