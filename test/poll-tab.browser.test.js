@@ -48,7 +48,10 @@ test('the Poll tab is the note with its poll on, and Note turns it off', opts, a
     await tab.evaluate(`${tabBtn('Note')}.click()`);
     await sleep(200);
     assert.equal(await prompt(), 'What’s on your mind?');
-    assert.ok(withPoll < 160 && asNote > withPoll + 60, `the editor is ${withPoll}px with a poll and ${asNote}px as a note`);
+    // Measured against the pane, not a fixed number: a short window shrinks the note's pane
+    // (to 160px under 820px tall), and a poll's four lines stay four lines either way.
+    const { pane, fourLines } = await tab.evaluate(`(() => { const cs = getComputedStyle(document.querySelector('#compose-slot .compose-editor')); return { pane: Math.round(parseFloat(cs.getPropertyValue('--compose-pane-h'))), fourLines: Math.round(4 * parseFloat(cs.lineHeight) + 36) }; })()`);
+    assert.ok(asNote === pane && withPoll === fourLines && withPoll < asNote, `the editor is ${withPoll}px with a poll (four lines: ${fourLines}px) and ${asNote}px as a note (pane: ${pane}px)`);
     assert.equal(await tab.evaluate(`${tabBtn('Note')}.classList.contains('active')`), true);
     assert.equal(await tab.evaluate(`document.querySelector('.poll-editor').classList.contains('hidden')`), true);
     // Four tabs: the composer's Thread tab lives on dev/threads.
