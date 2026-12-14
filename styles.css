@@ -4244,6 +4244,35 @@ html[dir="rtl"] :is(input, textarea)[dir="auto"]:placeholder-shown { direction: 
 .embed-name { font-weight: 600; font-size: 12.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .embed-time { font-size: 11px; color: var(--muted); }
 .embed-body { font-size: 13px; line-height: 1.5; color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* A QUOTED ARTICLE, BY ITS FACE (articleFace in composer-core.js): the cover, the title and
+   the summary. In the preview's card the cover runs across the top, as a reader's client
+   shows it; in the Quoting block (.is-compact) it is a thumbnail beside the words, because
+   the panel keeps that block short. The summary stops at three lines, or two beside a thumb. */
+.article-face { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.article-face-cover {
+  display: block; width: 100%; aspect-ratio: 1.91; object-fit: cover;
+  border-radius: 8px; border: 1px solid var(--border); background: var(--velvet-1, transparent);
+}
+.article-face-words { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.article-face-title {
+  font-family: var(--font-display); font-weight: 600; font-size: 15px; line-height: 1.3;
+  color: var(--text); overflow-wrap: anywhere;
+}
+.article-face-summary {
+  font-size: 12.5px; line-height: 1.45; color: var(--text-2); overflow-wrap: anywhere; white-space: normal;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
+}
+.article-face.is-compact { flex-direction: row; align-items: flex-start; gap: 10px; }
+.article-face.is-compact .article-face-cover { width: 96px; flex-shrink: 0; border-radius: 6px; }
+.article-face.is-compact .article-face-title { font-size: 13.5px; }
+.article-face.is-compact .article-face-summary { font-size: 12px; -webkit-line-clamp: 2; line-clamp: 2; color: var(--muted); }
+/* The block's clip and fade are for long text; an article's face is already short. */
+.reply-target.is-article .reply-target-body { max-height: none; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+.compose-page .article-face.is-compact .article-face-cover { width: 132px; }
+.compose-page .article-face.is-compact .article-face-title { font-size: 16px; }
+.compose-page .article-face.is-compact .article-face-summary { font-size: 14px; }
+.compose-preview-lg .article-face-title { font-size: 19px; }
+.compose-preview-lg .article-face-summary { font-size: 15px; }
 .compose-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
 /* An empty one is still a flex item: 14px of margin plus the gap on either side of it,
    which is 42px of nothing between the editor and the toolbar in the expanded composer.
@@ -5557,6 +5586,7 @@ html.compose-booting .compose-brand { visibility: hidden; }
 .compose-countdown .preview-body { font-size: 15px; line-height: 1.5; }
 .compose-countdown .note-media { max-height: 160px; object-fit: contain; }
 .compose-countdown .note-embed { padding: 8px 10px; }
+.compose-countdown .article-face-cover { max-height: 160px; }
 /* And the ring is what the eye should land on, so it keeps its size while the rest gives
    way. The actions below it must never be the thing that scrolls out of reach. */
 .compose-countdown .countdown-wrap { flex-shrink: 0; }
