@@ -2238,7 +2238,17 @@
     // A NEW NOTE, not this page again. After a reply the address still names the note it
     // answered, and reloading it opened another reply to the same note.
     again.addEventListener('click', () => window.location.replace(location.pathname));
-    sheet.append(again);
+    // SAVED DRAFTS, ONE TAP AWAY: a note set aside before this one went out is waiting
+    // there, and the receipt hid the folder that leads to it. The same fresh page as Write
+    // another, opened on its list (#drafts, as the panel's "Open saved drafts" does).
+    // RELOADED, NOT NAVIGATED: on a new note's page the address differs only by its hash,
+    // and a hash change alone would leave the receipt up.
+    const drafts = h('button', { className: 'compose-cancel compose-done-drafts', type: 'button', textContent: t('Open saved drafts') });
+    drafts.addEventListener('click', () => {
+      try { history.replaceState(null, '', location.pathname + '#drafts'); } catch (_) {}
+      window.location.reload();
+    });
+    sheet.append(h('div', { className: 'compose-done-more' }, [again, drafts]));
   }
 
   // ---- thumbnails for what has been uploaded ----
