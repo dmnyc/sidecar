@@ -5542,6 +5542,9 @@ html.compose-booting .compose-brand { visibility: hidden; }
 /* An anchor, not a button, because it opens somewhere else. Dressed as the primary
    control because on this screen it is the only thing anyone came for. */
 .compose-done-open { text-decoration: none; padding: 10px 22px; }
+/* Write another and Open saved drafts: two quiet ways on, side by side, stacking when
+   the card is too narrow for both. */
+.compose-done-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 24px; }
 
 /* THE REVIEW WINDOW IS NOT THE EDITOR, so it does not want the editor's height. The pane
    inherits .countdown-preview's calc(42vh / var(--panel-zoom, 1)) cap, which on this page sits under a note written at
