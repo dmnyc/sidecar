@@ -211,11 +211,15 @@
     const box = h('div', { className: 'lf-chips' });
     const input = h('input', { type: 'text', className: 'lf-chip-input', placeholder, 'aria-label': placeholder });
     const hintRow = hints ? h('div', { className: 'lf-chip-hints' }) : null;
+    // THE CHIPS ARE REDRAWN AROUND THE BOX, never the box itself: a focused input taken out of
+    // the page loses its focus, so after "sidecar," the next word typed went nowhere.
     function draw() {
-      box.replaceChildren(...list.map((v, i) => h('span', { className: 'lf-chip' }, [
+      for (const old of [...box.children]) if (old !== input) old.remove();
+      if (input.parentNode !== box) box.append(input);
+      input.before(...list.map((v, i) => h('span', { className: 'lf-chip' }, [
         h('span', { textContent: label(v) }),
         h('button', { type: 'button', className: 'lf-chip-x', title: t('Remove'), onclick: () => { list.splice(i, 1); draw(); } }, [icon('x')]),
-      ])), input);
+      ])));
       paintHints();
       document.dispatchEvent(new CustomEvent('lf-change'));
     }
@@ -252,23 +256,45 @@
       }));
       fitHints();
     }
+    // A LIST IS SEVERAL CHIPS. A comma typed ends a chip, so a comma pasted must too: pasted
+    // whole, "nostr, design, themes" became one chip, and one hashtag of all three joined by
+    // hyphens. Commas, line breaks and a run of #hashtags each split: the comma of every script
+    // the placeholder asks for, Arabic's ، and the full-width ， and 、 of Chinese and Japanese too.
+    const COMMA = /[,،，、]/;
+    const partsOf = (s) => (/^\s*#\S+(\s+#\S+)+\s*$/.test(s) ? s.trim().split(/\s+/) : s.split(/[,،，、\n\r]+/));
     // Only a word that was typed changes anything: leaving an empty box redraws nothing, so the
     // focus Tab is moving lands where it was going.
-    function add() {
-      const typed = input.value;
+    function add(typed = input.value) {
       if (!typed) return;
-      let v = typed.replace(/^#/, '').trim();
-      if (v && canonical) v = canonical(v);
       input.value = '';
-      if (v && !list.some((x) => x.toLowerCase() === v.toLowerCase())) { list.push(v); draw(); }
-      else paintHints();
+      let added = false;
+      for (const part of partsOf(typed)) {
+        let v = part.replace(/^#/, '').trim();
+        if (v && canonical) v = canonical(v);
+        if (v && !list.some((x) => x.toLowerCase() === v.toLowerCase())) { list.push(v); added = true; }
+      }
+      if (added) draw(); else paintHints();
     }
-    input.addEventListener('input', paintHints);
+    // A one-line box drops a pasted line break, so a pasted list is split before it lands.
+    input.addEventListener('paste', (e) => {
+      const text = (e.clipboardData && e.clipboardData.getData('text/plain')) || '';
+      if (partsOf(text).length < 2) return;
+      e.preventDefault();
+      // Not through the box's value: a one-line box takes the line breaks out of it.
+      const a = input.selectionStart ?? input.value.length, b = input.selectionEnd ?? a;
+      add(input.value.slice(0, a) + text + input.value.slice(b));
+    });
+    // A comma that arrives without a key of its own (an input method commits ，or 、) ends the
+    // chip too, once the composition is done.
+    input.addEventListener('input', (e) => { if (!e.isComposing && COMMA.test(input.value)) add(); else paintHints(); });
+    input.addEventListener('compositionend', () => { if (COMMA.test(input.value)) add(); });
     input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(); }
+      // Enter in an input method picks the word; it is not the end of the chip.
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Enter' || COMMA.test(e.key)) { e.preventDefault(); add(); }
       else if (e.key === 'Backspace' && !input.value && list.length) { list.pop(); draw(); }
     });
-    input.addEventListener('blur', add);
+    input.addEventListener('blur', () => add());
     box.addEventListener('click', (e) => { if (e.target === box) input.focus(); });
     draw();
     return { el: h('div', {}, [box, hintRow]), draw };
@@ -889,7 +915,7 @@
   artTitle.addEventListener('input', () => { art.title = artTitle.value; });
   const artSummary = h('textarea', { className: 'lf-summary', rows: 2, placeholder: t('A sentence or two that readers see before they open it') });
   artSummary.addEventListener('input', () => { art.summary = artSummary.value; });
-  const artTopics = chipInput(art.topics, t('Add a topic'));
+  const artTopics = chipInput(art.topics, t('Add topics, separated by commas'));
   const artCover = imagePicker(art.cover, { max: 1, cover: true, labelText: t('Add a cover image'), sub: t('Shown at the top of the article and in link previews') });
   const artBody = h('textarea', { className: 'lf-body', placeholder: t('Write your article. Markdown works: **bold**, ## headings, > quotes.'), 'aria-label': t('Article'), dir: 'auto' });
   artBody.addEventListener('input', () => { art.body = artBody.value; });
@@ -1091,7 +1117,7 @@
   };
   const recIngredients = listEditor(rec.ingredients, { numbered: false, placeholder: t('2 cups flour'), addLabel: t('Add'), label: t('Ingredients') });
   const recDirections = listEditor(rec.directions, { numbered: true, placeholder: t('Describe the next step'), addLabel: t('Add'), label: t('Directions') });
-  const recCategories = chipInput(rec.categories, t('Add a category'), recipeCategoryHints, canonicalCategory, categoryShown);
+  const recCategories = chipInput(rec.categories, t('Add categories, separated by commas'), recipeCategoryHints, canonicalCategory, categoryShown);
   const recSource = h('input', { type: 'url', placeholder: 'https://' });
   recSource.addEventListener('input', () => { rec.source = recSource.value; });
   const recPhotos = imagePicker(rec.photos, {

@@ -2187,7 +2187,6 @@
   "What are you writing?": "คุณกำลังเขียนอะไร?",
   "Title": "ชื่อเรื่อง",
   "A sentence or two that readers see before they open it": "หนึ่งหรือสองประโยคที่ผู้อ่านเห็นก่อนเปิดอ่าน",
-  "Add a topic": "เพิ่มหัวข้อ",
   "Add a cover image": "เพิ่มรูปปก",
   "Shown at the top of the article and in link previews": "แสดงที่ด้านบนของบทความและในตัวอย่างลิงก์",
   "Write your article. Markdown works: **bold**, ## headings, > quotes.": "เขียนบทความของคุณ ใช้ Markdown ได้: **ตัวหนา**, ## หัวเรื่อง, > คำอ้างอิง",
@@ -2207,7 +2206,6 @@
   "Tips, substitutions, the story behind it": "เคล็ดลับ วัตถุดิบทดแทน เรื่องราวเบื้องหลัง",
   "2 cups flour": "แป้ง 2 ถ้วย",
   "Describe the next step": "อธิบายขั้นตอนถัดไป",
-  "Add a category": "เพิ่มหมวดหมู่",
   "Add photos": "เพิ่มรูป",
   "Add a cover photo": "เพิ่มรูปปก",
   "Shown at the top of the recipe and in link previews": "แสดงที่ด้านบนของสูตรอาหารและในตัวอย่างลิงก์",
@@ -2639,5 +2637,7 @@
   "Only http(s) image URLs can be edited.": "แก้ไขได้เฉพาะลิงก์รูปภาพ http(s) เท่านั้น",
   "Could not load this image for editing.": "โหลดรูปภาพนี้เพื่อแก้ไขไม่ได้",
   "Image is too large to edit (max 25 MB).": "รูปภาพใหญ่เกินกว่าจะแก้ไขได้ (สูงสุด 25 MB)",
-  "Only JPEG, PNG, WebP, and GIF images can be edited.": "แก้ไขได้เฉพาะรูปภาพ JPEG, PNG, WebP และ GIF เท่านั้น"
+  "Only JPEG, PNG, WebP, and GIF images can be edited.": "แก้ไขได้เฉพาะรูปภาพ JPEG, PNG, WebP และ GIF เท่านั้น",
+  "Add topics, separated by commas": "เพิ่มหัวข้อ คั่นด้วยจุลภาค",
+  "Add categories, separated by commas": "เพิ่มหมวดหมู่ คั่นด้วยจุลภาค"
 }

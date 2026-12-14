@@ -2260,7 +2260,6 @@
   "What are you writing?": "چه می‌نویسید؟",
   "Title": "عنوان",
   "A sentence or two that readers see before they open it": "یکی دو جمله که خوانندگان پیش از باز کردن می‌بینند",
-  "Add a topic": "افزودن موضوع",
   "Add a cover image": "افزودن تصویر جلد",
   "Shown at the top of the article and in link previews": "در بالای مقاله و در پیش‌نمایش پیوندها نمایش داده می‌شود",
   "Write your article. Markdown works: **bold**, ## headings, > quotes.": "مقالهٔ خود را بنویسید. Markdown کار می‌کند: **پررنگ**، ## سرتیتر، > نقل‌قول.",
@@ -2280,7 +2279,6 @@
   "Tips, substitutions, the story behind it": "نکته‌ها، جایگزین‌ها، داستان پشت آن",
   "2 cups flour": "۲ پیمانه آرد",
   "Describe the next step": "مرحلهٔ بعد را شرح دهید",
-  "Add a category": "افزودن دسته",
   "Add photos": "افزودن عکس",
   "Add a cover photo": "افزودن عکس جلد",
   "Shown at the top of the recipe and in link previews": "در بالای دستور پخت و در پیش‌نمایش پیوندها نمایش داده می‌شود",
@@ -2739,5 +2737,7 @@
   "Only http(s) image URLs can be edited.": "فقط پیوندهای تصویر http(s) قابل ویرایش‌اند.",
   "Could not load this image for editing.": "این تصویر برای ویرایش بارگذاری نشد.",
   "Image is too large to edit (max 25 MB).": "تصویر برای ویرایش خیلی بزرگ است (حداکثر ۲۵ مگابایت).",
-  "Only JPEG, PNG, WebP, and GIF images can be edited.": "فقط تصاویر JPEG، PNG، WebP و GIF قابل ویرایش‌اند."
+  "Only JPEG, PNG, WebP, and GIF images can be edited.": "فقط تصاویر JPEG، PNG، WebP و GIF قابل ویرایش‌اند.",
+  "Add topics, separated by commas": "افزودن موضوع‌ها، جداشده با ویرگول",
+  "Add categories, separated by commas": "افزودن دسته‌ها، جداشده با ویرگول"
 }
