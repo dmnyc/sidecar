@@ -236,16 +236,16 @@ test('the type is bigger, which is the whole point of the page', () => {
   assert.match(rule, /min-height: var\(--compose-pane-h\)/, 'the two panes have to agree on height');
   assert.match(prev, /min-height: var\(--compose-pane-h\)/);
   assert.match(rule, /padding: 18px/);
-  assert.match(css, /--compose-pane-h: 340px/);
+  assert.match(css, /--compose-pane-h: 220px/);
 });
 
 test('A SHORT SCREEN DOES NOT PUT POST BELOW THE FOLD', () => {
   // The card is about 750px tall at rest, which is most of a laptop lid once the browser
   // has taken its chrome. Everything given back here is padding and one pane height:
-  // 240px is still twice what the panel gives you, which is the whole reason to be here.
+  // 160px is still more than the panel gives you, and the editor grows from there.
   const short = css.slice(css.indexOf('@media (max-height: 820px)'));
   const block = short.slice(0, short.indexOf('\n}') + 2);
-  assert.match(block, /--compose-pane-h: 240px/);
+  assert.match(block, /--compose-pane-h: 160px/);
   assert.match(block, /\.compose-body \{ padding: 16px 20px 24px; \}/);
   assert.match(block, /\.compose-sheet \{ gap: 11px; padding: 18px; \}/);
 

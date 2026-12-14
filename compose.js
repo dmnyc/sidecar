@@ -2292,7 +2292,6 @@
     'borderTopWidth', 'borderTopStyle', 'borderTopColor',
     'borderLeftWidth', 'borderLeftStyle', 'borderLeftColor',
     'borderRightWidth', 'borderRightStyle', 'borderRightColor',
-    'backgroundColor', 'backgroundImage',
   ];
   function placeDock() {
     const slot = $('compose-dock-slot');
@@ -2309,7 +2308,7 @@
       el.classList.remove('is-docked');
       el.style.left = el.style.width = '';
       for (const k of DOCK_FROM_SHEET) el.style[k] = '';
-      el.style.removeProperty('--dock-card-r');
+      for (const v of ['--dock-card-r', '--dock-bg-color', '--dock-bg-image']) el.style.removeProperty(v);
       slot.style.minHeight = '';
       document.documentElement.style.scrollPaddingBottom = '';
     }
@@ -2324,6 +2323,10 @@
       // theme's card had a rounded bar, and a white card a dark one.
       const cs = getComputedStyle(sheet);
       for (const k of DOCK_FROM_SHEET) el.style[k] = cs[k];
+      // Its surface goes to the frosted layer under the controls (styles.css), not to the
+      // bar itself, so it can be see-through while the controls are not.
+      el.style.setProperty('--dock-bg-color', cs.backgroundColor);
+      el.style.setProperty('--dock-bg-image', cs.backgroundImage);
       // The small pictures no rounder than the card: square in a square theme.
       el.style.setProperty('--dock-card-r', cs.borderTopLeftRadius);
       // What the browser scrolls into view (the caret on a new line, a focused control)
