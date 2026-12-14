@@ -102,13 +102,18 @@ Decided name: Reads. A fifth icon tab beside Bookmarks, Highlights, Comments and
 - Rows from the account's own kind 30023 on its relays, newest first by `published_at`: cover
   thumbnail, title, a recipe or article mark, the date, and a comment count when there are any
   (a capsule, per the house rule; kind 1111 by `#A`).
-- A row opens the piece in a client that renders it (part 3). Its ⋮ leads with Copy link (that
+- A row opens the piece in a client that renders it (part 3). An article's ⋮ starts with Edit
+  article (below); then it leads with Copy link (that
   client's page) and Copy article address / Copy recipe address (the naddr, which every edit
   keeps), then the event ID and JSON, and ends with Delete article / Delete recipe: two taps, then a kind 5 with
   the `a`, the listed copy's `e` and `k 30023`. No empty replacement is published.
-- **No Edit, and no drafts here, for now.** Editing a published piece is deferred: until we
-  find Sidecar needs its own editor, other clients handle it. Unpublished drafts stay in the
-  composer's own drafts.
+- **Edit article** (from 2026-12-14) opens the article in the full-size composer's Article tab,
+  filled from the event (`articleFromEvent`, longform-events.js): title, summary, cover with its
+  imeta description, topics and body. A note over the form says Publish replaces it, and Publish
+  goes back to the same address with the first `published_at` kept, without the address
+  question. It takes the account's one article draft, so a draft of another piece is replaced
+  only when you say so. A recipe has no Edit: the recipe form cannot read its published
+  markdown back. Unpublished drafts stay in the composer's own drafts, not here.
 - The live sub (`startLibraryLive`, sidepanel.js:18543) adds 30023 so a piece published from
   the full-size tab shows up without a reload.
 
@@ -140,3 +145,5 @@ Fixes to the existing tabs that fall out of the same work:
 4. The bell counts reactions, reposts and zaps on pieces too.
 5. (2026-11-26) Editing a published piece is deferred, and added later only if we find it is
    needed; for now other clients handle it. Reads has no Edit and no drafts. Delete stays.
+6. (2026-12-14) It was needed: an article published with a wrong tag had no way to be
+   corrected from Sidecar. Articles get Edit (above); recipes still do not.

@@ -2639,5 +2639,12 @@
   "Only http(s) image URLs can be edited.": "只能編輯 http(s) 圖片連結。",
   "Could not load this image for editing.": "無法載入這張圖片來編輯。",
   "Image is too large to edit (max 25 MB).": "圖片太大，無法編輯（上限 25 MB）。",
-  "Only JPEG, PNG, WebP, and GIF images can be edited.": "只能編輯 JPEG、PNG、WebP 和 GIF 圖片。"
+  "Only JPEG, PNG, WebP, and GIF images can be edited.": "只能編輯 JPEG、PNG、WebP 和 GIF 圖片。",
+  "Edit article": "編輯文章",
+  "Could not open the article": "無法開啟文章",
+  "Editing your published article. Publishing replaces it.": "您正在編輯已發布的文章。發布後會取代它。",
+  "Editing it replaces your unpublished article “{{title}}”.": "編輯會取代您尚未發布的文章「{{title}}」。",
+  "Editing it replaces your unpublished article.": "編輯會取代您尚未發布的文章。",
+  "Your article is updated.": "您的文章已更新。",
+  "Editing your article published {{date}}. Publishing replaces it.": "您正在編輯於 {{date}} 發布的文章。發布後會取代它。"
 }

@@ -3139,5 +3139,12 @@
   "Only http(s) image URLs can be edited.": "يمكن تعديل روابط الصور http(s) فقط.",
   "Could not load this image for editing.": "تعذر تحميل هذه الصورة لتعديلها.",
   "Image is too large to edit (max 25 MB).": "الصورة أكبر من أن تُعدَّل (الحد الأقصى 25 ميغابايت).",
-  "Only JPEG, PNG, WebP, and GIF images can be edited.": "يمكن تعديل صور JPEG وPNG وWebP وGIF فقط."
+  "Only JPEG, PNG, WebP, and GIF images can be edited.": "يمكن تعديل صور JPEG وPNG وWebP وGIF فقط.",
+  "Edit article": "تعديل المقال",
+  "Could not open the article": "تعذّر فتح المقال",
+  "Editing your published article. Publishing replaces it.": "أنت تعدّل مقالًا منشورًا. النشر سيستبدله.",
+  "Editing it replaces your unpublished article “{{title}}”.": "التعديل سيستبدل مقالك غير المنشور «{{title}}».",
+  "Editing it replaces your unpublished article.": "التعديل سيستبدل مقالك غير المنشور.",
+  "Your article is updated.": "تم تحديث مقالك.",
+  "Editing your article published {{date}}. Publishing replaces it.": "أنت تعدّل مقالك المنشور في {{date}}. النشر سيستبدله."
 }

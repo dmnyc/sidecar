@@ -187,7 +187,8 @@
 
   const state = {
     mode: 'note',
-    article: { title: '', summary: '', cover: [], topics: [], body: '' },
+    // editOf, editPublishedAt: set when this is a published article being edited (takeEdit).
+    article: { title: '', summary: '', cover: [], topics: [], body: '', editOf: '', editPublishedAt: '' },
     recipe: {
       title: '', summary: '', photos: [], notes: '', prep: '', cook: '', servings: '',
       ingredients: [], directions: [], categories: [], source: '',
@@ -1048,7 +1049,33 @@
   writeTab.addEventListener('click', () => { showArticleTab(false); artBody.focus(); });
   previewTab.addEventListener('click', () => showArticleTab(true));
 
+  // Over the form while it holds a published article: when it first went out, what Publish
+  // will do to it, and its address to copy (the naddr every edit keeps; too long to show).
+  const editText = h('p', { className: 'lf-edit-text' });
+  const editCopy = h('button', { type: 'button', className: 'lf-edit-copy', title: t('Copy article address'), 'aria-label': t('Copy article address') }, [icon('copy')]);
+  let editCopyTimer = null;
+  editCopy.addEventListener('click', () => {
+    const NT = window.NostrTools;
+    if (!art.editOf || !owner || !NT || !navigator.clipboard) return;
+    const naddr = NT.nip19.naddrEncode({ kind: EV.KIND, pubkey: owner, identifier: art.editOf, relays: [] });
+    navigator.clipboard.writeText(naddr).then(() => {
+      editCopy.replaceChildren(icon('check'));
+      editCopy.title = t('Copied');
+      clearTimeout(editCopyTimer);
+      editCopyTimer = setTimeout(() => { editCopy.replaceChildren(icon('copy')); editCopy.title = t('Copy article address'); }, 1500);
+    }).catch(() => {});
+  });
+  const editNote = h('div', { className: 'lf-edit-note hidden' }, [editText, editCopy]);
+  function paintEditNote() {
+    editNote.classList.toggle('hidden', !art.editOf);
+    if (!art.editOf) return;
+    const sec = parseInt(art.editPublishedAt, 10);
+    editText.textContent = sec > 0
+      ? t('Editing your article published {{date}}. Publishing replaces it.', { date: window.SidecarI18n.fmtDate(sec * 1000, { dateStyle: 'long', timeStyle: 'short' }) })
+      : t('Editing your published article. Publishing replaces it.');
+  }
   const artWrite = h('div', { className: 'lf-recipe-write lf-article-write' }, [
+    editNote,
     artTitle,
     artCover.el,
     field(t('Summary'), artSummary),
@@ -1287,7 +1314,7 @@
       else target[k] = typeof val === 'string' ? val : v;
     }
   }
-  const BLANK_ARTICLE = { title: '', summary: '', cover: [], topics: [], body: '' };
+  const BLANK_ARTICLE = { title: '', summary: '', cover: [], topics: [], body: '', editOf: '', editPublishedAt: '' };
   const BLANK_RECIPE = { title: '', summary: '', photos: [], notes: '', prep: '', cook: '', servings: '', ingredients: [], directions: [], categories: [], source: '' };
   // When each was last written, for its row in Saved drafts. Not part of the draft itself.
   Object.defineProperty(art, 'savedAt', { value: 0, writable: true, enumerable: false });
@@ -1298,6 +1325,7 @@
     for (const k of ['prep', 'cook', 'servings']) details[k].value = rec[k];
     recPhotos.draw(); artCover.draw(); recIngredients.draw(); recDirections.draw(); recCategories.draw(); artTopics.draw();
     recSourceBox.sync();
+    paintEditNote();
     updateMissing(); updateLength(); markDrafts();
     paintRecipePreview();
     paintArticlePreview();
@@ -1321,7 +1349,9 @@
     // And A RELOAD COMES BACK TO THE TAB IT LEFT (a theme change reloads the page): the
     // tab was kept for this browser tab only, so a new composer tab still opens on Note.
     const hash = location.hash.slice(1);
-    const want = hash || resumeMode;
+    if (hash === 'edit') { try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {} }
+    if (hash === 'edit' && await takeEdit()) { resumeMode = ''; return; }
+    const want = (hash === 'edit' ? '' : hash) || resumeMode;
     resumeMode = '';
     if (want === 'article' || want === 'recipe') {
       if (hash) { try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {} }
@@ -1335,6 +1365,7 @@
     if (!msg || !sender || sender.id !== chrome.runtime.id || !String(sender.url || '').startsWith(chrome.runtime.getURL(''))) return;
     if (msg.type === 'SIDECAR_COMPOSE_MODE' && ['article', 'recipe', 'note'].includes(msg.mode)) setMode(msg.mode);
     else if (msg.type === 'SIDECAR_COMPOSE_MODE' && msg.mode === 'poll') chooseTab('poll');
+    else if (msg.type === 'SIDECAR_COMPOSE_EDIT') takeEdit();
     else if ((msg.type === 'SIDECAR_COMPOSE_OPEN' && msg.showDrafts !== true) || msg.type === 'SIDECAR_COMPOSE_QUOTE') setMode('note', { keepList: true });
   });
   // And a note picked from Saved drafts, here or on the relays: every row outside the
@@ -1426,6 +1457,50 @@
     });
   }
 
+  // AN ARTICLE TO EDIT, handed over from Reads in the panel (sidepanel.js editPiece). The
+  // event waits in session storage for the account it belongs to and is taken once. There is
+  // one article draft per account, so one of a different piece is never replaced unasked;
+  // the same piece already open is left as it is, edits and all. True when it was taken.
+  const EDIT_KEY = 'sidecar_edit_article';
+  async function takeEdit() {
+    let got = null;
+    try { got = (await chrome.storage.session.get(EDIT_KEY))[EDIT_KEY]; } catch (_) {}
+    if (!got || !owner || got.pubkey !== owner || !got.ev || got.ev.pubkey !== owner) return false;
+    // A tab on its receipt has no form on screen: it starts over at #edit, which takes it.
+    if (P() && P().onReceipt && P().onReceipt()) {
+      history.replaceState(null, '', location.pathname + '#edit');
+      location.reload();
+      return true;
+    }
+    try { await chrome.storage.session.remove(EDIT_KEY); } catch (_) {}
+    const draft = EV.articleFromEvent(got.ev);
+    if (!draft) return false;
+    setMode('article');
+    if (hasArticle() && art.editOf === draft.editOf) return true;
+    if (hasArticle() && !(await askReplaceDraft(art.title.trim()))) return true;
+    fill(art, draft, BLANK_ARTICLE);
+    paintForms();
+    showArticleTab(false);
+    scheduleSave();
+    return true;
+  }
+  function askReplaceDraft(title) {
+    return new Promise((resolve) => {
+      const done = (v) => { confirmRow.classList.add('hidden'); confirmRow.replaceChildren(); resolve(v); };
+      confirmRow.replaceChildren(
+        h('p', { className: 'confirm-msg', textContent: title
+          ? t('Editing it replaces your unpublished article “{{title}}”.', { title })
+          : t('Editing it replaces your unpublished article.') }),
+        h('div', { className: 'lf-confirm-actions' }, [
+          h('button', { type: 'button', className: 'danger', textContent: t('Replace it'), onclick: () => done(true) }),
+          h('button', { type: 'button', className: 'ghost', textContent: t('Cancel'), onclick: () => done(false) }),
+        ]),
+      );
+      confirmRow.classList.remove('hidden');
+      confirmRow.querySelector('button').focus();
+    });
+  }
+
   // A picture in Preview, with the composer's ALT chip on it: ✓ when it has a description.
   function withAltChip(img, onclick) {
     const wrap = h('span', { className: 'lf-preview-img' });
@@ -1492,10 +1567,13 @@
       if (!go) return;
       const now = Math.floor(Date.now() / 1000);
       const obj = kind === 'article' ? art : rec;
-      let d = kind === 'article' ? EV.articleIdentifier(art.title, now) : EV.recipeIdentifier(rec.title, now);
+      // AN EDIT goes back where it came from, keeping the date it first went out: the note over
+      // the form has said all along that publishing replaces it.
+      const editing = kind === 'article' && !!art.editOf;
+      let d = editing ? art.editOf : kind === 'article' ? EV.articleIdentifier(art.title, now) : EV.recipeIdentifier(rec.title, now);
       // NEVER A SILENT REPLACE. A 30023 at an address the account already used replaces that
       // article everywhere, so look first, and ask.
-      const found = await api.findOwn(d);
+      const found = editing ? [] : await api.findOwn(d);
       if (found.length) {
         const newest = found.reduce((a, b) => (b.created_at > a.created_at ? b : a));
         const choice = await askAddress(kind, titleOf(newest) || d);
@@ -1519,7 +1597,7 @@
         ...SC.imetaTagsForMedia(pics),
       ];
       const template = kind === 'article'
-        ? EV.articleTemplate(art, { now, d, extra })
+        ? EV.articleTemplate(art, { now, d, extra, publishedAt: editing ? parseInt(art.editPublishedAt, 10) || now : now })
         : EV.recipeTemplate(rec, { now, d, extra });
       const { signed, report } = await api.send(template);
       // Out: the draft goes, as a note's does once a relay has it.
@@ -1531,7 +1609,7 @@
       if (kind === 'recipe') links.push({ label: t('View on Zap Cooking'), href: 'https://zap.cooking/r/' + naddr, primary: true });
       links.push({ label: t('Open in {{client}}', { client: 'Jumble' }), href: 'https://jumble.social/notes/' + naddr, primary: kind === 'article' });
       await api.showPosted(signed, report, {
-        title: kind === 'article' ? t('Your article is live.') : t('Your recipe is live.'),
+        title: editing ? t('Your article is updated.') : kind === 'article' ? t('Your article is live.') : t('Your recipe is live.'),
         links,
       });
     } catch (e) {

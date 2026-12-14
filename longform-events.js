@@ -156,9 +156,44 @@
     for (let n = 2; ; n++) if (!set.has(`${d}-${n}`)) return `${d}-${n}`;
   }
 
+  // A PUBLISHED ARTICLE, BACK AS THE FORM THAT WROTE IT, to edit. `editOf` and
+  // `editPublishedAt` are what the edit keeps: the address it replaces and the time it first
+  // went out, so readers sorted by date do not see an old piece as new. The cover keeps what
+  // its imeta said of it (the description most of all). null for anything that is not an article.
+  function articleFromEvent(ev) {
+    if (!ev || ev.kind !== KIND || !Array.isArray(ev.tags)) return null;
+    const all = (name) => ev.tags.filter((tg) => Array.isArray(tg) && tg[0] === name && typeof tg[1] === 'string');
+    const one = (name) => (all(name)[0] || [])[1] || '';
+    const d = one('d');
+    if (!d || all('t').some((tg) => tg[1] === RECIPE_TAG)) return null;
+    const cover = [];
+    const image = one('image').trim();
+    if (/^https?:\/\/\S+$/i.test(image)) {
+      const pic = { url: image };
+      const meta = ev.tags.find((tg) => Array.isArray(tg) && tg[0] === 'imeta' && tg.slice(1).includes('url ' + image));
+      for (const part of meta ? meta.slice(1) : []) {
+        const sp = String(part).indexOf(' ');
+        const k = String(part).slice(0, sp), v = String(part).slice(sp + 1);
+        if (sp > 0 && ['alt', 'x', 'dim', 'blurhash'].includes(k)) pic[k] = v;
+        else if (sp > 0 && k === 'm') pic.mime = v;
+      }
+      cover.push(pic);
+    }
+    const published = parseInt(one('published_at'), 10);
+    return {
+      title: one('title'),
+      summary: one('summary'),
+      cover,
+      topics: [...new Set(all('t').map((tg) => tg[1]).filter(Boolean))],
+      body: typeof ev.content === 'string' ? ev.content : '',
+      editOf: d,
+      editPublishedAt: String(published > 0 ? published : ev.created_at || ''),
+    };
+  }
+
   const api = {
     KIND, RECIPE_TAG, articleIdentifier, recipeIdentifier, tagSlug, recipeTag, sourceUrl, recipeMarkdown,
-    articleTemplate, recipeTemplate, eventBytes, nextIdentifier,
+    articleTemplate, recipeTemplate, eventBytes, nextIdentifier, articleFromEvent,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SidecarLongformEvents = api;

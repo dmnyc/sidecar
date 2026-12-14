@@ -2839,5 +2839,12 @@
   "Only http(s) image URLs can be edited.": "Solo se pueden editar enlaces de imagen http(s).",
   "Could not load this image for editing.": "No se pudo cargar esta imagen para editarla.",
   "Image is too large to edit (max 25 MB).": "La imagen es demasiado grande para editarla (máx. 25 MB).",
-  "Only JPEG, PNG, WebP, and GIF images can be edited.": "Solo se pueden editar imágenes JPEG, PNG, WebP y GIF."
+  "Only JPEG, PNG, WebP, and GIF images can be edited.": "Solo se pueden editar imágenes JPEG, PNG, WebP y GIF.",
+  "Edit article": "Editar artículo",
+  "Could not open the article": "No se pudo abrir el artículo",
+  "Editing your published article. Publishing replaces it.": "Estás editando un artículo publicado. Publicar lo reemplaza.",
+  "Editing it replaces your unpublished article “{{title}}”.": "Editarlo reemplaza tu artículo sin publicar «{{title}}».",
+  "Editing it replaces your unpublished article.": "Editarlo reemplaza tu artículo sin publicar.",
+  "Your article is updated.": "Tu artículo está actualizado.",
+  "Editing your article published {{date}}. Publishing replaces it.": "Estás editando tu artículo publicado el {{date}}. Publicar lo reemplaza."
 }

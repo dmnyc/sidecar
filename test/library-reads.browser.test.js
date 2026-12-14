@@ -143,13 +143,14 @@ test('one kind only: no picker; nothing published: says where they will show; a 
   });
 });
 
-// THE ⋮ ON A PIECE: copy where it opens and its address, and delete it. No Edit: editing a published
-// piece is deferred, and other clients handle it for now.
+// THE ⋮ ON A PIECE: edit an article (edit-article.browser.test.js follows it into the composer),
+// copy where it opens and its address, and delete it. A recipe has no Edit: the recipe form
+// cannot read its published markdown back.
 const rowOf = (title) => `[...document.querySelectorAll('${PANE} .bm-item')].find((r) => r.innerText.includes(${JSON.stringify(title)}))`;
 const menuItems = (title) => `[...${rowOf(title)}.querySelectorAll('.notif-more-item')]`;
 const openMenu = (x, title) => x.evaluate(`${rowOf(title)}.querySelector('.item-actions .notif-more-btn').click()`);
 
-test('a piece’s ⋮ copies its link and address and deletes it in two taps, by address; there is no Edit', opts, async (t) => {
+test('a piece’s ⋮ edits an article, copies its link and address and deletes it in two taps, by address', opts, async (t) => {
   await withExtension(t, { settings: { defaultClient: 'yakihonne' } }, async (x) => {
     seed(x);
     await x.reload();
@@ -157,10 +158,13 @@ test('a piece’s ⋮ copies its link and address and deletes it in two taps, by
     await x.waitFor(`${titles}.length === 4`, 15000);
     await openMenu(x, 'An essay, edited');
     const labels = await x.evaluate(`${menuItems('An essay, edited')}.map((e) => e.textContent)`);
-    // The link and the address lead, and the two identifiers sit together.
-    assert.deepEqual(labels.slice(0, 4), ['Copy link', 'Copy article address', 'Copy event ID', 'Copy event JSON'], JSON.stringify(labels));
+    // Edit first; then the link and the address, and the two identifiers sit together.
+    assert.deepEqual(labels.slice(0, 5), ['Edit article', 'Copy link', 'Copy article address', 'Copy event ID', 'Copy event JSON'], JSON.stringify(labels));
     assert.equal(labels[labels.length - 1], 'Delete article');
-    assert.ok(!labels.some((l) => /edit/i.test(l)), 'an Edit item: ' + JSON.stringify(labels));
+    await openMenu(x, 'Pea soup');
+    const recipeLabels = await x.evaluate(`${menuItems('Pea soup')}.map((e) => e.textContent)`);
+    assert.ok(!recipeLabels.some((l) => /edit/i.test(l)), 'a recipe offers Edit: ' + JSON.stringify(recipeLabels));
+    await openMenu(x, 'Pea soup');
 
     const item = (label) => `${menuItems('An essay, edited')}.find((e) => e.textContent === ${JSON.stringify(label)})`;
     const copied = async (label) => {

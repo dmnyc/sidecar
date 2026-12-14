@@ -2639,5 +2639,12 @@
   "Only http(s) image URLs can be edited.": "編集できるのは http(s) の画像リンクだけです。",
   "Could not load this image for editing.": "この画像を編集用に読み込めませんでした。",
   "Image is too large to edit (max 25 MB).": "画像が大きすぎて編集できません（最大 25 MB）。",
-  "Only JPEG, PNG, WebP, and GIF images can be edited.": "編集できるのは JPEG、PNG、WebP、GIF の画像だけです。"
+  "Only JPEG, PNG, WebP, and GIF images can be edited.": "編集できるのは JPEG、PNG、WebP、GIF の画像だけです。",
+  "Edit article": "記事を編集",
+  "Could not open the article": "記事を開けませんでした",
+  "Editing your published article. Publishing replaces it.": "公開済みの記事を編集しています。公開すると置き換わります。",
+  "Editing it replaces your unpublished article “{{title}}”.": "編集すると、未公開の記事「{{title}}」が置き換わります。",
+  "Editing it replaces your unpublished article.": "編集すると、未公開の記事が置き換わります。",
+  "Your article is updated.": "記事を更新しました。",
+  "Editing your article published {{date}}. Publishing replaces it.": "{{date}}に公開した記事を編集しています。公開すると置き換わります。"
 }

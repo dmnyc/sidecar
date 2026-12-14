@@ -1914,6 +1914,8 @@
     inPoll: () => pollSlot,
     // A tab on its receipt has no editor to move, so it starts over on the draft asked for.
     openPoll: (on) => (receiptShown ? location.replace(location.pathname + (on ? '?poll' : '')) : switchToDraft(null, !!on)),
+    // For Edit article from Reads (longform.js takeEdit): a tab on its receipt starts over on it.
+    onReceipt: () => !!receiptShown,
     mentionEditor: (opts) => composer.createMentionEditor(opts),
     neventFor: (signed, relays) => neventFor(signed, relays),
     // The account's chosen reader for a note, as the note receipt links it: { href, label }.

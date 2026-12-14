@@ -2739,5 +2739,12 @@
   "Only http(s) image URLs can be edited.": "صرف http(s) تصویری لنکس میں ترمیم کی جا سکتی ہے۔",
   "Could not load this image for editing.": "اس تصویر کو ترمیم کے لیے لوڈ نہیں کیا جا سکا۔",
   "Image is too large to edit (max 25 MB).": "تصویر ترمیم کے لیے بہت بڑی ہے (زیادہ سے زیادہ 25 MB)۔",
-  "Only JPEG, PNG, WebP, and GIF images can be edited.": "صرف JPEG، PNG، WebP اور GIF تصاویر میں ترمیم کی جا سکتی ہے۔"
+  "Only JPEG, PNG, WebP, and GIF images can be edited.": "صرف JPEG، PNG، WebP اور GIF تصاویر میں ترمیم کی جا سکتی ہے۔",
+  "Edit article": "مضمون میں ترمیم کریں",
+  "Could not open the article": "مضمون نہیں کھل سکا",
+  "Editing your published article. Publishing replaces it.": "آپ ایک شائع شدہ مضمون میں ترمیم کر رہے ہیں۔ شائع کرنے سے وہ بدل جائے گا۔",
+  "Editing it replaces your unpublished article “{{title}}”.": "ترمیم سے آپ کا غیر شائع شدہ مضمون “{{title}}” بدل جائے گا۔",
+  "Editing it replaces your unpublished article.": "ترمیم سے آپ کا غیر شائع شدہ مضمون بدل جائے گا۔",
+  "Your article is updated.": "آپ کا مضمون اپ ڈیٹ ہو گیا۔",
+  "Editing your article published {{date}}. Publishing replaces it.": "آپ {{date}} کو شائع ہونے والے اپنے مضمون میں ترمیم کر رہے ہیں۔ شائع کرنے سے وہ بدل جائے گا۔"
 }

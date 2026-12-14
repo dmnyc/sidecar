@@ -2739,5 +2739,12 @@
   "Only http(s) image URLs can be edited.": "Csak http(s) képhivatkozások szerkeszthetők.",
   "Could not load this image for editing.": "Ezt a képet nem sikerült betölteni szerkesztésre.",
   "Image is too large to edit (max 25 MB).": "A kép túl nagy a szerkesztéshez (max. 25 MB).",
-  "Only JPEG, PNG, WebP, and GIF images can be edited.": "Csak JPEG, PNG, WebP és GIF képek szerkeszthetők."
+  "Only JPEG, PNG, WebP, and GIF images can be edited.": "Csak JPEG, PNG, WebP és GIF képek szerkeszthetők.",
+  "Edit article": "Cikk szerkesztése",
+  "Could not open the article": "Nem sikerült megnyitni a cikket",
+  "Editing your published article. Publishing replaces it.": "Egy közzétett cikket szerkeszt. A közzététel lecseréli.",
+  "Editing it replaces your unpublished article “{{title}}”.": "A szerkesztés lecseréli a még közzé nem tett cikkét: „{{title}}”.",
+  "Editing it replaces your unpublished article.": "A szerkesztés lecseréli a még közzé nem tett cikkét.",
+  "Your article is updated.": "A cikk frissült.",
+  "Editing your article published {{date}}. Publishing replaces it.": "A(z) {{date}} időpontban közzétett cikkét szerkeszti. A közzététel lecseréli."
 }
