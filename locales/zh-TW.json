@@ -2635,5 +2635,9 @@
   "Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.": "任何讀取此內容的人都可能控制您的錢包或帳戶。一旦允許，此網站之後可再次讀取相同內容而不再詢問。",
   "wants to read your wallet connection": "想要讀取您的錢包連線",
   "Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.": "應用程式會讀取它來連接您的錢包，例如登入或還原錢包時。只有在您剛在這裡這麼做時才允許。此網站不會再詢問。",
-  "Allow": "允許"
+  "Allow": "允許",
+  "Only http(s) image URLs can be edited.": "只能編輯 http(s) 圖片連結。",
+  "Could not load this image for editing.": "無法載入這張圖片來編輯。",
+  "Image is too large to edit (max 25 MB).": "圖片太大，無法編輯（上限 25 MB）。",
+  "Only JPEG, PNG, WebP, and GIF images can be edited.": "只能編輯 JPEG、PNG、WebP 和 GIF 圖片。"
 }

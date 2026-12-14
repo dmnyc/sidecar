@@ -2735,5 +2735,9 @@
   "Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.": "هر کسی که این را بخواند می‌تواند کنترل کیف‌پول یا حساب شما را به دست بگیرد. وقتی اجازه دهید، این سایت می‌تواند همین را دوباره بدون پرسیدن بخواند.",
   "wants to read your wallet connection": "می‌خواهد اتصال کیف‌پول شما را بخواند",
   "Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.": "برنامه‌ها این را می‌خوانند تا کیف‌پول شما را وصل کنند، مثلاً هنگام ورود یا بازیابی کیف‌پول. فقط اگر همین الان این کار را اینجا انجام دادید اجازه دهید. این سایت دوباره نمی‌پرسد.",
-  "Allow": "اجازه دادن"
+  "Allow": "اجازه دادن",
+  "Only http(s) image URLs can be edited.": "فقط پیوندهای تصویر http(s) قابل ویرایش‌اند.",
+  "Could not load this image for editing.": "این تصویر برای ویرایش بارگذاری نشد.",
+  "Image is too large to edit (max 25 MB).": "تصویر برای ویرایش خیلی بزرگ است (حداکثر ۲۵ مگابایت).",
+  "Only JPEG, PNG, WebP, and GIF images can be edited.": "فقط تصاویر JPEG، PNG، WebP و GIF قابل ویرایش‌اند."
 }

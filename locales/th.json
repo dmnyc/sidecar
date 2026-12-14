@@ -2635,5 +2635,9 @@
   "Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.": "ใครก็ตามที่อ่านข้อมูลนี้สามารถควบคุมกระเป๋าเงินหรือบัญชีของคุณได้ เมื่อคุณอนุญาตแล้ว เว็บไซต์นี้จะอ่านข้อมูลเดิมได้อีกโดยไม่ต้องถาม",
   "wants to read your wallet connection": "ต้องการอ่านการเชื่อมต่อกระเป๋าเงินของคุณ",
   "Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.": "แอปอ่านข้อมูลนี้เพื่อเชื่อมต่อกระเป๋าเงินของคุณ เช่น ตอนเข้าสู่ระบบหรือกู้คืนกระเป๋าเงิน อนุญาตเฉพาะเมื่อคุณเพิ่งทำเช่นนั้นที่นี่ เว็บไซต์นี้จะไม่ถามอีก",
-  "Allow": "อนุญาต"
+  "Allow": "อนุญาต",
+  "Only http(s) image URLs can be edited.": "แก้ไขได้เฉพาะลิงก์รูปภาพ http(s) เท่านั้น",
+  "Could not load this image for editing.": "โหลดรูปภาพนี้เพื่อแก้ไขไม่ได้",
+  "Image is too large to edit (max 25 MB).": "รูปภาพใหญ่เกินกว่าจะแก้ไขได้ (สูงสุด 25 MB)",
+  "Only JPEG, PNG, WebP, and GIF images can be edited.": "แก้ไขได้เฉพาะรูปภาพ JPEG, PNG, WebP และ GIF เท่านั้น"
 }

@@ -356,9 +356,10 @@ test('THE PUBLISHERS COMPOSE; THE UPLOADS NEVER TOUCH THE EDITOR', () => {
     const taps = name === 'sidepanel.js'
       ? src.match(/scheduleSave\(\);\n\s*updatePostState\(\);\n\s*renderThumbs\(\);/g) || []
       : src.match(/scheduleSave\(\);\n\s*paintCount\(\);\n\s*renderThumbs\(\);/g) || [];
-    // Each includes the pasted quote that no relay showed and Memeify's Apply/Reset; the tab
-    // adds the Quote the panel hands it while it holds the draft (takeQuote).
-    const want = 11;
+    // Each includes the pasted quote that no relay showed and Memeify's one repaint (Apply
+    // and Reset both end in memeifySlot's onChange); the tab adds the Quote the panel hands
+    // it while it holds the draft (takeQuote).
+    const want = 10;
     assert.equal(taps.length, want, name + ' repaints the button at every media change (found ' + taps.length + ')');
   }
 });
@@ -381,7 +382,7 @@ test('THE REFERENCE DRAWER SAYS WHERE THE ATTACHMENTS GO', () => {
   // And the copy affordance rides the row, in the icon slot: a URL in a reference
   // drawer that cannot leave it is a tease.
   // The row is built once and shared with the pictures' own list in the strip.
-  assert.match(fn, /buildUrlRow\(m\.url\)/);
+  assert.match(fn, /buildUrlRow\(m\.url[,)]/);
   const row = core.slice(core.indexOf('function buildUrlRow'), core.indexOf('function buildAttachmentsLabel'));
   assert.match(row, /compose-media-copy/);
   assert.match(row, /copyWithCheck\(cp, url\)/);

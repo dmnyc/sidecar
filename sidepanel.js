@@ -18732,6 +18732,9 @@
       activePubkey: () => state.activePubkey,
       ownAccounts: () => (state && state.accounts) || [],
       onUploadNotice: (message) => toast(message, 'info'),
+      // How Memeify reads a linked picture: the core's own guarded fetch. A page embedding the
+      // composer elsewhere passes its own (a same-origin proxy); the bytes are checked either way.
+      fetchRemoteImage: (url) => window.SidecarCore.fetchRemoteImageForMemeify(url),
       // Settings → Reduce motion. The countdown's digits re-enter per glyph, which is
       // exactly the kind of thing that setting is for.
       reduceBalanceMotion: () => reduceBalanceMotion,
@@ -20435,7 +20438,9 @@
           alt.textContent = m.alt ? '✓ ALT' : '+ ALT';
           alt.addEventListener('click', () => openAltEditor(i));
           cell.append(alt);
-          if (SCore.isMemeableSlot(m) && window.SidecarMemeify) {
+          // A link Memeify can read wears the same pill; its picture is fetched when tapped.
+          const remoteMeme = SCore.isRemoteMemeableSlot(m);
+          if ((SCore.isMemeableSlot(m) || remoteMeme) && window.SidecarMemeify) {
             const memeLabel = m.memed ? t('Edit meme text') : t('Memeify');
             const memeBtn = h('button', {
               className: 'compose-thumb-meme' + (m.memed ? ' has-meme' : ''),
@@ -20444,7 +20449,8 @@
               type: 'button',
             });
             memeBtn.append(icon('type'), h('span', { className: 'compose-thumb-meme-sep', 'aria-hidden': 'true' }), icon('crop'));
-            memeBtn.addEventListener('click', () => openMemeifyFor(i));
+            if (remoteMeme) SCore.markRemoteMemeButton(memeBtn, m.url);
+            memeBtn.addEventListener('click', () => { if (!memeBtn.disabled) openMemeifyFor(i); });
             cell.append(memeBtn);
           }
             // THE STRIP REORDERS BY MORE THAN DRAG. HTML5 drag-and-drop never fires
@@ -20512,39 +20518,21 @@
         updatePostState();
         renderThumbs();
       }
-      async function openMemeifyFor(i) {
-        const m = draft.media[i];
-        const SCore = window.SidecarCore;
-        if (!m || !SCore.isMemeableSlot(m) || !window.SidecarMemeify) return;
-        if (SCore.isStagedUploading(m.localId)) return;
-        closeAltEditor();
-        const data = await SCore.readStagedMeme(m);
-        if (!data) {
-          toast(t('This picture is no longer saved in this browser. Remove it, or add it again.'), 'error');
-          renderThumbs();
-          return;
-        }
-        try {
-          await window.SidecarMemeify.open({
-            ...data,
-            onApply: async (rendered) => {
-              await SCore.saveStagedMeme(m, rendered);
-              scheduleSave();
-              updatePostState();
-              renderThumbs();
-              if (!previewPane.classList.contains('hidden')) renderPreview();
-            },
-            onReset: async () => {
-              await SCore.clearStagedMeme(m);
-              scheduleSave();
-              updatePostState();
-              renderThumbs();
-              if (!previewPane.classList.contains('hidden')) renderPreview();
-            },
-          });
-        } catch (e) {
-          toast(e && e.message ? e.message : t('Could not decode the image.'), 'error');
-        }
+      // Memeify for the picture in slot i, staged or a link: the lifecycle is the core's
+      // (memeifySlot), shared with the full-size composer.
+      function openMemeifyFor(i) {
+        return window.SidecarCore.memeifySlot(draft.media[i], {
+          getMedia: () => draft.media,
+          forPubkey: () => postPubkey,
+          closeAlt: () => closeAltEditor(),
+          onError: (msg) => toast(msg, 'error'),
+          onChange: () => {
+            scheduleSave();
+            updatePostState();
+            renderThumbs();
+            if (!previewPane.classList.contains('hidden')) renderPreview();
+          },
+        });
       }
       const mediaDrawer = buildMediaDrawer(() => draft.media, {
         getText: () => draft.text,

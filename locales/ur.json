@@ -2735,5 +2735,9 @@
   "Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.": "اسے پڑھنے والا کوئی بھی شخص آپ کے والٹ یا اکاؤنٹ کو کنٹرول کر سکتا ہے۔ ایک بار اجازت دینے کے بعد، یہ سائٹ اسے پوچھے بغیر دوبارہ پڑھ سکتی ہے۔",
   "wants to read your wallet connection": "آپ کے والٹ کنکشن کو پڑھنا چاہتی ہے",
   "Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.": "ایپس آپ کا والٹ جوڑنے کے لیے اسے پڑھتی ہیں، جیسے لاگ ان کرتے یا والٹ بحال کرتے وقت۔ اجازت صرف تب دیں جب آپ نے ابھی یہاں ایسا کیا ہو۔ یہ سائٹ دوبارہ نہیں پوچھے گی۔",
-  "Allow": "اجازت دیں"
+  "Allow": "اجازت دیں",
+  "Only http(s) image URLs can be edited.": "صرف http(s) تصویری لنکس میں ترمیم کی جا سکتی ہے۔",
+  "Could not load this image for editing.": "اس تصویر کو ترمیم کے لیے لوڈ نہیں کیا جا سکا۔",
+  "Image is too large to edit (max 25 MB).": "تصویر ترمیم کے لیے بہت بڑی ہے (زیادہ سے زیادہ 25 MB)۔",
+  "Only JPEG, PNG, WebP, and GIF images can be edited.": "صرف JPEG، PNG، WebP اور GIF تصاویر میں ترمیم کی جا سکتی ہے۔"
 }

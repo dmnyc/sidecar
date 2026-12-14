@@ -596,6 +596,9 @@
     activePubkey: () => state.activePubkey,
     ownAccounts: () => (state && state.accounts) || [],
     onUploadNotice: (message) => toast(message, 'info'),
+    // How Memeify reads a linked picture: the core's own guarded fetch. A page embedding the
+    // composer elsewhere passes its own (a same-origin proxy); the bytes are checked either way.
+    fetchRemoteImage: (url) => SC.fetchRemoteImageForMemeify(url),
     // Settings → Reduce motion. The countdown's digits re-enter per glyph, which is
     // exactly the kind of thing that setting is for.
     reduceBalanceMotion: () => reduceMotion,
@@ -2501,7 +2504,9 @@
       alt.textContent = m.alt ? '✓ ALT' : '+ ALT';
       alt.addEventListener('click', () => openAltEditor(i));
       cell.append(alt);
-      if (SC.isMemeableSlot(m) && window.SidecarMemeify) {
+      // A link Memeify can read wears the same pill; its picture is fetched when tapped.
+      const remoteMeme = SC.isRemoteMemeableSlot(m);
+      if ((SC.isMemeableSlot(m) || remoteMeme) && window.SidecarMemeify) {
         const memeLabel = m.memed ? t('Edit meme text') : t('Memeify');
         const memeBtn = h('button', {
           className: 'compose-thumb-meme' + (m.memed ? ' has-meme' : ''),
@@ -2510,7 +2515,8 @@
           type: 'button',
         });
         memeBtn.append(icon('type'), h('span', { className: 'compose-thumb-meme-sep', 'aria-hidden': 'true' }), icon('crop'));
-        memeBtn.addEventListener('click', () => openMemeifyFor(i));
+        if (remoteMeme) SC.markRemoteMemeButton(memeBtn, m.url);
+        memeBtn.addEventListener('click', () => { if (!memeBtn.disabled) openMemeifyFor(i); });
         cell.append(memeBtn);
       }
       // THE STRIP REORDERS BY MORE THAN DRAG. HTML5 drag-and-drop never fires
@@ -2576,36 +2582,20 @@
     paintCount();
     renderThumbs();
   }
-  async function openMemeifyFor(i) {
-    const m = draft.media[i];
-    if (!m || !SC.isMemeableSlot(m) || !window.SidecarMemeify) return;
-    if (SC.isStagedUploading(m.localId)) return;
-    closeAltEditor();
-    const data = await SC.readStagedMeme(m);
-    if (!data) {
-      toast(t('This picture is no longer saved in this browser. Remove it, or add it again.'), 'error');
-      renderThumbs();
-      return;
-    }
-    try {
-      await window.SidecarMemeify.open({
-        ...data,
-        onApply: async (rendered) => {
-          await SC.saveStagedMeme(m, rendered);
-          scheduleSave();
-          paintCount();
-          renderThumbs();
-        },
-        onReset: async () => {
-          await SC.clearStagedMeme(m);
-          scheduleSave();
-          paintCount();
-          renderThumbs();
-        },
-      });
-    } catch (e) {
-      toast(e && e.message ? e.message : t('Could not decode the image.'), 'error');
-    }
+  // Memeify for the picture in slot i, staged or a link: the lifecycle is the core's
+  // (memeifySlot), shared with the panel's composer.
+  function openMemeifyFor(i) {
+    return SC.memeifySlot(draft.media[i], {
+      getMedia: () => draft.media,
+      forPubkey: () => activePostPubkey(),
+      closeAlt: () => closeAltEditor(),
+      onError: (msg) => toast(msg, 'error'),
+      onChange: () => {
+        scheduleSave();
+        paintCount();
+        renderThumbs();
+      },
+    });
   }
   const mediaDrawer = SC.buildMediaDrawer(() => draft.media, {
     getText: () => draft.text,
