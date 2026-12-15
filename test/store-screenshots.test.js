@@ -15,7 +15,7 @@ const { personasFor, historyFor, EXPECTED_NPUB } = require(path.join(DIR, 'perso
 const { slotsFor, manifest } = require(path.join(DIR, 'layout.js'));
 const { runSteps } = require(path.join(DIR, 'recipes.js'));
 const { pageFor } = require(path.join(DIR, 'compose.js'));
-const { interfaceFiles } = require(path.join(DIR, 'needed.js'));
+const { interfaceFiles, captureFiles, compareRuns } = require(path.join(DIR, 'needed.js'));
 const { openVault, loadGlobals } = require(path.join(DIR, 'capture.js'));
 
 const NT = loadGlobals();
@@ -242,6 +242,68 @@ test('interface files are what the gallery can show, and nothing else triggers a
   ]);
   assert.deepEqual(hits, ['sidepanel.js', 'sidepanel.html', 'styles.css', 'welcome.html', 'welcome.js', 'wallets.css', 'prompt.js', 'themes/ben-day.css', 'icons/sidecar-logo.svg', 'fonts/x.woff2']);
   assert.deepEqual(interfaceFiles(['themes-notes.md', 'subdir/sidepanel.js', 'mysidepanel.js']), [], 'only the real files, not look-alikes');
+});
+
+test('a change to what the capture draws is named, and the checker, its README and the recipes are not', () => {
+  assert.deepEqual(captureFiles([
+    'scripts/store-screenshots/capture.js', 'scripts/store-screenshots/manifest.json', 'scripts/store-screenshots/personas.js',
+    'test/helpers/real-extension.js', 'scripts/store-screenshots/needed.js', 'scripts/store-screenshots/README.md',
+    'scripts/store-screenshots/recipes.js', 'sidepanel.js',
+  ]), ['scripts/store-screenshots/capture.js', 'scripts/store-screenshots/manifest.json', 'scripts/store-screenshots/personas.js', 'test/helpers/real-extension.js']);
+});
+
+// A plain 8-bit RGB PNG, `w` by `h`, dark, with `lit` pixels along the top rows turned white.
+function writePng(file, { w = 40, h = 40, lit = 0 } = {}) {
+  const zlib = require('node:zlib');
+  const raw = Buffer.alloc((w * 3 + 1) * h, 17);
+  for (let y = 0; y < h; y++) raw[y * (w * 3 + 1)] = 0;   // filter: none
+  for (let n = 0; n < lit; n++) { const y = Math.floor(n / w), x = n % w; raw.fill(255, y * (w * 3 + 1) + 1 + x * 3, y * (w * 3 + 1) + 1 + x * 3 + 3); }
+  const crc = (buf) => { let c = ~0; for (const b of buf) { c ^= b; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); } return ~c >>> 0; };
+  const chunk = (type, body) => { const len = Buffer.alloc(4); len.writeUInt32BE(body.length); const tb = Buffer.concat([Buffer.from(type, 'latin1'), body]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(tb)); return Buffer.concat([len, tb, c]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]));
+}
+
+// A run's folder as run.js writes it: the five images for Chrome, the same for Firefox, and the scenes in panels/.
+// `lit` gives a picture some white pixels, by its name relative to the folder.
+function fakeRun(lit = {}, { skip = [] } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'needed-run-'));
+  const scenes = ['lock', 'welcome', 'accounts', 'wallet', 'welcome-clean', 'apps', 'wallet-setup', 'wallets', 'approve-login', 'approve-pay'].map((s) => 'panels/' + s + '.png');
+  for (const name of [...manifest.images.flatMap((im) => [im.file, 'firefox/' + im.file]), ...scenes]) {
+    if (!skip.includes(name)) writePng(path.join(dir, name), { lit: lit[name] || 0 });
+  }
+  return dir;
+}
+const changedImages = (r) => r.gallery.filter((g) => !g.same).map((g) => g.name).sort();
+
+test('two runs that draw the same pictures need no pass, and a sparkle’s worth of drift still counts as the same', () => {
+  assert.deepEqual(changedImages(compareRuns(fakeRun(), fakeRun())), []);
+  assert.deepEqual(changedImages(compareRuns(fakeRun(), fakeRun({ 'panels/welcome-clean.png': 11, 'store-2-apps.png': 11 }))), []);
+});
+
+test('a changed gallery image is named, in the browser it changed in', () => {
+  const r = compareRuns(fakeRun(), fakeRun({ 'firefox/store-3-wallets.png': 200 }));
+  assert.deepEqual(changedImages(r), ['firefox/store-3-wallets.png']);
+  assert.equal(r.gallery.find((g) => g.name === 'firefox/store-3-wallets.png').pixels, 200);
+});
+
+test('a scene that changed marks every image drawn from it, even where scaling hides it in the image', () => {
+  // The wallet setup panel changed by 43 pixels at full size, and store-3 shows it shrunk under the allowance.
+  const r = compareRuns(fakeRun(), fakeRun({ 'panels/wallet-setup.png': 43 }));
+  assert.deepEqual(changedImages(r), ['firefox/store-3-wallets.png', 'store-3-wallets.png']);
+  assert.deepEqual(r.gallery.find((g) => g.name === 'store-3-wallets.png').scenes, ['wallet-setup']);
+  // A scene in the four-panel image, and an approval card beside the client's page.
+  assert.deepEqual(changedImages(compareRuns(fakeRun(), fakeRun({ 'panels/lock.png': 100 }))), ['firefox/store-1-panels.png', 'store-1-panels.png']);
+  assert.deepEqual(changedImages(compareRuns(fakeRun(), fakeRun({ 'panels/approve-pay.png': 100 }))), ['firefox/store-5-pay.png', 'store-5-pay.png']);
+});
+
+test('a picture one run did not draw counts as changed, never as the same', () => {
+  const r = compareRuns(fakeRun({}, { skip: ['store-4-signin.png'] }), fakeRun());
+  const row = r.gallery.find((g) => g.name === 'store-4-signin.png');
+  assert.equal(row.same, false);
+  assert.equal(row.missing, 'before');
+  assert.equal(compareRuns(fakeRun(), fakeRun({}, { skip: ['panels/apps.png'] })).scenes.find((s) => s.name === 'panels/apps.png').same, false);
 });
 
 // ---- recipe steps for a signed-in client ----
