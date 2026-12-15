@@ -8304,6 +8304,43 @@ window.SidecarCore = (function () {
     }
   }
 
+  // A QUOTED ARTICLE IS SHOWN BY ITS FACE: the cover, the title and the summary its author
+  // gave it (NIP-23's image, title and summary tags), the way a reader's client shows it.
+  // The title alone said nothing about what was being quoted. Long-form only (and its
+  // drafts); any other event keeps its text. Null when the article names none of the three,
+  // so the caller falls back to the text. The cover must be an http(s) address: the tag is
+  // the author's, and anything else is not a picture this page should fetch.
+  const ARTICLE_KINDS = new Set([30023, 30024]);
+  function articleFace(ev) {
+    if (!ev || !ARTICLE_KINDS.has(ev.kind)) return null;
+    const tag = (k) => {
+      const tg = (ev.tags || []).find((x) => x[0] === k && typeof x[1] === 'string');
+      return tg ? tg[1].trim() : '';
+    };
+    const image = tag('image');
+    const face = { title: tag('title'), summary: tag('summary'), image: /^https?:\/\/\S+$/i.test(image) ? image : '' };
+    return face.title || face.summary || face.image ? face : null;
+  }
+  // `compact`: the cover as a thumbnail beside the words (the Quoting block, which the panel
+  // keeps short); otherwise across the top, as a reader sees it (the preview's card). The
+  // words go in as text, never markup: a title and a summary are the author's, not ours.
+  function articleFaceEl(face, compact) {
+    const kids = [];
+    if (face.image) {
+      const im = h('img', { className: 'article-face-cover', alt: '', loading: 'lazy', decoding: 'async' });
+      im.referrerPolicy = 'no-referrer'; // the same privacy the note's own pictures get
+      im.addEventListener('error', () => im.remove());
+      im.src = face.image;
+      kids.push(im);
+    }
+    const words = h('div', { className: 'article-face-words' }, [
+      face.title ? h('div', { className: 'article-face-title', textContent: face.title, dir: 'auto' }) : null,
+      face.summary ? h('div', { className: 'article-face-summary', textContent: face.summary, dir: 'auto' }) : null,
+    ]);
+    kids.push(words);
+    return h('div', { className: 'article-face' + (compact ? ' is-compact' : '') }, kids);
+  }
+
   function renderEmbedCard(el, ev) {
     el.classList.remove('loading');
     el.textContent = '';
@@ -8317,11 +8354,16 @@ window.SidecarCore = (function () {
         h('span', { className: 'embed-time', textContent: relTime((ev.created_at || 0) * 1000) }),
       ]),
     ]);
-    const titleTag = (ev.tags || []).find((t) => t[0] === 'title');
-    const text = (titleTag && titleTag[1]) || ev.content || '';
-    const body = h('div', { className: 'embed-body' });
-    renderNoteText(body, text, 280);
-    el.append(head, body);
+    const face = articleFace(ev);
+    if (face) {
+      el.append(head, articleFaceEl(face, false));
+    } else {
+      const titleTag = (ev.tags || []).find((t) => t[0] === 'title');
+      const text = (titleTag && titleTag[1]) || ev.content || '';
+      const body = h('div', { className: 'embed-body' });
+      renderNoteText(body, text, 280);
+      el.append(head, body);
+    }
     deps.fetchPreviewProfile(ev.pubkey).then((p) => {
       if (!p) return;
       if (p.picture) deps.applyAvatar(av, { picture: p.picture });
@@ -8421,6 +8463,22 @@ window.SidecarCore = (function () {
         return;
       }
       kindEl.textContent = t('kind {{kind}}', { kind: ev.kind });
+      const face = articleFace(ev);
+      if (face) {
+        // An article's face is already short: no clip, no Show more.
+        block.classList.add('is-article');
+        body.innerHTML = '';
+        body.append(articleFaceEl(face, true));
+      } else paintText(ev);
+      name.textContent = deps.shortNpub(deps.NT.nip19.npubEncode(ev.pubkey));
+      deps.fetchPreviewProfile(ev.pubkey).then((p) => {
+        if (!block.isConnected || !p) return;
+        if (p.name) name.textContent = p.name;
+        if (p.picture) deps.applyAvatar(av, p);
+      }).catch(() => {});
+    };
+    // A note's text, clipped at QUOTE_BLOCK_CAP with Show more.
+    const paintText = (ev) => {
       const titleTag = (ev.tags || []).find((tg) => tg[0] === 'title');
       const full = (titleTag && titleTag[1]) || ev.content || '';
       let open = quoteOpen.has(ref);
@@ -8449,12 +8507,6 @@ window.SidecarCore = (function () {
         block.classList.toggle('is-clipped', !open && clipped);
         block.append(toggle);
       });
-      name.textContent = deps.shortNpub(deps.NT.nip19.npubEncode(ev.pubkey));
-      deps.fetchPreviewProfile(ev.pubkey).then((p) => {
-        if (!block.isConnected || !p) return;
-        if (p.name) name.textContent = p.name;
-        if (p.picture) deps.applyAvatar(av, p);
-      }).catch(() => {});
     };
 
     const r = quotedRef(ref);

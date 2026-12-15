@@ -2810,6 +2810,17 @@
     // Hidden: the Poll tab opens the poll's own draft instead of adding one to the note.
     pollEditor.addBtn.classList.add('compose-poll-add');
     row.append(addBtn, gifPicker.addBtn, emojiPicker.addBtn, pollEditor.addBtn, powBtn, fileInput);
+    // THE DOCK'S TOOLS BUTTON. Floating over a long note, the bar had nothing at its start
+    // until something was attached, and the toolbar (Media, GIF, Emoji, Poll, proof of work)
+    // was above the fold. A tap scrolls the page down to that row, Post in its place below it,
+    // and the bar settles back into the card. It only points the way: every tool stays where
+    // it is. styles.css shows it on the floating bar only.
+    const dockTools = SC.composeToolBtn('chevron-down', t('Tools'));
+    dockTools.classList.add('compose-dock-tools');
+    dockTools.addEventListener('click', () => {
+      $('compose-dock-slot').scrollIntoView({ block: 'end', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    });
+    $('compose-dock-strip').before(dockTools);
     // Below the toolbar rather than inside it: the editor is a form, and the row is a
     // row of buttons.
     row.after(pollEditor.wrap);

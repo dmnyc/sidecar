@@ -37,7 +37,7 @@ test('Tab out of a recipe category box goes on to the suggestions, and a half-ty
     const tab = await openCompose(x);
     await pickMode(tab, 'Recipe');
     await sleep(400);
-    const BOX = `[...document.querySelectorAll('.lf-recipe .lf-chip-input')].find((i) => i.placeholder === 'Add a category')`;
+    const BOX = `[...document.querySelectorAll('.lf-recipe .lf-chip-input')].find((i) => i.placeholder === 'Add categories, separated by commas')`;
     const firstHint = () => tab.evaluate(`(() => { const b = ${BOX}.closest('.lf-chips').nextElementSibling.querySelector('.lf-chip-hint:not(.hidden)'); return b ? 'lf-chip-hint|' + b.textContent.trim() : null; })()`);
     assert.ok(await firstHint(), 'no suggestions under the box');
 

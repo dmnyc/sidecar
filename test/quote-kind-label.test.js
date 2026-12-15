@@ -81,6 +81,9 @@ function quoteWorld({ cachedEvent = null, lookedUp = undefined } = {}) {
   });
   const src = lift(/const QUOTE_BLOCK_CAP = \d+;/, 'QUOTE_BLOCK_CAP') + '\n' +
     lift(/function h\(tag, props, children\) \{[\s\S]*?\n  \}/, 'h') + '\n' +
+    lift(/const ARTICLE_KINDS = [^\n]*/, 'ARTICLE_KINDS') + '\n' +
+    lift(/function articleFace\(ev\) \{[\s\S]*?\n  \}/, 'articleFace') + '\n' +
+    lift(/function articleFaceEl\(face, compact\) \{[\s\S]*?\n  \}/, 'articleFaceEl') + '\n' +
     lift(/function buildQuoteBlock\(ref, ctl\) \{[\s\S]*?\n  \}/, 'buildQuoteBlock') + '\n' +
     'globalThis.buildQuoteBlock = buildQuoteBlock;';
   vm.createContext(ctx);
