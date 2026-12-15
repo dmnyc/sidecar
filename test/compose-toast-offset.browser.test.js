@@ -11,8 +11,11 @@ const { startExtension, CHROME, sleep } = require('./helpers/real-extension');
 
 const opts = { skip: CHROME ? false : 'no Chrome found', timeout: 120000 };
 
-const measure = `(() => {
+// Measured once the toast has finished sliding in: on a busy machine a reading taken
+// mid-animation came out a pixel short.
+const measure = `(async () => {
   const t = [...document.querySelectorAll('#toasts .toast')].pop();
+  await Promise.all(t.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})));
   const d = document.querySelector('.compose-dock');
   const tr = t.getBoundingClientRect(), dr = d.getBoundingClientRect();
   return { text: t.textContent.trim(), fromFloor: Math.round(innerHeight - tr.bottom), docked: d.classList.contains('is-docked'),
