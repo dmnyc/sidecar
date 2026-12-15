@@ -267,3 +267,46 @@ test('the cloud marks a draft changed since it was saved to relays, and posting 
     assert.deepEqual(x.errors, []);
   } finally { x.close(); }
 });
+
+test('a draft deleted in another app leaves Saved drafts when the relays are checked', opts, async (t) => {
+  let x;
+  try { x = await startExtension(); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+  try {
+    await x.reload();
+    const { enc } = selfCipher();
+    const now = Math.floor(Date.now() / 1000);
+    x.put({ kind: 10002, created_at: now - 500, tags: [['r', x.relay.url]], content: '' }, 'me');
+    x.put({ kind: 10013, created_at: now - 400, tags: [], content: enc(JSON.stringify([['relay', x.relay.url]])) }, 'me');
+    // A note set aside here, saved to the relays an hour ago, then deleted in another app
+    // with a NIP-09 kind 5. The relay honored it, so the kind 5 is all that is left there.
+    const aside = { text: 'Deleted on my phone', media: [], savedAt: Date.now() - 3600e3, shelved: true };
+    const sum = await x.evaluate(`SidecarCore.draftSum(${JSON.stringify(aside)})`);
+    // And the note open in the composer, saved there too and deleted the same way: it stays
+    // on screen and in the store, and only loses its cloud.
+    const current = { text: 'Started in the panel', media: [], savedAt: Date.now() };
+    const curSum = await x.evaluate(`SidecarCore.draftSum(${JSON.stringify(current)})`);
+    await x.message({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: {
+      [x.me]: { ...current, relay: { d: 'gone-2', k: 1, at: now - 3600, sum: curSum } },
+      [x.me + '|n:1']: { ...aside, relay: { d: 'gone-1', k: 1, at: now - 3600, sum } },
+    } });
+    x.put({ kind: 5, created_at: now - 60, tags: [['a', '31234:' + x.me + ':gone-1'], ['a', '31234:' + x.me + ':gone-2'], ['k', '31234']], content: '' }, 'me');
+
+    await x.evaluate(click('#compose-note-btn'));
+    await x.waitFor(clickText('#modal button', 'Resume draft'));
+    await x.waitFor(`!!document.querySelector('#modal .compose-drafts-btn:not(.hidden)')`);
+    assert.ok(await x.evaluate(click('#modal .compose-drafts-btn')));
+    const listed = `[...document.querySelectorAll('#modal .saved-draft-snip')].some((e) => e.textContent === 'Deleted on my phone')`;
+    await x.waitFor(listed);
+    assert.equal(await x.evaluate(`!!document.querySelector('#modal .saved-draft-current .saved-draft-mark')`), true, 'the open note had no cloud to begin with');
+    assert.ok(await x.evaluate(clickText('#modal .relay-drafts-btn', 'Check your relays')));
+    await x.waitFor(`!(${listed})`);
+    const after = (await x.message({ type: 'SIDECAR_SECRET_GET', store: 'drafts' })).result;
+    assert.equal(after[x.me + '|n:1'], undefined, 'the deleted draft is still in the store');
+    assert.equal(after[x.me].text, 'Started in the panel', 'the note open in the composer was deleted');
+    assert.equal(after[x.me].relay, undefined, 'the open note still points at a deleted relay draft');
+    await x.waitFor(`!document.querySelector('#modal .saved-draft-current .saved-draft-mark')`);
+    // Nothing published: a deletion seen is not a deletion made.
+    assert.equal(x.relay.events.filter((e) => e.kind === 31234).length, 0);
+    assert.deepEqual(x.errors, []);
+  } finally { x.close(); }
+});

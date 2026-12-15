@@ -19626,6 +19626,7 @@
       });
       const pane = buildRelayDraftsPane({
         relays: relayDrafts, pubkey, localDrafts: all,
+        openKeys: [dkey],
         nameFor: draftPersonName,
         setupRelays: relayDraftSetupRelays,
         notify: toast,

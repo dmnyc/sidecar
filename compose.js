@@ -1142,6 +1142,8 @@
     const nameFor = (pk) => fetchPreviewProfile(pk).then((p) => (p && p.name) || null);
     const relayPane = SC.buildRelayDraftsPane({
       relays: relayDrafts, pubkey, localDrafts: all, nameFor,
+      // The draft on screen here, and the one the panel is writing.
+      openKeys: [dkey, inPanel],
       setupRelays: () => targetRelays(pubkey),
       notify: toast,
       onChanged: () => paintSavedDrafts(),

@@ -6439,6 +6439,8 @@ window.SidecarCore = (function () {
   // the blanked ones (deleted) and the expired ones (NIP-40). Newest FIRST, and the blank
   // or the expiry judged on that newest copy, so an older copy on a slower relay cannot
   // bring a deleted draft back. A kind outside RELAY_DRAFT_KINDS is counted, not listed.
+  // The blanked ones come back too, as { d, at }: a draft deleted in another app, which the
+  // local copies pointing at it have to hear about (reconcileRelayDeletions).
   function liveRelayDrafts(events, selfPubkey, now) {
     const byD = new Map();
     for (const ev of events || []) {
@@ -6449,10 +6451,11 @@ window.SidecarCore = (function () {
       if (!cur || ev.created_at > cur.created_at || (ev.created_at === cur.created_at && ev.id > cur.id)) byD.set(d, ev);
     }
     const live = [];
+    const blanks = [];
     let otherKinds = 0;
     const otherKindCounts = {}; // kind -> how many, so a count can say which kinds
-    for (const ev of byD.values()) {
-      if (!ev.content) continue;
+    for (const [d, ev] of byD) {
+      if (!ev.content) { blanks.push({ d, at: ev.created_at }); continue; }
       const exp = Number(tagValue(ev.tags, 'expiration'));
       if (exp && exp <= now) continue;
       const k = Number(tagValue(ev.tags, 'k'));
@@ -6460,7 +6463,7 @@ window.SidecarCore = (function () {
       live.push(ev);
     }
     live.sort((a, b) => b.created_at - a.created_at);
-    return { live, otherKinds, otherKindCounts };
+    return { live, blanks, otherKinds, otherKindCounts };
   }
 
   // Each live wrap opened: decrypted to self, parsed, and mapped into the composer's
@@ -6475,16 +6478,17 @@ window.SidecarCore = (function () {
       try { plain = await decrypt(ev.content); } catch (_) { plain = null; }
       // Another client blanks a draft by encrypting nothing, which opens to an empty string:
       // a deleted draft, not one that cannot be opened.
-      if (typeof plain === 'string' && !plain.trim()) return { blank: true };
+      if (typeof plain === 'string' && !plain.trim()) return { blank: true, d, at: ev.created_at };
       try { inner = JSON.parse(plain); } catch (_) { inner = null; }
       const draft = inner && Number(inner.kind) === k ? draftFromEvent(inner, selfPubkey) : null;
       // Another client deletes by writing a wrap that still decrypts but holds an empty
       // note: nothing to continue, and nothing the person would want listed.
-      if (draft && !draftHasContent(draft)) return { blank: true };
+      if (draft && !draftHasContent(draft)) return { blank: true, d, at: ev.created_at };
       return draft ? { d, k, at: ev.created_at, draft: { ...draft, savedAt: ev.created_at * 1000 } } : null;
     }));
     const items = opened.filter((o) => o && !o.blank);
-    return { items, unopenable: opened.filter((o) => !o).length };
+    const blanks = opened.filter((o) => o && o.blank).map((o) => ({ d: o.d, at: o.at }));
+    return { items, blanks, unopenable: opened.filter((o) => !o).length };
   }
 
   // The private relay list's content: a JSON array of tags, ["relay", "wss://…"] the
@@ -6545,6 +6549,55 @@ window.SidecarCore = (function () {
   function relayDraftIsLocal(all, pubkey, item) {
     return Object.keys(all || {}).some((k) => (k === pubkey || k.startsWith(pubkey + '|'))
       && all[k] && all[k].relay && all[k].relay.d === item.d && (all[k].relay.at || 0) >= item.at);
+  }
+
+  // NIP-09 deletions of the account's relay drafts: kind 5s by the account whose `a` tag names
+  // 31234:<pubkey>:<d>. The newest per d, as { d, at }. Another author's kind 5, and an `a`
+  // for another kind or another author, delete nothing.
+  function relayDraftDeletions(events, selfPubkey) {
+    const prefix = RELAY_DRAFT_KIND + ':' + selfPubkey + ':';
+    const newest = new Map();
+    for (const ev of events || []) {
+      if (!ev || ev.kind !== 5 || ev.pubkey !== selfPubkey || !Array.isArray(ev.tags)) continue;
+      for (const tg of ev.tags) {
+        if (!Array.isArray(tg) || tg[0] !== 'a' || typeof tg[1] !== 'string' || !tg[1].startsWith(prefix)) continue;
+        const d = tg[1].slice(prefix.length);
+        if ((newest.get(d) || -1) < ev.created_at) newest.set(d, ev.created_at);
+      }
+    }
+    return [...newest].map(([d, at]) => ({ d, at }));
+  }
+
+  // DELETED IN ANOTHER APP: a draft saved to relays from here, then posted or deleted
+  // elsewhere, kept its local copy, and its cloud still said "Saved to your relays", one tap
+  // from publishing the deleted draft again under the same d. Each local copy pointing at a
+  // d deleted AFTER it was saved there is treated as adoptRelayDraft treats an older copy:
+  // dropped when it has not been edited since, kept without the pointer when it has (the
+  // edit is new work, and it is no longer on relays). A deletion at or before the copy's
+  // own save is older news, and a live copy newer than the deletion (saved again since)
+  // means the d is not deleted. A draft open in a composer (`keep`) is never deleted out
+  // from under it, only unpointed: it is on screen, and its autosave would write it back.
+  // Mutates `all`; returns how many copies changed.
+  function reconcileRelayDeletions(all, pubkey, deletions, live, keep) {
+    const open = new Set((keep || []).filter(Boolean));
+    const deletedAt = new Map();
+    for (const x of deletions || []) {
+      if (x && typeof x.d === 'string' && (deletedAt.get(x.d) || -1) < x.at) deletedAt.set(x.d, x.at);
+    }
+    for (const it of live || []) {
+      if (it && deletedAt.has(it.d) && (it.at || 0) > deletedAt.get(it.d)) deletedAt.delete(it.d);
+    }
+    let changed = 0;
+    for (const k of Object.keys(all || {})) {
+      if (!(k === pubkey || k.startsWith(pubkey + '|'))) continue;
+      const cur = all[k];
+      if (!cur || !cur.relay || !deletedAt.has(cur.relay.d)) continue;
+      if (deletedAt.get(cur.relay.d) <= (cur.relay.at || 0)) continue;
+      if (!open.has(k) && cur.relay.sum && draftSum(cur) === cur.relay.sum) delete all[k];
+      else { const { relay: _gone, ...rest } = cur; all[k] = rest; }
+      changed++;
+    }
+    return changed;
   }
 
   // A read that can say NOBODY ANSWERED, for a page with a bare SimplePool (the tab).
@@ -6885,16 +6938,52 @@ window.SidecarCore = (function () {
       return { events, answered };
     }
 
+    // NIP-09 deletions naming the account's drafts (kind 5, `a` = 31234:<pubkey>:<d>), asked
+    // only for the d's local copies point at, 100 coordinates a query. Best effort: a relay
+    // that does not answer, or a query that fails, deletes nothing.
+    async function queryDraftDeletions(relays, pubkey, ds) {
+      const coords = ds.map((d) => RELAY_DRAFT_KIND + ':' + pubkey + ':' + d);
+      const events = [];
+      for (let i = 0; i < coords.length; i += 100) {
+        try {
+          const res = await io.query(relays, { kinds: [5], authors: [pubkey], '#a': coords.slice(i, i + 100) });
+          if (res && res.events) events.push(...res.events);
+        } catch (_) { /* nothing deleted on a read that failed */ }
+      }
+      return relayDraftDeletions(events, pubkey);
+    }
+
     // The drafts on the account's private relays, read on request. A list read fresh
     // each time it is asked for, since that is the whole point of asking.
-    async function list(pubkey) {
+    // opts.keep: the store keys open in a composer just now (see reconcileRelayDeletions).
+    async function list(pubkey, opts) {
       const { pr, relays } = await draftRelays(pubkey, true);
       // Nothing to read from: no private list and no write relays, or none that answered.
       if (!relays.length) return { status: pr.status === 'ok' ? 'unreachable' : pr.status };
       const { events, answered } = await queryDraftWraps(relays, pubkey);
       if (!answered) return { status: 'unreachable', relays };
-      const { live, otherKinds, otherKindCounts } = liveRelayDrafts(events, pubkey, nowSecs());
+      const { live, blanks, otherKinds, otherKindCounts } = liveRelayDrafts(events, pubkey, nowSecs());
       const opened = await openRelayDrafts(live, (c) => decrypt(pubkey, c), pubkey);
+      // DELETED ELSEWHERE: the blanks, plain and encrypted, and the NIP-09 deletions naming a
+      // d a local copy points at. A relay that honors a kind 5 drops the wrap and keeps the
+      // kind 5, so that is all there is to read for a draft deleted that way.
+      const deletions = [...blanks, ...opened.blanks];
+      let all = await readStore();
+      const pointed = new Set();
+      for (const k of Object.keys(all)) {
+        if ((k === pubkey || k.startsWith(pubkey + '|')) && all[k] && all[k].relay && typeof all[k].relay.d === 'string') pointed.add(all[k].relay.d);
+      }
+      const nip09 = await queryDraftDeletions(relays, pubkey, [...pointed]);
+      deletions.push(...nip09);
+      // A wrap a kind 5 covers is deleted too, on a relay that kept it anyway.
+      const struck = new Map(nip09.map((x) => [x.d, x.at]));
+      opened.items = opened.items.filter((it) => !(struck.has(it.d) && (it.at || 0) <= struck.get(it.d)));
+      let reconciled = 0;
+      if (deletions.some((x) => pointed.has(x.d))) {
+        all = await readStore(); // read again just before writing: the composer autosaves meanwhile
+        reconciled = reconcileRelayDeletions(all, pubkey, deletions, opened.items, opts && opts.keep);
+        if (reconciled) await writeStore(all);
+      }
       // Marked as read from the account's relays, so it is blanked there too (see blank).
       // Not the ones already posted or deleted here whose blank has not landed (markGone):
       // those are tried again, quietly, and kept out of sight while they wait. A copy
@@ -6911,7 +7000,7 @@ window.SidecarCore = (function () {
         else unmarkGone(pubkey, w.d).catch(() => {});
       }
       const unopenable = opened.unopenable;
-      const out = { status: 'ok', relays, items, otherKinds, otherKindCounts, unopenable };
+      const out = { status: 'ok', relays, items, otherKinds, otherKindCounts, unopenable, reconciled };
       listed.set(pubkey, out);
       return out;
     }
@@ -6991,6 +7080,7 @@ window.SidecarCore = (function () {
   //   onChanged()  the local list changed (a save marked a row); repaint it
   //   setupRelays() the relays to offer when there are no private ones
   //   notify(message, kind)  the page's toast
+  //   openKeys     optional: the store keys a composer has open, never deleted by a list read
   // }
   // Returns { el, saveEntry }, saveEntry being what the local list's cloud calls.
   //
@@ -7079,13 +7169,18 @@ window.SidecarCore = (function () {
       shown = PAGE;
       body.replaceChildren(hint(t('Checking your relays…')));
       let res;
-      try { res = await d.relays.list(d.pubkey); }
+      try { res = await d.relays.list(d.pubkey, { keep: d.openKeys }); }
       catch (e) {
         body.replaceChildren(hint((e && e.message) || RELAY_STATUS_TEXT.unreachable()));
         return;
       }
       if (res.status !== 'ok') paintStatus(res.status);
-      else paintList(res);
+      else {
+        paintList(res);
+        // Local copies deleted in another app went or lost their cloud: the local list
+        // repaints, and this pane with it, from the list just read.
+        if (res.reconciled) d.onChanged();
+      }
     }
 
     async function open(item) {
@@ -9565,6 +9660,7 @@ window.SidecarCore = (function () {
     RELAY_DRAFT_KIND, PRIVATE_RELAYS_KIND, RELAY_DRAFT_KINDS, RELAY_DRAFT_TTL_SECS,
     draftToEvent, draftFromEvent, splitDraftContent, relayDraftWrap, relayDraftBlank, newRelayDraftId,
     draftSum, relayGoneStore, liveRelayDrafts, openRelayDrafts, parsePrivateRelayList, adoptRelayDraft, relayDraftIsLocal,
+    relayDraftDeletions, reconcileRelayDeletions,
     queryAnswered, installRelayDrafts, buildRelayDraftsPane,
     publishFailed, publishRefusal, publishToRelays, groupRefusals, PUBLISH_CAP_MS,
     refusalLines, acceptedLine, relayReportNode, CHECK_CAP_MS, checkPublishedEvent, relayCheckNode,
