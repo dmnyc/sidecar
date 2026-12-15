@@ -6861,6 +6861,9 @@ html:has(#view-approval:not(.hidden)) .toasts {
   bottom: auto;
   top: 14px;
 }
+/* The full-size composer has no compose button to clear, so its toasts sit 24px off the
+   floor. A toast may pass over the dock for its few seconds; that is fine. */
+.compose-page .toasts { bottom: 24px; }
 .toast {
   display: flex;
   align-items: center;
