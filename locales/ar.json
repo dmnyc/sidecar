@@ -3146,5 +3146,6 @@
   "Editing it replaces your unpublished article “{{title}}”.": "التعديل سيستبدل مقالك غير المنشور «{{title}}».",
   "Editing it replaces your unpublished article.": "التعديل سيستبدل مقالك غير المنشور.",
   "Your article is updated.": "تم تحديث مقالك.",
-  "Editing your article published {{date}}. Publishing replaces it.": "أنت تعدّل مقالك المنشور في {{date}}. النشر سيستبدله."
+  "Editing your article published {{date}}. Publishing replaces it.": "أنت تعدّل مقالك المنشور في {{date}}. النشر سيستبدله.",
+  "An archive of open AI models and datasets indexed on Nostr relays, with no central server.": "أرشيف لنماذج ذكاء اصطناعي مفتوحة ومجموعات بيانات مفهرسة على مرحّلات Nostr، بلا خادم مركزي."
 }

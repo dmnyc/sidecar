@@ -2646,5 +2646,6 @@
   "Editing it replaces your unpublished article “{{title}}”.": "수정하면 게시하지 않은 글 “{{title}}”이(가) 대체돼요.",
   "Editing it replaces your unpublished article.": "수정하면 게시하지 않은 글이 대체돼요.",
   "Your article is updated.": "글이 업데이트됐어요.",
-  "Editing your article published {{date}}. Publishing replaces it.": "{{date}}에 게시한 글을 수정하고 있어요. 게시하면 대체돼요."
+  "Editing your article published {{date}}. Publishing replaces it.": "{{date}}에 게시한 글을 수정하고 있어요. 게시하면 대체돼요.",
+  "An archive of open AI models and datasets indexed on Nostr relays, with no central server.": "Nostr 릴레이에 색인된 오픈 AI 모델과 데이터셋 아카이브로, 중앙 서버가 없습니다."
 }

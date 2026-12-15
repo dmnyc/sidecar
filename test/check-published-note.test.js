@@ -416,10 +416,14 @@ test('full-size composer receipt checks all published relays and swaps report in
   assert.equal(closeX.id, 'compose-x');
   assert.equal(closeX.title, 'Close this tab');
   const actions = sheet.children.find((k) => k.classes.has('compose-done-actions'));
-  const againBtn = sheet.children.find((k) => k.classes.has('compose-cancel'));
+  // The bottom row of quiet links: Write another, then Open saved drafts.
+  const moreRow = sheet.children.find((k) => k.classes.has('compose-done-more'));
+  assert.ok(moreRow, 'the quiet links row sits at the bottom of the receipt');
+  const againBtn = moreRow.children.find((k) => k.classes.has('compose-cancel'));
   assert.ok(againBtn, 'Write another sits in the bottom subtle link slot');
   assert.equal(againBtn.textContent, 'Write another');
-  assert.ok(sheet.children.indexOf(actions) < sheet.children.indexOf(againBtn), 'Write another sits below the action buttons');
+  assert.ok(moreRow.children.find((k) => k.classes.has('compose-done-drafts')), 'Open saved drafts sits beside it');
+  assert.ok(sheet.children.indexOf(actions) < sheet.children.indexOf(moreRow), 'Write another sits below the action buttons');
   const linksRow = sheet.children.find((k) => k.classes.has('compose-done-links'));
   assert.ok(linksRow, 'utility links row appears on the receipt');
   assert.ok(sheet.children.indexOf(linksRow) < sheet.children.indexOf(actions), 'links row sits above the action buttons');

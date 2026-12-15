@@ -2646,5 +2646,6 @@
   "Editing it replaces your unpublished article “{{title}}”.": "การแก้ไขจะแทนที่บทความที่ยังไม่เผยแพร่ของคุณ “{{title}}”",
   "Editing it replaces your unpublished article.": "การแก้ไขจะแทนที่บทความที่ยังไม่เผยแพร่ของคุณ",
   "Your article is updated.": "อัปเดตบทความของคุณแล้ว",
-  "Editing your article published {{date}}. Publishing replaces it.": "คุณกำลังแก้ไขบทความที่เผยแพร่เมื่อ {{date}} การเผยแพร่จะแทนที่บทความเดิม"
+  "Editing your article published {{date}}. Publishing replaces it.": "คุณกำลังแก้ไขบทความที่เผยแพร่เมื่อ {{date}} การเผยแพร่จะแทนที่บทความเดิม",
+  "An archive of open AI models and datasets indexed on Nostr relays, with no central server.": "คลังโมเดล AI แบบเปิดและชุดข้อมูลที่จัดทำดัชนีไว้บนรีเลย์ Nostr โดยไม่มีเซิร์ฟเวอร์กลาง"
 }

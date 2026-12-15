@@ -367,6 +367,9 @@
     // Works: the last line of Ode to the West Wind, published with Prometheus Unbound
     // (1820). A poet the list did not already have.
     { text: 'If Winter comes, can Spring be far behind?', who: 'Percy Bysshe Shelley, 1820' },
+    // 1.20.5. Checked against the Project Gutenberg text of Common Sense (1776), from its
+    // appendix. A writer the list did not already have.
+    { text: 'We have it in our power to begin the world over again.', who: 'Thomas Paine, 1776' },
   ];
 
   // NEVER THE SAME ONE TWICE RUNNING. Independent draws from a short list collide often
