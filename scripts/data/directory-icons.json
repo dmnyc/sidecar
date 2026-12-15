@@ -223,6 +223,13 @@
     "url": "https://nostr-proto.org/nostr-proto-logo.png",
     "kind": "png"
   },
+  "nostrface": {
+    "name": "NostrFace",
+    "domain": "nostrface.co",
+    "from": "site",
+    "url": "https://nostrface.co/apple-touch-icon.png",
+    "kind": "png"
+  },
   "nostrhub": {
     "name": "NostrHub",
     "domain": "nostrhub.io",

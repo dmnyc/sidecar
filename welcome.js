@@ -625,6 +625,16 @@ function apps() {
     flush: true,
     desc: t('A Nostr web client built around permanent identities, key rotation, and clean relay feeds.'),
   },
+  {
+    name: 'NostrFace',
+    url: 'https://nostrface.co',
+    domain: 'nostrface.co',
+    cat: 'tools',
+    // Their touch icon is an opaque dark square tile that fills its frame, so flush.
+    icon: 'icons/apps/nostrface.png', // a copy of https://nostrface.co/apple-touch-icon.png
+    flush: true,
+    desc: t('An archive of open AI models and datasets indexed on Nostr relays, with no central server.'),
+  },
   ];
 }
 

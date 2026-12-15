@@ -2746,5 +2746,6 @@
   "Editing it replaces your unpublished article “{{title}}”.": "ترمیم سے آپ کا غیر شائع شدہ مضمون “{{title}}” بدل جائے گا۔",
   "Editing it replaces your unpublished article.": "ترمیم سے آپ کا غیر شائع شدہ مضمون بدل جائے گا۔",
   "Your article is updated.": "آپ کا مضمون اپ ڈیٹ ہو گیا۔",
-  "Editing your article published {{date}}. Publishing replaces it.": "آپ {{date}} کو شائع ہونے والے اپنے مضمون میں ترمیم کر رہے ہیں۔ شائع کرنے سے وہ بدل جائے گا۔"
+  "Editing your article published {{date}}. Publishing replaces it.": "آپ {{date}} کو شائع ہونے والے اپنے مضمون میں ترمیم کر رہے ہیں۔ شائع کرنے سے وہ بدل جائے گا۔",
+  "An archive of open AI models and datasets indexed on Nostr relays, with no central server.": "کھلے AI ماڈلز اور ڈیٹا سیٹس کا ایک آرکائیو، جو Nostr ریلے پر انڈیکس ہے، بغیر کسی مرکزی سرور کے۔"
 }

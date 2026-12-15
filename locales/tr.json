@@ -2746,5 +2746,6 @@
   "Editing it replaces your unpublished article “{{title}}”.": "Düzenlemek, yayınlanmamış makaleniz “{{title}}” yerine geçer.",
   "Editing it replaces your unpublished article.": "Düzenlemek, yayınlanmamış makalenizin yerine geçer.",
   "Your article is updated.": "Makaleniz güncellendi.",
-  "Editing your article published {{date}}. Publishing replaces it.": "{{date}} tarihinde yayınladığınız makaleyi düzenliyorsunuz. Yayınlarsanız onun yerini alır."
+  "Editing your article published {{date}}. Publishing replaces it.": "{{date}} tarihinde yayınladığınız makaleyi düzenliyorsunuz. Yayınlarsanız onun yerini alır.",
+  "An archive of open AI models and datasets indexed on Nostr relays, with no central server.": "Nostr relay’lerinde dizinlenen açık yapay zekâ modelleri ve veri kümelerinden oluşan, merkezi sunucusu olmayan bir arşiv."
 }

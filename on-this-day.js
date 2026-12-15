@@ -91,6 +91,7 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '01-16': [
     { year: 1919, text: "Nebraska ratified the Eighteenth Amendment, ensuring prohibition would become the law." }, // US Constitution
+    { year: 1909, text: "Edgeworth David, Douglas Mawson and Alistair Mackay reached the South Magnetic Pole, on foot from the coast." }, // Shackleton's Nimrod expedition
   ],
   '01-17': [
     { year: 1773, text: "HMS Resolution and Adventure crossed the Antarctic Circle, the first ships known to have done it." }, // Cook's second voyage
@@ -195,6 +196,7 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '02-19': [
     { year: 1945, text: "US Marines landed on Iwo Jima, beginning a grueling five-week battle." }, // Volcano Islands
+    { year: 1878, text: "Thomas Edison was granted a patent for the phonograph, the first machine to record sound and play it back." }, // US Patent 200,521
   ],
   '02-20': [
     { year: 1872, text: "The Metropolitan Museum of Art opened, in a former dancing academy on Fifth Avenue." }, // 681 Fifth Avenue
@@ -211,6 +213,7 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '02-24': [
     { year: 1868, text: "The House of Representatives voted to impeach President Andrew Johnson." }, // first presidential impeachment
+    { year: 1582, text: "Pope Gregory XIII signed the bull that gave the world the Gregorian calendar." }, // Inter gravissimas
   ],
   '02-25': [
     { year: 1901, text: "J.P. Morgan incorporated United States Steel, the first billion dollar corporation." }, // New Jersey

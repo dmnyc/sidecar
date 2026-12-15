@@ -2646,5 +2646,6 @@
   "Editing it replaces your unpublished article “{{title}}”.": "编辑将替换你未发布的文章“{{title}}”。",
   "Editing it replaces your unpublished article.": "编辑将替换你未发布的文章。",
   "Your article is updated.": "你的文章已更新。",
-  "Editing your article published {{date}}. Publishing replaces it.": "你正在编辑于 {{date}} 发布的文章。发布将替换它。"
+  "Editing your article published {{date}}. Publishing replaces it.": "你正在编辑于 {{date}} 发布的文章。发布将替换它。",
+  "An archive of open AI models and datasets indexed on Nostr relays, with no central server.": "在 Nostr relay 上建立索引的开放 AI 模型和数据集档案库，没有中央服务器。"
 }

@@ -2746,5 +2746,6 @@
   "Editing it replaces your unpublished article “{{title}}”.": "Η επεξεργασία θα αντικαταστήσει το αδημοσίευτο άρθρο σας «{{title}}».",
   "Editing it replaces your unpublished article.": "Η επεξεργασία θα αντικαταστήσει το αδημοσίευτο άρθρο σας.",
   "Your article is updated.": "Το άρθρο σας ενημερώθηκε.",
-  "Editing your article published {{date}}. Publishing replaces it.": "Επεξεργάζεστε το άρθρο σας που δημοσιεύτηκε στις {{date}}. Η δημοσίευση θα το αντικαταστήσει."
+  "Editing your article published {{date}}. Publishing replaces it.": "Επεξεργάζεστε το άρθρο σας που δημοσιεύτηκε στις {{date}}. Η δημοσίευση θα το αντικαταστήσει.",
+  "An archive of open AI models and datasets indexed on Nostr relays, with no central server.": "Ένα αρχείο ανοιχτών μοντέλων τεχνητής νοημοσύνης και συνόλων δεδομένων, ευρετηριασμένο σε relay του Nostr, χωρίς κεντρικό διακομιστή."
 }

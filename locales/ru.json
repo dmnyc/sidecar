@@ -2946,5 +2946,6 @@
   "Editing it replaces your unpublished article “{{title}}”.": "Редактирование заменит вашу неопубликованную статью «{{title}}».",
   "Editing it replaces your unpublished article.": "Редактирование заменит вашу неопубликованную статью.",
   "Your article is updated.": "Ваша статья обновлена.",
-  "Editing your article published {{date}}. Publishing replaces it.": "Вы редактируете статью, опубликованную {{date}}. Публикация заменит её."
+  "Editing your article published {{date}}. Publishing replaces it.": "Вы редактируете статью, опубликованную {{date}}. Публикация заменит её.",
+  "An archive of open AI models and datasets indexed on Nostr relays, with no central server.": "Архив открытых ИИ-моделей и наборов данных, проиндексированных на релеях Nostr, без центрального сервера."
 }

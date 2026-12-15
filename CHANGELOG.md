@@ -9,6 +9,26 @@ Update that section alongside this file as part of every release. The newest hea
 always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
 has entries, and that heading becomes the version heading when the release is cut.
 
+## [1.20.5] — 2026-12-14
+
+### Added
+- **Edit a published article from Reads.** An article’s ⋮ in Reads now starts with Edit article, which opens it in the full-size composer filled from what was published: title, summary, cover with its description, topics and body. A note over the form gives the date it first went out and copies its address. Publishing replaces the article at the same address and keeps that first date, so readers sorting by date don’t see it as new. An unpublished article draft of another piece is only replaced if you say so. Recipes don’t get Edit, since the recipe form can’t read its published markdown back.
+- **A quoted article shows its cover, title and summary** in the composer’s Quoting block and in the preview, where before it showed only the title.
+- **Memeify a picture that’s only a link.** A pasted image link, a GIF from the picker, an uploaded picture or one restored from a relay draft now has the Memeify button, in both composers. Nothing happens to the link until you apply an edit: Apply turns it into a picture kept in this browser and uploaded at Post, Cancel leaves the link as it was, and Reset puts the link back. The picture is read with the same private-network guard as link previews, with no cookies or referrer, and only a JPEG, PNG, WebP or GIF of up to 25 MB is accepted.
+- **Open saved drafts on the posted receipt.** After posting from the full-size composer, the receipt offers “Open saved drafts” beside “Write another”.
+- **The floating bar starts with a caret** that scrolls down to the toolbar (Media, GIF, Emoji, Poll, proof of work), so the bar is not bare before anything is attached.
+- **NostrFace joins the app directory.** NostrFace (`nostrface.co`) joins Tools: an archive of open AI models and datasets indexed on Nostr relays, with no central server.
+
+### Changed
+- **The full-size editor starts shorter,** at 220px, or 160px on a screen under 820px tall, and still grows as you write, so in a reply Post is no longer a screen below an empty box.
+- **The floating bar is frosted.** The card’s surface sits on a translucent layer under Post with a blur behind it, so the note reads as passing under the bar, and it stays solid where the browser can’t blur or reduced transparency is set.
+- **The full-size composer’s toasts sit near the bottom of the window,** 24px up, where before they stood as high as the side panel’s, which clears a compose button the composer doesn’t have.
+
+### Fixed
+- **A pasted list of topics or categories becomes one each.** Pasting `sidecar, nostr, design` into an article’s Topics made one chip, and the article went out with a single hashtag of every word joined by hyphens. Commas (including Arabic’s `،` and the full-width `，` and `、`), line breaks and a run of `#hashtags` now split a list, in a recipe’s Categories too. Typing a comma keeps you in the box, Enter while an input method is choosing a word no longer ends the chip, and the placeholders say to separate with commas.
+- **A relay draft deleted in another app is forgotten here.** A draft saved to your relays and then deleted or posted elsewhere kept its local copy, still marked “Saved to your relays”, and saving it again published the deleted draft a second time. Reading your relay drafts now notices deletions, removes a local copy you hadn’t changed, and keeps one you had as a local draft. A draft open in the composer is always kept.
+- **The floating bar is one row in Firefox** with a full-size picture attached, where Firefox sized the small pictures by the image inside and pushed Post onto a second row.
+
 ## [1.20.4] — 2026-12-13
 
 ### Added

@@ -2846,5 +2846,6 @@
   "Editing it replaces your unpublished article “{{title}}”.": "Le modifier remplace votre article non publié « {{title}} ».",
   "Editing it replaces your unpublished article.": "Le modifier remplace votre article non publié.",
   "Your article is updated.": "Votre article est mis à jour.",
-  "Editing your article published {{date}}. Publishing replaces it.": "Vous modifiez votre article publié le {{date}}. La publication le remplacera."
+  "Editing your article published {{date}}. Publishing replaces it.": "Vous modifiez votre article publié le {{date}}. La publication le remplacera.",
+  "An archive of open AI models and datasets indexed on Nostr relays, with no central server.": "Une archive de modèles d’IA ouverts et de jeux de données indexés sur des relais Nostr, sans serveur central."
 }
