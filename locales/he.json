@@ -2333,7 +2333,6 @@
   "What are you writing?": "מה אתם כותבים?",
   "Title": "כותרת",
   "A sentence or two that readers see before they open it": "משפט או שניים שהקוראים רואים לפני שהם פותחים",
-  "Add a topic": "הוספת נושא",
   "Add a cover image": "הוספת תמונת שער",
   "Shown at the top of the article and in link previews": "מוצגת בראש המאמר ובתצוגות מקדימות של קישורים",
   "Write your article. Markdown works: **bold**, ## headings, > quotes.": "כתבו את המאמר שלכם. אפשר להשתמש ב-Markdown: **מודגש**, ## כותרות, > ציטוטים.",
@@ -2353,7 +2352,6 @@
   "Tips, substitutions, the story behind it": "טיפים, תחליפים, הסיפור שמאחוריו",
   "2 cups flour": "2 כוסות קמח",
   "Describe the next step": "תארו את השלב הבא",
-  "Add a category": "הוספת קטגוריה",
   "Add photos": "הוספת תמונות",
   "Add a cover photo": "הוספת תמונת שער",
   "Shown at the top of the recipe and in link previews": "מוצגת בראש המתכון ובתצוגות מקדימות של קישורים",
@@ -2839,5 +2837,7 @@
   "Only http(s) image URLs can be edited.": "ניתן לערוך רק קישורי תמונה מסוג http(s).",
   "Could not load this image for editing.": "לא ניתן היה לטעון את התמונה לעריכה.",
   "Image is too large to edit (max 25 MB).": "התמונה גדולה מדי לעריכה (עד 25 MB).",
-  "Only JPEG, PNG, WebP, and GIF images can be edited.": "ניתן לערוך רק תמונות JPEG,‏ PNG,‏ WebP ו־GIF."
+  "Only JPEG, PNG, WebP, and GIF images can be edited.": "ניתן לערוך רק תמונות JPEG,‏ PNG,‏ WebP ו־GIF.",
+  "Add topics, separated by commas": "הוספת נושאים, מופרדים בפסיקים",
+  "Add categories, separated by commas": "הוספת קטגוריות, מופרדות בפסיקים"
 }

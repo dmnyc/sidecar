@@ -2260,7 +2260,6 @@
   "What are you writing?": "Τι γράφετε;",
   "Title": "Τίτλος",
   "A sentence or two that readers see before they open it": "Μία ή δύο προτάσεις που βλέπουν οι αναγνώστες πριν το ανοίξουν",
-  "Add a topic": "Προσθήκη θέματος",
   "Add a cover image": "Προσθήκη εικόνας εξωφύλλου",
   "Shown at the top of the article and in link previews": "Εμφανίζεται στην κορυφή του άρθρου και στις προεπισκοπήσεις συνδέσμων",
   "Write your article. Markdown works: **bold**, ## headings, > quotes.": "Γράψτε το άρθρο σας. Υποστηρίζεται Markdown: **έντονα**, ## επικεφαλίδες, > παραθέματα.",
@@ -2280,7 +2279,6 @@
   "Tips, substitutions, the story behind it": "Συμβουλές, εναλλακτικά υλικά, η ιστορία της",
   "2 cups flour": "2 φλιτζάνια αλεύρι",
   "Describe the next step": "Περιγράψτε το επόμενο βήμα",
-  "Add a category": "Προσθήκη κατηγορίας",
   "Add photos": "Προσθήκη φωτογραφιών",
   "Add a cover photo": "Προσθήκη φωτογραφίας εξωφύλλου",
   "Shown at the top of the recipe and in link previews": "Εμφανίζεται στην κορυφή της συνταγής και στις προεπισκοπήσεις συνδέσμων",
@@ -2739,5 +2737,7 @@
   "Only http(s) image URLs can be edited.": "Μόνο σύνδεσμοι εικόνων http(s) μπορούν να επεξεργαστούν.",
   "Could not load this image for editing.": "Δεν ήταν δυνατή η φόρτωση αυτής της εικόνας για επεξεργασία.",
   "Image is too large to edit (max 25 MB).": "Η εικόνα είναι πολύ μεγάλη για επεξεργασία (έως 25 MB).",
-  "Only JPEG, PNG, WebP, and GIF images can be edited.": "Μόνο εικόνες JPEG, PNG, WebP και GIF μπορούν να επεξεργαστούν."
+  "Only JPEG, PNG, WebP, and GIF images can be edited.": "Μόνο εικόνες JPEG, PNG, WebP και GIF μπορούν να επεξεργαστούν.",
+  "Add topics, separated by commas": "Προσθήκη θεμάτων, χωρισμένων με κόμματα",
+  "Add categories, separated by commas": "Προσθήκη κατηγοριών, χωρισμένων με κόμματα"
 }

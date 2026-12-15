@@ -2333,7 +2333,6 @@
   "What are you writing?": "O que você está escrevendo?",
   "Title": "Título",
   "A sentence or two that readers see before they open it": "Uma ou duas frases que os leitores veem antes de abrir",
-  "Add a topic": "Adicionar um tópico",
   "Add a cover image": "Adicionar uma imagem de capa",
   "Shown at the top of the article and in link previews": "Aparece no topo do artigo e nas prévias de links",
   "Write your article. Markdown works: **bold**, ## headings, > quotes.": "Escreva seu artigo. Markdown funciona: **negrito**, ## títulos, > citações.",
@@ -2353,7 +2352,6 @@
   "Tips, substitutions, the story behind it": "Dicas, substituições, a história por trás dela",
   "2 cups flour": "2 xícaras de farinha",
   "Describe the next step": "Descreva o próximo passo",
-  "Add a category": "Adicionar uma categoria",
   "Add photos": "Adicionar fotos",
   "Add a cover photo": "Adicionar uma foto de capa",
   "Shown at the top of the recipe and in link previews": "Aparece no topo da receita e nas prévias de links",
@@ -2839,5 +2837,7 @@
   "Only http(s) image URLs can be edited.": "Só é possível editar links de imagem http(s).",
   "Could not load this image for editing.": "Não foi possível carregar esta imagem para edição.",
   "Image is too large to edit (max 25 MB).": "A imagem é grande demais para editar (máx. 25 MB).",
-  "Only JPEG, PNG, WebP, and GIF images can be edited.": "Só é possível editar imagens JPEG, PNG, WebP e GIF."
+  "Only JPEG, PNG, WebP, and GIF images can be edited.": "Só é possível editar imagens JPEG, PNG, WebP e GIF.",
+  "Add topics, separated by commas": "Adicione tópicos, separados por vírgulas",
+  "Add categories, separated by commas": "Adicione categorias, separadas por vírgulas"
 }

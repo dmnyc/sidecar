@@ -2406,7 +2406,6 @@
   "What are you writing?": "Что вы пишете?",
   "Title": "Заголовок",
   "A sentence or two that readers see before they open it": "Пара предложений, которые читатели увидят до открытия",
-  "Add a topic": "Добавить тему",
   "Add a cover image": "Добавить обложку",
   "Shown at the top of the article and in link previews": "Показывается вверху статьи и в превью ссылок",
   "Write your article. Markdown works: **bold**, ## headings, > quotes.": "Напишите статью. Работает Markdown: **жирный**, ## заголовки, > цитаты.",
@@ -2426,7 +2425,6 @@
   "Tips, substitutions, the story behind it": "Советы, замены, история рецепта",
   "2 cups flour": "2 стакана муки",
   "Describe the next step": "Опишите следующий шаг",
-  "Add a category": "Добавить категорию",
   "Add photos": "Добавить фото",
   "Add a cover photo": "Добавить фото обложки",
   "Shown at the top of the recipe and in link previews": "Показывается вверху рецепта и в превью ссылок",
@@ -2939,5 +2937,7 @@
   "Only http(s) image URLs can be edited.": "Редактировать можно только ссылки на изображения http(s).",
   "Could not load this image for editing.": "Не удалось загрузить это изображение для редактирования.",
   "Image is too large to edit (max 25 MB).": "Изображение слишком большое для редактирования (макс. 25 МБ).",
-  "Only JPEG, PNG, WebP, and GIF images can be edited.": "Редактировать можно только изображения JPEG, PNG, WebP и GIF."
+  "Only JPEG, PNG, WebP, and GIF images can be edited.": "Редактировать можно только изображения JPEG, PNG, WebP и GIF.",
+  "Add topics, separated by commas": "Добавьте темы через запятую",
+  "Add categories, separated by commas": "Добавьте категории через запятую"
 }

@@ -2187,7 +2187,6 @@
   "What are you writing?": "何を書きますか？",
   "Title": "タイトル",
   "A sentence or two that readers see before they open it": "開く前に読者に表示される一、二文",
-  "Add a topic": "トピックを追加",
   "Add a cover image": "カバー画像を追加",
   "Shown at the top of the article and in link previews": "記事の上部とリンクのプレビューに表示されます",
   "Write your article. Markdown works: **bold**, ## headings, > quotes.": "記事を書きましょう。Markdownが使えます：**太字**、## 見出し、> 引用。",
@@ -2207,7 +2206,6 @@
   "Tips, substitutions, the story behind it": "コツ、代用、このレシピの背景",
   "2 cups flour": "小麦粉 2カップ",
   "Describe the next step": "次の手順を入力",
-  "Add a category": "カテゴリーを追加",
   "Add photos": "写真を追加",
   "Add a cover photo": "カバー写真を追加",
   "Shown at the top of the recipe and in link previews": "レシピの上部とリンクのプレビューに表示されます",
@@ -2639,5 +2637,7 @@
   "Only http(s) image URLs can be edited.": "編集できるのは http(s) の画像リンクだけです。",
   "Could not load this image for editing.": "この画像を編集用に読み込めませんでした。",
   "Image is too large to edit (max 25 MB).": "画像が大きすぎて編集できません（最大 25 MB）。",
-  "Only JPEG, PNG, WebP, and GIF images can be edited.": "編集できるのは JPEG、PNG、WebP、GIF の画像だけです。"
+  "Only JPEG, PNG, WebP, and GIF images can be edited.": "編集できるのは JPEG、PNG、WebP、GIF の画像だけです。",
+  "Add topics, separated by commas": "トピックを追加（読点かカンマで区切る）",
+  "Add categories, separated by commas": "カテゴリーを追加（読点かカンマで区切る）"
 }
