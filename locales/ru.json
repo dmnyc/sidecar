@@ -2939,5 +2939,12 @@
   "Image is too large to edit (max 25 MB).": "Изображение слишком большое для редактирования (макс. 25 МБ).",
   "Only JPEG, PNG, WebP, and GIF images can be edited.": "Редактировать можно только изображения JPEG, PNG, WebP и GIF.",
   "Add topics, separated by commas": "Добавьте темы через запятую",
-  "Add categories, separated by commas": "Добавьте категории через запятую"
+  "Add categories, separated by commas": "Добавьте категории через запятую",
+  "Edit article": "Редактировать статью",
+  "Could not open the article": "Не удалось открыть статью",
+  "Editing your published article. Publishing replaces it.": "Вы редактируете опубликованную статью. Публикация заменит её.",
+  "Editing it replaces your unpublished article “{{title}}”.": "Редактирование заменит вашу неопубликованную статью «{{title}}».",
+  "Editing it replaces your unpublished article.": "Редактирование заменит вашу неопубликованную статью.",
+  "Your article is updated.": "Ваша статья обновлена.",
+  "Editing your article published {{date}}. Publishing replaces it.": "Вы редактируете статью, опубликованную {{date}}. Публикация заменит её."
 }

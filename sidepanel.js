@@ -11462,6 +11462,14 @@
         const parentOnly = (ev.kind === 7 || ev.kind === 9735) && targetId;
         const shown = parentOnly ? items.filter(([label]) => label === t('Copy parent note ID')) : items;
 
+        // An action on the piece itself (Edit article) comes before anything is copied.
+        if (opts && opts.action) {
+          const act = opts.action;
+          const row = h('button', { className: 'notif-more-item', type: 'button' });
+          row.append(icon(act.glyph), h('span', { textContent: act.label }));
+          row.addEventListener('click', (e) => { stop(e); setOpen(false); act.run(); });
+          panel.appendChild(row);
+        }
         for (const [label, glyph, value] of shown) addCopy(label, glyph, value);
       } else if (linkTarget) {
         // No event behind the row (a bookmarked web page or hashtag): where it opens is all there is to copy.
@@ -23196,6 +23204,24 @@
     if (relays.length) await publishToRelays(relays, request); else await publishSigned(request);
     return request;
   }
+  // EDIT AN ARTICLE: the full-size composer opens it in the Article tab (longform.js takeEdit),
+  // where it is written and published back to the same address. The event waits in session
+  // storage for the account it belongs to; a composer tab already open is told to take it.
+  async function editPiece(ev) {
+    try {
+      if (!state.activePubkey || ev.pubkey !== state.activePubkey) throw new Error(t('Could not open the article'));
+      await chrome.storage.session.set({ sidecar_edit_article: { pubkey: ev.pubkey, ev } });
+      closeModal();
+      const open = await liveComposeTab();
+      if (open) {
+        chrome.runtime.sendMessage({ type: 'SIDECAR_COMPOSE_EDIT' }).catch(() => {});
+        await chrome.tabs.update(open.tabId, { active: true });
+        await chrome.windows.update(open.windowId, { focused: true });
+      } else {
+        await chrome.tabs.create({ url: chrome.runtime.getURL('compose.html') + '#edit' });
+      }
+    } catch (e) { toast((e && e.message) || t('Could not open the article'), 'error'); }
+  }
   async function fillReads(pane, gone, tab) {
     const quote = pickQuote();
     const client = await preferredClient();
@@ -23237,6 +23263,8 @@
           npubOf: null,
           addr: () => addrNaddr(pieceCoord(ev)),
           addrLabel: recipe ? t('Copy recipe address') : t('Copy article address'),
+          // Articles only: a recipe is published as markdown the recipe form cannot read back.
+          action: recipe ? null : { label: t('Edit article'), glyph: 'edit', run: () => editPiece(ev) },
           remove: {
             label: recipe ? t('Delete recipe') : t('Delete article'),
             busy: t('Deleting…'),

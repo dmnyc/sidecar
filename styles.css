@@ -9035,6 +9035,14 @@ a.thread-anc:hover { background: var(--hover-soft); color: var(--text); }
 .lf-field, .lf-group { display: flex; flex-direction: column; gap: 6px; }
 .lf-label { color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.03em; }
 .lf-hint { color: var(--faint); font-size: 11.5px; }
+/* A published article open to edit: one quiet line over the form, saying Publish replaces it. */
+.lf-edit-note { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border-radius: 10px; background: var(--mention-bg); color: var(--text-2); font-size: 13px; }
+.lf-edit-text { flex: 1; min-width: 0; margin: 0; }
+/* The address to copy: an icon button that keeps its size while the sentence wraps. */
+.lf-edit-copy { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); cursor: pointer; }
+.lf-edit-copy:hover { background: var(--border); }
+.lf-edit-copy svg { width: 15px; height: 15px; }
+.lf-edit-note.hidden { display: none; }
 /* The title is the headline, not a form field: no box until it has focus. It is set in
    Playfair Display in every theme rather than the theme's display face: most of those are
    drawn for a word or two (Cast Iron's is hollow, Ben Day's a comic shout), and a title

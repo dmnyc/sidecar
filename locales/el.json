@@ -2739,5 +2739,12 @@
   "Image is too large to edit (max 25 MB).": "Η εικόνα είναι πολύ μεγάλη για επεξεργασία (έως 25 MB).",
   "Only JPEG, PNG, WebP, and GIF images can be edited.": "Μόνο εικόνες JPEG, PNG, WebP και GIF μπορούν να επεξεργαστούν.",
   "Add topics, separated by commas": "Προσθήκη θεμάτων, χωρισμένων με κόμματα",
-  "Add categories, separated by commas": "Προσθήκη κατηγοριών, χωρισμένων με κόμματα"
+  "Add categories, separated by commas": "Προσθήκη κατηγοριών, χωρισμένων με κόμματα",
+  "Edit article": "Επεξεργασία άρθρου",
+  "Could not open the article": "Δεν ήταν δυνατό να ανοίξει το άρθρο",
+  "Editing your published article. Publishing replaces it.": "Επεξεργάζεστε δημοσιευμένο άρθρο. Η δημοσίευση θα το αντικαταστήσει.",
+  "Editing it replaces your unpublished article “{{title}}”.": "Η επεξεργασία θα αντικαταστήσει το αδημοσίευτο άρθρο σας «{{title}}».",
+  "Editing it replaces your unpublished article.": "Η επεξεργασία θα αντικαταστήσει το αδημοσίευτο άρθρο σας.",
+  "Your article is updated.": "Το άρθρο σας ενημερώθηκε.",
+  "Editing your article published {{date}}. Publishing replaces it.": "Επεξεργάζεστε το άρθρο σας που δημοσιεύτηκε στις {{date}}. Η δημοσίευση θα το αντικαταστήσει."
 }

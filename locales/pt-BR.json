@@ -2839,5 +2839,12 @@
   "Image is too large to edit (max 25 MB).": "A imagem é grande demais para editar (máx. 25 MB).",
   "Only JPEG, PNG, WebP, and GIF images can be edited.": "Só é possível editar imagens JPEG, PNG, WebP e GIF.",
   "Add topics, separated by commas": "Adicione tópicos, separados por vírgulas",
-  "Add categories, separated by commas": "Adicione categorias, separadas por vírgulas"
+  "Add categories, separated by commas": "Adicione categorias, separadas por vírgulas",
+  "Edit article": "Editar artigo",
+  "Could not open the article": "Não foi possível abrir o artigo",
+  "Editing your published article. Publishing replaces it.": "Você está editando um artigo publicado. Publicar vai substituí-lo.",
+  "Editing it replaces your unpublished article “{{title}}”.": "Editar substitui seu artigo não publicado “{{title}}”.",
+  "Editing it replaces your unpublished article.": "Editar substitui seu artigo não publicado.",
+  "Your article is updated.": "Seu artigo foi atualizado.",
+  "Editing your article published {{date}}. Publishing replaces it.": "Você está editando seu artigo publicado em {{date}}. Publicar vai substituí-lo."
 }

@@ -2739,5 +2739,12 @@
   "Image is too large to edit (max 25 MB).": "Das Bild ist zu groß zum Bearbeiten (max. 25 MB).",
   "Only JPEG, PNG, WebP, and GIF images can be edited.": "Nur JPEG-, PNG-, WebP- und GIF-Bilder können bearbeitet werden.",
   "Add topics, separated by commas": "Themen hinzufügen, durch Kommas getrennt",
-  "Add categories, separated by commas": "Kategorien hinzufügen, durch Kommas getrennt"
+  "Add categories, separated by commas": "Kategorien hinzufügen, durch Kommas getrennt",
+  "Edit article": "Artikel bearbeiten",
+  "Could not open the article": "Der Artikel konnte nicht geöffnet werden",
+  "Editing your published article. Publishing replaces it.": "Du bearbeitest einen veröffentlichten Artikel. Veröffentlichen ersetzt ihn.",
+  "Editing it replaces your unpublished article “{{title}}”.": "Das Bearbeiten ersetzt deinen unveröffentlichten Artikel „{{title}}“.",
+  "Editing it replaces your unpublished article.": "Das Bearbeiten ersetzt deinen unveröffentlichten Artikel.",
+  "Your article is updated.": "Dein Artikel ist aktualisiert.",
+  "Editing your article published {{date}}. Publishing replaces it.": "Du bearbeitest deinen Artikel, veröffentlicht am {{date}}. Veröffentlichen ersetzt ihn."
 }

@@ -2639,5 +2639,12 @@
   "Image is too large to edit (max 25 MB).": "รูปภาพใหญ่เกินกว่าจะแก้ไขได้ (สูงสุด 25 MB)",
   "Only JPEG, PNG, WebP, and GIF images can be edited.": "แก้ไขได้เฉพาะรูปภาพ JPEG, PNG, WebP และ GIF เท่านั้น",
   "Add topics, separated by commas": "เพิ่มหัวข้อ คั่นด้วยจุลภาค",
-  "Add categories, separated by commas": "เพิ่มหมวดหมู่ คั่นด้วยจุลภาค"
+  "Add categories, separated by commas": "เพิ่มหมวดหมู่ คั่นด้วยจุลภาค",
+  "Edit article": "แก้ไขบทความ",
+  "Could not open the article": "เปิดบทความไม่ได้",
+  "Editing your published article. Publishing replaces it.": "คุณกำลังแก้ไขบทความที่เผยแพร่แล้ว การเผยแพร่จะแทนที่บทความเดิม",
+  "Editing it replaces your unpublished article “{{title}}”.": "การแก้ไขจะแทนที่บทความที่ยังไม่เผยแพร่ของคุณ “{{title}}”",
+  "Editing it replaces your unpublished article.": "การแก้ไขจะแทนที่บทความที่ยังไม่เผยแพร่ของคุณ",
+  "Your article is updated.": "อัปเดตบทความของคุณแล้ว",
+  "Editing your article published {{date}}. Publishing replaces it.": "คุณกำลังแก้ไขบทความที่เผยแพร่เมื่อ {{date}} การเผยแพร่จะแทนที่บทความเดิม"
 }

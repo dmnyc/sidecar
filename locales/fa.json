@@ -2739,5 +2739,12 @@
   "Image is too large to edit (max 25 MB).": "تصویر برای ویرایش خیلی بزرگ است (حداکثر ۲۵ مگابایت).",
   "Only JPEG, PNG, WebP, and GIF images can be edited.": "فقط تصاویر JPEG، PNG، WebP و GIF قابل ویرایش‌اند.",
   "Add topics, separated by commas": "افزودن موضوع‌ها، جداشده با ویرگول",
-  "Add categories, separated by commas": "افزودن دسته‌ها، جداشده با ویرگول"
+  "Add categories, separated by commas": "افزودن دسته‌ها، جداشده با ویرگول",
+  "Edit article": "ویرایش مقاله",
+  "Could not open the article": "باز کردن مقاله ممکن نشد",
+  "Editing your published article. Publishing replaces it.": "در حال ویرایش مقالهٔ منتشرشده هستید. انتشار، جایگزین آن می‌شود.",
+  "Editing it replaces your unpublished article “{{title}}”.": "ویرایش، جایگزین مقالهٔ منتشرنشدهٔ شما «{{title}}» می‌شود.",
+  "Editing it replaces your unpublished article.": "ویرایش، جایگزین مقالهٔ منتشرنشدهٔ شما می‌شود.",
+  "Your article is updated.": "مقالهٔ شما به‌روز شد.",
+  "Editing your article published {{date}}. Publishing replaces it.": "در حال ویرایش مقالهٔ منتشرشده در {{date}} هستید. انتشار، جایگزین آن می‌شود."
 }

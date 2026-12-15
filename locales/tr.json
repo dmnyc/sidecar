@@ -2739,5 +2739,12 @@
   "Image is too large to edit (max 25 MB).": "Görsel düzenlemek için çok büyük (en fazla 25 MB).",
   "Only JPEG, PNG, WebP, and GIF images can be edited.": "Yalnızca JPEG, PNG, WebP ve GIF görselleri düzenlenebilir.",
   "Add topics, separated by commas": "Konu ekleyin, virgülle ayırın",
-  "Add categories, separated by commas": "Kategori ekleyin, virgülle ayırın"
+  "Add categories, separated by commas": "Kategori ekleyin, virgülle ayırın",
+  "Edit article": "Makaleyi düzenle",
+  "Could not open the article": "Makale açılamadı",
+  "Editing your published article. Publishing replaces it.": "Yayınlanmış bir makaleyi düzenliyorsunuz. Yayınlarsanız onun yerini alır.",
+  "Editing it replaces your unpublished article “{{title}}”.": "Düzenlemek, yayınlanmamış makaleniz “{{title}}” yerine geçer.",
+  "Editing it replaces your unpublished article.": "Düzenlemek, yayınlanmamış makalenizin yerine geçer.",
+  "Your article is updated.": "Makaleniz güncellendi.",
+  "Editing your article published {{date}}. Publishing replaces it.": "{{date}} tarihinde yayınladığınız makaleyi düzenliyorsunuz. Yayınlarsanız onun yerini alır."
 }

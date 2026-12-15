@@ -134,3 +134,38 @@ test('an article\'s topics follow the same rule, and come once', () => {
     { now: 1, d: 't', publishedAt: 1, extra: [] });
   assert.deepEqual(ev.tags.filter((x) => x[0] === 't').map((x) => x[1]), ['nostr', 'lightning-network']);
 });
+
+// EDITING A PUBLISHED ARTICLE starts from the event itself: the form it was written in, and
+// what the edit keeps (its address and the date it first went out).
+test('a published article reads back as the form that wrote it, and goes out again unchanged', () => {
+  const ev = {
+    kind: 30023, pubkey: 'a'.repeat(64), created_at: 1797269000, content: 'Body **here**.\n\nMore.',
+    tags: [
+      ['d', 'the-house-style'], ['title', 'The House Style'], ['published_at', '1797265379'],
+      ['summary', 'Short.'], ['image', 'https://i.nostr.build/c.png'],
+      ['t', 'sidecar'], ['t', 'design'], ['t', 'sidecar'], ['client', 'Sidecar'],
+      ['imeta', 'url https://i.nostr.build/c.png', 'm image/png', 'alt The coupe, measured', 'dim 1200x630', 'x ' + 'f'.repeat(64)],
+    ],
+  };
+  const art = E.articleFromEvent(ev);
+  assert.deepEqual(art, {
+    title: 'The House Style', summary: 'Short.', body: 'Body **here**.\n\nMore.', topics: ['sidecar', 'design'],
+    cover: [{ url: 'https://i.nostr.build/c.png', mime: 'image/png', alt: 'The coupe, measured', dim: '1200x630', x: 'f'.repeat(64) }],
+    editOf: 'the-house-style', editPublishedAt: '1797265379',
+  });
+  const again = E.articleTemplate(art, { now: 1797300000, d: art.editOf, publishedAt: parseInt(art.editPublishedAt, 10), extra: [] });
+  const tag = (n) => again.tags.filter((x) => x[0] === n).map((x) => x[1]);
+  assert.deepEqual([tag('d'), tag('title'), tag('published_at'), tag('summary'), tag('image'), tag('t')],
+    [['the-house-style'], ['The House Style'], ['1797265379'], ['Short.'], ['https://i.nostr.build/c.png'], ['sidecar', 'design']]);
+  assert.equal(again.content, ev.content);
+});
+
+test('only an article reads back: not a recipe, not one without an address, and not a script for a cover', () => {
+  const base = { kind: 30023, pubkey: 'a'.repeat(64), created_at: 5, content: 'x' };
+  assert.equal(E.articleFromEvent({ ...base, tags: [['d', 'soup'], ['t', 'zapcooking']] }), null);
+  assert.equal(E.articleFromEvent({ ...base, tags: [['title', 'No address']] }), null);
+  assert.equal(E.articleFromEvent({ ...base, kind: 1, tags: [['d', 'x']] }), null);
+  const art = E.articleFromEvent({ ...base, tags: [['d', 'x'], ['image', 'javascript:alert(1)']] });
+  assert.deepEqual(art.cover, []);
+  assert.equal(art.editPublishedAt, '5', 'no published_at: the event\'s own time');
+});

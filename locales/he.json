@@ -2839,5 +2839,12 @@
   "Image is too large to edit (max 25 MB).": "התמונה גדולה מדי לעריכה (עד 25 MB).",
   "Only JPEG, PNG, WebP, and GIF images can be edited.": "ניתן לערוך רק תמונות JPEG,‏ PNG,‏ WebP ו־GIF.",
   "Add topics, separated by commas": "הוספת נושאים, מופרדים בפסיקים",
-  "Add categories, separated by commas": "הוספת קטגוריות, מופרדות בפסיקים"
+  "Add categories, separated by commas": "הוספת קטגוריות, מופרדות בפסיקים",
+  "Edit article": "עריכת המאמר",
+  "Could not open the article": "לא ניתן לפתוח את המאמר",
+  "Editing your published article. Publishing replaces it.": "אתם עורכים מאמר שפורסם. הפרסום יחליף אותו.",
+  "Editing it replaces your unpublished article “{{title}}”.": "העריכה תחליף את המאמר שלכם שלא פורסם, “{{title}}”.",
+  "Editing it replaces your unpublished article.": "העריכה תחליף את המאמר שלכם שלא פורסם.",
+  "Your article is updated.": "המאמר שלכם עודכן.",
+  "Editing your article published {{date}}. Publishing replaces it.": "אתם עורכים את המאמר שפורסם ב־{{date}}. הפרסום יחליף אותו."
 }
