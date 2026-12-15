@@ -88,6 +88,7 @@ function fakeWorld({ settings = {}, store = {}, accountRelays, known = null } = 
     query: async (relays, filter) => ({
       events: answers.answered ? relay.filter((ev) => filter.kinds.includes(ev.kind)
         && (!filter.authors || filter.authors.includes(ev.pubkey))
+        && (!filter['#a'] || ev.tags.some((tg) => tg[0] === 'a' && filter['#a'].includes(tg[1])))
         && (filter.until === undefined || ev.created_at <= filter.until))
         .sort((a, b) => b.created_at - a.created_at).slice(0, filter.limit || 1000) : [],
       ...answers,
@@ -502,6 +503,105 @@ test('a blank that lands strikes the draft off at once, and a newer copy under t
   for (let i = 0; i < 20 && w.gone[PK]; i++) await new Promise((r) => setTimeout(r, 5));
   assert.equal(w.published.length, published, 'the newer draft was blanked');
   assert.equal(w.gone[PK], undefined);
+});
+
+// ---- deleted in another app ----
+//
+// A draft saved to relays from here, then posted or deleted elsewhere, loses its local copy
+// (or, edited since, its cloud) the next time the list is read, whichever way it was deleted.
+
+const ck = () => NT.nip44.v2.utils.getConversationKey(SK, PK);
+const wrapOf = (d, at, content) => sign({ kind: 31234, created_at: at, tags: [['d', d], ['k', '1']], content });
+async function savedHere(text = 'Saved here') {
+  const w = fakeWorld({ store: { [PK]: { text, media: [], savedAt: 1 } } });
+  w.relay.push(privateList(['wss://private.example']));
+  const ptr = await w.controller.saveEntry(PK, { key: PK, draft: w.store[PK] });
+  assert.equal(w.store[PK].relay.d, ptr.d);
+  return { w, ptr };
+}
+
+test('a newer blank under its d removes the local copy saved there', async () => {
+  const { w, ptr } = await savedHere();
+  w.relay.push(wrapOf(ptr.d, ptr.at + 10, ''));
+  const res = await w.controller.list(PK);
+  assert.equal(res.status, 'ok');
+  assert.equal(res.reconciled, 1);
+  assert.equal(w.store[PK], undefined, 'the deleted draft is still here, still "Saved to your relays"');
+});
+
+test('a wrap that decrypts to nothing, or to an empty note, removes it too', async () => {
+  for (const plaintext of [' ', JSON.stringify({ kind: 1, content: '', tags: [] })]) {
+    const { w, ptr } = await savedHere();
+    w.relay.push(wrapOf(ptr.d, ptr.at + 10, NT.nip44.v2.encrypt(plaintext, ck())));
+    await w.controller.list(PK);
+    assert.equal(w.store[PK], undefined, 'kept after a blank of ' + JSON.stringify(plaintext));
+  }
+});
+
+test('a kind 5 naming its d removes it, with no wrap left on the relay', async () => {
+  const { w, ptr } = await savedHere();
+  // A relay that honors NIP-09 drops the wraps; the kind 5 is all that is left.
+  for (let i = w.relay.length - 1; i >= 0; i--) if (w.relay[i].kind === 31234) w.relay.splice(i, 1);
+  w.relay.push(sign({ kind: 5, created_at: ptr.at + 10, tags: [['a', '31234:' + PK + ':' + ptr.d], ['k', '31234']], content: '' }));
+  const res = await w.controller.list(PK);
+  assert.equal(res.reconciled, 1);
+  assert.equal(w.store[PK], undefined);
+});
+
+test('a wrap a kind 5 covers is not listed, on a relay that kept it', async () => {
+  const other = fakeWorld();
+  other.relay.push(privateList(['wss://private.example']));
+  const ptr = await other.controller.save(PK, { text: 'Deleted with a kind 5', media: [] }, null);
+  other.relay.push(sign({ kind: 5, created_at: ptr.at + 10, tags: [['a', '31234:' + PK + ':' + ptr.d]], content: '' }));
+  // Only d's a local copy points at are asked about, so this browser has one.
+  other.io.call({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: { [PK + '|s:1']: { text: 'x', media: [], relay: { ...ptr, sum: 'edited' } } } });
+  const res = await other.controller.list(PK);
+  assert.ok(!res.items.some((it) => it.d === ptr.d), 'a draft deleted by a kind 5 is listed');
+});
+
+test('a copy edited since it was saved is kept, without its pointer', async () => {
+  const { w, ptr } = await savedHere();
+  await w.io.call({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: { [PK]: { ...w.store[PK], text: 'Edited after saving' } } });
+  w.relay.push(wrapOf(ptr.d, ptr.at + 10, ''));
+  await w.controller.list(PK);
+  assert.equal(w.store[PK].text, 'Edited after saving');
+  assert.equal(w.store[PK].relay, undefined, 'the edited copy still points at a deleted relay draft');
+});
+
+test('a draft open in a composer is never deleted by the read, only unpointed', async () => {
+  const { w, ptr } = await savedHere();
+  w.relay.push(wrapOf(ptr.d, ptr.at + 10, ''));
+  const res = await w.controller.list(PK, { keep: [PK] });
+  assert.equal(res.reconciled, 1);
+  assert.equal(w.store[PK].text, 'Saved here', 'the draft on screen went from the store');
+  assert.equal(w.store[PK].relay, undefined);
+});
+
+test('a delete older than the copy, or a draft saved again since, changes nothing', async () => {
+  // Older: deleted, then saved again from here under the same d.
+  const { w, ptr } = await savedHere();
+  w.relay.push(sign({ kind: 5, created_at: ptr.at - 10, tags: [['a', '31234:' + PK + ':' + ptr.d]], content: '' }));
+  const res = await w.controller.list(PK);
+  assert.equal(res.reconciled, 0);
+  assert.equal(w.store[PK].relay.d, ptr.d);
+  // Saved again elsewhere after a kind 5: the newer copy wins, and the local one stays.
+  const b = await savedHere();
+  b.w.relay.push(sign({ kind: 5, created_at: b.ptr.at + 10, tags: [['a', '31234:' + PK + ':' + b.ptr.d]], content: '' }));
+  await b.w.controller.save(PK, { text: 'Saved again elsewhere', media: [] }, { d: b.ptr.d, at: b.ptr.at + 20 });
+  const again = await b.w.controller.list(PK);
+  assert.ok(again.items.some((it) => it.d === b.ptr.d && it.draft.text === 'Saved again elsewhere'));
+  assert.equal(b.w.store[PK].relay.d, b.ptr.d);
+});
+
+test('a kind 5 by someone else, or naming another kind, deletes nothing', async () => {
+  const { w, ptr } = await savedHere();
+  w.relay.push(sign({ kind: 5, created_at: ptr.at + 10, tags: [['a', '30023:' + PK + ':' + ptr.d]], content: '' }));
+  await w.controller.list(PK);
+  assert.equal(w.store[PK].relay.d, ptr.d);
+  const OTHER_SK = NT.generateSecretKey();
+  const forged = NT.finalizeEvent(inRealm({ kind: 5, created_at: ptr.at + 10, tags: [['a', '31234:' + PK + ':' + ptr.d]], content: '' }), OTHER_SK);
+  assert.deepEqual(plain(SC.relayDraftDeletions([forged], PK)), []);
+  assert.deepEqual(plain(SC.relayDraftDeletions([sign({ kind: 5, created_at: 9, tags: [['a', '31234:' + ALICE + ':x']], content: '' })], PK)), []);
 });
 
 // ---- opening into the store ----
