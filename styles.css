@@ -4862,6 +4862,11 @@ html.compose-booting .compose-brand { visibility: hidden; }
   display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
   flex: 0 1 auto; min-width: 0;
 }
+/* The Tools button at the start of the floating bar (compose.js buildToolbar): a tap scrolls
+   down to the toolbar row, so the bar is not bare before anything is attached. Post's height
+   and a square, like the pictures beside it. Only while floating: in place, the row is in sight. */
+.compose-dock-tools { display: none; }
+.compose-dock.is-docked .compose-dock-tools { display: inline-flex; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; }
 /* Post's height, so the row is no taller than the footer it replaces. A width as well as a
    basis: Firefox measures the strip by what is inside each picture, not by its basis. A
    full-size picture counted at its natural width, so Post wrapped under it and the bar
