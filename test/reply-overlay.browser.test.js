@@ -118,6 +118,7 @@ test('overlay reply mounts over the page, preserves draft on Escape, restores it
         tabsVisible: !!tabs && getComputedStyle(tabs).display !== 'none' && tabs.getBoundingClientRect().height > 0,
         editorVisible: !!ed && getComputedStyle(ed).display !== 'none' && ed.getBoundingClientRect().height >= 40,
         actionsVisible: !!actions && getComputedStyle(actions).display !== 'none' && actions.getBoundingClientRect().height > 0,
+        noReplyClientLink: !document.querySelector('#compose-reply-target .reply-target-open'),
         panelModalHidden: true,
       };
     })()`);
@@ -128,6 +129,7 @@ test('overlay reply mounts over the page, preserves draft on Escape, restores it
     assert.equal(ui.tabsVisible, true, 'Write/Preview tabs must be visible in overlay');
     assert.equal(ui.editorVisible, true, 'reply composer editor must be visible with non-zero height in overlay');
     assert.equal(ui.actionsVisible, true, 'composer action buttons must be visible in overlay');
+    assert.equal(ui.noReplyClientLink, true, 'redundant Open in <client> link should be omitted in overlay');
     assert.equal(await x.evaluate(`document.getElementById('modal-overlay').classList.contains('hidden')`), true, 'panel modal should stay closed');
 
     // Also verify page script cannot inspect the closed shadow root

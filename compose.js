@@ -963,9 +963,10 @@
     // THE WAY TO THE THREAD, as the panel's reply block has it: the conversation around
     // the note is the client's to show. A link rather than the panel's openInClient,
     // because this page is already a tab and a new one beside it is where it belongs.
+    // Skipped in page-overlay mode, where the user is already sitting on the client tab.
     // The posting account's client, since each account can choose its own.
     const entity = SC.replyTargetEntity(replyTo, NT.nip19);
-    if (entity) {
+    if (entity && !isOverlay) {
       // The row goes in now and fills when settings arrive, so a repaint in between
       // (which empties the box) leaves the old row detached instead of adding a second.
       const foot = h('div', { className: 'reply-target-foot' });
