@@ -1203,7 +1203,6 @@ body.panel-narrow .wallet-budgets .item-actions { justify-content: flex-end; }
   font: inherit; color: inherit; text-align: start;
   cursor: pointer;
 }
-.acct-row:has(.acct-row-main:not(button)) { cursor: default; }
 /* Where the check would be on the active row — the two never coexist, since the account
    you are already on is the one row that cannot be armed. */
 .acct-row-cancel { flex-shrink: 0; color: var(--muted); }

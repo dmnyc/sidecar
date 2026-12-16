@@ -93,6 +93,14 @@ test('a long account menu scrolls inside itself and keeps its foot in view', opt
     const tall = await measure(x);
     assert.equal(tall.listScrolls, false, 'the list scrolls with room to spare');
     assert.equal(tall.pageScrolls, false);
+
+    // Clicking the already-selected account closes the selector with no account change.
+    const beforeState = await x.message({ type: 'SIDECAR_GET_STATE' });
+    await x.evaluate(`document.querySelector('#acct-menu .acct-menu-list .acct-row.active .acct-row-main').click()`);
+    await sleep(400);
+    assert.equal(await x.evaluate(`document.getElementById('acct-menu').classList.contains('hidden')`), true, 'clicking the active account closes the menu');
+    const afterState = await x.message({ type: 'SIDECAR_GET_STATE' });
+    assert.equal(afterState.result.activePubkey, beforeState.result.activePubkey, 'active account stays unchanged');
   } finally {
     x.close();
     if (!SHOTS) fs.rmSync(dir, { recursive: true, force: true });
