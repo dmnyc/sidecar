@@ -9613,8 +9613,36 @@ window.SidecarCore = (function () {
     return [...byPk.values()];
   }
 
+  // THE FULL-SIZE COMPOSER OPENS WHERE YOU ARE. There is one composer tab, because there is
+  // one draft slot, and it used to stay in whichever window it was first opened in: pressing
+  // Expand in a second window switched you to the first, and with that window on another
+  // desktop, minimized or behind the rest, the press looked like nothing at all. So an open
+  // tab is moved into the window you pressed in and shown there, and a new one opens there
+  // rather than wherever the browser counts as current. Moving a tab needs no permission.
+  // `open` is a liveComposeTab() result or null; `url` is what a new tab opens on.
+  async function hereWindow() {
+    try { const w = await chrome.windows.getCurrent(); if (w && w.type === 'normal') return w; } catch (_) { /* not in a window */ }
+    try { return await chrome.windows.getLastFocused({ windowTypes: ['normal'] }); } catch (_) { return null; }
+  }
+  async function showComposeTab(open, url) {
+    const here = await hereWindow();
+    const winId = here && here.id != null ? here.id : null;
+    if (open && open.tabId != null) {
+      let into = open.windowId;
+      if (winId != null && open.windowId !== winId) {
+        // A tab in a popup or app window cannot be moved; it is shown where it is instead.
+        try { await chrome.tabs.move(open.tabId, { windowId: winId, index: -1 }); into = winId; } catch (_) {}
+      }
+      await chrome.tabs.update(open.tabId, { active: true });
+      if (into != null) await chrome.windows.update(into, { focused: true });
+      return;
+    }
+    await chrome.tabs.create(winId != null ? { url, windowId: winId } : { url });
+  }
+
   return {
     show, hide, ICONS, FILLED_ICONS, icon, h,
+    showComposeTab,
     NB_PLANS_URL, uploadErrorParts,
     paintSavedState,
     TRACKING_PARAMS, TRACKING_PREFIXES, HOST_TRACKING_PARAMS, isTrackingParam,

@@ -762,11 +762,10 @@
       const open = await liveComposeTab();
       if (open) {
         if (open.done || open.replyId !== target.id) chrome.runtime.sendMessage({ type: 'SIDECAR_COMPOSE_OPEN', replyId: target.id }).catch(() => {});
-        await chrome.tabs.update(open.tabId, { active: true });
-        await chrome.windows.update(open.windowId, { focused: true });
+        await SC.showComposeTab(open);
         return;
       }
-      chrome.tabs.create({ url: chrome.runtime.getURL('compose.html') + '?reply=' + encodeURIComponent(target.id) });
+      await SC.showComposeTab(null, chrome.runtime.getURL('compose.html') + '?reply=' + encodeURIComponent(target.id));
     } catch (e) {
       toast(e.message || t('Could not open the composer.'), 'error');
     }
