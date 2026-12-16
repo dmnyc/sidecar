@@ -17790,7 +17790,21 @@
     // second meaning to the same tap would make neither obvious.
     const qrBtn = iconButton(t('Show npub QR'), 'qr', () => npubQrModal(active));
     qrBtn.classList.add('profile-npub-qr');
-    body.append(h('div', { className: 'profile-npub-row' }, [npubChip(active.npub), qrBtn]));
+    // And the way out to your own profile in your client, the link everyone else's card
+    // already has (the external icon on the profile sheet), named for the client this
+    // account opens things in.
+    const openBtn = iconButton(t('View in client'), 'external', async () => {
+      const client = await preferredClient(active.pubkey);
+      openInClient(client.profile(active.npub));
+    });
+    openBtn.classList.add('profile-npub-qr');
+    openBtn.setAttribute('aria-label', t('View in client'));
+    preferredClient(active.pubkey).then((c) => {
+      const label = t('View in {{client}}', { client: c.label });
+      openBtn.title = label;
+      openBtn.setAttribute('aria-label', label);
+    }).catch(() => {});
+    body.append(h('div', { className: 'profile-npub-row' }, [npubChip(active.npub), qrBtn, openBtn]));
 
     // Following count (fetched from the account's kind:3). Followers are out of
     // scope for now — they require an aggregating index, not a single event.
