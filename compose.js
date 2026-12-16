@@ -2206,18 +2206,9 @@
         type: 'button',
         textContent: t('Copy event ID'),
       });
-      let copyResetTimer = null;
       copyBtn.addEventListener('click', () => {
         if (typeof navigator === 'undefined' || !navigator.clipboard || !navigator.clipboard.writeText) return;
-        navigator.clipboard.writeText(nevent).then(() => {
-          copyBtn.textContent = t('Copied');
-          copyBtn.classList.add('is-copied');
-          if (copyResetTimer) clearTimeout(copyResetTimer);
-          copyResetTimer = setTimeout(() => {
-            copyBtn.textContent = t('Copy event ID');
-            copyBtn.classList.remove('is-copied');
-          }, 1500);
-        }).catch(() => {});
+        navigator.clipboard.writeText(nevent).then(() => SC.confirmAt(copyBtn, { label: t('Copied'), cls: 'is-copied', ms: 1500 })).catch(() => {});
       });
       doneLinks.push(copyBtn);
     }

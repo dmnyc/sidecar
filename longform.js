@@ -1079,17 +1079,11 @@
   // will do to it, and its address to copy (the naddr every edit keeps; too long to show).
   const editText = h('p', { className: 'lf-edit-text' });
   const editCopy = h('button', { type: 'button', className: 'lf-edit-copy', title: t('Copy article address'), 'aria-label': t('Copy article address') }, [icon('copy')]);
-  let editCopyTimer = null;
   editCopy.addEventListener('click', () => {
     const NT = window.NostrTools;
     if (!art.editOf || !owner || !NT || !navigator.clipboard) return;
     const naddr = NT.nip19.naddrEncode({ kind: EV.KIND, pubkey: owner, identifier: art.editOf, relays: [] });
-    navigator.clipboard.writeText(naddr).then(() => {
-      editCopy.replaceChildren(icon('check'));
-      editCopy.title = t('Copied');
-      clearTimeout(editCopyTimer);
-      editCopyTimer = setTimeout(() => { editCopy.replaceChildren(icon('copy')); editCopy.title = t('Copy article address'); }, 1500);
-    }).catch(() => {});
+    navigator.clipboard.writeText(naddr).then(() => SC.confirmAt(editCopy, { ms: 1500 })).catch(() => {});
   });
   const editNote = h('div', { className: 'lf-edit-note hidden' }, [editText, editCopy]);
   function paintEditNote() {

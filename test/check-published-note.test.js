@@ -384,6 +384,7 @@ test('full-size composer receipt checks all published relays and swaps report in
   };
 
   const copied = [];
+  const confirmed = [];
   const ctx = vm.createContext({
     receiptShown: false,
     document: { querySelector: () => sheet, createElement: (tag) => mkEl(tag) },
@@ -401,7 +402,9 @@ test('full-size composer receipt checks all published relays and swaps report in
     window: { location: { replace() {} }, close() {} },
     location: { pathname: '/compose.html', search: '' },
     history: { replaceState() {} },
-    SC: api,
+    // The button's own "Copied" is the core's confirmAt, which has its own browser test;
+    // here it is enough that the copy asks for it on this button.
+    SC: { ...api, confirmAt: (el, o) => confirmed.push([el, o]) },
   });
   vm.runInContext(lift(composeSrc, 'async function showPosted(') + '\nthis.f = showPosted;', ctx);
 
@@ -436,8 +439,10 @@ test('full-size composer receipt checks all published relays and swaps report in
   copyBtn.listeners.click();
   await Promise.resolve();
   assert.deepEqual(copied, ['nevent1abc']);
-  assert.ok(copyBtn.classes.has('is-copied'));
-  assert.equal(copyBtn.textContent, 'Copied');
+  assert.equal(confirmed.length, 1, 'the copy says so on its own button');
+  assert.equal(confirmed[0][0], copyBtn);
+  assert.equal(confirmed[0][1].label, 'Copied');
+  assert.equal(confirmed[0][1].cls, 'is-copied');
 
   await checkBtn.listeners.click();
   assert.equal(checkBtn.disabled, false);
@@ -465,9 +470,12 @@ test('side panel banner shows publish count upfront, places Check and Copy links
   const timers = { set: 0, cleared: 0 };
   const calls = [];
   const copied = [];
+  const confirmed = [];
 
   const ctx = vm.createContext({
     $: (id) => (id === 'post-banner' ? banner : null),
+    copyPlain: async (text) => { copied.push(text); },
+    confirmAt: (el, o) => confirmed.push([el, o]),
     call: async () => ({}),
     resolveClient: () => ({ url: (n) => 'https://client.example/' + n, label: 'Jumble' }),
     neventFor: async () => 'nevent1xyz',
@@ -519,8 +527,10 @@ test('side panel banner shows publish count upfront, places Check and Copy links
   copyBtn.listeners.click();
   await Promise.resolve();
   assert.deepEqual(copied, ['nevent1xyz']);
-  assert.ok(copyBtn.classes.has('is-copied'));
-  assert.equal(copyBtn.textContent, 'Copied');
+  assert.equal(confirmed.length, 1, 'the copy says so on its own button');
+  assert.equal(confirmed[0][0], copyBtn);
+  assert.equal(confirmed[0][1].label, 'Copied');
+  assert.equal(confirmed[0][1].cls, 'is-copied');
 
   const clearedBefore = timers.cleared;
   await checkBtn.listeners.click();

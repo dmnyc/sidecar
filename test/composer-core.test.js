@@ -257,7 +257,7 @@ test('the panel loads it first, because it destructures it on line one', () => {
   const panelAt = html.indexOf('sidepanel.js"');
   assert.ok(coreAt > -1, 'sidepanel.html does not load composer-core.js');
   assert.ok(coreAt < panelAt, 'composer-core.js has to come first');
-  assert.match(panel, /const \{ show, hide, ICONS, FILLED_ICONS, icon, h \} = window\.SidecarCore;/);
+  assert.match(panel, /const \{ show, hide, ICONS, FILLED_ICONS, icon, h, confirmAt \} = window\.SidecarCore;/);
 });
 
 test('what the core hands back is what the panel takes', () => {

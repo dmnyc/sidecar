@@ -288,6 +288,7 @@ function el(tag) {
 function menuWorld(addPrivateMute) {
   const timers = [];
   const toasts = [];
+  const confirmed = [];
   const ctx = withI18n({
     h: (tag, props, kids) => {
       const e = el(tag);
@@ -312,13 +313,14 @@ function menuWorld(addPrivateMute) {
     notifEventJson: () => '{}',
     notifAuthorName: () => 'Bob',
     copyPlain: async () => {},
+    confirmAt: (e, o) => confirmed.push([e, o]),
     addPrivateMute,
     setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; },
     clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].f = null; },
   });
   vm.createContext(ctx);
   vm.runInContext(lift(/  async function muteAndAsk\(owner, tag, done, opts\) \{[\s\S]*?\n  \}\n/, 'muteAndAsk') + lift(/  function offerMuteReason\(owner, tag, done\) \{[\s\S]*?\n  \}\n/, 'offerMuteReason') + lift(/  function buildEventMenu\(ev, linkTarget, opts\) \{[\s\S]*?\n    return \{ btn, panel, disarm: [^\n]*\};\n  \}\n/, 'buildEventMenu') + '\nglobalThis.build = buildEventMenu;', ctx);
-  return { ctx, timers, toasts };
+  return { ctx, timers, toasts, confirmed };
 }
 
 const labels = (menu) => menu.panel.children.filter((c) => c.tag === 'button').map((b) => b.children[1].textContent);
@@ -583,7 +585,7 @@ test('REMOVE: letting go puts the words back, and a failed removal leaves the it
 
 // ---- Copy link: what a row opens, for an entry with no event (a bookmarked page or hashtag) too ----
 test('COPY LINK: an entry with no event offers Copy link before Remove; a link worked out when copied is awaited', async () => {
-  const { ctx, toasts } = menuWorld(async () => true);
+  const { ctx, toasts, timers, confirmed } = menuWorld(async () => true);
   const copied = [];
   ctx.copyPlain = async (s) => { copied.push(s); };
   const menu = ctx.build(null, async () => 'https://example.org/recipe', { remove: { label: 'Remove bookmark', run: async () => {} } });
@@ -591,7 +593,12 @@ test('COPY LINK: an entry with no event offers Copy link before Remove; a link w
   assert.deepEqual(plain(labels(menu)), ['Copy link', 'Remove bookmark']);
   await menu.panel.children[0].click();
   assert.deepEqual(copied, ['https://example.org/recipe'], 'the link itself, not a promise');
-  assert.deepEqual(plain(toasts.at(-1)), ['Copied', 'success']);
+  // Said on the row that was tapped, not in a toast; the menu closes a moment later.
+  assert.equal(toasts.length, 0, 'a toast came up for a copy');
+  assert.equal(confirmed.length, 1);
+  assert.equal(confirmed[0][0], menu.panel.children[0]);
+  assert.equal(plain(confirmed[0][1].label), 'Copied');
+  assert.ok(timers.some((tm) => tm.ms === 700 && tm.f), 'the menu is not closed a moment later');
 });
 
 test('COPY LINK: a link that cannot be worked out says it could not copy, and copies nothing', async () => {

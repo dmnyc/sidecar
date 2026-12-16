@@ -153,8 +153,9 @@ test('A CODE BLOCK IS COPYABLE, AND THE BUTTON DOES NOT SCROLL AWAY', () => {
   // The block can sit inside a row that is itself a link to the note.
   assert.match(body, /e\.preventDefault\(\);\s*\n\s*e\.stopPropagation\(\);/);
   // The tick reverts: a permanent one on a page with several blocks says the wrong
-  // thing about which was copied.
-  assert.match(body, /copy\.classList\.remove\('ok'\)/);
+  // thing about which was copied. confirmAt is the moment that comes back on its own
+  // (confirm-at.browser.test.js runs it).
+  assert.match(body, /confirmAt\(copy, \{ cls: 'ok' \}\)/);
 });
 
 test('THE NOTIFICATION PANEL DRAWS THE SAME BOXES, BUT ONLY WHEN OPEN', () => {

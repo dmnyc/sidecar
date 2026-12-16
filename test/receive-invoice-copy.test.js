@@ -48,6 +48,7 @@ class El {
 const INVOICE = 'lnbc210n1p' + 'q'.repeat(200) + 'xyz0123456';
 
 const copied = [];
+const confirmed = [];
 function build() {
   const document = { createElement: (tag) => new El(tag) };
   const h = (tag, props, kids) => { const el = new El(tag); Object.assign(el, props || {}); (kids || []).forEach((k) => el.append(k)); return el; };
@@ -55,6 +56,8 @@ function build() {
     document, h, tSec: (s) => s,
     window: { SidecarQR: { draw: () => {} } },
     copyPlain: async (v) => { copied.push(v); }, waitingRow: () => new El('div'),
+    // The button's own moment is confirmAt's, with its own browser test; here, that it is asked for.
+    confirmAt: (el, o) => confirmed.push([el, o]),
     setTimeout,
   };
   vm.createContext(ctx);
@@ -77,10 +80,13 @@ test('copying from the invoice box puts the whole invoice on the clipboard, not 
 
 test('a tap on the invoice copies the whole invoice, and the button says so', async () => {
   copied.length = 0;
+  confirmed.length = 0;
   const { box, button } = build();
   assert.equal(box.tagName, 'button', 'a control, so the keyboard reaches it too');
   box.fire('click', {});
   await new Promise((r) => setImmediate(r));
   assert.deepEqual(copied, [INVOICE]);
-  assert.equal(button.textContent, 'Copied ✓');
+  assert.equal(confirmed.length, 1);
+  assert.equal(confirmed[0][0], button, 'the Copy invoice button says so, wherever the tap was');
+  assert.equal(confirmed[0][1].label, 'Copied ✓');
 });
