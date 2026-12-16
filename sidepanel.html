@@ -717,7 +717,16 @@
             <h4 data-i18n="Where to write">Where to write</h4>
             <p class="hint" data-i18n="Open notes, replies and polls in a tab instead of the panel. Same draft either way.">Open notes, replies and polls in a tab instead of the panel. Same draft either way.</p>
             <label class="toggle-row"><input type="checkbox" id="compose-tab-toggle" /> <span data-i18n="Always use the full-size composer">Always use the full-size composer</span></label>
-            <label class="toggle-row"><input type="checkbox" id="reply-overlay-toggle" checked /> <span data-i18n="Open “Reply with Sidecar” over the page">Open “Reply with Sidecar” over the page</span></label>
+          </div>
+
+          <div class="setting">
+            <h4 id="reply-mode-label" data-i18n="Reply with Sidecar">Reply with Sidecar</h4>
+            <p class="hint" data-i18n="Right-click a post on a Nostr client to reply as your active account. Drafts save to Sidecar either way.">Right-click a post on a Nostr client to reply as your active account. Drafts save to Sidecar either way.</p>
+            <select id="reply-mode-select" aria-labelledby="reply-mode-label">
+              <option value="overlay" data-i18n="Over the page">Over the page</option>
+              <option value="panel" data-i18n="In the side panel">In the side panel</option>
+              <option value="off" data-i18n="Off">Off</option>
+            </select>
           </div>
 
           <div class="setting">

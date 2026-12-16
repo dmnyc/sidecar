@@ -156,10 +156,12 @@ test('overlay reply mounts over the page, preserves draft on Escape, restores it
     assert.equal(saved.result[slotKey].text, 'Save me a country loaf please!');
     assert.equal(saved.result[slotKey].replyTo.id, note.id);
 
-    // 3. Re-trigger Reply with Sidecar -> restores saved draft text, then publish a real kind-1 reply
+    // 3. Re-trigger Reply with Sidecar -> restores saved draft text, survives an MV3 worker
+    // memory wipe (activeOverlayFrames.clear()), and publishes a real kind-1 reply
     await triggerReplyOnTab(x, pageUrl, linkUrl);
     const frame2 = await waitForOverlayFrame(x);
     await frame2.waitFor(`(document.querySelector('.compose-editor') || {}).textContent.includes('country loaf')`, 10000);
+    await x.worker(`activeOverlayFrames.clear()`);
     await frame2.evaluate(`document.getElementById('compose-post').click()`);
     await frame2.waitFor(`[...document.querySelectorAll('#compose-countdown button')].some((b) => b.textContent === 'Post now')`, 10000);
     await frame2.evaluate(`[...document.querySelectorAll('#compose-countdown button')].find((b) => b.textContent === 'Post now').click()`);
@@ -173,9 +175,25 @@ test('overlay reply mounts over the page, preserves draft on Escape, restores it
     assert.ok(reply.tags.some((g) => g[0] === 'e' && g[1] === note.id && g[3] === 'root'), 'missing NIP-10 root tag');
     assert.ok(reply.tags.some((g) => g[0] === 'p' && g[1] === x.bea), 'missing author p tag');
 
-    // Overlay shows receipt and Close dismisses it
+    // Overlay shows streamlined receipt: Done primary button above quiet utility links, no redundant client/drafts links
     await frame2.waitFor(`(document.querySelector('.compose-done-title') || {}).textContent === 'Your reply is live.'`, 10000);
-    await frame2.evaluate(`[...document.querySelectorAll('.compose-done-more button')].find((b) => b.textContent === 'Close').click()`);
+    const receipt = await frame2.evaluate(`(() => {
+      const sheet = document.querySelector('.compose-sheet');
+      const kids = [...sheet.children];
+      const actions = sheet.querySelector('.compose-done-actions');
+      const links = sheet.querySelector('.compose-done-links');
+      return {
+        primaryBtn: (actions && actions.querySelector('button.primary') || {}).textContent || '',
+        noOpenInClient: !sheet.querySelector('a.compose-done-open'),
+        noMoreRow: !sheet.querySelector('.compose-done-more'),
+        linksBelowActions: !!actions && !!links && kids.indexOf(actions) < kids.indexOf(links),
+      };
+    })()`);
+    assert.equal(receipt.primaryBtn, 'Done');
+    assert.equal(receipt.noOpenInClient, true);
+    assert.equal(receipt.noMoreRow, true);
+    assert.equal(receipt.linksBelowActions, true);
+    await frame2.evaluate(`document.querySelector('.compose-done-actions button.primary').click()`);
     await waitForOverlayGone(x);
     assert.deepEqual(x.errors, []);
   } finally {

@@ -5019,6 +5019,31 @@ html.compose-overlay .compose-overlay-status .actions {
   justify-content: flex-end;
   gap: 8px;
 }
+html.compose-overlay .compose-done {
+  padding: 36px 24px 32px;
+}
+html.compose-overlay .compose-done-actions {
+  margin-top: 12px;
+}
+html.compose-overlay .compose-done-links {
+  margin-top: 6px;
+  gap: 6px 20px;
+}
+html.compose-overlay .compose-done-check,
+html.compose-overlay .compose-done-copy {
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 12.5px;
+}
+html.compose-overlay .compose-done-check:hover,
+html.compose-overlay .compose-done-copy:hover {
+  color: var(--text);
+  opacity: 1;
+}
+html.compose-overlay .compose-done-copy.is-copied,
+html.compose-overlay .compose-done-copy.is-copied:hover {
+  color: var(--success);
+}
 @keyframes sidecar-overlay-sheet-in {
   from { opacity: 0; transform: translateY(10px) scale(0.985); }
   to { opacity: 1; transform: translateY(0) scale(1); }

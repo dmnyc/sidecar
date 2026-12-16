@@ -2324,32 +2324,29 @@
       });
       doneLinks.push(copyBtn);
     }
-    if (doneLinks.length) sheet.append(h('div', { className: 'compose-done-links' }, doneLinks));
-
-    const row = h('div', { className: 'compose-done-actions' });
-    for (const l of (extra && extra.links) || []) {
-      row.append(h('a', { className: (l.primary ? 'primary' : 'mini ghost') + ' compose-done-open', href: l.href, target: '_blank', rel: 'noreferrer noopener', textContent: l.label }));
-    }
-    if (href) {
-      const open = document.createElement('a');
-      open.className = 'primary compose-done-open';
-      open.href = href;
-      open.target = '_blank';
-      open.rel = 'noreferrer noopener';
-      open.textContent = t('Open in {{client}}', { client: label });
-      row.append(open);
-    }
-    if (row.children.length) sheet.append(row);
-
     if (overlayMode) {
-      const doneClose = h('button', { className: 'compose-cancel', type: 'button', textContent: t('Close') });
-      doneClose.addEventListener('click', () => closeSurface());
-      const drafts = h('button', { className: 'compose-cancel compose-done-drafts', type: 'button', textContent: t('Open saved drafts') });
-      drafts.addEventListener('click', () => {
-        call({ type: 'SIDECAR_EXPAND_REPLY_OVERLAY', showDrafts: true }).catch(() => closeSurface());
-      });
-      sheet.append(h('div', { className: 'compose-done-more' }, [doneClose, drafts]));
+      const doneBtn = h('button', { className: 'primary compose-done-open', type: 'button', textContent: t('Done') });
+      doneBtn.addEventListener('click', () => closeSurface());
+      sheet.append(h('div', { className: 'compose-done-actions' }, [doneBtn]));
+      if (doneLinks.length) sheet.append(h('div', { className: 'compose-done-links' }, doneLinks));
     } else {
+      if (doneLinks.length) sheet.append(h('div', { className: 'compose-done-links' }, doneLinks));
+
+      const row = h('div', { className: 'compose-done-actions' });
+      for (const l of (extra && extra.links) || []) {
+        row.append(h('a', { className: (l.primary ? 'primary' : 'mini ghost') + ' compose-done-open', href: l.href, target: '_blank', rel: 'noreferrer noopener', textContent: l.label }));
+      }
+      if (href) {
+        const open = document.createElement('a');
+        open.className = 'primary compose-done-open';
+        open.href = href;
+        open.target = '_blank';
+        open.rel = 'noreferrer noopener';
+        open.textContent = t('Open in {{client}}', { client: label });
+        row.append(open);
+      }
+      if (row.children.length) sheet.append(row);
+
       const again = h('button', { className: 'compose-cancel', type: 'button', textContent: t('Write another') });
       // A NEW NOTE, not this page again. After a reply the address still names the note it
       // answered, and reloading it opened another reply to the same note.

@@ -49,23 +49,26 @@ test('compose.js fails closed when embedded, and longform.js exits in overlay mo
   assert.match(composeSrc, /const isSubframe = \(\(\) => \{ try \{ return window\.self !== window\.top; \}/);
   assert.match(composeSrc, /type: 'SIDECAR_CLAIM_REPLY_OVERLAY'/);
   assert.match(longformSrc, /compose-overlay.*window\.self !== window\.top/s);
-  assert.match(sidepanelHtml, /id="reply-overlay-toggle" checked/);
+  assert.match(sidepanelHtml, /id="reply-mode-select"/);
+  assert.match(sidepanelHtml, /<option value="overlay"/);
+  assert.match(sidepanelHtml, /<option value="panel"/);
+  assert.match(sidepanelHtml, /<option value="off"/);
 });
 
-test('startReply routes unlocked http(s) tabs to overlay, and falls back synchronously when locked or disabled', async () => {
-  function runWorld({ locked = false, pref = true, contentAcks = true, resolveRes = { text: 'https://njump.me/nevent1abc', event: null } } = {}) {
+test('startReply routes unlocked http(s) tabs by replyMode (overlay/panel/off) and falls back when locked', async () => {
+  function runWorld({ locked = false, mode = 'overlay', contentAcks = true, resolveRes = { text: 'https://njump.me/nevent1abc', event: null } } = {}) {
     const w = { opened: [], tabMsgs: [], stored: null, posted: [], session: {} };
     const ctx = {
       crypto,
       Map, Set, Date, Promise, String, Math, Object, Number, Array, Uint8Array, setTimeout, clearTimeout,
-      sget: async () => ({ sidecar_settings: { replyInOverlay: pref } }),
+      sget: async () => ({ sidecar_settings: { replyMode: mode } }),
       KS: {
         isLocked: () => locked,
         getActivePubkey: async () => (locked ? null : 'aa'.repeat(32)),
       },
       ksBoot: Promise.resolve(),
       ksBooted: true,
-      replyInOverlayPref: pref,
+      replyModePref: mode,
       panelPort: null,
       pendingOverlayTokens: new Map(),
       activeOverlayFrames: new Map(),
@@ -87,11 +90,15 @@ test('startReply routes unlocked http(s) tabs to overlay, and falls back synchro
       },
     };
     vm.createContext(ctx);
-    vm.runInContext(lift('function startReply(info, tab)', bgSrc) + '\nglobalThis.startReply = startReply;', ctx);
+    vm.runInContext(
+      lift('function resolveReplyMode(settings)', bgSrc) + '\n' +
+      lift('function startReply(info, tab)', bgSrc) + '\nglobalThis.startReply = startReply;',
+      ctx
+    );
     return { w, startReply: ctx.startReply, tokens: ctx.pendingOverlayTokens };
   }
 
-  // 1. Unlocked + default pref + https tab -> mounts overlay, does NOT open side panel
+  // 1. Unlocked + default mode ('overlay') + https tab -> mounts overlay, does NOT open side panel
   {
     const { w, startReply } = runWorld();
     startReply({ menuItemId: 'sidecar-reply-link', linkUrl: 'https://njump.me/nevent1abc', pageUrl: 'https://njump.me/' }, { id: 12, windowId: 1, url: 'https://njump.me/' });
@@ -113,16 +120,26 @@ test('startReply routes unlocked http(s) tabs to overlay, and falls back synchro
     assert.ok(w.stored && w.stored.sidecar_reply_request);
   }
 
-  // 3. replyInOverlayPref === false -> opens side panel synchronously
+  // 3. replyMode === 'panel' -> opens side panel synchronously (backup option)
   {
-    const { w, startReply } = runWorld({ pref: false });
+    const { w, startReply } = runWorld({ mode: 'panel' });
     startReply({ menuItemId: 'sidecar-reply-link', linkUrl: 'https://njump.me/nevent1abc', pageUrl: 'https://njump.me/' }, { id: 12, windowId: 1, url: 'https://njump.me/' });
     await new Promise((r) => setTimeout(r, 20));
     assert.deepEqual(JSON.parse(JSON.stringify(w.opened)), [{ tabId: 12 }]);
     assert.equal(w.tabMsgs.some((m) => m.msg.type === 'SIDECAR_SHOW_REPLY_OVERLAY'), false);
   }
 
-  // 4. Content script fails to ack -> falls back to panel request
+  // 4. replyMode === 'off' -> does nothing at all (neither panel nor overlay)
+  {
+    const { w, startReply } = runWorld({ mode: 'off' });
+    startReply({ menuItemId: 'sidecar-reply-link', linkUrl: 'https://njump.me/nevent1abc', pageUrl: 'https://njump.me/' }, { id: 12, windowId: 1, url: 'https://njump.me/' });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(w.opened.length, 0, 'sidePanel must not open when replyMode is off');
+    assert.equal(w.tabMsgs.length, 0, 'no content messages when replyMode is off');
+    assert.equal(w.stored, null, 'no reply request delivered when replyMode is off');
+  }
+
+  // 5. Content script fails to ack -> falls back to panel request
   {
     const { w, startReply } = runWorld({ contentAcks: false });
     startReply({ menuItemId: 'sidecar-reply-link', linkUrl: 'https://njump.me/nevent1abc', pageUrl: 'https://njump.me/' }, { id: 12, windowId: 1, url: 'https://njump.me/' });
@@ -131,7 +148,7 @@ test('startReply routes unlocked http(s) tabs to overlay, and falls back synchro
   }
 });
 
-test('subframe security gate enforces token claim, drafts-only store, reply-safe kinds, no PIN, and self-only crypto', async () => {
+test('subframe security gate enforces token claim, SW-restart session hydration, drafts-only store, reply-safe kinds incl. NIP-42, no PIN, and self-only crypto', async () => {
   const marker = 'const isExtSubframe = fromExtPage';
   const start = bgSrc.indexOf(marker);
   assert.ok(start !== -1, 'missing isExtSubframe gate in background.js');
@@ -140,7 +157,7 @@ test('subframe security gate enforces token claim, drafts-only store, reply-safe
   const gateCode = bgSrc.slice(start, end);
 
   const activeOverlayFrames = new Map();
-  function checkGate(message, sender) {
+  function checkGate(message, sender, extra = {}) {
     let response = null;
     const ctx = {
       fromExtPage: true,
@@ -149,14 +166,16 @@ test('subframe security gate enforces token claim, drafts-only store, reply-safe
       activeOverlayFrames,
       Set, Number,
       sendResponse: (r) => { response = r; },
+      ...extra,
     };
     vm.createContext(ctx);
     vm.runInContext('(function() {\n' + gateCode + '\nreturn true;\n})()', ctx);
     return response;
   }
 
-  const sub = { frameId: 9, tab: { id: 42 } };
-  const otherSub = { frameId: 10, tab: { id: 42 } };
+  const sub = { frameId: 9, documentId: 'doc-aaa', tab: { id: 42 } };
+  const otherSub = { frameId: 10, documentId: 'doc-bbb', tab: { id: 42 } };
+  const replacedDocSub = { frameId: 9, documentId: 'doc-ccc', tab: { id: 42 } };
 
   // Unclaimed subframe: only SIDECAR_CLAIM_REPLY_OVERLAY passes; everything else is blocked
   assert.equal(checkGate({ type: 'SIDECAR_CLAIM_REPLY_OVERLAY', token: 'aa'.repeat(16) }, sub), null);
@@ -164,22 +183,38 @@ test('subframe security gate enforces token claim, drafts-only store, reply-safe
   assert.equal(checkGate({ type: 'SIDECAR_SECRET_GET', store: 'drafts' }, sub).ok, false);
   assert.equal(checkGate({ type: 'SIDECAR_OWNER_SIGN', event: { kind: 1 } }, sub).ok, false);
 
-  // Claim session for (tab 42, frame 9)
-  activeOverlayFrames.set(42, { frameId: 9, replyId: null, at: Date.now() });
+  // Claim session for (tab 42, frame 9, documentId 'doc-aaa')
+  activeOverlayFrames.set(42, { frameId: 9, documentId: 'doc-aaa', replyId: null, at: Date.now() });
 
   // Allowed operations for claimed frame
   assert.equal(checkGate({ type: 'SIDECAR_GET_STATE' }, sub), null);
   assert.equal(checkGate({ type: 'SIDECAR_GET_SETTINGS' }, sub), null);
   assert.equal(checkGate({ type: 'SIDECAR_SECRET_GET', store: 'drafts' }, sub), null);
   assert.equal(checkGate({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: {} }, sub), null);
-  for (const kind of [1, 5, 1111, 10013, 24242, 27235, 31234]) {
+  for (const kind of [1, 5, 1111, 10013, 22242, 24242, 27235, 31234]) {
     assert.equal(checkGate({ type: 'SIDECAR_OWNER_SIGN', event: { kind } }, sub), null, 'kind ' + kind + ' should be allowed');
   }
   assert.equal(checkGate({ type: 'SIDECAR_OWNER_ENCRYPT', peer: 'me' }, sub), null);
   assert.equal(checkGate({ type: 'SIDECAR_OWNER_DECRYPT', peer: 'me' }, sub), null);
 
-  // Different frameId on the SAME tab is still blocked!
+  // Different frameId OR different documentId on the SAME tab is still blocked!
   assert.equal(checkGate({ type: 'SIDECAR_GET_STATE' }, otherSub).ok, false);
+  assert.equal(checkGate({ type: 'SIDECAR_GET_STATE' }, replacedDocSub).ok, false);
+
+  // Simulated MV3 service worker sleep: memory cleared, hydrated from session storage
+  activeOverlayFrames.clear();
+  let dispatched = false;
+  let hydratedResp = null;
+  checkGate({ type: 'SIDECAR_OWNER_SIGN', event: { kind: 1 } }, sub, {
+    overlayFramesLoad: async () => {
+      activeOverlayFrames.set(42, { frameId: 9, documentId: 'doc-aaa', replyId: null, at: Date.now() });
+    },
+    handleControl: (_m, _s, send) => { dispatched = true; send({ ok: true, result: { id: 'signed' } }); },
+    sendResponse: (r) => { hydratedResp = r; },
+  });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(dispatched, true, 'claimed frame must survive MV3 service worker restart via session hydration');
+  assert.equal(hydratedResp && hydratedResp.ok, true);
 
   // Disallowed message types are hard-blocked even after claim
   for (const type of ['SIDECAR_UNLOCK', 'SIDECAR_SET_SETTINGS', 'SIDECAR_EXPORT_NSEC', 'SIDECAR_RESOLVE_APPROVAL', 'SIDECAR_EVENT', 'SIDECAR_ADD_ACCOUNT', 'SIDECAR_WIPE']) {
