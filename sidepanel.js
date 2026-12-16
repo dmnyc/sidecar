@@ -16443,6 +16443,7 @@
     $('webln-takeover-toggle').checked = settings.weblnTakeover === true; // default off (#501)
     $('clienttag-toggle').checked = settings.showClientTag !== false; // default on
     $('videoimeta-toggle').checked = settings.videoImeta !== false; // default on
+    $('blurhash-toggle').checked = settings.imageBlurhash !== false; // default on
     $('datasync-toggle').checked = settings.confirmDataSync === true; // default off (auto-allow)
     $('relax-per-account-toggle').checked = settings.relaxPerAccount === true; // default off: one account at a time
     // The way back from the old explainer's "never again" answer: clears both flags in the local
@@ -20221,7 +20222,7 @@
       // URLs is byte-identical to what it published before alt text existed. A poll
       // carries no media: the editor enforces one-or-the-other (paintEitherOr), so a
       // 1068 wearing appended URLs and imeta tags cannot be built from here.
-      tags.push(...imetaTagsForMedia(draft.media, { videoImeta: settings?.videoImeta }));
+      tags.push(...imetaTagsForMedia(draft.media, { videoImeta: settings?.videoImeta, blurhash: settings?.imageBlurhash }));
       const now = Math.floor(Date.now() / 1000);
       // A poll is never a reply: the editor does not offer one on a reply, and reply
       // drafts live in their own slot, so this cannot arrive carrying both. Guarded
@@ -32369,6 +32370,10 @@
 
   $('videoimeta-toggle').addEventListener('change', async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { videoImeta: e.target.checked } });
+  });
+
+  $('blurhash-toggle').addEventListener('change', async (e) => {
+    await call({ type: 'SIDECAR_SET_SETTINGS', settings: { imageBlurhash: e.target.checked } });
   });
 
   $('datasync-toggle').addEventListener('change', async (e) => {

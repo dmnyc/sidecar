@@ -2746,5 +2746,8 @@
   "Editing it replaces your unpublished article.": "Η επεξεργασία θα αντικαταστήσει το αδημοσίευτο άρθρο σας.",
   "Your article is updated.": "Το άρθρο σας ενημερώθηκε.",
   "Editing your article published {{date}}. Publishing replaces it.": "Επεξεργάζεστε το άρθρο σας που δημοσιεύτηκε στις {{date}}. Η δημοσίευση θα το αντικαταστήσει.",
-  "An archive of open AI models and datasets indexed on Nostr relays, with no central server.": "Ένα αρχείο ανοιχτών μοντέλων τεχνητής νοημοσύνης και συνόλων δεδομένων, ευρετηριασμένο σε relay του Nostr, χωρίς κεντρικό διακομιστή."
+  "An archive of open AI models and datasets indexed on Nostr relays, with no central server.": "Ένα αρχείο ανοιχτών μοντέλων τεχνητής νοημοσύνης και συνόλων δεδομένων, ευρετηριασμένο σε relay του Nostr, χωρίς κεντρικό διακομιστή.",
+  "Picture previews": "Προεπισκοπήσεις εικόνων",
+  "Adds a blurred preview of each picture to the post, shown by apps while it loads.": "Προσθέτει στην ανάρτηση μια θολή προεπισκόπηση κάθε εικόνας, που δείχνουν οι εφαρμογές όσο φορτώνει.",
+  "Add picture previews to posts": "Προσθήκη προεπισκοπήσεων εικόνων στις αναρτήσεις"
 }

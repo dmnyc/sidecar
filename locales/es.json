@@ -2846,5 +2846,8 @@
   "Editing it replaces your unpublished article.": "Editarlo reemplaza tu artículo sin publicar.",
   "Your article is updated.": "Tu artículo está actualizado.",
   "Editing your article published {{date}}. Publishing replaces it.": "Estás editando tu artículo publicado el {{date}}. Publicar lo reemplaza.",
-  "An archive of open AI models and datasets indexed on Nostr relays, with no central server.": "Un archivo de modelos de IA abiertos y conjuntos de datos indexados en relays de Nostr, sin servidor central."
+  "An archive of open AI models and datasets indexed on Nostr relays, with no central server.": "Un archivo de modelos de IA abiertos y conjuntos de datos indexados en relays de Nostr, sin servidor central.",
+  "Picture previews": "Vistas previas de imágenes",
+  "Adds a blurred preview of each picture to the post, shown by apps while it loads.": "Añade a la publicación una vista previa difuminada de cada imagen, que las apps muestran mientras carga.",
+  "Add picture previews to posts": "Añadir vistas previas de imágenes a las publicaciones"
 }

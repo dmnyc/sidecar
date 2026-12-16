@@ -2646,5 +2646,8 @@
   "Editing it replaces your unpublished article.": "編集すると、未公開の記事が置き換わります。",
   "Your article is updated.": "記事を更新しました。",
   "Editing your article published {{date}}. Publishing replaces it.": "{{date}}に公開した記事を編集しています。公開すると置き換わります。",
-  "An archive of open AI models and datasets indexed on Nostr relays, with no central server.": "Nostr リレー上に索引付けされた、オープンな AI モデルとデータセットのアーカイブ。中央サーバーはありません。"
+  "An archive of open AI models and datasets indexed on Nostr relays, with no central server.": "Nostr リレー上に索引付けされた、オープンな AI モデルとデータセットのアーカイブ。中央サーバーはありません。",
+  "Picture previews": "画像のプレビュー",
+  "Adds a blurred preview of each picture to the post, shown by apps while it loads.": "各画像のぼかしたプレビューを投稿に追加し、読み込み中にアプリが表示できるようにします。",
+  "Add picture previews to posts": "投稿に画像のプレビューを追加"
 }

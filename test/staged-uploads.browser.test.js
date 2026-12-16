@@ -239,7 +239,11 @@ test('in the panel: nothing uploads until Post, a removed picture never does, an
     assert.equal(note.content, 'Two pictures, waiting\n\n' + url);
     assert.equal(shownUrl, url, 'the countdown showed a different link from the one posted');
     const imeta = note.tags.find((tg) => tg[0] === 'imeta');
-    assert.deepEqual(imeta, ['imeta', 'url ' + url, 'm image/png', 'x ' + up[0].hex, 'dim 640x480']);
+    assert.deepEqual(imeta.slice(0, 5), ['imeta', 'url ' + url, 'm image/png', 'x ' + up[0].hex, 'dim 640x480']);
+    // And the blurred stand-in, read from the bytes that went up: four by three components
+    // across a wide picture, so an 'L' and 28 characters.
+    assert.equal(imeta.length, 6);
+    assert.match(imeta[5], /^blurhash L[0-9A-Za-z#$%*+,\-.:;=?@[\]^_{|}~]{27}$/);
     assert.deepEqual(await externalUploads(x), []);
     // Its blob is gone from this browser.
     stored = await until(async () => { const s = await x.evaluate(STORED); return s.every((r) => !r.blob) && s; });

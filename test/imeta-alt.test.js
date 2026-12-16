@@ -48,6 +48,8 @@ vm.runInContext(
   lift(/const ALT_MAX = \d+;/, 'ALT_MAX') + '\n' +
   lift(/function normalizeAltBreaks\(text\) \{[\s\S]*?\n  \}/, 'normalizeAltBreaks') + '\n' +
   lift(/function capAltText\(text\) \{[\s\S]*?\n  \}/, 'capAltText') + '\n' +
+  lift(/function validBlurhash\(s\) \{[\s\S]*?\n  \}/, 'validBlurhash') + '\n' +
+  lift(/const B83 = '[^']+';/, 'B83') + '\n' +
   lift(/function buildImetaTag\(url, alt, extra\) \{[\s\S]*?\n  \}/, 'buildImetaTag') + '\n' +
   lift(/function imetaTagsForMedia\(media, opts\) \{[\s\S]*?\n  \}/, 'imetaTagsForMedia') + '\n' +
   lift(/function composeNoteContent\(text, media\) \{[\s\S]*?\n  \}/, 'composeNoteContent') + '\n' +
@@ -222,11 +224,11 @@ test('BOTH PUBLISHERS EMIT THE TAGS FROM THE SHARED HELPER', () => {
   // The panel assembles its tags from parts; the tab starts from a template. Either
   // one publishing without the helper is a note whose images ship undescribed, and
   // nothing else would catch it.
-  assert.match(panelBare, /tags\.push\(\.\.\.imetaTagsForMedia\(draft\.media, \{ videoImeta: settings\?\.videoImeta \}\)\);/);
+  assert.match(panelBare, /tags\.push\(\.\.\.imetaTagsForMedia\(draft\.media, \{ videoImeta: settings\?\.videoImeta, blurhash: settings\?\.imageBlurhash \}\)\);/);
   // Threading leads the list now that the tab can publish a reply; the client tag and
   // the imeta rows follow it, in that order, exactly as the panel assembles them.
   // imeta comes last, after threading, the client tag and any poll tags.
-  assert.match(pageBare, /\.\.\.SC\.imetaTagsForMedia\(draft\.media, \{ videoImeta: settings\.videoImeta \}\),\s*\n\s*\],/);
+  assert.match(pageBare, /\.\.\.SC\.imetaTagsForMedia\(draft\.media, \{ videoImeta: settings\.videoImeta, blurhash: settings\.imageBlurhash \}\),\s*\n\s*\],/);
   // The client tag is the Settings-governed clientTag now, and the text's own p and q
   // tags follow it, as in the panel.
   assert.match(pageBare, /\.\.\.\(reply \? reply\.tags : \[\]\),\s*\n\s*\.\.\.clientTag,\s*\n\s*\.\.\.body\.p,\s*\n\s*\.\.\.silentP,\s*\n\s*\.\.\.body\.q,/);
