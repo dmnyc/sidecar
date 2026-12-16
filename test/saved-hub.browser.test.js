@@ -58,7 +58,7 @@ const FUNCTIONS = [
   'async function fillComments(', 'async function fetchCommentsPage(', 'async function fetchComments(',
   'async function fillHighlights(', 'async function fetchHighlightsPage(', 'async function fetchHighlights(', 'function highlightSource(',
   'async function fillReactions(', 'async function fetchReactionsPage(', 'async function fetchReactions(', 'function noteGist(', 'function reactionMark(', 'function reactionDisplay(',
-  'async function loadSavedList(', 'function wireTabSlider(',
+  'async function loadSavedList(', 'function wireTabSlider(', 'function liveWhen(',
 ];
 const CONSTS = ['THREAD_SEEDS_KEY', 'SAVED_PAGE', 'tabCount', 'setTabCount', 'paged', '_hlCache', '_cmCache', '_rctCache'];
 const NAMES = FUNCTIONS.map((f) => /function (\w+)\(/.exec(f)[1]).concat(CONSTS, ['quoteSnippet']);
