@@ -2145,6 +2145,10 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
         hiddenTabId: origin && origin.inView === false && origin.tabId != null ? origin.tabId : null,
         method,
         params,
+        // Exact page origin derived from sender.url (scheme + host + port), used by both
+        // approval surfaces to check whether a kind 27235 HTTP-auth destination matches
+        // the asking page's own origin.
+        pageOrigin: (origin && origin.pageOrigin) || '',
         sealed,
         peerNpub,
         activePubkey,
@@ -6219,14 +6223,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // window, or decrypt grant. Derive it; ignore the body field.
   if (message.type === 'SIDECAR_NOSTR_RPC' || message.type === 'SIDECAR_WEBLN_RPC') {
     let rpcHost = '';
-    try { rpcHost = new URL((sender && sender.url) || '').host; } catch (_) {}
+    let rpcOrigin = '';
+    try {
+      const u = new URL((sender && sender.url) || '');
+      rpcHost = u.host;
+      rpcOrigin = u.origin && u.origin !== 'null' ? u.origin : '';
+    } catch (_) {}
     const fn = message.type === 'SIDECAR_NOSTR_RPC' ? handleNostrRpc : handleWeblnRpc;
     // Whether the asking tab can be seen: in front in its window, and its page visible (a
     // window on another desktop, minimized or covered reports hidden). The visibility comes
     // from the content script's own world; a page that faked it would only get the prompt
     // it gets today.
     const tab = sender && sender.tab;
-    const origin = { tabId: tab && tab.id != null ? tab.id : null, inView: !!(tab && tab.active) && message.visible === true };
+    const origin = {
+      tabId: tab && tab.id != null ? tab.id : null,
+      inView: !!(tab && tab.active) && message.visible === true,
+      pageOrigin: rpcOrigin,
+    };
     fn(message.method, message.params, rpcHost, sendResponse, originWindowId, origin);
     return true;
   }

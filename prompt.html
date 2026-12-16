@@ -306,6 +306,15 @@
       background: rgba(var(--border-rgb), 0.08); border-color: var(--border);
       color: var(--muted);
     }
+    /* NIP-98 HTTP auth (kind 27235): destination summary with an optional calm line when
+       the request goes to a different origin than the asking page. Mirrors styles.css. */
+    .http-auth-summary {
+      margin-top: 8px; padding: 9px 10px; border-radius: 8px;
+      background: rgba(var(--well-rgb), 0.6); border: 1px solid var(--border);
+      text-align: start; overflow-wrap: anywhere;
+    }
+    .http-auth-dest { font-size: 13px; line-height: 1.45; color: var(--text); font-weight: 500; }
+    .http-auth-origin { margin-top: 4px; font-size: 12px; line-height: 1.45; color: var(--muted); }
     /* Destructive replaceable overwrite — louder than .kind-warn above, which only
        says "unusual kind". This means data you already have is about to be erased.
        Set as an editorial aside (rule + Playfair headline) rather than a nested red
