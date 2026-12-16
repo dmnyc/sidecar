@@ -294,3 +294,111 @@ test('when Sidecar is locked, right-click never mounts an overlay over the page'
     if (x) x.close();
   }
 });
+
+function samplePngPixel(pngBuf, x, y) {
+  const zlib = require('node:zlib');
+  let off = 8;
+  let width = 0;
+  let height = 0;
+  let colorType = 6;
+  const idat = [];
+  while (off + 8 <= pngBuf.length) {
+    const len = pngBuf.readUInt32BE(off);
+    const type = pngBuf.toString('ascii', off + 4, off + 8);
+    const data = pngBuf.subarray(off + 8, off + 8 + len);
+    if (type === 'IHDR') {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      colorType = data[9];
+    } else if (type === 'IDAT') {
+      idat.push(data);
+    } else if (type === 'IEND') {
+      break;
+    }
+    off += 12 + len;
+  }
+  const bpp = colorType === 6 ? 4 : 3;
+  const stride = width * bpp;
+  const raw = zlib.inflateSync(Buffer.concat(idat));
+  const recon = Buffer.alloc(height * stride);
+  const paeth = (a, b, c) => {
+    const p = a + b - c;
+    const pa = Math.abs(p - a);
+    const pb = Math.abs(p - b);
+    const pc = Math.abs(p - c);
+    return (pa <= pb && pa <= pc) ? a : (pb <= pc ? b : c);
+  };
+  for (let row = 0; row < height; row++) {
+    const filter = raw[row * (stride + 1)];
+    const src = row * (stride + 1) + 1;
+    const dst = row * stride;
+    for (let i = 0; i < stride; i++) {
+      const a = i >= bpp ? recon[dst + i - bpp] : 0;
+      const b = row > 0 ? recon[dst - stride + i] : 0;
+      const c = (row > 0 && i >= bpp) ? recon[dst - stride + i - bpp] : 0;
+      const v = raw[src + i];
+      if (filter === 0) recon[dst + i] = v;
+      else if (filter === 1) recon[dst + i] = (v + a) & 255;
+      else if (filter === 2) recon[dst + i] = (v + b) & 255;
+      else if (filter === 3) recon[dst + i] = (v + ((a + b) >> 1)) & 255;
+      else recon[dst + i] = (v + paeth(a, b, c)) & 255;
+    }
+  }
+  const idx = y * stride + x * bpp;
+  return { r: recon[idx], g: recon[idx + 1], b: recon[idx + 2] };
+}
+
+test('overlay backdrop stays transparent so the client window remains visible across dark/light themes and host color-schemes', opts, async () => {
+  let x;
+  let srv;
+  try {
+    x = await startExtension();
+    const now = Math.floor(Date.now() / 1000);
+    x.put({ kind: 0, created_at: now - 900, tags: [], content: JSON.stringify({ name: 'Beatrix' }) }, 'bea');
+    const note = x.put({ kind: 1, created_at: now - 300, tags: [], content: 'Can you see the client behind me?' }, 'bea');
+    const nevent = NT.nip19.neventEncode({ id: note.id, author: x.bea, relays: [] });
+
+    srv = await serveHtml((req) => {
+      const darkScheme = req.url && req.url.includes('dark=1');
+      return `<!doctype html>
+      <html style="${darkScheme ? 'color-scheme:dark;' : ''}background:#e62222;">
+      <body style="margin:0;min-height:100vh;background:#e62222;color:#fff;font-family:system-ui;">
+        <a id="note-link" href="/notes/${nevent}">note</a>
+      </body></html>`;
+    });
+
+    // Case 1: Default dark Sidecar theme (speakeasy) over a light-scheme vivid red page
+    const lightUrl = `http://127.0.0.1:${srv.port}/?dark=0`;
+    const linkUrl = `http://127.0.0.1:${srv.port}/notes/${nevent}`;
+    const page1 = await x.openPage(lightUrl);
+    await page1.cdp('Emulation.setDeviceMetricsOverride', { width: 1200, height: 760, deviceScaleFactor: 1, mobile: false });
+    await sleep(500);
+    await triggerReplyOnTab(x, lightUrl, linkUrl);
+    const frame1 = await waitForOverlayFrame(x);
+    await frame1.waitFor(`(document.querySelector('#compose-reply-target .reply-target-body') || {}).textContent.includes('behind me')`, 10000);
+    await sleep(300);
+    const shot1 = await page1.cdp('Page.captureScreenshot', { format: 'png' });
+    const px1 = samplePngPixel(Buffer.from(shot1.data, 'base64'), 40, 40);
+    assert.ok(px1.r > px1.g + 50 && px1.r > px1.b + 50, `expected red host page to show through dark-theme overlay, got rgb(${px1.r},${px1.g},${px1.b})`);
+    await frame1.evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))`);
+    await waitForOverlayGone(x);
+
+    // Case 2: Light Sidecar theme (aegean) over a color-scheme:dark vivid red page
+    await x.message({ type: 'SIDECAR_SET_THEME', theme: 'aegean' });
+    const darkUrl = `http://127.0.0.1:${srv.port}/?dark=1`;
+    const page2 = await x.openPage(darkUrl);
+    await page2.cdp('Emulation.setDeviceMetricsOverride', { width: 1200, height: 760, deviceScaleFactor: 1, mobile: false });
+    await sleep(500);
+    await triggerReplyOnTab(x, darkUrl, linkUrl);
+    const frame2 = await waitForOverlayFrame(x);
+    await frame2.waitFor(`(document.querySelector('#compose-reply-target .reply-target-body') || {}).textContent.includes('behind me')`, 10000);
+    await sleep(300);
+    const shot2 = await page2.cdp('Page.captureScreenshot', { format: 'png' });
+    const px2 = samplePngPixel(Buffer.from(shot2.data, 'base64'), 40, 40);
+    assert.ok(px2.r > px2.g + 50 && px2.r > px2.b + 50, `expected red host page to show through light-theme overlay on dark-scheme page, got rgb(${px2.r},${px2.g},${px2.b})`);
+    assert.deepEqual(x.errors, []);
+  } finally {
+    if (srv) await srv.close();
+    if (x) x.close();
+  }
+});

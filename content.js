@@ -2505,9 +2505,10 @@
     const root = host.attachShadow({ mode: 'closed' });
     const style = document.createElement('style');
     style.textContent =
-      ':host{position:fixed;inset:0;width:100vw;height:100vh;margin:0;padding:0;border:0;background:transparent;overflow:hidden;z-index:2147483647}' +
-      ':host(:popover-open){border:0;padding:0;margin:0;background:transparent;width:100vw;height:100vh;max-width:none;max-height:none;overflow:hidden}' +
-      'iframe{position:fixed;inset:0;width:100%;height:100%;border:0;margin:0;padding:0;display:block;background:transparent;color-scheme:normal;opacity:0;transition:opacity 140ms ease-out}' +
+      ':host{position:fixed;inset:0;width:100vw;height:100vh;margin:0;padding:0;border:0;background:transparent;color-scheme:light;overflow:hidden;z-index:2147483647}' +
+      ':host(:popover-open){border:0;padding:0;margin:0;background:transparent;color-scheme:light;width:100vw;height:100vh;max-width:none;max-height:none;overflow:hidden}' +
+      ':host::backdrop{background:transparent}' +
+      'iframe{position:fixed;inset:0;width:100%;height:100%;border:0;margin:0;padding:0;display:block;background:transparent;color-scheme:light;opacity:0;transition:opacity 140ms ease-out}' +
       'iframe.is-ready{opacity:1}' +
       '@media (prefers-reduced-motion:reduce){iframe{transition:none}}';
     const frame = document.createElement('iframe');
