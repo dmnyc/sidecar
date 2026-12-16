@@ -10,7 +10,8 @@
 //    with the draft text and target intact.
 // 4. Setting replyInOverlay: false falls back to the classic side panel modal.
 // 5. A hostile page embedding reply-overlay.html?overlay=1 directly stays blank and cannot read state/drafts.
-// 6. When Sidecar is locked, right-click does NOT mount an overlay over the page.
+// 6. When Sidecar is locked, right-click triggers an unlock prompt; cancelling never mounts an
+//    overlay, and unlocking immediately mounts the reply overlay with the clicked post loaded.
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -18,7 +19,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { startExtension, CHROME, sleep } = require('./helpers/real-extension');
+const { startExtension, CHROME, sleep, _internals } = require('./helpers/real-extension');
 
 {
   vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'nostr-tools.js'), 'utf8'), { filename: 'nostr-tools.js' });
@@ -193,7 +194,24 @@ test('overlay reply mounts over the page, preserves draft on Escape, restores it
     assert.equal(receipt.noOpenInClient, true);
     assert.equal(receipt.noMoreRow, true);
     assert.equal(receipt.linksBelowActions, true);
-    await frame2.evaluate(`document.querySelector('.compose-done-actions button.primary').click()`);
+
+    // Clicking "Copy event ID" inside the overlay iframe must copy via clipboard (not fail Permissions-Policy)
+    const copyPt = await frame2.evaluate(`(() => {
+      const r = document.querySelector('.compose-done-copy').getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    })()`);
+    await page.cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: copyPt.x, y: copyPt.y, button: 'left', clickCount: 1 });
+    await page.cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: copyPt.x, y: copyPt.y, button: 'left', clickCount: 1 });
+    await frame2.waitFor(`(document.querySelector('.compose-done-copy') || {}).textContent === 'Copied'`, 5000);
+
+    // Clicking "Done" must close the overlay even if activeOverlayFrames was wiped
+    await x.worker(`activeOverlayFrames.clear()`);
+    const donePt = await frame2.evaluate(`(() => {
+      const r = document.querySelector('.compose-done-actions button.primary').getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    })()`);
+    await page.cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: donePt.x, y: donePt.y, button: 'left', clickCount: 1 });
+    await page.cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: donePt.x, y: donePt.y, button: 'left', clickCount: 1 });
     await waitForOverlayGone(x);
     assert.deepEqual(x.errors, []);
   } finally {
@@ -295,12 +313,13 @@ test('hostile webpage embedding reply-overlay.html?overlay=1 directly stays blan
   }
 });
 
-test('when Sidecar is locked, right-click never mounts an overlay over the page', opts, async (t) => {
+test('when Sidecar is locked, right-click triggers an unlock prompt and mounts the overlay only after unlock', opts, async (t) => {
   let x;
   let srv;
   try {
     x = await startExtension();
     const now = Math.floor(Date.now() / 1000);
+    x.put({ kind: 0, created_at: now - 900, tags: [], content: JSON.stringify({ name: 'Beatrix' }) }, 'bea');
     const note = x.put({ kind: 1, created_at: now - 300, tags: [], content: 'Locked test note.' }, 'bea');
     const nevent = NT.nip19.neventEncode({ id: note.id, author: x.bea, relays: [] });
 
@@ -313,12 +332,45 @@ test('when Sidecar is locked, right-click never mounts an overlay over the page'
     await x.message({ type: 'SIDECAR_LOCK' });
     await sleep(300);
 
+    // 1. Trigger Reply with Sidecar while locked: unlock prompt appears, NO overlay mounts yet
     await triggerReplyOnTab(x, pageUrl, linkUrl);
-    await sleep(1200);
+    await x.waitFor(`!document.getElementById('view-approval').classList.contains('hidden')`, 8000);
+    const promptUi = await x.evaluate(`({
+      ask: document.getElementById('approval-ask').textContent,
+      allow: document.getElementById('approval-allow').textContent,
+      reject: document.getElementById('approval-reject').textContent,
+      unlockVisible: !document.getElementById('approval-unlock').classList.contains('hidden'),
+    })`);
+    assert.equal(promptUi.ask, 'Unlock Sidecar to reply to this post');
+    assert.equal(promptUi.allow, 'Unlock & continue');
+    assert.equal(promptUi.reject, 'Cancel');
+    assert.equal(promptUi.unlockVisible, true);
 
-    const targets = await x.targets();
-    const overlay = targets.find((tg) => tg.type === 'iframe' && typeof tg.url === 'string' && tg.url.includes('reply-overlay.html?overlay=1'));
-    assert.equal(overlay, undefined, 'overlay must NEVER mount when Sidecar is locked');
+    const targetsLocked = await x.targets();
+    const overlayWhileLocked = targetsLocked.find((tg) => tg.type === 'iframe' && typeof tg.url === 'string' && tg.url.includes('reply-overlay.html?overlay=1'));
+    assert.equal(overlayWhileLocked, undefined, 'overlay must NEVER mount while Sidecar is still locked');
+
+    // 2. Cancelling the unlock prompt leaves Sidecar locked and mounts no overlay
+    await x.evaluate(`document.getElementById('approval-reject').click()`);
+    await x.waitFor(`document.getElementById('view-approval').classList.contains('hidden')`, 5000);
+    await sleep(500);
+    const targetsAfterCancel = await x.targets();
+    assert.equal(
+      targetsAfterCancel.find((tg) => tg.type === 'iframe' && typeof tg.url === 'string' && tg.url.includes('reply-overlay.html?overlay=1')),
+      undefined,
+      'overlay must NOT mount after cancelling unlock prompt',
+    );
+
+    // 3. Trigger again and unlock via the prompt -> overlay immediately mounts with the post loaded
+    await triggerReplyOnTab(x, pageUrl, linkUrl);
+    await x.waitFor(`!document.getElementById('view-approval').classList.contains('hidden')`, 8000);
+    await x.evaluate(`(() => {
+      const pin = document.getElementById('approval-pin');
+      pin.value = ${JSON.stringify(_internals.PIN)};
+      document.getElementById('approval-allow').click();
+    })()`);
+    const frame = await waitForOverlayFrame(x, 12000);
+    await frame.waitFor(`(document.querySelector('#compose-reply-target .reply-target-body') || {}).textContent.includes('Locked test note.')`, 12000);
     assert.deepEqual(x.errors, []);
   } finally {
     if (srv) await srv.close();

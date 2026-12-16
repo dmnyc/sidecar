@@ -55,16 +55,19 @@ test('compose.js fails closed when embedded, and longform.js exits in overlay mo
   assert.match(sidepanelHtml, /<option value="off"/);
 });
 
-test('startReply routes unlocked http(s) tabs by replyMode (overlay/panel/off) and falls back when locked', async () => {
-  function runWorld({ locked = false, mode = 'overlay', contentAcks = true, resolveRes = { text: 'https://njump.me/nevent1abc', event: null } } = {}) {
-    const w = { opened: [], tabMsgs: [], stored: null, posted: [], session: {} };
+test('startReply routes http(s) tabs by replyMode (overlay/panel/off) and prompts to unlock when locked', async () => {
+  function runWorld({ locked = false, unlockAccepts = true, mode = 'overlay', contentAcks = true, resolveRes = { text: 'https://njump.me/nevent1abc', event: null } } = {}) {
+    let isLocked = locked;
+    const w = { opened: [], tabMsgs: [], stored: null, posted: [], session: {}, prompts: [] };
     const ctx = {
-      crypto,
+      crypto, URL,
       Map, Set, Date, Promise, String, Math, Object, Number, Array, Uint8Array, setTimeout, clearTimeout,
+      self: { NostrTools: null },
       sget: async () => ({ sidecar_settings: { replyMode: mode } }),
       KS: {
-        isLocked: () => locked,
-        getActivePubkey: async () => (locked ? null : 'aa'.repeat(32)),
+        isLocked: () => isLocked,
+        getState: async () => ({ initialized: true, locked: isLocked, activePubkey: 'aa'.repeat(32), accounts: [{ pubkey: 'aa'.repeat(32), name: 'Tester', picture: '' }] }),
+        getActivePubkey: async () => (isLocked ? null : 'aa'.repeat(32)),
       },
       ksBoot: Promise.resolve(),
       ksBooted: true,
@@ -72,15 +75,24 @@ test('startReply routes unlocked http(s) tabs by replyMode (overlay/panel/off) a
       panelPort: null,
       pendingOverlayTokens: new Map(),
       activeOverlayFrames: new Map(),
+      openPrompt: async (data, winId) => {
+        w.prompts.push({ data, winId });
+        if (unlockAccepts) {
+          isLocked = false;
+          return { action: 'once' };
+        }
+        return { action: 'reject' };
+      },
       hideOverlayInTab: (tid) => { w.tabMsgs.push({ tid, msg: { type: 'SIDECAR_HIDE_REPLY_OVERLAY' } }); },
       overlayPut: async (token, rec) => { w.session[token] = rec; ctx.pendingOverlayTokens.set(token, rec); },
+      overlayTake: async (token) => { const r = ctx.pendingOverlayTokens.get(token); ctx.pendingOverlayTokens.delete(token); return r || null; },
       chrome: {
         sidePanel: { open: (o) => { w.opened.push(o); return Promise.resolve(); } },
         storage: { session: { set: async (o) => { w.stored = o; } } },
         tabs: {
           sendMessage: (tid, msg, opts, cb) => {
             if (typeof opts === 'function') { cb = opts; }
-            w.tabMsgs.push({ tid, msg });
+            w.tabMsgs.push({ tid, msg, opts: typeof opts === 'object' ? opts : null });
             if (msg.type === 'SIDECAR_RESOLVE_REPLY_TARGET') return cb && cb(resolveRes);
             if (msg.type === 'SIDECAR_SHOW_REPLY_OVERLAY') return cb && cb(contentAcks ? { ok: true } : null);
             return cb && cb(null);
@@ -92,6 +104,7 @@ test('startReply routes unlocked http(s) tabs by replyMode (overlay/panel/off) a
     vm.createContext(ctx);
     vm.runInContext(
       lift('function resolveReplyMode(settings)', bgSrc) + '\n' +
+      lift('function sendTabTopMessage(tabId, msg, cb)', bgSrc) + '\n' +
       lift('function startReply(info, tab)', bgSrc) + '\nglobalThis.startReply = startReply;',
       ctx
     );
@@ -106,18 +119,30 @@ test('startReply routes unlocked http(s) tabs by replyMode (overlay/panel/off) a
     assert.equal(w.opened.length, 0, 'sidePanel should not open when overlay succeeds');
     const show = w.tabMsgs.find((m) => m.msg.type === 'SIDECAR_SHOW_REPLY_OVERLAY');
     assert.ok(show, 'content script should receive SIDECAR_SHOW_REPLY_OVERLAY');
+    assert.equal(show.opts && show.opts.frameId, 0, 'content script messages should target frameId 0');
     assert.match(show.msg.token, /^[0-9a-f]{32}$/);
     assert.equal(w.stored, null, 'sidecar_reply_request should not be written when overlay took it');
   }
 
-  // 2. Locked keystore -> opens side panel synchronously, NEVER mints an overlay token
+  // 2a. Locked keystore + user unlocks prompt -> prompts with method:'reply', then mounts overlay
   {
-    const { w, startReply } = runWorld({ locked: true });
+    const { w, startReply } = runWorld({ locked: true, unlockAccepts: true });
     startReply({ menuItemId: 'sidecar-reply-link', linkUrl: 'https://njump.me/nevent1abc', pageUrl: 'https://njump.me/' }, { id: 12, windowId: 1, url: 'https://njump.me/' });
     await new Promise((r) => setTimeout(r, 20));
-    assert.deepEqual(JSON.parse(JSON.stringify(w.opened)), [{ tabId: 12 }]);
-    assert.equal(w.tabMsgs.some((m) => m.msg.type === 'SIDECAR_SHOW_REPLY_OVERLAY'), false);
-    assert.ok(w.stored && w.stored.sidecar_reply_request);
+    assert.equal(w.prompts.length, 1, 'should open unlock prompt when locked');
+    assert.equal(w.prompts[0].data.method, 'reply');
+    assert.equal(w.prompts[0].data.needUnlock, true);
+    assert.equal(w.prompts[0].data.needApproval, false);
+    assert.equal(w.tabMsgs.some((m) => m.msg.type === 'SIDECAR_SHOW_REPLY_OVERLAY'), true, 'should mount overlay right after unlock');
+  }
+
+  // 2b. Locked keystore + user cancels prompt -> NEVER mounts an overlay
+  {
+    const { w, startReply } = runWorld({ locked: true, unlockAccepts: false });
+    startReply({ menuItemId: 'sidecar-reply-link', linkUrl: 'https://njump.me/nevent1abc', pageUrl: 'https://njump.me/' }, { id: 12, windowId: 1, url: 'https://njump.me/' });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(w.prompts.length, 1, 'should open unlock prompt when locked');
+    assert.equal(w.tabMsgs.some((m) => m.msg.type === 'SIDECAR_SHOW_REPLY_OVERLAY'), false, 'must not mount overlay when unlock is cancelled');
   }
 
   // 3. replyMode === 'panel' -> opens side panel synchronously (backup option)
@@ -177,8 +202,9 @@ test('subframe security gate enforces token claim, SW-restart session hydration,
   const otherSub = { frameId: 10, documentId: 'doc-bbb', tab: { id: 42 } };
   const replacedDocSub = { frameId: 9, documentId: 'doc-ccc', tab: { id: 42 } };
 
-  // Unclaimed subframe: only SIDECAR_CLAIM_REPLY_OVERLAY passes; everything else is blocked
+  // Unclaimed subframe: only SIDECAR_CLAIM_REPLY_OVERLAY and SIDECAR_CLOSE_REPLY_OVERLAY pass; everything else is blocked
   assert.equal(checkGate({ type: 'SIDECAR_CLAIM_REPLY_OVERLAY', token: 'aa'.repeat(16) }, sub), null);
+  assert.equal(checkGate({ type: 'SIDECAR_CLOSE_REPLY_OVERLAY' }, sub), null);
   assert.equal(checkGate({ type: 'SIDECAR_GET_STATE' }, sub).ok, false);
   assert.equal(checkGate({ type: 'SIDECAR_SECRET_GET', store: 'drafts' }, sub).ok, false);
   assert.equal(checkGate({ type: 'SIDECAR_OWNER_SIGN', event: { kind: 1 } }, sub).ok, false);

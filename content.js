@@ -2469,12 +2469,14 @@
   // cross-frame postMessage bridge with the host page and lets dropdowns, pickers,
   // and modals float unclipped over the page.
   let replyOverlayHost = null;
+  let replyOverlayFrame = null;
   let replyOverlayPrevFocus = null;
   let replyOverlayPrevOverflow = null;
 
   function hideReplyOverlay() {
     const host = replyOverlayHost;
     replyOverlayHost = null;
+    replyOverlayFrame = null;
     if (replyOverlayPrevOverflow != null) {
       try { document.documentElement.style.overflow = replyOverlayPrevOverflow; } catch (_) {}
       replyOverlayPrevOverflow = null;
@@ -2489,6 +2491,15 @@
       try { prev.focus({ preventScroll: true }); } catch (_) {}
     }
   }
+
+  window.addEventListener('message', (e) => {
+    if (!replyOverlayHost || !replyOverlayFrame) return;
+    if (!e || e.source !== replyOverlayFrame.contentWindow) return;
+    if (typeof e.origin !== 'string' || !/^(?:chrome|moz)-extension:\/\//.test(e.origin)) return;
+    if (e.data && e.data.ext === 'sidecar-overlay' && e.data.type === 'close') {
+      hideReplyOverlay();
+    }
+  });
 
   function showReplyOverlay(token) {
     if (retired || typeof token !== 'string' || !/^[0-9a-f]{32}$/.test(token)) return false;
@@ -2512,7 +2523,9 @@
       'iframe.is-ready{opacity:1}' +
       '@media (prefers-reduced-motion:reduce){iframe{transition:none}}';
     const frame = document.createElement('iframe');
-    frame.setAttribute('allow', 'clipboard-read; clipboard-write');
+    // Wildcard allowlist is required with manifest use_dynamic_url:true because Chromium
+    // resolves frame.src (dynamic GUID origin) to the static extension origin on load.
+    frame.setAttribute('allow', 'clipboard-read *; clipboard-write *');
     frame.setAttribute('title', 'Sidecar Reply');
     frame.src = chrome.runtime.getURL('reply-overlay.html') + '?overlay=1&token=' + token;
     frame.addEventListener('load', () => {
@@ -2524,6 +2537,7 @@
     (document.body || document.documentElement).appendChild(host);
     try { if (typeof host.showPopover === 'function') host.showPopover(); } catch (_) {}
     replyOverlayHost = host;
+    replyOverlayFrame = frame;
     return true;
   }
 

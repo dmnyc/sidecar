@@ -115,6 +115,7 @@
       'webln.getInfo': tSec('wants to see your wallet info'),
       'webln.getBalance': tSec('wants to see your wallet balance'),
       'webln.makeInvoice': tSec('wants to create a Lightning invoice'),
+      reply: tSec('Unlock Sidecar to reply to this post'),
     };
     return asks[method] || tSec('wants to {{method}}', { method });
   }
@@ -1218,6 +1219,7 @@
     if (data.needUnlock && !data.needApproval) {
       els.allow.textContent = t('Unlock & continue');
       els.trust.classList.add('hidden');
+      if (data.method === 'reply') els.reject.textContent = t('Cancel');
     }
   }
 

@@ -33093,6 +33093,7 @@
       'webln.getInfo': tSec('wants to see your wallet info'),
       'webln.getBalance': tSec('wants to see your wallet balance'),
       'webln.makeInvoice': tSec('wants to create a Lightning invoice'),
+      reply: tSec('Unlock Sidecar to reply to this post'),
     };
     return asks[method] || tSec('wants to {{method}}', { method });
   }
@@ -34295,6 +34296,7 @@
       // approve — relabel and drop the "Trust this site" choice.
       if (data.needUnlock && !data.needApproval) {
         allow.textContent = t('Unlock & continue');
+        if (data.method === 'reply') $('approval-reject').textContent = t('Cancel');
         hide(trust);
       } else {
         // WebLN reads grant the rest of the session (the consent note under the

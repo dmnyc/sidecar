@@ -152,6 +152,11 @@
   function closeSurface() {
     if (isOverlay) {
       overlayDismissed = true;
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ ext: 'sidecar-overlay', type: 'close' }, '*');
+        }
+      } catch (_) {}
       return call({ type: 'SIDECAR_CLOSE_REPLY_OVERLAY' }).catch(() => {});
     }
     window.close();
@@ -2319,8 +2324,12 @@
         textContent: t('Copy event ID'),
       });
       copyBtn.addEventListener('click', () => {
-        if (typeof navigator === 'undefined' || !navigator.clipboard || !navigator.clipboard.writeText) return;
-        navigator.clipboard.writeText(nevent).then(() => SC.confirmAt(copyBtn, { label: t('Copied'), cls: 'is-copied', ms: 1500 })).catch(() => {});
+        const write = typeof SC.copyText === 'function'
+          ? SC.copyText(nevent)
+          : (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText
+            ? navigator.clipboard.writeText(nevent)
+            : Promise.reject(new Error('Clipboard unavailable')));
+        write.then(() => SC.confirmAt(copyBtn, { label: t('Copied'), cls: 'is-copied', ms: 1500 })).catch(() => {});
       });
       doneLinks.push(copyBtn);
     }
