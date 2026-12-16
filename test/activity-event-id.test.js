@@ -129,7 +129,7 @@ function activityRowHarness() {
   const opened = [];
   const node = (tag, props = {}, children = []) => ({ tag, ...props, children: [...children], append(...c) { this.children.push(...c); }, appendChild(c) { this.children.push(c); } });
   const ctx = vm.createContext({
-    h: node, icon: (n) => ({ icon: n }), t: (s) => s, relTime: () => 'now',
+    h: node, icon: (n) => ({ icon: n }), t: (s) => s, relTime: () => 'now', liveRelTime: () => 'now',
     METHOD_META: { signEvent: { icon: 'feather', label: () => 'Signed' } },
     iconButton: (title, name, onClick) => { const b = { title, name, onClick }; buttons.push(b); return b; },
     NT: { nip19: { neventEncode: (o) => 'nevent:' + o.id + ':' + o.kind } },

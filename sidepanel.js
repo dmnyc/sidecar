@@ -8176,6 +8176,38 @@
     });
   }
 
+  // A RELATIVE TIME SAYS WHAT IT SAID WHEN IT WAS DRAWN, and a row is drawn once: a
+  // notification left on screen read "just now" for as long as the panel stayed open,
+  // and so did Activity, the bookmarks and Reads. A time that should stay true is drawn
+  // with its moment on it (seconds for relativeTime, milliseconds for the core's relTime,
+  // which Activity uses), and one slow tick re-stamps every such time on the page from
+  // that, without re-rendering or re-fetching anything. The wallet history keeps its own
+  // tick, cleared with its view.
+  function liveWhen(sec, className) {
+    const el = h('span', { className: className || '', textContent: relativeTime(sec) });
+    el.dataset.relTs = String(sec);
+    return el;
+  }
+  function liveRelTime(ms, className) {
+    const el = h('span', { className: className || '', textContent: relTime(ms) });
+    el.dataset.relMs = String(ms);
+    return el;
+  }
+  function restampLiveTimes() {
+    document.querySelectorAll('[data-rel-ts]').forEach((el) => {
+      const next = relativeTime(Number(el.dataset.relTs));
+      if (el.textContent !== next) el.textContent = next;
+    });
+    document.querySelectorAll('[data-rel-ms]').forEach((el) => {
+      const next = relTime(Number(el.dataset.relMs));
+      if (el.textContent !== next) el.textContent = next;
+    });
+  }
+  // Every 30 seconds while the panel is in view, and at once when it comes back into view,
+  // since a hidden panel's timers are slowed and it may have been away for hours.
+  setInterval(() => { if (document.visibilityState === 'visible') restampLiveTimes(); }, 30000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') restampLiveTimes(); });
+
   // How many msats a zap receipt is for.
   //
   // The `amount` tag on the embedded kind:9734 is OPTIONAL in NIP-57, and plenty of
@@ -11766,7 +11798,7 @@
 
       // Top row: glyph · name (truncated) · time · arrow
       const right = h('div', { className: 'notif-top-right' }, [
-        h('span', { className: 'notif-time', textContent: relativeTime(ev.created_at) }),
+        liveWhen(ev.created_at, 'notif-time'),
       ]);
       if (linkTarget || pollTarget) {
         // The up-right arrow means "this leaves Sidecar" on every other row and beside
@@ -17137,7 +17169,7 @@
   function actSub(host, ts) {
     return h('div', { className: 'item-sub act-sub' }, [
       h('span', { className: 'act-host', textContent: host }),
-      h('span', { className: 'act-when', textContent: '· ' + relTime(ts) }),
+      h('span', { className: 'act-when' }, ['· ', liveRelTime(ts)]),
     ]);
   }
   function activityRow(e) {
@@ -23514,7 +23546,7 @@
         const summary = pieceTag(ev, 'summary');
         // Comments, as a count in a capsule, only when there are any.
         const nComments = pieceCommentCount(pieceCoord(ev));
-        const meta = h('div', { className: 'bm-meta', textContent: (recipe ? t('recipe') : t('article')) + ' · ' + relativeTime(pieceDate(ev)) });
+        const meta = h('div', { className: 'bm-meta' }, [(recipe ? t('recipe') : t('article')) + ' · ', liveWhen(pieceDate(ev))]);
         if (nComments) {
           const cap = h('span', { className: 'rd-comments', title: tn('{{count}} comment', '{{count}} comments', nComments) });
           cap.setAttribute('aria-label', tn('{{count}} comment', '{{count}} comments', nComments));
@@ -23658,7 +23690,7 @@
           from ? h('div', { className: 'cm-src', title: from }, [icon(fromIcon), h('span', { dir: 'auto', textContent: from })]) : null,
           h('div', { className: 'hl-item-passage', dir: 'auto', textContent: mentionsAsNames(ev.content, profiles) }),
           comment ? h('div', { className: 'bm-snippet', dir: 'auto', textContent: comment }) : null,
-          h('div', { className: 'bm-meta', textContent: relativeTime(ev.created_at) }),
+          h('div', { className: 'bm-meta' }, [liveWhen(ev.created_at)]),
         ].filter(Boolean)), h('div', { className: 'item-actions' }, [menu.btn]), menu.panel);
         item.addEventListener('click', async () => {
           try { openInClient(await link()); } catch (_) {}
@@ -23758,7 +23790,7 @@
           parent ? h('div', { className: 'cm-ref', dir: 'auto', textContent: (pWho ? t('Replying to {{name}}', { name: pWho }) : t('Replying to a note')) + ' · ' + noteGist(parent) }) : null,
           // Your own words are the row, so they are drawn as content, three lines like a highlight.
           h('div', { className: 'bm-text bm-text-3', dir: 'auto', textContent: mentionsAsNames(ev.content, profiles) }),
-          h('div', { className: 'bm-meta', textContent: relativeTime(ev.created_at) }),
+          h('div', { className: 'bm-meta' }, [liveWhen(ev.created_at)]),
         ].filter(Boolean)), h('div', { className: 'item-actions' }, [menu.btn]), menu.panel);
         // Most clients render a kind 1111 nowhere at all, so the row opens Sidecar's
         // own page for the comment rather than betting on a client.
@@ -23944,7 +23976,7 @@
             h('div', { className: 'cm-reaction-body' }, [
               h('div', { className: 'cm-reaction-head' }, [
                 h('span', { className: 'cm-reaction-who', dir: 'auto', textContent: headline }),
-                h('span', { className: 'cm-reaction-when', textContent: relativeTime(ev.created_at) }),
+                liveWhen(ev.created_at, 'cm-reaction-when'),
               ]),
               // A profile reaction has no note to quote, and a gist that only repeats the headline is noise.
               (note || targetId) && gist !== headline ? h('div', { className: 'cm-reaction-gist', dir: 'auto', textContent: gist }) : null,
@@ -24362,7 +24394,7 @@
       const text = ref
         ? (en.type === 'a' ? firstTag(ref, 'title') || firstTag(ref, 'name') : '') || quoteSnippet(ref.content) || '“' + kindLabel(ref) + '”'
         : en.type === 'r' ? en.value.replace(/^https?:\/\//i, '') : '';
-      const metaText = ref ? kindLabel(ref) + ' · ' + relativeTime(ref.created_at) : en.type === 'r' ? t('Web page') : t('Hashtag');
+      const metaText = ref ? [kindLabel(ref) + ' · ', liveWhen(ref.created_at)] : [en.type === 'r' ? t('Web page') : t('Hashtag')];
       const lock = en.priv ? h('span', { className: 'bm-lock', title: t('Private') }, [icon('lock')]) : null;
       if (lock) lock.setAttribute('aria-label', t('Private'));
       const main = h('div', { className: 'bm-main' }, [
@@ -24374,7 +24406,7 @@
           lock,
         ]),
         text ? h('div', { className: 'bm-text', dir: 'auto', textContent: text }) : null,
-        h('div', { className: 'bm-meta', textContent: metaText }),
+        h('div', { className: 'bm-meta' }, metaText),
       ]);
       const actions = h('div', { className: 'item-actions' });
       // THE ⋮ IS WHERE REMOVING LIVES, so the row carries no trash can of its own. It is the same ⋮ as
