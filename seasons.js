@@ -36,7 +36,7 @@
 
   const byKey = (key) => EDITIONS.find((e) => e.key === key) || null;
 
-  // TODAY, or the day a developer has asked to pretend it is (Settings → Developer, which a
+  // TODAY, or the day a developer has asked to pretend it is (the bug menu, which a
   // store build never shows). Midday, so a timezone shift in either direction cannot move
   // a pretend date across midnight. A year before 2000 is a year half typed into the date
   // field ("0002"), which Date would read as 1902: it is ignored, not taken as a calendar.

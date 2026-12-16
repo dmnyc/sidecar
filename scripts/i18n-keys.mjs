@@ -7,7 +7,7 @@
 //
 // en-XB exists to exercise the path a real language takes (a locale FILE fetched,
 // parsed and applied, with English fallback) without waiting for a translator. It is
-// git-ignored and never ships; select it under Settings → Developer on a local build.
+// git-ignored and never ships; select it in the bug menu on a local build.
 // en-XA, by contrast, is generated in code and loads nothing.
 
 import { createRequire } from 'node:module';
