@@ -44,8 +44,7 @@ html:not([data-theme]) body {
    Everything that ages the print darkens it, because on a black field lightening is
    what spends the hints' contrast; the dust, scratches and grain are the only light
    marks, and test/theme-svg-assets.test.js measures the brightest pixel they can make.
-   The venetian-blind stripes this replaces were one repeating gradient, and the
-   Victorian filigree before them (victorian-noir.png) is still in the repo unreferenced. */
+   The venetian-blind stripes this replaces were one repeating gradient. */
 [data-theme="film-noir"] body {
   background-color: #0b0b0b;
   background-image:
