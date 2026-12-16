@@ -281,6 +281,67 @@
     return tSec('This empty list stops every web-of-trust service from scoring for you, including any that another app set up.');
   }
 
+  // NIP-98 HTTP auth (kind 27235): say where the signed bearer proof is going from its `u`
+  // and `method` tags, with a calm line when the destination isn't the asking page's own
+  // origin, and say plainly when the tags are missing or unreadable. Duplicated in
+  // sidepanel.js — same words and DOM structure on both approval surfaces.
+  function httpAuthCopy(ev, d) {
+    const info = self.SidecarEventSummary && self.SidecarEventSummary.httpAuth
+      ? self.SidecarEventSummary.httpAuth(ev, { host: d && d.host, origin: d && d.pageOrigin })
+      : null;
+    if (!info) return null;
+    let line;
+    if (info.urlStatus === 'valid') {
+      if (info.methodStatus === 'valid') {
+        line = tSec('Signs a request to {{host}} ({{method}})', { host: info.host, method: info.method });
+      } else if (info.methodStatus === 'multiple') {
+        line = tSec('Signs a request to {{host}}, with more than one HTTP method named.', { host: info.host });
+      } else {
+        line = tSec('Signs a request to {{host}}, with no HTTP method named.', { host: info.host });
+      }
+    } else if (info.urlStatus === 'multiple') {
+      line = tSec('More than one destination URL is named.');
+    } else if (info.urlStatus === 'invalid') {
+      if (info.methodStatus === 'valid') {
+        line = tSec('The destination URL isn’t a valid web address ({{method}}).', { method: info.method });
+      } else if (info.methodStatus === 'missing') {
+        line = tSec('The destination URL isn’t a valid web address, and no HTTP method is named.');
+      } else {
+        line = tSec('The destination URL isn’t a valid web address.');
+      }
+    } else if (info.methodStatus === 'valid') {
+      line = tSec('No destination URL is named ({{method}}).', { method: info.method });
+    } else if (info.methodStatus === 'multiple') {
+      line = tSec('No destination URL is named.');
+    } else {
+      line = tSec('No destination URL or HTTP method is named.');
+    }
+    const note = info.crossOrigin && info.targetDisplay && info.pageDisplay
+      ? tSec('This goes to {{target}}, which isn’t this page’s origin ({{page}}).', {
+        target: info.targetDisplay,
+        page: info.pageDisplay,
+      })
+      : null;
+    return { line, note };
+  }
+  function renderHttpAuthSummary(ev, d) {
+    const copy = httpAuthCopy(ev, d);
+    if (!copy) return null;
+    const wrap = document.createElement('div');
+    wrap.className = 'http-auth-summary';
+    const dest = document.createElement('div');
+    dest.className = 'http-auth-dest';
+    dest.textContent = copy.line;
+    wrap.appendChild(dest);
+    if (copy.note) {
+      const origin = document.createElement('div');
+      origin.className = 'http-auth-origin';
+      origin.textContent = copy.note;
+      wrap.appendChild(origin);
+    }
+    return wrap;
+  }
+
   // A request we can't read as an event at all — no integer kind, so there is nothing
   // to label, no tag count, and no content to preview. normalizeSignEventParams in
   // background.js now rejects these at the RPC boundary, so this should be
@@ -675,6 +736,8 @@
         trustProviderRows(ev).forEach(([k, v]) => rows.push(row(k, v)));
       }
       els.preview.innerHTML = rows.join('');
+      const authBox = !unreadable ? renderHttpAuthSummary(ev, data) : null;
+      if (authBox) els.preview.appendChild(authBox);
       const warning = unreadable ? unreadableWarning() : ((!data.destructive && trustEmptyWarning(ev)) || kindWarning(ev.kind));
       if (warning) {
         const warn = document.createElement('div');

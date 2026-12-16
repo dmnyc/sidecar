@@ -7148,6 +7148,15 @@ html:has(#view-approval:not(.hidden)) .toasts {
   background: rgba(var(--border-rgb), 0.08); border-color: var(--border);
   color: var(--muted);
 }
+/* NIP-98 HTTP auth (kind 27235): destination summary with an optional calm line when
+   the request goes to a different origin than the asking page. Mirrors prompt.html. */
+.http-auth-summary {
+  margin-top: 8px; padding: 9px 10px; border-radius: 8px;
+  background: rgba(var(--well-rgb), 0.6); border: 1px solid var(--border);
+  text-align: start; overflow-wrap: anywhere;
+}
+.http-auth-dest { font-size: 13px; line-height: 1.45; color: var(--text); font-weight: 500; }
+.http-auth-origin { margin-top: 4px; font-size: 12px; line-height: 1.45; color: var(--muted); }
 /* Destructive replaceable overwrite (follow list / mute list / profile fields about to
    be erased). Louder than .kind-warn — that one says "unusual kind", this says "you are
    about to lose data you already have" — but set as an editorial aside rather than a

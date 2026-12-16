@@ -12,6 +12,8 @@
 //   tagNames(tags)     the tag names, counted: "p ×2, e"
 //   reaction(ev)       what a reaction (kind 7, or 17 for a web page) says, so the card can show
 //                      the emoji where it can be seen and not as a character in small type
+//   httpAuth(ev, page) the destination host, HTTP method, and same-origin check for a NIP-98
+//                      HTTP auth event (kind 27235), from its `u` and `method` tags
 //
 // Nothing here is translated and nothing is drawn. Keys and values come from the page, so
 // a surface draws them with textContent and passes them to a template as parameters.
@@ -117,7 +119,130 @@
     return { glyph, note: '', big: /\p{Extended_Pictographic}/u.test(glyph) && Array.from(glyph).length <= 8 };
   }
 
-  const api = { kindRange, jsonRpc, fields, tagNames, reaction, MAX_ROWS };
+  // NIP-98 HTTP auth (kind 27235): a signed bearer proof bound to one URL (`u`) and HTTP
+  // method (`method`). Reads both tags defensively, validates `u` as an absolute http(s) URL,
+  // flags duplicate conflicting tags so first-vs-last tag parsing cannot smuggle a different
+  // destination or method, and compares against the asking page's origin (or host fallback).
+  const MAX_HTTP_AUTH_URL = 16384;
+  const MAX_HTTP_AUTH_HOST = 80;
+  const MAX_HTTP_AUTH_METHOD = 24;
+
+  function parseHttpOrigin(raw) {
+    if (typeof raw !== 'string') return null;
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.length > MAX_HTTP_AUTH_URL) return null;
+    try {
+      const u = new URL(trimmed);
+      if ((u.protocol !== 'http:' && u.protocol !== 'https:') || !u.host || !u.origin || u.origin === 'null') {
+        return null;
+      }
+      return { host: u.host.toLowerCase(), origin: u.origin.toLowerCase() };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function httpAuth(ev, page) {
+    if (!ev || ev.kind !== 27235) return null;
+    const tags = Array.isArray(ev.tags) ? ev.tags : [];
+
+    const rawUrls = new Set();
+    const methods = new Set();
+    for (const tag of tags) {
+      if (!Array.isArray(tag) || typeof tag[0] !== 'string') continue;
+      if (tag[0] === 'u' && typeof tag[1] === 'string') {
+        const u = tag[1].trim();
+        if (u) rawUrls.add(u);
+      } else if (tag[0] === 'method' && typeof tag[1] === 'string') {
+        const cleaned = tag[1]
+          .replace(/[\r\n\t]+/g, ' ')
+          .replace(/[\u0000-\u001f\u007f]/g, '')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .toUpperCase();
+        if (cleaned) {
+          methods.add(cleaned.length > MAX_HTTP_AUTH_METHOD ? cleaned.slice(0, MAX_HTTP_AUTH_METHOD - 1) + '\u2026' : cleaned);
+        }
+      }
+    }
+
+    let methodStatus = 'missing';
+    let method = null;
+    if (methods.size === 1) {
+      methodStatus = 'valid';
+      method = [...methods][0];
+    } else if (methods.size > 1) {
+      methodStatus = 'multiple';
+    }
+
+    let urlStatus = 'missing';
+    let fullHost = null;
+    let host = null;
+    let origin = null;
+    if (rawUrls.size === 1) {
+      const parsed = parseHttpOrigin([...rawUrls][0]);
+      if (parsed) {
+        urlStatus = 'valid';
+        fullHost = parsed.host;
+        // Keep the right end (registrable domain + port) if a crafted subdomain is huge,
+        // so left-side padding like `primal.net.<padding>.evil.com` never hides `evil.com`.
+        host = fullHost.length > MAX_HTTP_AUTH_HOST
+          ? '\u2026' + fullHost.slice(-(MAX_HTTP_AUTH_HOST - 1))
+          : fullHost;
+        origin = parsed.origin;
+      } else {
+        urlStatus = 'invalid';
+      }
+    } else if (rawUrls.size > 1) {
+      urlStatus = 'multiple';
+    }
+
+    let pageHost = '';
+    let pageOrigin = '';
+    if (typeof page === 'string') {
+      const parsedPage = parseHttpOrigin(page);
+      if (parsedPage) {
+        pageHost = parsedPage.host;
+        pageOrigin = parsedPage.origin;
+      } else {
+        pageHost = page.trim().toLowerCase();
+      }
+    } else if (page && typeof page === 'object') {
+      const parsedPage = parseHttpOrigin(page.origin);
+      if (parsedPage) {
+        pageHost = parsedPage.host;
+        pageOrigin = parsedPage.origin;
+      } else if (typeof page.host === 'string' && page.host.trim()) {
+        pageHost = page.host.trim().toLowerCase();
+      }
+    }
+
+    let sameOrigin = null;
+    let sameHost = null;
+    if (urlStatus === 'valid' && (pageOrigin || pageHost)) {
+      sameHost = fullHost === pageHost;
+      sameOrigin = pageOrigin ? origin === pageOrigin : sameHost;
+    }
+
+    const crossOrigin = sameOrigin === false;
+    const targetDisplay = crossOrigin ? (sameHost ? origin : host) : host;
+    const pageDisplay = crossOrigin ? (sameHost ? pageOrigin : pageHost) : (pageHost || pageOrigin);
+
+    return {
+      urlStatus,
+      methodStatus,
+      host,
+      origin,
+      method,
+      sameOrigin,
+      sameHost,
+      crossOrigin,
+      targetDisplay,
+      pageDisplay,
+    };
+  }
+
+  const api = { kindRange, jsonRpc, fields, tagNames, reaction, httpAuth, MAX_ROWS };
   if (typeof self !== 'undefined') self.SidecarEventSummary = api;
   if (typeof globalThis !== 'undefined') globalThis.SidecarEventSummary = api;
 })();
