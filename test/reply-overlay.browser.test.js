@@ -106,17 +106,28 @@ test('overlay reply mounts over the page, preserves draft on Escape, restores it
     // Verify overlay layout: sheet visible, topbar/drafts/default hidden, popout visible, target loaded
     await frame.waitFor(`(document.querySelector('#compose-reply-target .reply-target-body') || {}).textContent.includes('sourdough')`, 12000);
     await frame.waitFor(`(document.querySelector('#compose-reply-target .reply-target-name') || {}).textContent === 'Beatrix'`, 10000);
-    const ui = await frame.evaluate(`({
-      hasOverlayClass: document.documentElement.classList.contains('compose-overlay'),
-      topbarHidden: getComputedStyle(document.querySelector('.compose-topbar')).display === 'none',
-      popoutVisible: !document.getElementById('compose-popout').classList.contains('hidden'),
-      noLongformBar: !document.querySelector('.lf-mode-bar'),
-      panelModalHidden: true,
-    })`);
+    const ui = await frame.evaluate(`(() => {
+      const ed = document.querySelector('#compose-slot .compose-editor');
+      const tabs = document.getElementById('compose-tabs');
+      const actions = document.getElementById('compose-actions');
+      return {
+        hasOverlayClass: document.documentElement.classList.contains('compose-overlay'),
+        topbarHidden: getComputedStyle(document.querySelector('.compose-topbar')).display === 'none',
+        popoutVisible: !document.getElementById('compose-popout').classList.contains('hidden'),
+        noLongformBar: !document.querySelector('.lf-mode-bar'),
+        tabsVisible: !!tabs && getComputedStyle(tabs).display !== 'none' && tabs.getBoundingClientRect().height > 0,
+        editorVisible: !!ed && getComputedStyle(ed).display !== 'none' && ed.getBoundingClientRect().height >= 40,
+        actionsVisible: !!actions && getComputedStyle(actions).display !== 'none' && actions.getBoundingClientRect().height > 0,
+        panelModalHidden: true,
+      };
+    })()`);
     assert.equal(ui.hasOverlayClass, true);
     assert.equal(ui.topbarHidden, true);
     assert.equal(ui.popoutVisible, true);
     assert.equal(ui.noLongformBar, true);
+    assert.equal(ui.tabsVisible, true, 'Write/Preview tabs must be visible in overlay');
+    assert.equal(ui.editorVisible, true, 'reply composer editor must be visible with non-zero height in overlay');
+    assert.equal(ui.actionsVisible, true, 'composer action buttons must be visible in overlay');
     assert.equal(await x.evaluate(`document.getElementById('modal-overlay').classList.contains('hidden')`), true, 'panel modal should stay closed');
 
     // Also verify page script cannot inspect the closed shadow root
