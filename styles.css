@@ -3068,7 +3068,7 @@ a.notif-clickable:hover .notif-link { color: var(--lav); }
    second qualifies the first) — the row carries no vertical margin of its own, so
    stacked ones would sit flush. Matched to the row's own 9px gap. */
 .toggle-row + .toggle-row { margin-top: 9px; }
-/* Settings → Developer: the pretend date for the special editions. */
+/* The bug menu: the pretend date for the special editions. */
 .dev-date-row { display: flex; align-items: center; gap: 9px; margin-top: 9px; color: var(--text); font-size: 14px; }
 .dev-date-row input { width: auto; }
 /* A switch that only means something while the one above it is on. Indented by the
@@ -8673,7 +8673,13 @@ button.poll-bar-head {
 .dev-controls-section .hint { margin: 6px 0 0; }
 /* The hint carries no bottom margin, so a button after it needs its own gap. */
 .dev-controls-section .hint + button { margin-top: 12px; }
-.dev-log-section { display: flex; flex-direction: column; flex: 1; min-height: 0; padding-top: 12px; }
+.modal-overlay:has(> .modal.dev-tools-sheet) { padding: 0; }
+.modal.modal-sheet.dev-tools-sheet { max-width: none; height: 100%; border: 0; border-radius: 0; box-shadow: none; }
+/* Room at the end for the bug badge, which floats over the panel's bottom-left corner. */
+.dev-tools-scroll { flex: 1; min-height: 0; overflow-y: auto; margin-inline: -22px; padding-inline: 22px; padding-bottom: 56px; }
+.dev-log-section { display: flex; flex-direction: column; padding-top: 12px; }
+/* Inside the sheet's one scroller, the log keeps a window of its own rather than growing. */
+.dev-log-section .notif-scroll { flex: none; height: 320px; }
 /* The log borrows the bell's scroller, which bleeds to the sheet's bottom edge with a
    negative bottom margin because there it is the last thing in the sheet. Here Clear and
    Copy follow it, and that margin pulled them up over the last log row. */

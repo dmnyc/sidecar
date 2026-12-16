@@ -368,7 +368,7 @@ layout. Those still need their own evidence.
   ago"); only "just now" stays a translated string.
 - **The picker is hidden until a second language is listed** in `i18n.js`. A language
   change writes the resolved code to the start-up cache and reloads the panel.
-- **en-XA lives inside `t()`**, switched from Settings → Developer on local builds. The
+- **en-XA lives inside `t()`**, switched from the bug menu on local builds. The
   DOM-walking pseudo-locale on `feat/pseudo-locale` is superseded; its audit
   (`docs/enxa-audit-2026-09-25.md` there) is the evidence for wrapping at the source.
 - **Test contexts get the real module in English** from `test/helpers/i18n.js`

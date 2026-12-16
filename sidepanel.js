@@ -14524,7 +14524,7 @@
     modal.innerHTML = '';
     // Both per-modal variants reset here, or the last one to open leaks into the next:
     // a composer would leave every later dialog 620px wide.
-    modal.classList.remove('modal-sheet', 'compose-modal', 'has-drafts-btn', 'stream-zap-modal'); // opt back in per modal
+    modal.classList.remove('modal-sheet', 'compose-modal', 'has-drafts-btn', 'stream-zap-modal', 'dev-tools-sheet'); // opt back in per modal
     // And the dismiss guard, for the same reason a class is: a stale one would make an
     // unrelated dialog refuse to close.
     _modalDismissGuard = null;
@@ -18980,7 +18980,7 @@
       NT, applyAvatar, cachedProfile, fetchPreviewProfile, getFollowList,
       // Said when the account's own Blossom servers took none of a file and nostr.build did.
       onUploadFallback: (message) => toast(message, 'info'),
-      // Upload decisions into Settings → Developer → Debug log (unpacked builds only).
+      // Upload decisions into the bug menu’s Debug log (unpacked builds only).
       devLog: (level, msg, data) => { call({ type: 'SIDECAR_UPLOAD_LOG', level, msg, data }).catch(() => {}); },
       naAskEl, naAvailable, naDecide, naSetting, naSuggest, noteActivity, shortNpub,
       // The synchronous half of getFollowList: the already-loaded list for the account
@@ -34868,24 +34868,6 @@
       await call({ type: 'SIDECAR_SET_SETTINGS', settings: { devIndicator: e.target.checked } });
       applyDevBadge(e.target.checked);
     });
-    $('pseudo-locale-toggle').checked = settings.language === I18N.PSEUDO;
-    $('pseudo-locale-toggle').addEventListener('change', (e) => setLanguage(e.target.checked ? I18N.PSEUDO : 'auto'));
-    $('dev-autolock-toggle').checked = settings.autoLockMinutes === 1;
-    $('dev-autolock-toggle').addEventListener('change', async (e) => {
-      const minutes = e.target.checked ? 1 : 15;
-      await call({ type: 'SIDECAR_SET_SETTINGS', settings: { autoLockMinutes: minutes } });
-      ensureAutoLockOption($('autolock-select'), minutes);
-      $('autolock-select').value = String(minutes);
-    });
-    $('test-locale-toggle').checked = settings.language === I18N.TEST;
-    $('test-locale-toggle').addEventListener('change', (e) => setLanguage(e.target.checked ? I18N.TEST : 'auto'));
-    // A pretend date for the special editions (seasons.js). Clearing the card's record
-    // with it means the card is offered again on the reload, so it can be looked at.
-    $('dev-date').value = settings.devDate || '';
-    $('dev-date').addEventListener('change', async (e) => {
-      await call({ type: 'SIDECAR_SET_SETTINGS', settings: { devDate: e.target.value || null } });
-      chrome.storage.local.remove(SEASON_CARD_SEEN, () => location.reload());
-    });
   }
 
   // ---- language ----
@@ -34971,7 +34953,8 @@
     try { entries = await call({ type: 'SIDECAR_GET_DEBUG_LOG' }); } catch (_) {}
 
     openModal((modal) => {
-      modal.classList.add('modal-sheet');
+      // The whole panel, edge to edge: a workbench, not a dialog over the page.
+      modal.classList.add('modal-sheet', 'dev-tools-sheet');
 
       const xBtn = h('button', { className: 'modal-x', title: t('Close') });
       xBtn.appendChild(icon('x'));
@@ -34988,56 +34971,33 @@
         ])
       );
 
-      const demoToggle = h('input', {
-        type: 'checkbox', checked: devSettings.devComposerKinds === true,
-      });
-      demoToggle.addEventListener('change', async () => {
-        const enabled = demoToggle.checked;
-        demoToggle.disabled = true;
-        try {
-          await call({ type: 'SIDECAR_SET_SETTINGS', settings: { devComposerKinds: enabled } });
-        } catch (_) {
-          demoToggle.checked = !enabled;
-          toast('Could not save the demo setting', 'error');
-        } finally {
-          demoToggle.disabled = false;
-        }
-      });
-      // Same shape and the same one-line saver as the toggle above. Kept as its own
-      // switch rather than folded into one "dev composer extras", because these do very
-      // different things and only one of them leaves no trace in what it publishes.
-      const silentToggle = h('input', {
-        type: 'checkbox', checked: devSettings.devSilentTags === true,
-      });
-      silentToggle.addEventListener('change', async () => {
-        const enabled = silentToggle.checked;
-        silentToggle.disabled = true;
-        try {
-          await call({ type: 'SIDECAR_SET_SETTINGS', settings: { devSilentTags: enabled } });
-        } catch (_) {
-          silentToggle.checked = !enabled;
-          toast('Could not save the demo setting', 'error');
-        } finally {
-          silentToggle.disabled = false;
-        }
-      });
-
-      // Reply to an event by its id, from the main composer. Same switch shape again.
-      const replyToggle = h('input', {
-        type: 'checkbox', checked: devSettings.devReplyById === true,
-      });
-      replyToggle.addEventListener('change', async () => {
-        const enabled = replyToggle.checked;
-        replyToggle.disabled = true;
-        try {
-          await call({ type: 'SIDECAR_SET_SETTINGS', settings: { devReplyById: enabled } });
-        } catch (_) {
-          replyToggle.checked = !enabled;
-          toast('Could not save the demo setting', 'error');
-        } finally {
-          replyToggle.disabled = false;
-        }
-      });
+      // EVERY DEVELOPER SWITCH IN ONE PLACE. Settings → Developer keeps only the badge
+      // switch, since hiding the badge hides this menu.
+      // A switch saves one setting; `after` runs once it is saved.
+      function devSwitch(key, label, hint, { checked = devSettings[key] === true, write = (on) => ({ [key]: on }), after } = {}) {
+        const box = h('input', { type: 'checkbox', checked });
+        box.addEventListener('change', async () => {
+          const on = box.checked;
+          box.disabled = true;
+          try {
+            await call({ type: 'SIDECAR_SET_SETTINGS', settings: write(on) });
+            if (after) await after(on);
+          } catch (_) {
+            box.checked = !on;
+            toast('Could not save the dev setting', 'error');
+          } finally {
+            box.disabled = false;
+          }
+        });
+        return [
+          h('label', { className: 'toggle-row' }, [box, h('span', { textContent: label })]),
+          h('p', { className: 'hint', textContent: hint }),
+        ];
+      }
+      const group = (title, ...rows) => h('section', { className: 'dev-controls-section' }, [
+        h('h3', { className: 'settings-section-title', textContent: title }),
+        ...rows.flat(),
+      ]);
 
       // SEEING THE UPDATE CARD WITHOUT UPDATING. It is armed by chrome.runtime.onInstalled,
       // which is exactly the event you cannot fire at yourself on an unpacked build, so
@@ -35056,22 +35016,53 @@
           });
         });
       });
-      modal.append(h('section', { className: 'dev-controls-section' }, [
-        h('h3', { className: 'settings-section-title', textContent: 'Dev controls' }),
-        h('label', { className: 'toggle-row' }, [
-          demoToggle, h('span', { textContent: 'Demo event kind selector' }),
-        ]),
-        h('p', { className: 'hint', textContent: 'Choose kind 1 or 1111 in the composer. Off by default; applies when you next open the composer.' }),
-        h('label', { className: 'toggle-row' }, [
-          silentToggle, h('span', { textContent: 'Silent p tags' }),
-        ]),
-        h('p', { className: 'hint', textContent: 'Tag keys in the composer that the note itself never mentions. Applies when you next open the composer.' }),
-        h('label', { className: 'toggle-row' }, [
-          replyToggle, h('span', { textContent: 'Reply to any event' }),
-        ]),
-        h('p', { className: 'hint', textContent: 'Enter an event ID in the main composer to reply to it, as kind 1, kind 1111 or the kind it would take. Applies when you next open the composer.' }),
-        cardBtn,
-      ]));
+      // The pretend date for the special editions (seasons.js). Clearing the card's record
+      // with it means the card is offered again on the reload, so it can be looked at.
+      const dateInput = h('input', { type: 'date', value: devSettings.devDate || '' });
+      dateInput.addEventListener('change', async () => {
+        await call({ type: 'SIDECAR_SET_SETTINGS', settings: { devDate: dateInput.value || null } });
+        chrome.storage.local.remove(SEASON_CARD_SEEN, () => location.reload());
+      });
+
+      // ONE SCROLLER UNDER THE TITLE. The sheet is a fixed height with overflow hidden, and
+      // the groups alone are taller than the panel, so they and the log scroll together.
+      const body = h('div', { className: 'dev-tools-scroll' });
+      modal.append(body);
+      body.append(
+        group('Composer',
+          devSwitch('devComposerKinds', 'Demo event kind selector', 'Choose kind 1 or 1111 in the composer. Applies when you next open the composer.'),
+          devSwitch('devSilentTags', 'Silent p tags', 'Tag keys in the composer that the note itself never mentions. Applies when you next open the composer.'),
+          devSwitch('devReplyById', 'Reply to any event', 'Enter an event ID in the main composer to reply to it, as kind 1, kind 1111 or the kind it would take. Applies when you next open the composer.'),
+        ),
+        // A language change reloads the panel (setLanguage), so these two save through it.
+        group('Language',
+          devSwitch('language', 'Pseudo-locale (en-XA)', 'Accents and pads every translated string by 40%, to show where a longer language overflows.', {
+            checked: devSettings.language === I18N.PSEUDO,
+            write: (on) => ({ language: on ? I18N.PSEUDO : 'auto' }),
+            after: (on) => setLanguage(on ? I18N.PSEUDO : 'auto'),
+          }),
+          devSwitch('language', 'Test locale file (en-XB)', 'Marks every string from the test locale file; one left unmarked was never extracted.', {
+            checked: devSettings.language === I18N.TEST,
+            write: (on) => ({ language: on ? I18N.TEST : 'auto' }),
+            after: (on) => setLanguage(on ? I18N.TEST : 'auto'),
+          }),
+        ),
+        group('Time',
+          // The Auto-lock picker shows a stored value it does not offer, so it reads "After 1
+          // minute" while this is on; turning it off goes back to the default, 15.
+          devSwitch('autoLockMinutes', 'Auto-lock after 1 minute', 'For testing the idle lock without waiting.', {
+            checked: devSettings.autoLockMinutes === 1,
+            write: (on) => ({ autoLockMinutes: on ? 1 : 15 }),
+            after: (on) => {
+              ensureAutoLockOption($('autolock-select'), on ? 1 : 15);
+              $('autolock-select').value = String(on ? 1 : 15);
+            },
+          }),
+          h('label', { className: 'dev-date-row' }, [h('span', { textContent: 'Pretend today is' }), dateInput]),
+          h('p', { className: 'hint', textContent: 'Opens the special edition for that date. Reloads the panel.' }),
+        ),
+        group('Previews', cardBtn),
+      );
 
       const scroll = h('div', { className: 'notif-scroll' });
       const list = h('div', { className: 'list' });
@@ -35080,7 +35071,7 @@
         h('h3', { className: 'settings-section-title', textContent: 'Debug log' }),
         scroll,
       ]);
-      modal.appendChild(logSection);
+      body.appendChild(logSection);
 
       function render() {
         if (!entries.length) {

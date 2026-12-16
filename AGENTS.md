@@ -143,7 +143,7 @@ design, and the reasons behind each rule here, are in `docs/i18n-design.md`.
   `-aria-label`, `-alt`), keeping the English in the markup.
 - **New keys go at the end of each locale file**, never in the middle, so parallel
   pull requests do not conflict.
-- **Check new UI in the pseudo-locale**: Settings → Developer → Pseudo-locale (en-XA)
+- **Check new UI in the pseudo-locale**: the bug menu (dev builds) → Language → Pseudo-locale (en-XA)
   accents and pads every wrapped string by 40%. Overflow there is where German breaks,
   and a label that stays plain is one that was never wrapped.
 - **`dir="auto"` on user-written content only** (notes, names, bios, the composer),

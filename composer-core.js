@@ -2566,7 +2566,7 @@ window.SidecarCore = (function () {
     throw lastError || new Error(t('All Blossom servers failed'));
   }
 
-  // Every upload decision, in the console and, in an unpacked build, in Settings → Developer →
+  // Every upload decision, in the console and, in an unpacked build, in the bug menu's
   // Debug log, which keeps it across the panel closing. The console was the only record, so
   // finding out why a file went to nostr.build meant opening developer tools at the right
   // moment. Server, status, the server's reason, file type and size: never the file or a key.
