@@ -9419,3 +9419,27 @@ a.thread-anc:hover { background: var(--hover-soft); color: var(--text); }
 
 /* Reply with Sidecar, while the post is looked for: the reply block's frame, holding one line. */
 .reply-target.reply-loading .reply-target-body { color: var(--muted); }
+
+/* ---- Recovery words from the dice page (diceWordsModal in sidepanel.js) ----
+   Two columns, numbered, in reading order down the first column and then the second, the
+   way a recovery card is laid out, so the numbers are what keeps the order. Monospace and
+   plain: these are copied onto paper by hand. Not dir="auto": the words are BIP-39's
+   English list, whatever the interface language. */
+.recovery-words {
+  list-style: none; counter-reset: rw; margin: 4px 0 2px; padding: 10px 12px;
+  display: grid; grid-auto-flow: column; grid-template-rows: repeat(12, auto); grid-template-columns: 1fr 1fr;
+  column-gap: 14px; row-gap: 3px; direction: ltr;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--input-bg, rgba(0, 0, 0, 0.15));
+}
+.recovery-words li { counter-increment: rw; display: flex; gap: 6px; align-items: baseline; font-family: var(--font-mono); font-size: 13px; color: var(--text); }
+.recovery-words li::before { content: counter(rw); min-width: 1.6em; text-align: end; color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+/* The import sheet's recovery-words field and the link that swaps it in for the key. */
+.words-field { width: 100%; box-sizing: border-box; resize: vertical; min-height: 84px; font-family: var(--font-mono); font-size: 13px; line-height: 1.5; }
+.import-mode-link { background: none; border: none; padding: 2px 0; margin: 0 auto; cursor: pointer; }
+/* The one caution under the words: they are BIP-39 words, so a Bitcoin wallet would take
+   them, and the key they make lives in a browser. */
+.recovery-words-note { display: flex; gap: 8px; align-items: flex-start; margin: 2px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--warn, var(--muted)); text-wrap: pretty; }
+.recovery-words-intro { text-wrap: pretty; }
+/* Print a card, then its two choices, each a full-width button of its own. */
+.recovery-print { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.recovery-words-note svg { width: 15px; height: 15px; flex-shrink: 0; margin-top: 2px; }

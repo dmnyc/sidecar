@@ -168,6 +168,39 @@
       (profile pictures up to 1 MB, banners up to 2 MB).
       Publishing a profile edit does not ask for your PIN again, since the key is already
       unlocked to be on that screen.</p>
+
+      <h3 id="dice">A key from dice or coins</h3>
+      <p>If you’d rather not trust any device to pick your key, <strong>Use dice or
+      coins</strong> beside Generate new lets your own hands do it. It opens a page where you
+      roll a real six-sided die 99 times, or flip a real coin 256 times, and tap what landed
+      each time. That’s 256 bits, the full strength of a key. The page only shows the result
+      you tapped; it never rolls anything itself.</p>
+
+      <p>The results become 24 recovery words, which Sidecar shows once in the panel for you
+      to write down, then turns into the account’s key the way other Nostr apps do
+      (<a href="https://github.com/nostr-protocol/nips/blob/master/06.md">NIP-06</a>). Nothing
+      else is mixed in, so the same results always give the same words, and you can check
+      them yourself: the words are the
+      <a href="https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki">BIP-39</a>
+      words for the SHA-256 of your results written as digits, which is how
+      <a href="https://seedsigner.com">SeedSigner</a> turns dice into words. In a terminal,
+      <code>echo -n "6551522313…" | shasum -a 256</code> gives that hash, and any offline BIP-39
+      tool turns it into the same 24 words.</p>
+
+      <p>The results stay in that page’s memory, and closing it with results recorded asks
+      first. If a face never comes up, one result repeats for a long run, or the counts look
+      lopsided, the page says so, and you can use them anyway or start over. To restore an
+      account from its words later, choose <strong>Import nsec</strong>, then
+      <strong>Use recovery words instead</strong>.</p>
+
+      <p>Use the words for that Nostr account and nothing else. They’re the same kind of
+      words a Bitcoin wallet uses, so a wallet would accept them, but the key they make is
+      kept in your browser, which is no place for savings. Never send bitcoin or any other
+      funds to a wallet made from them.</p>
+
+      <p class="fine-note">The idea and its design come from
+      <a href="https://github.com/nostr-wot">Nostr WoT</a>, the Nostr signer and wallet
+      extension by Leon Acosta.</p>
     </section>
 
     <!-- ===== Backing up your keys ===== -->

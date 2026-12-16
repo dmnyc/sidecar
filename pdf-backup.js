@@ -1060,5 +1060,229 @@
     return (ncryptsec ? 'sidecar-encrypted-key-' : 'sidecar-key-') + ascii(npub).slice(0, 12) + '.pdf';
   }
 
-  root.SidecarBackupPdf = { build, filename };
+  // ---------------------------------------------------------------- the catalog card
+
+  // RECOVERY WORDS GET A LIBRARY CARD. The telegram carries a key and the invitation an
+  // encrypted one; the 24 words from the dice page are filed like a book in a card
+  // catalog: a typewritten 5 by 3 card, its call number in the red-ruled gutter, the
+  // words as twenty-four numbered entries, the tracings along the foot, and the hole the
+  // drawer's rod runs through. Courier is the typewriter, so it needs nothing embedded.
+  //
+  // Two versions, one look. With `words`, the card is typed in. Without, every entry is a
+  // rule to write on by hand, for anyone who would rather the words never touch a file.
+  // As with the telegram, the conceit stays on the card; the warnings under it are plain.
+  const CARD_STOCK = [0.984, 0.965, 0.914];
+  const CARD_EDGE = [0.62, 0.55, 0.45];
+  const RULE_BLUE = [0.66, 0.76, 0.86];
+  const RULE_RED = [0.78, 0.25, 0.22];
+  const STAMP_INK = [0.37, 0.27, 0.58];
+  const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+  function roundRect(c, x, yTop, w, h, r) {
+    const k = r * 0.5523; // a quarter circle as one cubic
+    const X = (v) => v, Y = (v) => PAGE_H - v;
+    const b = yTop + h, rt = x + w;
+    c.raw(`${X(x + r)} ${Y(yTop)} m`);
+    c.raw(`${X(rt - r)} ${Y(yTop)} l`);
+    c.raw(`${X(rt - r + k)} ${Y(yTop)} ${X(rt)} ${Y(yTop + r - k)} ${X(rt)} ${Y(yTop + r)} c`);
+    c.raw(`${X(rt)} ${Y(b - r)} l`);
+    c.raw(`${X(rt)} ${Y(b - r + k)} ${X(rt - r + k)} ${Y(b)} ${X(rt - r)} ${Y(b)} c`);
+    c.raw(`${X(x + r)} ${Y(b)} l`);
+    c.raw(`${X(x + r - k)} ${Y(b)} ${X(x)} ${Y(b - r + k)} ${X(x)} ${Y(b - r)} c`);
+    c.raw(`${X(x)} ${Y(yTop + r)} l`);
+    c.raw(`${X(x)} ${Y(yTop + r - k)} ${X(x + r - k)} ${Y(yTop)} ${X(x + r)} ${Y(yTop)} c h`);
+  }
+  function circle(c, cx, cyTop, r) {
+    const k = r * 0.5523, y = PAGE_H - cyTop;
+    c.raw(`${cx + r} ${y} m`);
+    c.raw(`${cx + r} ${y + k} ${cx + k} ${y + r} ${cx} ${y + r} c`);
+    c.raw(`${cx - k} ${y + r} ${cx - r} ${y + k} ${cx - r} ${y} c`);
+    c.raw(`${cx - r} ${y - k} ${cx - k} ${y - r} ${cx} ${y - r} c`);
+    c.raw(`${cx + k} ${y - r} ${cx + r} ${y - k} ${cx + r} ${y} c h`);
+  }
+  // THE TOP HALF ONLY, folded shut. Everything prints above the middle of the page: fold
+  // on the dashed line with the print inside and the bottom half covers the card, so a
+  // sheet left in a drawer shows nothing, and sealing the three open edges shows
+  // whether anyone has opened it since.
+  //
+  // A PUBLIC LIBRARY, A PRIVATE COLLECTION. The npub is the catalog entry anyone may look up;
+  // the words are the item in the private collection. The red NOT FOR CIRCULATION stamp
+  // is the library's own way of saying the thing never leaves the building.
+  //
+  // The page is drawn in Letter coordinates. On A4, buildWords() shifts the whole
+  // drawing so this FOLD lands on A4's middle and the card stays centered across.
+  // The block is centered in the top half, clear of the printer's edge and the crease.
+  const STAMP_RED = [0.76, 0.16, 0.14];
+  function stamp(c, x, yTop, deg, label, ink, double) {
+    const w = textWidth(label, 8.6) + 14;
+    const a = (deg * Math.PI) / 180;
+    c.raw('q');
+    c.raw(`${Math.cos(a).toFixed(4)} ${Math.sin(a).toFixed(4)} ${(-Math.sin(a)).toFixed(4)} ${Math.cos(a).toFixed(4)} ${x} ${PAGE_H - yTop} cm`);
+    c.stroke(...ink).width(1.1).raw(`0 0 ${w} 19 re S`);
+    if (double) c.width(0.5).raw(`2 2 ${w - 4} 15 re S`);
+    c.fill(...ink).raw(`BT /F2 8.6 Tf 7 6 Td (${esc(label)}) Tj ET`);
+    c.raw('Q');
+    return w;
+  }
+  function drawWordsPage(c, opts) {
+    const words = opts.words && opts.words.length ? opts.words.map((w) => ascii(w).toLowerCase()) : null;
+    // The npub is public, so the blank card carries it too: whoever fills it in by hand
+    // can tell which account the card is for, as the typed one can.
+    const npub = ascii(opts.npub || '');
+    const M = 40;
+    const FOLD = PAGE_H / 2;
+
+    // The plain sentences under the card. The stamp says "keep it private", so these
+    // say only what a stamp cannot: what the words are, and how to use them again.
+    const lines = words
+      ? ['Anyone with these words can act as you on Nostr. Use them for this account only, never for bitcoin or',
+        'other funds. To restore: Add account, Import nsec, Use recovery words instead.']
+      : ['Write the words in ink, in order. Anyone with them can act as you on Nostr. Use them for this account',
+        'only, never for bitcoin or other funds. To restore: Add account, Import nsec, Use recovery words instead.'];
+
+    // ---- measure, then center the whole block in the top half
+    const W = 440, H = 248;
+    const markH = 18;
+    const head = markH + 12 + 11 + 10; // mark, title, tagline, gap to the card
+    const foot = 14 + (npub ? 27 : 0) + lines.length * 9.5;
+    const block = head + H + foot;
+    let y = Math.max(24, (FOLD - block) / 2);
+
+    // ---- letterhead, the telegram's, set smaller to leave the card its room
+    drawMark(c, (PAGE_W - MARK_VIEWBOX.w * (markH / MARK_VIEWBOX.h)) / 2, y, markH);
+    y += markH + 12;
+    c.fill(...INK).trackedCentered(y, 'SIDECAR PUBLIC LIBRARY', 12, 'F2', 2);
+    y += 11;
+    c.fill(...INK).trackedCentered(y, 'PRIVATE COLLECTION  -  RECOVERY WORDS', 7, 'F1', 1.4);
+
+    // ---- the card: 440 by 248 points, a catalog card's proportions near enough
+    const X = (PAGE_W - W) / 2;
+    const T = y + 10;
+    // Stock on screen only, like the telegram's paper: the outline and rules print, a
+    // card-sized block of tint does not (see the OCG in buildWords()).
+    c.beginOptional('MC0');
+    c.fill(...CARD_STOCK); roundRect(c, X, T, W, H, 7); c.raw('f');
+    c.endOptional();
+    c.stroke(...CARD_EDGE).width(0.9); roundRect(c, X, T, W, H, 7); c.raw('S');
+
+    // Blue rules across, a red rule under the heading and down the call-number gutter.
+    const GUTTER = X + 66;
+    const headRule = T + 46;
+    const ROW = 17;
+    c.stroke(...RULE_BLUE).width(0.4);
+    for (let ry = headRule + ROW; ry < T + H - 34; ry += ROW) c.line(X + 10, ry, X + W - 10, ry);
+    c.stroke(...RULE_RED).width(0.8).line(X + 10, headRule, X + W - 10, headRule);
+    c.width(0.8).line(GUTTER, T + 10, GUTTER, T + H - 34);
+
+    // ---- call number, typed in the gutter
+    c.fill(...INK);
+    const callX = X + 12;
+    const call = ['NIP', '06'];
+    if (npub) {
+      const sr = npub.replace(/^npub1/i, '').replace(/[^a-z0-9]/gi, '').toUpperCase();
+      call.push(sr.slice(0, 4) + '.' + sr.slice(-4)); // three lines fit above the red rule
+    }
+    call.forEach((l, i) => c.text(callX, T + 20 + i * 11, l, 8.4, 'F1'));
+
+    // ---- the heading, typed beside it
+    const bodyX = GUTTER + 11;
+    c.text(bodyX, T + 20, 'Sidecar.', 9.6, 'F2');
+    c.text(bodyX + 16, T + 32, 'Recovery words for a Nostr account :', 8, 'F1');
+    c.text(bodyX + 16, T + 42, '24 words, in order / made with dice or coins.', 8, 'F1');
+
+    // ---- the twenty-four entries: three columns of eight, down each column
+    const colW = (X + W - 10 - bodyX) / 3;
+    for (let i = 0; i < 24; i++) {
+      const col = Math.floor(i / 8), row = i % 8;
+      const ex = bodyX + col * colW;
+      const ey = headRule + ROW * (row + 1) - 5;
+      c.fill(...INK).text(ex, ey, String(i + 1).padStart(2, ' ') + '.', 8.4, 'F1');
+      if (words) c.text(ex + 20, ey, words[i] || '', 9.4, 'F2');
+    }
+
+    // ---- the stamps on the free rows: red NOT FOR CIRCULATION, violet FILED, each a
+    // little crooked and at its own angle, as a card collects them over the years
+    const when = opts.date && opts.date.toISOString ? opts.date : new Date();
+    const filed = words
+      ? 'FILED ' + String(when.getUTCDate()).padStart(2, '0') + ' ' + MONTHS[when.getUTCMonth()] + ' ' + when.getUTCFullYear()
+      : 'FILED ____________';
+    const stampY = headRule + ROW * 9 + 12;
+    stamp(c, bodyX + 4, stampY - 1, 2, 'NOT FOR CIRCULATION', STAMP_RED, true);
+    stamp(c, X + W - (textWidth(filed, 8.6) + 14) + 34, stampY + 26, -6, filed, STAMP_INK, false);
+
+    // ---- tracings along the foot, as a catalog card has them, and the rod hole
+    c.fill(...INK).text(bodyX, T + H - 22, '1. Nostr -- Identity.  2. Recovery words.  I. Title.', 7, 'F1');
+    c.fill(1, 1, 1); circle(c, X + W / 2, T + H - 10, 5.5); c.raw('f');
+    c.stroke(...CARD_EDGE).width(0.8); circle(c, X + W / 2, T + H - 10, 5.5); c.raw('S');
+
+    // ---- under the card: the account, and the plain sentences
+    y = T + H + 14;
+    if (npub) {
+      // The account the card belongs to, boxed like a borrower's slip: the one public
+      // thing on the page, kept apart from the sentences about the private words.
+      c.stroke(...CARD_EDGE).width(0.7).rect(X, y - 2, W, 17, 'S');
+      c.fill(...INK).text(X + 8, y + 9.5, 'PUBLIC KEY', 6, 'F2');
+      c.text(X + 8 + textWidth('PUBLIC KEY', 6) + 10, y + 9.5, npub, 7.4, 'F1');
+      y += 27;
+    }
+    for (const l of lines) { c.fill(...INK).text(X, y, l, 6.8, 'F1'); y += 9.5; }
+
+    // ---- the fold, and what to do at it
+    c.stroke(...BRONZE).width(0.6).raw('[4 3] 0 d');
+    c.line(M - 16, FOLD, PAGE_W - M + 16, FOLD);
+    c.raw('[] 0 d');
+    const note = 'FOLD IN HALF HERE, PRINT INSIDE, THEN SEAL THE THREE OPEN EDGES';
+    const noteW = textWidth(note, 6.6) + 16;
+    c.fill(1, 1, 1).rect((PAGE_W - noteW) / 2, FOLD - 6, noteW, 12);
+    c.fill(...BRONZE).centered(FOLD + 2.3, note, 6.6, 'F1');
+  }
+
+  // Letter where Letter is the paper in the tray, A4 everywhere else. The region comes
+  // from the browser's language, filled out ("en" means en-US) the way Intl does it.
+  const LETTER_REGIONS = new Set(['US', 'CA', 'MX', 'PH', 'CL', 'CO', 'VE', 'PR', 'GT', 'CR', 'PA', 'DO', 'SV', 'NI', 'BZ']);
+  function paperFor(locale) {
+    let region = '';
+    try { region = new Intl.Locale(locale || 'en').maximize().region || ''; } catch { /* unknown tag */ }
+    return LETTER_REGIONS.has(region) ? 'letter' : 'a4';
+  }
+  const PAPER_SIZES = { letter: [612, 792], a4: [595.28, 841.89] };
+
+  // The card, as a one-page PDF. `words` (24 strings) types them in; without them the
+  // card is blank to write on. Standard-14 Courier only, so the object graph is the
+  // telegram's: no embedded faces.
+  function buildWords(opts) {
+    opts = opts || {};
+    const [pw, ph] = PAPER_SIZES[opts.paper] || PAPER_SIZES.letter;
+    const c = content();
+    // Drawn in Letter coordinates; shift so its center (and so its fold) is the sheet's.
+    const dx = ((pw - PAGE_W) / 2).toFixed(2), dy = ((ph - PAGE_H) / 2).toFixed(2);
+    c.raw(`1 0 0 1 ${dx} ${dy} cm`);
+    drawWordsPage(c, opts);
+    const stream = c.toString();
+    const streamBytes = new TextEncoder().encode(stream).length;
+    const font = (name) => `<< /Type /Font /Subtype /Type1 /BaseFont /${name} /Encoding /WinAnsiEncoding >>`;
+    return assemble([
+      '<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [10 0 R] ' +
+        '/D << /ON [10 0 R] /Order [] ' +
+        '/AS [ << /Event /Print /Category [/Print] /OCGs [10 0 R] >> ] >> >> >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] ` +
+        '/Resources << /Font << /F1 5 0 R /F2 6 0 R /F3 7 0 R /F4 8 0 R /F5 9 0 R >> ' +
+        '/Properties << /MC0 10 0 R >> >> /Contents 4 0 R >>',
+      `<< /Length ${streamBytes} >>\nstream\n${stream}\nendstream`,
+      font('Courier'),
+      font('Courier-Bold'),
+      font('Times-Roman'),
+      font('Times-Bold'),
+      font('Times-Italic'),
+      '<< /Type /OCG /Name (Card stock) /Usage << /View << /ViewState /ON >> ' +
+        '/Print << /PrintState /OFF >> >> >>',
+    ]);
+  }
+  function wordsFilename(npub, blank) {
+    const who = npub ? '-' + ascii(npub).slice(0, 12) : '';
+    return blank || !npub ? 'sidecar-recovery-card-blank' + who + '.pdf' : 'sidecar-recovery-words' + who + '.pdf';
+  }
+
+  root.SidecarBackupPdf = { build, filename, buildWords, wordsFilename, paperFor };
 })(window);

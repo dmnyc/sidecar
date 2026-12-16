@@ -238,10 +238,10 @@ Plain JavaScript with no build step. A service worker holds the keystore and rou
 | Crypto & keystore | `crypto.js`, `keystore.js`, `permissions.js`, `signer.js` |
 | Approval prompt | `prompt.html`, `prompt.js` |
 | Side panel UI | `sidepanel.html`, `sidepanel.js`, `styles.css`, `fonts.css` |
-| Standalone pages | `welcome.html`/`welcome.js` (Nostr app directory, first-run), `wallets.html`/`wallets.js`/`wallets.css` (NWC wallet suggestions), `help.html`/`help.js`/`help.css` (help & guides) |
+| Standalone pages | `welcome.html`/`welcome.js` (Nostr app directory, first-run), `wallets.html`/`wallets.js`/`wallets.css` (NWC wallet suggestions), `help.html`/`help.js`/`help.css` (help & guides), `dice.html`/`dice.js`/`dice.css`/`dice-entropy.js` (a key from dice or coins) |
 | Lightning (NWC / NIP-47) | `nwc-client.js`, `wallet-budgets.js` |
 | Workers (off the panel's thread) | `nip49-worker.js` (scrypt for encrypted key export), `pow-worker.js` (NIP-13 mining) |
-| Vendored | `nostr-tools.js`, `nip49.js` (encrypted key export), `qrcode-generator.js` (receive QR), `jsqr.js` (scan QR to pay), `emoji-data.js` (reaction picker), `fonts/` (sixteen faces, mostly SIL OFL, three under their own licenses, credited under Acknowledgments). Provenance and hashes for every bundle are in [`VENDOR.md`](VENDOR.md) |
+| Vendored | `nostr-tools.js`, `nip49.js` (encrypted key export), `nip06.js` (recovery words), `qrcode-generator.js` (receive QR), `jsqr.js` (scan QR to pay), `emoji-data.js` (reaction picker), `fonts/` (sixteen faces, mostly SIL OFL, three under their own licenses, credited under Acknowledgments). Provenance and hashes for every bundle are in [`VENDOR.md`](VENDOR.md) |
 | Generated | `version.js` (build stamp), `scripts/stamp-version.sh` |
 
 Decrypted private keys live only in the service worker's in-memory map. If the worker
@@ -299,6 +299,7 @@ Sidecar signs whatever event a connected site asks for via NIP-07, so in princip
 - Inspired by [Nostr Build Shack](https://apps.apple.com/us/app/nostr-build-shack/id6752591477) by [Fishcake](https://github.com/fishcakeday) and [Clave](https://github.com/DocNR/clave) by [Doc](https://github.com/DocNR)
 - Standing on the shoulders of [nos2x](https://github.com/fiatjaf/nos2x) by [fiatjaf](https://github.com/fiatjaf), [Alby](https://github.com/getAlby/lightning-browser-extension) extension, and [Amber](https://github.com/greenart7c3/Amber) by [greenart7c3](https://github.com/greenart7c3) — the OG reliable signers most of Nostr grew up with
 - Global name search runs by default on [Brainstorm](https://brainstorm.world)'s search relay, which ranks people by trust scores built from your own connections
+- A key from dice or coins follows the design in [Nostr WoT](https://github.com/nostr-wot), the Nostr signer and wallet extension by [Leon Acosta](https://github.com/leonacostaok), and derives its words the way [SeedSigner](https://seedsigner.com) does for dice, so they can be checked there. Sidecar’s version is written from that design, not from its code
 - The spam check in the notification bell and in a stream's chat is [nspam](https://huggingface.co/barrydeen/nspam) by [Barry Deen](https://github.com/barrydeen), an open model trained on Nostr reply spam (MIT). Sidecar runs it on your own computer, and only on messages from people outside your network
 
 <details>

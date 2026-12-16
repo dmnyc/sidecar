@@ -14,7 +14,7 @@ sha256sum -c scripts/vendor-hashes.sha256
 
 To verify provenance from scratch (or refresh the bundles), run
 `scripts/update-vendor.sh`: it downloads the pinned versions below from
-registry.npmjs.org, copies the official files into place, rebuilds `nip49.js`,
+registry.npmjs.org, copies the official files into place, rebuilds `nip49.js` and `nip06.js`,
 and rewrites the hash file. After running it against a clean checkout,
 `git diff` should be empty.
 
@@ -24,6 +24,7 @@ and rewrites the hash file. After running it against a clean checkout,
 |---|---|---|---|---|
 | `nostr-tools.js` | [`nostr-tools@2.23.11`](https://www.npmjs.com/package/nostr-tools/v/2.23.11) | `lib/nostr.bundle.js` (byte-exact) | Unlicense | `ad5733e6a9bef26e60f61d712a073ff79263b678d7dcf0c562e26dc389a89562` |
 | `nip49.js` | built from `nostr-tools@2.23.11` (see below) | — (reproducible local build) | Unlicense (+ MIT deps) | `bf2f461cfc78120933e1a745697f7a5cc735d535353b38fbba2dbeb96231fd6a` |
+| `nip06.js` | built from `nostr-tools@2.23.11` (see below) | — (reproducible local build) | Unlicense (+ MIT deps) | `c28b0bea3414ded55e9c8c03ef8b7cd50c22439c84db641ee50eda773efc269f` |
 | `jsqr.js` | [`jsqr@1.4.0`](https://www.npmjs.com/package/jsqr/v/1.4.0) | `dist/jsQR.js` (byte-exact) | Apache-2.0 | `bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859` |
 | `qrcode-generator.js` | [`qrcode-generator@2.0.4`](https://www.npmjs.com/package/qrcode-generator/v/2.0.4) | `dist/qrcode.js` (byte-exact) | MIT | `79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c` |
 | `emoji-data.js` | [`unicode-emoji-json@0.9.0`](https://www.npmjs.com/package/unicode-emoji-json/v/0.9.0) + [`emojibase-data@17.0.0`](https://www.npmjs.com/package/emojibase-data/v/17.0.0) | `data-by-group.json` + `en/compact.json` (reduced and joined, see below) | MIT | `b031347618b2b5cb9e1ac505b4ebacb4ed067e33a4a11b700755786ebeff11c5` |
@@ -66,6 +67,21 @@ nostr-tools' prebuilt browser bundle doesn't export the NIP-49 module, so
 Rebuilding with the same pins yields the same SHA-256 as the table above.
 The build is verified against the NIP-49 spec test vector
 (`ncryptsec1qgg99…` + password `nostr` → `35014541…378683`).
+
+## How `nip06.js` is built
+
+The same way and from the same install as `nip49.js`, for recovery words: the dice and
+coin page turns its results into 24 words, and the panel turns words into a key.
+
+- Entry: `privateKeyFromSeedWords` and `validateWords` from `nostr-tools/nip06`,
+  `entropyToMnemonic` from `@scure/bip39`, and its English `wordlist`.
+- Bundler: `esbuild@0.28.1`, `--bundle --format=iife --global-name=SidecarNip06`
+- Input: `nostr-tools@2.23.11` and the `@scure/bip39@2.0.1` and `@scure/bip32@2.0.1` it
+  pins exactly, so the output is byte-reproducible.
+
+The build is checked by `test/dice-entropy.test.js` against two published vectors:
+SeedSigner's 99-roll dice vector (`655152…234612` → `eyebrow obvious such … claim radio`)
+and NIP-06's first (`leader monkey parrot …` → `7f7ff03d…f1ccba9a`).
 
 ## How `emoji-data.js` is built
 

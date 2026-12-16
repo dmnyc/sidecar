@@ -320,7 +320,6 @@
   "Passwords do not match.": "两次输入的密码不一致。",
   "Could not encrypt the key.": "无法加密该密钥。",
   "Download": "下载",
-  "Print a backup sheet": "打印备份页",
   "One page with your key and a QR code. Print it, or keep the file somewhere safe.": "一页纸，含密钥和二维码。可打印，或将文件存放在安全的地方。",
   "I've saved it": "我已保存",
   "OK, got it": "好的，知道了",
