@@ -8,7 +8,7 @@
   // have one too without a second copy of 55 icons drifting from this one. Destructured
   // straight back into this scope: every existing h() and icon() call site is unchanged,
   // and the only thing that moved is where they are written down.
-  const { show, hide, ICONS, FILLED_ICONS, icon, h } = window.SidecarCore;
+  const { show, hide, ICONS, FILLED_ICONS, icon, h, confirmAt } = window.SidecarCore;
   // Translation and locale formatting (i18n.js; see docs/i18n-design.md). Loaded before
   // this file. Keys are the English text, so t('Copy') is "Copy" until a locale says
   // otherwise; tn() carries a plural's English "other" form inline.
@@ -2264,7 +2264,9 @@
       return;
     }
     pin.value = '';
-    if (r.status === 'ok') { clearUnlockCooldown(); await refresh(); toast(t('Unlocked'), 'success'); return; }
+    // No toast: the lock screen going away and the panel coming up is the news, and a card
+    // over the panel you just reached said it a second time. A screen reader still hears it.
+    if (r.status === 'ok') { clearUnlockCooldown(); await refresh(); window.SidecarCore.announce(t('Unlocked')); return; }
     if (r.status === 'wiped') { clearUnlockCooldown(); await refresh(); toast(tSec('Too many attempts. All data on this device was erased.'), 'error'); return; }
     if (r.status === 'throttled') { startUnlockCooldown(r.waitMs, r.remaining, false); return; }
     if (r.status === 'bad') {
@@ -3055,8 +3057,7 @@
       copy.addEventListener('click', async () => {
         try {
           await copyPlain(value);
-          copy.textContent = t('Copied ✓');
-          setTimeout(() => (copy.textContent = value), 1200);
+          confirmAt(copy, { label: t('Copied ✓'), say: t('Copied') });
         } catch (_) {}
       });
       out.append(canvas, copy, h('p', { className: 'hint', textContent: tSec('Scan or copy to pay from any wallet.') }));
@@ -3425,8 +3426,7 @@
         copy.addEventListener('click', async () => {
           try {
             await copyPlain(value);
-            copy.textContent = t('Copied ✓');
-            setTimeout(() => { if (copy.isConnected) copy.textContent = label; }, 1200);
+            confirmAt(copy, { label: t('Copied ✓'), say: t('Copied') });
           } catch (_) {
             toast(t('Could not copy'), 'error');
           }
@@ -3966,13 +3966,14 @@
         revealOffer(foundOffer);
         if (foundOffer) {
           const rawOffer = window.SidecarCLINK.stripNostrPrefix(foundOffer.raw || '');
+          const offerText = h('span', { textContent: truncMid(rawOffer, 18, 6) });
           offerLine.innerHTML = '';
-          offerLine.append(boltIcon(), h('span', { textContent: truncMid(rawOffer, 18, 6) }));
+          offerLine.append(boltIcon(), offerText);
           offerLine.classList.remove('hidden');
           offerLine.title = t('Copy this CLINK offer');
           offerLine.onclick = () => {
             copyPlain(rawOffer).then(
-              () => toast(t('Copied ✓'), 'success'),
+              () => confirmAt(offerLine, { target: offerText, label: t('Copied ✓'), say: t('Copied') }),
               () => toast(t('Could not copy'), 'error')
             );
           };
@@ -4011,13 +4012,14 @@
           if (c.about) renderAbout(about, c.about);
         }
         if (c.lud16) {
+          const ludText = h('span', { textContent: c.lud16 });
           lud.innerHTML = '';
-          lud.append(boltIcon(), h('span', { textContent: c.lud16 }));
+          lud.append(boltIcon(), ludText);
           lud.classList.remove('hidden');
           lud.title = t('Copy lightning address');
           lud.onclick = () => {
-            navigator.clipboard.writeText(c.lud16).then(
-              () => toast(t('Lightning address copied'), 'success'),
+            copyPlain(c.lud16).then(
+              () => confirmAt(lud, { target: ludText, label: t('Copied ✓'), say: t('Lightning address copied') }),
               () => toast(t('Could not copy'), 'error')
             );
           };
@@ -9023,12 +9025,11 @@
       try {
         await publishReaction(ev, ch);
         actSending(reactButtonsFor(ev.id), false); // first, so the pop plays at full strength
-        // The chip is what makes this durable feedback. The toast says it happened;
-        // the chip is still there tomorrow, which is when you want to know whether
-        // you already answered something. A minimal event shape: the picker is
-        // unicode-only, so there is no emoji tag to carry.
+        // The chip is the feedback, and no toast: it pops in under the note now and is
+        // still there tomorrow, which is when you want to know whether you already
+        // answered something. Only a failure speaks up. A minimal event shape: the
+        // picker is unicode-only, so there is no emoji tag to carry.
         addMyReaction(ev.id, { content: ch, tags: [] }, who, { pop: true });
-        toast(t('Reacted {{reaction}}', { reaction: ch }), 'success');
       } catch (e2) {
         actSending(reactButtonsFor(ev.id), false);
         counted.then((prev) => undoReactionUse(who, ch, prev)).catch(() => {});
@@ -11451,8 +11452,10 @@
           const text = await value();
           if (!text) throw new Error(t('Could not copy'));
           await copyPlain(text);
-          toast(t('Copied'), 'success');
-          setOpen(false);
+          // The row says so and the menu closes a moment later, rather than at once with
+          // the news sent to a toast over the list.
+          confirmAt(row, { target: row.lastChild, label: t('Copied') });
+          setTimeout(() => setOpen(false), 700);
         } catch (e2) {
           toast(e2 && e2.message ? e2.message : t('Could not copy'), 'error');
         }
@@ -14457,7 +14460,9 @@
   // AirDrop, …); fall back to copying the store link when Web Share isn't offered
   // (e.g. desktop Linux). Wired to the Accounts footer link + the Settings button.
   const SIDECAR_STORE_URL = 'https://chromewebstore.google.com/detail/sidecar-a-classy-nostr-si/moimlikilhheabdafocpmneehpblhiln';
-  async function shareSidecar() {
+  // `from` is the link or button that was tapped: when sharing falls back to a copy, that is
+  // where it says so.
+  async function shareSidecar(from) {
     // Fold the link INTO the text (no separate `url` field): with both set, most
     // share targets use only the url and drop the message — embedding it keeps
     // the blurb + link together everywhere.
@@ -14469,7 +14474,9 @@
     }
     try {
       await copyPlain(message);
-      toast(t('Message copied. Share it with a friend.'), 'success');
+      const words = from && from.querySelector('span');
+      if (words) confirmAt(from, { target: words, label: t('Copied ✓'), say: t('Message copied. Share it with a friend.'), ms: 2000 });
+      else toast(t('Message copied. Share it with a friend.'), 'success');
     } catch (_) {
       toast(t('Could not share'), 'error');
     }
@@ -14481,10 +14488,10 @@
   if (miningStop) miningStop.addEventListener('click', () => powCancel());
 
   shareLink.prepend(icon('share'));
-  shareLink.addEventListener('click', (e) => { e.preventDefault(); shareSidecar(); });
+  shareLink.addEventListener('click', (e) => { e.preventDefault(); shareSidecar(shareLink); });
   const shareBtn = $('share-sidecar-btn');
   shareBtn.prepend(icon('share'));
-  shareBtn.addEventListener('click', () => shareSidecar());
+  shareBtn.addEventListener('click', () => shareSidecar(shareBtn));
 
   // ---- first-post tip balloon (once per imported nsec) ----
   (function initFirstPostBalloon() {
@@ -15427,10 +15434,7 @@
         // screen showing a nostr: URI would hand over something different from the code.
         try {
           await copyPlain(encoded());
-          const prev = valueText.textContent;
-          const copied = t('Copied ✓');
-          valueText.textContent = copied;
-          setTimeout(() => { if (valueText.textContent === copied) valueText.textContent = prev; }, 1200);
+          confirmAt(value, { target: valueText, label: t('Copied ✓'), say: t('Copied') });
         } catch (_) {}
       });
 
@@ -15471,10 +15475,13 @@
         return b;
       };
       const list = h('div', { className: 'menu-list' }, [
-        menuItem('Copy npub', 'copy', () => {
-          copyPlain(a.npub);
-          toast(t('npub copied'), 'success');
-          closeModal();
+        menuItem('Copy npub', 'copy', (e) => {
+          const item = e.currentTarget;
+          copyPlain(a.npub).then(() => {
+            confirmAt(item, { target: item.lastChild, label: t('Copied'), say: t('npub copied') });
+            // Unless it was closed by hand meanwhile, and something else is open now.
+            setTimeout(() => { if (item.isConnected) closeModal(); }, 700);
+          }, () => toast(t('Could not copy'), 'error'));
         }),
         menuItem('Show npub QR', 'qr', () => npubQrModal(a)),
         menuItem('Back up private key', 'key', () => backupKeyModal(a)),
@@ -17228,10 +17235,11 @@
         })
         // The same copy the notification menu's Copy event ID gives: the nevent, with the
         // author and kind riding along so a client can find it.
-        : iconButton(t('Copy event ID'), 'copy', async () => {
+        : iconButton(t('Copy event ID'), 'copy', async (ev) => {
+          const btn = ev && ev.currentTarget;
           try {
             await copyPlain(nevent());
-            toast(t('Copied'), 'success');
+            if (btn) confirmAt(btn, { cls: 'is-copied' });
           } catch (_) {
             toast(t('Could not copy'), 'error');
           }
@@ -18331,10 +18339,7 @@
     el.addEventListener('click', async () => {
       try {
         await copyPlain(npub);
-        const span = el.querySelector('span');
-        const prev = span.textContent;
-        span.textContent = t('Copied ✓');
-        setTimeout(() => (span.textContent = prev), 1200);
+        confirmAt(el, { target: el.querySelector('span'), label: t('Copied ✓'), say: t('Copied') });
       } catch (_) {}
     });
     return el;
@@ -18864,18 +18869,9 @@
           type: 'button',
           textContent: t('Copy event ID'),
         });
-        let copyResetTimer = null;
         copyBtn.addEventListener('click', () => {
           if (typeof navigator === 'undefined' || !navigator.clipboard || !navigator.clipboard.writeText) return;
-          navigator.clipboard.writeText(nevent).then(() => {
-            copyBtn.textContent = t('Copied');
-            copyBtn.classList.add('is-copied');
-            if (copyResetTimer) clearTimeout(copyResetTimer);
-            copyResetTimer = setTimeout(() => {
-              copyBtn.textContent = t('Copy event ID');
-              copyBtn.classList.remove('is-copied');
-            }, 1500);
-          }).catch(() => {});
+          copyPlain(nevent).then(() => confirmAt(copyBtn, { label: t('Copied'), cls: 'is-copied', ms: 1500 })).catch(() => {});
         });
         links.push(copyBtn);
       }
@@ -25110,19 +25106,10 @@
       title: t('Copy'),
     });
     btn.setAttribute('aria-label', t('Copy {{what}}', { what: url }));
-    let timer = null;
     btn.addEventListener('click', async () => {
       try {
         await copyPlain(url);
-        const copied = t('Copied ✓');
-        btn.textContent = copied;
-        btn.classList.add('is-copied');
-        if (timer) clearTimeout(timer);
-        timer = setTimeout(() => {
-          timer = null;
-          if (btn.textContent === copied) btn.textContent = url;
-          btn.classList.remove('is-copied');
-        }, 1200);
+        confirmAt(btn, { label: t('Copied ✓'), say: t('Copied'), cls: 'is-copied' });
       } catch (_) {}
     });
     return btn;
@@ -29497,10 +29484,7 @@
       addr.addEventListener('click', async () => {
         try {
           await copyPlain(lud16);
-          const s = addr.querySelector('span');
-          const prev = s.textContent;
-          s.textContent = t('Copied ✓');
-          setTimeout(() => (s.textContent = prev), 1200);
+          confirmAt(addr, { target: addr.querySelector('span'), label: t('Copied ✓'), say: t('Copied') });
         } catch (_) {}
       });
       const qrToggle = h('button', { className: 'address-qr-toggle', title: t('Show QR code') });
@@ -29699,10 +29683,7 @@
         if (!text) return;
         try {
           await copyPlain(text);
-          const s = addr.querySelector('span');
-          const prev = s.textContent;
-          s.textContent = t('Copied ✓');
-          setTimeout(() => (s.textContent = prev), 1200);
+          confirmAt(addr, { target: addr.querySelector('span'), label: t('Copied ✓'), say: t('Copied') });
         } catch (_) {}
       });
       open.append(h('div', { className: 'btc-sweep-row' }, [
@@ -30018,10 +29999,7 @@
         txBtn.addEventListener('click', async () => {
           try {
             await copyPlain(txid);
-            const s = txBtn.querySelector('span');
-            const prev = s.textContent;
-            s.textContent = t('Copied ✓');
-            setTimeout(() => (s.textContent = prev), 1200);
+            confirmAt(txBtn, { target: txBtn.querySelector('span'), label: t('Copied ✓'), say: t('Copied') });
           } catch (_) {}
         });
         const link = h('a', { href: '#', className: 'explore-link', textContent: t('View on mempool.space') });
@@ -30342,10 +30320,7 @@
         e.stopPropagation();
         try {
           await copyPlain(String(copyValue));
-          const old = val.textContent;
-          val.textContent = t('Copied');
-          val.classList.add('copied');
-          setTimeout(() => { val.textContent = old; val.classList.remove('copied'); }, 1000);
+          confirmAt(val, { label: t('Copied'), cls: 'copied', ms: 1000 });
         } catch (_) {}
       });
     }
@@ -31468,8 +31443,7 @@
         copy.addEventListener('click', async () => {
           try {
             await copyPlain(lud16);
-            addrText.textContent = tSec('Copied ✓');
-            setTimeout(() => (addrText.textContent = lud16), 1200);
+            confirmAt(copy, { target: addrText, label: tSec('Copied ✓'), say: tSec('Copied') });
           } catch (_) {}
         });
         out.append(canvas, copy, h('p', { className: 'hint', textContent: tSec('Your reusable lightning address — anyone can pay it any amount.') }));
@@ -31713,8 +31687,7 @@
     const copyInvoice = async () => {
       try {
         await copyPlain(invoice);
-        copy.textContent = tSec('Copied ✓');
-        setTimeout(() => (copy.textContent = tSec('Copy invoice')), 1200);
+        confirmAt(copy, { label: tSec('Copied ✓'), say: tSec('Copied') });
       } catch (_) {}
     };
     copy.addEventListener('click', copyInvoice);
@@ -32036,9 +32009,7 @@
       try {
         // What is on screen, so what you paste is what you were looking at.
         await copyPlain(text);
-        const copied = t('Copied') + ' \u2713';
-        span.textContent = copied;
-        setTimeout(() => { if (span.textContent === copied) span.textContent = text; }, 1200);
+        confirmAt(el, { target: span, label: t('Copied') + ' \u2713', say: t('Copied') });
       } catch (_) {}
     });
     return el;
@@ -32153,8 +32124,7 @@
       copy.addEventListener('click', async () => {
         try {
           await copyPlain(CREATOR_LN);
-          copy.textContent = t('Copied ✓');
-          setTimeout(() => (copy.textContent = CREATOR_LN), 1200);
+          confirmAt(copy, { label: t('Copied ✓'), say: t('Copied') });
         } catch (_) {}
       });
       qr.append(canvas, copy, h('p', { className: 'hint', textContent: t('Scan to zap from any wallet.') }));
@@ -33610,14 +33580,9 @@
             className: 'pay-invoice-copy',
             textContent: tSec('Copy'),
           });
-          let copyTimer = null;
           copyBtn.addEventListener('click', () => {
             if (!navigator.clipboard || !navigator.clipboard.writeText) return;
-            navigator.clipboard.writeText(String(data.invoice)).then(() => {
-              copyBtn.textContent = tSec('Copied');
-              clearTimeout(copyTimer);
-              copyTimer = setTimeout(() => { copyBtn.textContent = tSec('Copy'); }, 1500);
-            }).catch(() => {});
+            copyPlain(String(data.invoice)).then(() => confirmAt(copyBtn, { label: tSec('Copied'), ms: 1500 })).catch(() => {});
           });
           const invBox = h('div', { className: 'pay-invoice-box hidden' }, [raw, copyBtn]);
           const toggle = h('button', {
@@ -35091,8 +35056,7 @@
       copyBtn.addEventListener('click', async () => {
         try {
           await copyPlain(debugLogText(entries) || '(empty)');
-          copyBtn.textContent = 'Copied ✓';
-          setTimeout(() => (copyBtn.textContent = 'Copy'), 1200);
+          confirmAt(copyBtn, { label: 'Copied ✓', say: 'Copied' });
         } catch (_) {}
       });
       const clearBtn = h('button', { className: 'ghost', textContent: 'Clear' });

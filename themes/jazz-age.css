@@ -381,3 +381,6 @@
 /* ---- ITS CARD IN THE PICKER ----------------------------------------------------------------
    Named in the Broadway lettering, a size down: Fascinate is wide. Scoped to the card. */
 .theme-card[data-theme="jazz-age"] .theme-name { font-family: var(--font-title); font-weight: 400; font-size: 17px; }
+/* A success toast takes the theme's primary, and this one's is crimson: "done" would read as
+   an error. The cream of its other buttons instead, with the night's ink. */
+[data-theme="jazz-age"] { --toast-ok-fill: #F3E7CF; --toast-ok-ink: #0C0908; }

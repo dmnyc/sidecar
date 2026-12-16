@@ -650,7 +650,8 @@
         normalize: (u) => NT.utils.normalizeURL(u),
       });
       if (!report.accepted.length) throw new Error(t('No relay accepted the reaction.'));
-      toast(t('Reacted {{reaction}}', { reaction: TC.reactionDisplay(signed).glyph }), 'success');
+      // No toast: the chip, drawn before the publish, already says so. A failure takes
+      // it back and speaks up below.
     } catch (e) {
       ctx.tally.set(target.id, before);
       repaintChips(target, ctx);

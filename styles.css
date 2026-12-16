@@ -926,6 +926,8 @@ button { cursor: pointer; }
 .icon-btn.sm { font-size: 14px; padding: 5px 6px; }
 .icon-btn svg { width: 19px; height: 19px; display: block; }
 .icon-btn.sm svg { width: 16px; height: 16px; }
+/* A copy that worked, said on the button: its icon is a check for a moment (confirmAt). */
+.icon-btn.is-copied { color: var(--success); }
 /* Settings close: give it a resting background + border so it reads as a
    dismissable view, not a toolbar icon that only appears on hover. */
 .icon-btn.settings-close {
@@ -6939,7 +6941,28 @@ html:has(#view-approval:not(.hidden)) .toasts {
 }
 .toast svg { width: 18px; height: 18px; flex-shrink: 0; }
 .toast span { overflow-wrap: anywhere; }
-.toast-success { background: linear-gradient(180deg, #176a44, #0f4a30); border-color: rgba(120, 230, 170, 0.4); color: #d7f7e6; }
+/* A PILL AS WIDE AS ITS WORDS, not a card the width of the panel: "Copied" covered 330px
+   of whatever was under it for one word. Centered in the stack; a long error still wraps,
+   at the stack's width. The mute-reason card shares the stack and keeps its own shape. */
+.toasts { align-items: center; }
+.toast:not(.mute-reason-offer) {
+  max-width: 100%;
+  padding: 7px 13px;
+  gap: 7px;
+  border-radius: 17px;
+  font-size: 12.5px;
+}
+.toast:not(.mute-reason-offer) svg { width: 14px; height: 14px; }
+.toast.mute-reason-offer { align-self: stretch; }
+/* SUCCESS IN THE THEME'S OWN PRIMARY, the fill and ink its primary buttons and lit chips
+   already use, so the contrast is the theme's own and nothing new is picked. A theme whose
+   primary reads as red would make "done" look like an error: it sets --toast-ok-fill and
+   --toast-ok-ink to an alternate of its own. */
+.toast-success {
+  background: var(--toast-ok-fill, var(--accent-fill, var(--gold)));
+  color: var(--toast-ok-ink, var(--chip-ink, var(--btn-primary-text, #1a0d33)));
+  border-color: transparent;
+}
 .toast-error { background: linear-gradient(180deg, #7e2233, #531320); border-color: rgba(240, 86, 107, 0.5); color: #ffd9df; }
 /* A payment still going. Deliberately not green: it is neither a success nor a failure,
    and reading it as either is the whole thing this is here to stop. The panel's own

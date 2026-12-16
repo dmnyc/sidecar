@@ -1037,7 +1037,9 @@
   border: 2.5px solid #111111;
   box-shadow: 4px 4px 0 #111111;
 }
-[data-theme="ben-day"] .toast-success { background: #1F6B3F; color: #FFFFFF; border-color: #111111; }
+/* Success is the yellow caption box, black ink in the black keyline: the theme's
+   primary red would read as an error, and its black fill vanished into its own shadow. */
+[data-theme="ben-day"] .toast-success { background: #FFD400; color: #111111; border-color: #111111; }
 [data-theme="ben-day"] .toast-error { background: #B00D26; color: #FFFFFF; border-color: #111111; }
 [data-theme="ben-day"] .toast-progress { background: #FFFFFF; color: #111111; border-color: #111111; }
 /* The toast's spinner is round in the shared sheet and the square-corner rule above

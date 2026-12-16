@@ -250,7 +250,7 @@
         const signed=await bridge().react(event,content,sources(),who);
         if(token!==run || bridge()?.identity()?.pubkey!==who)return;
         if(!reactions.accept(signed,model.events,NostrTools.verifyEvent) && !reactions.events.has(signed.id))throw new Error('Invalid reaction');
-        paint();setNotice(t('Reacted {{reaction}}',{reaction:content}),2500);
+        paint();setNotice(''); // the reaction under the message says it; only a failure is a note
       }catch(_){if(token===run && bridge()?.identity()?.pubkey===who)setNotice(t('Could not send reaction. Try again.'),7000);}
       finally{reactionPending.delete(key);}
     }

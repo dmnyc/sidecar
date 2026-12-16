@@ -87,7 +87,10 @@ test('Edit article opens the piece in the full-size composer and publishes it ba
     for (let i = 0; i < 20 && !(await tab.evaluate('window.__copied')); i++) await sleep(100);
     const addr = x.nt.decode(await tab.evaluate('window.__copied')).data;
     assert.deepEqual([addr.kind, addr.pubkey, addr.identifier], [30023, x.me, 'the-house-style']);
-    assert.equal(await tab.evaluate(`document.querySelector('.lf-edit-copy').title`), 'Copied');
+    // Said on the button: a check for a moment, read out to a screen reader.
+    assert.equal(await tab.evaluate(`document.querySelector('.lf-edit-copy').innerHTML.includes('points="20 6 9 17 4 12"')`), true, 'the copy icon did not turn into a check');
+    for (let i = 0; i < 30 && (await tab.evaluate(`(document.getElementById('sc-announce') || {}).textContent || ''`)) !== 'Copied'; i++) await sleep(100);
+    assert.equal(await tab.evaluate(`(document.getElementById('sc-announce') || {}).textContent`), 'Copied');
     // Taken once: a reload does not fill it again over what was typed.
     assert.equal(await tab.evaluate(`chrome.storage.session.get('sidecar_edit_article').then((g) => !!g.sidecar_edit_article)`), false);
 

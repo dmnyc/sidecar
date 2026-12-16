@@ -5039,19 +5039,64 @@ window.SidecarCore = (function () {
     return cover;
   }
 
+  // ---- saying "done" on the button that was tapped ----
+  // A copy says it worked where you tapped: an icon turns into a check, or the words on
+  // the button read "Copied", for a moment, then go back. A toast for the same news came
+  // in somewhere else and covered whatever was under it, while your eye was still on the
+  // button. Toasts stay for errors and for news you did not tap for.
+  //
+  // opts.label   the words shown on a text button. Without it the icon changes instead.
+  // opts.target  what changes, when that is a part of the button (a span holding its text)
+  // opts.glyph   the icon shown in place of the button's own (default: a check)
+  // opts.say     what a screen reader hears (default: the label, or "Copied")
+  // opts.cls     a class held for the moment, for the button's own success color
+  // opts.ms      how long, in milliseconds (default 1200)
+  //
+  // A second tap restarts the moment rather than taking "Copied" as the text to go back to.
+  // The button keeps its width while it reads differently, so the row around it does not
+  // jump. Whatever the page writes into the target meanwhile is left alone when the moment
+  // ends: only what this put there is taken back.
+  const confirming = new WeakMap();
+  function confirmAt(el, opts) {
+    const o = opts || {};
+    const target = o.target || el;
+    let st = confirming.get(el);
+    if (st) clearTimeout(st.timer);
+    else {
+      st = { original: Array.from(target.childNodes), minWidth: el.style.minWidth, placed: null };
+      if (o.label != null) el.style.minWidth = el.getBoundingClientRect().width + 'px';
+    }
+    const node = o.label != null ? document.createTextNode(o.label) : icon(o.glyph || 'check');
+    st.placed = node;
+    target.replaceChildren(node);
+    if (o.cls) el.classList.add(o.cls);
+    confirming.set(el, st);
+    announce(o.say || o.label || t('Copied'));
+    st.timer = setTimeout(() => {
+      confirming.delete(el);
+      if (target.childNodes.length === 1 && target.firstChild === st.placed) target.replaceChildren(...st.original);
+      el.style.minWidth = st.minWidth;
+      if (o.cls) el.classList.remove(o.cls);
+    }, o.ms || 1200);
+  }
+
+  // One polite live region per page, out of sight, for what a confirmation on a button says.
+  // Emptied first and filled a beat later, so the same words twice are read twice.
+  let announcer = null;
+  function announce(text) {
+    if (typeof document === 'undefined' || !document.body) return;
+    if (!announcer || !announcer.isConnected) {
+      announcer = h('div', { id: 'sc-announce', className: 'sr-only', role: 'status', 'aria-live': 'polite' });
+      document.body.append(announcer);
+    }
+    announcer.textContent = '';
+    setTimeout(() => { announcer.textContent = text; }, 60);
+  }
+
   // The copy icon's feedback, shared by every copy button in the composer: the clipboard
-  // write, then a check mark for about a second. A failed write changes nothing.
+  // write, then a check mark for a moment. A failed write changes nothing.
   function copyWithCheck(btn, text) {
-    navigator.clipboard.writeText(text).then(() => {
-      btn.innerHTML = '';
-      btn.append(icon('check'));
-      btn.classList.add('did');
-      setTimeout(() => {
-        btn.innerHTML = '';
-        btn.append(icon('copy'));
-        btn.classList.remove('did');
-      }, 900);
-    }).catch(() => {});
+    navigator.clipboard.writeText(text).then(() => confirmAt(btn, { cls: 'did', ms: 900 })).catch(() => {});
   }
 
   // One row per link: the URL, truncated, and a copy button in the icon slot. The rows of
@@ -5334,19 +5379,9 @@ window.SidecarCore = (function () {
       // The block can sit inside a row that is itself a link to the note.
       e.preventDefault();
       e.stopPropagation();
-      navigator.clipboard.writeText(body).then(() => {
-        copy.innerHTML = '';
-        copy.append(icon('check'));
-        copy.classList.add('ok');
-        // Reverted rather than left as a tick: the next block down is a different block,
-        // and a permanent tick on one of several says the wrong thing about which.
-        setTimeout(() => {
-          if (!copy.isConnected) return;
-          copy.innerHTML = '';
-          copy.append(icon('copy'));
-          copy.classList.remove('ok');
-        }, 1200);
-      }, () => {});
+      // Reverted rather than left as a tick: the next block down is a different block,
+      // and a permanent tick on one of several says the wrong thing about which.
+      navigator.clipboard.writeText(body).then(() => confirmAt(copy, { cls: 'ok' }), () => {});
     });
 
     wrap.append(pre, copy);
@@ -5572,17 +5607,7 @@ window.SidecarCore = (function () {
       e.preventDefault();
       e.stopPropagation();
       if (!navigator.clipboard || !navigator.clipboard.writeText) return;
-      navigator.clipboard.writeText(inv).then(() => {
-        copyBtn.innerHTML = '';
-        copyBtn.append(icon('check'));
-        copyBtn.classList.add('ok');
-        setTimeout(() => {
-          if (!copyBtn.isConnected) return;
-          copyBtn.innerHTML = '';
-          copyBtn.append(icon('copy'));
-          copyBtn.classList.remove('ok');
-        }, 1200);
-      }, () => {});
+      navigator.clipboard.writeText(inv).then(() => confirmAt(copyBtn, { cls: 'ok' }), () => {});
     });
 
     const payBtn = h('button', { type: 'button', className: 'ln-pay-btn' });
@@ -9726,7 +9751,7 @@ window.SidecarCore = (function () {
   }
 
   return {
-    show, hide, ICONS, FILLED_ICONS, icon, h,
+    show, hide, ICONS, FILLED_ICONS, icon, h, confirmAt, announce,
     showComposeTab,
     NB_PLANS_URL, uploadErrorParts,
     paintSavedState,
