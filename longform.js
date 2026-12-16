@@ -13,6 +13,8 @@
 // The panel is a 360px strip and never edits either: both live here, where there is room
 // for a title, a toolbar and a readable measure.
 (async function () {
+  // The page-overlay reply composer is a reply-only sheet: no Article / Recipe / Poll tabs.
+  if (document.documentElement.classList.contains('compose-overlay') || window.self !== window.top) return;
   const SC = window.SidecarCore;
   const { h, icon } = SC;
   const { t, tn } = window.SidecarI18n;

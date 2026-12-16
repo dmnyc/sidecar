@@ -254,6 +254,7 @@
     retired = true;
     try { if (scanObserver) scanObserver.disconnect(); } catch (_) {}
     try { removeCard(); } catch (_) {}
+    try { hideReplyOverlay(); } catch (_) {}
   }
 
   // Turn Chrome's internal messaging errors into something a user can act on. The raw
@@ -2462,10 +2463,98 @@
 
   // React to events pushed from the worker: setting toggle, and payment success
   // (clear the card — the invoice link often lingers after "Paid").
+  // ---- Reply with Sidecar overlay ----
+  // Full-viewport transparent iframe inside a closed Shadow DOM top-layer popover.
+  // Keeping the backdrop and composer inside one extension-origin frame avoids any
+  // cross-frame postMessage bridge with the host page and lets dropdowns, pickers,
+  // and modals float unclipped over the page.
+  let replyOverlayHost = null;
+  let replyOverlayFrame = null;
+  let replyOverlayPrevFocus = null;
+  let replyOverlayPrevOverflow = null;
+
+  function hideReplyOverlay() {
+    const host = replyOverlayHost;
+    replyOverlayHost = null;
+    replyOverlayFrame = null;
+    if (replyOverlayPrevOverflow != null) {
+      try { document.documentElement.style.overflow = replyOverlayPrevOverflow; } catch (_) {}
+      replyOverlayPrevOverflow = null;
+    }
+    if (host) {
+      try { if (typeof host.hidePopover === 'function') host.hidePopover(); } catch (_) {}
+      try { host.remove(); } catch (_) {}
+    }
+    const prev = replyOverlayPrevFocus;
+    replyOverlayPrevFocus = null;
+    if (prev && prev.isConnected && typeof prev.focus === 'function') {
+      try { prev.focus({ preventScroll: true }); } catch (_) {}
+    }
+  }
+
+  window.addEventListener('message', (e) => {
+    if (!replyOverlayHost || !replyOverlayFrame) return;
+    if (!e || e.source !== replyOverlayFrame.contentWindow) return;
+    if (typeof e.origin !== 'string' || !/^(?:chrome|moz)-extension:\/\//.test(e.origin)) return;
+    if (e.data && e.data.ext === 'sidecar-overlay' && e.data.type === 'close') {
+      hideReplyOverlay();
+    }
+  });
+
+  function showReplyOverlay(token) {
+    if (retired || typeof token !== 'string' || !/^[0-9a-f]{32}$/.test(token)) return false;
+    hideReplyOverlay();
+    replyOverlayPrevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    try {
+      replyOverlayPrevOverflow = document.documentElement.style.overflow;
+      document.documentElement.style.overflow = 'hidden';
+    } catch (_) { replyOverlayPrevOverflow = null; }
+
+    const host = document.createElement('div');
+    host.style.cssText = 'all:initial;position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;overflow:hidden;z-index:2147483647;';
+    try { host.setAttribute('popover', 'manual'); } catch (_) {}
+    const root = host.attachShadow({ mode: 'closed' });
+    const style = document.createElement('style');
+    style.textContent =
+      ':host{position:fixed;inset:0;width:100vw;height:100vh;margin:0;padding:0;border:0;background:transparent;color-scheme:light;overflow:hidden;z-index:2147483647}' +
+      ':host(:popover-open){border:0;padding:0;margin:0;background:transparent;color-scheme:light;width:100vw;height:100vh;max-width:none;max-height:none;overflow:hidden}' +
+      ':host::backdrop{background:transparent}' +
+      'iframe{position:fixed;inset:0;width:100%;height:100%;border:0;margin:0;padding:0;display:block;background:transparent;color-scheme:light;opacity:0;transition:opacity 140ms ease-out}' +
+      'iframe.is-ready{opacity:1}' +
+      '@media (prefers-reduced-motion:reduce){iframe{transition:none}}';
+    const frame = document.createElement('iframe');
+    // Wildcard allowlist is required with manifest use_dynamic_url:true because Chromium
+    // resolves frame.src (dynamic GUID origin) to the static extension origin on load.
+    frame.setAttribute('allow', 'clipboard-read *; clipboard-write *');
+    frame.setAttribute('title', 'Sidecar Reply');
+    frame.src = chrome.runtime.getURL('reply-overlay.html') + '?overlay=1&token=' + token;
+    frame.addEventListener('load', () => {
+      frame.classList.add('is-ready');
+      try { frame.focus(); } catch (_) {}
+    }, { once: true });
+    setTimeout(() => { if (replyOverlayHost === host) frame.classList.add('is-ready'); }, 300);
+    root.append(style, frame);
+    (document.body || document.documentElement).appendChild(host);
+    try { if (typeof host.showPopover === 'function') host.showPopover(); } catch (_) {}
+    replyOverlayHost = host;
+    replyOverlayFrame = frame;
+    return true;
+  }
+
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     // The worker asking whether this tab has a live copy (reconnectOpenTabs). Only a copy
     // still connected to the extension can hear it, which is the whole question.
     if (msg && msg.type === 'SIDECAR_PING') { sendResponse(true); return; }
+    if (msg && msg.type === 'SIDECAR_SHOW_REPLY_OVERLAY') {
+      const ok = showReplyOverlay(msg.token);
+      sendResponse({ ok });
+      return;
+    }
+    if (msg && msg.type === 'SIDECAR_HIDE_REPLY_OVERLAY') {
+      hideReplyOverlay();
+      sendResponse({ ok: true });
+      return;
+    }
     if (msg && msg.type === 'SIDECAR_RESOLVE_REPLY_TARGET') {
       const linkUrl = String(msg.linkUrl || '');
       const mediaUrl = String(msg.mediaUrl || '');

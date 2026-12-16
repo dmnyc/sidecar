@@ -344,7 +344,7 @@ test('zero-attr WS-only client (Coracle / Zap Cooking style): dynamic host learn
   let x;
   let site;
   try {
-    x = await startExtension({ relayDelayMs: delay });
+    x = await startExtension({ relayDelayMs: delay, settings: { replyInOverlay: false } });
     const now = Math.floor(Date.now() / 1000);
     x.put({ kind: 0, created_at: now - 900, tags: [], content: JSON.stringify({ name: 'tester' }) }, 'me');
     x.put({ kind: 0, created_at: now - 900, tags: [], content: JSON.stringify({ name: 'Beatrix', picture: 'https://cdn.example/bea.png' }) }, 'bea');
@@ -435,7 +435,7 @@ test('multi-level thread intent: parent-attr shadowing, nested L1/L2 replies, in
   let x;
   let site;
   try {
-    x = await startExtension();
+    x = await startExtension({ settings: { replyInOverlay: false } });
     const now = Math.floor(Date.now() / 1000);
     x.put({ kind: 0, created_at: now - 900, tags: [], content: JSON.stringify({ name: 'tester' }) }, 'me');
     x.put({ kind: 0, created_at: now - 900, tags: [], content: JSON.stringify({ name: 'Beatrix', picture: 'https://cdn.example/bea.png' }) }, 'bea');
@@ -584,7 +584,7 @@ test('two-column trap, kind 6 repost unwrap, nested quote data-event, fetch() vi
   let x;
   let site;
   try {
-    x = await startExtension();
+    x = await startExtension({ settings: { replyInOverlay: false } });
     const now = Math.floor(Date.now() / 1000);
     x.put({ kind: 0, created_at: now - 900, tags: [], content: JSON.stringify({ name: 'Beatrix' }) }, 'bea');
     x.put({ kind: 0, created_at: now - 900, tags: [], content: JSON.stringify({ name: 'Calvin' }) }, 'cal');
@@ -733,7 +733,7 @@ async function quoteCard(t, cached) {
   let x;
   let site;
   try {
-    x = await startExtension();
+    x = await startExtension({ settings: { replyInOverlay: false } });
     const now = Math.floor(Date.now() / 1000);
     const quoted = x.put({ kind: 1, created_at: now - 9000, tags: [], content: 'https://cdn.example/quoted-banner.jpg' }, 'cal');
     const quotedRef = NT.nip19.neventEncode({ id: quoted.id, author: x.cal, relays: [] });

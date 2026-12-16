@@ -123,6 +123,15 @@ build_zip() {
       if (Array.isArray(m.permissions)) {
         m.permissions = m.permissions.filter((p) => p !== "sidePanel");
       }
+      // use_dynamic_url is Chrome-only (Firefox already gives every install a
+      // random moz-extension UUID); drop it so AMO validator stays clean.
+      if (Array.isArray(m.web_accessible_resources)) {
+        m.web_accessible_resources = m.web_accessible_resources.map((entry) => {
+          const copy = { ...entry };
+          delete copy.use_dynamic_url;
+          return copy;
+        });
+      }
       if (m.background) delete m.background.service_worker;
     }
     fs.writeFileSync(file, JSON.stringify(m, null, 2) + "\n");

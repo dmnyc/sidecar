@@ -73,6 +73,13 @@
     }
   ],
   "externally_connectable": {},
+  "web_accessible_resources": [
+    {
+      "resources": ["reply-overlay.html"],
+      "matches": ["https://*/*", "http://*/*"],
+      "use_dynamic_url": true
+    }
+  ],
   "browser_specific_settings": {
     "gecko": {
       "id": "sidecar@sidecar.top",

@@ -5093,10 +5093,39 @@ window.SidecarCore = (function () {
     setTimeout(() => { announcer.textContent = text; }, 60);
   }
 
+  // Copy text to clipboard: Async Clipboard API first, with a hidden-textarea
+  // execCommand('copy') fallback when Permissions-Policy blocks navigator.clipboard
+  // (e.g. inside the reply-overlay iframe over a web page).
+  async function copyText(text) {
+    const str = String(text == null ? '' : text);
+    if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(str);
+        return true;
+      } catch (_) { /* fall through to execCommand fallback */ }
+    }
+    if (typeof document !== 'undefined' && document.body && typeof document.execCommand === 'function') {
+      const ta = document.createElement('textarea');
+      ta.value = str;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;pointer-events:none;';
+      document.body.appendChild(ta);
+      const prev = document.activeElement;
+      ta.focus({ preventScroll: true });
+      ta.select();
+      let ok = false;
+      try { ok = !!document.execCommand('copy'); } catch (_) { ok = false; }
+      ta.remove();
+      try { if (prev && prev.isConnected && typeof prev.focus === 'function') prev.focus({ preventScroll: true }); } catch (_) {}
+      if (ok) return true;
+    }
+    throw new Error('Clipboard copy failed');
+  }
+
   // The copy icon's feedback, shared by every copy button in the composer: the clipboard
   // write, then a check mark for a moment. A failed write changes nothing.
   function copyWithCheck(btn, text) {
-    navigator.clipboard.writeText(text).then(() => confirmAt(btn, { cls: 'did', ms: 900 })).catch(() => {});
+    copyText(text).then(() => confirmAt(btn, { cls: 'did', ms: 900 })).catch(() => {});
   }
 
   // One row per link: the URL, truncated, and a copy button in the icon slot. The rows of
@@ -5381,7 +5410,7 @@ window.SidecarCore = (function () {
       e.stopPropagation();
       // Reverted rather than left as a tick: the next block down is a different block,
       // and a permanent tick on one of several says the wrong thing about which.
-      navigator.clipboard.writeText(body).then(() => confirmAt(copy, { cls: 'ok' }), () => {});
+      copyText(body).then(() => confirmAt(copy, { cls: 'ok' }), () => {});
     });
 
     wrap.append(pre, copy);
@@ -5606,8 +5635,7 @@ window.SidecarCore = (function () {
     copyBtn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      if (!navigator.clipboard || !navigator.clipboard.writeText) return;
-      navigator.clipboard.writeText(inv).then(() => confirmAt(copyBtn, { cls: 'ok' }), () => {});
+      copyText(inv).then(() => confirmAt(copyBtn, { cls: 'ok' }), () => {});
     });
 
     const payBtn = h('button', { type: 'button', className: 'ln-pay-btn' });
@@ -9751,7 +9779,7 @@ window.SidecarCore = (function () {
   }
 
   return {
-    show, hide, ICONS, FILLED_ICONS, icon, h, confirmAt, announce,
+    show, hide, ICONS, FILLED_ICONS, icon, h, confirmAt, announce, copyText,
     showComposeTab,
     NB_PLANS_URL, uploadErrorParts,
     paintSavedState,
