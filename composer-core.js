@@ -195,6 +195,8 @@ window.SidecarCore = (function () {
     // NOTICE), for the same reason as the highlighter. Feather has no pair.
     eyeglass: '<path d="M8 4h-2l-3 10v2.5"></path><path d="M16 4h2l3 10v2.5"></path><path d="M10 16l4 0"></path><path d="M14 16.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0"></path><path d="M3 16.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0"></path>',
     highlighter: '<path d="M3 19h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"></path><path d="M12.5 5.5l4 4"></path><path d="M4.5 13.5l4 4"></path><path d="M21 15v4h-8l4 -4l4 0"></path>',
+    // A die showing five. Each pip is a one-unit circle, which the 2-unit stroke fills.
+    dice: '<rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8" cy="8" r="1"></circle><circle cx="16" cy="8" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="8" cy="16" r="1"></circle><circle cx="16" cy="16" r="1"></circle>',
   };
 
   // Icons that are SOLID shapes rather than strokes.

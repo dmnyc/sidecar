@@ -320,7 +320,6 @@
   "Passwords do not match.": "รหัสผ่านไม่ตรงกัน",
   "Could not encrypt the key.": "เข้ารหัสคีย์ไม่ได้",
   "Download": "ดาวน์โหลด",
-  "Print a backup sheet": "พิมพ์แผ่นสำรอง",
   "One page with your key and a QR code. Print it, or keep the file somewhere safe.": "หนึ่งหน้าที่มีคีย์ของคุณและ QR code พิมพ์ออกมา หรือเก็บไฟล์ไว้ในที่ปลอดภัย",
   "I've saved it": "ฉันบันทึกไว้แล้ว",
   "OK, got it": "ตกลง เข้าใจแล้ว",

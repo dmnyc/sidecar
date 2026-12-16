@@ -320,7 +320,6 @@
   "Passwords do not match.": "パスワードが一致しません。",
   "Could not encrypt the key.": "鍵を暗号化できませんでした。",
   "Download": "ダウンロード",
-  "Print a backup sheet": "バックアップシートを印刷",
   "One page with your key and a QR code. Print it, or keep the file somewhere safe.": "鍵とQRコードを記載した1ページです。印刷するか、ファイルを安全な場所に保管してください。",
   "I've saved it": "保存しました",
   "OK, got it": "OK、了解",

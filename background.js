@@ -5016,7 +5016,24 @@ chrome.alarms.onAlarm.addListener((alarm) => {
     sweepSealed();
     if (!sealedText.size) chrome.alarms.clear(SEAL_SWEEP_ALARM);
   }
+  // Recovery words the dice page left for the panel and nobody came for: gone at their
+  // expiry, not at the browser's close. dice.js sets the alarm when it parks them.
+  else if (alarm.name === DICE_WORDS_ALARM) dropExpiredDiceWords().catch(() => {});
 });
+
+// ---- recovery words from the dice page ----
+// dice.html parks the 24 words in storage.session (memory only, and out of reach of
+// content scripts) for the panel, which shows them and adds the account. Ten minutes,
+// because rolling takes a while and the panel may have to be unlocked first; the panel
+// discards anything older unread. Keep the names in step with dice.js and sidepanel.js.
+const DICE_WORDS_KEY = 'sidecar_dice_words';
+const DICE_WORDS_TTL = 10 * 60 * 1000;
+const DICE_WORDS_ALARM = 'sidecar-dice-words-expiry';
+async function dropExpiredDiceWords() {
+  const got = await chrome.storage.session.get(DICE_WORDS_KEY);
+  const rec = got && got[DICE_WORDS_KEY];
+  if (rec && !(Date.now() - (rec.at || 0) < DICE_WORDS_TTL)) await chrome.storage.session.remove(DICE_WORDS_KEY);
+}
 
 // ---- step-up PIN gate (reveal nsec/NWC, PIN-confirmed owner ops, change PIN) ----
 // The PIN is the keystore's ONE credential, so two rules follow:

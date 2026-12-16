@@ -2,9 +2,9 @@
 # Regenerate every vendored JS bundle from pinned, official npm artifacts,
 # then refresh scripts/vendor-hashes.sha256 (which CI verifies on every PR).
 #
-# Three of the four bundles are byte-exact copies of files published on
-# registry.npmjs.org. The fourth (nip49.js) is built here, reproducibly, from
-# pinned packages — nostr-tools' prebuilt browser bundle doesn't export nip49.
+# Most bundles are byte-exact copies of files published on registry.npmjs.org.
+# nip49.js and nip06.js are built here, reproducibly, from pinned packages:
+# nostr-tools' prebuilt browser bundle exports neither.
 #
 # Two gates before anything in the repo is touched:
 #   1. Each tarball's sha512 is checked against the registry's dist.integrity
@@ -137,10 +137,18 @@ printf 'export * from "nostr-tools/nip49";\n' > entry.js
 npx esbuild entry.js --bundle --format=iife --global-name=SidecarNip49 \
   --outfile="$STAGE/nip49.js"
 
+# nip06.js, from the same install: recovery words (BIP-39, its English list) and the
+# NIP-06 key they make. The dice and coin page turns its results into 24 words with
+# entropyToMnemonic; the panel turns words into a key with privateKeyFromSeedWords.
+# @scure/bip39 is the copy nostr-tools pins (2.0.1), not a pin of our own.
+printf 'export { privateKeyFromSeedWords, validateWords } from "nostr-tools/nip06";\nexport { entropyToMnemonic } from "@scure/bip39";\nexport { wordlist } from "@scure/bip39/wordlists/english.js";\n' > entry06.js
+npx esbuild entry06.js --bundle --format=iife --global-name=SidecarNip06 \
+  --outfile="$STAGE/nip06.js"
+
 # Hash the staged bundles with bare filenames (the shape CI verifies from the
 # repo root), then gate on a diff against what's committed.
 cd "$STAGE"
-sha256sum nostr-tools.js nip49.js jsqr.js qrcode-generator.js emoji-data.js hls.js > "$WORK/vendor-hashes.new"
+sha256sum nostr-tools.js nip49.js nip06.js jsqr.js qrcode-generator.js emoji-data.js hls.js > "$WORK/vendor-hashes.new"
 if [ -f "$ROOT/scripts/vendor-hashes.sha256" ] &&
    ! diff -u "$ROOT/scripts/vendor-hashes.sha256" "$WORK/vendor-hashes.new"; then
   if [ "$ACCEPT_HASH_CHANGE" -ne 1 ]; then
@@ -157,7 +165,7 @@ fi
 
 cd "$ROOT"
 cp "$WORK/vendor-hashes.new" scripts/vendor-hashes.sha256
-cp "$STAGE/nostr-tools.js" "$STAGE/nip49.js" "$STAGE/jsqr.js" "$STAGE/qrcode-generator.js" \
+cp "$STAGE/nostr-tools.js" "$STAGE/nip49.js" "$STAGE/nip06.js" "$STAGE/jsqr.js" "$STAGE/qrcode-generator.js" \
    "$STAGE/emoji-data.js" "$STAGE/hls.js" .
 echo
 echo "Vendored bundles refreshed. Recorded hashes:"

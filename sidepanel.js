@@ -14407,11 +14407,13 @@
   const labelAddButtons = () => {
     labelButton('add-generate', 'user-plus', t('Generate new'));
     labelButton('add-import', 'download', t('Import nsec'));
+    labelButton('add-dice', 'dice', t('Use dice or coins'));
   };
   labelAddButtons();
   I18N.ready.catch(() => {}).then(labelAddButtons);
   $('add-generate').addEventListener('click', () => generateAccount());
   $('add-import').addEventListener('click', () => importAccountModal());
+  $('add-dice').addEventListener('click', () => openDiceTab());
   $('add-account-link').addEventListener('click', () => addAccountModal());
   $('add-client-btn').addEventListener('click', () => customClientModal('', null));
   $('explore-apps-link').addEventListener('click', (e) => {
@@ -14626,6 +14628,168 @@
       }
     } catch (e) {
       toast(e.message, 'error');
+    }
+  }
+
+  // ---- a key from dice or coins (dice.html) ----
+  // The dice page turns real rolls or flips into 24 recovery words and parks them in
+  // storage.session for ten minutes; this side claims them once, shows them to be written
+  // down, and adds the account from them by NIP-06. The words are shown here and nowhere
+  // else. The design follows Nostr WoT's, by Leon Acosta; see dice-entropy.js.
+  // Keep the names in step with dice.js and background.js.
+  const DICE_WORDS_KEY = 'sidecar_dice_words';
+  const DICE_WORDS_TTL = 10 * 60 * 1000;
+  const DICE_TAB_CHANNEL = 'sidecar-dice-tab';
+
+  // An open dice tab comes forward rather than a second one opening beside it, which would
+  // make it easy to lose a half-finished set.
+  async function openDiceTab() {
+    const focused = await new Promise((resolve) => {
+      if (typeof BroadcastChannel === 'undefined') return resolve(false);
+      const ch = new BroadcastChannel(DICE_TAB_CHANNEL);
+      const done = (v) => { clearTimeout(timer); try { ch.close(); } catch (_) {} resolve(v); };
+      const timer = setTimeout(() => done(false), 250);
+      ch.onmessage = (ev) => { if (ev.data && ev.data.type === 'focused') done(true); };
+      ch.postMessage({ type: 'focus-request' });
+    });
+    if (!focused) chrome.tabs.create({ url: chrome.runtime.getURL('dice.html') });
+  }
+
+  // nip06.js is 119 KB and only needed here and for importing words, so it loads on demand.
+  let _nip06Promise = null;
+  function loadNip06() {
+    if (window.SidecarNip06) return Promise.resolve(window.SidecarNip06);
+    if (_nip06Promise) return _nip06Promise;
+    _nip06Promise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'nip06.js';
+      s.onload = () => (window.SidecarNip06 ? resolve(window.SidecarNip06) : reject(new Error(t('Recovery words failed to load'))));
+      s.onerror = () => { _nip06Promise = null; reject(new Error(t('Recovery words failed to load'))); };
+      document.head.appendChild(s);
+    });
+    return _nip06Promise;
+  }
+  // Words as one lowercase line, however they were typed or pasted: numbered, on lines,
+  // with commas.
+  function normalizeWords(text) {
+    return String(text || '').toLowerCase().replace(/\d+[.)]?/g, ' ').replace(/[^a-z]+/g, ' ').trim();
+  }
+  // The NIP-06 key for a set of words, as hex, or an error saying what is wrong.
+  async function keyFromWords(text) {
+    const N6 = await loadNip06();
+    const words = normalizeWords(text);
+    const n = words ? words.split(' ').length : 0;
+    if (![12, 15, 18, 21, 24].includes(n)) throw new Error(t('Recovery words come in sets of 12 or 24. These are {{count}}.', { count: I18N.fmtNum(n) }));
+    if (!N6.validateWords(words)) throw new Error(t('These words are not a valid set. Check each word and their order.'));
+    const sk = N6.privateKeyFromSeedWords(words);
+    try { return NT.utils.bytesToHex(sk); } finally { sk.fill(0); }
+  }
+
+  let diceWordsBusy = false;
+  async function takeDiceWords() {
+    if (diceWordsBusy || !chrome.storage || !chrome.storage.session) return;
+    if (!$('view-lock').classList.contains('hidden')) return; // unlocking calls this again
+    diceWordsBusy = true;
+    try {
+      const got = await chrome.storage.session.get(DICE_WORDS_KEY).catch(() => ({}));
+      const rec = got && got[DICE_WORDS_KEY];
+      if (!rec) return;
+      if (!(Date.now() - (rec.at || 0) < DICE_WORDS_TTL) || typeof rec.words !== 'string') {
+        await chrome.storage.session.remove(DICE_WORDS_KEY).catch(() => {});
+        return;
+      }
+      const s = await call({ type: 'SIDECAR_GET_STATE' }).catch(() => null);
+      if (!s || s.locked || !s.initialized) return; // set up or unlocked first; it waits
+      await chrome.storage.session.remove(DICE_WORDS_KEY).catch(() => {});
+      diceWordsModal(rec.words.split(' '));
+    } finally {
+      diceWordsBusy = false;
+    }
+  }
+
+  function diceWordsModal(words) {
+    openModal((modal) => {
+      const list = h('ol', { className: 'recovery-words' }, words.map((w) => h('li', {}, [h('span', { textContent: w })])));
+      const err = h('div', { className: 'error' });
+      const add = h('button', { className: 'primary', textContent: t('I wrote them down') });
+      const cancel = h('button', { className: 'ghost', textContent: t('Discard') });
+      let armed = null;
+      cancel.addEventListener('click', () => {
+        if (!armed) {
+          cancel.textContent = t('Tap again to discard the words');
+          armed = setTimeout(() => { armed = null; cancel.textContent = t('Discard'); }, 4000);
+          return;
+        }
+        clearTimeout(armed);
+        _modalDismissGuard = null;
+        closeModal();
+      });
+      add.addEventListener('click', async () => {
+        err.textContent = '';
+        add.disabled = true;
+        try {
+          const hex = await keyFromWords(words.join(' '));
+          const res = await call({ type: 'SIDECAR_ADD_ACCOUNT', secret: hex });
+          const pubkey = (res && res.pubkey) || pubkeyFromSecret(hex);
+          if (pubkey) await call({ type: 'SIDECAR_SET_ACTIVE', pubkey });
+          const nsec = NT.nip19.nsecEncode(NT.utils.hexToBytes(hex));
+          _modalDismissGuard = null;
+          closeModal();
+          await refresh();
+          toast(t('Account created'), 'success');
+          // The same road a generated key takes from here: a name, a photo and a bio,
+          // then the offer of a printed backup sheet.
+          profileSetupWizard(pubkey, () => {
+            const acct = (state.accounts || []).find((a) => a.pubkey === pubkey);
+            backupSheetPromptModal(nsec, acct || null);
+          });
+        } catch (e) {
+          err.textContent = e.message;
+          add.disabled = false;
+        }
+      });
+      // A printed card, as the catalog card in pdf-backup.js: typed in, or blank to
+      // write on by hand. One button opens the two choices in its own full-width row.
+      const printRow = h('div', { className: 'recovery-print' });
+      const printBtn = h('button', { className: 'secondary', textContent: t('Print a card') });
+      printBtn.addEventListener('click', () => {
+        const typed = h('button', { className: 'secondary', textContent: t('With the words printed') });
+        const blank = h('button', { className: 'secondary', textContent: t('Blank, to write them in') });
+        typed.addEventListener('click', () => downloadWordsCard(words, false));
+        blank.addEventListener('click', () => downloadWordsCard(words, true));
+        printRow.replaceChildren(typed, blank);
+      });
+      printRow.append(printBtn);
+      // Only Discard closes it: a tap outside would lose the words for good.
+      _modalDismissGuard = () => t('Write the words down, then tap I wrote them down. Discard closes without adding the account.');
+      modal.append(
+        h('h3', { textContent: t('Write down your 24 words') }),
+        h('p', { className: 'hint recovery-words-intro', textContent: tSec('Your new account’s key. Write them down in order and keep them private. Sidecar won’t show them again.') }),
+        list,
+        // These are BIP-39 words, so a Bitcoin wallet would take them too, and their key
+        // lives in a browser. Said once, under the words, where it is read.
+        h('p', { className: 'recovery-words-note' }, [icon('alert'), h('span', { textContent: t('For Nostr only. Never keep bitcoin or other funds on them.') })]),
+        printRow,
+        err,
+        h('div', { className: 'actions' }, [add, cancel]),
+      );
+    });
+  }
+
+  // The recovery-words card (pdf-backup.js), made in the panel with no network call.
+  // Typed in, or `blank` to fill in by hand; either way it carries the account's npub.
+  // Letter or A4 follows the browser's region.
+  async function downloadWordsCard(words, blank) {
+    try {
+      // Both cards carry the account's npub, which is public; only the typed one the words.
+      const npub = NT.nip19.npubEncode(pubkeyFromSecret(await keyFromWords(words.join(' '))));
+      const P = window.SidecarBackupPdf;
+      const blob = P.buildWords({ words: blank ? null : words, npub, paper: P.paperFor(navigator.language) });
+      const how = await saveFile(blob, P.wordsFilename(npub, blank));
+      if (how === 'canceled') return;
+      toast(blank ? t('Saved') : tSec('Saved — store it safely, never by email'), 'success');
+    } catch (e) {
+      toast(t("Couldn't create the card"), 'error');
     }
   }
 
@@ -15025,6 +15189,38 @@
       });
       modal.append(scanRow, scanHint, scanFile);
 
+      // RECOVERY WORDS, the other way in: 12 or 24 words become the key by NIP-06, the
+      // way the dice page's words were made and the way other Nostr apps read them. Its
+      // own field, visible and unchecked for spelling, because the key field is masked and
+      // takes the spaces out of whatever is pasted. Moving between the two clears both.
+      let wordsMode = false;
+      const wordsArea = h('textarea', {
+        className: 'words-field hidden', rows: 4, spellcheck: false, autocomplete: 'off', autocapitalize: 'off',
+        placeholder: t('12 or 24 words, in order'),
+      });
+      wordsArea.setAttribute('aria-label', t('Recovery words'));
+      const keyLabel = modal.querySelector('label');
+      keyLabel.after(wordsArea);
+      const modeLink = h('button', { type: 'button', className: 'explore-link import-mode-link', textContent: t('Use recovery words instead') });
+      modal.append(modeLink);
+      modeLink.addEventListener('click', () => {
+        wordsMode = !wordsMode;
+        secretInput.value = '';
+        wordsArea.value = '';
+        cryptRow.classList.add('hidden');
+        preview.classList.add('hidden');
+        err.textContent = '';
+        keyLabel.textContent = wordsMode ? t('Recovery words') : tSec('Private key');
+        modeLink.textContent = wordsMode ? t('Use a private key instead') : t('Use recovery words instead');
+        for (const el of [secretInput, scanRow, scanHint]) el.classList.toggle('hidden', wordsMode);
+        wordsArea.classList.toggle('hidden', !wordsMode);
+        setTimeout(() => (wordsMode ? wordsArea : secretInput).focus(), 30);
+      });
+      wordsArea.addEventListener('input', () => {
+        clearTimeout(previewTimer);
+        previewTimer = setTimeout(updatePreview, 350);
+      });
+
       // ncryptsec (NIP-49) is a password-encrypted key, so it needs a second field
       // to decrypt — shown only once the pasted value looks like one.
       const cryptPass = h('input', { type: 'password', placeholder: tSec('Decryption password') });
@@ -15054,7 +15250,9 @@
         cryptRow.classList.toggle('hidden', !isNcryptsec);
 
         let pubkey = '';
-        if (isNcryptsec) {
+        if (wordsMode) {
+          try { pubkey = pubkeyFromSecret(await keyFromWords(wordsArea.value)); } catch (_) { pubkey = ''; }
+        } else if (isNcryptsec) {
           if (!cryptPass.value) return preview.classList.add('hidden');
           try {
             // Awaited: this runs on the debounced password field, and each
@@ -15116,8 +15314,9 @@
         save.textContent = t('Importing…');
         try {
           const raw = cleanPastedKey(secretInput.value);
-          if (!raw) throw new Error(tSec('Enter an nsec, ncryptsec, or hex private key.'));
-          const secret = /^ncryptsec1/i.test(raw) ? await decryptNcryptsec(raw, cryptPass.value) : raw;
+          if (!wordsMode && !raw) throw new Error(tSec('Enter an nsec, ncryptsec, or hex private key.'));
+          const secret = wordsMode ? await keyFromWords(wordsArea.value)
+            : /^ncryptsec1/i.test(raw) ? await decryptNcryptsec(raw, cryptPass.value) : raw;
           await call({ type: 'SIDECAR_ADD_ACCOUNT', secret });
           closeModal();
           await refresh();
@@ -15288,11 +15487,15 @@
         closeModal();
         importAccountModal();
       });
+      const diceBtn = optionButton(t('Use dice or coins'), 'dice', () => {
+        closeModal();
+        openDiceTab();
+      });
       const cancel = h('button', { className: 'ghost', textContent: t('Cancel') });
       cancel.addEventListener('click', closeModal);
       modal.append(
         h('h3', { textContent: t('Add account') }),
-        h('div', { className: 'add-actions modal-add-actions' }, [generate, importBtn]),
+        h('div', { className: 'add-actions modal-add-actions' }, [generate, importBtn, diceBtn]),
         h('div', { className: 'actions' }, [cancel])
       );
     });
@@ -15590,7 +15793,8 @@
       const skip = h('button', { className: 'ghost', textContent: t('Not now') });
       skip.addEventListener('click', closeModal);
       modal.append(
-        h('h3', { textContent: t('Print a backup sheet') }),
+        // Named by its QR code, so beside recovery words it is plainly a different thing.
+        h('h3', { textContent: t('Print a QR code backup sheet') }),
         h('p', {
           className: 'hint',
           textContent: tSec('One page with your key and a QR code. Print it, or keep the file somewhere safe.'),
@@ -34464,7 +34668,7 @@
   $('payanywhere-later').addEventListener('click', () => answerPayAnywhere(false));
   // Unlocking is when a question that arrived behind the lock screen can finally be asked.
   new MutationObserver(() => {
-    if ($('view-lock').classList.contains('hidden')) { refreshWeblnOffer(); takeReplyRequest(); }
+    if ($('view-lock').classList.contains('hidden')) { refreshWeblnOffer(); takeReplyRequest(); takeDiceWords(); }
   }).observe($('view-lock'), { attributes: true, attributeFilter: ['class'] });
   async function refreshWeblnOffer() {
     try {
@@ -34536,8 +34740,15 @@
     refreshWeblnOffer();
     // A right-click that opened this panel left its request waiting for it.
     takeReplyRequest();
+    // And recovery words the dice page left (dice.html).
+    takeDiceWords();
   }
   connectApprovalPort();
+  // Words parked while this panel was already open, or left before it was unlocked.
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'session' && changes[DICE_WORDS_KEY] && changes[DICE_WORDS_KEY].newValue) takeDiceWords();
+  });
+  window.addEventListener('focus', () => takeDiceWords());
 
   // ---- dev build indicator ----
   // Local/unpacked builds only (see isDevBuild). On by default in dev so it's
