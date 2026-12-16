@@ -2746,5 +2746,8 @@
   "Editing it replaces your unpublished article.": "ویرایش، جایگزین مقالهٔ منتشرنشدهٔ شما می‌شود.",
   "Your article is updated.": "مقالهٔ شما به‌روز شد.",
   "Editing your article published {{date}}. Publishing replaces it.": "در حال ویرایش مقالهٔ منتشرشده در {{date}} هستید. انتشار، جایگزین آن می‌شود.",
-  "An archive of open AI models and datasets indexed on Nostr relays, with no central server.": "آرشیوی از مدل‌های باز هوش مصنوعی و مجموعه‌داده‌ها که روی ریلی‌های Nostr نمایه شده‌اند، بدون سرور مرکزی."
+  "An archive of open AI models and datasets indexed on Nostr relays, with no central server.": "آرشیوی از مدل‌های باز هوش مصنوعی و مجموعه‌داده‌ها که روی ریلی‌های Nostr نمایه شده‌اند، بدون سرور مرکزی.",
+  "Picture previews": "پیش‌نمایش تصاویر",
+  "Adds a blurred preview of each picture to the post, shown by apps while it loads.": "یک پیش‌نمایش محو از هر تصویر به پست اضافه می‌کند که برنامه‌ها هنگام بارگذاری آن نشان می‌دهند.",
+  "Add picture previews to posts": "افزودن پیش‌نمایش تصاویر به پست‌ها"
 }

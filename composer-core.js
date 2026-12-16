@@ -3097,9 +3097,84 @@ window.SidecarCore = (function () {
     if (!file.type.startsWith('image/') || typeof createImageBitmap !== 'function') return;
     try {
       const bmp = await createImageBitmap(file);
-      if (bmp.width > 0 && bmp.height > 0) info.dim = bmp.width + 'x' + bmp.height;
+      if (bmp.width > 0 && bmp.height > 0) {
+        info.dim = bmp.width + 'x' + bmp.height;
+        const bh = blurhashOfBitmap(bmp);
+        if (bh) info.blurhash = bh;
+      }
       bmp.close();
     } catch (_) {}
+  }
+
+  // A BLURRED STAND-IN WHILE THE PICTURE LOADS. Other clients paint the imeta tag's blurhash
+  // in the picture's box until the file arrives, instead of an empty gray rectangle. Read
+  // from the same bitmap as the size, so it describes the bytes that went up. The picture
+  // is drawn down to at most 32 pixels a side first: the hash keeps only a dozen colors,
+  // and summing a full-size photo for them would take seconds for nothing.
+  function blurhashOfBitmap(bmp) {
+    if (typeof OffscreenCanvas !== 'function') return '';
+    try {
+      const s = Math.min(1, 32 / Math.max(bmp.width, bmp.height));
+      const w = Math.max(1, Math.round(bmp.width * s));
+      const h = Math.max(1, Math.round(bmp.height * s));
+      const ctx = new OffscreenCanvas(w, h).getContext('2d');
+      ctx.drawImage(bmp, 0, 0, w, h);
+      const px = ctx.getImageData(0, 0, w, h).data;
+      // Four by three across a wide picture, three by four down a tall one.
+      return w >= h ? encodeBlurhash(px, w, h, 4, 3) : encodeBlurhash(px, w, h, 3, 4);
+    } catch (_) { return ''; }
+  }
+
+  // The blurhash encoding (blurha.sh): a cosine transform of the picture's linear-light
+  // colors, quantized and written in base 83. `px` is RGBA, row by row, `w` by `h`.
+  function validBlurhash(s) {
+    if (typeof s !== 'string' || !/^[0-9A-Za-z#$%*+,\-.:;=?@[\]^_{|}~]{6,}$/.test(s)) return false;
+    const n = B83.indexOf(s[0]);
+    return s.length === 4 + 2 * ((n % 9) + 1) * (Math.floor(n / 9) + 1);
+  }
+  const B83 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz#$%*+,-.:;=?@[]^_{|}~';
+  function encodeBlurhash(px, w, h, cx, cy) {
+    const b83 = (v, n) => { let o = ''; for (let i = 1; i <= n; i++) o += B83[Math.floor(v / 83 ** (n - i)) % 83]; return o; };
+    const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+    const srgb = (v) => {
+      v = Math.max(0, Math.min(1, v));
+      return v <= 0.0031308 ? Math.trunc(v * 12.92 * 255 + 0.5) : Math.trunc((1.055 * v ** (1 / 2.4) - 0.055) * 255 + 0.5);
+    };
+    const signPow = (v, e) => Math.sign(v) * Math.abs(v) ** e;
+    const L = new Array(w * h * 3);
+    for (let i = 0; i < w * h; i++) {
+      L[i * 3] = lin(px[i * 4]); L[i * 3 + 1] = lin(px[i * 4 + 1]); L[i * 3 + 2] = lin(px[i * 4 + 2]);
+    }
+    const f = [];
+    for (let j = 0; j < cy; j++) {
+      for (let i = 0; i < cx; i++) {
+        const norm = i === 0 && j === 0 ? 1 : 2;
+        let r = 0, g = 0, b = 0;
+        for (let y = 0; y < h; y++) {
+          const cyb = Math.cos(Math.PI * j * y / h);
+          for (let x = 0; x < w; x++) {
+            const basis = Math.cos(Math.PI * i * x / w) * cyb;
+            const k = (y * w + x) * 3;
+            r += basis * L[k]; g += basis * L[k + 1]; b += basis * L[k + 2];
+          }
+        }
+        const sc = norm / (w * h);
+        f.push([r * sc, g * sc, b * sc]);
+      }
+    }
+    const [dc, ...ac] = f;
+    let out = b83(cx - 1 + (cy - 1) * 9, 1);
+    let max = 1;
+    if (ac.length) {
+      const actual = Math.max(...ac.map((c) => Math.max(Math.abs(c[0]), Math.abs(c[1]), Math.abs(c[2]))));
+      const q = Math.max(0, Math.min(82, Math.floor(actual * 166 - 0.5)));
+      max = (q + 1) / 166;
+      out += b83(q, 1);
+    } else out += b83(0, 1);
+    out += b83((srgb(dc[0]) << 16) + (srgb(dc[1]) << 8) + srgb(dc[2]), 4);
+    const qa = (v) => Math.max(0, Math.min(18, Math.floor(signPow(v / max, 0.5) * 9 + 9.5)));
+    for (const c of ac) out += b83(qa(c[0]) * 361 + qa(c[1]) * 19 + qa(c[2]), 2);
+    return out;
   }
 
   // ---- pictures kept in this browser until the post goes out ----
@@ -3192,7 +3267,7 @@ window.SidecarCore = (function () {
     }
     async function markUploaded(id, info) {
       const at = now();
-      await backend.put({ id, url: info.url, mime: info.mime || '', x: info.x || '', dim: info.dim || '', uploadedAt: at, createdAt: at });
+      await backend.put({ id, url: info.url, mime: info.mime || '', x: info.x || '', dim: info.dim || '', blurhash: info.blurhash || '', uploadedAt: at, createdAt: at });
     }
     // Non-destructive Memeify edit: keeps the untouched original blob beside the rendered
     // meme blob and overlay state so reopening Memeify always edits the clean photo, and
@@ -3379,6 +3454,7 @@ window.SidecarCore = (function () {
     if (info.mime) m.mime = info.mime;
     if (info.x) m.x = info.x; else delete m.x;
     if (info.dim) m.dim = info.dim;
+    if (info.blurhash) m.blurhash = info.blurhash; else delete m.blurhash;
     delete m.localId;
     delete m.name;
     delete m.memed;
@@ -3421,7 +3497,7 @@ window.SidecarCore = (function () {
       }
       let info;
       if (rec.url) {
-        info = { url: rec.url, mime: rec.mime, x: rec.x, dim: rec.dim };
+        info = { url: rec.url, mime: rec.mime, x: rec.x, dim: rec.dim, blurhash: rec.blurhash };
       } else {
         const blob = rec.blob;
         const file = typeof File === 'function' && blob instanceof File ? blob
@@ -3430,7 +3506,7 @@ window.SidecarCore = (function () {
         let url;
         try { url = await upload(file, got); } catch (e) { if (e) e.uploadFailed = true; throw e; }
         if (!url) { const e = new Error(t('Upload returned no URL')); e.uploadFailed = true; throw e; }
-        info = { url, mime: got.mime || rec.mime, x: got.x, dim: got.dim || rec.dim };
+        info = { url, mime: got.mime || rec.mime, x: got.x, dim: got.dim || rec.dim, blurhash: got.blurhash };
         try { await store.markUploaded(id, info); } catch (_) {}
       }
       applyUploaded(m, info);
@@ -3938,11 +4014,15 @@ window.SidecarCore = (function () {
       && (!extra.as || extra.m.toLowerCase().startsWith(extra.as + '/')) ? extra.m.toLowerCase() : '';
     const x = extra && /^[0-9a-f]{64}$/.test(extra.x || '') ? extra.x : '';
     const dim = extra && /^[1-9]\d{0,4}x[1-9]\d{0,4}$/.test(extra.dim || '') ? extra.dim : '';
+    // A blurhash is base 83 and its length is fixed by its first character (blurha.sh);
+    // anything else is left out rather than handed to another client's decoder.
+    const bh = extra && extra.as === 'image' && validBlurhash(extra.blurhash) ? extra.blurhash : '';
     if (!url || !(cleaned || mime || x || dim)) return null;
     const tag = ['imeta', 'url ' + url];
     if (mime) tag.push('m ' + mime);
     if (x) tag.push('x ' + x);
     if (dim) tag.push('dim ' + dim);
+    if (bh) tag.push('blurhash ' + bh);
     if (cleaned) tag.push('alt ' + cleaned);
     return tag;
   }
@@ -3956,11 +4036,15 @@ window.SidecarCore = (function () {
   // A VIDEO'S TYPE AND SIZE RIDE ALONG BY DEFAULT: a client that knows the shape before it
   // fetches a byte can reserve the box and pick a player, and several decline to show a
   // video inline without it. `videoImeta: false` (Settings) leaves them out.
+  //
+  // A PICTURE'S BLURHASH RIDES ALONG BY DEFAULT too, so a client can paint a blurred
+  // stand-in while it loads. `blurhash: false` (Settings) leaves it out.
   function imetaTagsForMedia(media, opts) {
     const withVideo = !(opts && opts.videoImeta === false);
+    const withBlur = !(opts && opts.blurhash === false);
     const out = [];
     for (const m of media || []) {
-      const extra = !m ? null : m.isVideo ? (withVideo ? { as: 'video', m: m.mime, x: m.x, dim: m.dim } : null) : { as: 'image', m: m.mime, x: m.x, dim: m.dim };
+      const extra = !m ? null : m.isVideo ? (withVideo ? { as: 'video', m: m.mime, x: m.x, dim: m.dim } : null) : { as: 'image', m: m.mime, x: m.x, dim: m.dim, blurhash: withBlur ? m.blurhash : '' };
       const tag = buildImetaTag(m && m.url, m && m.alt, extra);
       if (tag) out.push(tag);
     }
@@ -6248,7 +6332,7 @@ window.SidecarCore = (function () {
   // composers write them. What has no NIP-37 home stays local: proof of work (mined at
   // Post, against the signing key), the tab's relay set, and the dev-build overrides.
   // Null for a draft that is not a note or a comment (a poll) or has nothing in it.
-  // o: { selfPubkey, NT, clientTag (default on), videoImeta, now (unix seconds) }
+  // o: { selfPubkey, NT, clientTag (default on), videoImeta, blurhash, now (unix seconds) }
   function draftToEvent(draft, o) {
     if (!draft || draft.poll) return null;
     const text = linkBareRefs(String(draft.text || '').trim(), o.NT);
@@ -6264,7 +6348,7 @@ window.SidecarCore = (function () {
         ...(o.clientTag === false ? [] : [['client', 'Sidecar']]),
         ...body.p,
         ...body.q,
-        ...imetaTagsForMedia(media, { videoImeta: o.videoImeta }),
+        ...imetaTagsForMedia(media, { videoImeta: o.videoImeta, blurhash: o.blurhash }),
       ],
       content: composeNoteContent(text, media),
     };
@@ -6306,6 +6390,7 @@ window.SidecarCore = (function () {
       if (f.m) m.mime = f.m;
       if (f.x) m.x = f.x;
       if (f.dim) m.dim = f.dim;
+      if (f.blurhash && !video) m.blurhash = f.blurhash;
       return m;
     };
     const paras = whole.split('\n\n');
@@ -6811,7 +6896,7 @@ window.SidecarCore = (function () {
       if (hasStaged(draft && draft.media)) throw new Error(t('Upload the pictures before saving this draft to your relays.'));
       const inner = draftToEvent(draft, {
         selfPubkey: pubkey, NT: io.NT, now: at,
-        clientTag: settings.showClientTag !== false, videoImeta: settings.videoImeta,
+        clientTag: settings.showClientTag !== false, videoImeta: settings.videoImeta, blurhash: settings.imageBlurhash,
       });
       if (!inner) throw new Error(t('Only notes and replies can be saved to relays.'));
       const plaintext = JSON.stringify(inner);
@@ -9630,6 +9715,7 @@ window.SidecarCore = (function () {
     IMG_EXT, VID_EXT, urlIsVideo,
     // The imeta write side and its editor row: pure of deps, so both pages take them
     // straight off the global like IMG_EXT rather than through installComposer.
+    encodeBlurhash, validBlurhash,
     ALT_MAX, normalizeAltBreaks, capAltText, buildImetaTag, imetaTagsForMedia, readVideoMeta, buildAltEditorRow,
     splitTrailingQuote, takeTrailingQuote, proseWithQuotes, quoteEntriesFromPaste, placeQuote, moveQuoteEntry, buildAttachmentsLabel,
     movePicture, canMovePicture, pictureCount, addMedia, replaceMedia, draftSnippet,

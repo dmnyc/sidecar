@@ -1708,7 +1708,7 @@
           ...body.q,
           ...body.t,
           ...(asPoll ? SC.buildPollTags(draft.poll, Math.floor(Date.now() / 1000), await targetRelays(postPk)) : []),
-          ...SC.imetaTagsForMedia(draft.media, { videoImeta: settings.videoImeta }),
+          ...SC.imetaTagsForMedia(draft.media, { videoImeta: settings.videoImeta, blurhash: settings.imageBlurhash }),
         ],
         content: SC.composeNoteContent(text, draft.media),
       };

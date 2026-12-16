@@ -2846,5 +2846,8 @@
   "Editing it replaces your unpublished article.": "העריכה תחליף את המאמר שלכם שלא פורסם.",
   "Your article is updated.": "המאמר שלכם עודכן.",
   "Editing your article published {{date}}. Publishing replaces it.": "אתם עורכים את המאמר שפורסם ב־{{date}}. הפרסום יחליף אותו.",
-  "An archive of open AI models and datasets indexed on Nostr relays, with no central server.": "ארכיון של מודלי בינה מלאכותית פתוחים ומאגרי נתונים, מאונדקס בריליים של Nostr, ללא שרת מרכזי."
+  "An archive of open AI models and datasets indexed on Nostr relays, with no central server.": "ארכיון של מודלי בינה מלאכותית פתוחים ומאגרי נתונים, מאונדקס בריליים של Nostr, ללא שרת מרכזי.",
+  "Picture previews": "תצוגות מקדימות של תמונות",
+  "Adds a blurred preview of each picture to the post, shown by apps while it loads.": "מוסיף לפוסט תצוגה מקדימה מטושטשת של כל תמונה, שאפליקציות מציגות בזמן שהיא נטענת.",
+  "Add picture previews to posts": "הוספת תצוגות מקדימות של תמונות לפוסטים"
 }

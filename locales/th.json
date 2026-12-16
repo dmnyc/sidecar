@@ -2646,5 +2646,8 @@
   "Editing it replaces your unpublished article.": "การแก้ไขจะแทนที่บทความที่ยังไม่เผยแพร่ของคุณ",
   "Your article is updated.": "อัปเดตบทความของคุณแล้ว",
   "Editing your article published {{date}}. Publishing replaces it.": "คุณกำลังแก้ไขบทความที่เผยแพร่เมื่อ {{date}} การเผยแพร่จะแทนที่บทความเดิม",
-  "An archive of open AI models and datasets indexed on Nostr relays, with no central server.": "คลังโมเดล AI แบบเปิดและชุดข้อมูลที่จัดทำดัชนีไว้บนรีเลย์ Nostr โดยไม่มีเซิร์ฟเวอร์กลาง"
+  "An archive of open AI models and datasets indexed on Nostr relays, with no central server.": "คลังโมเดล AI แบบเปิดและชุดข้อมูลที่จัดทำดัชนีไว้บนรีเลย์ Nostr โดยไม่มีเซิร์ฟเวอร์กลาง",
+  "Picture previews": "ภาพตัวอย่างรูปภาพ",
+  "Adds a blurred preview of each picture to the post, shown by apps while it loads.": "เพิ่มภาพตัวอย่างแบบเบลอของแต่ละรูปลงในโพสต์ ให้แอปแสดงระหว่างที่รูปกำลังโหลด",
+  "Add picture previews to posts": "เพิ่มภาพตัวอย่างรูปภาพลงในโพสต์"
 }
