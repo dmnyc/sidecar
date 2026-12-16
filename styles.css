@@ -5025,6 +5025,19 @@ html.compose-overlay .compose-done {
 html.compose-overlay .compose-done-actions {
   margin-top: 12px;
 }
+html.compose-overlay .compose-done-open {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 7px;
+  min-width: 112px;
+}
+html.compose-overlay .compose-done-timer {
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0.72;
+  font-variant-numeric: tabular-nums;
+}
 html.compose-overlay .compose-done-links {
   margin-top: 6px;
   gap: 6px 20px;

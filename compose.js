@@ -149,7 +149,15 @@
       },
     });
   }
+  let overlayAutoCloseTimer = null;
+  function clearOverlayAutoClose() {
+    if (overlayAutoCloseTimer) {
+      clearInterval(overlayAutoCloseTimer);
+      overlayAutoCloseTimer = null;
+    }
+  }
   function closeSurface() {
+    clearOverlayAutoClose();
     if (isOverlay) {
       overlayDismissed = true;
       try {
@@ -2288,6 +2296,10 @@
       reportEl
     );
 
+    if (typeof clearOverlayAutoClose === 'function') clearOverlayAutoClose();
+    let cancelAutoClose = () => {};
+    let extendAutoClose = () => {};
+
     const checkedRelays = [
       ...((report && report.accepted) || []),
       ...((report && report.failed) || []).map((f) => f && f.url),
@@ -2296,6 +2308,7 @@
     if (signed && signed.id && checkedRelays.length && typeof SC.checkPublishedEvent === 'function') {
       const checkBtn = h('button', { className: 'compose-done-check', type: 'button', textContent: t('Check my note') });
       checkBtn.addEventListener('click', async () => {
+        cancelAutoClose();
         checkBtn.disabled = true;
         checkBtn.textContent = t('Checking…');
         try {
@@ -2324,6 +2337,7 @@
         textContent: t('Copy event ID'),
       });
       copyBtn.addEventListener('click', () => {
+        extendAutoClose(3000);
         const write = typeof SC.copyText === 'function'
           ? SC.copyText(nevent)
           : (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText
@@ -2334,10 +2348,46 @@
       doneLinks.push(copyBtn);
     }
     if (overlayMode) {
-      const doneBtn = h('button', { className: 'primary compose-done-open', type: 'button', textContent: t('Done') });
+      const OVERLAY_DONE_AUTOCLOSE_MS = 15000;
+      const doneLabel = h('span', { className: 'compose-done-label', textContent: t('Done') });
+      const doneTimer = h('span', { className: 'compose-done-timer', 'aria-hidden': 'true' });
+      const doneBtn = h('button', { className: 'primary compose-done-open', type: 'button' }, [doneLabel, doneTimer]);
       doneBtn.addEventListener('click', () => closeSurface());
       sheet.append(h('div', { className: 'compose-done-actions' }, [doneBtn]));
       if (doneLinks.length) sheet.append(h('div', { className: 'compose-done-links' }, doneLinks));
+
+      // Auto-dismiss the confirmation overlay after 15s so the user returns cleanly to
+      // the client behind it. Any deep inspection (Check my note or opening relay details)
+      // cancels the timer so results aren't yanked away mid-read.
+      let deadline = Date.now() + OVERLAY_DONE_AUTOCLOSE_MS;
+      const fmtSec = (s) => I18N.fmtNum(s, { style: 'unit', unit: 'second', unitDisplay: 'narrow' });
+      const paintTimer = () => {
+        const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+        if (left <= 0) {
+          clearOverlayAutoClose();
+          closeSurface();
+          return;
+        }
+        const nextText = fmtSec(left);
+        if (doneTimer.textContent !== nextText) doneTimer.textContent = nextText;
+      };
+      cancelAutoClose = () => {
+        clearOverlayAutoClose();
+        if (doneTimer.parentNode) doneTimer.remove();
+      };
+      extendAutoClose = (minMs) => {
+        if (!overlayAutoCloseTimer) return;
+        const floor = Date.now() + minMs;
+        if (deadline < floor) {
+          deadline = floor;
+          paintTimer();
+        }
+      };
+      if (reportEl && reportEl.tagName === 'DETAILS') {
+        reportEl.addEventListener('toggle', () => { if (reportEl.open) cancelAutoClose(); });
+      }
+      paintTimer();
+      overlayAutoCloseTimer = setInterval(paintTimer, 250);
     } else {
       if (doneLinks.length) sheet.append(h('div', { className: 'compose-done-links' }, doneLinks));
 

@@ -176,7 +176,7 @@ test('overlay reply mounts over the page, preserves draft on Escape, restores it
     assert.ok(reply.tags.some((g) => g[0] === 'e' && g[1] === note.id && g[3] === 'root'), 'missing NIP-10 root tag');
     assert.ok(reply.tags.some((g) => g[0] === 'p' && g[1] === x.bea), 'missing author p tag');
 
-    // Overlay shows streamlined receipt: Done primary button above quiet utility links, no redundant client/drafts links
+    // Overlay shows streamlined receipt: Done primary button with 15s countdown above quiet utility links
     await frame2.waitFor(`(document.querySelector('.compose-done-title') || {}).textContent === 'Your reply is live.'`, 10000);
     const receipt = await frame2.evaluate(`(() => {
       const sheet = document.querySelector('.compose-sheet');
@@ -184,16 +184,22 @@ test('overlay reply mounts over the page, preserves draft on Escape, restores it
       const actions = sheet.querySelector('.compose-done-actions');
       const links = sheet.querySelector('.compose-done-links');
       return {
-        primaryBtn: (actions && actions.querySelector('button.primary') || {}).textContent || '',
+        primaryLabel: (actions && actions.querySelector('.compose-done-label') || {}).textContent || '',
+        timerText: (actions && actions.querySelector('.compose-done-timer') || {}).textContent || '',
         noOpenInClient: !sheet.querySelector('a.compose-done-open'),
         noMoreRow: !sheet.querySelector('.compose-done-more'),
         linksBelowActions: !!actions && !!links && kids.indexOf(actions) < kids.indexOf(links),
       };
     })()`);
-    assert.equal(receipt.primaryBtn, 'Done');
+    assert.equal(receipt.primaryLabel, 'Done');
+    assert.match(receipt.timerText, /^(?:15|14)s$/, `expected 15s countdown on Done, got ${receipt.timerText}`);
     assert.equal(receipt.noOpenInClient, true);
     assert.equal(receipt.noMoreRow, true);
     assert.equal(receipt.linksBelowActions, true);
+
+    // Countdown ticks down live
+    const initialSec = parseInt(receipt.timerText, 10);
+    await frame2.waitFor(`parseInt((document.querySelector('.compose-done-timer') || {}).textContent || '99', 10) < ${initialSec}`, 3000);
 
     // Clicking "Copy event ID" inside the overlay iframe must copy via clipboard (not fail Permissions-Policy)
     const copyPt = await frame2.evaluate(`(() => {
@@ -203,6 +209,11 @@ test('overlay reply mounts over the page, preserves draft on Escape, restores it
     await page.cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: copyPt.x, y: copyPt.y, button: 'left', clickCount: 1 });
     await page.cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: copyPt.x, y: copyPt.y, button: 'left', clickCount: 1 });
     await frame2.waitFor(`(document.querySelector('.compose-done-copy') || {}).textContent === 'Copied'`, 5000);
+
+    // Clicking "Check my note" cancels the auto-close timer so relay results stay open to read
+    await frame2.evaluate(`document.querySelector('.compose-done-check').click()`);
+    await frame2.waitFor(`!document.querySelector('.compose-done-timer')`, 5000);
+    await frame2.waitFor(`(document.querySelector('.compose-done-check') || {}).textContent === 'Check again'`, 8000);
 
     // Clicking "Done" must close the overlay even if activeOverlayFrames was wiped
     await x.worker(`activeOverlayFrames.clear()`);
@@ -479,6 +490,47 @@ test('overlay backdrop stays transparent so the client window remains visible ac
     const shot2 = await page2.cdp('Page.captureScreenshot', { format: 'png' });
     const px2 = samplePngPixel(Buffer.from(shot2.data, 'base64'), 40, 40);
     assert.ok(px2.r > px2.g + 50 && px2.r > px2.b + 50, `expected red host page to show through light-theme overlay on dark-scheme page, got rgb(${px2.r},${px2.g},${px2.b})`);
+    assert.deepEqual(x.errors, []);
+  } finally {
+    if (srv) await srv.close();
+    if (x) x.close();
+  }
+});
+
+test('overlay confirmation window auto-closes after 15 seconds', opts, async () => {
+  let x;
+  let srv;
+  try {
+    x = await startExtension();
+    const now = Math.floor(Date.now() / 1000);
+    x.put({ kind: 0, created_at: now - 900, tags: [], content: JSON.stringify({ name: 'Beatrix' }) }, 'bea');
+    const note = x.put({ kind: 1, created_at: now - 300, tags: [], content: 'Auto-close confirmation test.' }, 'bea');
+    const nevent = NT.nip19.neventEncode({ id: note.id, author: x.bea, relays: [] });
+
+    srv = await serveHtml(`<!doctype html><html><body><a href="/notes/${nevent}">note</a></body></html>`);
+    const pageUrl = `http://127.0.0.1:${srv.port}/`;
+    const linkUrl = `http://127.0.0.1:${srv.port}/notes/${nevent}`;
+    await x.openPage(pageUrl);
+    await sleep(600);
+
+    await triggerReplyOnTab(x, pageUrl, linkUrl);
+    const frame = await waitForOverlayFrame(x);
+    await frame.waitFor(`(document.querySelector('#compose-reply-target .reply-target-body') || {}).textContent.includes('Auto-close')`, 10000);
+    await frame.evaluate(`(() => {
+      const ed = document.querySelector('.compose-editor');
+      ed.focus();
+      ed.textContent = 'Closing automatically in 15s.';
+      ed.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await frame.evaluate(`document.getElementById('compose-post').click()`);
+    await frame.waitFor(`[...document.querySelectorAll('#compose-countdown button')].some((b) => b.textContent === 'Post now')`, 10000);
+    await frame.evaluate(`[...document.querySelectorAll('#compose-countdown button')].find((b) => b.textContent === 'Post now').click()`);
+
+    await frame.waitFor(`(document.querySelector('.compose-done-title') || {}).textContent === 'Your reply is live.'`, 10000);
+    const shownAt = Date.now();
+    await waitForOverlayGone(x, 18500);
+    const elapsed = Date.now() - shownAt;
+    assert.ok(elapsed >= 13500 && elapsed <= 18000, `expected auto-close near 15s, closed after ${elapsed}ms`);
     assert.deepEqual(x.errors, []);
   } finally {
     if (srv) await srv.close();
