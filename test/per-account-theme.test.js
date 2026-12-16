@@ -254,7 +254,7 @@ test('any account can be dressed from its own menu', () => {
   // entry in themeBy that beats settings.theme, which is true and useless to a reader:
   // it was reported as the one item in this menu nobody could explain. A menu item is a
   // door, and the sentence on it should say where it goes.
-  assert.match(menu, /menuItem\('Set account theme'/, 'the menu item names a mechanism again');
+  assert.match(menu, /menuItem\(t\('Set account theme'\)/, 'the menu item names a mechanism again');
   // After the key backup: the one cosmetic item in a menu of consequential ones.
   assert.ok(
     menu.indexOf('Set account theme') > menu.indexOf('Back up private key'),

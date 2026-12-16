@@ -15475,7 +15475,7 @@
         return b;
       };
       const list = h('div', { className: 'menu-list' }, [
-        menuItem('Copy npub', 'copy', (e) => {
+        menuItem(t('Copy npub'), 'copy', (e) => {
           const item = e.currentTarget;
           copyPlain(a.npub).then(() => {
             confirmAt(item, { target: item.lastChild, label: t('Copied'), say: t('npub copied') });
@@ -15483,8 +15483,8 @@
             setTimeout(() => { if (item.isConnected) closeModal(); }, 700);
           }, () => toast(t('Could not copy'), 'error'));
         }),
-        menuItem('Show npub QR', 'qr', () => npubQrModal(a)),
-        menuItem('Back up private key', 'key', () => backupKeyModal(a)),
+        menuItem(t('Show npub QR'), 'qr', () => npubQrModal(a)),
+        menuItem(t('Back up private key'), 'key', () => backupKeyModal(a)),
         // "Theme override" was jargon dressed as a feature: it named the mechanism
         // (an entry in themeBy that beats settings.theme) rather than the thing you can
         // do, and read as something technical you had better understand first. The modal
@@ -15493,9 +15493,9 @@
         //
         // Below the key backup, not above it: this is the one cosmetic item in a menu of
         // consequential ones, and it was sitting between two things people come here for.
-        menuItem('Set account theme', 'palette', () => themeOverrideModal(a)),
-        menuItem('Rename', 'edit', () => renameModal(a)),
-        menuItem('Remove account', 'trash', () => removeModal(a), true),
+        menuItem(t('Set account theme'), 'palette', () => themeOverrideModal(a)),
+        menuItem(t('Rename'), 'edit', () => renameModal(a)),
+        menuItem(t('Remove account'), 'trash', () => removeModal(a), true),
       ]);
       const cancel = h('button', { className: 'ghost', textContent: t('Cancel') });
       cancel.addEventListener('click', closeModal);
@@ -15518,11 +15518,11 @@
         b.addEventListener('click', onClick);
         return b;
       };
-      const generate = optionButton('Generate new', 'user-plus', () => {
+      const generate = optionButton(t('Generate new'), 'user-plus', () => {
         closeModal();
         generateAccount();
       });
-      const importBtn = optionButton('Import nsec', 'download', () => {
+      const importBtn = optionButton(t('Import nsec'), 'download', () => {
         closeModal();
         importAccountModal();
       });
