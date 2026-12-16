@@ -2349,18 +2349,17 @@
     }
     if (overlayMode) {
       const OVERLAY_DONE_AUTOCLOSE_MS = 15000;
-      const doneLabel = h('span', { className: 'compose-done-label', textContent: t('Done') });
-      const doneTimer = h('span', { className: 'compose-done-timer', 'aria-hidden': 'true' });
-      const doneBtn = h('button', { className: 'primary compose-done-open', type: 'button' }, [doneLabel, doneTimer]);
+      const doneBtn = h('button', { className: 'primary compose-done-open', type: 'button', textContent: t('Done') });
       doneBtn.addEventListener('click', () => closeSurface());
       sheet.append(h('div', { className: 'compose-done-actions' }, [doneBtn]));
       if (doneLinks.length) sheet.append(h('div', { className: 'compose-done-links' }, doneLinks));
+      const doneTimer = h('p', { className: 'compose-done-timer', 'aria-live': 'off' });
+      sheet.append(doneTimer);
 
       // Auto-dismiss the confirmation overlay after 15s so the user returns cleanly to
       // the client behind it. Any deep inspection (Check my note or opening relay details)
       // cancels the timer so results aren't yanked away mid-read.
       let deadline = Date.now() + OVERLAY_DONE_AUTOCLOSE_MS;
-      const fmtSec = (s) => I18N.fmtNum(s, { style: 'unit', unit: 'second', unitDisplay: 'narrow' });
       const paintTimer = () => {
         const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
         if (left <= 0) {
@@ -2368,7 +2367,7 @@
           closeSurface();
           return;
         }
-        const nextText = fmtSec(left);
+        const nextText = t('Closing in {{seconds}}s', { seconds: I18N.fmtNum(left) });
         if (doneTimer.textContent !== nextText) doneTimer.textContent = nextText;
       };
       cancelAutoClose = () => {

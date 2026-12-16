@@ -5026,21 +5026,18 @@ html.compose-overlay .compose-done-actions {
   margin-top: 12px;
 }
 html.compose-overlay .compose-done-open {
-  display: inline-flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 7px;
   min-width: 112px;
-}
-html.compose-overlay .compose-done-timer {
-  font-size: 12px;
-  font-weight: 500;
-  opacity: 0.72;
-  font-variant-numeric: tabular-nums;
 }
 html.compose-overlay .compose-done-links {
   margin-top: 6px;
   gap: 6px 20px;
+}
+html.compose-overlay .compose-done-timer {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  color: var(--muted);
+  opacity: 0.78;
+  font-variant-numeric: tabular-nums;
 }
 html.compose-overlay .compose-done-check,
 html.compose-overlay .compose-done-copy {

@@ -176,30 +176,33 @@ test('overlay reply mounts over the page, preserves draft on Escape, restores it
     assert.ok(reply.tags.some((g) => g[0] === 'e' && g[1] === note.id && g[3] === 'root'), 'missing NIP-10 root tag');
     assert.ok(reply.tags.some((g) => g[0] === 'p' && g[1] === x.bea), 'missing author p tag');
 
-    // Overlay shows streamlined receipt: Done primary button with 15s countdown above quiet utility links
+    // Overlay shows streamlined receipt: plain Done button, quiet links, and Closing in 15s caption
     await frame2.waitFor(`(document.querySelector('.compose-done-title') || {}).textContent === 'Your reply is live.'`, 10000);
     const receipt = await frame2.evaluate(`(() => {
       const sheet = document.querySelector('.compose-sheet');
       const kids = [...sheet.children];
       const actions = sheet.querySelector('.compose-done-actions');
       const links = sheet.querySelector('.compose-done-links');
+      const timer = sheet.querySelector('.compose-done-timer');
       return {
-        primaryLabel: (actions && actions.querySelector('.compose-done-label') || {}).textContent || '',
-        timerText: (actions && actions.querySelector('.compose-done-timer') || {}).textContent || '',
+        primaryBtn: (actions && actions.querySelector('button.primary') || {}).textContent || '',
+        timerText: (timer || {}).textContent || '',
         noOpenInClient: !sheet.querySelector('a.compose-done-open'),
         noMoreRow: !sheet.querySelector('.compose-done-more'),
         linksBelowActions: !!actions && !!links && kids.indexOf(actions) < kids.indexOf(links),
+        timerBelowLinks: !!links && !!timer && kids.indexOf(links) < kids.indexOf(timer),
       };
     })()`);
-    assert.equal(receipt.primaryLabel, 'Done');
-    assert.match(receipt.timerText, /^(?:15|14)s$/, `expected 15s countdown on Done, got ${receipt.timerText}`);
+    assert.equal(receipt.primaryBtn, 'Done');
+    assert.match(receipt.timerText, /^Closing in (?:15|14)s$/, `expected Closing in 15s caption, got ${receipt.timerText}`);
     assert.equal(receipt.noOpenInClient, true);
     assert.equal(receipt.noMoreRow, true);
     assert.equal(receipt.linksBelowActions, true);
+    assert.equal(receipt.timerBelowLinks, true);
 
     // Countdown ticks down live
-    const initialSec = parseInt(receipt.timerText, 10);
-    await frame2.waitFor(`parseInt((document.querySelector('.compose-done-timer') || {}).textContent || '99', 10) < ${initialSec}`, 3000);
+    const initialSec = parseInt(receipt.timerText.match(/\d+/)[0], 10);
+    await frame2.waitFor(`parseInt(((document.querySelector('.compose-done-timer') || {}).textContent.match(/\\d+/) || ['99'])[0], 10) < ${initialSec}`, 3000);
 
     // Clicking "Copy event ID" inside the overlay iframe must copy via clipboard (not fail Permissions-Policy)
     const copyPt = await frame2.evaluate(`(() => {
