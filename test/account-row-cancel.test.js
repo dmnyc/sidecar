@@ -128,17 +128,17 @@ const menu = acctMenuSource();
 test('the dropdown row is a container, not the button itself', () => {
   // The whole reason the trailing slot is usable.
   assert.match(menu, /const row = h\('div', \{ className: 'acct-row'/);
-  assert.match(menu, /const main = h\(isActive \? 'div' : 'button', \{ className: 'acct-row-main' \}/);
-  assert.match(menu, /main\.addEventListener\('click'/, 'the switch handler moved inward');
+  assert.match(menu, /const main = h\('button', \{ type: 'button', className: 'acct-row-main' \}/);
+  assert.match(menu, /main\.addEventListener\('click'/, 'the click handler moved inward');
   assert.doesNotMatch(menu, /row\.addEventListener\('click'/, 'and must not be on the row again');
 });
 
-test('the switchable row stays a real button, so it stays keyboard-reachable', () => {
-  // It was a <button> before this change and got focus and Enter for free. Losing that to
-  // a styling rearrangement would be a bad trade, which is why main is a button rather
-  // than the row carrying a role. The ACTIVE row is a div: it does nothing, and a
-  // focusable element that ignores you is worse than one that is not there.
-  assert.match(menu, /isActive \? 'div' : 'button'/);
+test('every dropdown row stays a real button and clicking the active account closes the menu', () => {
+  // Both switchable rows and the active row are real <button>s so they stay keyboard-reachable:
+  // clicking another account arms/confirms a switch, and clicking the already-selected account
+  // simply closes the menu with no change made.
+  assert.match(menu, /const main = h\('button', \{ type: 'button', className: 'acct-row-main' \}/);
+  assert.match(menu, /if \(isActive\) \{[\s\S]*?main\.addEventListener\('click', \(\) => closeAcctMenu\(\)\);/);
 });
 
 test('the cancel goes in the slot beside the check, as a sibling of the clickable part', () => {

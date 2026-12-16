@@ -5350,17 +5350,18 @@
         h('div', { className: 'acct-row-name', textContent: displayName(a) }),
         h('div', { className: 'acct-row-npub', textContent: shortNpub(a.npub) }),
       ]);
-      // A real <button> when it does something, a plain div when it does not: the active
-      // row is not a control, and a focusable element that ignores you is worse than one
-      // that is not there.
-      const main = h(isActive ? 'div' : 'button', { className: 'acct-row-main' }, [av, info]);
+      // Every row's .acct-row-main is a real <button>: clicking another account arms/confirms
+      // a switch, while clicking the already-active account closes the menu with no change.
+      // Active rows never arm a cancel button, so placing the check inside main makes the
+      // entire row (including the check mark) dismiss the menu cleanly.
+      const main = h('button', { type: 'button', className: 'acct-row-main' }, [av, info]);
       row.append(main);
       if (isActive) {
         const c = icon('check');
         c.classList.add('acct-row-check');
-        row.append(c);
-      }
-      if (!isActive) {
+        main.append(c);
+        main.addEventListener('click', () => closeAcctMenu());
+      } else {
         main.addEventListener('click', async () => {
           if (pendingRow && pendingRow !== row) resetRow(pendingRow, state.accounts.find(x => x.pubkey === pendingRow.dataset.pubkey));
           if (row.classList.contains('acct-row-pending')) {
