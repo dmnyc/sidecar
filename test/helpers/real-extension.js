@@ -301,6 +301,34 @@ async function startExtension({ relayDelayMs = 0, settings = {}, bare = false, c
       push: (template, who) => { const e = nt.sign(template, who); relay.push(e); return e; },
       // An expression run in the extension's service worker, for what only a browser's own UI starts there
       // (a right-click menu item): the test calls the same function the click would.
+      // List all CDP targets (pages, OOPIF iframes, service workers) and attach to any existing target.
+      targets: async () => (await chrome.send('Target.getTargets', { filter: [{ type: 'page' }, { type: 'iframe' }, { type: 'service_worker' }] })).targetInfos || [],
+      attachTarget: async (targetId) => {
+        const { sessionId } = await chrome.send('Target.attachToTarget', { targetId, flatten: true });
+        await chrome.send('Runtime.enable', {}, sessionId);
+        return {
+          targetId,
+          sessionId,
+          evaluate: async (expression, { wait = true } = {}) => {
+            const r = await chrome.send('Runtime.evaluate', { expression, awaitPromise: wait, returnByValue: true }, sessionId);
+            if (r.exceptionDetails) throw new Error('target threw: ' + (r.exceptionDetails.exception && r.exceptionDetails.exception.description || r.exceptionDetails.text));
+            return r.result.value;
+          },
+          waitFor: async (expression, ms = 10000) => {
+            const end = Date.now() + ms;
+            let last;
+            while (Date.now() < end) {
+              try {
+                const r = await chrome.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId);
+                if (!r.exceptionDetails && r.result && r.result.value) return r.result.value;
+                last = r.result && r.result.value;
+              } catch (_) {}
+              await sleep(100);
+            }
+            throw new Error('timed out waiting for target expr: ' + expression + ' (last: ' + JSON.stringify(last) + ')');
+          },
+        };
+      },
       worker: async (expression) => {
         const { targetInfos } = await chrome.send('Target.getTargets', {});
         const sw = targetInfos.find((t) => t.type === 'service_worker' && t.url.startsWith(`chrome-extension://${extId}/`));

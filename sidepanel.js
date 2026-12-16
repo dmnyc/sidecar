@@ -16531,6 +16531,7 @@
     // Off by default: the panel is where this app lives, and a setting that moves you
     // into a browser tab is one to opt into.
     $('compose-tab-toggle').checked = settings.composeInTab === true;
+    $('reply-overlay-toggle').checked = settings.replyInOverlay !== false;
 
     const cdOn = settings.noteCountdown !== false; // default on
     const cdSecs = NOTE_COUNTDOWN_PRESETS.includes(settings.noteCountdownSecs) ? settings.noteCountdownSecs : NOTE_COUNTDOWN_DEFAULT;
@@ -19291,8 +19292,10 @@
       // MATCHED ON THE PATH, QUERY STRIPPED AS WELL AS THE FRAGMENT. The tab carries
       // ?reply=<id> when it was opened to answer something, so an exact compare stopped
       // finding it at all: pressing Expand on a reply would open a second tab, and
-      // pressing Compose would open a third.
-      const found = (ctxs || []).find((c) => c.documentUrl && c.documentUrl.split(/[?#]/)[0] === url);
+      // pressing Compose would open a third. Skip page-overlay iframes (?overlay=1).
+      const isOverlayCtx = (c) => (typeof c.frameId === 'number' && c.frameId !== 0)
+        || (() => { try { return new URL(c.documentUrl).searchParams.get('overlay') === '1'; } catch (_) { return false; } })();
+      const found = (ctxs || []).find((c) => c.documentUrl && c.documentUrl.split(/[?#]/)[0] === url && !isOverlayCtx(c));
       if (!found) return null;
       // WHICH draft it is holding, so a caller can tell "already open" from "open on
       // something else". Without this, expanding a reply while a plain note sat in the
@@ -19333,6 +19336,8 @@
       const live = new Set();
       for (const c of ctxs || []) {
         if (!c.documentUrl || c.documentUrl.split(/[?#]/)[0] !== url || c.tabId == null || c.tabId < 0) continue;
+        if (typeof c.frameId === 'number' && c.frameId !== 0) continue;
+        try { if (new URL(c.documentUrl).searchParams.get('overlay') === '1') continue; } catch (_) {}
         let replyId = null;
         let poll = false;
         try {
@@ -19500,6 +19505,7 @@
     // rather than by whether this is a reply at all.
     {
       const wantId = (opts && opts.replyTo && opts.replyTo.id) || null;
+      if (wantId) call({ type: 'SIDECAR_CLOSE_REPLY_OVERLAY_FOR_SLOT', replyId: wantId }).catch(() => {});
       const open = await liveComposeTab();
       if (composeTabHoldsDraft(open, wantId)) {
         // Focused rather than refused. The tab may be in another window, and a panel that
@@ -32583,10 +32589,14 @@
   $('compose-tab-toggle').addEventListener('change', async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { composeInTab: e.target.checked } });
   });
+  $('reply-overlay-toggle').addEventListener('change', async (e) => {
+    await call({ type: 'SIDECAR_SET_SETTINGS', settings: { replyInOverlay: e.target.checked } });
+  });
   // The tab's footer has the same switch, so this one follows storage too.
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || !changes.sidecar_settings) return;
     $('compose-tab-toggle').checked = (changes.sidecar_settings.newValue || {}).composeInTab === true;
+    $('reply-overlay-toggle').checked = (changes.sidecar_settings.newValue || {}).replyInOverlay !== false;
   });
 
   $('countdown-toggle').addEventListener('change', async (e) => {

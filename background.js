@@ -4497,26 +4497,151 @@ function refreshReplyPageMenu() {
 
 // REPLY WITH SIDECAR, from the right-click menu on any post/reply in a Nostr client or on
 // a link to a post anywhere on the web.
-// The panel is opened FIRST, synchronously inside the click handler: Chrome lets a side
-// panel open only from a user gesture, and Firefox's sidebar only before anything is
-// awaited. We then ask the tab's content script / passive observer for the exact clicked
-// note or thread reply (never falling back to location.href, which would mis-target the
-// wrong note on two-column clients or parent threads), and hand the result to the panel.
+// ---- Reply with Sidecar: hybrid in-tab overlay state & one-shot tokens ----
+//
+// When unlocked on an http(s) tab and replyInOverlay is enabled (default on), "Reply
+// with Sidecar" mounts compose.html in a closed-Shadow-DOM overlay iframe right above
+// the open tab instead of opening a new tab/window or forcing the side panel open.
+// A hostile site cannot clickjack or probe the iframe: compose.html in a subframe stays
+// completely inert unless it redeems a 128-bit one-shot token minted strictly inside
+// startReply() (triggered by browser contextMenus.onClicked) and bound to sender.tab.id.
+const REPLY_OVERLAY_PREFIX = 'sidecar_reply_overlay_';
+const REPLY_OVERLAY_TTL_MS = 60 * 1000;
+const pendingOverlayTokens = new Map();
+const activeOverlayFrames = new Map(); // tabId -> { frameId, replyId, at }
+let ksBooted = false;
+const ksBoot = (typeof KS !== 'undefined' && KS && typeof KS.ensureLoaded === 'function')
+  ? KS.ensureLoaded().then(() => { ksBooted = true; }, () => { ksBooted = true; })
+  : Promise.resolve().then(() => { ksBooted = true; });
+let replyInOverlayPref = true;
+sget('sidecar_settings').then(({ sidecar_settings }) => {
+  if (sidecar_settings && sidecar_settings.replyInOverlay === false) replyInOverlayPref = false;
+}).catch(() => {});
+if (chrome.storage && chrome.storage.onChanged) {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.sidecar_settings) {
+      const nv = changes.sidecar_settings.newValue || {};
+      replyInOverlayPref = nv.replyInOverlay !== false;
+    }
+  });
+}
+if (chrome.tabs && chrome.tabs.onRemoved) {
+  chrome.tabs.onRemoved.addListener((tabId) => { activeOverlayFrames.delete(tabId); });
+}
+if (chrome.tabs && chrome.tabs.onUpdated) {
+  chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+    if (changeInfo && changeInfo.status === 'loading') activeOverlayFrames.delete(tabId);
+  });
+}
+
+async function overlayPut(token, rec) {
+  pendingOverlayTokens.set(token, rec);
+  if (chrome.storage && chrome.storage.session) {
+    try {
+      const all = await chrome.storage.session.get(null);
+      const stale = Object.keys(all).filter((k) =>
+        k.startsWith(REPLY_OVERLAY_PREFIX) && !(all[k] && Date.now() - all[k].at < REPLY_OVERLAY_TTL_MS));
+      if (stale.length) await chrome.storage.session.remove(stale);
+      await chrome.storage.session.set({ [REPLY_OVERLAY_PREFIX + token]: rec });
+    } catch (_) {}
+  }
+}
+async function overlayTake(token) {
+  if (!/^[0-9a-f]{32}$/.test(token || '')) return null;
+  const mem = pendingOverlayTokens.get(token) || null;
+  pendingOverlayTokens.delete(token);
+  let rec = mem;
+  if (chrome.storage && chrome.storage.session) {
+    try {
+      const key = REPLY_OVERLAY_PREFIX + token;
+      if (!rec) rec = (await chrome.storage.session.get(key))[key] || null;
+      await chrome.storage.session.remove(key);
+    } catch (_) {}
+  }
+  return rec && Date.now() - rec.at < REPLY_OVERLAY_TTL_MS ? rec : null;
+}
+function hideOverlayInTab(tabId) {
+  if (tabId == null) return;
+  activeOverlayFrames.delete(tabId);
+  if (chrome.tabs && typeof chrome.tabs.sendMessage === 'function') {
+    try { chrome.tabs.sendMessage(tabId, { type: 'SIDECAR_HIDE_REPLY_OVERLAY' }, () => void chrome.runtime.lastError); } catch (_) {}
+  }
+}
+
+// The panel is opened FIRST, synchronously inside the click handler when falling back to
+// the panel: Chrome lets a side panel open only from a user gesture, and Firefox's
+// sidebar only before anything is awaited. When unlocked on an http(s) tab with the
+// reply overlay enabled, we resolve the clicked post and mount the hybrid overlay right
+// above the open tab without opening a new window or popping the side panel.
 function startReply(info, tab) {
-  try {
-    if (chrome.sidePanel && tab && tab.id != null) chrome.sidePanel.open({ tabId: tab.id }).catch(() => {});
-    else if (typeof browser !== 'undefined' && browser.sidebarAction) browser.sidebarAction.open().catch(() => {});
-  } catch (_) {}
+  const openPanel = () => {
+    try {
+      if (chrome.sidePanel && tab && tab.id != null) chrome.sidePanel.open({ tabId: tab.id }).catch(() => {});
+      else if (typeof browser !== 'undefined' && browser.sidebarAction) browser.sidebarAction.open().catch(() => {});
+    } catch (_) {}
+  };
   const fromPage = info && info.menuItemId === 'sidecar-reply-page';
   const linkUrl = String((info && info.linkUrl) || '');
   const mediaUrl = String((info && info.srcUrl) || '');
   const windowId = tab && tab.windowId != null ? tab.windowId : null;
+  const tabUrl = String((tab && tab.url) || (info && info.pageUrl) || '');
+  const canOverlay = !!(
+    typeof KS !== 'undefined' &&
+    typeof overlayPut === 'function' &&
+    chrome.tabs && typeof chrome.tabs.sendMessage === 'function' &&
+    tab && tab.id != null &&
+    /^https?:\/\//i.test(tabUrl)
+  );
+  const wantOverlay = canOverlay && replyInOverlayPref !== false && !(ksBooted && KS.isLocked());
+  if (!wantOverlay) openPanel();
+
   const deliver = (text, event) => {
     const request = { text: String(text || ''), event: event || null, fromPage, windowId, at: Date.now() };
     chrome.storage.session.set({ sidecar_reply_request: request }).then(() => {
       if (panelPort) { try { panelPort.postMessage({ type: 'SIDECAR_REPLY_REQUEST' }); } catch (_) {} }
     }).catch(() => {});
   };
+
+  const launchOverlay = async (text, event) => {
+    try {
+      await ksBoot;
+      const settings = (await sget('sidecar_settings')).sidecar_settings || {};
+      const activePk = KS.isLocked() ? null : await KS.getActivePubkey();
+      if (settings.replyInOverlay === false || !activePk) {
+        openPanel();
+        deliver(text, event);
+        if (KS.isLocked() && !panelPort && typeof notify === 'function') {
+          const { t } = self.SidecarI18n;
+          notify(t('Open Sidecar and unlock it to reply.'));
+        }
+        return;
+      }
+      const token = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+      await overlayPut(token, { tabId: tab.id, windowId, text: String(text || ''), event: event || null, fromPage, at: Date.now() });
+      const shown = await new Promise((resolve) => {
+        const tmr = setTimeout(() => resolve(false), 1200);
+        try {
+          chrome.tabs.sendMessage(tab.id, { type: 'SIDECAR_SHOW_REPLY_OVERLAY', token }, (resp) => {
+            const err = chrome.runtime.lastError;
+            clearTimeout(tmr);
+            resolve(!err && !!(resp && resp.ok));
+          });
+        } catch (_) {
+          clearTimeout(tmr);
+          resolve(false);
+        }
+      });
+      if (!shown) {
+        await overlayTake(token);
+        openPanel();
+        deliver(text, event);
+      }
+    } catch (_) {
+      openPanel();
+      deliver(text, event);
+    }
+  };
+
   if (chrome.tabs && typeof chrome.tabs.sendMessage === 'function' && tab && tab.id != null) {
     let settled = false;
     const finish = (resp) => {
@@ -4525,6 +4650,7 @@ function startReply(info, tab) {
       const res = resp && resp.ok && resp.result ? resp.result : null;
       const text = (res && (res.ref || res.id)) || linkUrl || '';
       const ev = (res && res.event) || null;
+      if (wantOverlay) { void launchOverlay(text, ev); return; }
       deliver(text, ev);
     };
     const timer = setTimeout(() => finish(null), 600);
@@ -5384,6 +5510,9 @@ async function handleControl(message, sender, sendResponse) {
         const pk = await KS.getActivePubkey();
         if (message.expectedPubkey && message.expectedPubkey !== pk) throw new Error('Account changed');
         const peer = message.peer || pk; // default: encrypt to self (backups)
+        if (sender && typeof sender.frameId === 'number' && sender.frameId !== 0 && peer !== pk) {
+          throw new Error('Not allowed from this context');
+        }
         const m = message.nip === 44 ? 'nip44.encrypt' : 'nip04.encrypt';
         result = await SIGNER.perform(m, { pubkey: peer, plaintext: message.plaintext }, await KS.getPrivkey(pk), pk);
         break;
@@ -5393,6 +5522,9 @@ async function handleControl(message, sender, sendResponse) {
         const pk = await KS.getActivePubkey();
         if (message.expectedPubkey && message.expectedPubkey !== pk) throw new Error('Account changed');
         const peer = message.peer || pk;
+        if (sender && typeof sender.frameId === 'number' && sender.frameId !== 0 && peer !== pk) {
+          throw new Error('Not allowed from this context');
+        }
         const m = message.nip === 44 ? 'nip44.decrypt' : 'nip04.decrypt';
         result = await SIGNER.perform(m, { pubkey: peer, ciphertext: message.ciphertext }, await KS.getPrivkey(pk), pk);
         break;
@@ -5661,6 +5793,9 @@ async function handleControl(message, sender, sendResponse) {
         // panel sending the whole map would overwrite another account's.
         delete merged.autoZapBy;
         if (prev.autoZapBy) merged.autoZapBy = prev.autoZapBy;
+        if (message.settings && 'replyInOverlay' in message.settings) {
+          replyInOverlayPref = message.settings.replyInOverlay !== false;
+        }
         if (message.settings && 'largeSendSats' in message.settings) {
           merged.largeSendSats = largeSendLimit(message.settings);
         }
@@ -5833,6 +5968,85 @@ async function handleControl(message, sender, sendResponse) {
         await secretPut(message.store, message.value);
         result = true;
         break;
+      case 'SIDECAR_CLAIM_REPLY_OVERLAY': {
+        const tabId = sender && sender.tab && sender.tab.id != null ? sender.tab.id : null;
+        if (tabId == null) throw new Error('No tab for reply overlay');
+        const rec = await overlayTake(String(message.token || ''));
+        if (!rec || rec.tabId !== tabId) throw new Error('Invalid or expired reply overlay token');
+        activeOverlayFrames.set(tabId, { frameId: sender.frameId || 0, replyId: null, at: Date.now() });
+        result = { text: rec.text || '', event: rec.event || null, fromPage: !!rec.fromPage };
+        break;
+      }
+      case 'SIDECAR_REGISTER_REPLY_OVERLAY_SLOT': {
+        const tabId = sender && sender.tab && sender.tab.id != null ? sender.tab.id : null;
+        const entry = tabId != null ? activeOverlayFrames.get(tabId) : null;
+        const rid = typeof message.replyId === 'string' && /^[0-9a-f]{64}$/i.test(message.replyId)
+          ? message.replyId.toLowerCase() : null;
+        if (entry && entry.frameId === (sender.frameId || 0)) entry.replyId = rid;
+        result = true;
+        break;
+      }
+      case 'SIDECAR_CLOSE_REPLY_OVERLAY': {
+        const tabId = sender && sender.tab && sender.tab.id != null ? sender.tab.id : null;
+        hideOverlayInTab(tabId);
+        result = true;
+        break;
+      }
+      case 'SIDECAR_EXPAND_REPLY_OVERLAY': {
+        const tabId = sender && sender.tab && sender.tab.id != null ? sender.tab.id : null;
+        const winId = sender && sender.tab && sender.tab.windowId != null ? sender.tab.windowId : null;
+        const tabIdx = sender && sender.tab && typeof sender.tab.index === 'number' ? sender.tab.index + 1 : undefined;
+        hideOverlayInTab(tabId);
+        const rid = typeof message.replyId === 'string' && /^[0-9a-f]{64}$/i.test(message.replyId)
+          ? message.replyId.toLowerCase() : null;
+        const showDrafts = message.showDrafts === true;
+        const url = chrome.runtime.getURL('compose.html') + (showDrafts ? '#drafts' : rid ? '?reply=' + rid : '');
+        let opened = false;
+        if (chrome.runtime && typeof chrome.runtime.getContexts === 'function') {
+          const base = chrome.runtime.getURL('compose.html');
+          const ctxs = await chrome.runtime.getContexts({ contextTypes: ['TAB'] }).catch(() => []);
+          const existing = (ctxs || []).find((c) => {
+            if (!c || !c.documentUrl || c.tabId == null || c.tabId < 0) return false;
+            if (typeof c.frameId === 'number' && c.frameId !== 0) return false;
+            if (c.documentUrl.split(/[?#]/)[0] !== base) return false;
+            try { if (new URL(c.documentUrl).searchParams.get('overlay') === '1') return false; } catch (_) {}
+            return true;
+          });
+          if (existing) {
+            let into = existing.windowId;
+            if (winId != null && existing.windowId !== winId && chrome.tabs && chrome.tabs.move) {
+              try { await chrome.tabs.move(existing.tabId, { windowId: winId, index: -1 }); into = winId; } catch (_) {}
+            }
+            if (chrome.tabs && chrome.tabs.update) {
+              try { await chrome.tabs.update(existing.tabId, { active: true }); } catch (_) {}
+            }
+            if (into != null && chrome.windows && chrome.windows.update) {
+              try { await chrome.windows.update(into, { focused: true }); } catch (_) {}
+            }
+            try { chrome.runtime.sendMessage({ type: 'SIDECAR_COMPOSE_OPEN', replyId: rid, showDrafts, reload: true }, () => void chrome.runtime.lastError); } catch (_) {}
+            opened = true;
+          }
+        }
+        if (!opened && chrome.tabs && typeof chrome.tabs.create === 'function') {
+          const createOpts = { url, active: true };
+          if (winId != null) createOpts.windowId = winId;
+          if (tabIdx != null) createOpts.index = tabIdx;
+          await chrome.tabs.create(createOpts);
+        }
+        result = true;
+        break;
+      }
+      case 'SIDECAR_CLOSE_REPLY_OVERLAY_FOR_SLOT': {
+        const want = typeof message.replyId === 'string' && /^[0-9a-f]{64}$/i.test(message.replyId)
+          ? message.replyId.toLowerCase() : null;
+        if (want) {
+          for (const [tid, entry] of [...activeOverlayFrames.entries()]) {
+            if (entry && entry.replyId === want) hideOverlayInTab(tid);
+          }
+        }
+        result = true;
+        break;
+      }
       // ---- QR scan hand-off (see the qrSecret notes above) ----
       case 'SIDECAR_OPEN_QR_SCANNER': {
         // Its own window, NOT the shared approval popup — reusing popupWindowId
@@ -6107,6 +6321,44 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     (typeof sender.url === 'string' && sender.url.startsWith(EXT_URL_PREFIX)) ||
     (typeof sender.origin === 'string' && sender.origin + '/' === EXT_URL_PREFIX)
   );
+  // A reply overlay is an extension-origin iframe mounted inside a web tab (frameId !== 0).
+  // Restrict subframe extension senders to the narrow reply-composer surface only, require
+  // an active token-claimed overlay session bound to that exact tab + frame, and never allow
+  // PIN unlock, key export, settings writes, approval settling, or arbitrary signing kinds.
+  const isExtSubframe = fromExtPage && !!sender && typeof sender.frameId === 'number' && sender.frameId !== 0;
+  if (isExtSubframe) {
+    const OVERLAY_OK = new Set([
+      'SIDECAR_CLAIM_REPLY_OVERLAY',
+      'SIDECAR_REGISTER_REPLY_OVERLAY_SLOT',
+      'SIDECAR_CLOSE_REPLY_OVERLAY',
+      'SIDECAR_EXPAND_REPLY_OVERLAY',
+      'SIDECAR_GET_STATE',
+      'SIDECAR_GET_SETTINGS',
+      'SIDECAR_GET_RELAYS',
+      'SIDECAR_GET_ACCOUNT_RELAYS',
+      'SIDECAR_SECRET_GET',
+      'SIDECAR_SECRET_SET',
+      'SIDECAR_OWNER_SIGN',
+      'SIDECAR_OWNER_ENCRYPT',
+      'SIDECAR_OWNER_DECRYPT',
+      'SIDECAR_FETCH_OG',
+      'SIDECAR_ACTIVITY',
+      'SIDECAR_UPLOAD_LOG',
+    ]);
+    const OVERLAY_SIGN_KINDS = new Set([1, 5, 1111, 10013, 24242, 27235, 31234]);
+    const tabId = sender.tab && sender.tab.id != null ? sender.tab.id : null;
+    const claimed = tabId != null ? activeOverlayFrames.get(tabId) : null;
+    const sessionOk = message.type === 'SIDECAR_CLAIM_REPLY_OVERLAY'
+      || (!!claimed && claimed.frameId === sender.frameId);
+    const storeOk = (message.type !== 'SIDECAR_SECRET_GET' && message.type !== 'SIDECAR_SECRET_SET')
+      || message.store === 'drafts';
+    const signOk = message.type !== 'SIDECAR_OWNER_SIGN'
+      || (message.pin == null && !!message.event && OVERLAY_SIGN_KINDS.has(Number(message.event.kind)));
+    if (!OVERLAY_OK.has(message.type) || !sessionOk || !storeOk || !signOk) {
+      sendResponse({ ok: false, error: 'Not allowed from this context' });
+      return false;
+    }
+  }
   // SIDECAR_TRY_ZAP_AUTOPAY belongs here for the same reason SIDECAR_PAY_PAGE_INVOICE
   // does — the page-invoice card lives in the content script — and it is strictly
   // more restrictive than that one: it pays only when auto-zap is on, the amount is

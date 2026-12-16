@@ -4930,6 +4930,76 @@ html.compose-booting .compose-brand { visibility: hidden; }
 /* The close box takes the corner and the folder the slot beside it, 36px in. */
 .compose-sheet #compose-x { top: 24px; inset-inline-end: 26px; }
 .compose-sheet .compose-drafts-btn { top: 24px; inset-inline-end: 62px; }
+.compose-sheet .compose-popout { top: 24px; inset-inline-end: 62px; }
+.compose-sheet .compose-popout svg { width: 17px; height: 17px; display: block; }
+.compose-sheet.is-reviewing .compose-popout { display: none; }
+
+/* ---- Reply with Sidecar page overlay ----
+   compose.html mounted in a full-viewport transparent iframe over a web tab.
+   Keep the sheet centered with the underlying page dimmed behind it, and strip
+   per-theme page wallpaper so every theme renders cleanly as a floating modal. */
+html.compose-overlay,
+html.compose-overlay body,
+html.compose-overlay body.compose-page {
+  background: transparent !important;
+  background-image: none !important;
+  min-height: 100vh;
+}
+html.compose-overlay::before,
+html.compose-overlay::after,
+html.compose-overlay body::before,
+html.compose-overlay body::after {
+  content: none !important;
+  display: none !important;
+}
+html.compose-overlay .compose-topbar,
+html.compose-overlay .compose-default,
+html.compose-overlay #compose-drafts-btn {
+  display: none !important;
+}
+html.compose-overlay .compose-body {
+  min-height: 100vh;
+  padding: 28px 20px 36px;
+  background: rgba(8, 6, 14, 0.54);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+html.compose-overlay.compose-booting .compose-body {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html.compose-overlay .compose-sheet {
+  max-width: 680px;
+  box-shadow: var(--sheen), 0 24px 72px rgba(0, 0, 0, 0.52);
+  animation: sidecar-overlay-sheet-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.compose-sheet.is-overlay-status > :not(.compose-overlay-status):not(.compose-x) { display: none !important; }
+html.compose-overlay .compose-overlay-status {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+html.compose-overlay .compose-overlay-status h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+  padding-inline-end: 40px;
+}
+html.compose-overlay .compose-overlay-status .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+@keyframes sidecar-overlay-sheet-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.compose-overlay .compose-sheet { animation: none; }
+}
+html.reduce-balance-motion.compose-overlay .compose-sheet { animation: none; }
 .compose-drafts-title { margin: 0 0 12px; }
 .compose-drafts-back { margin-top: 12px; }
 /* ---- Memeify editor modal ----

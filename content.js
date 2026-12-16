@@ -254,6 +254,7 @@
     retired = true;
     try { if (scanObserver) scanObserver.disconnect(); } catch (_) {}
     try { removeCard(); } catch (_) {}
+    try { hideReplyOverlay(); } catch (_) {}
   }
 
   // Turn Chrome's internal messaging errors into something a user can act on. The raw
@@ -2462,10 +2463,83 @@
 
   // React to events pushed from the worker: setting toggle, and payment success
   // (clear the card — the invoice link often lingers after "Paid").
+  // ---- Reply with Sidecar overlay ----
+  // Full-viewport transparent iframe inside a closed Shadow DOM top-layer popover.
+  // Keeping the backdrop and composer inside one extension-origin frame avoids any
+  // cross-frame postMessage bridge with the host page and lets dropdowns, pickers,
+  // and modals float unclipped over the page.
+  let replyOverlayHost = null;
+  let replyOverlayPrevFocus = null;
+  let replyOverlayPrevOverflow = null;
+
+  function hideReplyOverlay() {
+    const host = replyOverlayHost;
+    replyOverlayHost = null;
+    if (replyOverlayPrevOverflow != null) {
+      try { document.documentElement.style.overflow = replyOverlayPrevOverflow; } catch (_) {}
+      replyOverlayPrevOverflow = null;
+    }
+    if (host) {
+      try { if (typeof host.hidePopover === 'function') host.hidePopover(); } catch (_) {}
+      try { host.remove(); } catch (_) {}
+    }
+    const prev = replyOverlayPrevFocus;
+    replyOverlayPrevFocus = null;
+    if (prev && prev.isConnected && typeof prev.focus === 'function') {
+      try { prev.focus({ preventScroll: true }); } catch (_) {}
+    }
+  }
+
+  function showReplyOverlay(token) {
+    if (retired || typeof token !== 'string' || !/^[0-9a-f]{32}$/.test(token)) return false;
+    hideReplyOverlay();
+    replyOverlayPrevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    try {
+      replyOverlayPrevOverflow = document.documentElement.style.overflow;
+      document.documentElement.style.overflow = 'hidden';
+    } catch (_) { replyOverlayPrevOverflow = null; }
+
+    const host = document.createElement('div');
+    host.style.cssText = 'all:initial;position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;overflow:hidden;z-index:2147483647;';
+    try { host.setAttribute('popover', 'manual'); } catch (_) {}
+    const root = host.attachShadow({ mode: 'closed' });
+    const style = document.createElement('style');
+    style.textContent =
+      ':host{position:fixed;inset:0;width:100vw;height:100vh;margin:0;padding:0;border:0;background:transparent;overflow:hidden;z-index:2147483647}' +
+      ':host(:popover-open){border:0;padding:0;margin:0;background:transparent;width:100vw;height:100vh;max-width:none;max-height:none;overflow:hidden}' +
+      'iframe{position:fixed;inset:0;width:100%;height:100%;border:0;margin:0;padding:0;display:block;background:transparent;color-scheme:normal;opacity:0;transition:opacity 140ms ease-out}' +
+      'iframe.is-ready{opacity:1}' +
+      '@media (prefers-reduced-motion:reduce){iframe{transition:none}}';
+    const frame = document.createElement('iframe');
+    frame.setAttribute('allow', 'clipboard-read; clipboard-write');
+    frame.setAttribute('title', 'Sidecar Reply');
+    frame.src = chrome.runtime.getURL('reply-overlay.html') + '?overlay=1&token=' + token;
+    frame.addEventListener('load', () => {
+      frame.classList.add('is-ready');
+      try { frame.focus(); } catch (_) {}
+    }, { once: true });
+    setTimeout(() => { if (replyOverlayHost === host) frame.classList.add('is-ready'); }, 300);
+    root.append(style, frame);
+    (document.body || document.documentElement).appendChild(host);
+    try { if (typeof host.showPopover === 'function') host.showPopover(); } catch (_) {}
+    replyOverlayHost = host;
+    return true;
+  }
+
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     // The worker asking whether this tab has a live copy (reconnectOpenTabs). Only a copy
     // still connected to the extension can hear it, which is the whole question.
     if (msg && msg.type === 'SIDECAR_PING') { sendResponse(true); return; }
+    if (msg && msg.type === 'SIDECAR_SHOW_REPLY_OVERLAY') {
+      const ok = showReplyOverlay(msg.token);
+      sendResponse({ ok });
+      return;
+    }
+    if (msg && msg.type === 'SIDECAR_HIDE_REPLY_OVERLAY') {
+      hideReplyOverlay();
+      sendResponse({ ok: true });
+      return;
+    }
     if (msg && msg.type === 'SIDECAR_RESOLVE_REPLY_TARGET') {
       const linkUrl = String(msg.linkUrl || '');
       const mediaUrl = String(msg.mediaUrl || '');

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en" class="compose-overlay">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title data-i18n="Write in Sidecar">Write in Sidecar</title>
+  <link rel="stylesheet" href="fonts.css" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="themes/speakeasy.css" />
+  <link rel="stylesheet" href="themes/film-noir.css" />
+  <link rel="stylesheet" href="themes/industria.css" />
+  <link rel="stylesheet" href="themes/aegean.css" />
+  <link rel="stylesheet" href="themes/brownstone.css" />
+  <link rel="stylesheet" href="themes/bauhaus.css" />
+  <link rel="stylesheet" href="themes/populuxe.css" />
+  <link rel="stylesheet" href="themes/nixie.css" />
+  <link rel="stylesheet" href="themes/cast-iron.css" />
+  <link rel="stylesheet" href="themes/metropolis.css" />
+  <link rel="stylesheet" href="themes/par-avion.css" />
+  <link rel="stylesheet" href="themes/werkstatte.css" />
+  <link rel="stylesheet" href="themes/wabi-sabi.css" />
+  <link rel="stylesheet" href="themes/ukiyo-e.css" />
+  <link rel="stylesheet" href="themes/constellation.css" />
+  <link rel="stylesheet" href="themes/jazz-age.css" />
+  <link rel="stylesheet" href="themes/departures.css" />
+  <link rel="stylesheet" href="themes/turnstile.css" />
+  <link rel="stylesheet" href="themes/mycelium.css" />
+  <link rel="stylesheet" href="themes/ben-day.css" />
+  <link rel="stylesheet" href="themes/sleepy-hollow.css" />
+  <link rel="stylesheet" href="themes/phantom-bouquet.css" />
+  <link rel="stylesheet" href="themes/borealis.css" />
+  <link rel="stylesheet" href="themes/patterns.css" />
+  <!-- Marks which Constellation plate this session shows; see sky-plate.js. In the head
+       and synchronous, so the mark is set before the first paint. -->
+  <script src="sky-plate.js"></script>
+  <!-- The special editions and their dates; read by the script that applies the theme. -->
+  <script src="seasons.js"></script>
+  <!-- The last theme this tab drew with, and the card held back until it is built; see
+       compose-boot.js. Synchronous and in the head for the same reason as the line above. -->
+  <script src="compose-boot.js"></script>
+</head>
+<body class="compose-page">
+  <!-- Same bar as the guide and the app directory: 12px padding around a 22px wordmark,
+       so a Sidecar page looks like a Sidecar page wherever you arrive at one. What it
+       does not borrow is that bar's hardcoded dark background, which is Speakeasy's and
+       nobody else's. This one is drawn from the theme variables, so it follows the
+       account you are writing as. -->
+  <header class="compose-topbar">
+    <span class="compose-brand">
+      <img id="compose-logo" src="icons/sidecar-logo.svg" alt="Sidecar" draggable="false">
+    </span>
+  </header>
+
+  <div class="compose-body">
+    <main class="compose-sheet">
+      <!-- The way out, in the card's corner like the panel's composer and the highlight window.
+           It closes the tab, not the note: the draft is saved on the way out, so nothing here
+           is a decision to throw it away. Left in place while a mine hides the rest of the card. -->
+      <button type="button" class="modal-x compose-x" id="compose-x" title="Close" data-i18n-title="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+      <!-- This account's other drafts, in the card's corner, where the panel's composer
+           keeps them beside its close box: both leave the draft on screen, which the
+           Write / Preview row never does. Hidden while there is nothing else saved. -->
+      <button type="button" class="modal-x compose-drafts-btn hidden" id="compose-drafts-btn" title="Saved drafts" data-i18n-title="Saved drafts"><span class="compose-drafts-count" id="compose-drafts-count" aria-hidden="true"></span></button>
+      <button type="button" class="modal-x compose-popout hidden" id="compose-popout" title="Open in a tab" data-i18n-title="Open in a tab" aria-label="Open in a tab" data-i18n-aria-label="Open in a tab"></button>
+
+      <header class="compose-head" id="compose-head"></header>
+
+      <!-- What is being answered, when this tab was opened from a reply. Above the tabs,
+           not inside a pane: it is the subject, so switching to Preview must not hide it.
+           Same reasoning and same classes as the panel's own reply block. -->
+      <div class="reply-target hidden" id="compose-reply-target"></div>
+      <!-- Dev builds only: the authoring aids the panel's Dev tools switch on. -->
+      <div class="compose-dev hidden" id="compose-dev"></div>
+
+      <div class="compose-tabs" id="compose-tabs">
+        <button type="button" class="compose-tab active" id="tab-write" data-i18n="Write">Write</button>
+        <button type="button" class="compose-tab" id="tab-preview" data-i18n="Preview">Preview</button>
+        <!-- Whether the draft is safely written on this device, at the row's far end as in the
+             panel. Announced only when it changes. -->
+        <span class="compose-saved" id="compose-saved" role="status" aria-live="polite"></span>
+      </div>
+
+      <div id="compose-slot"></div>
+      <!-- The review window lands here rather than over the card, so canceling it puts the
+           editor back exactly as it was instead of rebuilding it around a lost caret. -->
+      <div class="compose-countdown hidden" id="compose-countdown"></div>
+      <div class="compose-preview compose-preview-lg hidden" id="compose-preview"></div>
+      <div class="compose-drafts-pane hidden" id="compose-drafts-pane"></div>
+      <div class="compose-thumbs" id="compose-thumbs"></div>
+
+      <div class="compose-actions" id="compose-actions"></div>
+      <!-- THE DOCK. On a note taller than the window, Post and the attachments were below the
+           fold, so an image attached from a pasted URL arrived out of sight. While this spot is
+           below the window, its contents float at the bottom of it (placeDock), with
+           the attachments as a strip of small pictures; the slot keeps their height, so the
+           page does not change length under the reader. The error line rides along, so a Post
+           pressed in the dock says what went wrong where it was pressed. -->
+      <div class="compose-dock-slot" id="compose-dock-slot">
+      <div class="compose-dock" id="compose-dock">
+      <div class="compose-dock-strip" id="compose-dock-strip" aria-hidden="true"></div>
+      <p class="error" id="compose-err" role="alert"></p>
+
+      <footer class="compose-foot">
+        <!-- The same setting as Settings → Posting → Where to write, offered where the
+             question answers itself: someone writing in the tab is deciding whether they
+             want to start here next time. Same words, so the two read as one switch. -->
+        <label class="switch-label compose-default">
+          <span class="switch">
+            <input type="checkbox" id="compose-default-toggle" />
+            <span class="switch-track"></span>
+          </span>
+          <span data-i18n="Always use the full-size composer">Always use the full-size composer</span>
+        </label>
+        <span class="compose-status" id="compose-status"></span>
+        <span class="compose-count" id="compose-count"></span>
+        <!-- No Cancel beside Post. The × on the bar is the way out, and it keeps the draft;
+             a "Cancel" here read as throwing the draft away, which nothing does. -->
+        <button type="button" class="primary compose-post" id="compose-post" disabled data-i18n="Post">Post</button>
+      </footer>
+      </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Same id and class the panel uses, so styles.css dresses it without a second rule. -->
+  <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+
+  <script src="i18n.js"></script>
+  <script src="nostr-tools.js"></script>
+  <script src="ws-guard.js"></script>
+  <!-- The Emoji button's table (self.SidecarEmoji). Vendored and generated; see emoji-data.js. -->
+  <script src="emoji-data.js"></script>
+  <script src="qrcode-generator.js"></script>
+  <script src="qr.js"></script>
+  <!-- The host guard Memeify reads a linked picture through (composer-core.js): the link is
+       somebody else's address. -->
+  <script src="private-host.js"></script>
+  <script src="composer-core.js"></script>
+  <script src="memeify.js"></script>
+  <script src="name-search.js"></script>
+  <script src="relay-policy.js"></script>
+  <script src="compose.js"></script>
+</body>
+</html>

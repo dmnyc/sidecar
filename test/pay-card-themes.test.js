@@ -121,9 +121,15 @@ test('a lettered card reaches the page only while it is up, and never as a fetch
   // Ben Day letters the amount and the Pay button in Bangers. The card is in someone
   // else's page, so the face has to be registered with document.fonts, which the page
   // can see. Three things keep that from becoming a way to detect Sidecar.
-  // 1. The file is not web-accessible: the bytes come from the background.
+  // 1. No font, theme, or asset file is web-accessible: card font bytes come from the
+  //    background. Only reply-overlay.html is exposed for the reply overlay iframe, and strictly
+  //    with use_dynamic_url so sites cannot probe a static extension ID.
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
-  assert.ok(!manifest.web_accessible_resources, 'a web-accessible resource can be probed for by any site');
+  const war = manifest.web_accessible_resources || [];
+  assert.ok(
+    war.every((entry) => entry.use_dynamic_url === true && Array.isArray(entry.resources) && entry.resources.every((r) => r === 'reply-overlay.html')),
+    'only reply-overlay.html (with use_dynamic_url) may be web-accessible; fonts and assets must never be fetchable by sites'
+  );
   const bg = fs.readFileSync(path.join(ROOT, 'background.js'), 'utf8');
   assert.match(bg, /'SIDECAR_CARD_FONT',\n\s*\]\);/, 'content scripts can no longer ask for the card font');
   // The face comes from a fixed list keyed by theme, never a path the page could name.

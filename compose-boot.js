@@ -13,6 +13,11 @@
   'use strict';
   const root = document.documentElement;
   try {
+    if (window.self !== window.top || new URLSearchParams(location.search).get('overlay') === '1') {
+      root.classList.add('compose-overlay');
+    }
+  } catch (_) {}
+  try {
     const theme = localStorage.getItem('sidecar_compose_theme');
     if (theme && /^[a-z-]+$/.test(theme)) root.setAttribute('data-theme', theme);
   } catch (_) { /* storage blocked: boot applies the theme as it always did */ }

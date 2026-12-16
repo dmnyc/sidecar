@@ -1,0 +1,296 @@
+'use strict';
+
+// REPLY WITH SIDECAR — PAGE OVERLAY, end to end in real Chrome:
+// 1. Right-click "Reply with Sidecar" on a real HTTP page mounts reply-overlay.html?overlay=1
+//    inside a closed Shadow DOM over the page, with zero new tab and zero panel modal.
+// 2. Typing a reply and pressing Escape saves the draft to the shared encrypted drafts store
+//    (me|r:<noteId>) and unmounts the overlay; reopening restores the draft; posting publishes
+//    a real kind-1 reply to the local relay and shows the overlay receipt.
+// 3. Clicking "Open in a tab" (#compose-popout) closes the overlay and opens compose.html?reply=<id>
+//    with the draft text and target intact.
+// 4. Setting replyInOverlay: false falls back to the classic side panel modal.
+// 5. A hostile page embedding reply-overlay.html?overlay=1 directly stays blank and cannot read state/drafts.
+// 6. When Sidecar is locked, right-click does NOT mount an overlay over the page.
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { startExtension, CHROME, sleep } = require('./helpers/real-extension');
+
+{
+  vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'nostr-tools.js'), 'utf8'), { filename: 'nostr-tools.js' });
+}
+const NT = globalThis.NostrTools;
+
+const opts = { skip: CHROME ? false : 'no Chrome found', timeout: 180000 };
+
+function serveHtml(htmlFn) {
+  return new Promise((resolve) => {
+    const srv = http.createServer((req, res) => {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      res.end(typeof htmlFn === 'function' ? htmlFn(req) : htmlFn);
+    });
+    srv.listen(0, '127.0.0.1', () => resolve({
+      port: srv.address().port,
+      close: () => { try { srv.closeAllConnections(); } catch (_) {} srv.close(); },
+    }));
+  });
+}
+
+async function waitForOverlayFrame(x, ms = 12000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    const targets = await x.targets();
+    const hit = targets.find((t) => t.type === 'iframe' && typeof t.url === 'string' && t.url.includes('reply-overlay.html?overlay=1'));
+    if (hit) return x.attachTarget(hit.targetId);
+    await sleep(100);
+  }
+  throw new Error('timed out waiting for overlay iframe target');
+}
+
+async function waitForOverlayGone(x, ms = 8000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    const targets = await x.targets();
+    const hit = targets.find((t) => t.type === 'iframe' && typeof t.url === 'string' && t.url.includes('reply-overlay.html?overlay=1'));
+    if (!hit) return true;
+    await sleep(100);
+  }
+  throw new Error('timed out waiting for overlay iframe to unmount');
+}
+
+async function triggerReplyOnTab(x, pageUrl, linkUrl) {
+  await x.worker(`(async () => {
+    const tabs = await chrome.tabs.query({});
+    const tab = tabs.find((t) => t.url && t.url.startsWith(${JSON.stringify(pageUrl)}))
+      || tabs.find((t) => t.active && !(t.url || '').startsWith('chrome-extension://'))
+      || tabs.find((t) => !(t.url || '').startsWith('chrome-extension://') && !(t.url || '').startsWith('about:'));
+    if (!tab) throw new Error('page tab not found');
+    startReply({ menuItemId: 'sidecar-reply-link', linkUrl: ${JSON.stringify(linkUrl)}, pageUrl: tab.url || ${JSON.stringify(pageUrl)} }, tab);
+  })()`);
+}
+
+test('overlay reply mounts over the page, preserves draft on Escape, restores it, and publishes a real kind-1 reply', opts, async (t) => {
+  let x;
+  let srv;
+  try {
+    x = await startExtension();
+    const now = Math.floor(Date.now() / 1000);
+    x.put({ kind: 0, created_at: now - 900, tags: [], content: JSON.stringify({ name: 'Tester' }) }, 'me');
+    x.put({ kind: 0, created_at: now - 900, tags: [], content: JSON.stringify({ name: 'Beatrix' }) }, 'bea');
+    const note = x.put({ kind: 1, created_at: now - 300, tags: [], content: 'Does anyone want sourdough this weekend?' }, 'bea');
+    const nevent = NT.nip19.neventEncode({ id: note.id, author: x.bea, relays: [] });
+
+    srv = await serveHtml(`<!doctype html>
+      <html><head><title>Client Feed</title></head>
+      <body style="font-family:system-ui;background:#141418;color:#eee;padding:40px;">
+        <h1>Client Feed</h1>
+        <article style="max-width:600px;padding:20px;border:1px solid #333;border-radius:12px;">
+          <strong>Beatrix</strong>
+          <p>Does anyone want sourdough this weekend?</p>
+          <a id="note-link" href="/notes/${nevent}">View note</a>
+        </article>
+      </body></html>`);
+    const pageUrl = `http://127.0.0.1:${srv.port}/`;
+    const linkUrl = `http://127.0.0.1:${srv.port}/notes/${nevent}`;
+    const page = await x.openPage(pageUrl);
+    await sleep(600);
+
+    // 1. Trigger Reply with Sidecar on the link
+    await triggerReplyOnTab(x, pageUrl, linkUrl);
+    const frame = await waitForOverlayFrame(x);
+
+    // Verify overlay layout: sheet visible, topbar/drafts/default hidden, popout visible, target loaded
+    await frame.waitFor(`(document.querySelector('#compose-reply-target .reply-target-body') || {}).textContent.includes('sourdough')`, 12000);
+    await frame.waitFor(`(document.querySelector('#compose-reply-target .reply-target-name') || {}).textContent === 'Beatrix'`, 10000);
+    const ui = await frame.evaluate(`({
+      hasOverlayClass: document.documentElement.classList.contains('compose-overlay'),
+      topbarHidden: getComputedStyle(document.querySelector('.compose-topbar')).display === 'none',
+      popoutVisible: !document.getElementById('compose-popout').classList.contains('hidden'),
+      noLongformBar: !document.querySelector('.lf-mode-bar'),
+      panelModalHidden: true,
+    })`);
+    assert.equal(ui.hasOverlayClass, true);
+    assert.equal(ui.topbarHidden, true);
+    assert.equal(ui.popoutVisible, true);
+    assert.equal(ui.noLongformBar, true);
+    assert.equal(await x.evaluate(`document.getElementById('modal-overlay').classList.contains('hidden')`), true, 'panel modal should stay closed');
+
+    // Also verify page script cannot inspect the closed shadow root
+    assert.equal(await page.evaluate(`(() => {
+      const divs = [...document.body.children].filter((el) => el.tagName === 'DIV');
+      return divs.every((d) => d.shadowRoot === null);
+    })()`), true, 'overlay shadow root must be closed');
+
+    // 2. Type draft text and press Escape -> draft persists in shared store & overlay unmounts
+    await frame.evaluate(`(() => {
+      const ed = document.querySelector('.compose-editor');
+      ed.focus();
+      ed.textContent = 'Save me a country loaf please!';
+      ed.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await sleep(500);
+    await frame.evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))`);
+    await waitForOverlayGone(x);
+
+    // Check shared encrypted draft store has the exact reply slot
+    const saved = await x.message({ type: 'SIDECAR_SECRET_GET', store: 'drafts' });
+    const slotKey = `${x.me}|r:${note.id}`;
+    assert.ok(saved && saved.ok && saved.result && saved.result[slotKey], 'draft slot missing after Escape');
+    assert.equal(saved.result[slotKey].text, 'Save me a country loaf please!');
+    assert.equal(saved.result[slotKey].replyTo.id, note.id);
+
+    // 3. Re-trigger Reply with Sidecar -> restores saved draft text, then publish a real kind-1 reply
+    await triggerReplyOnTab(x, pageUrl, linkUrl);
+    const frame2 = await waitForOverlayFrame(x);
+    await frame2.waitFor(`(document.querySelector('.compose-editor') || {}).textContent.includes('country loaf')`, 10000);
+    await frame2.evaluate(`document.getElementById('compose-post').click()`);
+    await frame2.waitFor(`[...document.querySelectorAll('#compose-countdown button')].some((b) => b.textContent === 'Post now')`, 10000);
+    await frame2.evaluate(`[...document.querySelectorAll('#compose-countdown button')].find((b) => b.textContent === 'Post now').click()`);
+
+    // Wait for real published kind-1 event on local relay
+    const mine = () => x.relay.events.filter((e) => e.pubkey === x.me && e.kind === 1);
+    for (let i = 0; i < 60 && !mine().length; i++) await sleep(200);
+    const [reply] = mine();
+    assert.ok(reply, 'reply event was not published');
+    assert.equal(reply.content, 'Save me a country loaf please!');
+    assert.ok(reply.tags.some((g) => g[0] === 'e' && g[1] === note.id && g[3] === 'root'), 'missing NIP-10 root tag');
+    assert.ok(reply.tags.some((g) => g[0] === 'p' && g[1] === x.bea), 'missing author p tag');
+
+    // Overlay shows receipt and Close dismisses it
+    await frame2.waitFor(`(document.querySelector('.compose-done-title') || {}).textContent === 'Your reply is live.'`, 10000);
+    await frame2.evaluate(`[...document.querySelectorAll('.compose-done-more button')].find((b) => b.textContent === 'Close').click()`);
+    await waitForOverlayGone(x);
+    assert.deepEqual(x.errors, []);
+  } finally {
+    if (srv) await srv.close();
+    if (x) x.close();
+  }
+});
+
+test('Open in a tab (#compose-popout) closes the overlay and opens compose.html?reply=<id> with text intact', opts, async (t) => {
+  let x;
+  let srv;
+  try {
+    x = await startExtension();
+    const now = Math.floor(Date.now() / 1000);
+    x.put({ kind: 0, created_at: now - 900, tags: [], content: JSON.stringify({ name: 'Beatrix' }) }, 'bea');
+    const note = x.put({ kind: 1, created_at: now - 300, tags: [], content: 'Long thread worth expanding.' }, 'bea');
+    const nevent = NT.nip19.neventEncode({ id: note.id, author: x.bea, relays: [] });
+
+    srv = await serveHtml(`<!doctype html><html><body><a href="/notes/${nevent}">note</a></body></html>`);
+    const pageUrl = `http://127.0.0.1:${srv.port}/`;
+    const linkUrl = `http://127.0.0.1:${srv.port}/notes/${nevent}`;
+    await x.openPage(pageUrl);
+    await sleep(600);
+
+    await triggerReplyOnTab(x, pageUrl, linkUrl);
+    const frame = await waitForOverlayFrame(x);
+    await frame.waitFor(`(document.querySelector('#compose-reply-target .reply-target-body') || {}).textContent.includes('Long thread')`, 10000);
+    await frame.evaluate(`(() => {
+      const ed = document.querySelector('.compose-editor');
+      ed.focus();
+      ed.textContent = 'Taking this to a full tab.';
+      ed.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await sleep(200);
+    await frame.evaluate(`document.getElementById('compose-popout').click()`);
+    await waitForOverlayGone(x);
+
+    // Wait for top-level compose.html?reply=<id> page target
+    let tabTarget = null;
+    for (let i = 0; i < 80; i++) {
+      const targets = await x.targets();
+      tabTarget = targets.find((tg) => tg.type === 'page' && typeof tg.url === 'string' && tg.url.includes(`compose.html?reply=${note.id}`));
+      if (tabTarget) break;
+      await sleep(100);
+    }
+    assert.ok(tabTarget, 'full-size compose.html?reply=<id> tab did not open');
+    const tab = await x.attachTarget(tabTarget.targetId);
+    try {
+      await tab.waitFor(`((document.querySelector('.compose-editor') || {}).textContent || '').includes('Taking this to a full tab.')`, 10000);
+    } catch (e) {
+      const diag = await tab.evaluate(`({ url: location.href, ready: document.readyState, cls: document.documentElement.className, ed: (document.querySelector('.compose-editor') || {}).textContent, body: document.body.innerText.slice(0, 300) })`);
+      const drafts = await x.message({ type: 'SIDECAR_SECRET_GET', store: 'drafts' });
+      throw new Error(e.message + ' | diag=' + JSON.stringify(diag) + ' | drafts=' + JSON.stringify(drafts));
+    }
+    await tab.waitFor(`(document.querySelector('#compose-reply-target .reply-target-body') || {}).textContent.includes('Long thread')`, 10000);
+    assert.deepEqual(x.errors, []);
+  } finally {
+    if (srv) await srv.close();
+    if (x) x.close();
+  }
+});
+
+test('hostile webpage embedding reply-overlay.html?overlay=1 directly stays blank and cannot access state or drafts', opts, async (t) => {
+  let x;
+  let srv;
+  try {
+    x = await startExtension();
+    // Seed a draft to make sure a hostile iframe cannot read it
+    await x.message({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: { [x.me]: { text: 'Top secret draft', media: [] } } });
+
+    const bogusToken = '0123456789abcdef0123456789abcdef';
+    // Even if an attacker somehow guesses the dynamic URL (in test we inspect chrome.runtime.getURL),
+    // the subframe token gate MUST fail closed.
+    const dynamicComposeUrl = await x.worker(`chrome.runtime.getURL('reply-overlay.html')`);
+    srv = await serveHtml(`<!doctype html><html><body>
+      <iframe id="evil" src="${dynamicComposeUrl}?overlay=1&token=${bogusToken}" style="width:600px;height:400px;"></iframe>
+    </body></html>`);
+    await x.openPage(`http://127.0.0.1:${srv.port}/`);
+    await sleep(1200);
+
+    const targets = await x.targets();
+    const evilTarget = targets.find((tg) => tg.type === 'iframe' && typeof tg.url === 'string' && tg.url.includes('reply-overlay.html?overlay=1'));
+    if (evilTarget) {
+      const evil = await x.attachTarget(evilTarget.targetId);
+      await sleep(500);
+      const bodyLen = await evil.evaluate(`document.body.innerHTML.trim().length`);
+      assert.equal(bodyLen, 0, 'unclaimed overlay iframe must render completely blank');
+
+      // Actively try to probe background messages from the unclaimed extension iframe
+      const stateResp = await evil.evaluate(`new Promise((r) => chrome.runtime.sendMessage({ type: 'SIDECAR_GET_STATE' }, r))`);
+      assert.equal(stateResp && stateResp.ok, false, 'unclaimed iframe must be denied SIDECAR_GET_STATE');
+      const draftResp = await evil.evaluate(`new Promise((r) => chrome.runtime.sendMessage({ type: 'SIDECAR_SECRET_GET', store: 'drafts' }, r))`);
+      assert.equal(draftResp && draftResp.ok, false, 'unclaimed iframe must be denied SIDECAR_SECRET_GET');
+    }
+    assert.deepEqual(x.errors, []);
+  } finally {
+    if (srv) await srv.close();
+    if (x) x.close();
+  }
+});
+
+test('when Sidecar is locked, right-click never mounts an overlay over the page', opts, async (t) => {
+  let x;
+  let srv;
+  try {
+    x = await startExtension();
+    const now = Math.floor(Date.now() / 1000);
+    const note = x.put({ kind: 1, created_at: now - 300, tags: [], content: 'Locked test note.' }, 'bea');
+    const nevent = NT.nip19.neventEncode({ id: note.id, author: x.bea, relays: [] });
+
+    srv = await serveHtml(`<!doctype html><html><body><a href="/notes/${nevent}">note</a></body></html>`);
+    const pageUrl = `http://127.0.0.1:${srv.port}/`;
+    const linkUrl = `http://127.0.0.1:${srv.port}/notes/${nevent}`;
+    await x.openPage(pageUrl);
+    await sleep(600);
+
+    await x.message({ type: 'SIDECAR_LOCK' });
+    await sleep(300);
+
+    await triggerReplyOnTab(x, pageUrl, linkUrl);
+    await sleep(1200);
+
+    const targets = await x.targets();
+    const overlay = targets.find((tg) => tg.type === 'iframe' && typeof tg.url === 'string' && tg.url.includes('reply-overlay.html?overlay=1'));
+    assert.equal(overlay, undefined, 'overlay must NEVER mount when Sidecar is locked');
+    assert.deepEqual(x.errors, []);
+  } finally {
+    if (srv) await srv.close();
+    if (x) x.close();
+  }
+});

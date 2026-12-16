@@ -24,6 +24,19 @@
   const NT = window.NostrTools;
   const $ = (id) => document.getElementById(id);
 
+  // Page-overlay reply mode: compose.html mounted in a full-viewport transparent iframe
+  // over a web tab. Any embedded instance (or ?overlay=1) MUST redeem a one-shot token
+  // minted by background.js before rendering or reading any state (fail closed).
+  const urlParams = (() => {
+    try { return new URLSearchParams(location.search); } catch (_) { return new URLSearchParams(); }
+  })();
+  const isSubframe = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
+  const isOverlay = isSubframe || urlParams.get('overlay') === '1';
+  const overlayToken = isOverlay ? (urlParams.get('token') || '') : '';
+  if (isOverlay) document.documentElement.classList.add('compose-overlay');
+  let overlayDismissed = false;
+  let overlayReplyTarget = null;
+
   const BG_TIMEOUT_MS = 15000;
 
   // Lifted from the panel unchanged. A page that talks to the worker needs exactly this
@@ -76,6 +89,102 @@
     const timer = setTimeout(dismiss, 3600);
     el.addEventListener('click', () => { clearTimeout(timer); dismiss(); });
     return el;
+  }
+
+  // Reply target helpers for page-overlay mode (mirrors sidepanel.js).
+  const NOT_POSTS = new Set([0, 3, 4, 5, 6, 7, 16, 1059, 9734, 9735, 13194, 30015, 30030, 30063, 30078, 31890, 31989, 31990, 39089, 39092]);
+  function isReplyablePost(ev) {
+    const k = ev && ev.kind;
+    if (typeof k !== 'number' || NOT_POSTS.has(k)) return false;
+    return !((k >= 10000 && k < 30000) || (k >= 30000 && k <= 30009));
+  }
+  function verifyHandedEvent(ev) {
+    if (!ev || typeof ev !== 'object') return null;
+    if (typeof ev.id !== 'string' || typeof ev.pubkey !== 'string' || typeof ev.sig !== 'string') return null;
+    if (typeof ev.kind !== 'number' || typeof ev.created_at !== 'number' || typeof ev.content !== 'string') return null;
+    if (!Array.isArray(ev.tags) || !ev.tags.every((tg) => Array.isArray(tg) && tg.every((x) => typeof x === 'string'))) return null;
+    const clean = {
+      id: ev.id,
+      pubkey: ev.pubkey,
+      created_at: ev.created_at,
+      kind: ev.kind,
+      tags: ev.tags.map((tg) => tg.slice()),
+      content: ev.content,
+      sig: ev.sig,
+    };
+    try {
+      if (NT.verifyEvent(clean)) return clean;
+    } catch (_) {}
+    return null;
+  }
+  async function fetchOverlayEventRef(ref) {
+    return SC.fetchEventRef(ref, {
+      ownRelays: () => relayUrls(false),
+      outboxOf,
+      get: async (relays, filter) => {
+        if (!relays || !relays.length) return null;
+        if (filter.ids) {
+          return new Promise((resolve) => {
+            let done = false;
+            let sub = null;
+            const finish = (ev) => {
+              if (done) return;
+              done = true;
+              clearTimeout(cap);
+              try { if (sub) sub.close(); } catch (_) {}
+              resolve(ev);
+            };
+            const cap = setTimeout(() => finish(null), 6000);
+            try {
+              sub = pool().subscribeMany(relays, filter, {
+                onevent: (ev) => { if (ev && filter.ids.includes(ev.id)) finish(ev); },
+                oneose: () => finish(null),
+              });
+              if (done && sub) { try { sub.close(); } catch (_) {} }
+            } catch (_) { finish(null); }
+          });
+        }
+        const evs = await pool().querySync(relays, filter).catch(() => []);
+        return (evs || []).reduce((best, ev) => (!best || ev.created_at > best.created_at ? ev : best), null);
+      },
+    });
+  }
+  function closeSurface() {
+    if (isOverlay) {
+      overlayDismissed = true;
+      return call({ type: 'SIDECAR_CLOSE_REPLY_OVERLAY' }).catch(() => {});
+    }
+    window.close();
+    return Promise.resolve();
+  }
+  function showOverlayStatus(message, { loading = false } = {}) {
+    const sheet = document.querySelector('.compose-sheet');
+    if (!sheet) return null;
+    sheet.classList.add('is-overlay-status');
+    const prev = sheet.querySelector('.compose-overlay-status');
+    if (prev) prev.remove();
+    const line = h('div', { className: 'reply-target-body', textContent: message });
+    const btn = h('button', {
+      type: 'button',
+      className: 'secondary',
+      textContent: loading ? t('Cancel') : t('Close'),
+    });
+    btn.addEventListener('click', () => closeSurface());
+    const box = h('div', { className: 'compose-overlay-status' }, [
+      h('h3', { textContent: t('Reply') }),
+      h('div', { className: 'reply-target reply-loading', role: 'status' }, [line]),
+      h('div', { className: 'actions' }, [btn]),
+    ]);
+    sheet.append(box);
+    document.documentElement.classList.remove('compose-booting');
+    return { box, line, btn };
+  }
+  function clearOverlayStatus() {
+    const sheet = document.querySelector('.compose-sheet');
+    if (!sheet) return;
+    sheet.classList.remove('is-overlay-status');
+    const prev = sheet.querySelector('.compose-overlay-status');
+    if (prev) prev.remove();
   }
 
   // ---- state ----
@@ -1310,19 +1419,16 @@
   // switch, so it starts over on the requested draft, the same way "Write another" does;
   // switching would repaint an editor that is gone and fail without a word.
   function handleComposeOpen(msg) {
-    // THE SAVED DRAFTS SHORTCUT from the panel's compose menu: this tab's own list, over
-    // whatever it is showing. No switching, since the list is every draft's, and none of
-    // the editor's business while it is posting.
-    if (msg.showDrafts === true && !receiptShown) {
+    if (typeof isOverlay !== 'undefined' && isOverlay) return;
+    if (msg.showDrafts === true) {
+      if (receiptShown) { location.replace(location.pathname + '#drafts'); return; }
       if (!busy()) { listFirst = true; showTab('drafts'); }
       return;
     }
     const want = typeof msg.replyId === 'string' && /^[0-9a-f]{64}$/i.test(msg.replyId)
       ? msg.replyId.toLowerCase() : null;
-    if (receiptShown) {
-      location.replace(location.pathname + (want ? '?reply=' + want : ''));
-      return;
-    }
+    if (receiptShown) { location.replace(location.pathname + (want ? '?reply=' + want : '')); return; }
+    if (msg.reload === true && want === replyId && !pollSlot) { if (!busy()) reopenDraft().catch(() => {}); return; }
     if (want === replyId && !pollSlot) return;   // already here
     // Whatever is on screen belongs to the slot it was typed in, so it goes back
     // there before the key moves. Same rule as the account switch.
@@ -1466,7 +1572,8 @@
     // The slot moved with the account, so what it is answering moves too. Replying to
     // one note from two accounts is two drafts, and the new account may not have one.
     replyTo = (saved && saved.replyTo && saved.replyTo.id) ? saved.replyTo : null;
-    draft.poll = pollFrom(saved);
+    if (!replyTo && overlayReplyTarget) replyTo = overlayReplyTarget;
+    draft.poll = isOverlay ? null : pollFrom(saved);
     if (pollEditor) pollEditor.paint();
     paintReplyTarget();
     document.dispatchEvent(new CustomEvent('sidecar-slot'));
@@ -1479,7 +1586,7 @@
     repaintPow();
     editorSetText(draft.text);
     renderThumbs();
-    paintSavedDrafts(); // another account, another set of drafts
+    if (!isOverlay) paintSavedDrafts(); // another account, another set of drafts
     paintCount();
     const acct = (state.accounts || []).find((a) => a.pubkey === activePostPubkey()) || {};
     toast(t('Now writing as {{name}}', { name: acct.name || shortNpub(acct.npub) || t('another account') }), 'success');
@@ -2128,8 +2235,11 @@
     // marker there is how it learns this tab holds a receipt and not a draft. Without it
     // the panel treated the receipt as an open composer and sent every new note and reply
     // to a page that could only show "Your note is live".
+    const overlayMode = typeof isOverlay !== 'undefined' && isOverlay;
     receiptShown = true;
-    try { history.replaceState(null, '', location.pathname + location.search + '#done'); } catch (_) {}
+    if (!overlayMode) {
+      try { history.replaceState(null, '', location.pathname + location.search + '#done'); } catch (_) {}
+    }
     let href = null;
     let label = null;
     let nevent = null;
@@ -2150,14 +2260,15 @@
     // the sheet but the close box, so a receipt painted under it would be invisible.
     sheet.classList.remove('is-mining');
     sheet.classList.add('compose-done');
+    const closeLabel = overlayMode ? t('Close') : t('Close this tab');
     const closeX = h('button', {
       type: 'button',
       className: 'modal-x compose-x',
       id: 'compose-x',
-      title: t('Close this tab'),
-      'aria-label': t('Close this tab'),
+      title: closeLabel,
+      'aria-label': closeLabel,
     }, [icon('x')]);
-    closeX.addEventListener('click', () => window.close());
+    closeX.addEventListener('click', () => (overlayMode ? closeSurface() : window.close()));
     const mark = h('span', { className: 'compose-done-mark' });
     mark.append(icon('check'));
     // "Published to N relays.", and when not every relay accepted it, a row that opens onto
@@ -2229,21 +2340,31 @@
     }
     if (row.children.length) sheet.append(row);
 
-    const again = h('button', { className: 'compose-cancel', type: 'button', textContent: t('Write another') });
-    // A NEW NOTE, not this page again. After a reply the address still names the note it
-    // answered, and reloading it opened another reply to the same note.
-    again.addEventListener('click', () => window.location.replace(location.pathname));
-    // SAVED DRAFTS, ONE TAP AWAY: a note set aside before this one went out is waiting
-    // there, and the receipt hid the folder that leads to it. The same fresh page as Write
-    // another, opened on its list (#drafts, as the panel's "Open saved drafts" does).
-    // RELOADED, NOT NAVIGATED: on a new note's page the address differs only by its hash,
-    // and a hash change alone would leave the receipt up.
-    const drafts = h('button', { className: 'compose-cancel compose-done-drafts', type: 'button', textContent: t('Open saved drafts') });
-    drafts.addEventListener('click', () => {
-      try { history.replaceState(null, '', location.pathname + '#drafts'); } catch (_) {}
-      window.location.reload();
-    });
-    sheet.append(h('div', { className: 'compose-done-more' }, [again, drafts]));
+    if (overlayMode) {
+      const doneClose = h('button', { className: 'compose-cancel', type: 'button', textContent: t('Close') });
+      doneClose.addEventListener('click', () => closeSurface());
+      const drafts = h('button', { className: 'compose-cancel compose-done-drafts', type: 'button', textContent: t('Open saved drafts') });
+      drafts.addEventListener('click', () => {
+        call({ type: 'SIDECAR_EXPAND_REPLY_OVERLAY', showDrafts: true }).catch(() => closeSurface());
+      });
+      sheet.append(h('div', { className: 'compose-done-more' }, [doneClose, drafts]));
+    } else {
+      const again = h('button', { className: 'compose-cancel', type: 'button', textContent: t('Write another') });
+      // A NEW NOTE, not this page again. After a reply the address still names the note it
+      // answered, and reloading it opened another reply to the same note.
+      again.addEventListener('click', () => window.location.replace(location.pathname));
+      // SAVED DRAFTS, ONE TAP AWAY: a note set aside before this one went out is waiting
+      // there, and the receipt hid the folder that leads to it. The same fresh page as Write
+      // another, opened on its list (#drafts, as the panel's "Open saved drafts" does).
+      // RELOADED, NOT NAVIGATED: on a new note's page the address differs only by its hash,
+      // and a hash change alone would leave the receipt up.
+      const drafts = h('button', { className: 'compose-cancel compose-done-drafts', type: 'button', textContent: t('Open saved drafts') });
+      drafts.addEventListener('click', () => {
+        try { history.replaceState(null, '', location.pathname + '#drafts'); } catch (_) {}
+        window.location.reload();
+      });
+      sheet.append(h('div', { className: 'compose-done-more' }, [again, drafts]));
+    }
   }
 
   // ---- thumbnails for what has been uploaded ----
@@ -2903,26 +3024,132 @@
     folder.addEventListener('click', () => { if (!busy()) showTab('drafts'); });
   }
 
+  function wireOverlayDismiss(onLeave) {
+    const bodyEl = document.querySelector('.compose-body');
+    const sheetEl = document.querySelector('.compose-sheet');
+    let backdropDown = false;
+    if (bodyEl) {
+      bodyEl.addEventListener('mousedown', (e) => { backdropDown = (e.target === bodyEl); });
+      bodyEl.addEventListener('click', (e) => {
+        const hit = backdropDown && e.target === bodyEl;
+        backdropDown = false;
+        if (!hit) return;
+        if (busy()) return;
+        if (document.querySelector('.memeify-overlay')) return;
+        if (receiptShown || (sheetEl && sheetEl.classList.contains('is-overlay-status'))) closeSurface();
+        else onLeave();
+      });
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (document.querySelector('.memeify-overlay, .ac-dropdown:not(.hidden), .emoji-picker:not(.hidden), .gif-picker:not(.hidden), .acct-menu:not(.hidden), .compose-alt-row:not(.hidden)')) return;
+      if (busy()) return;
+      e.preventDefault();
+      if (receiptShown || (sheetEl && sheetEl.classList.contains('is-overlay-status'))) closeSurface();
+      else onLeave();
+    });
+  }
+
   async function boot() {
     // The language file first, as every page does, then the static markup.
     try { await I18N.ready; } catch (_) {}
     I18N.applyDom();
+
+    let overlayClaim = null;
+    if (isOverlay) {
+      if (!/^[0-9a-f]{32}$/.test(overlayToken)) {
+        document.body.innerHTML = '';
+        return;
+      }
+      try {
+        overlayClaim = await call({ type: 'SIDECAR_CLAIM_REPLY_OVERLAY', token: overlayToken });
+      } catch (_) {
+        // Hostile embed, stale token, or wrong tab: stay blank and inert.
+        document.body.innerHTML = '';
+        return;
+      }
+    }
+
     state = await call({ type: 'SIDECAR_GET_STATE' });
+    const settings = await call({ type: 'SIDECAR_GET_SETTINGS' }).catch(() => ({}));
+    if (state && state.activePubkey) applyTheme(settings, state.activePubkey);
+    else applyTheme(settings, null);
+    reduceMotion = !!(settings && settings.reduceBalanceMotion);
+    if (reduceMotion) document.documentElement.classList.add('reduce-balance-motion');
+
+    const leaveOverlay = () => {
+      const sheetEl = document.querySelector('.compose-sheet');
+      if (receiptShown || (sheetEl && sheetEl.classList.contains('is-overlay-status'))) return closeSurface();
+      return flushDraft().then(() => closeSurface());
+    };
+    const x = $('compose-x');
+    if (isOverlay) {
+      x.addEventListener('click', leaveOverlay);
+      wireOverlayDismiss(leaveOverlay);
+    }
+
     if (!state || !state.activePubkey) {
+      if (isOverlay) {
+        showOverlayStatus(t('Open Sidecar and unlock it to reply.'));
+        return;
+      }
       document.body.innerHTML = '';
       document.body.append(h('p', { className: 'hint compose-empty', textContent: t('Open Sidecar and unlock it, then expand the composer again.') }));
       document.documentElement.classList.remove('compose-booting');
       return;
     }
+
+    let resolvedOverlayTarget = null;
+    if (isOverlay) {
+      const handed = verifyHandedEvent(overlayClaim && overlayClaim.event);
+      if (handed) {
+        if (!isReplyablePost(handed)) {
+          showOverlayStatus(t('That isn’t a post you can reply to.'));
+          return;
+        }
+        resolvedOverlayTarget = { id: handed.id, pubkey: handed.pubkey, kind: handed.kind, tags: handed.tags, content: handed.content };
+      } else {
+        const trimmed = String((overlayClaim && overlayClaim.text) || '').trim();
+        const ref = SC.findPostRef(trimmed, NT)
+          || (/^[0-9a-f]{64}$/i.test(trimmed) ? { id: trimmed.toLowerCase(), relays: [], author: null } : null);
+        if (!ref) {
+          showOverlayStatus(overlayClaim && overlayClaim.fromPage
+            ? t('Couldn’t find a post where you clicked.')
+            : t('No post found in that link.'));
+          return;
+        }
+        const status = showOverlayStatus(t('Looking for the post…'), { loading: true });
+        const ev = await fetchOverlayEventRef(ref);
+        if (overlayDismissed) return;
+        if (!ev) {
+          if (status) {
+            status.line.textContent = t('Couldn’t find that post on its relays.');
+            status.btn.textContent = t('Close');
+          }
+          return;
+        }
+        if (!isReplyablePost(ev)) {
+          if (status) {
+            status.line.textContent = t('That isn’t a post you can reply to.');
+            status.btn.textContent = t('Close');
+          }
+          return;
+        }
+        clearOverlayStatus();
+        resolvedOverlayTarget = { id: ev.id, pubkey: ev.pubkey, kind: ev.kind, tags: ev.tags, content: ev.content };
+      }
+      overlayReplyTarget = resolvedOverlayTarget;
+      replyId = resolvedOverlayTarget.id;
+      pollSlot = false;
+      call({ type: 'SIDECAR_REGISTER_REPLY_OVERLAY_SLOT', replyId }).catch(() => {});
+    }
+
     document.dispatchEvent(new CustomEvent('sidecar-account', { detail: state.activePubkey }));
     naPlan().catch(() => {}); // reads the account's search relays now, so the first @ does not wait for them
-    const settings = await call({ type: 'SIDECAR_GET_SETTINGS' }).catch(() => ({}));
-    applyTheme(settings, state.activePubkey);
-    reduceMotion = !!(settings && settings.reduceBalanceMotion);
 
     // #poll is the panel's marker for this load, not part of the address to keep.
-    if (location.hash === '#poll') { try { history.replaceState(null, '', addressFor()); } catch (_) {} }
-    await settleNoteSlot();
+    if (!isOverlay && location.hash === '#poll') { try { history.replaceState(null, '', addressFor()); } catch (_) {} }
+    if (!isOverlay) await settleNoteSlot();
     dkey = slotFor(state.activePubkey);
     const saved = await loadDraft();
     restorePostAs(saved);
@@ -2937,23 +3164,20 @@
       handoverRelays = saved.expandRelays;
       handoverPubkey = activePostPubkey();
     }
-    // THE TARGET COMES OFF THE DRAFT, not off the URL. The query said which slot to
-    // open; the slot is what carries what is being answered. A tab pointed at a reply
-    // whose draft was posted or dropped in the meantime finds nothing here and stays a
-    // plain note, which is the safe direction to fail: a note that should have been a
-    // reply is visible, a reply silently published as a note is not.
-    replyTo = (saved && saved.replyTo && saved.replyTo.id) ? saved.replyTo : null;
+    // THE TARGET COMES OFF THE DRAFT, not off the URL (except in page-overlay mode, where
+    // the background worker just verified and handed us the exact post to reply to).
+    replyTo = resolvedOverlayTarget || ((saved && saved.replyTo && saved.replyTo.id) ? saved.replyTo : null);
     paintReplyTarget();
     initDevControls(settings);
-    paintSavedDrafts();
+    if (!isOverlay) paintSavedDrafts();
     // PICTURES NO DRAFT POINTS AT ANY MORE, swept once as this page starts (sweepStagedOnce).
     SC.sweepStagedOnce(() => call({ type: 'SIDECAR_SECRET_GET', store: 'drafts' }));
     // A reply started in the panel while this tab sat in the background shows up when
     // you come back to it.
-    window.addEventListener('focus', () => { paintSavedDrafts(); });
+    if (!isOverlay) window.addEventListener('focus', () => { paintSavedDrafts(); });
     // The poll slot's poll, the question being its text. Painted after buildToolbar has made
     // the editor.
-    draft.poll = pollFrom(saved);
+    draft.poll = isOverlay ? null : pollFrom(saved);
 
     editorApi = composer.createMentionEditor({
       placeholder: t('What’s on your mind?'),
@@ -3070,6 +3294,7 @@
       // From one of Sidecar's own pages only. A content script also reaches this
       // listener, but it speaks from the web page's address, never the extension's.
       if (msg && msg.type === 'SIDECAR_COMPOSE_QUOTE') {
+        if (isOverlay) return;
         if (!sender || sender.id !== chrome.runtime.id ||
             !String(sender.url || '').startsWith(chrome.runtime.getURL(''))) return;
         takeQuote(msg.ref).catch(() => {});
@@ -3081,6 +3306,7 @@
       // NEW NOTE, tapped on the panel's compose button while this tab holds the note: it
       // goes aside in Saved drafts and an empty note opens (newDraft). Same senders only.
       if (msg && msg.type === 'SIDECAR_COMPOSE_NEW') {
+        if (isOverlay) return;
         if (!sender || sender.id !== chrome.runtime.id ||
             !String(sender.url || '').startsWith(chrome.runtime.getURL(''))) return;
         if (!receiptShown && !replyId && !pollSlot) newDraft(typeof msg.text === 'string' ? msg.text : '').catch(() => {});
@@ -3105,27 +3331,58 @@
         flushDraft();
       }
     });
-    // Two ways out, the same way out. The box at the end of the page's bar is the one
-    // Settings closes with; the word in the footer is for anyone reading the row rather
-    // than the bar. Both keep the draft, because neither is a decision to throw it away.
+    // Two ways out, the same way out. In overlay mode, xBtn and backdrop/Escape were
+    // already wired before target resolution so a slow lookup can be cancelled immediately.
     const leave = () => { flushDraft().then(() => window.close()); };
-    const x = $('compose-x');
-    x.addEventListener('click', leave);
+    if (!isOverlay) {
+      x.addEventListener('click', leave);
+    } else {
+      const popout = $('compose-popout');
+      if (popout && replyTo) {
+        popout.append(icon('external'));
+        popout.classList.remove('hidden');
+        popout.addEventListener('click', async () => {
+          if (busy()) return;
+          clearTimeout(saveTimer);
+          saveTimer = null;
+          try {
+            const all = (await call({ type: 'SIDECAR_SECRET_GET', store: 'drafts' })) || {};
+            const entry = {
+              ...(all[dkey] || {}),
+              text: draft.text || '',
+              media: Array.isArray(draft.media) ? draft.media : [],
+              replyTo,
+              savedAt: Date.now(),
+            };
+            if (draft.pow) entry.pow = draft.pow;
+            const postAs = typeof postPubkey !== 'undefined' ? postPubkey : null;
+            if (postAs && state && postAs !== state.activePubkey) entry.postAs = postAs;
+            else delete entry.postAs;
+            all[dkey] = entry;
+            await call({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: all });
+          } catch (_) {}
+          overlayDismissed = true;
+          await call({ type: 'SIDECAR_EXPAND_REPLY_OVERLAY', replyId: replyTo.id }).catch(() => {});
+        });
+      }
+    }
 
     // WRITE HERE NEXT TIME. The panel's switch writes the same setting, so this one
     // follows storage rather than only its own clicks: flipping it in either place shows
-    // in the other without a reload.
-    const tabDefault = $('compose-default-toggle');
-    call({ type: 'SIDECAR_GET_SETTINGS' })
-      .then((s) => { tabDefault.checked = !!(s && s.composeInTab === true); })
-      .catch(() => {});
-    tabDefault.addEventListener('change', () => {
-      call({ type: 'SIDECAR_SET_SETTINGS', settings: { composeInTab: tabDefault.checked } }).catch(() => {});
-    });
-    chrome.storage.onChanged.addListener((changes, area) => {
-      if (area !== 'local' || !changes.sidecar_settings) return;
-      tabDefault.checked = (changes.sidecar_settings.newValue || {}).composeInTab === true;
-    });
+    // in the other without a reload. Hidden in overlay mode (which never writes settings).
+    if (!isOverlay) {
+      const tabDefault = $('compose-default-toggle');
+      call({ type: 'SIDECAR_GET_SETTINGS' })
+        .then((s) => { tabDefault.checked = !!(s && s.composeInTab === true); })
+        .catch(() => {});
+      tabDefault.addEventListener('change', () => {
+        call({ type: 'SIDECAR_SET_SETTINGS', settings: { composeInTab: tabDefault.checked } }).catch(() => {});
+      });
+      chrome.storage.onChanged.addListener((changes, area) => {
+        if (area !== 'local' || !changes.sidecar_settings) return;
+        tabDefault.checked = (changes.sidecar_settings.newValue || {}).composeInTab === true;
+      });
+    }
     // A tab can be closed without pressing anything, and the 400ms debounce means the
     // last sentence is the one at risk. Cancel and the close box chain their close off
     // the save, so they were never the problem.
@@ -3154,10 +3411,14 @@
   // Up and holding a draft: the side panel keeps a list of composer tabs, to say "Draft
   // saved" when one is closed, and this is how it hears of one that opened after its
   // last look (sidepanel.js noteComposeTabs).
-  const announce = () => { try { chrome.runtime.sendMessage({ type: 'SIDECAR_EVENT', event: 'composeTabUp' }).catch(() => {}); } catch (_) {} };
+  const announce = () => {
+    if (isOverlay) return;
+    try { chrome.runtime.sendMessage({ type: 'SIDECAR_EVENT', event: 'composeTabUp' }).catch(() => {}); } catch (_) {}
+  };
   boot().then(() => { shown(); announce(); }, (e) => {
     shown();
     document.body.innerHTML = '';
+    if (isOverlay) return;
     document.body.append(h('p', { className: 'hint compose-empty', textContent: e.message || t('Sidecar could not open the composer.') }));
   });
 })();
