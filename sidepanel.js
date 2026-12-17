@@ -2062,6 +2062,7 @@
       // hidden behind the lock screen with its clock still ticking.
       powCancel();
       endMinimizedMine();
+      if (typeof cancelPendingSettingsSync === 'function') cancelPendingSettingsSync();
       stopWalletMonitor();
       if (nwc) { try { nwc.close(); } catch (_) {} nwc = null; nwcPubkey = null; nwcConn = null; }
       balanceCache = { pubkey: null, sats: null };
@@ -2107,6 +2108,9 @@
       maybeShowAutoLockNotice(settings);
       maybeSayFarewell(settings);
       maybeShowSeasonCard(settings);
+      if (state.activePubkey && typeof scheduleSettingsSyncPull === 'function') {
+        scheduleSettingsSyncPull(state.activePubkey);
+      }
       // Re-render the visible tab so account-scoped views (Activity/Profile) follow the switch.
       const activeTab = document.querySelector('.tab.active');
       const name = activeTab && activeTab.dataset.tab;
@@ -8890,6 +8894,7 @@
     }
     try {
       await new Promise((res) => chrome.storage.local.set({ [reactionUseKey(pubkey)]: use }, () => { void chrome.runtime.lastError; res(); }));
+      call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', markAccountDirty: true, pubkey }).catch(() => {});
     } catch (_) { /* the row just does not learn this one */ }
     return prev;
   }
@@ -16649,6 +16654,7 @@
     if (resetRow && self.SidecarRelayPolicy && self.SidecarRelayPolicy.sameRelayMap) {
       resetRow.classList.toggle('hidden', self.SidecarRelayPolicy.sameRelayMap(relays, self.SidecarRelayPolicy.DEFAULT_RELAYS));
     }
+    if (typeof renderSettingsSyncStatus === 'function') await renderSettingsSyncStatus();
   }
 
   // The saved list under "Your added clients". Empty draws nothing: the hint above and
@@ -24803,6 +24809,542 @@
     // has already painted from cache — clearing here means the restored wallet never
     // shows the previous one's balance, not even for a frame.
     balanceCache = { pubkey: null, sats: null };
+  }
+
+  // ---- unified NIP-78 settings sync (kind:30078, d="sidecar:settings", NIP-44 to self) ----
+  // Preferences only (theme, zap defaults, custom clients, composer/network/security UX,
+  // top-40 quick reactions). Keys, PINs, wallets, Auto Zaps, permissions, panelZoom, and
+  // dev flags are structurally excluded in settings-sync.js.
+  const SETTINGS_SYNC = window.SidecarSettingsSync;
+  const SETTINGS_SYNC_DEBOUNCE_MS = 3000;
+  const SETTINGS_SYNC_FIRST_GRACE_MS = 6000;
+  const SETTINGS_SYNC_PULL_COOLDOWN_MS = 15 * 60 * 1000;
+  let _settingsSyncPushTimer = null;
+  let _settingsSyncPullTimer = null;
+  let _settingsSyncNotice = null;
+  const _settingsSyncPushInFlight = new Set();
+  const _settingsSyncPullInFlight = new Set();
+
+  function settingsSyncCaps() {
+    const langs = I18N && typeof I18N.languages === 'function' ? I18N.languages().map((l) => l.code) : null;
+    return {
+      validThemes: THEME_LABELS.map((entry) => entry[0]),
+      themeAliases: THEME_ALIASES,
+      validPowBits: POW_LEVELS.map((l) => l.bits),
+      validAutoLock: [0, 5, 15, 30, 60, 480, 1440],
+      validCountdownSecs: NOTE_COUNTDOWN_PRESETS,
+      validFiat: FIAT_CURRENCIES.map((c) => c[0]),
+      validClients: Object.keys(VIEW_CLIENTS),
+      validLanguages: langs && langs.length ? langs : null,
+      zapDefaultMax: ZAP_DEFAULT_MAX,
+      zapMessageMax: ZAP_MESSAGE_MAX,
+      largeSendMax: MAX_PAY_SATS,
+      reactionUseMax: REACTION_USE_MAX,
+      isPickerEmoji,
+      isValidSeasonal: (s) => {
+        if (typeof s !== 'string') return false;
+        const idx = s.lastIndexOf(':');
+        if (idx <= 0) return false;
+        const slug = s.slice(0, idx);
+        const yr = s.slice(idx + 1);
+        return /^\d{4}$/.test(yr) && typeof SidecarSeasons !== 'undefined' && SidecarSeasons.isSeasonal(slug);
+      },
+    };
+  }
+
+  function dismissSettingsSyncNotice() {
+    if (_settingsSyncNotice) {
+      _settingsSyncNotice.close();
+      _settingsSyncNotice = null;
+    }
+  }
+
+  function cancelPendingSettingsSync() {
+    if (_settingsSyncPushTimer) { clearTimeout(_settingsSyncPushTimer); _settingsSyncPushTimer = null; }
+    if (_settingsSyncPullTimer) { clearTimeout(_settingsSyncPullTimer); _settingsSyncPullTimer = null; }
+    dismissSettingsSyncNotice();
+  }
+
+  function applySyncedSettingsToPanel(settings, pubkey) {
+    if (!settings || state.locked || state.activePubkey !== pubkey) return;
+    hideBalancesPref = !!settings.hideBalances;
+    hideBalances = hideBalancesPref;
+    autoHideBalances = !!settings.autoHideBalances;
+    pinBalanceBar = !!settings.pinBalanceBar;
+    btcSweepOn = !!settings.btcSweep;
+    reduceBalanceMotion = !!settings.reduceBalanceMotion;
+    showOnThisDay = settings.onThisDay !== false;
+    showQuotes = settings.literaryQuotes !== false;
+    notifWotFilter = wotFilterFor(settings, pubkey);
+    askMuteReason = settings.muteReasonPrompt !== false;
+    document.documentElement.classList.toggle('reduce-balance-motion', reduceBalanceMotion);
+    fiatCurrency = settings.fiatCurrency || 'USD';
+    fiatOff = settings.fiatDisabled === true;
+    syncFiatControls();
+    zapFlash = settings.zapFlash !== false;
+    defaultZapSats = resolveZapDefault(settings, pubkey);
+    defaultZapMessage = resolveZapMessage(settings, pubkey);
+    largeSendSats = resolveLargeSendSats(settings);
+    defaultZapIsOwn = !!(settings.zapDefaultBy && settings.zapDefaultBy[pubkey]);
+    applyResolvedTheme(settings);
+    applyHideBalances();
+    if (settings.language && I18N && I18N.CACHE_KEY && typeof I18N.resolveSetting === 'function') {
+      try { localStorage.setItem(I18N.CACHE_KEY, I18N.resolveSetting(settings.language)); } catch (_) {}
+    }
+    if (!$('view-settings').classList.contains('hidden')) {
+      renderSettings();
+    } else if (!$('view-main').classList.contains('hidden')) {
+      renderMain();
+    }
+  }
+
+  async function renderSettingsSyncStatus() {
+    const toggle = $('settings-sync-toggle');
+    const status = $('settings-sync-status');
+    const nowBtn = $('settings-sync-now');
+    const delBtn = $('settings-sync-delete');
+    if (!toggle || !status) return;
+    const sync = await call({ type: 'SIDECAR_GET_SETTINGS_SYNC' }).catch(() => null);
+    if (!sync) return;
+    const pk = state.activePubkey;
+    toggle.checked = sync.enabled !== false;
+    if (nowBtn) nowBtn.disabled = !pk;
+    if (delBtn) delBtn.disabled = !pk;
+    if (!pk) {
+      status.textContent = t('Add an account to sync settings.');
+    } else if (sync.enabled === false) {
+      status.textContent = t('Sync is off on this browser.');
+    } else if (sync.lastSyncedAt && sync.lastSyncedAt[pk]) {
+      status.textContent = t('Last synced {{when}}', { when: relativeTime(sync.lastSyncedAt[pk]) });
+    } else {
+      status.textContent = t('Not synced yet.');
+    }
+  }
+
+  async function pushSettingsSync(pubkey, opts) {
+    if (!SETTINGS_SYNC || !pubkey || state.locked || state.activePubkey !== pubkey) {
+      return { ok: false, skipped: true };
+    }
+    if (_settingsSyncPushInFlight.has(pubkey)) return { ok: false, skipped: true };
+    _settingsSyncPushInFlight.add(pubkey);
+    try {
+      const sync = await call({ type: 'SIDECAR_GET_SETTINGS_SYNC' });
+      if (!opts?.force && sync.enabled === false) return { ok: false, skipped: true };
+      const settings = await call({ type: 'SIDECAR_GET_SETTINGS' });
+      const reactionUse = await loadReactionUse(pubkey);
+      const snapshot = SETTINGS_SYNC.extractLocalSnapshot(settings, reactionUse, pubkey, settingsSyncCaps());
+      const nowSec = Math.floor(Date.now() / 1000);
+      const appUpdatedAt = sync.appUpdatedAt || nowSec;
+      const accountUpdatedAt = (sync.accountUpdatedAt && sync.accountUpdatedAt[pubkey]) || nowSec;
+      const prevRemote = sync.lastRemote && sync.lastRemote[pubkey];
+      const payload = SETTINGS_SYNC.buildOutboundPayload({
+        localApp: snapshot.app,
+        localAccount: snapshot.account,
+        appUpdatedAt,
+        accountUpdatedAt,
+        lastRemote: prevRemote,
+      });
+      const plaintext = JSON.stringify(payload);
+      const ciphertext = await call({
+        type: 'SIDECAR_OWNER_ENCRYPT',
+        nip: 44,
+        peer: pubkey,
+        expectedPubkey: pubkey,
+        plaintext,
+      });
+      if (state.locked || state.activePubkey !== pubkey) return { ok: false, skipped: true };
+      // Check once more in case the user opted out while encrypting.
+      const checkBeforeSign = await call({ type: 'SIDECAR_GET_SETTINGS_SYNC' });
+      if (!opts?.force && checkBeforeSign.enabled === false) return { ok: false, skipped: true };
+      const prevAt = prevRemote && Number(prevRemote.createdAt);
+      const createdAt = prevAt && prevAt >= nowSec ? prevAt + 1 : nowSec;
+      const event = {
+        kind: 30078,
+        created_at: createdAt,
+        tags: [['d', SETTINGS_SYNC.SETTINGS_SYNC_DTAG], ['encryption', 'nip44']],
+        content: ciphertext,
+      };
+      const signed = await call({
+        type: 'SIDECAR_OWNER_SIGN',
+        event,
+        expectedPubkey: pubkey,
+        silentActivity: opts?.silentActivity !== false,
+      });
+      const relays = await postRelays(pubkey);
+      if (!relays.length) {
+        if (opts?.force) throw new Error(t('No relays configured.'));
+        return { ok: false, error: 'No relays' };
+      }
+      await publishToRelays(relays, signed);
+      // If the user clicked "Don't sync" while publish was in flight, clean up the event.
+      const checkAfter = await call({ type: 'SIDECAR_GET_SETTINGS_SYNC' });
+      if (!opts?.force && checkAfter.enabled === false) {
+        deleteSettingsSync(pubkey, { silent: true }).catch(() => {});
+        return { ok: false, skipped: true };
+      }
+      await call({
+        type: 'SIDECAR_UPDATE_SETTINGS_SYNC',
+        pubkey,
+        dirty: false,
+        noticeShown: true,
+        lastSyncedAt: signed.created_at,
+        lastPullAt: Math.floor(Date.now() / 1000),
+        lastRemote: {
+          eventId: signed.id,
+          createdAt: signed.created_at,
+          appUpdatedAt,
+          accountUpdatedAt,
+          unknownApp: (prevRemote && prevRemote.unknownApp) || {},
+          unknownAccount: (prevRemote && prevRemote.unknownAccount) || {},
+        },
+      });
+      renderSettingsSyncStatus().catch(() => {});
+      return { ok: true, event: signed };
+    } catch (e) {
+      if (opts?.force) throw e;
+      return { ok: false, error: (e && e.message) || 'Sync failed' };
+    } finally {
+      _settingsSyncPushInFlight.delete(pubkey);
+    }
+  }
+
+  async function pullSettingsSync(pubkey, opts) {
+    if (!SETTINGS_SYNC || !pubkey || state.locked || state.activePubkey !== pubkey) {
+      return { ok: false, skipped: true };
+    }
+    if (_settingsSyncPullInFlight.has(pubkey)) return { ok: false, skipped: true };
+    _settingsSyncPullInFlight.add(pubkey);
+    try {
+      const sync = await call({ type: 'SIDECAR_GET_SETTINGS_SYNC' });
+      if (!opts?.force && sync.enabled === false) return { ok: false, skipped: true };
+      const nowSec = Math.floor(Date.now() / 1000);
+      const lastPull = (sync.lastPullAt && sync.lastPullAt[pubkey]) || 0;
+      if (!opts?.force && lastPull && (nowSec - lastPull) * 1000 < SETTINGS_SYNC_PULL_COOLDOWN_MS) {
+        return { ok: true, skipped: true };
+      }
+      const relays = await backupReadRelays();
+      if (!relays.length) return { ok: false, skipped: true };
+      const { events, answered } = await poolQueryAnswered(
+        relays,
+        { kinds: [30078], authors: [pubkey], '#d': [SETTINGS_SYNC.SETTINGS_SYNC_DTAG] },
+        { capMs: BACKUP_READ_CAP_MS },
+      );
+      if (state.locked || state.activePubkey !== pubkey) return { ok: false, skipped: true };
+      const valid = [];
+      for (const ev of events || []) {
+        const v = SETTINGS_SYNC.validateEventEnvelope(ev, pubkey, NT.verifyEvent, Math.floor(Date.now() / 1000));
+        if (v.ok) valid.push({ ev, empty: v.empty });
+      }
+      valid.sort((a, b) => (b.ev.created_at - a.ev.created_at) || String(b.ev.id || '').localeCompare(String(a.ev.id || '')));
+      const newest = valid[0] || null;
+      if (!newest) {
+        if (answered) {
+          await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey, lastPullAt: nowSec });
+        }
+        return { ok: true, found: false };
+      }
+      if (newest.empty) {
+        await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey, lastPullAt: nowSec, lastRemote: null });
+        return { ok: true, found: false, deleted: true };
+      }
+      let parsed = null;
+      try {
+        const plain = await call({
+          type: 'SIDECAR_OWNER_DECRYPT',
+          nip: 44,
+          peer: pubkey,
+          expectedPubkey: pubkey,
+          ciphertext: newest.ev.content,
+        });
+        parsed = JSON.parse(plain);
+      } catch (_) {
+        await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey, lastPullAt: nowSec });
+        return { ok: false, error: 'Decrypt failed' };
+      }
+      const sanitized = SETTINGS_SYNC.sanitizePayload(parsed, settingsSyncCaps());
+      if (!sanitized) {
+        await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey, lastPullAt: nowSec });
+        return { ok: false, error: 'Invalid payload' };
+      }
+      const isFreshInstall = !sync.appUpdatedAt
+        && !Object.keys(sync.lastSyncedAt || {}).length
+        && !Object.keys(sync.lastPullAt || {}).length;
+      const patch = SETTINGS_SYNC.computeRestorePatch({
+        remote: sanitized,
+        localMeta: {
+          appUpdatedAt: sync.appUpdatedAt,
+          accountUpdatedAt: (sync.accountUpdatedAt && sync.accountUpdatedAt[pubkey]) || 0,
+        },
+        isFreshInstall,
+      });
+      const applied = patch.applyApp || patch.applyAccount;
+      const res = await call({
+        type: 'SIDECAR_APPLY_SYNCED_SETTINGS',
+        pubkey,
+        appPatch: patch.appPatch,
+        accountPatch: patch.accountPatch,
+        reactionUse: patch.reactionUse,
+        nextAppUpdatedAt: patch.nextAppUpdatedAt,
+        nextAccountUpdatedAt: patch.nextAccountUpdatedAt,
+        lastPullAt: nowSec,
+        lastSyncedAt: applied ? newest.ev.created_at : undefined,
+        clearDirty: applied && !(sync.dirty && sync.dirty[pubkey]),
+        noticeShown: applied ? true : undefined,
+        lastRemote: {
+          eventId: newest.ev.id,
+          createdAt: newest.ev.created_at,
+          appUpdatedAt: sanitized.appUpdatedAt,
+          accountUpdatedAt: sanitized.accountUpdatedAt,
+          unknownApp: sanitized.unknownApp,
+          unknownAccount: sanitized.unknownAccount,
+        },
+      });
+      if (applied && res && res.ok) {
+        applySyncedSettingsToPanel(res.settings, pubkey);
+        if (isFreshInstall || opts?.announce) {
+          toast(t('Settings restored from your relays'), 'success');
+        }
+      }
+      renderSettingsSyncStatus().catch(() => {});
+      return { ok: true, found: true, applied };
+    } catch (e) {
+      if (opts?.force) throw e;
+      return { ok: false, error: (e && e.message) || 'Pull failed' };
+    } finally {
+      _settingsSyncPullInFlight.delete(pubkey);
+    }
+  }
+
+  async function deleteSettingsSync(pubkey, opts) {
+    if (!SETTINGS_SYNC || !pubkey) return { ok: false };
+    cancelPendingSettingsSync();
+    const sync = await call({ type: 'SIDECAR_GET_SETTINGS_SYNC' }).catch(() => ({}));
+    const prevAt = sync.lastRemote && sync.lastRemote[pubkey] && Number(sync.lastRemote[pubkey].createdAt);
+    let at = Math.floor(Date.now() / 1000);
+    if (prevAt && prevAt >= at) at = prevAt + 1;
+    const sign = (event) => call({
+      type: 'SIDECAR_OWNER_SIGN',
+      event,
+      expectedPubkey: pubkey,
+      silentActivity: true,
+    });
+    const tombstone = await sign({
+      kind: 30078,
+      created_at: at,
+      tags: [['d', SETTINGS_SYNC.SETTINGS_SYNC_DTAG]],
+      content: '',
+    });
+    const req = await sign({
+      kind: 5,
+      created_at: at,
+      tags: [['a', '30078:' + pubkey + ':' + SETTINGS_SYNC.SETTINGS_SYNC_DTAG], ['k', '30078']],
+      content: '',
+    });
+    const relays = await backupReadRelays();
+    if (relays.length) {
+      await publishToRelays(relays, tombstone);
+      try { await publishToRelays(relays, req); } catch (_) {}
+    }
+    await call({
+      type: 'SIDECAR_UPDATE_SETTINGS_SYNC',
+      pubkey,
+      dirty: false,
+      lastSyncedAt: null,
+      lastRemote: null,
+      enabled: opts && typeof opts.disable === 'boolean' ? !opts.disable : undefined,
+      noticeShown: opts && opts.disable ? true : undefined,
+    });
+    renderSettingsSyncStatus().catch(() => {});
+    return { ok: true };
+  }
+
+  function showSettingsSyncOptOutNotice(pubkey) {
+    if (_settingsSyncNotice && _settingsSyncNotice.pubkey === pubkey && _settingsSyncNotice.card.isConnected) return;
+    dismissSettingsSyncNotice();
+    const host = document.getElementById('toasts');
+    if (!host) return;
+    const card = h('div', { className: 'toast settings-sync-notice', role: 'status' });
+    const head = h('div', { className: 'settings-sync-notice-head' }, [
+      icon('cloud'),
+      h('span', { className: 'settings-sync-notice-title', textContent: t('Syncing preferences to your relays') }),
+    ]);
+    const body = h('div', {
+      className: 'settings-sync-notice-body',
+      textContent: t('Encrypted so only you can read them. Change this anytime in Settings.'),
+    });
+    const optOut = h('button', {
+      type: 'button',
+      className: 'ghost',
+      id: 'settings-sync-optout-btn',
+      textContent: t('Don’t sync'),
+    });
+    const okBtn = h('button', {
+      type: 'button',
+      className: 'secondary',
+      textContent: t('Keep syncing'),
+    });
+    const close = () => {
+      if (!card.isConnected || card.classList.contains('is-closing')) return;
+      card.classList.add('is-closing');
+      setTimeout(() => card.remove(), 200);
+      if (_settingsSyncNotice && _settingsSyncNotice.card === card) _settingsSyncNotice = null;
+    };
+    optOut.addEventListener('click', async () => {
+      cancelPendingSettingsSync();
+      const prev = await call({ type: 'SIDECAR_GET_SETTINGS_SYNC' }).catch(() => ({}));
+      await call({
+        type: 'SIDECAR_UPDATE_SETTINGS_SYNC',
+        enabled: false,
+        noticeShown: true,
+        pubkey,
+        dirty: false,
+      }).catch(() => {});
+      if (prev && prev.lastSyncedAt && prev.lastSyncedAt[pubkey]) {
+        deleteSettingsSync(pubkey, { silent: true }).catch(() => {});
+      }
+      renderSettingsSyncStatus().catch(() => {});
+      toast(t('Settings sync turned off'), 'success');
+    });
+    okBtn.addEventListener('click', async () => {
+      close();
+      await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', noticeShown: true }).catch(() => {});
+    });
+    card.append(head, body, h('div', { className: 'settings-sync-notice-actions' }, [optOut, okBtn]));
+    host.appendChild(card);
+    requestAnimationFrame(() => card.classList.add('show'));
+    _settingsSyncNotice = { card, pubkey, close };
+  }
+
+  function queueSettingsSyncPush(pubkey, sync) {
+    if (!SETTINGS_SYNC || !pubkey || state.locked || state.activePubkey !== pubkey) return;
+    if (!sync || sync.enabled === false) return;
+    const isFirstSync = !sync.noticeShown && !(sync.lastSyncedAt && sync.lastSyncedAt[pubkey]);
+    if (_settingsSyncPushTimer) clearTimeout(_settingsSyncPushTimer);
+    if (isFirstSync) {
+      showSettingsSyncOptOutNotice(pubkey);
+      _settingsSyncPushTimer = setTimeout(() => {
+        _settingsSyncPushTimer = null;
+        dismissSettingsSyncNotice();
+        pushSettingsSync(pubkey).catch(() => {});
+      }, SETTINGS_SYNC_FIRST_GRACE_MS);
+    } else {
+      _settingsSyncPushTimer = setTimeout(() => {
+        _settingsSyncPushTimer = null;
+        pushSettingsSync(pubkey).catch(() => {});
+      }, SETTINGS_SYNC_DEBOUNCE_MS);
+    }
+  }
+
+  function scheduleSettingsSyncPull(pubkey) {
+    if (!SETTINGS_SYNC || !pubkey || state.locked) return;
+    if (_settingsSyncPullTimer) clearTimeout(_settingsSyncPullTimer);
+    _settingsSyncPullTimer = setTimeout(async () => {
+      _settingsSyncPullTimer = null;
+      if (state.locked || state.activePubkey !== pubkey) return;
+      await pullSettingsSync(pubkey).catch(() => {});
+      if (state.locked || state.activePubkey !== pubkey) return;
+      const st = await call({ type: 'SIDECAR_GET_SETTINGS_SYNC' }).catch(() => null);
+      if (st && st.enabled !== false && st.dirty && st.dirty[pubkey]) {
+        queueSettingsSyncPush(pubkey, st);
+      }
+    }, 250);
+  }
+
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local' || !changes.sidecar_settings_sync) return;
+    const next = changes.sidecar_settings_sync.newValue;
+    const prev = changes.sidecar_settings_sync.oldValue;
+    if (!next || state.locked || !state.activePubkey) return;
+    const pk = state.activePubkey;
+    if (next.enabled === false) {
+      cancelPendingSettingsSync();
+      return;
+    }
+    if (!next.dirty || !next.dirty[pk]) return;
+    const becameDirty = !prev || !prev.dirty || !prev.dirty[pk];
+    const appMoved = prev && next.appUpdatedAt !== prev.appUpdatedAt;
+    const acctMoved = prev && ((next.accountUpdatedAt && next.accountUpdatedAt[pk]) !== (prev.accountUpdatedAt && prev.accountUpdatedAt[pk]));
+    if (becameDirty || appMoved || acctMoved) {
+      queueSettingsSyncPush(pk, next);
+    }
+  });
+
+  if ($('settings-sync-toggle')) {
+    $('settings-sync-toggle').addEventListener('change', async (e) => {
+      const on = e.target.checked;
+      if (!on) cancelPendingSettingsSync();
+      await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', enabled: on, noticeShown: true });
+      await renderSettingsSyncStatus();
+      if (on && state.activePubkey) {
+        const pk = state.activePubkey;
+        try {
+          const pulled = await pullSettingsSync(pk, { force: true });
+          const st = await call({ type: 'SIDECAR_GET_SETTINGS_SYNC' });
+          if (!pulled.applied && (st.dirty[pk] || !(st.lastSyncedAt && st.lastSyncedAt[pk]))) {
+            await pushSettingsSync(pk);
+          }
+        } catch (_) {}
+        await renderSettingsSyncStatus();
+      }
+    });
+  }
+
+  if ($('settings-sync-now')) {
+    $('settings-sync-now').addEventListener('click', async () => {
+      const pk = state.activePubkey;
+      if (!pk) return;
+      const btn = $('settings-sync-now');
+      btn.disabled = true;
+      btn.textContent = t('Syncing…');
+      try {
+        const pulled = await pullSettingsSync(pk, { force: true, announce: false });
+        if (!pulled.applied) {
+          await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey: pk, bumpTimestamps: true });
+          await pushSettingsSync(pk, { force: true });
+        }
+        toast(pulled.applied ? t('Settings restored from your relays') : t('Settings synced'), 'success');
+      } catch (e) {
+        toast((e && e.message) || t('Could not sync settings.'), 'error');
+      } finally {
+        btn.disabled = !state.activePubkey;
+        btn.textContent = t('Sync now');
+        renderSettingsSyncStatus().catch(() => {});
+      }
+    });
+  }
+
+  if ($('settings-sync-delete')) {
+    $('settings-sync-delete').addEventListener('click', () => {
+      const pk = state.activePubkey;
+      if (!pk) return;
+      openModal((modal) => {
+        const err = h('div', { className: 'error' });
+        const del = h('button', { className: 'danger', textContent: t('Remove from relays') });
+        const cancel = h('button', { className: 'ghost', textContent: t('Cancel') });
+        cancel.addEventListener('click', closeModal);
+        del.addEventListener('click', async () => {
+          del.disabled = true;
+          err.textContent = '';
+          try {
+            await deleteSettingsSync(pk, { disable: true });
+            closeModal();
+            toast(t('Synced settings removed from relays'), 'success');
+          } catch (e) {
+            del.disabled = false;
+            err.textContent = (e && e.message) || t('Could not remove synced settings.');
+          }
+        });
+        modal.append(
+          h('h3', { textContent: t('Remove synced settings from relays?') }),
+          h('p', {
+            className: 'hint',
+            textContent: t('Your local settings on this browser stay untouched. Sync will turn off on this browser so they are not re-uploaded automatically.'),
+          }),
+          err,
+          h('div', { className: 'actions' }, [del, cancel]),
+        );
+      });
+    });
   }
 
   // ---- vault export/import: every account's key + wallet connection, in one
