@@ -834,6 +834,82 @@ test('bottom text box can overhang past bottom edge to eliminate built-in bottom
   assert.equal(topBox.rect.top, 0, 'top edge stays flush at 0 without overhanging upward');
 });
 
+test('colorizer normalizes saturation/sepia state, grades pixels cleanly, and preserves alpha', () => {
+  assert.equal(M.normalizeColor(null), null);
+  assert.equal(M.normalizeColor({}), null);
+  assert.equal(M.normalizeColor({ saturation: 100, tone: 'none' }), null);
+  assert.equal(M.normalizeColor({ saturation: 100, tone: 'bogus' }), null);
+  assert.equal(M.hasColorEdits({ saturation: 100, tone: 'none' }), false);
+
+  assert.deepEqual(M.normalizeColor({ saturation: 0 }), { saturation: 0 });
+  assert.deepEqual(M.normalizeColor({ saturation: -25 }), { saturation: 0 });
+  assert.deepEqual(M.normalizeColor({ saturation: 140, tone: 'classic' }), { tone: 'classic' });
+  assert.deepEqual(M.normalizeColor({ saturation: 65, tone: 'warm' }), { saturation: 65, tone: 'warm' });
+  assert.equal(M.hasColorEdits({ tone: 'faded' }), true);
+
+  // Untouched color is a strict no-op
+  const sample = () => new Uint8ClampedArray([
+    40, 140, 220, 255,   // vivid cool blue
+    220, 60, 40, 128,    // semi-transparent red
+    20, 20, 20, 255,     // dark shadow
+    10, 200, 30, 0,      // fully transparent pixel (must stay untouched)
+  ]);
+
+  const noop = sample();
+  M.applyColorFilter(noop, { saturation: 100, tone: 'none' });
+  assert.deepEqual(Array.from(noop), Array.from(sample()));
+
+  // Saturation = 0 produces exact neutral grayscale while keeping alpha intact
+  const bw = sample();
+  M.applyColorFilter(bw, { saturation: 0 });
+  assert.equal(bw[0], bw[1]);
+  assert.equal(bw[1], bw[2]);
+  assert.equal(bw[3], 255);
+  assert.equal(bw[4], bw[5]);
+  assert.equal(bw[5], bw[6]);
+  assert.equal(bw[7], 128, 'preserves semi-transparent alpha');
+  assert.deepEqual(Array.from(bw.slice(12, 16)), [10, 200, 30, 0], 'leaves transparent pixel untouched');
+
+  // Partial saturation reduces chroma smoothly without collapsing to gray
+  const muted = sample();
+  M.applyColorFilter(muted, { saturation: 50 });
+  assert.ok(muted[2] > muted[0] && muted[2] < 220, 'blue channel moves toward luminance');
+  assert.ok(muted[0] > 40, 'red channel rises toward luminance');
+
+  // Every sepia tone yields warm R > G > B even on vivid blue, with distinct tonal personalities
+  const toneResults = {};
+  for (const id of ['classic', 'warm', 'faded', 'deep']) {
+    const buf = sample();
+    M.applyColorFilter(buf, { tone: id });
+    assert.ok(buf[0] > buf[1] && buf[1] > buf[2], `${id} produces warm sepia R > G > B on cool blue (${buf[0]},${buf[1]},${buf[2]})`);
+    assert.equal(buf[7], 128, `${id} preserves alpha`);
+    assert.deepEqual(Array.from(buf.slice(12, 16)), [10, 200, 30, 0], `${id} leaves transparent pixel untouched`);
+    toneResults[id] = Array.from(buf);
+  }
+  // Faded lifts dark shadows higher than Deep (Espresso)
+  assert.ok(toneResults.faded[8] > toneResults.deep[8] + 20, 'faded lifts shadow luminance above espresso');
+  // Warm (Amber) has stronger red-minus-blue warmth than Faded
+  const warmSpread = toneResults.warm[0] - toneResults.warm[2];
+  const fadedSpread = toneResults.faded[0] - toneResults.faded[2];
+  assert.ok(warmSpread > fadedSpread + 15, 'amber is noticeably warmer than faded');
+
+  // Combining sepia tone with saturation = 0 yields pure monochrome (R == G == B) while preserving tone curve
+  const fadedBw = sample();
+  M.applyColorFilter(fadedBw, { tone: 'faded', saturation: 0 });
+  assert.equal(fadedBw[8], fadedBw[9]);
+  assert.equal(fadedBw[9], fadedBw[10]);
+  assert.ok(fadedBw[8] > 45, 'faded B&W retains lifted matte shadows');
+
+  // State serialization, hasMemeEdits, and hasUnsavedChanges track color cleanly
+  const colorOnly = M.serializeMemeState([], { color: { saturation: 60, tone: 'classic' } });
+  assert.equal(M.hasMemeEdits(colorOnly), true);
+  assert.deepEqual(M.deserializeState(colorOnly).color, { saturation: 60, tone: 'classic' });
+  const baseline = M.serializeMemeState([], {});
+  assert.equal(M.hasUnsavedChanges(colorOnly, baseline), true);
+  assert.equal(M.hasUnsavedChanges(colorOnly, M.deserializeState(colorOnly)), false);
+});
+
+
 
 
 
