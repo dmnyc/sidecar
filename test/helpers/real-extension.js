@@ -458,6 +458,9 @@ async function startExtension({ relayDelayMs = 0, settings = {}, bare = false, c
     if (!add || !add.ok) throw new Error('adding the account failed: ' + JSON.stringify(add));
     await message({ type: 'SIDECAR_SET_RELAYS', relays: { [relay.url]: { read: true, write: true } } });
     await message({ type: 'SIDECAR_SET_SETTINGS', settings: { seasonalOffers: false, literaryQuotes: true, ...settings } });
+    // Fixture seeding is not a user preference change — clear settings-sync dirty state so
+    // unrelated browser/screenshot tests don't see a first-change opt-out toast on boot.
+    await evaluate(`new Promise((res) => chrome.storage.local.remove('sidecar_settings_sync', res))`);
     return handle;
   } catch (e) {
     cleanup();

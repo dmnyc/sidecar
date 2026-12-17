@@ -1091,6 +1091,17 @@
             <input type="file" id="import-vault-file" accept="application/json" class="hidden" />
           </div>
 
+          <div class="setting" id="settings-sync-setting">
+            <h4 data-i18n="Settings sync">Settings sync</h4>
+            <p class="hint" data-i18n="Encrypted preferences saved to your relays so themes, zap defaults, and custom clients follow you across browsers. Keys, PINs, wallets, and Auto Zaps stay local.">Encrypted preferences saved to your relays so themes, zap defaults, and custom clients follow you across browsers. Keys, PINs, wallets, and Auto Zaps stay local.</p>
+            <label class="toggle-row"><input type="checkbox" id="settings-sync-toggle" /> <span data-i18n="Sync settings across browsers">Sync settings across browsers</span></label>
+            <p class="hint" id="settings-sync-status"></p>
+            <div class="vault-actions">
+              <button class="secondary" id="settings-sync-now" type="button" data-i18n="Sync now">Sync now</button>
+              <button class="ghost" id="settings-sync-delete" type="button" data-i18n="Remove from relays">Remove from relays</button>
+            </div>
+          </div>
+
         </div>
       </section>
 
@@ -1395,6 +1406,7 @@
   <script src="composer-core.js"></script>
   <script src="memeify.js"></script>
   <script src="zap-activity-chart.js"></script>
+  <script src="settings-sync.js"></script>
   <script src="sidepanel.js"></script>
   <script src="stream-core.js?v=cocktail-names"></script>
   <script src="stream-chat.js"></script><script src="stream-details.js"></script><script src="streams.js"></script>
