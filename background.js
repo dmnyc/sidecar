@@ -378,6 +378,65 @@ async function logActivity(entry) {
   await sset({ [ACTIVITY_KEY]: cur });
 }
 
+// ---- NIP-78 settings sync metadata (sidecar_settings_sync) ----
+// Stored separately from sidecar_settings so timestamp/dirty bookkeeping never triggers
+// sidecar_settings change listeners. Only allowlisted preference changes mark sync dirty;
+// local-only settings (panelZoom, settingsSectionsOpen, dev*, autoZapBy, etc.) never do.
+const SETTINGS_SYNC_KEY = 'sidecar_settings_sync';
+const SYNCED_APP_SETTING_KEYS = new Set([
+  'language', 'seasonalOffers', 'reduceBalanceMotion', 'onThisDay', 'literaryQuotes', 'zapFlash',
+  'fiatCurrency', 'fiatDisabled', 'hideBalances', 'autoHideBalances', 'pinBalanceBar',
+  'largeSendSats', 'btcSweep', 'customClients', 'reuseClientTab', 'showPayButton',
+  'payPillAnywhere', 'weblnTakeover', 'composeInTab', 'replyMode', 'replyInOverlay',
+  'noteCountdown', 'noteCountdownSecs', 'showClientTag', 'videoImeta', 'imageBlurhash',
+  'muteReasonPrompt', 'liveVideoEnabled', 'autoLockMinutes', 'confirmDataSync', 'relaxPerAccount',
+  'theme', 'defaultClient',
+]);
+async function getSettingsSyncState() {
+  const raw = (await sget(SETTINGS_SYNC_KEY))[SETTINGS_SYNC_KEY] || {};
+  return {
+    enabled: raw.enabled !== false,
+    noticeShown: raw.noticeShown === true,
+    appUpdatedAt: Number(raw.appUpdatedAt) || 0,
+    accountUpdatedAt: { ...(raw.accountUpdatedAt || {}) },
+    dirty: { ...(raw.dirty || {}) },
+    lastSyncedAt: { ...(raw.lastSyncedAt || {}) },
+    lastPullAt: { ...(raw.lastPullAt || {}) },
+    lastRemote: { ...(raw.lastRemote || {}) },
+  };
+}
+async function markSettingsSyncDirty(scope, pubkey) {
+  try {
+    const st = await getSettingsSyncState();
+    const now = Math.floor(Date.now() / 1000);
+    const targetPk = pubkey || (await KS.getActivePubkey());
+    if (scope === 'app' || scope === 'both') st.appUpdatedAt = Math.max(now, (st.appUpdatedAt || 0) + 1);
+    if ((scope === 'account' || scope === 'both') && targetPk) {
+      st.accountUpdatedAt[targetPk] = Math.max(now, (Number(st.accountUpdatedAt[targetPk]) || 0) + 1);
+    }
+    if (targetPk) st.dirty[targetPk] = true;
+    await sset({ [SETTINGS_SYNC_KEY]: st });
+  } catch (_) {}
+}
+async function clearSettingsSyncForPubkey(pubkey) {
+  if (!pubkey) return;
+  try {
+    const st = await getSettingsSyncState();
+    delete st.accountUpdatedAt[pubkey];
+    delete st.dirty[pubkey];
+    delete st.lastSyncedAt[pubkey];
+    delete st.lastPullAt[pubkey];
+    delete st.lastRemote[pubkey];
+    await sset({ [SETTINGS_SYNC_KEY]: st });
+  } catch (_) {}
+}
+function isSilentSettingsSyncEvent(ev, message) {
+  if (!message || message.silentActivity !== true) return false;
+  if (!ev || ev.kind !== 30078 || !Array.isArray(ev.tags)) return false;
+  const dTags = ev.tags.filter((t) => Array.isArray(t) && t[0] === 'd');
+  return dTags.length === 1 && dTags[0][1] === 'sidecar:settings';
+}
+
 // ---- encrypted local stores (drafts, payment metadata) — audit M5/S1 ----
 // These two used to sit in chrome.storage.local as plaintext anyone with the
 // profile could read. They now live as { v: 1, enc: {iv, ct} } envelopes sealed
@@ -5547,6 +5606,7 @@ async function handleControl(message, sender, sendResponse) {
           const windows = { ...((await sget(AUTOZAP_WINDOW_KEY))[AUTOZAP_WINDOW_KEY] || {}) };
           if (windows[message.pubkey]) { delete windows[message.pubkey]; await sset({ [AUTOZAP_WINDOW_KEY]: windows }); }
         }
+        await clearSettingsSyncForPubkey(message.pubkey);
         const acts = (await sget(ACTIVITY_KEY))[ACTIVITY_KEY] || [];
         await sset({ [ACTIVITY_KEY]: acts.filter((e) => e.pubkey !== message.pubkey) });
         break;
@@ -5641,8 +5701,13 @@ async function handleControl(message, sender, sendResponse) {
           ? await KS.ownerSignAs(message.event, message.asPubkey)
           : await KS.ownerSign(message.event, message.expectedPubkey);
         // Log intentional Sidecar-authored signatures in Recent activity alongside
-        // NIP-07 signatures (skipping background auth / encrypted-draft plumbing).
-        if (result && !OWNER_ACTIVITY_SKIP_KINDS.has(result.kind)) {
+        // NIP-07 signatures (skipping background auth / encrypted-draft plumbing and
+        // silent background NIP-78 settings syncs).
+        const isSilentSettingsSync = message.silentActivity === true && result && result.kind === 30078
+          && Array.isArray(result.tags)
+          && result.tags.filter((t) => Array.isArray(t) && t[0] === 'd').length === 1
+          && result.tags.some((t) => Array.isArray(t) && t[0] === 'd' && t[1] === 'sidecar:settings');
+        if (result && !OWNER_ACTIVITY_SKIP_KINDS.has(result.kind) && !isSilentSettingsSync) {
           try {
             await logActivity({
               ts: Date.now(),
@@ -5742,6 +5807,7 @@ async function handleControl(message, sender, sendResponse) {
         if (message.on) map[message.pubkey] = true;
         else delete map[message.pubkey];
         await sset({ sidecar_settings: { ...prev, nip65OnlyBy: map } });
+        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('account', message.pubkey);
         result = { ok: true };
         break;
       }
@@ -5761,6 +5827,7 @@ async function handleControl(message, sender, sendResponse) {
         const map = { ...(prev.notifWotFilterBy || {}) };
         map[message.pubkey] = message.on === true;
         await sset({ sidecar_settings: { ...prev, notifWotFilterBy: map } });
+        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('account', message.pubkey);
         result = { ok: true };
         break;
       }
@@ -5770,6 +5837,7 @@ async function handleControl(message, sender, sendResponse) {
         if (message.on) delete map[message.pubkey];
         else map[message.pubkey] = true;
         await sset({ sidecar_settings: { ...prev, notifBootstrapOffBy: map } });
+        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('account', message.pubkey);
         result = { ok: true };
         break;
       }
@@ -5799,6 +5867,7 @@ async function handleControl(message, sender, sendResponse) {
         if (POW_BITS.includes(bits)) map[message.pubkey] = bits;
         else delete map[message.pubkey];
         await sset({ sidecar_settings: { ...prev, powBy: map } });
+        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('account', message.pubkey);
         result = { ok: true };
         break;
       }
@@ -5808,6 +5877,7 @@ async function handleControl(message, sender, sendResponse) {
         if (message.theme) map[message.pubkey] = message.theme;
         else delete map[message.pubkey];
         await sset({ sidecar_settings: { ...prev, themeBy: map } });
+        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('account', message.pubkey);
         result = { ok: true };
         break;
       }
@@ -5825,6 +5895,7 @@ async function handleControl(message, sender, sendResponse) {
         if (message.theme) map[message.pubkey] = season;
         else delete map[message.pubkey];
         await sset({ sidecar_settings: { ...prev, seasonalBy: map } });
+        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('account', message.pubkey);
         result = { ok: true };
         break;
       }
@@ -5836,6 +5907,7 @@ async function handleControl(message, sender, sendResponse) {
         if (message.client) map[message.pubkey] = message.client;
         else delete map[message.pubkey]; // back to following the global
         await sset({ sidecar_settings: { ...prev, defaultClientBy: map } });
+        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('account', message.pubkey);
         result = { ok: true };
         break;
       }
@@ -5864,6 +5936,7 @@ async function handleControl(message, sender, sendResponse) {
         if (moved) scrubClientChoice(next, message.replaceKey);
         await sset({ sidecar_settings: next });
         refreshReplyPageMenu();
+        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('app');
         result = { ok: true, key };
         break;
       }
@@ -5875,6 +5948,7 @@ async function handleControl(message, sender, sendResponse) {
         scrubClientChoice(next, message.key);
         await sset({ sidecar_settings: next });
         refreshReplyPageMenu();
+        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('app');
         result = { ok: true };
         break;
       }
@@ -5942,6 +6016,7 @@ async function handleControl(message, sender, sendResponse) {
           delete map[message.pubkey];
           await sset({ sidecar_settings: { ...prev, zapDefaultBy: map } });
         }
+        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('account', message.pubkey);
         result = { ok: true };
         break;
       }
@@ -5956,6 +6031,7 @@ async function handleControl(message, sender, sendResponse) {
         if (clean) map[message.pubkey] = clean;
         else delete map[message.pubkey];
         await sset({ sidecar_settings: { ...prev, zapMessageBy: map } });
+        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('account', message.pubkey);
         result = { ok: true, message: clean };
         break;
       }
@@ -6005,7 +6081,155 @@ async function handleControl(message, sender, sendResponse) {
         }
         // Push the pay-pill setting to content scripts so it toggles live.
         pushPageSettings(merged);
+        if (message.settings && typeof markSettingsSyncDirty === 'function') {
+          const changedKeys = Object.keys(message.settings);
+          if (changedKeys.some((k) => SYNCED_APP_SETTING_KEYS.has(k))) {
+            const hasAcct = changedKeys.includes('theme') || changedKeys.includes('defaultClient');
+            await markSettingsSyncDirty(hasAcct ? 'both' : 'app');
+          }
+        }
         result = merged;
+        break;
+      }
+      case 'SIDECAR_GET_SETTINGS_SYNC': {
+        result = await getSettingsSyncState();
+        break;
+      }
+      case 'SIDECAR_UPDATE_SETTINGS_SYNC': {
+        if (message.markAccountDirty && message.pubkey && /^[0-9a-f]{64}$/.test(message.pubkey)) {
+          await markSettingsSyncDirty('account', message.pubkey);
+          result = await getSettingsSyncState();
+          break;
+        }
+        const st = await getSettingsSyncState();
+        if (typeof message.enabled === 'boolean') st.enabled = message.enabled;
+        if (typeof message.noticeShown === 'boolean') st.noticeShown = message.noticeShown;
+        const pk = message.pubkey && /^[0-9a-f]{64}$/.test(message.pubkey) ? message.pubkey : null;
+        if (pk) {
+          if (typeof message.dirty === 'boolean') st.dirty[pk] = message.dirty;
+          if ('lastSyncedAt' in message) {
+            if (message.lastSyncedAt) st.lastSyncedAt[pk] = Number(message.lastSyncedAt) || 0;
+            else delete st.lastSyncedAt[pk];
+          }
+          if ('lastPullAt' in message) {
+            if (message.lastPullAt) st.lastPullAt[pk] = Number(message.lastPullAt) || 0;
+            else delete st.lastPullAt[pk];
+          }
+          if ('lastRemote' in message) {
+            if (message.lastRemote) st.lastRemote[pk] = message.lastRemote;
+            else delete st.lastRemote[pk];
+          }
+        }
+        if (message.bumpTimestamps && pk) {
+          const now = Math.floor(Date.now() / 1000);
+          st.appUpdatedAt = Math.max(now, (st.appUpdatedAt || 0) + 1);
+          st.accountUpdatedAt[pk] = Math.max(now, (Number(st.accountUpdatedAt[pk]) || 0) + 1);
+        }
+        await sset({ [SETTINGS_SYNC_KEY]: st });
+        result = st;
+        break;
+      }
+      case 'SIDECAR_APPLY_SYNCED_SETTINGS': {
+        const pk = message.pubkey;
+        if (!pk || !/^[0-9a-f]{64}$/.test(pk)) {
+          result = { ok: false, error: 'No account to restore settings for' };
+          break;
+        }
+        const prev = (await sget('sidecar_settings')).sidecar_settings || {};
+        const merged = { ...prev };
+        let touchedSettings = false;
+        let customClientsChanged = false;
+        if (message.appPatch && typeof message.appPatch === 'object') {
+          for (const [k, v] of Object.entries(message.appPatch)) {
+            if (!SYNCED_APP_SETTING_KEYS.has(k) && k !== 'replyInOverlay') continue;
+            merged[k] = v;
+            touchedSettings = true;
+            if (k === 'customClients') customClientsChanged = true;
+          }
+          if ('replyMode' in message.appPatch) {
+            const prevMode = resolveReplyMode(prev);
+            const nextMode = resolveReplyMode(merged);
+            merged.replyMode = nextMode;
+            merged.replyInOverlay = nextMode === 'overlay';
+            replyModePref = nextMode;
+            if ((prevMode === 'off') !== (nextMode === 'off')) {
+              if (nextMode === 'off') {
+                for (const tid of [...activeOverlayFrames.keys()]) hideOverlayInTab(tid);
+              }
+              createPayMenu();
+            }
+          }
+          if ('largeSendSats' in message.appPatch) {
+            merged.largeSendSats = largeSendLimit(merged);
+          }
+        }
+        if (message.accountPatch && typeof message.accountPatch === 'object') {
+          const ap = message.accountPatch;
+          const setOrDel = (mapKey, val, keepFn) => {
+            const map = { ...(merged[mapKey] || {}) };
+            if (keepFn(val)) map[pk] = val;
+            else delete map[pk];
+            merged[mapKey] = map;
+            touchedSettings = true;
+          };
+          if ('theme' in ap) setOrDel('themeBy', ap.theme, (v) => typeof v === 'string' && !!v);
+          if ('seasonal' in ap) setOrDel('seasonalBy', ap.seasonal, (v) => typeof v === 'string' && !!v);
+          if ('defaultClient' in ap) setOrDel('defaultClientBy', ap.defaultClient, (v) => typeof v === 'string' && !!v);
+          if ('defaultZapSats' in ap) setOrDel('zapDefaultBy', ap.defaultZapSats, (v) => Number.isFinite(v) && v >= 1);
+          if ('defaultZapMessage' in ap) {
+            const clean = sanitizeZapMessage(ap.defaultZapMessage);
+            setOrDel('zapMessageBy', clean, (v) => !!v);
+          }
+          if ('powBits' in ap) setOrDel('powBy', ap.powBits, (v) => POW_BITS.includes(Number(v)));
+          if ('notifWotFilter' in ap) {
+            const map = { ...(merged.notifWotFilterBy || {}) };
+            map[pk] = ap.notifWotFilter === true;
+            merged.notifWotFilterBy = map;
+            touchedSettings = true;
+          }
+          if ('notifBootstrapOff' in ap) setOrDel('notifBootstrapOffBy', ap.notifBootstrapOff === true, (v) => v === true);
+          if ('nip65Only' in ap) setOrDel('nip65OnlyBy', ap.nip65Only === true, (v) => v === true);
+        }
+        if (touchedSettings) {
+          // Never touch Auto Zaps during remote sync restore.
+          delete merged.autoZapBy;
+          if (prev.autoZapBy) merged.autoZapBy = prev.autoZapBy;
+          await sset({ sidecar_settings: merged });
+          if (merged.language !== prev.language) {
+            await self.SidecarI18n.reload();
+            createPayMenu();
+          }
+          if (customClientsChanged) refreshReplyPageMenu();
+          if (merged.autoLockMinutes !== prev.autoLockMinutes) {
+            await chrome.alarms.clear(AUTO_LOCK_ALARM);
+            bumpAutoLock();
+          }
+          if (prev.relaxPerAccount === true && merged.relaxPerAccount !== true) {
+            await RELAX.revokeOtherAccounts(await KS.getActivePubkey());
+            syncRelaxBadge();
+          }
+          pushPageSettings(merged);
+        }
+        if (message.reactionUse && typeof message.reactionUse === 'object') {
+          await sset({ ['sidecar_reaction_use:' + pk]: message.reactionUse });
+        }
+        const st = await getSettingsSyncState();
+        if (Number.isFinite(message.nextAppUpdatedAt) && message.nextAppUpdatedAt > (st.appUpdatedAt || 0)) {
+          st.appUpdatedAt = message.nextAppUpdatedAt;
+        }
+        if (Number.isFinite(message.nextAccountUpdatedAt) && message.nextAccountUpdatedAt > (Number(st.accountUpdatedAt[pk]) || 0)) {
+          st.accountUpdatedAt[pk] = message.nextAccountUpdatedAt;
+        }
+        if ('lastRemote' in message) {
+          if (message.lastRemote) st.lastRemote[pk] = message.lastRemote;
+          else delete st.lastRemote[pk];
+        }
+        if (message.lastPullAt) st.lastPullAt[pk] = Number(message.lastPullAt) || 0;
+        if (message.lastSyncedAt) st.lastSyncedAt[pk] = Number(message.lastSyncedAt) || 0;
+        if (message.clearDirty) st.dirty[pk] = false;
+        if (typeof message.noticeShown === 'boolean') st.noticeShown = message.noticeShown;
+        await sset({ [SETTINGS_SYNC_KEY]: st });
+        result = { ok: true, settings: merged, sync: st };
         break;
       }
       case 'SIDECAR_GET_PERMISSIONS':
