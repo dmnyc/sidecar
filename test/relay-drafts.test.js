@@ -131,6 +131,16 @@ test('a plain note goes out and comes back the same', () => {
   assert.deepEqual(plain(SC.draftToEvent(draft, { selfPubkey: PK, NT, now: 5, clientTag: false }).tags), [['p', ALICE]]);
 });
 
+test('hashtags become t tags in the draft, in the order Post writes them', () => {
+  const npub = NT.nip19.npubEncode(ALICE);
+  const draft = { text: 'Testing the #EditorLab with nostr:' + npub + ' #nostr', media: [{ url: 'https://img.example/a.jpg', isVideo: false, alt: 'a cat' }] };
+  const ev = plain(SC.draftToEvent(draft, { selfPubkey: PK, NT, now: 5 }));
+  assert.deepEqual(ev.tags.map((tg) => tg[0]), ['client', 'p', 't', 't', 'imeta']);
+  assert.deepEqual(ev.tags.filter((tg) => tg[0] === 't'), [['t', 'editorlab'], ['t', 'nostr']]);
+  // The tags come from the words, so the draft opens again exactly as written.
+  assert.deepEqual(plain(SC.draftFromEvent(ev, PK)), draft);
+});
+
 test('a reply with pictures, a described image and a video comes back with its target and its strip', () => {
   const ref = 'nostr:' + NT.nip19.neventEncode({ id: 'c'.repeat(64), author: BOB, relays: [] });
   const target = { id: NOTE, pubkey: ALICE, kind: 1, tags: [['e', ROOT_ID, '', 'root'], ['p', BOB]], content: 'the note' };

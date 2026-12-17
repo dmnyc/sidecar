@@ -6401,6 +6401,9 @@ window.SidecarCore = (function () {
         ...(o.clientTag === false ? [] : [['client', 'Sidecar']]),
         ...body.p,
         ...body.q,
+        // The hashtags, as both composers' Post writes them: a relay draft opened and
+        // published elsewhere carries the same t tags the note would have.
+        ...body.t,
         ...imetaTagsForMedia(media, { videoImeta: o.videoImeta, blurhash: o.blurhash }),
       ],
       content: composeNoteContent(text, media),
