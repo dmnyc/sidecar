@@ -17,6 +17,13 @@
   const MIN_WIDTH = 0.2;
   const MAX_WIDTH = 0.96;
   const SIZE_STEP = 0.014;
+  const MIN_BOX_X = 0.06;
+  const MAX_BOX_X = 0.94;
+  const MIN_BOX_Y = 0.06;
+  // Allow y all the way to the bottom edge; measureBoxLayout clamps the pixel center using
+  // bottomOverhang so built-in vertical box padding + descender slack can overlap the bottom
+  // frame edge without letting captions leave the image.
+  const MAX_BOX_Y = 1;
   const MEME_ALIGNS = ['left', 'center', 'right'];
   const ALIGN_SET = new Set(MEME_ALIGNS);
   const SPAWN_SPOTS = [0.86, 0.14, 0.5, 0.32, 0.68];
@@ -466,8 +473,8 @@
     return {
       id: String(src.id || 'b1'),
       text: typeof src.text === 'string' ? src.text.slice(0, 400) : '',
-      x: clamp(src.x != null ? src.x : 0.5, 0.06, 0.94),
-      y: clamp(src.y != null ? src.y : 0.86, 0.06, 0.94),
+      x: clamp(src.x != null ? src.x : 0.5, MIN_BOX_X, MAX_BOX_X),
+      y: clamp(src.y != null ? src.y : 0.86, MIN_BOX_Y, MAX_BOX_Y),
       w: clamp(src.w != null ? src.w : DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH),
       size: clamp(src.size != null ? src.size : DEFAULT_SIZE, MIN_SIZE, MAX_SIZE),
       font: fontFor(src.font).id,
@@ -511,8 +518,8 @@
   }
 
   function snapBoxPosition(rawX, rawY, { stageWidth = 0, stageHeight = 0, thresholdPx = SNAP_THRESHOLD_PX, disabled = false } = {}) {
-    let x = clamp(rawX, 0.06, 0.94);
-    let y = clamp(rawY, 0.06, 0.94);
+    let x = clamp(rawX, MIN_BOX_X, MAX_BOX_X);
+    let y = clamp(rawY, MIN_BOX_Y, MAX_BOX_Y);
     let guideX = null;
     let guideY = null;
     if (disabled) return { x, y, guideX, guideY };
@@ -692,8 +699,15 @@
     const boxW = Math.min(imgW * 0.98, contentW + padX * 2);
     const boxH = Math.min(imgH * 0.98, totalH + padY * 2);
 
+    // Built-in vertical box padding plus the extra half-leading from lineHeight otherwise
+    // forces a gap above the bottom edge. Allow just that slack to overhang the bottom
+    // edge so captions can sit flush against the frame without clipping the letters.
+    const bottomOverhang = Math.min(padY + (lineHeight - fontPx) / 2, boxH * 0.25);
+    const minCy = boxH / 2;
+    const maxCy = Math.max(minCy, imgH - boxH / 2 + bottomOverhang);
+
     const cx = clamp(b.x * imgW, boxW / 2, Math.max(boxW / 2, imgW - boxW / 2));
-    const cy = clamp(b.y * imgH, boxH / 2, Math.max(boxH / 2, imgH - boxH / 2));
+    const cy = clamp(b.y * imgH, minCy, maxCy);
     const innerHalf = Math.max(0, boxW / 2 - padX);
     const textX = b.align === 'left'
       ? cx - innerHalf + strokePx * 0.5
@@ -2964,13 +2978,13 @@
                     const visW = clamp(startVisW + dxNorm, minVisW, maxVisW);
                     cur.w = clamp(visW - padNorm, MIN_WIDTH, MAX_WIDTH);
                     const actualVisW = Math.min(maxVisW, cur.w + padNorm);
-                    cur.x = clamp(anchorLeft + actualVisW / 2, 0.06, 0.94);
+                    cur.x = clamp(anchorLeft + actualVisW / 2, MIN_BOX_X, MAX_BOX_X);
                   } else {
                     const maxVisW = Math.min(0.98, Math.max(minVisW, anchorRight));
                     const visW = clamp(startVisW - dxNorm, minVisW, maxVisW);
                     cur.w = clamp(visW - padNorm, MIN_WIDTH, MAX_WIDTH);
                     const actualVisW = Math.min(maxVisW, cur.w + padNorm);
-                    cur.x = clamp(anchorRight - actualVisW / 2, 0.06, 0.94);
+                    cur.x = clamp(anchorRight - actualVisW / 2, MIN_BOX_X, MAX_BOX_X);
                   }
                   scheduleDraw();
                 };
@@ -3003,14 +3017,14 @@
                   const visW = clamp(r.width + delta, minVisW, maxVisW);
                   cur.w = clamp(visW - padNorm, MIN_WIDTH, MAX_WIDTH);
                   const actualVisW = Math.min(maxVisW, cur.w + padNorm);
-                  cur.x = clamp(anchorLeft + actualVisW / 2, 0.06, 0.94);
+                  cur.x = clamp(anchorLeft + actualVisW / 2, MIN_BOX_X, MAX_BOX_X);
                 } else {
                   const anchorRight = r.left + r.width;
                   const maxVisW = Math.min(0.98, Math.max(minVisW, anchorRight));
                   const visW = clamp(r.width - delta, minVisW, maxVisW);
                   cur.w = clamp(visW - padNorm, MIN_WIDTH, MAX_WIDTH);
                   const actualVisW = Math.min(maxVisW, cur.w + padNorm);
-                  cur.x = clamp(anchorRight - actualVisW / 2, 0.06, 0.94);
+                  cur.x = clamp(anchorRight - actualVisW / 2, MIN_BOX_X, MAX_BOX_X);
                 }
                 drawNow();
               });
@@ -3073,8 +3087,8 @@
               const startX = e.clientX;
               const startY = e.clientY;
               const startRect = latestRects.get(cur.id);
-              const origX = startRect ? clamp(startRect.left + startRect.width / 2, 0.06, 0.94) : cur.x;
-              const origY = startRect ? clamp(startRect.top + startRect.height / 2, 0.06, 0.94) : cur.y;
+              const origX = startRect ? clamp(startRect.left + startRect.width / 2, MIN_BOX_X, MAX_BOX_X) : cur.x;
+              const origY = startRect ? clamp(startRect.top + startRect.height / 2, MIN_BOX_Y, MAX_BOX_Y) : cur.y;
               let moved = false;
               const stageRect = stage.getBoundingClientRect();
               const onMove = (ev) => {
@@ -3104,8 +3118,8 @@
                   drawNow();
                   const endRect = latestRects.get(cur.id);
                   if (endRect) {
-                    cur.x = clamp(endRect.left + endRect.width / 2, 0.06, 0.94);
-                    cur.y = clamp(endRect.top + endRect.height / 2, 0.06, 0.94);
+                    cur.x = clamp(endRect.left + endRect.width / 2, MIN_BOX_X, MAX_BOX_X);
+                    cur.y = clamp(endRect.top + endRect.height / 2, MIN_BOX_Y, MAX_BOX_Y);
                   }
                   dragJustEnded = true;
                   setTimeout(() => { dragJustEnded = false; }, 0);
@@ -3123,10 +3137,13 @@
               const cur = boxes.find((b) => b.id === rect.id);
               if (!cur) return;
               const step = e.shiftKey ? 0.04 : 0.01;
-              if (e.key === 'ArrowLeft') { e.preventDefault(); cur.x = clamp(cur.x - step, 0.06, 0.94); scheduleDraw(); }
-              else if (e.key === 'ArrowRight') { e.preventDefault(); cur.x = clamp(cur.x + step, 0.06, 0.94); scheduleDraw(); }
-              else if (e.key === 'ArrowUp') { e.preventDefault(); cur.y = clamp(cur.y - step, 0.06, 0.94); scheduleDraw(); }
-              else if (e.key === 'ArrowDown') { e.preventDefault(); cur.y = clamp(cur.y + step, 0.06, 0.94); scheduleDraw(); }
+              const r = latestRects.get(cur.id);
+              const baseX = r ? clamp(r.left + r.width / 2, MIN_BOX_X, MAX_BOX_X) : cur.x;
+              const baseY = r ? clamp(r.top + r.height / 2, MIN_BOX_Y, MAX_BOX_Y) : cur.y;
+              if (e.key === 'ArrowLeft') { e.preventDefault(); cur.x = clamp(baseX - step, MIN_BOX_X, MAX_BOX_X); scheduleDraw(); }
+              else if (e.key === 'ArrowRight') { e.preventDefault(); cur.x = clamp(baseX + step, MIN_BOX_X, MAX_BOX_X); scheduleDraw(); }
+              else if (e.key === 'ArrowUp') { e.preventDefault(); cur.y = clamp(baseY - step, MIN_BOX_Y, MAX_BOX_Y); scheduleDraw(); }
+              else if (e.key === 'ArrowDown') { e.preventDefault(); cur.y = clamp(baseY + step, MIN_BOX_Y, MAX_BOX_Y); scheduleDraw(); }
               else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeBox(cur.id); }
               else if (e.key === 'Enter') { e.preventDefault(); selectBox(cur.id, true); }
             });
@@ -3139,6 +3156,16 @@
           el.style.top = (rect.top * 100).toFixed(3) + '%';
           el.style.width = (rect.width * 100).toFixed(3) + '%';
           el.style.height = (rect.height * 100).toFixed(3) + '%';
+          // When a box's bottom padding overhangs past the bottom of the frame, keep the
+          // corner scale handle anchored on the frame's bottom edge so stageOuter's overflow
+          // clip never hides it.
+          const scaleEl = el.querySelector('.meme-box-scale');
+          if (scaleEl) {
+            const overhang = rect.top + rect.height - 1;
+            scaleEl.style.bottom = overhang > 0 && rect.height > 0
+              ? `calc(${((overhang / rect.height) * 100).toFixed(3)}% - 8px)`
+              : '';
+          }
         }
       }
 
@@ -3972,6 +3999,10 @@
     MAX_WIDTH,
     MIN_SIZE,
     MAX_SIZE,
+    MIN_BOX_X,
+    MAX_BOX_X,
+    MIN_BOX_Y,
+    MAX_BOX_Y,
     MAX_BOXES,
     MIN_DIM,
     MAX_RATIO,
