@@ -1317,6 +1317,8 @@
   // fiatCurrency and zapFlash are: the zap rows are built synchronously inside a sheet
   // that is expected to open without a round trip.
   let defaultZapSats = ZAP_DEFAULT_SATS;
+  const ZAP_MESSAGE_MAX = 200;
+  let defaultZapMessage = '';
   let largeSendSats = null;
   // And whether that is this account's OWN amount or just the built-in 21. The row needs
   // the difference: an account that has chosen gets its chip, one that has not gets a [+]
@@ -2012,6 +2014,7 @@
     // Re-resolved on every state change, which includes an account switch — so the zap
     // rows drawn after a switch offer the amount belonging to whoever you switched to.
     defaultZapSats = resolveZapDefault(settings, state.activePubkey);
+    defaultZapMessage = resolveZapMessage(settings, state.activePubkey);
     largeSendSats = resolveLargeSendSats(settings);
     defaultZapIsOwn = !!(settings && settings.zapDefaultBy && state.activePubkey &&
       settings.zapDefaultBy[state.activePubkey]);
@@ -3774,7 +3777,7 @@
       // and on a 358px panel a row of taps beats a numeric keyboard covering half
       // the sheet. The fourth of them is the one set in Settings.
       const presets = zapPresetRow(amount);
-      const note = h('input', { type: 'text', className: 'status-input', placeholder: t('Message (optional)'), maxLength: 200 });
+      const note = h('input', { type: 'text', className: 'status-input', placeholder: t('Message (optional)'), maxLength: ZAP_MESSAGE_MAX, value: defaultZapMessage });
       const send = h('button', { className: 'primary', textContent: tSec('Send zap') });
       const zapGate = largeSendGate(send, { sats: () => parseInt(amount.value, 10) || 0, label: () => tSec('Send zap'), confirmLabel: tSec('Confirm'), refuse: (msg) => { zapErr.textContent = msg; } });
       amount.addEventListener('input', zapGate.paint);
@@ -3803,7 +3806,8 @@
           zapPanel.classList.add('hidden');
           paintPayState();
           amount.value = '';
-          note.value = '';
+          note.value = defaultZapMessage;
+          note.dispatchEvent(new Event('input'));
           zapGate.paint();
         }
         if (ownBolt) boltInFlight(zapBtn, true);
@@ -3852,7 +3856,10 @@
           // Send, unless another amount has been started since.
           if (!amount.value) {
             amount.value = String(sats);
-            if (!note.value) note.value = message;
+            if (!note.value || note.value === defaultZapMessage) {
+              note.value = message;
+              note.dispatchEvent(new Event('input'));
+            }
             zapGate.paint();
           }
           // The bar is the announcement. When another surface owns the panel the bar
@@ -3898,7 +3905,7 @@
         }
         zapHandoff.classList.toggle('hidden');
       });
-      zapForm.append(presets, note, h('div', { className: 'zap-inline' }, [amount, zapQrBtn, send]),
+      zapForm.append(presets, note, zapMessageSaver(note), h('div', { className: 'zap-inline' }, [amount, zapQrBtn, send]),
         zapDefaultSaver(amount, presets), zapErr);
       zapWrap.append(payTabs);  // first in the area; shown once there are two ways to pay
 
@@ -8360,6 +8367,47 @@
     return Math.min(ZAP_DEFAULT_MAX, n);
   }
 
+  function sanitizeZapMessage(v) {
+    if (typeof v !== 'string') return '';
+    return v.replace(/[\r\n\t]+/g, ' ').trim().slice(0, ZAP_MESSAGE_MAX);
+  }
+
+  // Per-account default zap message, never inherited across accounts (same isolation rule
+  // as resolveZapDefault above).
+  function resolveZapMessage(settings, pubkey) {
+    const by = (settings && settings.zapMessageBy) || null;
+    return sanitizeZapMessage(by && pubkey && by[pubkey]);
+  }
+
+  // Inline offer directly under a zap form's message input to save (or clear) the typed
+  // message as this account's default. Hidden with zero height whenever the field already
+  // matches the saved default so the zap card never grows when idle.
+  function zapMessageSaver(noteEl, stop) {
+    const btn = h('button', { className: 'zap-save-msg hidden', type: 'button' });
+    const sync = () => {
+      const clean = sanitizeZapMessage(noteEl.value);
+      const changed = clean !== defaultZapMessage;
+      btn.classList.toggle('hidden', !changed);
+      if (!changed) { btn.textContent = ''; return; }
+      btn.textContent = clean ? t('Save message as default') : t('Clear default message');
+    };
+    noteEl.addEventListener('input', sync);
+    btn.addEventListener('click', async (e) => {
+      if (stop) stop(e);
+      if (!state.activePubkey) return;
+      const clean = sanitizeZapMessage(noteEl.value);
+      noteEl.value = clean;
+      defaultZapMessage = clean;
+      await call({ type: 'SIDECAR_SET_ZAP_MESSAGE_FOR', pubkey: state.activePubkey, message: clean });
+      const field = $('default-zap-message');
+      if (field) field.value = clean;
+      sync();
+      toast(clean ? t('Default zap message saved') : t('Default zap message cleared'), 'success');
+    });
+    sync();
+    return btn;
+  }
+
   function zapMsats(ev) {
     const tags = (ev && ev.tags) || [];
     try {
@@ -12278,14 +12326,14 @@
       const who = zapSender(ev);
       const amount = satsInput('sats');
       const presets = zapPresetRow(amount, stop);
-      const comment = h('input', { type: 'text', className: 'status-input', placeholder: t('Message (optional)'), maxLength: 200 });
+      const comment = h('input', { type: 'text', className: 'status-input', placeholder: t('Message (optional)'), maxLength: ZAP_MESSAGE_MAX, value: defaultZapMessage });
       const send = h('button', { className: 'primary', type: 'button', textContent: t('Send zap') });
       const zapGate = largeSendGate(send, { sats: () => parseInt(amount.value, 10) || 0, label: () => tSec('Send zap'), confirmLabel: tSec('Confirm'), refuse: (msg) => { err.textContent = msg; } });
       amount.addEventListener('input', zapGate.paint);
       const status = h('div', { className: 'hint', textContent: t('Checking their lightning address…') });
       // Under the field it reads, so the offer to keep an amount sits with the amount.
       const doneHint = zapDoneHint(ev && ev.id);
-      zapForm.append(doneHint, status, presets, comment, h('div', { className: 'zap-inline' }, [amount, send]),
+      zapForm.append(doneHint, status, presets, comment, zapMessageSaver(comment, stop), h('div', { className: 'zap-inline' }, [amount, send]),
         zapDefaultSaver(amount, presets, stop));
 
       let addr = '';
@@ -12336,7 +12384,8 @@
         putAway();
         markNoteZap(ev && ev.id, 'start', from);
         amount.value = '';
-        comment.value = '';
+        comment.value = defaultZapMessage;
+        comment.dispatchEvent(new Event('input'));
         zapGate.paint();
         try {
           const client = await ensureNwc();
@@ -12374,7 +12423,10 @@
           err.textContent = e2.message;
           if (!amount.value) {
             amount.value = String(sats);
-            if (!comment.value) comment.value = message;
+            if (!comment.value || comment.value === defaultZapMessage) {
+              comment.value = message;
+              comment.dispatchEvent(new Event('input'));
+            }
             zapGate.paint();
           }
         }
@@ -16532,6 +16584,8 @@
     // read, so the field shows the number that would actually be offered — this
     // account's if it has one, otherwise the fallback.
     $('default-zap').value = String(resolveZapDefault(settings, state.activePubkey));
+    const msgField = $('default-zap-message');
+    if (msgField) msgField.value = resolveZapMessage(settings, state.activePubkey);
     $('autozap-max').value = String(azMax);
     $('autozap-daily-max').value = String(Number(azOwn.daily) || azMax * AUTOZAP_DAILY_MULT);
     $('autozap-max-row').classList.toggle('hidden', !$('autozap-toggle').checked);
@@ -32852,6 +32906,15 @@
     if (!state.activePubkey) return;
     await call({ type: 'SIDECAR_SET_ZAP_DEFAULT_FOR', pubkey: state.activePubkey, sats });
     toast(t('Default zap set to {{amount}} sats', { amount: fmtSats(sats) }), 'success');
+  });
+
+  $('default-zap-message').addEventListener('change', async (e) => {
+    const clean = sanitizeZapMessage(e.target.value);
+    e.target.value = clean;
+    defaultZapMessage = clean;
+    if (!state.activePubkey) return;
+    await call({ type: 'SIDECAR_SET_ZAP_MESSAGE_FOR', pubkey: state.activePubkey, message: clean });
+    toast(clean ? t('Default zap message saved') : t('Default zap message cleared'), 'success');
   });
 
   $('autozap-max').addEventListener('change', async (e) => {
