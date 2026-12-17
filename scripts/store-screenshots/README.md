@@ -7,13 +7,25 @@ Firefox set with the panel on the left where Firefox puts its sidebar.
 ## Every release: does the gallery need a pass?
 
 ```sh
-node scripts/store-screenshots/needed.js
+node scripts/store-screenshots/needed.js            # the latest v* tag against HEAD
+node scripts/store-screenshots/needed.js v1.20.4 BRANCH
 ```
 
-It lists the interface files that changed since the last release and exits 1 when there are any
-(the panel, its styles and themes, the pages that sit beside it, the approval card, icons, fonts).
-A hit means "regenerate and look", not "the gallery is wrong". If nothing changed, the live set
-stands. This is a step in the release checklist (`BROWSER_PARITY.md`).
+It draws the gallery twice, from the last release and from the commit being judged, with the same
+test keys, pretend wallet and plain stand-in for the client's page, and compares the pictures. Two
+drawings of one tree come out the same to the pixel, so the answer is certain: exit 0 means every
+image is the same and the live set stands; exit 1 names the images that changed, and the scenes
+inside them, and keeps both drawings to look at; exit 2 means it could not tell. It takes about three
+minutes and needs no password.
+
+An image counts as changed when it differs, or when a scene drawn into it does: the scenes are
+photographed at twice the size the gallery shows them, so a small real change can shrink out of
+sight in the image and still be measured in its scene.
+
+It cannot see the client's own page beside the two approval cards (a live site, not ours), or a
+change to what the capture photographs, which moves both drawings alike. When the capture changed
+since the tag it says so and exits 1. `--files-only` skips the drawing and lists the interface files
+that changed: a quick guess, not an answer.
 
 ## Making the final set
 
@@ -51,8 +63,7 @@ drift does not count and a changed line of text does. `capture-info.json` record
 `--only 1,3` (numbers, or names such as `wallets`) makes just those; `--only 4,5 --client-url ... --recipe ...`
 takes the client images again. The panel scenes the other images need are skipped, and the live client is not
 opened unless 4 or 5 is named. Images 4 and 5 are never judged unchanged by a run that skips them: whether the
-approval cards or the payment card changed is for you to say (`needed.js` and the diff will tell you), and if it
-did, name them.
+approval cards or the payment card changed is what `needed.js` measures, and if they did, name them.
 
 ## What is real and what is not
 

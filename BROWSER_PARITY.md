@@ -110,8 +110,9 @@ straight from 1.8.0 to 1.10.0. Consequences worth holding onto:
       screen, a theme or the zoom changed this release.
 - [ ] **Store screenshots check.** The gallery in the Chrome Web Store, on AMO and in the
       sidecar.top slideshow is one set, and it has to show the product as released. Run
-      `node scripts/store-screenshots/needed.js`: it lists the interface files that changed since the
-      last tag and exits 1 when there are any. On a hit, make the set on the release commit
+      `node scripts/store-screenshots/needed.js`: it draws the gallery from the last tag and from the
+      release commit, compares the pictures, and exits 1 when an image changed (or the capture
+      itself did). On a hit, make the set on the release commit
       (`node scripts/store-screenshots/run.js --release X.Y.Z …`, see
       `scripts/store-screenshots/README.md`), look at every image in `store/screenshots-X.Y.Z/chrome`
       and `/firefox`, and upload them to both stores and the site. No hit, no new set. A pull request
