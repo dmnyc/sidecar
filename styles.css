@@ -8363,13 +8363,16 @@ html.reduce-balance-motion .peek-bolt.zapping { animation: none; }
    this form is for, and a third filled control beside Send would compete with it.
    Its own row, because it has words — an inline slot in a 300px sheet is the mistake
    this panel keeps making. Absent, not disabled, when there is nothing to save. */
-.zap-save-default {
+.zap-save-default,
+.zap-save-msg {
   display: block; width: 100%; text-align: start;
   background: none; border: none; padding: 6px 0 0;
   font-family: var(--font-ui); font-size: 12px; font-weight: 600;
   color: var(--lav); cursor: pointer;
 }
-.zap-save-default:hover { color: var(--gold); text-decoration: underline; }
+.zap-save-default:hover,
+.zap-save-msg:hover { color: var(--gold); text-decoration: underline; }
+.zap-save-msg { padding: 2px 0 4px; }
 /* In the profile and stream zap card, which is centered, the line keeps its place while empty.
    Taking it away and bringing it back changed the card's height with every digit typed. */
 .peek-zap .zap-save-default.hidden { display: block !important; visibility: hidden; pointer-events: none; }

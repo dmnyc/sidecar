@@ -3147,6 +3147,13 @@ const AUTOZAP_DEFAULT_MAX = 100;
 // Matches ZAP_DEFAULT_MAX in sidepanel.js: a preset is for the zaps you send without
 // thinking, so four digits is the range worth having one tap away.
 const ZAP_DEFAULT_ABS_MAX = 9999;
+// Matches the maxLength=200 of zap note inputs across the panel. Strips line breaks
+// and tabs so a pasted multi-line string stays single-line in the form and zap request.
+const ZAP_MESSAGE_MAX = 200;
+function sanitizeZapMessage(raw) {
+  if (typeof raw !== 'string') return '';
+  return raw.replace(/[\r\n\t]+/g, ' ').trim().slice(0, ZAP_MESSAGE_MAX);
+}
 const AUTOZAP_ABS_MAX = 1000; // sats, per zap
 // A SINGLE PAYMENT THIS LARGE ALWAYS SHOWS THE CARD. A budget is an allowance for small
 // payments made without asking; no budget covers one of these, whatever it has left, and
@@ -5525,13 +5532,17 @@ async function handleControl(message, sender, sendResponse) {
         await clearSiteAccountsForPubkey(message.pubkey);
         await BASELINE.forget(message.pubkey); // don't leave overwrite baselines behind
         await new Promise((r) => chrome.storage.local.remove('sidecar_reaction_use:' + message.pubkey, r)); // its quick-reaction row
-        { // its Auto Zaps and what they spent today
+        { // its Auto Zaps, zap defaults, and what they spent today
           const prev = (await sget('sidecar_settings')).sidecar_settings || {};
-          if (prev.autoZapBy && prev.autoZapBy[message.pubkey]) {
-            const by = { ...prev.autoZapBy };
-            delete by[message.pubkey];
-            await sset({ sidecar_settings: { ...prev, autoZapBy: by } });
+          let next = null;
+          for (const key of ['autoZapBy', 'zapDefaultBy', 'zapMessageBy']) {
+            if (prev[key] && Object.prototype.hasOwnProperty.call(prev[key], message.pubkey)) {
+              const by = { ...prev[key] };
+              delete by[message.pubkey];
+              next = { ...(next || prev), [key]: by };
+            }
           }
+          if (next) await sset({ sidecar_settings: next });
           await recordAutoZap(null);
           const windows = { ...((await sget(AUTOZAP_WINDOW_KEY))[AUTOZAP_WINDOW_KEY] || {}) };
           if (windows[message.pubkey]) { delete windows[message.pubkey]; await sset({ [AUTOZAP_WINDOW_KEY]: windows }); }
@@ -5932,6 +5943,20 @@ async function handleControl(message, sender, sendResponse) {
           await sset({ sidecar_settings: { ...prev, zapDefaultBy: map } });
         }
         result = { ok: true };
+        break;
+      }
+      case 'SIDECAR_SET_ZAP_MESSAGE_FOR': {
+        if (!message.pubkey || !/^[0-9a-f]{64}$/.test(message.pubkey)) {
+          result = { ok: false, error: 'No account to set a zap message for' };
+          break;
+        }
+        const prev = (await sget('sidecar_settings')).sidecar_settings || {};
+        const map = { ...(prev.zapMessageBy || {}) };
+        const clean = sanitizeZapMessage(message.message);
+        if (clean) map[message.pubkey] = clean;
+        else delete map[message.pubkey];
+        await sset({ sidecar_settings: { ...prev, zapMessageBy: map } });
+        result = { ok: true, message: clean };
         break;
       }
       case 'SIDECAR_SET_SETTINGS': {
