@@ -227,6 +227,42 @@ test('overlay reply mounts over the page, preserves draft on Escape, restores it
     await page.cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: donePt.x, y: donePt.y, button: 'left', clickCount: 1 });
     await page.cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: donePt.x, y: donePt.y, button: 'left', clickCount: 1 });
     await waitForOverlayGone(x);
+
+    // Sidecar-authored reply is recorded in Recent activity with host 'Sidecar' and renders
+    // in the Activity tab's Recent activity pane — without polluting Connected sites.
+    const actResp = await x.message({ type: 'SIDECAR_GET_ACTIVITY' });
+    assert.equal(actResp && actResp.ok, true);
+    const hit = (actResp.result || []).find((e) => e.id === reply.id);
+    assert.ok(hit, 'published reply missing from SIDECAR_GET_ACTIVITY');
+    assert.equal(hit.host, 'Sidecar');
+    assert.equal(hit.method, 'signEvent');
+    assert.equal(hit.kind, 1);
+    assert.equal(hit.pubkey, x.me);
+    assert.equal('content' in hit, false);
+    assert.equal('tags' in hit, false);
+    assert.equal('sig' in hit, false);
+
+    await x.evaluate(`document.getElementById('tabbtn-activity').click()`);
+    await x.waitFor(`!document.getElementById('tab-activity').classList.contains('hidden')`, 5000);
+    await x.evaluate(`document.querySelector('#activity-subtabs [data-subtab="log"]').click()`);
+    await x.waitFor(`document.querySelectorAll('#activity-list .activity-item').length >= 1`, 5000);
+    const panelAct = await x.evaluate(`(() => {
+      const row = [...document.querySelectorAll('#activity-list .activity-item')].find((r) => r.title === ${JSON.stringify(reply.id)});
+      const sites = [...document.querySelectorAll('#sites-list .site-item')].map((r) => r.textContent);
+      return {
+        found: !!row,
+        label: row ? (row.querySelector('.item-label') || {}).textContent : '',
+        host: row ? (row.querySelector('.act-host') || {}).textContent : '',
+        actionTitle: row ? ((row.querySelector('.item-actions button') || {}).title || '') : '',
+        sidecarInSites: sites.some((s) => /sidecar/i.test(s)),
+      };
+    })()`);
+    assert.equal(panelAct.found, true, 'Sidecar reply row not rendered in #activity-list');
+    assert.equal(panelAct.label, 'Signed note');
+    assert.equal(panelAct.host, 'Sidecar');
+    assert.equal(panelAct.actionTitle, 'View this event');
+    assert.equal(panelAct.sidecarInSites, false, 'Sidecar must not appear in Connected sites');
+
     assert.deepEqual(x.errors, []);
   } finally {
     if (srv) await srv.close();

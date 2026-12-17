@@ -361,6 +361,16 @@ async function resolveSiteAccount(host) {
 // ---- signing activity log (newest first, capped) ----
 const ACTIVITY_KEY = 'sidecar_activity';
 const ACTIVITY_MAX = 200;
+// Background plumbing and encrypted-draft kinds that SIDECAR_OWNER_SIGN signs
+// automatically on the user's behalf. Skipping them keeps Recent activity
+// focused on intentional user actions and avoids leaking draft timing into the
+// unencrypted activity log.
+const OWNER_ACTIVITY_SKIP_KINDS = new Set([
+  22242, // NIP-42 relay auth
+  24242, // Blossom upload / delete auth
+  27235, // NIP-98 HTTP auth
+  31234, // NIP-37 encrypted relay drafts
+]);
 async function logActivity(entry) {
   const cur = (await sget(ACTIVITY_KEY))[ACTIVITY_KEY] || [];
   cur.unshift(entry);
@@ -5619,6 +5629,20 @@ async function handleControl(message, sender, sendResponse) {
         result = message.asPubkey
           ? await KS.ownerSignAs(message.event, message.asPubkey)
           : await KS.ownerSign(message.event, message.expectedPubkey);
+        // Log intentional Sidecar-authored signatures in Recent activity alongside
+        // NIP-07 signatures (skipping background auth / encrypted-draft plumbing).
+        if (result && !OWNER_ACTIVITY_SKIP_KINDS.has(result.kind)) {
+          try {
+            await logActivity({
+              ts: Date.now(),
+              host: 'Sidecar',
+              method: 'signEvent',
+              kind: result.kind,
+              pubkey: result.pubkey || ownerPk,
+              id: typeof result.id === 'string' ? result.id : undefined,
+            });
+          } catch (_) {}
+        }
         // Update the replaceable-event baseline after an owner sign too, so a follow,
         // mute, or profile write made in Sidecar doesn't leave a stale baseline behind.
         if (result && BASELINE.isTracked(result.kind)) {
