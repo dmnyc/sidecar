@@ -114,8 +114,8 @@ test('createBox defaults to bottom classic white/black caps Oswald, and cycles s
 
 test('clampBox and serialize/deserialize keep state valid and bounded', () => {
   const dirty = M.clampBox({ x: -5, y: 9, w: 0.01, size: 5, font: 'nope', ink: 'nope', caps: false, text: 'hi' });
-  assert.equal(dirty.x, 0.06);
-  assert.equal(dirty.y, 0.94);
+  assert.equal(dirty.x, M.MIN_BOX_X);
+  assert.equal(dirty.y, M.MAX_BOX_Y);
   assert.equal(dirty.w, M.MIN_WIDTH);
   assert.equal(dirty.size, M.MAX_SIZE);
   assert.equal(dirty.font, M.MEME_FONTS[0].id);
@@ -804,6 +804,36 @@ test('Size zoom viewport helpers clamp pan bounds, anchor cursor focus, and step
   assert.equal(M.formatZoomLabel(2), '2×');
   assert.equal(M.formatZoomLabel(4.02), '4×');
 });
+
+test('bottom text box can overhang past bottom edge to eliminate built-in bottom padding gap', () => {
+  const ctx = fakeCtx();
+
+  // Single-line caption dragged all the way down overhangs past 1.0 while keeping text center inside the frame
+  const bottomBox = M.createBox([], { id: 'bot', text: 'BOTTOM TEXT', x: 0.5, y: 1 });
+  const single = M.measureBoxLayout(ctx, bottomBox, 1000, 1000);
+  assert.ok(single.rect.top + single.rect.height > 1.02, `box bottom overhangs past frame (${single.rect.top + single.rect.height})`);
+  assert.ok(single.cy < 1000, `text line center stays inside image (${single.cy})`);
+  assert.ok(single.cy > 960, `text sits tight to bottom edge without mandatory gap (${single.cy})`);
+
+  // Multi-line caption places its last line at the same flush-to-bottom offset as a single-line caption
+  const twoLineBox = M.createBox([], { id: 'two', text: 'LINE ONE\nLINE TWO', x: 0.5, y: 1 });
+  const multi = M.measureBoxLayout(ctx, twoLineBox, 1000, 1000);
+  const multiLastLineY = multi.cy + multi.lineHeight / 2;
+  assert.ok(Math.abs(multiLastLineY - single.cy) < 0.01, `multi-line bottom line aligns identically (${multiLastLineY} vs ${single.cy})`);
+  assert.ok(multi.rect.top + multi.rect.height > 1.02, 'multi-line box bottom overhangs past frame');
+
+  // Small text on a tall portrait image reaches past the old 0.94 y cap via snapBoxPosition + clampBox
+  const snapped = M.snapBoxPosition(0.5, 1.2, { stageWidth: 200, stageHeight: 600 });
+  assert.equal(snapped.y, M.MAX_BOX_Y);
+  const tallSmall = M.measureBoxLayout(ctx, M.createBox([], { id: 'ts', text: 'TINY', x: 0.5, y: snapped.y, size: M.MIN_SIZE }), 400, 1200);
+  assert.ok(tallSmall.rect.top + tallSmall.rect.height > 1, 'small caption on tall image can overhang bottom edge');
+  assert.ok(tallSmall.cy > 1185 && tallSmall.cy < 1200, `small caption sits tight to bottom on tall image (${tallSmall.cy})`);
+
+  // Top edge clamping remains intact (box top never overhangs past 0)
+  const topBox = M.measureBoxLayout(ctx, M.createBox([], { id: 'top', text: 'TOP TEXT', x: 0.5, y: 0 }), 1000, 1000);
+  assert.equal(topBox.rect.top, 0, 'top edge stays flush at 0 without overhanging upward');
+});
+
 
 
 

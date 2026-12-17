@@ -292,12 +292,37 @@ test('panel composer: Memeify edits non-destructively without watermarks, accept
     assert.equal(inputScroll.overflowY, 'hidden', 'short text input hides vertical scrollbar');
     assert.ok(inputScroll.scrollH <= inputScroll.clientH + 1, 'short text input fits without vertical overflow: ' + JSON.stringify(inputScroll));
 
-    // Add up to the 5-box cap, confirm + disables at 5, then delete the 3 extra boxes back to 2
+    // Add up to the 5-box cap, confirm + disables at 5, test bottom-edge overhang drag, then delete the 3 extra boxes back to 2
     for (let n = 3; n <= 5; n++) {
       assert.ok(await x.evaluate(click('.meme-add-btn')));
       await x.waitFor(`document.querySelectorAll('.meme-box').length === ${n}`);
     }
     assert.equal(await x.evaluate(`document.querySelector('.meme-add-btn').disabled`), true, 'Add text disables at 5 boxes');
+    assert.ok(await x.evaluate(setVal('.meme-text-input', 'FLUSH BOTTOM')));
+    const bottomDrag = await x.evaluate(`(() => {
+      const box = document.querySelector('.meme-box.is-active');
+      const stage = document.querySelector('.meme-stage');
+      const outer = document.querySelector('.meme-stage-outer');
+      const scale = box.querySelector('.meme-box-scale');
+      const sr = stage.getBoundingClientRect();
+      const r = box.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      box.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 2, clientX: cx, clientY: cy }));
+      box.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 2, clientX: cx, clientY: sr.bottom + 40 }));
+      box.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 2, clientX: cx, clientY: sr.bottom + 40 }));
+      const afterBox = box.getBoundingClientRect();
+      const afterScale = scale.getBoundingClientRect();
+      const or = outer.getBoundingClientRect();
+      return {
+        styleBottomPct: parseFloat(box.style.top) + parseFloat(box.style.height),
+        boxOverhangPx: afterBox.bottom - sr.bottom,
+        scaleInsideOuter: afterScale.bottom <= or.bottom + 0.5 && afterScale.top >= or.top - 0.5,
+      };
+    })()`);
+    assert.ok(bottomDrag.styleBottomPct > 101, `bottom caption box overhangs frame bottom (${bottomDrag.styleBottomPct}%)`);
+    assert.ok(bottomDrag.boxOverhangPx > 2, `DOM box overlaps bottom edge of stage (${bottomDrag.boxOverhangPx}px)`);
+    assert.equal(bottomDrag.scaleInsideOuter, true, 'scale handle remains unclipped inside .meme-stage-outer when box overhangs bottom');
     for (let n = 4; n >= 2; n--) {
       assert.ok(await x.evaluate(click('.meme-box.is-active .meme-box-x')));
       await x.waitFor(`document.querySelectorAll('.meme-box').length === ${n}`);
