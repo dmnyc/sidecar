@@ -699,10 +699,10 @@
     const boxW = Math.min(imgW * 0.98, contentW + padX * 2);
     const boxH = Math.min(imgH * 0.98, totalH + padY * 2);
 
-    // Built-in box padding plus line-height/descender room below uppercase baselines can
-    // force a visible gap above the bottom edge. Allow the box outline to overhang past
-    // the bottom edge by roughly that slack so bottom captions can sit flush with the frame.
-    const bottomOverhang = Math.min(padY + fontPx * 0.3, boxH * 0.35);
+    // Built-in vertical box padding plus the extra half-leading from lineHeight otherwise
+    // forces a gap above the bottom edge. Allow just that slack to overhang the bottom
+    // edge so captions can sit flush against the frame without clipping the letters.
+    const bottomOverhang = Math.min(padY + (lineHeight - fontPx) / 2, boxH * 0.25);
     const minCy = boxH / 2;
     const maxCy = Math.max(minCy, imgH - boxH / 2 + bottomOverhang);
 
