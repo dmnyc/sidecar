@@ -145,7 +145,7 @@
   // which of its own filters (Recent, Following, Releases) was last open.
   let lastTrackSubFilter = 'recent';
   let musicSearch = '', musicSearchTimer = null, musicSearchResults = null, musicSearchBusy = false, musicSearchAbort = null;
-  let radioSearchQuery = '', radioSearchResults = [], radioSearchBusy = false, radioSearchLoaded = false, radioSearchAbort = null, radioSearchTimer = null, radioAddBusy = false;
+  let radioSearchQuery = '', radioSearchResults = [], radioSearchBusy = false, radioSearchLoaded = false, radioSearchFailed = false, radioSearchAbort = null, radioSearchTimer = null, radioAddBusy = false;
   let musicPool = null, musicSub = null, musicAbort = null, musicLoading = false, musicLoaded = false, musicGenreLoading = false, musicGenreLoadingCount = 0, musicReleaseLoading = false, musicGeneration = 0;
   const musicFetchedGenres = new Set();
   let musicFollows = null, musicFollowsLoading = false, musicReleaseDetail = null;
@@ -2006,7 +2006,7 @@
     clearTimeout(musicSearchTimer); musicSearchTimer = null;
     musicSearchAbort?.abort(); musicSearchAbort = null; musicSearchBusy = false;
     clearTimeout(radioSearchTimer); radioSearchTimer = null;
-    radioSearchAbort?.abort(); radioSearchAbort = null; radioSearchBusy = false;
+    radioSearchAbort?.abort(); radioSearchAbort = null; radioSearchBusy = false; radioSearchFailed = false;
     musicGeneration++;
     musicAbort?.abort(); musicAbort = null;
     musicSub?.close(); musicSub = null;
@@ -2542,7 +2542,7 @@
     if (!radioCore || !enabled || isLocked()) return;
     radioSearchAbort?.abort(); radioSearchAbort = null;
     const trimmed = String(query || '').trim();
-    radioSearchBusy = true;
+    radioSearchBusy = true; radioSearchFailed = false;
     directoryError('');
     paint();
     const controller = radioSearchAbort = new AbortController();
@@ -2555,6 +2555,8 @@
     } catch (_) {
       if (!controller.signal.aborted) {
         radioSearchResults = [];
+        // The error line says it; the empty-list text would claim the search ran and found nothing.
+        radioSearchFailed = true;
         directoryError(t('Could not search radio stations. Try again.'));
       }
     } finally {
@@ -2859,7 +2861,7 @@
       nodes.push(h);
       for (const st of results.slice(0, reveal.main)) nodes.push(buildRadioStationRow(st, combinedQueue, false));
     }
-    if (!saved.length && !results.length && !recent.length && !nodes.length) {
+    if (!saved.length && !results.length && !recent.length && !nodes.length && !radioSearchFailed) {
       const p = document.createElement('p'); p.className = 'stream-empty'; p.setAttribute('role', 'status');
       p.textContent = radioSearchBusy
         ? t('Searching radio stations…')
@@ -3608,7 +3610,7 @@
   const hideDirectory=document.createElement('button');
   hideDirectory.type='button';hideDirectory.className='stream-directory-hide ghost';// Named for where it goes: while the list is open the rest of the panel is hidden, so this is the way back.
   hideDirectory.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>';
-  const hideLabel=document.createElement('span');hideLabel.textContent=t('Back to Sidecar');hideDirectory.append(hideLabel);
+  const hideLabel=document.createElement('span');hideLabel.textContent=t('Back to Sidecar panel');hideDirectory.append(hideLabel);
   hideDirectory.addEventListener('click',()=>{closeFeed();(root.hidden?entry:feedToggle)?.focus();});directory.append(hideDirectory);
   let feedCloseTimer;
   function closeFeed() {

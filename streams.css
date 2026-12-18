@@ -231,7 +231,7 @@ html.reduce-motion #stream-title, html.reduce-balance-motion #stream-title { ani
 /* Its sheet is open: the bolt is pressed in, so pressing it again reads as closing it. */
 #stream-zap[aria-expanded="true"] { color:var(--gold); background:var(--hover-medium); }
 
-#stream-stop svg { width:16px; height:16px; display:block; }
+#stream-stop svg { width:18px; height:18px; display:block; }
 
 
 /* Stream payments stay below the player; profile biography cannot enlarge them. */
@@ -302,7 +302,6 @@ html.reduce-motion #stream-title, html.reduce-balance-motion #stream-title { ani
 
 #stream-zap-total[hidden] { display:none; }
 
-#stream-stop svg > rect:first-child { stroke:var(--muted); stroke-opacity:.55; }
 
 #stream-feed-toggle {
   display:flex; align-items:center; justify-content:center;
@@ -579,7 +578,6 @@ html.stream-chat-active #compose-menu { display:none; }
 #stream-dock :is(#stream-zap, #stream-chat-toggle, #stream-stop):not(:disabled):hover {
   color:var(--gold);
 }
-#stream-stop:hover svg > rect:first-child { stroke:currentColor; stroke-opacity:1; }
 
 .stream-chat-zap { border:0; border-radius:0; margin:0; padding:4px 0; }
 .stream-chat-zap .stream-chat-author { max-width:55%; font-size:12px; }
