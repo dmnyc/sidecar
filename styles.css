@@ -940,6 +940,55 @@ button { cursor: pointer; }
   background: var(--hover-medium);
 }
 #settings-logo { cursor: pointer; }
+/* Settings sync status in the Settings bar: a line of muted text with a cloud, no chrome
+   (a status is not a result). Sits just left of the close button. */
+.settings-sync-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  margin-right: 10px;
+  min-width: 0;
+  padding: 0 0 0 12px; /* keeps a long label off the logo; the label ellipsizes instead */
+  border: none;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: default;
+}
+.settings-sync-chip[hidden] { display: none; }
+.settings-sync-chip svg { width: 16px; height: 16px; flex-shrink: 0; }
+.settings-sync-chip-label { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.settings-sync-chip[data-state="syncing"] svg { animation: sync-pulse 1.4s ease-in-out infinite; }
+.settings-sync-chip[data-state="synced"],
+.settings-sync-chip[data-state="merged"] { color: var(--success); }
+.settings-sync-chip[data-state="pending"] { color: var(--warn); cursor: pointer; }
+.settings-sync-chip[data-state="pending"]:hover .settings-sync-chip-label { text-decoration: underline; }
+/* The gear outside Settings: a small dot while a settings write is on its way, amber
+   while one waits to retry. Drawn over the icon's corner, so nothing shifts. */
+#settings-btn { position: relative; }
+#settings-btn[data-sync-state]::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lav);
+  pointer-events: none;
+}
+#settings-btn[data-sync-state="syncing"]::after { animation: sync-pulse 1.4s ease-in-out infinite; }
+#settings-btn[data-sync-state="pending"]::after { background: var(--warn); }
+@keyframes sync-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) {
+  .settings-sync-chip[data-state="syncing"] svg,
+  #settings-btn[data-sync-state="syncing"]::after { animation: none; }
+}
+html.reduce-balance-motion .settings-sync-chip[data-state="syncing"] svg,
+html.reduce-balance-motion #settings-btn[data-sync-state="syncing"]::after { animation: none; }
 .account-stat-add-link {
   border: none;
   background: transparent;

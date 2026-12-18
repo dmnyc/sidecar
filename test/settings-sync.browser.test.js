@@ -183,3 +183,127 @@ test('NIP-78 settings sync: first-change opt-out, encrypted push, cross-browser 
     browserB.close();
   }
 });
+
+// Two browsers signed in as one account, editing at the same time:
+//   1. A changes the theme and publishes. B starts fresh and restores it.
+//   2. B changes the zap amount and publishes. A, which has not pulled since, changes the
+//      fiat currency: its push reads the relay first, finds B's write, takes B's zap amount,
+//      and publishes all three together. Nothing either browser changed is lost.
+//   3. B, pulling again, ends with A's currency and keeps its own zap amount.
+//   4. A removes the synced copy from the relays. B sees the removal and turns sync off
+//      instead of uploading the settings again.
+test('NIP-78 settings sync: two browsers editing at once both keep their changes', opts, async (t) => {
+  let A; let B;
+  try {
+    A = await startExtension();
+    B = await startExtension();
+  } catch (e) {
+    if (A) A.close();
+    if (e.skip) return t.skip(e.message);
+    throw e;
+  }
+  const isSettings = (e) => e.kind === 30078 && e.tags.some((tg) => tg[0] === 'd' && tg[1] === 'sidecar:settings');
+  const waitNewSettings = async (browser, seen, ms = 12000) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      const hit = browser.relay.events.filter(isSettings).find((e) => !seen.has(e.id));
+      if (hit) { seen.add(hit.id); return hit; }
+      await sleep(150);
+    }
+    return null;
+  };
+  const getSettings = async (b) => (await b.message({ type: 'SIDECAR_GET_SETTINGS' })).result;
+  const getSync = async (b) => (await b.message({ type: 'SIDECAR_GET_SETTINGS_SYNC' })).result;
+  // Sync on with the first-run notice already answered, so pushes go after the debounce.
+  const armSync = (b) => b.evaluate(`new Promise((res) => chrome.storage.local.set({ sidecar_settings_sync: { enabled: true, noticeShown: true } }, res))`);
+  try {
+    const me = A.me;
+    assert.equal(B.me, me, 'both browsers are the same account');
+    const seenA = new Set();
+    const seenB = new Set();
+
+    // 1. A publishes a theme; B restores it.
+    await armSync(A);
+    await A.reload();
+    await A.message({ type: 'SIDECAR_SET_THEME_FOR', pubkey: me, theme: 'metropolis' });
+    const e1 = await waitNewSettings(A, seenA);
+    assert.ok(e1, 'A publishes its theme');
+
+    await B.evaluate(`new Promise((res) => chrome.storage.local.remove('sidecar_settings_sync', res))`);
+    B.relay.events.push(e1);
+    seenB.add(e1.id);
+    await B.reload();
+    await B.waitFor(`document.documentElement.dataset.theme === 'metropolis'`, 10000);
+    await B.message({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', noticeShown: true });
+    const syncA = await getSync(A);
+    const syncB = await getSync(B);
+    assert.notEqual(syncA.writerId, syncB.writerId, 'each browser signs its writes with its own writer id');
+
+    // 2. B changes the zap amount and publishes.
+    await B.message({ type: 'SIDECAR_SET_ZAP_DEFAULT_FOR', pubkey: me, sats: 500 });
+    const e2 = await waitNewSettings(B, seenB);
+    assert.ok(e2, 'B publishes its zap amount');
+    assert.ok(e2.created_at >= e1.created_at);
+
+    // A has not pulled since (cooldown), so it still has the old zap amount. B's event
+    // reaches A's relay, and then A changes something else.
+    assert.notEqual((await getSettings(A)).zapDefaultBy?.[me], 500);
+    A.relay.events.push(e2);
+    seenA.add(e2.id);
+    await A.message({ type: 'SIDECAR_SET_SETTINGS', settings: { fiatCurrency: 'JPY' } });
+    const e3 = await waitNewSettings(A, seenA);
+    assert.ok(e3, 'A publishes after merging');
+    assert.ok(e3.created_at > e2.created_at, 'A’s merged event replaces B’s on the relays');
+
+    const afterA = await getSettings(A);
+    assert.equal(afterA.zapDefaultBy?.[me], 500, 'A took B’s zap amount instead of overwriting it');
+    assert.equal(afterA.fiatCurrency, 'JPY', 'A kept its own change');
+    assert.equal(afterA.themeBy[me], 'metropolis');
+    await A.waitFor(`[...document.querySelectorAll('.toast')].some((el) => /another browser/.test(el.textContent))`, 4000);
+    assert.equal((await getSync(A)).dirty[me], false, 'nothing left owed on A');
+
+    // 3. B pulls A's merged event.
+    B.relay.events.push(e3);
+    seenB.add(e3.id);
+    await B.message({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey: me, lastPullAt: null });
+    await B.reload();
+    const end = Date.now() + 10000;
+    let afterB = await getSettings(B);
+    while (afterB.fiatCurrency !== 'JPY' && Date.now() < end) { await sleep(200); afterB = await getSettings(B); }
+    assert.equal(afterB.fiatCurrency, 'JPY', 'B gets A’s currency');
+    assert.equal(afterB.zapDefaultBy[me], 500, 'B keeps its own zap amount');
+    assert.equal(afterB.themeBy[me], 'metropolis');
+
+    // 4. A removes the copy from the relays; B stops syncing rather than put it back.
+    assert.ok(await A.evaluate(click('#settings-btn')), 'Settings did not open');
+    assert.ok(await A.evaluate(click('[data-section="security"] .settings-section-toggle')), 'Security section did not open');
+    await A.waitFor(`!!document.getElementById('settings-sync-delete') && !document.getElementById('settings-sync-delete').disabled`, 5000);
+    assert.ok(await A.evaluate(click('#settings-sync-delete')));
+    await A.waitFor(`!!document.querySelector('#modal .danger')`, 3000);
+    assert.ok(await A.evaluate(click('#modal .danger')));
+    let tomb = null;
+    const tEnd = Date.now() + 8000;
+    while (!tomb && Date.now() < tEnd) {
+      tomb = A.relay.events.find((e) => isSettings(e) && e.content === '');
+      if (!tomb) await sleep(100);
+    }
+    assert.ok(tomb, 'A publishes the removal');
+
+    B.relay.events.push(tomb);
+    const before = B.relay.events.filter(isSettings).length;
+    await B.message({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey: me, lastPullAt: null });
+    await B.reload();
+    await B.waitFor(`[...document.querySelectorAll('.toast')].some((el) => /removed on another browser/.test(el.textContent))`, 10000);
+    assert.equal((await getSync(B)).enabled, false, 'B turned sync off');
+    // A later edit on B stays local.
+    await B.message({ type: 'SIDECAR_SET_SETTINGS', settings: { fiatCurrency: 'GBP' } });
+    await sleep(4500);
+    assert.equal(B.relay.events.filter(isSettings).length, before, 'B did not upload its settings again');
+
+    assert.deepEqual(A.errors, [], 'A ran without runtime errors');
+    assert.deepEqual(B.errors, [], 'B ran without runtime errors');
+  } finally {
+    A.close();
+    B.close();
+  }
+});
