@@ -4722,7 +4722,9 @@ function hasReplyOverlayWar() {
     if (!chrome.runtime || typeof chrome.runtime.getManifest !== 'function') return true;
     const m = chrome.runtime.getManifest();
     const war = m && Array.isArray(m.web_accessible_resources) ? m.web_accessible_resources : [];
-    return war.some((e) => e && Array.isArray(e.resources) && e.resources.includes('reply-overlay.html'));
+    // Firefox hands the manifest back with each resource as an absolute path ("/reply-overlay.html"),
+    // Chrome as written, so a leading slash is not a different file.
+    return war.some((e) => e && Array.isArray(e.resources) && e.resources.some((r) => String(r).replace(/^\/+/, '') === 'reply-overlay.html'));
   } catch (_) {
     return true;
   }
