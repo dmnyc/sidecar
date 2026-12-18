@@ -1715,6 +1715,10 @@ html[dir="rtl"] .modal-sheet > .modal-eyebrow { letter-spacing: 0; }
   margin-top: 10px;
 }
 .season-card-actions button { flex: 1; min-width: 0; }
+/* THE YULE LOG CARD (sidepanel.js maybeShowYuleCard): the season card's shape, but it keeps
+   its dismiss X, so the right padding the X needs comes back. */
+.yule-card { padding-inline-end: 30px; }
+.yule-card-glyph { font-size: 15px; line-height: 1; }
 .switch-tip-x {
   position: absolute; top: 6px; right: 6px;
   background: none; border: none; padding: 2px;
