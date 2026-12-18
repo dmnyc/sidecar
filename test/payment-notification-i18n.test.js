@@ -71,7 +71,7 @@ test('every context-menu label waits for the locale, including the unsupported-s
   const I18N = englishI18n(); await I18N.ready;
   let release; const ready = new Promise(resolve => { release = resolve; });
   const created = [];
-  const ctx = { self: { SidecarI18n: { ...I18N, ready } }, chrome: {
+  const ctx = { replyModePref: 'panel', self: { SidecarI18n: { ...I18N, ready } }, chrome: {
     runtime: {}, contextMenus: {
       removeAll: callback => callback(),
       create: (props, callback) => {

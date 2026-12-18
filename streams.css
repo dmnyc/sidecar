@@ -683,6 +683,10 @@ html.stream-about-active #view-main { justify-content:flex-end; }
 
 /* Lifecycle views stay within the existing stream panel (icon tabs leave room for Podcasts). */
 .stream-category-tabs { display:flex; align-items:stretch; gap:4px; margin-bottom:8px; border-bottom:1px solid var(--border); }
+/* The tabs stay at the top of the scrolling list, so a long list of tracks or stations never
+   takes the way to another category with it. Frosted from the directory's own surface, so the
+   rows pass under it in every theme; a browser without backdrop-filter gets the near-solid fill. */
+.stream-category-tabs { position:sticky; top:0; z-index:2; background:color-mix(in srgb, var(--velvet-1) 93%, transparent); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); }
 .stream-category-tabs button { display:inline-flex; align-items:center; justify-content:center; gap:6px; flex:1 1 0; min-width:36px; min-height:36px; padding:7px 6px; margin-bottom:-1px; border:0; border-bottom:2px solid transparent; border-radius:0; background:none; color:var(--muted); font:inherit; font-size:12.5px; font-weight:500; box-shadow:none; cursor:pointer; }
 .stream-category-tabs button:hover { color:var(--text); }
 .stream-category-tabs button:focus-visible { outline:2px solid var(--gold); outline-offset:-2px; border-radius:6px; }
@@ -952,6 +956,8 @@ html[dir="rtl"] .stream-history-back svg { transform:rotate(180deg); }
   #stream-entry.is-streaming .stream-entry-wave-inner,
   #stream-entry.is-streaming .stream-entry-wave-outer { animation:none; }
 }
+/* Sidecar's own Reduce motion switch (html.reduce-balance-motion) stills them too. */
+html.reduce-balance-motion #stream-entry.is-streaming :is(.stream-entry-wave-inner, .stream-entry-wave-outer) { animation:none; }
 
 
 /* THE YULE LOG CARD (streams.js paintYuleCard): above the Live list for the week up to Christmas,
@@ -982,5 +988,5 @@ html[dir="rtl"] .stream-history-back svg { transform:rotate(180deg); }
   55% { opacity:.95; transform:scale(1.02, .98); }
   80% { opacity:.86; transform:scale(.98, 1.02); }
 }
-html.reduce-motion #stream-entry.is-fireside .stream-entry-flame { animation:none; }
+html.reduce-motion #stream-entry.is-fireside .stream-entry-flame, html.reduce-balance-motion #stream-entry.is-fireside .stream-entry-flame { animation:none; }
 @media (prefers-reduced-motion: reduce) { #stream-entry.is-fireside .stream-entry-flame { animation:none; } }

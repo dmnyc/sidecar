@@ -361,10 +361,11 @@
    same round shape rather than mixing round and square controls on one 72px cell. */
 [data-theme="werkstatte"] .compose-thumb-move:not(.theme-card):not(.theme-card *),
 /* Memeify's floating box handles (remove disc, resize dot), alignment guide center dot,
-   and ink swatches float over the photo canvas rather than sitting as rectangular buttons. */
+   and ink and tone swatches float over the photo canvas rather than sitting as rectangular buttons. */
 [data-theme="werkstatte"] .meme-box-x:not(.theme-card):not(.theme-card *),
 [data-theme="werkstatte"] .meme-box-scale:not(.theme-card):not(.theme-card *),
 [data-theme="werkstatte"] .meme-ink-btn:not(.theme-card):not(.theme-card *),
+[data-theme="werkstatte"] .meme-tone-swatch:not(.theme-card):not(.theme-card *),
 [data-theme="werkstatte"] .meme-guide-dot:not(.theme-card):not(.theme-card *),
 /* Relay icons are logos standing in for an identity, the same job an avatar does, so
    they follow the avatar exception rather than the blanket square. */

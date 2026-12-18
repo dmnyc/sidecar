@@ -9,6 +9,35 @@ Update that section alongside this file as part of every release. The newest hea
 always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
 has entries, and that heading becomes the version heading when the release is cut.
 
+## [1.21.0] — 2026-12-18
+
+### Added
+- **Music and Radio in the player.** Two new tabs beside Live, Upcoming and Past. **Music** plays Nostr music tracks and releases from Wavlake’s catalog: Recent, Following and Releases, search, genre and length filters, and a jukebox that keeps choosing from the genres you pick, summed up in one pill under the player and remembered as recent genre sets. Comments on a track are tied to the moment you wrote them, and a zap tags the track and its release; the bolt dims when the artist has no lightning address or CLINK offer. **Radio** plays internet stations from the Radio Browser directory, with search, genre and country filters, recently played stations, a box for pasting a stream or `.pls` / `.m3u` link, and the song on air from the stream’s own tags or the station’s Icecast status page. Both keep favorites on your device, or encrypted to your key on your relays with Save to account, share what is playing as a note, set the volume, and keep playing behind the lock. The list closes with “Back to Sidecar panel”, and the player’s close button is a stop mark, since it ends playback.
+- **Share what I’m playing.** An opt-in setting publishes what you play in Music and Radio as your NIP-38 music status, beside your general status. It expires when the track would end, and stopping clears it.
+- **A Yule log for Christmas week.** From December 18 through Christmas Day, a card on the home screen lights a fire in the player: a crackling hearth on a loop, with the crackle made on your device and quieted by the player’s own mute and volume. The stream icon at the top becomes a flame while it burns.
+- **Settings that follow you to another browser.** Preferences that belong to you rather than to the browser (theme, zap amount and message, quick reactions, default client, language, auto-lock and the like) are kept on your relays as one NIP-78 event per account, encrypted to your key, and another browser signed in as you restores them. Two browsers can edit at once: each setting keeps its newest edit, and Settings says in its top bar whether it is syncing, synced, merged from relays or waiting to retry. Keys, wallet connections, site permissions, budgets and your relay list never go in it, and one switch turns it off or removes the copy.
+- **Reply with Sidecar on the page.** Right-click Reply with Sidecar opens the composer over the client tab you are reading, with the page dimmed behind it, instead of in the side panel. Settings chooses between the overlay, the side panel and off, and a locked Sidecar asks for your PIN first, then opens the reply.
+- **Generate a key from dice or coins.** Use dice or coins, beside Generate new, records 99 die rolls or 256 coin flips and turns them into 24 recovery words that derive the account’s key (NIP-06), checkable in SeedSigner. Recovery words can also be imported.
+- **Memeify’s Color tab.** Turn saturation down (with one-tap B&W and Muted) and tone a photo or GIF with one of four sepia curves, Classic, Amber, Faded or Espresso, applied under the captions so the text stays crisp.
+- **A default zap message,** per account, in Settings → Wallet & payments, filled in on every zap and offered as a one-tap save whenever you type a different one.
+- **Picture previews.** An optional setting adds a BlurHash to each picture’s `imeta` tag, so clients can show a soft placeholder while it loads.
+- **Where an HTTP-auth signature is going.** The approval card for a NIP-98 login now shows the destination host and method, and warns when it is not the site asking.
+- **View in client on your own Profile tab,** beside the QR button.
+- **What Sidecar signs for you is in Recent activity,** tagged Sidecar, leaving out relay logins, upload auth and encrypted drafts.
+
+### Changed
+- **Fewer toasts.** Copy and share buttons confirm in place, the toasts that remain are compact pills, and unlocking or reacting no longer announces itself.
+- **The full-size composer opens in the window you pressed in,** moving an open composer tab there rather than switching to another window.
+- **Relative times keep counting** while the panel stays open, where “just now” used to stay just now.
+- **The stream list’s category tabs stay at the top** as you scroll, on a frosted bar.
+- **Snort has its new icon** in the app directory.
+- **Developer tools moved into the dev-build bug menu.**
+
+### Fixed
+- **Clicking the active account in the header menu** closes the menu instead of reloading it.
+- **Hashtags stay on a draft saved to your relays,** so a draft finished in another client is found by its tags.
+- **Memeify captions can sit right at the bottom edge** of a picture, and arrow-key nudges respond at once after reaching an edge.
+
 ## [1.20.5] — 2026-12-14
 
 ### Added

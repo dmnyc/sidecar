@@ -256,7 +256,7 @@
     if (typeof radioLiveRow !== 'undefined' && radioLiveRow) radioLiveRow.hidden = true;
     if (typeof musicProgressRow !== 'undefined' && musicProgressRow) musicProgressRow.hidden = false;
     if (typeof musicDeckJukeboxBtn !== 'undefined' && musicDeckJukeboxBtn) musicDeckJukeboxBtn.hidden = false;
-    if (typeof navigator !== 'undefined' && navigator.mediaSession) { try { navigator.mediaSession.playbackState = 'none'; } catch (_) {} }
+    clearMediaSession();
     setExpanded(false);
     document.getElementById('stream-stop').hidden = true;
     selected = false; root.classList.remove('stream-playing', 'stream-expanded');
@@ -902,6 +902,17 @@
     }
   }
 
+  // Stopping hands the media keys and the browser's media hub back to the page's own element:
+  // the music handlers above do nothing outside music, so left in place they swallowed play and
+  // pause for a livestream or the Yule log played next, and the hub kept the old track's art.
+  function clearMediaSession() {
+    if (typeof navigator === 'undefined' || !navigator.mediaSession) return;
+    try { navigator.mediaSession.playbackState = 'none'; } catch (_) {}
+    try { navigator.mediaSession.metadata = null; } catch (_) {}
+    for (const action of ['play', 'pause', 'previoustrack', 'nexttrack', 'seekto']) {
+      try { navigator.mediaSession.setActionHandler(action, null); } catch (_) {}
+    }
+  }
   function updateMediaSession(track) {
     if (typeof navigator === 'undefined' || !navigator.mediaSession) return;
     try {
@@ -1090,7 +1101,10 @@
       let ok = false;
       try {
         const res = await fetch(statusUrl, { signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', headers: { Accept: 'application/json' } });
-        const body = res.ok ? await radioCore.readLimitedText(res, 262144) : null;
+        // A status page that redirected to a private or local address is not read, the same
+        // rule the playlist fetch keeps (radio-core.js resolveStationInput).
+        const redirectedAway = res.redirected && res.url && !radioCore.safeRadioUrl(res.url);
+        const body = res.ok && !redirectedAway ? await radioCore.readLimitedText(res, 262144) : null;
         if (body != null) {
           const json = JSON.parse(body);
           if (run !== generation) return;
@@ -1887,7 +1901,9 @@
   function makeFoot(kind) {
     const el=document.createElement('div');el.className='stream-list-foot';el.setAttribute('role','status');el.setAttribute('data-list',kind);return el;
   }
-  function paintFoot(kind, total) {
+  // endText names what the list holds: streams by default, tracks, releases or stations in
+  // Music and Radio, so the end of a station list does not read as the end of the streams.
+  function paintFoot(kind, total, endText) {
     const el=foot[kind];el.replaceChildren();
     if(total>reveal[kind])return;                       // more is known: the scroll will reveal it
     if(canLoadHistory()) {
@@ -1897,7 +1913,7 @@
         again.addEventListener('click',()=>{historyStalled=false;loadMoreHistory(kind);});
         el.append(again);
       }
-    } else if(total>REVEAL_BATCH)el.textContent=t('No more streams available.');
+    } else if(total>REVEAL_BATCH)el.textContent=endText || t('No more streams available.');
   }
   // Is the end of this list within reach of the bottom of the scroller?
   function nearEnd(kind) {
@@ -2921,7 +2937,7 @@
     }
     list.replaceChildren(...nodes);
     foot.main.hidden = !results.length;
-    if (results.length) paintFoot('main', results.length);
+    if (results.length) paintFoot('main', results.length, t('No more stations.'));
     list.setAttribute('aria-busy', String(radioSearchBusy));
     scheduleEndCheck();
   }
@@ -3079,7 +3095,7 @@
       if (musicSearchBusy && !results.length) emptyMsg(t('Searching…'));
       else if (!results.length) emptyMsg(t('No tracks found.'));
       else list.replaceChildren(...results.slice(0, reveal.main).map(tr => buildMusicTrackRow(tr, results)));
-      foot.main.hidden = false; paintFoot('main', results.length);
+      foot.main.hidden = false; paintFoot('main', results.length, t('No more tracks.'));
       list.setAttribute('aria-busy', String(musicSearchBusy));
       scheduleEndCheck();
       return;
@@ -3089,7 +3105,7 @@
       listTotals.main = releases.length; listTotals.more = 0;
       if (!releases.length) emptyMsg(busy ? t('Looking for music…') : t('No releases found.'));
       else list.replaceChildren(...releases.slice(0, reveal.main).map(buildReleaseRow));
-      foot.main.hidden = false; paintFoot('main', releases.length);
+      foot.main.hidden = false; paintFoot('main', releases.length, t('No more releases.'));
       list.setAttribute('aria-busy', String(busy));
       scheduleEndCheck();
       return;
@@ -3107,7 +3123,7 @@
       listTotals.main = tracks.length; listTotals.more = 0;
       if (!tracks.length) emptyMsg((busy || musicFollowsLoading) ? t('Looking for music…') : t('No tracks from people you follow yet.'));
       else list.replaceChildren(...tracks.slice(0, reveal.main).map(tr => buildMusicTrackRow(tr, tracks)));
-      foot.main.hidden = false; paintFoot('main', tracks.length);
+      foot.main.hidden = false; paintFoot('main', tracks.length, t('No more tracks.'));
       list.setAttribute('aria-busy', String(busy || musicFollowsLoading));
       scheduleEndCheck();
       return;
@@ -3116,7 +3132,7 @@
     listTotals.main = tracks.length; listTotals.more = 0;
     if (!tracks.length) emptyMsg(busy ? t('Looking for music…') : t('No tracks found.'));
     else list.replaceChildren(...tracks.slice(0, reveal.main).map(tr => buildMusicTrackRow(tr, tracks)));
-    foot.main.hidden = false; paintFoot('main', tracks.length);
+    foot.main.hidden = false; paintFoot('main', tracks.length, t('No more tracks.'));
     list.setAttribute('aria-busy', String(busy));
     scheduleEndCheck();
   }

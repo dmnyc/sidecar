@@ -370,6 +370,10 @@
     // 1.20.5. Checked against the Project Gutenberg text of Common Sense (1776), from its
     // appendix. A writer the list did not already have.
     { text: 'We have it in our power to begin the world over again.', who: 'Thomas Paine, 1776' },
+    // 1.21.0. Checked against the Project Gutenberg text of A Visit from St. Nicholas (eBook
+    // 17135), first printed in the Troy Sentinel on December 23, 1823. A writer the list did
+    // not already have, for the release that shipped the Yule log.
+    { text: 'Happy Christmas to all, and to all a good-night.', who: 'Clement Clarke Moore, 1823' },
   ];
 
   // NEVER THE SAME ONE TWICE RUNNING. Independent draws from a short list collide often
@@ -4626,7 +4630,9 @@
   const YULE_CARD_SEEN = 'yuleCardSeen';
   function maybeShowYuleCard(settings) {
     const Y = window.SidecarYule;
-    if (!Y || $('yule-card') || (settings && settings.liveVideoEnabled === false)) return;
+    // Special editions' "Tell me when one arrives" covers this card too: it is the season's
+    // card, and someone who switched those off asked not to be told what the calendar brings.
+    if (!Y || $('yule-card') || (settings && (settings.liveVideoEnabled === false || settings.seasonalOffers === false))) return;
     const now = SEASONS ? SEASONS.now(settings) : new Date();
     if (!Y.inYuleWeek(now)) return;
     const season = Y.yuleSeason(now);
@@ -4634,9 +4640,18 @@
       if ($('yule-card') || got[YULE_CARD_SEEN] === season) return;
       const x = h('button', { className: 'switch-tip-x', title: t('Dismiss') });
       x.append(icon('x'));
+      // Turning Live video off takes the card with it, since the fire plays in that player, and
+      // so does switching off Special editions' cards.
+      const onSettings = (changes, area) => {
+        const nv = area === 'local' && changes.sidecar_settings && (changes.sidecar_settings.newValue || {});
+        if (nv && (nv.liveVideoEnabled === false || nv.seasonalOffers === false)) {
+          card.remove(); chrome.storage.onChanged?.removeListener(onSettings);
+        }
+      };
+      chrome.storage.onChanged?.addListener(onSettings);
       x.addEventListener('click', () => {
         chrome.storage.local.set({ [YULE_CARD_SEEN]: season });
-        card.remove();
+        card.remove(); chrome.storage.onChanged?.removeListener(onSettings);
       });
       const light = h('button', { className: 'primary', textContent: t('Light the fire') });
       light.addEventListener('click', () => window.dispatchEvent(new CustomEvent('sidecar-play-yule')));
@@ -24970,7 +24985,7 @@
         if (idx <= 0) return false;
         const slug = s.slice(0, idx);
         const yr = s.slice(idx + 1);
-        return /^\d{4}$/.test(yr) && typeof SidecarSeasons !== 'undefined' && SidecarSeasons.isSeasonal(slug);
+        return /^\d{4}$/.test(yr) && !!SEASONS && SEASONS.isSeasonal(slug);
       },
     };
   }

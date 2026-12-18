@@ -137,10 +137,10 @@ test('A CODE BLOCK IS COPYABLE, AND THE BUTTON DOES NOT SCROLL AWAY', () => {
   // scrolls sideways is the worst thing there is to select by hand in a 360px panel.
   const fn = core.slice(core.indexOf('function codeBlockEl(raw)'));
   const body = fn.slice(0, fn.indexOf('\n  }\n'));
-  assert.match(body, /navigator\.clipboard\.writeText\(body\)/);
+  assert.match(body, /copyText\(body\)/, 'copied through copyText, which writes the clipboard and falls back to execCommand');
   // The FENCE BODY, not the raw match: copying ``` with the code is copying punctuation
   // that was never part of it.
-  assert.ok(!/writeText\(raw\)/.test(body), 'the backticks are copied along with the code');
+  assert.ok(!/(?:writeText|copyText)\(raw\)/.test(body), 'the backticks are copied along with the code');
 
   // Outside the scroller, in a wrapper, or it slides off with the content on a long line.
   assert.match(body, /className: 'note-code-wrap'/);

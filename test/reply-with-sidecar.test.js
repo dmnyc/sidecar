@@ -91,6 +91,7 @@ test('a post by address is asked for by kind, author and d tag, and only that on
 function menuWorld({ panelOpen = false } = {}) {
   const w = { opened: [], stored: null, posted: [] };
   const ctx = {
+    replyModePref: 'panel', // background.js keeps it at module level; 'panel' is the path these tests take
     chrome: {
       sidePanel: { open: (o) => { w.opened.push(o); return Promise.resolve(); } },
       storage: { session: { set: async (o) => { w.stored = o; } } },
@@ -141,6 +142,7 @@ test('page right-clicks resolve via the tab and never fall back to pageUrl when 
   const runWithTab = (tabResult) => {
     const w = { opened: [], stored: null, posted: [] };
     const ctx = {
+    replyModePref: 'panel', // background.js keeps it at module level; 'panel' is the path these tests take
       chrome: {
         sidePanel: { open: (o) => { w.opened.push(o); return Promise.resolve(); } },
         tabs: { sendMessage: (_id, _msg, cb) => cb({ ok: true, result: tabResult }) },
@@ -151,7 +153,7 @@ test('page right-clicks resolve via the tab and never fall back to pageUrl when 
       String, Date, Promise, setTimeout, clearTimeout,
     };
     vm.createContext(ctx);
-    vm.runInContext(lift('function startReply(info, tab)', bg) + '\nglobalThis.startReply = startReply;', ctx);
+    vm.runInContext(lift('function startReply(info, tab)', bg) + '\n' + lift('function sendTabTopMessage(tabId, msg, cb)', bg) + '\nglobalThis.startReply = startReply;', ctx);
     return { w, startReply: ctx.startReply };
   };
   // Resolved feed card -> hands over exact event & id
@@ -186,6 +188,7 @@ test('duplicate Reply with Sidecar entries are prevented on linked cards in both
     refresh: () => { ffRefreshes++; return Promise.resolve(); },
   };
   const ffCtx = {
+    replyModePref: 'panel', // background.js keeps it at module level; 'panel' is the path these tests take
     browser: { contextMenus: ffMenus },
     chrome: { contextMenus: ffMenus, runtime: {} },
     Array, Promise,
@@ -215,6 +218,7 @@ test('duplicate Reply with Sidecar entries are prevented on linked cards in both
   // 2. Chrome (no onShown): hides sidecar-reply-link on Nostr client tabs, restores on non-Nostr tabs
   const chUpdates = [];
   const chCtx = {
+    replyModePref: 'panel', // background.js keeps it at module level; 'panel' is the path these tests take
     chrome: {
       contextMenus: { update: (id, props, cb) => { chUpdates.push({ id, props }); if (cb) cb(); } },
       runtime: { lastError: null },
@@ -336,6 +340,7 @@ test('replyPagePatterns caches host patterns across tab switches and invalidates
   let observedHosts = ['zap.stream'];
   const menuUpdates = [];
   const ctx = {
+    replyModePref: 'panel', // background.js keeps it at module level; 'panel' is the path these tests take
     BUILTIN_REPLY_HOSTS: ['primal.net'],
     NOSTR_HOSTS_KEY: 'sidecar_nostr_hosts',
     FIREFOX_MENUS: null,

@@ -208,6 +208,7 @@
 [data-theme="turnstile"] .meme-box-x:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .meme-box-scale:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .meme-ink-btn:not(.theme-card):not(.theme-card *),
+[data-theme="turnstile"] .meme-tone-swatch:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .meme-guide-dot:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .relay-icon:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .reply-target-av:not(.theme-card):not(.theme-card *),
@@ -313,6 +314,11 @@
 /* The account caret beside the avatar is cream like the tabs, not the muted ink the white
    plates use, which on the tablet measured 1.8:1 (9.3:1 now). */
 [data-theme="turnstile"] .topbar .chip-chev { color: #C9C0A8; }
+/* Settings sync status on the tablet: the theme's muted, success and warning inks measured
+   1.8 to 2.2:1 on it, so it takes the caret's cream and a light green and amber (9.3–10.4:1). */
+[data-theme="turnstile"] .topbar .settings-sync-chip { color: #C9C0A8; }
+[data-theme="turnstile"] .topbar .settings-sync-chip:is([data-state="synced"], [data-state="merged"]) { color: #8FD19E; }
+[data-theme="turnstile"] .topbar .settings-sync-chip[data-state="pending"] { color: #F2C46B; }
 /* The focus ring on the dark tablet: the bar's brass band, not the green ink (1.9:1 here). */
 [data-theme="turnstile"] .topbar,
 [data-theme="turnstile"] .compose-topbar { --focus: #D8C690; }

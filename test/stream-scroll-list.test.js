@@ -407,3 +407,28 @@ test('a reused row is asked to refresh its avatar; a row just built is not asked
   p.paint();
   assert.deepEqual(asked, ['k0', 'k1', 'k2'], 'a reused row tries again until a profile has answered');
 });
+
+// Music and Radio end on what they hold, not on "streams": a long list of tracks that has been
+// revealed to its end says No more tracks, releases say No more releases, stations No more stations.
+test('the end of a Music or Radio list names tracks, releases or stations', () => {
+  const tracks = Array.from({ length: 30 }, (_, i) => ({ key: 't' + i, title: 'Track ' + i }));
+  const p = page({ category: 'music' });
+  Object.assign(p.ctx, {
+    musicCore: {}, radioCore: null, musicControls: null,
+    musicModel: { listTracks: () => tracks, listReleases: () => tracks }, musicGenres: [], musicMinDuration: 0,
+  });
+  p.run(`
+    syncMusicControlsMode = () => {}; paintGenrePicker = () => {}; syncJukeboxUi = () => {};
+    buildMusicTrackRow = buildReleaseRow = () => document.createElement('div');
+    musicFavoritesOnly = false; musicReleaseDetail = null; musicSearch = ''; musicSubFilter = 'recent';
+    musicLoading = false; musicGenreLoading = false; reveal.main = 40;
+  `);
+  p.paint();
+  assert.equal(p.foot.main.textContent, 'No more tracks.');
+  p.run("musicSubFilter = 'releases'"); p.paint();
+  assert.equal(p.foot.main.textContent, 'No more releases.');
+  // Streams keep their own line.
+  const live = page({ live: many(30) });
+  live.run('reveal.main = 40'); live.paint();
+  assert.equal(live.foot.main.textContent, 'No more streams available.');
+});

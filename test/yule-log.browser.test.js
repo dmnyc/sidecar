@@ -123,3 +123,18 @@ test('the player’s own mute and volume run the crackle, so it needs no button 
   assert.ok(out.calls.slice(i).includes(0.4), 'and its volume slider sets the crackle’s level');
   assert.equal(out.ownButton, false);
 });
+
+test('starting the fire after music hands the media keys back, so pause works and the hub forgets the track', { skip: !CHROME }, () => {
+  const out = run('2026-12-20', `
+    const ms = navigator.mediaSession, set = {};
+    const orig = ms.setActionHandler.bind(ms);
+    ms.setActionHandler = (action, fn) => { set[action] = fn; try { orig(action, fn); } catch (_) {} };
+    // What a Wavlake track leaves behind.
+    ms.setActionHandler('pause', () => {}); ms.setActionHandler('nexttrack', () => {});
+    ms.metadata = new MediaMetadata({ title: 'An old track' });
+    q('.stream-yule-card').click(); await wait(300);
+    out.pause = set.pause; out.next = set.nexttrack; out.meta = ms.metadata && ms.metadata.title;`);
+  assert.equal(out.pause, null, 'the music pause handler still holds the key');
+  assert.equal(out.next, null);
+  assert.equal(out.meta ?? null, null, 'the hub still shows the old track');
+});

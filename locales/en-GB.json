@@ -28,5 +28,7 @@
   "No saved favorites found for this account.": "No saved favourites found for this account.",
   "Favorites restored.": "Favourites restored.",
   "Favorites saved to your account.": "Favourites saved to your account.",
-  "Could not sync favorites. Check your connection and try again.": "Could not sync favourites. Check your connection and try again."
+  "Could not sync favorites. Check your connection and try again.": "Could not sync favourites. Check your connection and try again.",
+  "Color": "Colour",
+  "Reset color": "Reset colour"
 }
