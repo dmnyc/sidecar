@@ -33,15 +33,19 @@ function el(tag = 'span') {
 
 function harness(over = {}) {
   const calls = [];
+  // The Music tab's own click handler resets favorites, release detail and saved streams.
+  const musicTab = { click() { calls.push('musicTab'); ctx.tab = 'music'; ctx.musicFavoritesOnly = false; ctx.musicReleaseDetail = null; ctx.savedOnly = false; } };
   const ctx = {
     document: { createElement: (tag) => el(tag) },
     musicBadge: el(), musicStatusRow: el('div'), musicSourceBadge: el(), musicDeckJukeboxBtn: el('button'),
     musicMode: true, radioMode: false, jukeboxMode: true, jukeboxFavorites: false,
     selectedEvent: { wavlakeHosted: false }, musicGenres: new Set(), musicStatusSig: '',
     musicCore: { formatGenreLabel: (g) => g.replace(/(^|-)\w/g, (m) => m.toUpperCase()) },
-    musicGenreBtn: el('button'), musicGenrePanelOpen: false,
+    musicGenreBtn: Object.assign(el('button'), { focus() { calls.push('focusGenres'); } }), musicGenrePanelOpen: false,
+    musicFavoritesOnly: false, musicReleaseDetail: null, savedOnly: false, tab: 'music',
+    currentTab: () => ctx.tab,
     directory: Object.assign(el('div'), { hidden: true, _classes: [] }),
-    filters: el('div'),
+    filters: Object.assign(el('div'), { querySelector: (sel) => (sel === '[data-category="music"]' ? musicTab : null) }),
     toggleFeed() { calls.push('toggleFeed'); ctx.directory.hidden = false; ctx.directory._classes = ['is-open']; },
     setGenrePanelOpen(open) { calls.push(`genrePanel:${open}`); ctx.musicGenrePanelOpen = open; },
     paintGenrePicker() { calls.push('paintGenrePicker'); },
@@ -94,7 +98,26 @@ test('tapping the pill opens the list and its genre menu', () => {
   const { ctx, calls } = harness({ musicGenres: new Set(['folk', 'rock']) });
   ctx.syncMusicStatusRow();
   pills(ctx)[0].listeners.click();
-  assert.deepEqual(calls, ['toggleFeed', 'genrePanel:true', 'paintGenrePicker']);
+  assert.deepEqual(calls, ['toggleFeed', 'genrePanel:true', 'paintGenrePicker', 'focusGenres']);
+  assert.equal(pills(ctx)[0].getAttribute('aria-label'), null, 'the visible text is the name voice control hears');
+});
+
+for (const [view, state] of [['favorites', { musicFavoritesOnly: true }], ['a release', { musicReleaseDetail: { key: 'r' } }], ['saved streams', { savedOnly: true }], ['the Radio tab', { tab: 'radio' }]]) {
+  test(`tapping the pill from ${view} goes to the Music tab's genre filter, not a menu over that view`, () => {
+    const { ctx, calls } = harness({ musicGenres: new Set(['folk', 'rock']), ...state });
+    ctx.directory.hidden = false; ctx.directory._classes = ['is-open'];
+    ctx.syncMusicStatusRow();
+    pills(ctx)[0].listeners.click();
+    assert.deepEqual(calls, ['musicTab', 'genrePanel:true', 'paintGenrePicker', 'focusGenres']);
+  });
+}
+
+test('tapping the pill on the Music tab itself does not click the tab again', () => {
+  const { ctx, calls } = harness({ musicGenres: new Set(['folk', 'rock']) });
+  ctx.directory.hidden = false; ctx.directory._classes = ['is-open'];
+  ctx.syncMusicStatusRow();
+  pills(ctx)[0].listeners.click();
+  assert.deepEqual(calls, ['genrePanel:true', 'paintGenrePicker', 'focusGenres']);
 });
 
 test('tapping the Favorites pill opens the list without the genre menu', () => {

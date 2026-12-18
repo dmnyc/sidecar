@@ -136,7 +136,10 @@
   let musicSubFilter = 'recent', musicFavoritesOnly = false, musicMinDuration = 60, musicGenrePanelOpen = false;
   const musicGenres = new Set();
   // Phase 1 keeps these on this device; relay storage (NIP-78) is the planned follow-up.
-  let musicRecentGenreSets = [], genrePrefsRevision = 0, genrePrefsTimer = null;
+  // Nothing is written until the stored copy has been read, so a choice made first is merged
+  // into what was stored, never written over it.
+  let musicRecentGenreSets = [], genrePrefsTimer = null, genrePrefsLoaded = false, genrePrefsDirty = false;
+  let genresTouched = false, lengthTouched = false;
   let favoritesQuery = '';
   // Music and Radio are two tabs over one state: Radio is the stations view, and Music remembers
   // which of its own filters (Recent, Following, Releases) was last open.
@@ -638,9 +641,12 @@
   function openJukeboxGenres() {
     if (directory.hidden || !directory.classList.contains('is-open')) toggleFeed();
     if (directory.hidden) return;
+    // Favorites, a release or saved streams sit on the Music tab too, but hide the genre filter.
     const tab = filters.querySelector('[data-category="music"]');
-    if (tab && tab.getAttribute('aria-pressed') !== 'true') tab.click();
-    if (!jukeboxFavorites && musicGenreBtn && !musicGenrePanelOpen) { setGenrePanelOpen(true); paintGenrePicker(); }
+    if (tab && (currentTab() !== 'music' || musicFavoritesOnly || musicReleaseDetail || savedOnly)) tab.click();
+    if (jukeboxFavorites || !musicGenreBtn) return;
+    if (!musicGenrePanelOpen) { setGenrePanelOpen(true); paintGenrePicker(); }
+    musicGenreBtn.focus({ preventScroll: true });
   }
 
   function syncMusicStatusRow() {
@@ -683,7 +689,7 @@
         const pill = jukeboxGenrePill();
         pill.textContent = pillText;
         pill.title = pillTitle;
-        pill.setAttribute('aria-label', jukeboxFavorites ? pillText : t('Jukebox genres: {{genres}}', { genres: pillTitle }));
+        pill.setAttribute('aria-controls', 'stream-music-genre-panel');
         if (pill.parentNode !== musicBadge) musicBadge.replaceChildren(pill);
         musicBadge.hidden = false;
       } else {
@@ -729,22 +735,20 @@
     jukeboxMode = true;
     jukeboxFavorites = Boolean(favorites || (fromDirectory && musicFavoritesOnly));
     jukeboxErrors = 0;
-    if (!jukeboxFavorites && musicGenres.size >= 2) {
-      musicRecentGenreSets = musicCore.recordGenreSet(musicRecentGenreSets, [...musicGenres]);
-      saveGenrePrefs();
-    }
     const canKeepCurrent = !fromDirectory && !jukeboxFavorites && musicMode && !radioMode && selectedEvent && !selectedEvent.isPreview;
     const queue = buildJukeboxQueue(canKeepCurrent ? selectedEvent : null);
     if (canKeepCurrent) {
       musicQueue = queue.length ? queue : [selectedEvent];
       musicQueueIndex = 0;
       jukeboxPending = false;
+      recordJukeboxGenres();
       syncJukeboxUi();
       paintMusicTransport();
       return;
     }
     if (queue.length) {
       jukeboxPending = false;
+      recordJukeboxGenres();
       playMusic(queue[0], queue, { keepJukebox: true, fromJukebox: true });
       return;
     }
@@ -778,6 +782,7 @@
     if (queue.length) {
       jukeboxPending = false;
       directoryError('');
+      recordJukeboxGenres();
       playMusic(queue[0], queue, { keepJukebox: true, fromJukebox: true });
     } else if (!musicLoading && !musicGenreLoading) {
       jukeboxMode = false;
@@ -2193,6 +2198,7 @@
     const g = musicCore.normalizeGenre(value);
     if (!g) return;
     const added = !musicGenres.has(g);
+    genresTouched = true;
     if (added) musicGenres.add(g);
     else musicGenres.delete(g);
     musicReleaseDetail = null;
@@ -2205,7 +2211,7 @@
   }
   function saveGenrePrefs() {
     if (!musicCore) return;
-    genrePrefsRevision++;
+    if (!genrePrefsLoaded) { genrePrefsDirty = true; return; }
     clearTimeout(genrePrefsTimer);
     genrePrefsTimer = setTimeout(() => {
       const value = { genres: [...musicGenres], minDuration: musicMinDuration, recent: musicRecentGenreSets };
@@ -2215,8 +2221,20 @@
       } catch (_) {}
     }, 300);
   }
+  function recordJukeboxGenres() {
+    if (!musicCore || jukeboxFavorites || musicGenres.size < 2) return;
+    musicRecentGenreSets = musicCore.recordGenreSet(musicRecentGenreSets, [...musicGenres]);
+    saveGenrePrefs();
+  }
+  // Sets recorded here before the stored ones arrived are newer, so they go in front of them.
+  function mergeRecentGenreSets(stored) {
+    let recent = stored;
+    for (const set of [...musicRecentGenreSets].reverse()) recent = musicCore.recordGenreSet(recent, set);
+    return recent;
+  }
   function applyGenreSet(set) {
     if (!musicCore) return;
+    genresTouched = true;
     musicGenres.clear();
     for (const g of set) musicGenres.add(g);
     musicReleaseDetail = null;
@@ -2227,21 +2245,36 @@
     paint();
     for (const g of set) loadMusicGenre(g);
   }
-  // A stored read lands after start-up; a choice made in the meantime wins over it.
-  function applyStoredGenrePrefs(raw, readRevision) {
-    if (!musicCore) return;
+  // The stored read lands after start-up (or fails). Whatever you changed in the meantime wins,
+  // and anything you did not touch comes from storage.
+  function applyStoredGenrePrefs(raw) {
+    if (!musicCore || genrePrefsLoaded) return;
+    genrePrefsLoaded = true;
     const prefs = musicCore.normalizeGenrePrefs(raw);
-    if (readRevision !== genrePrefsRevision) return;
-    musicRecentGenreSets = prefs.recent;
-    musicMinDuration = prefs.minDuration;
-    if (musicLengthSelect) musicLengthSelect.value = String(musicMinDuration);
-    musicGenres.clear();
-    for (const g of prefs.genres) musicGenres.add(g);
-    if (musicPool) for (const g of prefs.genres) loadMusicGenre(g);
+    musicRecentGenreSets = mergeRecentGenreSets(prefs.recent);
+    if (!lengthTouched) {
+      musicMinDuration = prefs.minDuration;
+      if (musicLengthSelect) musicLengthSelect.value = String(musicMinDuration);
+    }
+    if (!genresTouched) {
+      musicGenres.clear();
+      for (const g of prefs.genres) musicGenres.add(g);
+      if (musicPool) for (const g of prefs.genres) loadMusicGenre(g);
+    }
+    if (genrePrefsDirty) { genrePrefsDirty = false; saveGenrePrefs(); }
+    paint();
+  }
+  // Another window's panel saved: take its recent sets, keep this panel's own filter.
+  function adoptStoredRecentGenreSets(raw) {
+    if (!musicCore || !genrePrefsLoaded) return;
+    const next = musicCore.normalizeGenrePrefs(raw).recent;
+    if (JSON.stringify(next) === JSON.stringify(musicRecentGenreSets)) return;
+    musicRecentGenreSets = next;
     paint();
   }
   function clearMusicGenres() {
     if (!musicGenres.size) return;
+    genresTouched = true;
     musicGenres.clear();
     musicReleaseDetail = null;
     directoryError('');
@@ -3439,6 +3472,7 @@
     musicLengthSelect.value = String(musicMinDuration);
     musicLengthSelect.addEventListener('change', () => {
       musicMinDuration = Number(musicLengthSelect.value) || 0;
+      lengthTouched = true;
       directoryError('');
       resetReveal();
       refreshJukeboxUpcoming();
@@ -3874,6 +3908,7 @@
       if(area==='local' && changes.sidecar_saved_streams){savedRevision++;savedStreams=(Array.isArray(changes.sidecar_saved_streams.newValue)?changes.sidecar_saved_streams.newValue:[]).map(SidecarStreams.bookmark).filter(Boolean);paint();}
       if(area==='local' && radioCore && changes[radioCore.RECENT_STORAGE_KEY]){const next=(Array.isArray(changes[radioCore.RECENT_STORAGE_KEY].newValue)?changes[radioCore.RECENT_STORAGE_KEY].newValue:[]).map(radioCore.normalizeSavedStation).filter(Boolean);if(JSON.stringify(next)!==JSON.stringify(recentRadioStations)){radioRecentRevision++;recentRadioStations=next;paint();}}
       if(area==='local' && radioCore && changes[radioCore.STORAGE_KEY]){radioSavedRevision++;savedRadioStations=(Array.isArray(changes[radioCore.STORAGE_KEY].newValue)?changes[radioCore.STORAGE_KEY].newValue:[]).map(radioCore.normalizeSavedStation).filter(Boolean);syncMusicFavoriteBtn();paint();}
+      if(area==='local' && musicCore && changes[musicCore.GENRE_PREFS_STORAGE_KEY]){adoptStoredRecentGenreSets(changes[musicCore.GENRE_PREFS_STORAGE_KEY].newValue);}
       if(area==='local' && musicCore && changes[musicCore.FAVORITES_STORAGE_KEY]){favoriteTracksRevision++;favoriteTracks=(Array.isArray(changes[musicCore.FAVORITES_STORAGE_KEY].newValue)?changes[musicCore.FAVORITES_STORAGE_KEY].newValue:[]).map(musicCore.normalizeFavoriteTrack).filter(Boolean);syncMusicFavoriteBtn();paint();}
       if (area === 'local' && changes.sidecar_settings) {
         preferenceRevision++;
@@ -3913,24 +3948,24 @@
     if (radioCore) keys.push(radioCore.RECENT_STORAGE_KEY);
     keys.push(VOLUME_STORAGE_KEY);
     if (musicCore) keys.push(musicCore.GENRE_PREFS_STORAGE_KEY);
-    const readRecentRevision = radioRecentRevision, readGenreRevision = genrePrefsRevision;
+    const readRecentRevision = radioRecentRevision;
     savedStorage.get(keys).then(data => {
       applyStoredVolume(data[VOLUME_STORAGE_KEY]);
-      if (musicCore) applyStoredGenrePrefs(data[musicCore.GENRE_PREFS_STORAGE_KEY], readGenreRevision);
+      if (musicCore) applyStoredGenrePrefs(data[musicCore.GENRE_PREFS_STORAGE_KEY]);
       if (radioCore && readRecentRevision === radioRecentRevision) {
         recentRadioStations = (Array.isArray(data[radioCore.RECENT_STORAGE_KEY]) ? data[radioCore.RECENT_STORAGE_KEY] : []).map(radioCore.normalizeSavedStation).filter(Boolean).slice(0, radioCore.MAX_RECENT_STATIONS);
       }
       restoreSaved(data.sidecar_saved_streams);
       if (radioCore) restoreRadioSaved(data[radioCore.STORAGE_KEY]);
       if (musicCore) restoreFavoriteTracks(data[musicCore.FAVORITES_STORAGE_KEY], data.sidecar_saved_streams);
-    }).catch(() => {});
+    }).catch(() => { applyStoredGenrePrefs(null); });
   } else if(typeof localStorage!=='undefined') {
     let legacySaved = [];
     try { legacySaved = JSON.parse(localStorage.getItem('sidecar_saved_streams') || '[]'); restoreSaved(legacySaved); } catch(_) {}
     if (radioCore) { try { restoreRadioSaved(JSON.parse(localStorage.getItem(radioCore.STORAGE_KEY) || '[]')); } catch (_) {} }
     if (radioCore) { try { recentRadioStations = (JSON.parse(localStorage.getItem(radioCore.RECENT_STORAGE_KEY) || '[]') || []).map(radioCore.normalizeSavedStation).filter(Boolean); } catch (_) {} }
     try { applyStoredVolume(JSON.parse(localStorage.getItem(VOLUME_STORAGE_KEY) || 'null')); } catch (_) { paintVolume(); }
-    if (musicCore) { try { applyStoredGenrePrefs(JSON.parse(localStorage.getItem(musicCore.GENRE_PREFS_STORAGE_KEY) || 'null'), genrePrefsRevision); } catch (_) {} }
+    if (musicCore) { let raw = null; try { raw = JSON.parse(localStorage.getItem(musicCore.GENRE_PREFS_STORAGE_KEY) || 'null'); } catch (_) {} applyStoredGenrePrefs(raw); }
     if (musicCore) {
       try {
         const rawFav = localStorage.getItem(musicCore.FAVORITES_STORAGE_KEY);

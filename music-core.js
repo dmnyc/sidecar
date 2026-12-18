@@ -740,7 +740,7 @@
   // Stored on this device only; every read is cleaned, since storage can hold anything.
   const GENRE_PREFS_STORAGE_KEY = 'sidecar_music_genres';
   const MAX_RECENT_GENRE_SETS = 4;
-  const MAX_GENRES_PER_SET = 12;
+  const MAX_GENRES_PER_SET = 40;
   const MIN_DURATION_CHOICES = [0, 30, 60, 120];
   function genreSetList(input) {
     const out = [];
