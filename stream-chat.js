@@ -1,21 +1,46 @@
-/* NIP-53 chat. The player owns visibility; the panel owns identity and signing. */
+/* NIP-53 stream chat (kind 1311) & NIP-22 music comments (kind 1111). The player owns visibility; the panel owns identity and signing. */
 (function (root) {
   'use strict';
-  const addressOK = value => /^30311:[a-f0-9]{64}:.*$/.test(value || '');
+  const isMusicAddress = value => /^(?:36787|34139):[a-f0-9]{64}:.+$/.test(value || '');
+  const addressOK = value => /^30311:[a-f0-9]{64}:.*$/.test(value || '') || isMusicAddress(value);
   // A relay hint is kept only when it is a plain wss:// URL: it goes into a signed event.
   const hintOK = value => typeof value === 'string' && /^wss:\/\/[^\s"'<>\\]{1,200}$/i.test(value);
-  function template(address, content, reply, decode=root.NostrTools?.nip19.decode, relay='') {
+  function template(address, content, reply, decode=root.NostrTools?.nip19.decode, relay='', opts) {
     if (!addressOK(address) || typeof content !== 'string' || !content.trim() || content.length > 4000) throw new Error('Invalid chat message');
     const hint = hintOK(relay) ? relay : '';
+    if (isMusicAddress(address)) {
+      const match = /^(36787|34139):([a-f0-9]{64}):([\s\S]+)$/.exec(address);
+      const rootKind = match[1], rootPubkey = match[2];
+      const hasReply = !!(reply && /^[a-f0-9]{64}$/.test(reply.id) && /^[a-f0-9]{64}$/.test(reply.pubkey));
+      const tags = [
+        hint ? ['A', address, hint] : ['A', address],
+        ['K', rootKind],
+        hint ? ['P', rootPubkey, hint] : ['P', rootPubkey],
+      ];
+      if (hasReply) {
+        tags.push(hint ? ['e', reply.id, hint] : ['e', reply.id], ['k', '1111'], hint ? ['p', reply.pubkey, hint] : ['p', reply.pubkey]);
+      } else {
+        tags.push(hint ? ['a', address, hint] : ['a', address], ['k', rootKind], hint ? ['p', rootPubkey, hint] : ['p', rootPubkey]);
+      }
+      if (opts && Number.isSafeInteger(opts.timestamp) && opts.timestamp >= 0 && opts.timestamp <= 86400) {
+        tags.push(['timestamp', String(opts.timestamp)]);
+      }
+      if (decode) for (const part of contentParts(content, decode)) if (part.pubkey && !tags.some(tag => tag[0] === 'p' && tag[1] === part.pubkey)) tags.push(['p', part.pubkey]);
+      return { kind: 1111, created_at: Math.floor(Date.now() / 1000), content: content.trim(), tags };
+    }
     const tags = [hint ? ['a', address, hint] : ['a', address]];
     if (reply && /^[a-f0-9]{64}$/.test(reply.id) && /^[a-f0-9]{64}$/.test(reply.pubkey)) tags.push(hint ? ['e', reply.id, hint] : ['e', reply.id], ['p', reply.pubkey]);
     if(decode)for(const part of contentParts(content,decode))if(part.pubkey && !tags.some(tag=>tag[0]==='p' && tag[1]===part.pubkey))tags.push(['p',part.pubkey]);
     return {kind:1311, created_at:Math.floor(Date.now()/1000), content:content.trim(), tags};
   }
   class Messages {
-    constructor(address) { this.address=address;this.events=new Map(); }
+    constructor(address) { this.address=address;this.isMusic=isMusicAddress(address);this.events=new Map(); }
     accept(event, verify) {
-      if (event?.kind!==1311 || !Array.isArray(event.tags) || !event.tags.some(t=>Array.isArray(t) && t[0]==='a' && t[1]===this.address) || typeof event.content!=='string' || event.content.length>4000 || !Number.isSafeInteger(event.created_at) || event.created_at<0 || event.created_at>Date.now()/1000+60 || this.events.has(event.id) || !verify(event)) return false;
+      const expectedKind = this.isMusic ? 1111 : 1311;
+      const matchesScope = this.isMusic
+        ? (event?.tags?.some(t => Array.isArray(t) && (t[0] === 'A' || t[0] === 'a') && t[1] === this.address) && !event.tags.some(t => Array.isArray(t) && t[0] === 'h'))
+        : event?.tags?.some(t => Array.isArray(t) && t[0] === 'a' && t[1] === this.address);
+      if (event?.kind!==expectedKind || !Array.isArray(event.tags) || !matchesScope || typeof event.content!=='string' || event.content.length>4000 || !Number.isSafeInteger(event.created_at) || event.created_at<0 || event.created_at>Date.now()/1000+60 || this.events.has(event.id) || !verify(event)) return false;
       this.events.set(event.id,event);
       if(this.events.size>1000)this.events.delete(this.rows()[0].id);
       return true;
@@ -24,9 +49,9 @@
   }
   // NIP-25: a relay hint and the author on the e tag, the hint on the p.
   function reactionTemplate(target,content,relay=''){
-    if(target?.kind!==1311 || !/^[a-f0-9]{64}$/.test(target.id) || !/^[a-f0-9]{64}$/.test(target.pubkey) || typeof content!=='string' || !content.trim() || content.length>64)throw new Error('Invalid reaction');
+    if((target?.kind!==1311 && target?.kind!==1111) || !/^[a-f0-9]{64}$/.test(target.id) || !/^[a-f0-9]{64}$/.test(target.pubkey) || typeof content!=='string' || !content.trim() || content.length>64)throw new Error('Invalid reaction');
     const hint=hintOK(relay)?relay:'';
-    return {kind:7,created_at:Math.floor(Date.now()/1000),content:content.trim(),tags:[['e',target.id,hint,target.pubkey],hint?['p',target.pubkey,hint]:['p',target.pubkey],['k','1311']]};
+    return {kind:7,created_at:Math.floor(Date.now()/1000),content:content.trim(),tags:[['e',target.id,hint,target.pubkey],hint?['p',target.pubkey,hint]:['p',target.pubkey],['k',String(target.kind)]]};
   }
   class Reactions {
     constructor(){this.events=new Map();}
@@ -108,7 +133,29 @@
     const form=el('form','stream-chat-form'),identity=el('div','stream-chat-identity'),replyLabel=el('div','stream-chat-reply'),send=el('button','primary');
     let input=el('textarea'),mentionEditor=null,emoji=null;
     const identityRow=el('div','stream-chat-identity-row'),hideChat=el('button','icon-btn stream-chat-hide');
-    hideChat.type='button';hideChat.title=t('Hide chat');hideChat.setAttribute('aria-label',t('Hide chat'));hideChat.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 15 12 9 18 15"/></svg>';hideChat.onclick=()=>{show(false);toggle.focus();};identityRow.append(identity,hideChat);
+    const stampToggle=el('button','stream-chat-stamp-toggle');
+    stampToggle.type='button';stampToggle.hidden=true;stampToggle.setAttribute('aria-pressed','false');
+    let stampArmed=false;
+    function updateStampToggle(){
+      const music=isMusicAddress(getItem()?.key);
+      stampToggle.hidden=!music || !account || !allowed();
+      if(stampToggle.hidden)return;
+      const audio=document.getElementById('stream-audio');
+      const sec=Math.max(0,Math.floor(audio?.currentTime || 0));
+      const label=root.SidecarMusic?.formatDuration(sec) || '0:00';
+      stampToggle.textContent='@ '+label;
+      stampToggle.setAttribute('aria-pressed',String(stampArmed));
+      stampToggle.title=stampArmed?t('Remove track timestamp'):t('Tag current time ({{time}})',{time:label});
+      stampToggle.setAttribute('aria-label',stampToggle.title);
+    }
+    stampToggle.onclick=()=>{stampArmed=!stampArmed;updateStampToggle();input.focus();};
+    document.getElementById('stream-audio')?.addEventListener('timeupdate',()=>{if(!pane.hidden && !stampToggle.hidden)updateStampToggle();});
+    const currentStamp=()=>{
+      if(!stampArmed || !isMusicAddress(model?.address))return undefined;
+      const audio=document.getElementById('stream-audio');
+      return {timestamp:Math.max(0,Math.floor(audio?.currentTime || 0))};
+    };
+    hideChat.type='button';hideChat.title=t('Hide chat');hideChat.setAttribute('aria-label',t('Hide chat'));hideChat.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 15 12 9 18 15"/></svg>';hideChat.onclick=()=>{show(false);toggle.focus();};identityRow.append(identity,stampToggle,hideChat);
     const draftText=()=>mentionEditor?mentionEditor.getText():input.value;
     const clearDraft=()=>{if(mentionEditor)mentionEditor.setText('');else input.value='';};
     send.setAttribute('aria-label',t('Send'));send.title=t('Send');send.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7M12 5v14"/></svg>';
@@ -164,7 +211,11 @@
     const sizeObserver=new ResizeObserver(sizeChat);
     for(const id of ['stream-dock','relax-status','mining-status']){const node=document.getElementById(id);if(node){sizeObserver.observe(node);new MutationObserver(sizeChat).observe(node,{attributes:true,attributeFilter:['class','hidden']});}}
     window.addEventListener('resize',sizeChat);
-    const sources=()=>[...new Set([...(getItem()?.relays || []),'wss://relay.damus.io','wss://relay.primal.net','wss://relay.ditto.pub','wss://nostr.wine','wss://relay.snort.social'])];
+    const sources=()=>{
+      const item=getItem();
+      const extra=isMusicAddress(item?.key)?['wss://relay.wavlake.com']:[];
+      return [...new Set([...(item?.relays || []),...extra,'wss://relay.damus.io','wss://relay.primal.net','wss://relay.ditto.pub','wss://nostr.wine','wss://relay.snort.social'])];
+    };
     function stop(){run++;emoji?.close();clearTimeout(profileScrollTimer);clearTimeout(profilePaintTimer);profilePaintTimer=null;changedProfiles.clear();reactionPicker?.remove();reactionPicker=null;clearTimeout(reactionTimer);reactionTimer=null;reactionSubs.splice(0).forEach(s=>s.close());reactionTargets.clear();clearTimeout(noticeTimer);noticeTimer=null;historyNote.textContent='';disarmMute();judgedIds.clear();heldIds.clear();abort?.abort();clearTimeout(retryTimer);clearTimeout(profileRetry);clearTimeout(paintTimer);paintTimer=null;mentionEditor?.close();sub?.close();sub=null;pool?.destroy();pool=null;}
     function clearReply(){reply=null;replyLabel.hidden=true;}
     cancelReply.onclick=()=>{clearReply();input.focus();};
@@ -187,6 +238,7 @@
       input.disabled=send.disabled=disabled;
       if(mentionEditor){input.contentEditable=String(!disabled);input.setAttribute('aria-disabled',String(disabled));}
       if(emoji){emoji.addBtn.disabled=disabled;if(disabled)emoji.close();}
+      updateStampToggle();
       return current;
     }
     const displayName=key=>{const name=profiles.get(key)?.name;return (typeof name==='string' && name.trim()) || SidecarStreams.cocktailName(key);};
@@ -240,7 +292,11 @@
         node.append(link);
       }
     }
-    const visibleRows=()=>recentRows(model?.rows() || [],getZaps(),1000).filter(e=>!bridge()?.muted(e) && !mutedHere(e)).slice(0,visibleLimit).reverse();
+    const shownRows=()=>recentRows(model?.rows() || [],getZaps(),1000).filter(e=>!bridge()?.muted(e) && !mutedHere(e));
+    const visibleRows=()=>shownRows().slice(0,visibleLimit).reverse();
+    // Older messages either reveals rows already loaded or asks the relays for more. Once every
+    // relay has answered with less than a page, the thread's start is loaded and the button goes.
+    const showOlder=()=>!model?.reachedStart || shownRows().length>visibleLimit;
     async function react(event,content,who=bridge()?.identity()?.pubkey){
       if(!allowed() || !who || bridge()?.identity()?.pubkey!==who)return;
       const key=who+':'+event.id+':'+content,token=run;
@@ -256,7 +312,7 @@
     }
     function watchReactions(){
       if(!pool)return;
-      const ids=visibleRows().filter(e=>e.kind===1311 && !reactionTargets.has(e.id)).map(e=>e.id),token=run;
+      const ids=visibleRows().filter(e=>(e.kind===1311 || e.kind===1111) && !reactionTargets.has(e.id)).map(e=>e.id),token=run;
       for(let i=0;i<ids.length;i+=25){
         const batch=ids.slice(i,i+25);batch.forEach(id=>reactionTargets.add(id));
         reactionSubs.push(pool.subscribeMany(sources(),{kinds:[7],'#e':batch,limit:1000},{onevent:event=>{
@@ -285,7 +341,7 @@
     // held. The check fails open: no answer in four seconds, and the messages show as they are.
     const heldIds=new Set();
     function judgeVisible(){
-      const ask=visibleRows().filter(e=>e.kind===1311 && !judgedIds.has(e.id));
+      const ask=visibleRows().filter(e=>(e.kind===1311 || e.kind===1111) && !judgedIds.has(e.id));
       if(!ask.length || !bridge()?.judge)return;
       ask.forEach(e=>judgedIds.add(e.id));const token=run;
       const held=ask.filter(e=>e.pubkey!==account && !bridge().vouched?.(e.pubkey));held.forEach(e=>heldIds.add(e.id));
@@ -308,7 +364,7 @@
       const anchorId=anchor?.id,anchorOffset=anchor?.getBoundingClientRect().top;
       seedProfiles(visibleRows());paintLeaders();
       judgeVisible();
-      log.replaceChildren(older);let day='';const clamps=[];
+      log.replaceChildren(...(showOlder()?[older]:[]));let day='';const clamps=[];
       for(const event of visibleRows()){
         if(heldIds.has(event.id))continue;
         const date=new Date(event.created_at*1000),stamp=date.toDateString();
@@ -331,7 +387,7 @@
         const bolt=document.getElementById('stream-zap')?.querySelector('svg');if(bolt)zap.append(bolt.cloneNode(true));zap.onclick=()=>{if(allowed())bridge()?.zap(event);};
         const actions=el('div','stream-chat-actions');actions.append(answer,zap);
         // Mute, from the message: tap, then tap again within four seconds, as in the bell.
-        if(event.kind===1311 && account && event.pubkey!==account){
+        if((event.kind===1311 || event.kind===1111) && account && event.pubkey!==account){
           const who=profile?.name || displayName(event.pubkey),mute=el('button','icon-btn stream-chat-mute');mute.type='button';
           mute.setAttribute('aria-label',t('Mute {{name}}',{name:who}));mute.title=mute.getAttribute('aria-label');
           mute.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m23 9-6 6M17 9l6 6"/></svg>';
@@ -351,7 +407,16 @@
         reactButton.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg>';
         reactButton.onclick=()=>{const who=syncAccount()?.pubkey;if(!who || !allowed())return;reactionPicker?.remove();reactionPicker=bridge()?.pickReaction?.(pane,content=>react(event,content,who));};
         actions.prepend(reactButton);
-        head.append(author,time);row.append(head);
+        head.append(author);
+        const stampSec=model.isMusic ? root.SidecarMusic?.timestampTag(event) : null;
+        if(stampSec!=null){
+          const formatted=root.SidecarMusic.formatDuration(stampSec);
+          const cue=el('button','stream-chat-timestamp','@ '+formatted);cue.type='button';
+          cue.title=t('Jump to {{time}}',{time:formatted});cue.setAttribute('aria-label',cue.title);
+          cue.onclick=()=>window.dispatchEvent(new CustomEvent('sidecar-music-seek',{detail:{seconds:stampSec}}));
+          head.append(cue);
+        }
+        head.append(time);row.append(head);
         const body=el('p','stream-chat-body');body.dir='auto';richText(body,event.content);
         if(event.kind===9735){
           row.classList.add('stream-chat-zap');answer.remove();
@@ -422,7 +487,7 @@
       if(historyBusy || !pool)return;if(model.events.size>=1000){historyNotice(t('This chat has too many messages to load further history.'));return;}historyBusy=true;older.disabled=true;const token=run;
       try{
         const first=latest?null:model.rows()[0];
-        const filter={kinds:[1311],'#a':[model.address]};
+        const filter=model.isMusic ? {kinds:[1111],'#A':[model.address]} : {kinds:[1311],'#a':[model.address]};
         // Drain the inclusive boundary before moving back a second.
         if(first){
           const boundaryPage=await readPage(pool,sources(),{...filter,since:first.created_at,until:first.created_at,limit:1000},abort.signal);
@@ -434,8 +499,8 @@
         const page=await readPage(pool,sources(),{...filter,...(first?{until:first.created_at-1}:{}),limit:50},abort.signal);
         const events=page.events;
         if(token!==run)return;
-        events.forEach(e=>model.accept(e,NostrTools.verifyEvent));paint();
-        historyNotice(!page.complete?t('Some chat relays are unavailable. Retrying…'):events.length?'':t('No earlier messages found.'));hydrate(visibleRows(),token);
+        events.forEach(e=>model.accept(e,NostrTools.verifyEvent));if(page.complete && events.length<50)model.reachedStart=true;paint();
+        historyNotice(!page.complete?t('Some chat relays are unavailable. Retrying…'):events.length?'':model.isMusic?t('No comments yet.'):t('No earlier messages found.'));hydrate(visibleRows(),token);
         if(!page.complete)retryTimer=setTimeout(()=>{if(token===run)history(true);},Math.min(60000,10000*2**retryAttempt++));else retryAttempt=0;
       }catch(_){if(token===run)historyNotice(t('Could not load chat. Try again.'));}
       finally{if(token===run){historyBusy=false;older.disabled=false;}}
@@ -445,12 +510,13 @@
       stop();retryAttempt=0;visibleLimit=50;profileAttempts.clear();abort=new AbortController();const key=getItem().key;
       model=sessions.get(key) || new Messages(key);sessions.set(key,model);reactions=new Reactions();
       if(sessions.size>10)sessions.delete(sessions.keys().next().value);
-      profilePending=new Set();profileQueue=new Set();profileWorkers=0;leaders.scrollLeft=0;log.replaceChildren();log.scrollTop=0;paint();historyNotice(t('Looking for messages…'),{stay:true});historyBusy=false;
+      profilePending=new Set();profileQueue=new Set();profileWorkers=0;leaders.scrollLeft=0;log.replaceChildren();log.scrollTop=0;paint();historyNotice(model.isMusic?t('Looking for comments…'):t('Looking for messages…'),{stay:true});historyBusy=false;
       pool=new NostrTools.SimplePool({allowConnectingToRelay:(url)=>(typeof globalThis.SidecarAllowRelay==='function'?globalThis.SidecarAllowRelay(url):true)});const token=run;
       syncAccount();try{await bridge()?.prepare();}catch(_){}if(token!==run)return;
       const since=Math.floor(Date.now()/1000)-10;
       await history(true);if(token!==run)return;
-      sub=pool.subscribeMany(sources(),{kinds:[1311],'#a':[model.address],since},{onevent:event=>{
+      const subFilter=model.isMusic ? {kinds:[1111],'#A':[model.address],since} : {kinds:[1311],'#a':[model.address],since};
+      sub=pool.subscribeMany(sources(),subFilter,{onevent:event=>{
         if(token!==run || !model.accept(event,NostrTools.verifyEvent))return;
         const atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<40;paint();if(!atBottom)newer.hidden=false;hydrate([event],token);
       }});
@@ -462,18 +528,29 @@
       if(pane.hidden || paintTimer)return;
       const token=run;paintTimer=setTimeout(()=>{paintTimer=null;if(token!==run)return;paint();hydrate(visibleRows(),token);},150);
     });
+    function applySurfaceLabels(openState){
+      const music=isMusicAddress(getItem()?.key);
+      const toggleLabel=music?(openState?t('Close comments'):t('Track comments')):(openState?t('Close chat'):t('Stream chat'));
+      toggle.setAttribute('aria-label',toggleLabel);toggle.title=toggleLabel;
+      pane.setAttribute('aria-label',music?t('Track comments'):t('Stream chat'));
+      log.setAttribute('aria-label',music?t('Track comments'):t('Stream chat'));
+      hideChat.title=music?t('Hide comments'):t('Hide chat');hideChat.setAttribute('aria-label',hideChat.title);
+      const placeholder=music?t('Write a comment'):t('Write a message');
+      if(mentionEditor){input.dataset.placeholder=placeholder;input.setAttribute('aria-label',placeholder);}
+      else {input.placeholder=placeholder;input.setAttribute('aria-label',placeholder);}
+    }
     function show(chat){
       chat=chat && allowed() && addressOK(getItem()?.key);
       if(chat && !pane.hidden)return;
       if(chat)onOpen?.();
       pane.hidden=!chat;document.documentElement.classList.toggle('stream-chat-active',!!chat);
       toggle.setAttribute('aria-expanded',String(!!chat));
-      toggle.setAttribute('aria-label',(chat?t('Close chat'):t('Stream chat')));toggle.title=(chat?t('Close chat'):t('Stream chat'));
+      applySurfaceLabels(!!chat);
       if(chat){
         if(!mentionEditor && bridge()?.createMentionEditor){
-          mentionEditor=bridge().createMentionEditor({placeholder:t('Write a message'),candidates:()=>[...profiles].map(([pubkey,p])=>({pubkey,...p})),onChange:()=>{send.disabled=!account || busy || !allowed() || draftText().length>4000;}});
+          mentionEditor=bridge().createMentionEditor({placeholder:isMusicAddress(getItem()?.key)?t('Write a comment'):t('Write a message'),candidates:()=>[...profiles].map(([pubkey,p])=>({pubkey,...p})),onChange:()=>{send.disabled=!account || busy || !allowed() || draftText().length>4000;}});
           input.replaceWith(mentionEditor.wrap);input=mentionEditor.editor;
-          input.setAttribute('role','textbox');input.setAttribute('aria-label',t('Write a message'));input.setAttribute('aria-multiline','true');
+          input.setAttribute('role','textbox');input.setAttribute('aria-label',isMusicAddress(getItem()?.key)?t('Write a comment'):t('Write a message'));input.setAttribute('aria-multiline','true');
           mentionEditor.wrap.classList.add('stream-chat-editor');
           // Paste and drop come in as plain text through the shared editor (createMentionEditor);
           // it has no onFiles here, so a dropped or pasted file is refused.
@@ -488,6 +565,7 @@
           identityRow.insertBefore(emoji.addBtn,hideChat);identityRow.after(emoji.wrap);
           syncAccount();
         }
+        applySurfaceLabels(true);
         sizeChat();open();
       }else stop();
     }
@@ -497,16 +575,17 @@
       event.preventDefault();const who=syncAccount();if(!who || busy || !allowed())return;
       const token=run,content=draftText();busy=true;syncAccount();setNotice(t('Sending…'));
       try{
-        const signed=await bridge().send(template(model.address,content,reply),sources(),who.pubkey);
+        const stampOpts=typeof currentStamp==='function'?currentStamp():undefined;
+        const signed=await bridge().send(template(model.address,content,reply,undefined,'',stampOpts),sources(),who.pubkey);
         if(token!==run || account!==who.pubkey)return;
         model.accept(signed,NostrTools.verifyEvent);
         if(!model.events.has(signed.id))throw new Error('Signed message was not accepted');
-        clearDraft();mentionEditor?.close();clearReply();paint();setNotice(t('Sent'),2500);revealLatest();
+        clearDraft();mentionEditor?.close();clearReply();if(typeof stampArmed==='boolean'){stampArmed=false;updateStampToggle?.();}paint();setNotice(t('Sent'),2500);revealLatest();
       }catch(_){if(token===run)setNotice(t('Could not send. Check your account and connection, then try again.'),7000);}
       finally{busy=false;syncAccount();if(token===run && account===who.pubkey)input.focus();}
     };
     root.addEventListener('sidecar-chat-account',()=>{syncAccount();if(!allowed()){show(false);return;}if(!pane.hidden){bridge()?.prepare().then(paint).catch(()=>{});paint();}});
-    return {sync(){toggle.hidden=!addressOK(getItem()?.key) || !allowed();if(toggle.hidden){show(false);clearDraft();mentionEditor?.close();clearReply();}syncAccount();},open(){show(true);},close(){show(false);},destroy:stop};
+    return {sync(){toggle.hidden=!addressOK(getItem()?.key) || !allowed();if(toggle.hidden){show(false);clearDraft();mentionEditor?.close();clearReply();stampArmed=false;}applySurfaceLabels(!pane.hidden);syncAccount();},open(){show(true);},close(){show(false);},destroy:stop};
   }
   const api={template,Messages,reactionTemplate,Reactions,readPage,contentParts,recentRows,pastePlainText,commentZapContext,mount};root.SidecarStreamChat=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

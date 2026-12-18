@@ -1,6 +1,6 @@
 # Sidecar Privacy Policy
 
-_Last updated: 2026-12-03_
+_Last updated: 2026-12-17_
 
 Sidecar is a browser extension that acts as a Nostr signer (NIP-07) and a
 Lightning wallet client (Nostr Wallet Connect / NIP-47). It is designed so that
@@ -18,7 +18,7 @@ what it sends, and what it does not do.
   **Nostr relays you configure** (or the default bootstrap relays and public
   metadata indexers named below), **your own Lightning wallet** (via the Nostr
   Wallet Connect string you provide), and a few services described below (link
-  previews, media uploads, live video, and @-mention search). Nothing is sent to
+  previews, media uploads, live video, radio, and @-mention search). Nothing is sent to
   the developer.
 
 ## What is stored, and where
@@ -34,9 +34,11 @@ storage. None of it is transmitted to the developer.
   with the same protection as your keys.
 - **Settings and preferences** — auto-lock timer, relay list, per-site
   permissions, per-site spending budgets, default web client, and similar.
-- **Saved streams** — streams you bookmark in the live video directory are kept in
-  the browser's extension storage on your device. If you back them up, an
-  encrypted copy is published to your relays (see Live video below).
+- **Saved streams and radio stations** — streams and music tracks you bookmark
+  in the live video and radio directory are kept in the browser's extension
+  storage on your device; if you back them up, an encrypted copy is published to
+  your relays (see Live video below). Saved internet radio stations are kept
+  locally in extension storage on your device only.
 - **Local activity log** — a capped, on-device history of signing/permission
   events, shown in the Activity tab. It never leaves your device and can be
   cleared at any time.
@@ -144,6 +146,46 @@ Sidecar only talks to services **you choose**:
   stream's relays and those same public relays; a message you send is signed by
   your account and published. Saved streams stay on your device. A backup, if you
   make one, is encrypted to your own key before it is published to your relays.
+- **Radio** — nothing is sent until you open the Radio tab, search tracks or
+  stations, or open a track/station link or bookmark, and **Enable live video**
+  in Settings turns the tab off. Browsing tracks reads public Nostr music tracks
+  (`kind:36787`) and releases (`kind:34139`) without signing in from
+  **relay.wavlake.com** (and the public live-video relays above for Following or
+  address lookups). Searching tracks sends your query to **search.wavlake.com**
+  (no public key is sent). Opening or searching the **Stations** sub-tab queries
+  the public **Radio Browser** directory (**de1.api.radio-browser.info** /
+  **fi1.api.radio-browser.info**) with no account information or public key.
+  Adding a `.pls` or `.m3u` playlist link fetches that playlist over HTTPS with
+  no cookies and no referrer (private and local network addresses are blocked).
+  Playing a track or radio station loads its audio directly from the track's or
+  station's stream host (such as **stream.wavlake.com** or the radio station's
+  server; manually pasted or imported `http://` streams try HTTPS first and fall
+  back to plain HTTP if needed). Track artwork loads from its image host with no
+  referrer. A radio station's icon is loaded from the address listed for it in Radio
+  Browser, which may be the station's own site or a content delivery network or image
+  host it uses, or another station directory such as TuneIn, also over HTTPS only and
+  with no referrer. Stream and artwork hosts see your IP address and what you are
+  listening to; an icon host sees your IP address whenever the station list or player
+  shows its icon. Track comments (`kind:1111`) and zaps (`kind:9735`) read
+  from and publish to **relay.wavlake.com**, the track's relays, and the public
+  relays used for live video; a comment or zap you send is signed by your
+  account. Saved tracks and saved radio stations stay in your browser's local
+  extension storage on your device, as do your recently played stations (cleared with
+  **Clear** in the Stations list) and the player volume. The genre and country lists
+  in Stations come from the same Radio Browser directory. To show what a station is
+  playing, Sidecar reads the song titles an HLS stream carries, and for other HTTPS
+  streams asks the station's own server for its Icecast status page
+  (`/status-json.xsl`) every 30 seconds while the station plays and the panel is open.
+  That is the same server already sending the audio, so no one new is contacted. A
+  server without that page is asked only once.
+- **Now playing status** — off unless you turn on **Share what I'm playing** in
+  Settings. While it is on, what you play in Radio (a track's title and artist, or a
+  station's name and current song) is signed by your active account and published to
+  your write relays as a public NIP-38 status (`kind:30315`, `d` tag `music`), with
+  a link to the track or the station's homepage. Each status expires when the track
+  would end (about 15 minutes for a station, renewed while it plays). Stopping, or
+  pausing for a minute, publishes an empty status, which clears it. Anyone reading your
+  relays can see it while it lasts.
 - **@-mention search** — when you type `@` in the composer to mention someone,
   Sidecar searches your follows locally. To find people beyond your follows it asks a
   search relay, and which one is your choice in Settings ("Global name search"): the
