@@ -155,6 +155,7 @@ test('servers must be HTTPS, with loopback allowed for tests, and carry no crede
 
 test('only image types are accepted', () => {
   assert.equal(core.imageMimeType('a.WEBP'), 'image/webp');
+  assert.equal(core.imageMimeType('yule.mp4'), 'video/mp4');
   assert.throws(() => core.imageMimeType('a.exe'), /Unsupported/);
   assert.throws(() => core.imageMimeType('noext'), /Unsupported/);
 });

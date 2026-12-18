@@ -51,6 +51,7 @@ function page({ live = many(55), savedStreams = [], savedOnly = false, category 
     canLoadHistory: () => ctx.canLoad === true, canLoad: false,
     loadMoreHistory: (kind) => calls.history.push(kind),
     drawDirectoryDetails: () => { calls.details++; list.append(node()); },   // the details are drawn into the list
+    paintYuleCard: () => {},   // the Yule log card stands above the list, not in it (test/yule-log.browser.test.js)
     requestAnimationFrame: (f) => { calls.raf.push(f); return calls.raf.length; },
     JSON, Set, Map,
     SidecarStreams: require('../stream-core.js'),

@@ -953,3 +953,34 @@ html[dir="rtl"] .stream-history-back svg { transform:rotate(180deg); }
   #stream-entry.is-streaming .stream-entry-wave-outer { animation:none; }
 }
 
+
+/* THE YULE LOG CARD (streams.js paintYuleCard): above the Live list for the week up to Christmas,
+   a stream row in shape with a warm cast mixed from the theme's own gold, so it reads as the
+   season's guest in every theme rather than an orange patch in some. */
+.stream-yule-card { display:flex; align-items:center; gap:10px; width:100%; margin:0 0 10px; padding:10px 12px; text-align:start; color:var(--text); font:inherit; border:1px solid color-mix(in srgb, var(--gold) 45%, var(--border)); border-radius:8px; background:color-mix(in srgb, var(--gold) 12%, var(--velvet-2)); cursor:pointer; }
+.stream-yule-card[hidden] { display:none; }
+.stream-yule-card:hover { border-color:var(--gold); }
+.stream-yule-card:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+.stream-yule-glyph { flex:0 0 auto; font-size:22px; line-height:1; }
+.stream-yule-copy { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.stream-yule-title { font-weight:600; font-size:13px; }
+.stream-yule-note { font-size:11.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#stream-dock.stream-yule .stream-pilot { background:var(--gold); box-shadow:0 0 6px var(--gold); }
+
+/* THE YULE LOG'S FLAME (streams.js syncYuleCrackle): while the fire burns, the topbar's broadcast
+   mast gives way to a flame drawn on the same 24-unit grid at the house stroke. It is fire-colored
+   in every theme rather than the theme's accent, which is blue in some, and flickers gently. Each
+   theme sets color-scheme, so light-dark() picks a deeper red-orange for the light ones, where the
+   pale orange and its glow wash out; a browser without light-dark() keeps the first declaration. */
+#stream-entry .stream-entry-flame { display:none; }
+#stream-entry.is-fireside > svg:not(.stream-entry-flame) { display:none; }
+#stream-entry.is-fireside .stream-entry-flame { display:block; color:#f39a2b; filter:drop-shadow(0 0 2px rgba(255, 170, 60, .85)) drop-shadow(0 0 6px rgba(255, 110, 30, .5)); transform-origin:50% 90%;
+  color:light-dark(#e8590c, #f39a2b); filter:drop-shadow(0 0 1.5px light-dark(rgba(232, 89, 12, .45), rgba(255, 170, 60, .85))) drop-shadow(0 0 5px light-dark(rgba(232, 89, 12, .3), rgba(255, 110, 30, .5))); animation:stream-entry-flicker 2.6s ease-in-out infinite; }
+@keyframes stream-entry-flicker {
+  0%, 100% { opacity:1; transform:scale(1); }
+  30% { opacity:.82; transform:scale(.97, 1.03); }
+  55% { opacity:.95; transform:scale(1.02, .98); }
+  80% { opacity:.86; transform:scale(.98, 1.02); }
+}
+html.reduce-motion #stream-entry.is-fireside .stream-entry-flame { animation:none; }
+@media (prefers-reduced-motion: reduce) { #stream-entry.is-fireside .stream-entry-flame { animation:none; } }

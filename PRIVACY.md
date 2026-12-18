@@ -155,6 +155,9 @@ Sidecar only talks to services **you choose**:
   stream's relays and those same public relays; a message you send is signed by
   your account and published. Saved streams stay on your device. A backup, if you
   make one, is encrypted to your own key before it is published to your relays.
+  From December 18 through Christmas Day, the **Yule log** plays a fireplace video
+  from nostr.build when you start it, which shows nostr.build your IP address; its
+  crackle is made on your device.
 - **Music and Radio** — nothing is sent until you open the Music or Radio tab, search
   tracks or stations, or open a track/station link or bookmark, and **Enable live
   video** in Settings turns both tabs off. Browsing tracks reads public Nostr music tracks

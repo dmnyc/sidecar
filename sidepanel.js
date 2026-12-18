@@ -2108,6 +2108,7 @@
       maybeShowAutoLockNotice(settings);
       maybeSayFarewell(settings);
       maybeShowSeasonCard(settings);
+      maybeShowYuleCard(settings);
       if (state.activePubkey && typeof scheduleSettingsSyncPull === 'function') {
         scheduleSettingsSyncPull(state.activePubkey);
       }
@@ -4615,6 +4616,39 @@
       else document.querySelector('#view-main .content').insertAdjacentElement('afterbegin', card);
       mountThemePreview(preview);
       scaleThemePreview(preview.querySelector('.theme-preview'));
+    });
+  }
+
+  // THE YULE LOG CARD (yule-core.js). For the week up to Christmas, a card on the home tab that
+  // lights the fire in the stream player, as the update card offers the notes. It stays up as
+  // the way back to the fire all week; the X puts it away until next year. Only when live video
+  // is on, since the fire plays in that player.
+  const YULE_CARD_SEEN = 'yuleCardSeen';
+  function maybeShowYuleCard(settings) {
+    const Y = window.SidecarYule;
+    if (!Y || $('yule-card') || (settings && settings.liveVideoEnabled === false)) return;
+    const now = SEASONS ? SEASONS.now(settings) : new Date();
+    if (!Y.inYuleWeek(now)) return;
+    const season = Y.yuleSeason(now);
+    chrome.storage.local.get(YULE_CARD_SEEN, (got) => {
+      if ($('yule-card') || got[YULE_CARD_SEEN] === season) return;
+      const x = h('button', { className: 'switch-tip-x', title: t('Dismiss') });
+      x.append(icon('x'));
+      x.addEventListener('click', () => {
+        chrome.storage.local.set({ [YULE_CARD_SEEN]: season });
+        card.remove();
+      });
+      const light = h('button', { className: 'primary', textContent: t('Light the fire') });
+      light.addEventListener('click', () => window.dispatchEvent(new CustomEvent('sidecar-play-yule')));
+      const card = h('div', { id: 'yule-card', className: 'switch-tip season-card yule-card' }, [
+        h('div', { className: 'switch-tip-title' }, [h('span', { className: 'yule-card-glyph', textContent: Y.cardGlyph(), 'aria-hidden': 'true' }), h('span', { textContent: t('Yule log') })]),
+        h('p', { className: 'switch-tip-body', textContent: t('A crackling fire in the player, here through Christmas Day.') }),
+        h('div', { className: 'season-card-actions' }, [light]),
+        x,
+      ]);
+      const after = $('season-card') || $('version-card');
+      if (after) after.insertAdjacentElement('afterend', card);
+      else document.querySelector('#view-main .content').insertAdjacentElement('afterbegin', card);
     });
   }
 

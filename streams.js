@@ -243,7 +243,8 @@
     document.getElementById('stream-zap-total').hidden = true;
     document.getElementById('stream-info').hidden = true;
     document.getElementById('stream-viewers').hidden = true;
-    root.classList.remove('stream-pip', 'stream-music', 'stream-radio', 'stream-audio-playing');
+    root.classList.remove('stream-pip', 'stream-music', 'stream-radio', 'stream-audio-playing', 'stream-yule');
+    yuleCrackle?.stop(); video.loop = false; entry?.classList.remove('is-fireside');
     generation++;
     if (hls) { hls.destroy(); hls = null; }
     if (radioHls) { radioHls.destroy(); radioHls = null; }
@@ -457,6 +458,52 @@
         message(loaded ? t('This browser cannot play this stream.') : t('Stream unavailable. Choose another stream or try again.'));
       }
     });
+  }
+  // THE YULE LOG (yule-core.js): a looping fire in the same player as a stream, for the week up
+  // to Christmas. No host, so no zaps or chat; the crackle is made in Web Audio and follows the
+  // video's play, pause, volume and mute, so the native controls run both.
+  const yule = typeof SidecarYule !== 'undefined' ? SidecarYule : null;
+  let yuleCrackle = null, yuleDevDate = null;
+  // The bug menu's pretend date (seasons.js now), so the week can be looked at in any month.
+  const yuleToday = () => typeof SidecarSeasons !== 'undefined' ? SidecarSeasons.now({ devDate: yuleDevDate }) : new Date();
+  function playYule() {
+    if (!yule || !yule.inYuleWeek(yuleToday()) || !enabled || isLocked()) return;
+    play(yule.VIDEO_URL, t('Yule log'), null, null);
+    if (!selected) return;
+    video.loop = true;
+    root.classList.add('stream-yule');
+    root.querySelector('.stream-live-label').textContent = t('Fireside');
+    yuleCrackle = yuleCrackle || yule.createCrackle();
+    syncYuleCrackle();
+  }
+  function syncYuleCrackle() {
+    // While the fire burns, the topbar's broadcast mast becomes a glowing flame (streams.css).
+    const burning = root.classList.contains('stream-yule') && !video.paused && !video.ended;
+    entry?.classList.toggle('is-fireside', burning);
+    if (!yuleCrackle) return;
+    if (!burning) { yuleCrackle.stop(); return; }
+    yuleCrackle.setVolume(video.muted ? 0 : video.volume);
+    if (!yuleCrackle.running) yuleCrackle.start();
+  }
+  for (const type of ['play', 'playing', 'pause', 'volumechange', 'ended']) video.addEventListener(type, syncYuleCrackle);
+  window.addEventListener('sidecar-play-yule', () => playYule());
+  // The card at the top of the Live list, built once and shown only in the week.
+  let yuleCard = null;
+  function paintYuleCard() {
+    const show = !!yule && yule.inYuleWeek(yuleToday()) && !savedOnly && category === 'live' && !detailItem;
+    if (!show) { if (yuleCard) yuleCard.hidden = true; return; }
+    if (!yuleCard) {
+      yuleCard = document.createElement('button');
+      yuleCard.type = 'button'; yuleCard.className = 'stream-yule-card';
+      const glyph = document.createElement('span'); glyph.className = 'stream-yule-glyph'; glyph.setAttribute('aria-hidden', 'true'); glyph.textContent = yule.cardGlyph();
+      const copy = document.createElement('span'); copy.className = 'stream-yule-copy';
+      const name = document.createElement('span'); name.className = 'stream-yule-title'; name.textContent = t('Yule log');
+      const note = document.createElement('span'); note.className = 'stream-yule-note'; note.textContent = t('A crackling fire, through Christmas Day');
+      copy.append(name, note); yuleCard.append(glyph, copy);
+      yuleCard.addEventListener('click', playYule);
+    }
+    if (yuleCard.nextSibling !== list) list.before(yuleCard);
+    yuleCard.hidden = false;
   }
   // hls.js is 1.65 MB and only a stream needs it, so it is injected on the first HLS play
   // instead of loading with the panel (the jsqr pattern in sidepanel.js). Resolves true or
@@ -3074,6 +3121,7 @@
     scheduleEndCheck();
   }
   function paint() {
+    paintYuleCard();
     if (musicControls) musicControls.hidden = true;
     syncDirectorySaveButtons();
     if (category === 'music' && !savedOnly && musicCore) { paintMusic(); return; }
@@ -3914,12 +3962,14 @@
       if(area==='local' && musicCore && changes[musicCore.FAVORITES_STORAGE_KEY]){favoriteTracksRevision++;favoriteTracks=(Array.isArray(changes[musicCore.FAVORITES_STORAGE_KEY].newValue)?changes[musicCore.FAVORITES_STORAGE_KEY].newValue:[]).map(musicCore.normalizeFavoriteTrack).filter(Boolean);syncMusicFavoriteBtn();paint();}
       if (area === 'local' && changes.sidecar_settings) {
         preferenceRevision++;
+        yuleDevDate = changes.sidecar_settings.newValue?.devDate || null;
         setEnabled(changes.sidecar_settings.newValue?.liveVideoEnabled !== false);
         setMusicStatusEnabled(changes.sidecar_settings.newValue?.musicStatusEnabled === true);
       }
     });
     const revision = preferenceRevision;
     chrome.storage.local.get('sidecar_settings').then(data => {
+      yuleDevDate = data.sidecar_settings?.devDate || null;
       if (revision === preferenceRevision) setEnabled(data.sidecar_settings?.liveVideoEnabled !== false);
       setMusicStatusEnabled(data.sidecar_settings?.musicStatusEnabled === true);
     }).catch(() => { /* Keep the feature off if its saved preference cannot be read. */ });
