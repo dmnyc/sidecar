@@ -819,6 +819,7 @@ html[dir="rtl"] .stream-history-back svg { transform:rotate(180deg); }
 .stream-music-search { width:100%; box-sizing:border-box; min-width:0; padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:var(--input-bg, var(--velvet-2)); color:var(--text); font:inherit; font-size:13px; }
 .stream-music-search:focus { outline:none; border-color:var(--gold); }
 .stream-music-subfilters { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.stream-music-subfilters[hidden] { display:none; }
 .stream-music-subfilter { padding:5px 10px; border:1px solid var(--border); border-radius:999px; background:var(--velvet-2); color:var(--muted); font:inherit; font-size:12px; cursor:pointer; }
 .stream-music-subfilter:hover { color:var(--text); background:var(--hover-soft); }
 .stream-music-subfilter[aria-pressed="true"] { color:var(--gold); border-color:var(--gold); background:var(--hover-soft); }

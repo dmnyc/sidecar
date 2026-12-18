@@ -135,7 +135,10 @@
   const jukeboxHistory = new Set();
   let musicSubFilter = 'recent', musicFavoritesOnly = false, musicMinDuration = 60, musicGenrePanelOpen = false;
   const musicGenres = new Set();
-  let favoritesQuery = '', favoritesScope = 'all';
+  let favoritesQuery = '';
+  // Music and Radio are two tabs over one state: Radio is the stations view, and Music remembers
+  // which of its own filters (Recent, Following, Releases) was last open.
+  let lastTrackSubFilter = 'recent';
   let musicSearch = '', musicSearchTimer = null, musicSearchResults = null, musicSearchBusy = false, musicSearchAbort = null;
   let radioSearchQuery = '', radioSearchResults = [], radioSearchBusy = false, radioSearchLoaded = false, radioSearchAbort = null, radioSearchTimer = null, radioAddBusy = false;
   let musicPool = null, musicSub = null, musicAbort = null, musicLoading = false, musicLoaded = false, musicGenreLoading = false, musicGenreLoadingCount = 0, musicReleaseLoading = false, musicGeneration = 0;
@@ -1476,7 +1479,7 @@
     if (musicDeckJukeboxBtn) musicDeckJukeboxBtn.hidden = false;
     if (radioLiveRow) radioLiveRow.hidden = true;
     const liveLabel = root.querySelector('.stream-live-label');
-    if (liveLabel) liveLabel.textContent = t('Radio');
+    if (liveLabel) liveLabel.textContent = t('Music');
     root.classList.remove('stream-replay', 'stream-radio');
     root.classList.add('stream-music', 'stream-playing');
     selected = true;
@@ -1746,6 +1749,7 @@
   const reveal = { main: REVEAL_BATCH, more: REVEAL_BATCH };
   const listTotals = { main: 0, more: 0 };
   let category = 'live', detailItem = null, detailScroll = 0;
+  const currentTab = () => category === 'music' && musicSubFilter === 'stations' && radioCore ? 'radio' : category;
   let historyLoaded = false, historyBusy = false;
   // A history scan that came back with nothing while more history remains. It is not retried on
   // its own: the list ends in a button, so the reader chooses to keep looking.
@@ -2814,44 +2818,12 @@
     const stations = radioCore ? radioCore.dedupeStations(savedRadioStations, [], trimmed).saved : [];
     const totalSavedSongs = favoriteTracks.length;
     const totalSavedStations = radioCore ? savedRadioStations.length : 0;
-    const hasAnyFavorites = totalSavedSongs > 0 || totalSavedStations > 0;
+    // Favorites follow the tab: songs under Music, stations under Radio.
+    const scope = musicSubFilter === 'stations' && radioCore ? 'stations' : 'songs';
+    const hasAnyFavorites = scope === 'songs' ? totalSavedSongs > 0 : totalSavedStations > 0;
     const nodes = [];
-    if (hasAnyFavorites && radioCore) {
-      const scopeRow = document.createElement('div');
-      scopeRow.className = 'stream-favorites-scopes';
-      scopeRow.setAttribute('role', 'group');
-      scopeRow.setAttribute('aria-label', t('Favorites filter'));
-      const scopes = [
-        ['all', t('All'), songs.length + stations.length],
-        ['songs', t('Songs'), songs.length],
-        ['stations', t('Stations'), stations.length],
-      ];
-      for (const [val, label, count] of scopes) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'stream-favorites-scope';
-        btn.setAttribute('aria-pressed', String(favoritesScope === val));
-        const text = document.createElement('span');
-        text.textContent = label;
-        btn.append(text);
-        if (count > 0) {
-          const badge = document.createElement('span');
-          badge.className = 'stream-music-genre-count';
-          badge.textContent = String(count);
-          btn.append(badge);
-        }
-        btn.onclick = () => {
-          if (favoritesScope === val) return;
-          favoritesScope = val;
-          resetReveal();
-          paint();
-        };
-        scopeRow.append(btn);
-      }
-      nodes.push(scopeRow);
-    }
-    const visibleSongs = favoritesScope === 'stations' ? [] : songs;
-    const visibleStations = favoritesScope === 'songs' ? [] : stations;
+    const visibleSongs = scope === 'stations' ? [] : songs;
+    const visibleStations = scope === 'songs' ? [] : stations;
     const totalCount = visibleSongs.length + visibleStations.length;
     listTotals.main = totalCount; listTotals.more = 0;
     let remaining = reveal.main;
@@ -2890,13 +2862,11 @@
       const p = document.createElement('p');
       p.className = 'stream-empty';
       p.setAttribute('role', 'status');
-      p.textContent = !hasAnyFavorites
-        ? t('No favorites yet. Click the heart on any song or station to save it here.')
-        : trimmed
-          ? t('No matching favorites.')
-          : favoritesScope === 'songs'
-            ? t('No favorite songs yet.')
-            : t('No favorite stations yet.');
+      p.textContent = hasAnyFavorites && trimmed
+        ? t('No matching favorites.')
+        : scope === 'songs'
+          ? t('No favorite songs yet.')
+          : t('No favorite stations yet.');
       nodes.push(p);
     }
     list.replaceChildren(...nodes);
@@ -2951,6 +2921,8 @@
     if (musicGenreChips) musicGenreChips.hidden = musicGenrePanelOpen || !musicGenres.size || hideTrackFilters;
     if (musicGenreBtn) musicGenreBtn.setAttribute('aria-expanded', String(musicGenrePanelOpen && !hideTrackFilters));
     if (radioAddBar) radioAddBar.hidden = !isStations;
+    // Radio has no Recent / Following / Releases: the row belongs to Music.
+    if (musicSubRow) musicSubRow.hidden = musicSubFilter === 'stations' && !!radioCore;
     if (!isStations) radioTagPanelOpen = false;
     paintRadioFilters();
   }
@@ -3247,6 +3219,11 @@
       // Replay / history clock
       el('path', { d: 'M3 12a9 9 0 1 0 3-6.7L3 8' });
       el('path', { d: 'M3 3v5h5M12 7v5l3 2' });
+    } else if (value === 'music') {
+      // Beamed eighth notes
+      el('path', { d: 'M9 18V5l12-2v13' });
+      el('circle', { cx: '6', cy: '18', r: '3' });
+      el('circle', { cx: '18', cy: '16', r: '3' });
     } else if (value === 'podcasts') {
       // Studio microphone (reserved for Podcasts tab)
       el('rect', { x: '9', y: '2.5', width: '6', height: '11', rx: '3' });
@@ -3262,24 +3239,27 @@
   }
   const filters=document.createElement('div');filters.className='stream-category-tabs';filters.setAttribute('role','group');filters.setAttribute('aria-label',t('Stream categories'));
   const categoryTabs = musicCore
-    ? [['live',t('Live')],['upcoming',t('Upcoming')],['past',t('Past')],['music',t('Radio')]]
+    ? [['live',t('Live')],['upcoming',t('Upcoming')],['past',t('Past')],['music',t('Music')],...(radioCore?[['radio',t('Radio')]]:[])]
     : [['live',t('Live')],['upcoming',t('Upcoming')],['past',t('Past')]];
   for(const [value,label] of categoryTabs) {
     const button=document.createElement('button');button.type='button';
     button.setAttribute('data-category', value);
     button.title = label;
     button.setAttribute('aria-label', label);
-    button.setAttribute('aria-pressed',String(value===category));
+    button.setAttribute('aria-pressed',String(value===currentTab()));
     const textSpan = document.createElement('span');
     textSpan.className = 'stream-category-label';
     textSpan.textContent = label;
     button.append(categoryTabIcon(value), textSpan);
     button.onclick=()=>{
       const prevCategory = category;
-      directoryError('');category=value;detailItem=null;savedOnly=false;moreOpen=false;paintMoreToggle();resetReveal();musicFavoritesOnly=false;musicReleaseDetail=null;
+      // Music and Radio both live in the music category; the stations filter is what makes it Radio.
+      if (value === 'radio') { if (musicSubFilter !== 'stations') lastTrackSubFilter = musicSubFilter; musicSubFilter = 'stations'; }
+      else if (value === 'music' && musicSubFilter === 'stations') musicSubFilter = lastTrackSubFilter;
+      directoryError('');category=(value==='radio'?'music':value);detailItem=null;savedOnly=false;moreOpen=false;paintMoreToggle();resetReveal();musicFavoritesOnly=false;musicReleaseDetail=null;
       syncDirectorySaveButtons();updateBackup();
-      for(const child of filters.children)child.setAttribute('aria-pressed',String(child===button));
-      if (value === 'music') {
+      paintCategoryTabs();
+      if (value === 'music' || value === 'radio') {
         if (musicSubFilter === 'stations' && radioCore) {
           if (!radioSearchLoaded) runRadioSearch(radioSearchQuery);
           else paint();
@@ -3293,6 +3273,10 @@
     filters.append(button);
   }
   directory.insertBefore(filters,list);
+  function paintCategoryTabs() {
+    const tab = currentTab();
+    for (const child of filters.children) child.setAttribute('aria-pressed', String(child.dataset.category === tab));
+  }
   if (musicCore) {
     musicControls = document.createElement('div');
     musicControls.className = 'stream-music-controls';
@@ -3335,17 +3319,15 @@
     const subRow = musicSubRow = document.createElement('div');
     subRow.className = 'stream-music-subfilters';
     subRow.setAttribute('role', 'group');
-    subRow.setAttribute('aria-label', t('Radio filters'));
-    const subTabs = radioCore
-      ? [['recent', t('Recent')], ['following', t('Following')], ['releases', t('Releases')], ['stations', t('Stations')]]
-      : [['recent', t('Recent')], ['following', t('Following')], ['releases', t('Releases')]];
+    subRow.setAttribute('aria-label', t('Music filters'));
+    const subTabs = [['recent', t('Recent')], ['following', t('Following')], ['releases', t('Releases')]];
     for (const [subVal, subLabel] of subTabs) {
       const btn = document.createElement('button');
       btn.type = 'button'; btn.className = 'stream-music-subfilter'; btn.textContent = subLabel;
       btn.dataset.subfilter = subVal;
       btn.setAttribute('aria-pressed', String(!musicFavoritesOnly && subVal === musicSubFilter));
       btn.onclick = () => {
-        musicFavoritesOnly = false; musicSubFilter = subVal; musicReleaseDetail = null; directoryError(''); resetReveal();
+        musicFavoritesOnly = false; musicSubFilter = lastTrackSubFilter = subVal; musicReleaseDetail = null; directoryError(''); resetReveal();
         syncDirectorySaveButtons();
         syncMusicSubFilterButtons();
         paint();
@@ -3733,8 +3715,9 @@
           playMusic(item, [item], { closeList: true });
         } else if (item.kind === 34139) {
           category = 'music'; savedOnly = false; musicFavoritesOnly = false; detailItem = null; musicReleaseDetail = item;
+          if (musicSubFilter === 'stations') musicSubFilter = lastTrackSubFilter;
           syncDirectorySaveButtons();
-          for (const child of filters.children) child.setAttribute('aria-pressed', String(child.textContent === t('Radio')));
+          paintCategoryTabs();
           paint();
           loadReleaseTracks(item);
         }
