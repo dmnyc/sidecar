@@ -143,7 +143,7 @@
       const audio=document.getElementById('stream-audio');
       const sec=Math.max(0,Math.floor(audio?.currentTime || 0));
       const label=root.SidecarMusic?.formatDuration(sec) || '0:00';
-      stampToggle.textContent='@ '+label;
+      stampToggle.textContent=t('@ {{time}}',{time:label});
       stampToggle.setAttribute('aria-pressed',String(stampArmed));
       stampToggle.title=stampArmed?t('Remove track timestamp'):t('Tag current time ({{time}})',{time:label});
       stampToggle.setAttribute('aria-label',stampToggle.title);
@@ -411,7 +411,7 @@
         const stampSec=model.isMusic ? root.SidecarMusic?.timestampTag(event) : null;
         if(stampSec!=null){
           const formatted=root.SidecarMusic.formatDuration(stampSec);
-          const cue=el('button','stream-chat-timestamp','@ '+formatted);cue.type='button';
+          const cue=el('button','stream-chat-timestamp',t('@ {{time}}',{time:formatted}));cue.type='button';
           cue.title=t('Jump to {{time}}',{time:formatted});cue.setAttribute('aria-label',cue.title);
           cue.onclick=()=>window.dispatchEvent(new CustomEvent('sidecar-music-seek',{detail:{seconds:stampSec}}));
           head.append(cue);
@@ -508,6 +508,8 @@
     older.type='button';older.onclick=()=>{visibleLimit+=50;paint(true);hydrate(visibleRows(),run);history();};newer.type='button';newer.onclick=revealLatest;
     async function open(){
       stop();retryAttempt=0;visibleLimit=50;profileAttempts.clear();abort=new AbortController();const key=getItem().key;
+      // A timestamp armed for one track is not carried to the next one's comment box.
+      if(model && model.address!==key && stampArmed){stampArmed=false;updateStampToggle();}
       model=sessions.get(key) || new Messages(key);sessions.set(key,model);reactions=new Reactions();
       if(sessions.size>10)sessions.delete(sessions.keys().next().value);
       profilePending=new Set();profileQueue=new Set();profileWorkers=0;leaders.scrollLeft=0;log.replaceChildren();log.scrollTop=0;paint();historyNotice(model.isMusic?t('Looking for comments…'):t('Looking for messages…'),{stay:true});historyBusy=false;

@@ -224,6 +224,10 @@ html.reduce-motion #stream-title, html.reduce-balance-motion #stream-title { ani
 #stream-zap svg { width:11px; height:18px; fill:currentColor; stroke:none; }
 #stream-zap { display:flex; align-items:center; justify-content:center; padding:5px; }
 #stream-zap:disabled { opacity:.4; cursor:default; }
+/* Nobody to pay: a lightning address or CLINK offer is missing from the profile (streams.js
+   paintZapRoute). Half strength, still showing its tooltip, with no hover to invite a tap. */
+#stream-zap.is-unpayable { opacity:.5; cursor:not-allowed; }
+#stream-zap.is-unpayable:hover { background:transparent; color:inherit; }
 /* Its sheet is open: the bolt is pressed in, so pressing it again reads as closing it. */
 #stream-zap[aria-expanded="true"] { color:var(--gold); background:var(--hover-medium); }
 
@@ -785,17 +789,20 @@ html[dir="rtl"] .stream-history-back svg { transform:rotate(180deg); }
    it read as a heavy black stripe. The seek bar leads, in the theme's accent; volume is a
    step quieter, muted until it is being used. --range-fill is set by streams.js. */
 .stream-music-deck input[type="range"] { -webkit-appearance:none; appearance:none; background:transparent;
-  --range-h:2px; --range-on:color-mix(in srgb, var(--gold) 50%, transparent); --range-off:color-mix(in srgb, var(--muted) 12%, transparent); --range-thumb:8px; }
-.stream-music-deck input.stream-music-volume-range { --range-on:color-mix(in srgb, var(--muted) 32%, transparent); --range-off:color-mix(in srgb, var(--muted) 9%, transparent); --range-thumb:7px; }
-.stream-music-deck input[type="range"]:hover, .stream-music-deck input[type="range"]:focus-visible, .stream-music-deck input[type="range"]:active { --range-on:color-mix(in srgb, var(--gold) 80%, transparent); }
+  --range-h:2px; --range-on:color-mix(in srgb, var(--gold) 50%, transparent); --range-off:color-mix(in srgb, var(--muted) 12%, transparent); --range-thumb:8px;
+  /* The handle is the same tint made solid against the deck, so the bar never shows through it. */
+  --range-knob:color-mix(in srgb, var(--gold) 50%, var(--velvet-1)); }
+.stream-music-deck input.stream-music-volume-range { --range-on:color-mix(in srgb, var(--muted) 32%, transparent); --range-off:color-mix(in srgb, var(--muted) 9%, transparent); --range-thumb:7px;
+  --range-knob:color-mix(in srgb, var(--muted) 32%, var(--velvet-1)); }
+.stream-music-deck input[type="range"]:hover, .stream-music-deck input[type="range"]:focus-visible, .stream-music-deck input[type="range"]:active { --range-on:color-mix(in srgb, var(--gold) 80%, transparent); --range-knob:color-mix(in srgb, var(--gold) 80%, var(--velvet-1)); }
 .stream-music-deck input[type="range"]::-webkit-slider-runnable-track { height:var(--range-h); border-radius:1px;
   background:linear-gradient(to right, var(--range-on) 0 var(--range-fill, 0%), var(--range-off) var(--range-fill, 0%) 100%); }
 :root[dir="rtl"] .stream-music-deck input[type="range"]::-webkit-slider-runnable-track {
   background:linear-gradient(to left, var(--range-on) 0 var(--range-fill, 0%), var(--range-off) var(--range-fill, 0%) 100%); }
-.stream-music-deck input[type="range"]::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:var(--range-thumb); height:var(--range-thumb); margin-top:calc((var(--range-h) - var(--range-thumb)) / 2); border:0; border-radius:50%; background:var(--range-on); }
+.stream-music-deck input[type="range"]::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:var(--range-thumb); height:var(--range-thumb); margin-top:calc((var(--range-h) - var(--range-thumb)) / 2); border:0; border-radius:50%; background:var(--range-knob); }
 .stream-music-deck input[type="range"]::-moz-range-track { height:var(--range-h); border-radius:1px; background:var(--range-off); }
 .stream-music-deck input[type="range"]::-moz-range-progress { height:var(--range-h); border-radius:1px; background:var(--range-on); }
-.stream-music-deck input[type="range"]::-moz-range-thumb { width:var(--range-thumb); height:var(--range-thumb); border:0; border-radius:50%; background:var(--range-on); }
+.stream-music-deck input[type="range"]::-moz-range-thumb { width:var(--range-thumb); height:var(--range-thumb); border:0; border-radius:50%; background:var(--range-knob); }
 .stream-music-volume .stream-music-icon-muted { display:none; }
 #stream-music-mute[aria-pressed="true"] .stream-music-icon-volume { display:none; }
 #stream-music-mute[aria-pressed="true"] .stream-music-icon-muted { display:block; }

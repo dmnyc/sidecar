@@ -228,6 +228,7 @@
     if (typeof syncJukeboxUi === 'function') syncJukeboxUi();
     if (typeof syncMusicFavoriteBtn === 'function') syncMusicFavoriteBtn();
     document.getElementById('stream-zap').classList.remove('is-shining');
+    if (typeof paintZapRoute === 'function') paintZapRoute();
     clearTimeout(zapRetryTimer); zapRetryTimer=null;
     clearTimeout(zapHistoryTimer);zapHistoryTimer=null;
     zapAbort?.abort(); zapAbort = null; zapPool?.destroy(); zapPool = null;
@@ -412,6 +413,7 @@
       profileImage(host, item?.relays).then(picture => {
         if (run !== generation) return;
         document.getElementById('stream-host-name').textContent = profileImages.get(host)?.name || fallbackName;
+        paintZapRoute();
         if (picture || item?.image) avatar.src = picture || item.image;
         // A host nothing answered for gets one more ask once the miss has expired. updatePlayingProfile
         // puts the name and picture in place if it finds them.
@@ -862,7 +864,7 @@
     if (radioMode) {
       const nextIdx = radioQueueIndex + delta;
       if (nextIdx >= 0 && nextIdx < radioQueue.length) {
-        playRadioStation(radioQueue[nextIdx], radioQueue);
+        playRadioStation(radioQueue[nextIdx], radioQueue, { queueStep: true });
       }
       return;
     }
@@ -873,13 +875,13 @@
     }
     const nextIndex = musicQueueIndex + delta;
     if (nextIndex >= 0 && nextIndex < musicQueue.length) {
-      playMusic(musicQueue[nextIndex], musicQueue, { keepJukebox: jukeboxMode, fromJukebox: jukeboxMode });
+      playMusic(musicQueue[nextIndex], musicQueue, { keepJukebox: jukeboxMode, fromJukebox: jukeboxMode, queueStep: true });
       return;
     }
     if (delta > 0 && jukeboxMode) {
       const nextBatch = buildJukeboxQueue();
       if (nextBatch.length) {
-        playMusic(nextBatch[0], nextBatch, { keepJukebox: true, fromJukebox: true });
+        playMusic(nextBatch[0], nextBatch, { keepJukebox: true, fromJukebox: true, queueStep: true });
       }
     }
   }
@@ -984,7 +986,7 @@
   function paintRadioMeta() {
     if (!radioMetaEl || !radioMode || !radioStation) return;
     const metaText = radioCore ? radioCore.formatStationMeta(radioStation) : '';
-    const base = metaText ? `${t('Live radio')} · ${metaText}` : t('Live radio');
+    const base = metaText ? t('Live radio · {{details}}', { details: metaText }) : t('Live radio');
     const textEl = radioMetaEl.querySelector('.stream-radio-meta-text') || radioMetaEl;
     const next = radioNowPlaying || base;
     const changed = textEl.textContent !== next;
@@ -1026,7 +1028,8 @@
     radioMetaEl.classList.add('is-drifting');
     const overflow = Math.ceil(textEl.scrollWidth - radioMetaEl.clientWidth);
     if (overflow <= 2) { radioMetaEl.classList.remove('is-drifting'); return; } // it fits: nothing to do until the song changes
-    const rtl = getComputedStyle(textEl).direction === 'rtl';
+    // The overflow sits on the row's end, whatever direction the song itself is written in.
+    const rtl = getComputedStyle(radioMetaEl).direction === 'rtl';
     const travel = rtl ? overflow : -overflow;
     const move = Math.max(2500, (overflow / 30) * 1000);    // about 30px a second
     const hold = 1800;
@@ -1051,13 +1054,14 @@
       : { title: radioStation.name, artist: radioCore.formatStationMeta(radioStation) || t('Radio'), image: radioStation.image });
     scheduleMusicStatus();
   }
+  const icecastFailed = new Set(); // status pages that did not answer: not asked again this session
   function startIcecastPoll(run) {
     if (!radioCore || !radioMode || !radioStation || run !== generation || radioNowTimer || radioNowAbort) return;
     const candidates = Array.isArray(radioStation.candidates) && radioStation.candidates.length ? radioStation.candidates : [radioStation.url];
     const streamUrl = candidates[radioCandidateIndex] || '';
     if (radioCore.isHlsUrl(streamUrl) || radioHls) return;
     const statusUrl = radioCore.icecastStatusUrl(streamUrl);
-    if (!statusUrl) return;
+    if (!statusUrl || icecastFailed.has(statusUrl)) return;
     const poll = async () => {
       radioNowTimer = null;
       if (run !== generation || !radioMode) return;
@@ -1067,8 +1071,9 @@
       let ok = false;
       try {
         const res = await fetch(statusUrl, { signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', headers: { Accept: 'application/json' } });
-        if (res.ok && Number(res.headers.get('content-length') || 0) <= 262144) {
-          const json = await res.json();
+        const body = res.ok ? await radioCore.readLimitedText(res, 262144) : null;
+        if (body != null) {
+          const json = JSON.parse(body);
           if (run !== generation) return;
           const text = radioCore.parseIcecastStatus(json, streamUrl, radioStation?.name);
           ok = !!(json && json.icestats);
@@ -1078,6 +1083,7 @@
         clearTimeout(timeout);
         if (radioNowAbort === controller) radioNowAbort = null;
       }
+      if (!ok && run === generation) icecastFailed.add(statusUrl);
       if (ok && run === generation && radioMode) radioNowTimer = setTimeout(poll, 30000);
     };
     poll();
@@ -1195,10 +1201,16 @@
     const sig = `${fields.content}\u0000${fields.url || ''}`;
     const now = Math.floor(Date.now() / 1000);
     if (statusLast && statusLast.pubkey === pubkey && statusLast.sig === sig && statusLast.expiresAt - now > 120) return;
+    const run = generation;
     try {
       const signed = await bridge.musicStatus(fields, pubkey);
       const exp = Number((signed?.tags || []).find(tag => tag[0] === 'expiration')?.[1]) || 0;
       statusLast = { pubkey, sig, expiresAt: exp };
+      // Signing and publishing take seconds. Stopped, switched off, or moved to something
+      // else meanwhile: the status just sent is already wrong, so it is taken down at once
+      // (a paused one on the usual pause delay) rather than left up until it expires.
+      if (!musicStatusEnabled || run !== generation || !musicMode) { clearMusicStatus(); return; }
+      if (!audio || audio.paused) { scheduleMusicStatusClear(60000); return; }
       clearTimeout(statusRefreshTimer);
       // A station plays on with no end, so its status is renewed; a track's runs out with it.
       if (exp && radioMode) statusRefreshTimer = setTimeout(() => { if (statusLast?.sig === sig) { statusLast.expiresAt = 0; publishMusicStatus(); } }, Math.max(60, exp - now - 90) * 1000);
@@ -1261,7 +1273,9 @@
     return !directory.hidden && directory.classList.contains('is-open') && directory.classList.contains('stream-idle-directory');
   }
   function playRadioStation(station, queue, opts = {}) {
-    if (!enabled || isLocked() || !station || !radioCore) return;
+    // A step through the queue (next, previous, the end of a track) still works behind the
+    // lock: the deck stays on the lock screen, and public audio needs no key.
+    if (!enabled || (isLocked() && !opts.queueStep) || !station || !radioCore) return;
     const candidates = Array.isArray(station.candidates) && station.candidates.length
       ? station.candidates
       : [station.url].filter(Boolean);
@@ -1365,7 +1379,7 @@
   }
 
   function playMusic(track, queue, opts = {}) {
-    if (!enabled || isLocked() || !track || !musicCore) return;
+    if (!enabled || (isLocked() && !opts.queueStep) || !track || !musicCore) return;
     if (track.isPreview) {
       const text = t('Preview tracks are not available in this version.');
       if (!directory.hidden) directoryError(text);
@@ -1393,6 +1407,8 @@
     const keepList = !opts.closeList && radioListOpen();
     clearTimeout(feedCloseTimer);
     if (!keepList) directory.classList.remove('is-open', 'is-closing');
+    // Comments open while a queue moves on stay open, on the next track's comments.
+    const keepChat = !!opts.queueStep && document.documentElement.classList.contains('stream-chat-active');
     stop();
     if (!keepList) { root.append(directory); directory.classList.remove('stream-idle-directory'); }
     const run = generation;
@@ -1434,6 +1450,7 @@
       profileImage(selectedHost, track.relays).then(picture => {
         if (run !== generation) return;
         document.getElementById('stream-host-name').textContent = track.artist || profileImages.get(selectedHost)?.name || fallbackName;
+        paintZapRoute();
         if (picture || track.image) avatar.src = picture || track.image;
       });
       document.getElementById('stream-viewers').hidden = true;
@@ -1475,6 +1492,7 @@
     if (keepList) { setFeedExpanded(true); queueDirectoryPaint(); }
     else { directory.hidden = true; setFeedExpanded(false); disconnect(); }
     syncVisibility();
+    if (keepChat) chat?.open();
     syncJukeboxUi();
     syncMusicFavoriteBtn();
     paintMusicProgress();
@@ -1607,8 +1625,31 @@
     paintMusicProgress();
   });
 
+  // THE BOLT IS DIMMED FOR SOMEONE WHO CANNOT BE PAID. The zap sheet pays a lightning address
+  // (lud16) or a CLINK offer; a profile with neither opened onto no zap at all. Only a profile
+  // that has arrived says so: until then the bolt looks as it always has, so a slow relay never
+  // makes it flicker. aria-disabled, not disabled, so its tooltip still explains why.
+  function profilePayable(content) {
+    if (!content || typeof content !== 'object') return false;
+    const lud16 = typeof content.lud16 === 'string' && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(content.lud16.trim());
+    const offer = [content.noffer, content.offer, content.clink_offer].some(v => typeof v === 'string' && /^noffer1/i.test(v.trim()));
+    return lud16 || offer;
+  }
+  function paintZapRoute() {
+    const bolt = document.getElementById('stream-zap');
+    if (!bolt) return;
+    const unpayable = !!selectedHost && profileImages.get(selectedHost)?.payable === false;
+    bolt.classList.toggle('is-unpayable', unpayable);
+    if (unpayable) {
+      const label = t('{{name}} has no lightning address', { name: document.getElementById('stream-host-name').textContent || '' });
+      bolt.setAttribute('aria-disabled', 'true'); bolt.setAttribute('aria-label', label); bolt.title = label;
+    } else {
+      bolt.removeAttribute('aria-disabled'); bolt.setAttribute('aria-label', t('Zap streamer')); bolt.title = t('Zap streamer');
+    }
+  }
   function updatePlayingProfile(host, record, picture) {
     if (selectedHost !== host) return;
+    paintZapRoute();
     if (record.name && !(typeof musicMode !== 'undefined' && musicMode && selectedEvent?.artist)) document.getElementById('stream-host-name').textContent=record.name;
     const avatar=document.getElementById('stream-host-image');
     if (picture && avatar.getAttribute('src') !== picture) avatar.src=picture;
@@ -1655,6 +1696,7 @@
         record.banner = SidecarStreams.httpsUrl(profile.content?.banner);
         record.name = profile.name || '';
         record.created = profile.created_at || 0;
+        record.payable = profilePayable(profile.content);
       }
       record.expiresAt = Date.now() + (picture ? PROFILE_HIT_MS : profile ? PROFILE_NO_PICTURE_MS : PROFILE_MISS_MS);
       updatePlayingProfile(host, record, picture);
@@ -2681,9 +2723,19 @@
     const copyBtn = document.createElement('button'); copyBtn.type = 'button'; copyBtn.className = 'stream-copy icon-btn';
     copyBtn.title = t('Copy stream link'); copyBtn.setAttribute('aria-label', copyBtn.title);
     copyBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
-    copyBtn.addEventListener('click', event => {
+    // Says it worked, the way the stream rows' copy button does: a tick and "Copied" for a moment.
+    const copyIcon = copyBtn.innerHTML, copyLabel = copyBtn.title;
+    let copyTimer = null;
+    const showCopy = (label, tick) => {
+      copyBtn.title = label; copyBtn.setAttribute('aria-label', label);
+      copyBtn.innerHTML = tick ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>' : copyIcon;
+      clearTimeout(copyTimer);
+      if (label !== copyLabel) copyTimer = setTimeout(() => showCopy(copyLabel, false), 1500);
+    };
+    copyBtn.addEventListener('click', async event => {
       event.stopPropagation();
-      navigator.clipboard?.writeText(station.sourceUrl || station.url).catch(() => {});
+      try { await navigator.clipboard.writeText(station.sourceUrl || station.url); showCopy(t('Copied'), true); }
+      catch (_) { showCopy(t('Could not copy'), false); }
     });
     row.append(copyBtn);
     row.append(button);
@@ -3740,6 +3792,7 @@
   window.addEventListener('pagehide',()=>{stop();disconnect();});
   document.getElementById('stream-zap').addEventListener('click', () => {
     if (!selectedHost || isLocked() || root.classList.contains('stream-approving')) return;
+    if (document.getElementById('stream-zap').getAttribute('aria-disabled') === 'true') return;
     const zapEvent = selectedEvent && {
       id: selectedEvent.id,
       address: selectedEvent.key,

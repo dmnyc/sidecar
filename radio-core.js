@@ -65,6 +65,29 @@
     }
   }
 
+  // A body read up to a limit and no further: a missing or false content-length cannot make
+  // Sidecar download an endless stream into memory. null when it is larger than max.
+  async function readLimitedText(res, max) {
+    const declared = Number(res?.headers?.get?.('content-length') || 0);
+    if (declared > max) return null;
+    const reader = res?.body && typeof res.body.getReader === 'function' ? res.body.getReader() : null;
+    if (!reader) {
+      const text = typeof res?.text === 'function' ? await res.text() : '';
+      return text.length > max ? null : text;
+    }
+    const chunks = []; let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > max) { try { await reader.cancel(); } catch (_) {} return null; }
+      chunks.push(value);
+    }
+    const all = new Uint8Array(size); let offset = 0;
+    for (const chunk of chunks) { all.set(chunk, offset); offset += chunk.byteLength; }
+    return new TextDecoder().decode(all);
+  }
+
   function upgradeHttps(raw) {
     const valid = safeRadioUrl(raw, { allowHttp: true });
     if (!valid) return null;
@@ -697,7 +720,11 @@
       try {
         const res = await fetchImpl(fetchUrl, { signal, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' });
         if (!res || !res.ok) return { error: 'playlist-fetch-failed' };
-        body = await res.text();
+        // A playlist that redirected to a private or local address is refused, like one
+        // given there directly.
+        if (res.redirected && res.url && !safeRadioUrl(res.url)) return { error: 'playlist-fetch-failed' };
+        body = await readLimitedText(res, MAX_PLAYLIST_BYTES);
+        if (body == null) return { error: 'empty-playlist' };
       } catch (_) {
         return { error: 'playlist-fetch-failed' };
       }
@@ -907,6 +934,7 @@
   }
 
   const api = {
+    readLimitedText,
     RADIO_BROWSER_HOSTS,
     STORAGE_KEY,
     MAX_SAVED_STATIONS,

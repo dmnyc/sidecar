@@ -395,3 +395,27 @@ test('radio-logo-fixes.js: well formed, loaded by the panel, and applied before 
   const other = SidecarRadio.normalizeRadioBrowserStation({ stationuuid: 'other', name: 'Other', url_resolved: 'https://other.example/live', favicon: 'https://other.example/logo.png' });
   assert.equal(other.image, 'https://other.example/logo.png');
 });
+
+// A playlist or status page is read up to a limit and no further, whatever content-length says.
+test('readLimitedText stops at the limit, with or without a content-length', async () => {
+  const streamOf = (chunks) => ({ getReader() { let i = 0; return { read: async () => i < chunks.length ? { done: false, value: chunks[i++] } : { done: true }, cancel: async () => { this.canceled = true; } }; } });
+  const enc = (s) => new TextEncoder().encode(s);
+  const small = { headers: { get: () => null }, body: streamOf([enc('[play'), enc('list]')]) };
+  assert.equal(await SidecarRadio.readLimitedText(small, 100), '[playlist]');
+  const endless = { headers: { get: () => null }, body: streamOf([enc('x'.repeat(60)), enc('x'.repeat(60))]) };
+  assert.equal(await SidecarRadio.readLimitedText(endless, 100), null, 'a body past the limit with no content-length was read whole');
+  const declared = { headers: { get: (k) => (k === 'content-length' ? '999999' : null) }, body: streamOf([enc('x')]) };
+  assert.equal(await SidecarRadio.readLimitedText(declared, 100), null);
+  const plain = { text: async () => 'hello' };
+  assert.equal(await SidecarRadio.readLimitedText(plain, 100), 'hello');
+  assert.equal(await SidecarRadio.readLimitedText({ text: async () => 'x'.repeat(101) }, 100), null);
+});
+
+test('a playlist that redirected to a private or local address is refused', async () => {
+  const pls = '[playlist]\nFile1=https://stream.example.org/live\nTitle1=Example\nNumberOfEntries=1\n';
+  const answer = (url, redirected) => async () => ({ ok: true, redirected, url, headers: { get: () => null }, text: async () => pls });
+  const local = await SidecarRadio.resolveStationInput('https://radio.example.org/live.pls', { fetchImpl: answer('https://192.168.1.10/live.pls', true) });
+  assert.equal(local.error, 'playlist-fetch-failed', 'a playlist that redirected to a LAN address was used');
+  const elsewhere = await SidecarRadio.resolveStationInput('https://radio.example.org/live.pls', { fetchImpl: answer('https://cdn.example.net/live.pls', true) });
+  assert.ok(elsewhere.station, 'a playlist that redirected to another public host was refused');
+});

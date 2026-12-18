@@ -37,8 +37,9 @@ storage. None of it is transmitted to the developer.
 - **Saved streams and radio stations** — streams and music tracks you bookmark
   in the live video and radio directory are kept in the browser's extension
   storage on your device; if you back them up, an encrypted copy is published to
-  your relays (see Live video below). Saved internet radio stations are kept
-  locally in extension storage on your device only.
+  your relays (see Live video below). Favorite songs and radio stations are kept the
+  same way: on your device, unless you choose **Save to account**, which publishes an
+  encrypted copy to your relays (see Radio below).
 - **Local activity log** — a capped, on-device history of signing/permission
   events, shown in the Activity tab. It never leaves your device and can be
   cleared at any time.
@@ -156,7 +157,8 @@ Sidecar only talks to services **you choose**:
   the public **Radio Browser** directory (**de1.api.radio-browser.info** /
   **fi1.api.radio-browser.info**) with no account information or public key.
   Adding a `.pls` or `.m3u` playlist link fetches that playlist over HTTPS with
-  no cookies and no referrer (private and local network addresses are blocked).
+  no cookies and no referrer (private and local network addresses are refused,
+  and a playlist that redirects to one is discarded).
   Playing a track or radio station loads its audio directly from the track's or
   station's stream host (such as **stream.wavlake.com** or the radio station's
   server; manually pasted or imported `http://` streams try HTTPS first and fall
@@ -169,22 +171,28 @@ Sidecar only talks to services **you choose**:
   shows its icon. Track comments (`kind:1111`) and zaps (`kind:9735`) read
   from and publish to **relay.wavlake.com**, the track's relays, and the public
   relays used for live video; a comment or zap you send is signed by your
-  account. Saved tracks and saved radio stations stay in your browser's local
-  extension storage on your device, as do your recently played stations (cleared with
-  **Clear** in the Stations list) and the player volume. The genre and country lists
+  account. Favorite tracks and radio stations stay in your browser's local
+  extension storage on your device unless you choose **Save to account** in Favorites,
+  which encrypts them to your own key (NIP-44) and publishes them to your write relays
+  as an app-data event (`kind:30078`); **Restore from account** reads it back. Your
+  recently played stations (cleared with **Clear** in the Stations list) and the
+  player volume stay on your device. The genre and country lists
   in Stations come from the same Radio Browser directory. To show what a station is
   playing, Sidecar reads the song titles an HLS stream carries, and for other HTTPS
   streams asks the station's own server for its Icecast status page
   (`/status-json.xsl`) every 30 seconds while the station plays and the panel is open.
   That is the same server already sending the audio, so no one new is contacted. A
-  server without that page is asked only once.
+  server without that page is not asked again until Sidecar restarts.
 - **Now playing status** — off unless you turn on **Share what I'm playing** in
   Settings. While it is on, what you play in Radio (a track's title and artist, or a
   station's name and current song) is signed by your active account and published to
   your write relays as a public NIP-38 status (`kind:30315`, `d` tag `music`), with
   a link to the track or the station's homepage. Each status expires when the track
   would end (about 15 minutes for a station, renewed while it plays). Stopping, or
-  pausing for a minute, publishes an empty status, which clears it. Anyone reading your
+  pausing for a minute, publishes an empty status, which clears it; so does turning the
+  setting off. If you switch accounts or Sidecar locks while something plays, the
+  status already published stays until it expires, since clearing it needs that
+  account's key. Anyone reading your
   relays can see it while it lasts.
 - **@-mention search** — when you type `@` in the composer to mention someone,
   Sidecar searches your follows locally. To find people beyond your follows it asks a
