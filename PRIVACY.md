@@ -34,6 +34,14 @@ storage. None of it is transmitted to the developer.
   with the same protection as your keys.
 - **Settings and preferences** — auto-lock timer, relay list, per-site
   permissions, per-site spending budgets, default web client, and similar.
+  Preferences that follow your account (theme, zap amount and message, quick
+  reactions, default client, language, display and composer choices) are also
+  published to your relays as one event per account (kind 30078), encrypted to
+  your own key, so another browser signed in as you can restore them. The event
+  says which of your browsers wrote it only inside the encrypted content. This is
+  on by default; turn it off, or remove the copy from your relays, under
+  Settings › Security & backup. Keys, PIN, wallet connections, site permissions,
+  spending budgets, Auto Zaps and your relay list are never in it.
 - **Saved streams and radio stations** — streams and music tracks you bookmark
   in the live video and radio directory are kept in the browser's extension
   storage on your device; if you back them up, an encrypted copy is published to

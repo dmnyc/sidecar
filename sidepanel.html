@@ -509,6 +509,12 @@
   <section id="view-settings" class="hidden">
     <header class="topbar">
       <div class="brand"><img id="settings-logo" class="brand-logo-sm" src="icons/sidecar-logo.svg" alt="Sidecar" draggable="false" /></div>
+      <!-- Settings sync, said quietly: Syncing… / Synced / Merged from relays / Sync pending.
+           Hidden while idle; a button only so the pending state can be tapped to retry. -->
+      <button id="settings-sync-chip" class="settings-sync-chip" type="button" hidden disabled data-state="idle" aria-live="polite">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path></svg>
+        <span class="settings-sync-chip-label"></span>
+      </button>
       <button id="settings-close" class="icon-btn settings-close" title="Close" data-i18n-title="Close">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
       </button>

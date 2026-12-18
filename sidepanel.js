@@ -8971,7 +8971,7 @@
     }
     try {
       await new Promise((res) => chrome.storage.local.set({ [reactionUseKey(pubkey)]: use }, () => { void chrome.runtime.lastError; res(); }));
-      call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', markAccountDirty: true, pubkey }).catch(() => {});
+      call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', markAccountDirty: true, changedKeys: ['reactionUse'], pubkey }).catch(() => {});
     } catch (_) { /* the row just does not learn this one */ }
     return prev;
   }
@@ -8988,6 +8988,8 @@
     else use[ch] = { n, at: prev && Number.isFinite(prev.at) ? prev.at : cur.at };
     try {
       await new Promise((res) => chrome.storage.local.set({ [reactionUseKey(pubkey)]: use }, () => { void chrome.runtime.lastError; res(); }));
+      // The count went down, so the copy on the relays is no longer this browser's.
+      call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', markAccountDirty: true, changedKeys: ['reactionUse'], pubkey }).catch(() => {});
     } catch (_) {}
   }
 
@@ -24896,10 +24898,19 @@
   const SETTINGS_SYNC = window.SidecarSettingsSync;
   const SETTINGS_SYNC_DEBOUNCE_MS = 3000;
   const SETTINGS_SYNC_FIRST_GRACE_MS = 6000;
-  const SETTINGS_SYNC_PULL_COOLDOWN_MS = 15 * 60 * 1000;
+  // A few minutes, not fifteen: two browsers open side by side should meet before their
+  // edits collide, and a pull is one small query.
+  const SETTINGS_SYNC_PULL_COOLDOWN_MS = 3 * 60 * 1000;
+  // How long a push waits on the relays' current copy before deciding none answered.
+  const SETTINGS_SYNC_HEAD_CAP_MS = 3000;
+  const SETTINGS_SYNC_RETRY_MS = 60 * 1000;
+  const SETTINGS_SYNC_SETTLED_MS = 2500;
   let _settingsSyncPushTimer = null;
   let _settingsSyncPullTimer = null;
+  let _settingsSyncRetryTimer = null;
+  let _settingsSyncIndicatorTimer = null;
   let _settingsSyncNotice = null;
+  let _settingsSyncPubkey = null;
   const _settingsSyncPushInFlight = new Set();
   const _settingsSyncPullInFlight = new Set();
 
@@ -24940,7 +24951,9 @@
   function cancelPendingSettingsSync() {
     if (_settingsSyncPushTimer) { clearTimeout(_settingsSyncPushTimer); _settingsSyncPushTimer = null; }
     if (_settingsSyncPullTimer) { clearTimeout(_settingsSyncPullTimer); _settingsSyncPullTimer = null; }
+    if (_settingsSyncRetryTimer) { clearTimeout(_settingsSyncRetryTimer); _settingsSyncRetryTimer = null; }
     dismissSettingsSyncNotice();
+    if (typeof setSettingsSyncIndicator === 'function') setSettingsSyncIndicator('idle');
   }
 
   function applySyncedSettingsToPanel(settings, pubkey) {
@@ -24967,7 +24980,14 @@
     applyResolvedTheme(settings);
     applyHideBalances();
     if (settings.language && I18N && I18N.CACHE_KEY && typeof I18N.resolveSetting === 'function') {
-      try { localStorage.setItem(I18N.CACHE_KEY, I18N.resolveSetting(settings.language)); } catch (_) {}
+      const nextLang = I18N.resolveSetting(settings.language);
+      try { localStorage.setItem(I18N.CACHE_KEY, nextLang); } catch (_) {}
+      // A language that came from another browser takes effect now, the way picking one
+      // in Settings does, instead of on the next open.
+      if (nextLang && I18N.lang && nextLang !== I18N.lang) {
+        location.reload();
+        return;
+      }
     }
     if (!$('view-settings').classList.contains('hidden')) {
       renderSettings();
@@ -24999,90 +25019,307 @@
     }
   }
 
+  // The newest sidecar:settings event the relays hold for this account. answered says
+  // whether any relay replied at all: an empty answer from a relay is "there is none",
+  // silence from every relay is "we cannot tell", and a push must not go out blind on that.
+  async function fetchSettingsSyncHead(pubkey, capMs) {
+    const relays = await backupReadRelays();
+    if (!relays.length) return { answered: false, newest: null };
+    const { events, answered } = await poolQueryAnswered(
+      relays,
+      { kinds: [30078], authors: [pubkey], '#d': [SETTINGS_SYNC.SETTINGS_SYNC_DTAG] },
+      { capMs: capMs || BACKUP_READ_CAP_MS },
+    );
+    const valid = [];
+    for (const ev of events || []) {
+      const v = SETTINGS_SYNC.validateEventEnvelope(ev, pubkey, NT.verifyEvent, Math.floor(Date.now() / 1000));
+      if (v.ok) valid.push({ ev, empty: v.empty });
+    }
+    valid.sort((a, b) => (b.ev.created_at - a.ev.created_at) || String(b.ev.id || '').localeCompare(String(a.ev.id || '')));
+    return { answered: !!answered || valid.length > 0, newest: valid[0] || null };
+  }
+
+  // Another browser removed this account's synced settings. Stop syncing here rather than
+  // upload them again, and say so once.
+  async function stopSyncAfterForeignRemoval(pubkey, ev) {
+    cancelPendingSettingsSync();
+    await call({
+      type: 'SIDECAR_UPDATE_SETTINGS_SYNC',
+      pubkey,
+      enabled: false,
+      noticeShown: true,
+      dirty: false,
+      lastSyncedAt: null,
+      lastRemote: null,
+      lastPullAt: Math.floor(Date.now() / 1000),
+    }).catch(() => {});
+    setSettingsSyncIndicator('idle');
+    renderSettingsSyncStatus().catch(() => {});
+    toast(t('Settings sync was removed on another browser, so it is off here too'), 'success');
+    return { ok: true, found: false, deleted: true, stopped: true, eventId: ev && ev.id };
+  }
+
+  // Brings the newest relay event into this browser, one setting at a time (see
+  // mergeSettings in settings-sync.js). Returns what happened, including localAhead: this
+  // browser holds something the relay does not, so a push is owed.
+  async function mergeSettingsSyncHead(pubkey, head, sync, opts) {
+    const nowSec = Math.floor(Date.now() / 1000);
+    const lastRemote = sync.lastRemote && sync.lastRemote[pubkey];
+    const newest = head.newest;
+    if (!newest) {
+      if (head.answered) await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey, lastPullAt: nowSec });
+      return { ok: true, found: false, localAhead: true };
+    }
+    if (newest.empty) {
+      if (SETTINGS_SYNC.isForeignTombstone({ event: newest.ev, lastRemote })) {
+        return stopSyncAfterForeignRemoval(pubkey, newest.ev);
+      }
+      await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey, lastPullAt: nowSec, lastRemote: null });
+      return { ok: true, found: false, deleted: true, localAhead: true };
+    }
+    let parsed = null;
+    try {
+      const plain = await call({
+        type: 'SIDECAR_OWNER_DECRYPT',
+        nip: 44,
+        peer: pubkey,
+        expectedPubkey: pubkey,
+        ciphertext: newest.ev.content,
+      });
+      parsed = JSON.parse(plain);
+    } catch (_) {
+      await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey, lastPullAt: nowSec });
+      return { ok: false, error: 'Decrypt failed' };
+    }
+    const sanitized = SETTINGS_SYNC.sanitizePayload(parsed, settingsSyncCaps());
+    if (!sanitized) {
+      await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey, lastPullAt: nowSec });
+      return { ok: false, error: 'Invalid payload' };
+    }
+    if (state.locked || state.activePubkey !== pubkey) return { ok: false, skipped: true };
+    const { isNew, isForeign } = SETTINGS_SYNC.classifyRemote({
+      eventId: newest.ev.id,
+      remote: sanitized,
+      lastRemote,
+      writerId: sync.writerId,
+    });
+    const isFreshInstall = !sync.appUpdatedAt
+      && !Object.keys(sync.lastSyncedAt || {}).length
+      && !Object.keys(sync.lastPullAt || {}).length;
+    const settings = await call({ type: 'SIDECAR_GET_SETTINGS' });
+    const reactionUse = await loadReactionUse(pubkey);
+    const local = SETTINGS_SYNC.extractLocalSnapshot(settings, reactionUse, pubkey, settingsSyncCaps());
+    const merge = SETTINGS_SYNC.mergeSettings({
+      remote: sanitized,
+      local,
+      localMeta: {
+        appFieldAt: sync.appFieldAt,
+        accountFieldAt: sync.accountFieldAt && sync.accountFieldAt[pubkey],
+        legacyAppAt: sync.legacyAppAt,
+        legacyAccountAt: sync.legacyAccountAt && sync.legacyAccountAt[pubkey],
+      },
+      writerId: sync.writerId,
+    });
+    const applied = !!(merge.appPatch || merge.accountPatch || merge.reactionUse);
+    const res = await call({
+      type: 'SIDECAR_APPLY_SYNCED_SETTINGS',
+      pubkey,
+      appPatch: merge.appPatch,
+      accountPatch: merge.accountPatch,
+      reactionUse: merge.reactionUse,
+      appFieldAt: merge.appFieldAt,
+      accountFieldAt: merge.accountFieldAt,
+      nextAppUpdatedAt: sanitized.appUpdatedAt,
+      nextAccountUpdatedAt: sanitized.accountUpdatedAt,
+      lastPullAt: nowSec,
+      lastSyncedAt: applied || !merge.localAhead ? newest.ev.created_at : undefined,
+      clearDirty: !merge.localAhead && !(sync.dirty && sync.dirty[pubkey]),
+      noticeShown: applied ? true : undefined,
+      lastRemote: {
+        eventId: newest.ev.id,
+        createdAt: newest.ev.created_at,
+        writerId: sanitized.writerId,
+        appUpdatedAt: sanitized.appUpdatedAt,
+        accountUpdatedAt: sanitized.accountUpdatedAt,
+        unknownApp: sanitized.unknownApp,
+        unknownAccount: sanitized.unknownAccount,
+      },
+    });
+    if (applied && res && res.ok) {
+      applySyncedSettingsToPanel(res.settings, pubkey);
+      if (isFreshInstall || opts?.announce) {
+        toast(t('Settings restored from your relays'), 'success');
+      } else if (isForeign && merge.remoteWon.length) {
+        setSettingsSyncIndicator('merged');
+        // In Settings the chip says it; elsewhere a short note, since a setting just
+        // changed under the person's hand.
+        if ($('view-settings').classList.contains('hidden')) {
+          toast(t('Merged settings from another browser'), 'success');
+        }
+      }
+    }
+    return {
+      ok: true,
+      found: true,
+      applied,
+      isNew,
+      isForeign,
+      localAhead: merge.localAhead,
+      eventId: newest.ev.id,
+      createdAt: newest.ev.created_at,
+      sanitized,
+    };
+  }
+
+  // Read, merge, then write: the relay's newest copy is fetched and merged in before this
+  // browser's copy goes out, so a push never replaces an edit another browser made since.
   async function pushSettingsSync(pubkey, opts) {
     if (!SETTINGS_SYNC || !pubkey || state.locked || state.activePubkey !== pubkey) {
       return { ok: false, skipped: true };
     }
+    // A second call while one is in flight leaves its change marked owed; the running
+    // push sends it when it finishes (see finally).
     if (_settingsSyncPushInFlight.has(pubkey)) return { ok: false, skipped: true };
     _settingsSyncPushInFlight.add(pubkey);
+    setSettingsSyncIndicator('syncing');
+    let outcome = 'idle';
     try {
-      const sync = await call({ type: 'SIDECAR_GET_SETTINGS_SYNC' });
+      let sync = await call({ type: 'SIDECAR_GET_SETTINGS_SYNC' });
       if (!opts?.force && sync.enabled === false) return { ok: false, skipped: true };
+      const startSeq = Number(sync.writeSeq && sync.writeSeq[pubkey]) || 0;
+
+      const head = await fetchSettingsSyncHead(pubkey, SETTINGS_SYNC_HEAD_CAP_MS);
+      if (state.locked || state.activePubkey !== pubkey) return { ok: false, skipped: true };
+      if (!head.answered) {
+        // No relay replied, so there is no telling what is there. Keep the change and try
+        // again later rather than overwrite something unseen.
+        outcome = 'pending';
+        scheduleSettingsSyncRetry(pubkey);
+        if (opts?.force) throw new Error(t('Could not reach your relays.'));
+        return { ok: false, error: 'No relay answered' };
+      }
+      const merged = await mergeSettingsSyncHead(pubkey, head, sync, opts);
+      if (merged.stopped) return { ok: false, stopped: true };
+      if (!merged.ok) {
+        // An event this browser cannot read (another key's encryption, a newer format):
+        // replacing it would lose whatever it holds.
+        outcome = 'pending';
+        if (opts?.force) throw new Error(t('Could not read the settings on your relays.'));
+        return merged;
+      }
+      if (merged.isForeign && merged.applied) outcome = 'merged';
+      sync = await call({ type: 'SIDECAR_GET_SETTINGS_SYNC' });
+      if (!merged.localAhead && merged.found) {
+        // The relay already holds everything this browser has.
+        await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey, clearDirtyIfSeq: startSeq, noticeShown: true });
+        if (outcome !== 'merged') outcome = 'synced';
+        return { ok: true, upToDate: true };
+      }
+
       const settings = await call({ type: 'SIDECAR_GET_SETTINGS' });
       const reactionUse = await loadReactionUse(pubkey);
       const snapshot = SETTINGS_SYNC.extractLocalSnapshot(settings, reactionUse, pubkey, settingsSyncCaps());
       const nowSec = Math.floor(Date.now() / 1000);
-      const appUpdatedAt = sync.appUpdatedAt || nowSec;
-      const accountUpdatedAt = (sync.accountUpdatedAt && sync.accountUpdatedAt[pubkey]) || nowSec;
-      const prevRemote = sync.lastRemote && sync.lastRemote[pubkey];
+      const legacyApp = Number(sync.legacyAppAt) || 0;
+      const legacyAcct = Number(sync.legacyAccountAt && sync.legacyAccountAt[pubkey]) || 0;
+      const acctAt = (sync.accountFieldAt && sync.accountFieldAt[pubkey]) || {};
+      const appFieldAt = {};
+      for (const k of Object.keys(snapshot.app)) appFieldAt[k] = Number(sync.appFieldAt && sync.appFieldAt[k]) || legacyApp;
+      const accountFieldAt = {};
+      for (const k of Object.keys(snapshot.account)) accountFieldAt[k] = Number(acctAt[k]) || legacyAcct;
+      const prevRemote = (sync.lastRemote && sync.lastRemote[pubkey]) || null;
       const payload = SETTINGS_SYNC.buildOutboundPayload({
         localApp: snapshot.app,
         localAccount: snapshot.account,
-        appUpdatedAt,
-        accountUpdatedAt,
+        appUpdatedAt: sync.appUpdatedAt || nowSec,
+        accountUpdatedAt: (sync.accountUpdatedAt && sync.accountUpdatedAt[pubkey]) || nowSec,
         lastRemote: prevRemote,
+        writerId: sync.writerId,
+        sessionId: sync.sessionId,
+        baseEventId: merged.eventId || (prevRemote && prevRemote.eventId) || null,
+        appFieldAt,
+        accountFieldAt,
       });
-      const plaintext = JSON.stringify(payload);
       const ciphertext = await call({
         type: 'SIDECAR_OWNER_ENCRYPT',
         nip: 44,
         peer: pubkey,
         expectedPubkey: pubkey,
-        plaintext,
+        plaintext: JSON.stringify(payload),
       });
       if (state.locked || state.activePubkey !== pubkey) return { ok: false, skipped: true };
       // Check once more in case the user opted out while encrypting.
       const checkBeforeSign = await call({ type: 'SIDECAR_GET_SETTINGS_SYNC' });
       if (!opts?.force && checkBeforeSign.enabled === false) return { ok: false, skipped: true };
-      const prevAt = prevRemote && Number(prevRemote.createdAt);
-      const createdAt = prevAt && prevAt >= nowSec ? prevAt + 1 : nowSec;
-      const event = {
-        kind: 30078,
-        created_at: createdAt,
-        tags: [['d', SETTINGS_SYNC.SETTINGS_SYNC_DTAG], ['encryption', 'nip44']],
-        content: ciphertext,
-      };
+      // Strictly newer than anything seen on the relays, so this event replaces theirs.
+      const floor = Math.max(Number(merged.createdAt) || 0, Number(prevRemote && prevRemote.createdAt) || 0);
+      const createdAt = floor >= nowSec ? floor + 1 : nowSec;
       const signed = await call({
         type: 'SIDECAR_OWNER_SIGN',
-        event,
+        event: {
+          kind: 30078,
+          created_at: createdAt,
+          tags: [['d', SETTINGS_SYNC.SETTINGS_SYNC_DTAG], ['encryption', 'nip44']],
+          content: ciphertext,
+        },
         expectedPubkey: pubkey,
         silentActivity: opts?.silentActivity !== false,
       });
       const relays = await postRelays(pubkey);
       if (!relays.length) {
+        outcome = 'pending';
         if (opts?.force) throw new Error(t('No relays configured.'));
         return { ok: false, error: 'No relays' };
       }
-      await publishToRelays(relays, signed);
+      try {
+        await publishToRelays(relays, signed);
+      } catch (e) {
+        outcome = 'pending';
+        scheduleSettingsSyncRetry(pubkey);
+        throw e;
+      }
       // If the user clicked "Don't sync" while publish was in flight, clean up the event.
       const checkAfter = await call({ type: 'SIDECAR_GET_SETTINGS_SYNC' });
       if (!opts?.force && checkAfter.enabled === false) {
+        outcome = 'idle';
         deleteSettingsSync(pubkey, { silent: true }).catch(() => {});
         return { ok: false, skipped: true };
       }
       await call({
         type: 'SIDECAR_UPDATE_SETTINGS_SYNC',
         pubkey,
-        dirty: false,
+        clearDirtyIfSeq: startSeq,
         noticeShown: true,
         lastSyncedAt: signed.created_at,
         lastPullAt: Math.floor(Date.now() / 1000),
         lastRemote: {
           eventId: signed.id,
           createdAt: signed.created_at,
-          appUpdatedAt,
-          accountUpdatedAt,
-          unknownApp: (prevRemote && prevRemote.unknownApp) || {},
-          unknownAccount: (prevRemote && prevRemote.unknownAccount) || {},
+          writerId: payload.writerId || null,
+          appUpdatedAt: payload.appUpdatedAt,
+          accountUpdatedAt: payload.accountUpdatedAt,
+          unknownApp: (merged.sanitized && merged.sanitized.unknownApp) || (prevRemote && prevRemote.unknownApp) || {},
+          unknownAccount: (merged.sanitized && merged.sanitized.unknownAccount) || (prevRemote && prevRemote.unknownAccount) || {},
         },
       });
-      renderSettingsSyncStatus().catch(() => {});
+      if (outcome !== 'merged') outcome = 'synced';
       return { ok: true, event: signed };
     } catch (e) {
+      outcome = 'pending';
       if (opts?.force) throw e;
       return { ok: false, error: (e && e.message) || 'Sync failed' };
     } finally {
       _settingsSyncPushInFlight.delete(pubkey);
+      setSettingsSyncIndicator(outcome);
+      renderSettingsSyncStatus().catch(() => {});
+      // An edit that landed while this push was in flight is still owed: send it too.
+      if (outcome !== 'pending' && !state.locked && state.activePubkey === pubkey) {
+        call({ type: 'SIDECAR_GET_SETTINGS_SYNC' }).then((st) => {
+          if (st && st.enabled !== false && st.dirty && st.dirty[pubkey]) {
+            queueSettingsSyncPush(pubkey, st);
+          }
+        }).catch(() => {});
+      }
     }
   }
 
@@ -25100,96 +25337,68 @@
       if (!opts?.force && lastPull && (nowSec - lastPull) * 1000 < SETTINGS_SYNC_PULL_COOLDOWN_MS) {
         return { ok: true, skipped: true };
       }
-      const relays = await backupReadRelays();
-      if (!relays.length) return { ok: false, skipped: true };
-      const { events, answered } = await poolQueryAnswered(
-        relays,
-        { kinds: [30078], authors: [pubkey], '#d': [SETTINGS_SYNC.SETTINGS_SYNC_DTAG] },
-        { capMs: BACKUP_READ_CAP_MS },
-      );
+      const head = await fetchSettingsSyncHead(pubkey, BACKUP_READ_CAP_MS);
       if (state.locked || state.activePubkey !== pubkey) return { ok: false, skipped: true };
-      const valid = [];
-      for (const ev of events || []) {
-        const v = SETTINGS_SYNC.validateEventEnvelope(ev, pubkey, NT.verifyEvent, Math.floor(Date.now() / 1000));
-        if (v.ok) valid.push({ ev, empty: v.empty });
-      }
-      valid.sort((a, b) => (b.ev.created_at - a.ev.created_at) || String(b.ev.id || '').localeCompare(String(a.ev.id || '')));
-      const newest = valid[0] || null;
-      if (!newest) {
-        if (answered) {
-          await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey, lastPullAt: nowSec });
-        }
-        return { ok: true, found: false };
-      }
-      if (newest.empty) {
-        await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey, lastPullAt: nowSec, lastRemote: null });
-        return { ok: true, found: false, deleted: true };
-      }
-      let parsed = null;
-      try {
-        const plain = await call({
-          type: 'SIDECAR_OWNER_DECRYPT',
-          nip: 44,
-          peer: pubkey,
-          expectedPubkey: pubkey,
-          ciphertext: newest.ev.content,
-        });
-        parsed = JSON.parse(plain);
-      } catch (_) {
-        await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey, lastPullAt: nowSec });
-        return { ok: false, error: 'Decrypt failed' };
-      }
-      const sanitized = SETTINGS_SYNC.sanitizePayload(parsed, settingsSyncCaps());
-      if (!sanitized) {
-        await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey, lastPullAt: nowSec });
-        return { ok: false, error: 'Invalid payload' };
-      }
-      const isFreshInstall = !sync.appUpdatedAt
-        && !Object.keys(sync.lastSyncedAt || {}).length
-        && !Object.keys(sync.lastPullAt || {}).length;
-      const patch = SETTINGS_SYNC.computeRestorePatch({
-        remote: sanitized,
-        localMeta: {
-          appUpdatedAt: sync.appUpdatedAt,
-          accountUpdatedAt: (sync.accountUpdatedAt && sync.accountUpdatedAt[pubkey]) || 0,
-        },
-        isFreshInstall,
-      });
-      const applied = patch.applyApp || patch.applyAccount;
-      const res = await call({
-        type: 'SIDECAR_APPLY_SYNCED_SETTINGS',
-        pubkey,
-        appPatch: patch.appPatch,
-        accountPatch: patch.accountPatch,
-        reactionUse: patch.reactionUse,
-        nextAppUpdatedAt: patch.nextAppUpdatedAt,
-        nextAccountUpdatedAt: patch.nextAccountUpdatedAt,
-        lastPullAt: nowSec,
-        lastSyncedAt: applied ? newest.ev.created_at : undefined,
-        clearDirty: applied && !(sync.dirty && sync.dirty[pubkey]),
-        noticeShown: applied ? true : undefined,
-        lastRemote: {
-          eventId: newest.ev.id,
-          createdAt: newest.ev.created_at,
-          appUpdatedAt: sanitized.appUpdatedAt,
-          accountUpdatedAt: sanitized.accountUpdatedAt,
-          unknownApp: sanitized.unknownApp,
-          unknownAccount: sanitized.unknownAccount,
-        },
-      });
-      if (applied && res && res.ok) {
-        applySyncedSettingsToPanel(res.settings, pubkey);
-        if (isFreshInstall || opts?.announce) {
-          toast(t('Settings restored from your relays'), 'success');
-        }
+      if (!head.answered) return { ok: false, skipped: true };
+      const res = await mergeSettingsSyncHead(pubkey, head, sync, opts);
+      // This browser has settings the relay lacks (changed here while another account was
+      // active, or never sent): mark them owed, which queues a push.
+      if (res.ok && res.found && res.localAhead && sync.enabled !== false) {
+        await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey, dirty: true });
       }
       renderSettingsSyncStatus().catch(() => {});
-      return { ok: true, found: true, applied };
+      return res;
     } catch (e) {
       if (opts?.force) throw e;
       return { ok: false, error: (e && e.message) || 'Pull failed' };
     } finally {
       _settingsSyncPullInFlight.delete(pubkey);
+    }
+  }
+
+  // A push that reached no relay tries again on its own after a minute, and the pending
+  // chip in Settings retries at once when tapped.
+  function scheduleSettingsSyncRetry(pubkey) {
+    if (_settingsSyncRetryTimer) clearTimeout(_settingsSyncRetryTimer);
+    _settingsSyncRetryTimer = setTimeout(async () => {
+      _settingsSyncRetryTimer = null;
+      if (state.locked || state.activePubkey !== pubkey) return;
+      const st = await call({ type: 'SIDECAR_GET_SETTINGS_SYNC' }).catch(() => null);
+      if (st && st.enabled !== false && st.dirty && st.dirty[pubkey]) pushSettingsSync(pubkey).catch(() => {});
+    }, SETTINGS_SYNC_RETRY_MS);
+  }
+
+  // One quiet signal for settings writes: a line in the Settings bar and a dot on the gear.
+  // 'syncing' while a change waits or is sent, 'synced' and 'merged' for a moment after,
+  // 'pending' while a push that reached no relay waits to retry. Everyday writes made
+  // outside Settings (a reaction, a zap amount) show only on the gear.
+  function setSettingsSyncIndicator(next) {
+    if (_settingsSyncIndicatorTimer) { clearTimeout(_settingsSyncIndicatorTimer); _settingsSyncIndicatorTimer = null; }
+    const chip = $('settings-sync-chip');
+    const gear = $('settings-btn');
+    const labels = {
+      syncing: t('Syncing…'),
+      synced: t('Synced'),
+      merged: t('Merged from relays'),
+      pending: t('Sync pending'),
+    };
+    if (chip) {
+      chip.dataset.state = next;
+      chip.hidden = !labels[next];
+      chip.disabled = next !== 'pending';
+      const label = chip.querySelector('.settings-sync-chip-label');
+      if (label) label.textContent = labels[next] || '';
+      chip.title = next === 'pending' ? t('Could not reach your relays. Tap to try again.') : '';
+    }
+    if (gear) {
+      if (next === 'syncing' || next === 'pending') gear.dataset.syncState = next;
+      else delete gear.dataset.syncState;
+    }
+    if (next === 'synced' || next === 'merged') {
+      _settingsSyncIndicatorTimer = setTimeout(() => {
+        _settingsSyncIndicatorTimer = null;
+        setSettingsSyncIndicator('idle');
+      }, SETTINGS_SYNC_SETTLED_MS);
     }
   }
 
@@ -25298,6 +25507,7 @@
     if (!sync || sync.enabled === false) return;
     const isFirstSync = !sync.noticeShown && !(sync.lastSyncedAt && sync.lastSyncedAt[pubkey]);
     if (_settingsSyncPushTimer) clearTimeout(_settingsSyncPushTimer);
+    if (!isFirstSync) setSettingsSyncIndicator('syncing');
     if (isFirstSync) {
       showSettingsSyncOptOutNotice(pubkey);
       _settingsSyncPushTimer = setTimeout(() => {
@@ -25315,6 +25525,10 @@
 
   function scheduleSettingsSyncPull(pubkey) {
     if (!SETTINGS_SYNC || !pubkey || state.locked) return;
+    // A push or opt-out notice queued for the previous account stays with it: its change
+    // is still marked owed and goes out when that account is active again.
+    if (_settingsSyncPubkey && _settingsSyncPubkey !== pubkey) cancelPendingSettingsSync();
+    _settingsSyncPubkey = pubkey;
     if (_settingsSyncPullTimer) clearTimeout(_settingsSyncPullTimer);
     _settingsSyncPullTimer = setTimeout(async () => {
       _settingsSyncPullTimer = null;
@@ -25326,6 +25540,20 @@
         queueSettingsSyncPush(pubkey, st);
       }
     }, 250);
+  }
+
+  // Coming back to the panel is when another browser's edits are most likely waiting.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && !state.locked && state.activePubkey) {
+      scheduleSettingsSyncPull(state.activePubkey);
+    }
+  });
+
+  if ($('settings-sync-chip')) {
+    $('settings-sync-chip').addEventListener('click', () => {
+      const pk = state.activePubkey;
+      if (pk && !state.locked) pushSettingsSync(pk).catch(() => {});
+    });
   }
 
   chrome.storage.onChanged.addListener((changes, area) => {
@@ -25375,12 +25603,10 @@
       btn.disabled = true;
       btn.textContent = t('Syncing…');
       try {
-        const pulled = await pullSettingsSync(pk, { force: true, announce: false });
-        if (!pulled.applied) {
-          await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey: pk, bumpTimestamps: true });
-          await pushSettingsSync(pk, { force: true });
-        }
-        toast(pulled.applied ? t('Settings restored from your relays') : t('Settings synced'), 'success');
+        // A push reads and merges the relays' copy first, so one step covers both ways.
+        const pushed = await pushSettingsSync(pk, { force: true });
+        if (pushed && pushed.stopped) return;
+        toast(t('Settings synced'), 'success');
       } catch (e) {
         toast((e && e.message) || t('Could not sync settings.'), 'error');
       } finally {
