@@ -1057,7 +1057,10 @@
       : { title: radioStation.name, artist: radioCore.formatStationMeta(radioStation) || t('Radio'), image: radioStation.image });
     scheduleMusicStatus();
   }
-  const icecastFailed = new Set(); // status pages that did not answer: not asked again this session
+  // A status page that never answered is not asked again while the panel is open. One that has
+  // answered before and then misses (a slow moment, a restart) is asked again on the usual beat,
+  // and its last song is taken down meanwhile rather than shown, and shared, as if still playing.
+  const icecastFailed = new Set(), icecastWorked = new Set();
   function startIcecastPoll(run) {
     if (!radioCore || !radioMode || !radioStation || run !== generation || radioNowTimer || radioNowAbort) return;
     const candidates = Array.isArray(radioStation.candidates) && radioStation.candidates.length ? radioStation.candidates : [radioStation.url];
@@ -1086,8 +1089,11 @@
         clearTimeout(timeout);
         if (radioNowAbort === controller) radioNowAbort = null;
       }
-      if (!ok && run === generation) icecastFailed.add(statusUrl);
-      if (ok && run === generation && radioMode) radioNowTimer = setTimeout(poll, 30000);
+      if (run !== generation || !radioMode) return;
+      if (ok) { icecastWorked.add(statusUrl); radioNowTimer = setTimeout(poll, 30000); return; }
+      if (!icecastWorked.has(statusUrl)) { icecastFailed.add(statusUrl); return; }
+      setRadioNowPlaying('');
+      radioNowTimer = setTimeout(poll, 30000);
     };
     poll();
   }
@@ -1565,7 +1571,7 @@
         return;
       }
       if (musicQueueIndex >= 0 && musicQueueIndex + 1 < musicQueue.length) {
-        playMusic(musicQueue[musicQueueIndex + 1], musicQueue);
+        playMusic(musicQueue[musicQueueIndex + 1], musicQueue, { queueStep: true });
       }
     });
   }
@@ -1652,8 +1658,8 @@
   }
   function updatePlayingProfile(host, record, picture) {
     if (selectedHost !== host) return;
-    paintZapRoute();
     if (record.name && !(typeof musicMode !== 'undefined' && musicMode && selectedEvent?.artist)) document.getElementById('stream-host-name').textContent=record.name;
+    paintZapRoute();
     const avatar=document.getElementById('stream-host-image');
     if (picture && avatar.getAttribute('src') !== picture) avatar.src=picture;
   }
@@ -2865,8 +2871,8 @@
       p.textContent = hasAnyFavorites && trimmed
         ? t('No matching favorites.')
         : scope === 'songs'
-          ? t('No favorite songs yet.')
-          : t('No favorite stations yet.');
+          ? t('No favorite songs yet. Tap the heart on a song to save it here.')
+          : t('No favorite stations yet. Tap the heart on a station to save it here.');
       nodes.push(p);
     }
     list.replaceChildren(...nodes);
@@ -3254,6 +3260,7 @@
     button.onclick=()=>{
       const prevCategory = category;
       // Music and Radio both live in the music category; the stations filter is what makes it Radio.
+      if (currentTab() !== value) favoritesQuery = ''; // a favorites filter belongs to the tab it was typed in
       if (value === 'radio') { if (musicSubFilter !== 'stations') lastTrackSubFilter = musicSubFilter; musicSubFilter = 'stations'; }
       else if (value === 'music' && musicSubFilter === 'stations') musicSubFilter = lastTrackSubFilter;
       directoryError('');category=(value==='radio'?'music':value);detailItem=null;savedOnly=false;moreOpen=false;paintMoreToggle();resetReveal();musicFavoritesOnly=false;musicReleaseDetail=null;
@@ -3775,7 +3782,9 @@
   window.addEventListener('pagehide',()=>{stop();disconnect();});
   document.getElementById('stream-zap').addEventListener('click', () => {
     if (!selectedHost || isLocked() || root.classList.contains('stream-approving')) return;
-    if (document.getElementById('stream-zap').getAttribute('aria-disabled') === 'true') return;
+    const bolt = document.getElementById('stream-zap');
+    // Dimmed means nothing to pay, but a sheet already open still closes from the bolt.
+    if (bolt.getAttribute('aria-disabled') === 'true' && bolt.getAttribute('aria-expanded') !== 'true') return;
     const zapEvent = selectedEvent && {
       id: selectedEvent.id,
       address: selectedEvent.key,

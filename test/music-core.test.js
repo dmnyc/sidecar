@@ -823,8 +823,6 @@ test('Favorites list for songs and stations is wired in sidepanel.html, streams.
   assert.ok(js.includes('musicCore.FAVORITES_STORAGE_KEY'));
   assert.ok(css.includes('#stream-favorites-toggle'));
   assert.ok(css.includes('.stream-music-favorite'));
-  assert.ok(css.includes('.stream-favorites-scopes'));
-  assert.ok(css.includes('.stream-favorites-scope'));
   assert.ok(css.includes('.stream-favorites-section-head'));
   assert.ok(css.includes('.stream-favorites-action'));
   assert.ok(css.includes('.stream-host-avatar:has(> img:not([hidden]))::before'));

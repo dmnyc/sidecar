@@ -872,10 +872,6 @@ html[dir="rtl"] .stream-history-back svg { transform:rotate(180deg); }
 .stream-radio-add-btn:disabled { opacity:.5; cursor:default; }
 .stream-radio-section-heading { margin:8px 2px 4px; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
 .stream-radio-section-heading:first-child { margin-top:0; }
-.stream-favorites-scopes { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:6px; }
-.stream-favorites-scope { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border:1px solid var(--border); border-radius:999px; background:var(--velvet-2); color:var(--muted); font:inherit; font-size:11px; cursor:pointer; }
-.stream-favorites-scope:hover { color:var(--text); background:var(--hover-soft); }
-.stream-favorites-scope[aria-pressed="true"] { color:var(--gold); border-color:var(--gold); background:var(--hover-soft); font-weight:600; }
 .stream-favorites-section-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:8px 2px 4px; }
 .stream-favorites-section-head:first-child { margin-top:0; }
 .stream-favorites-section-head .stream-radio-section-heading { margin:0; }

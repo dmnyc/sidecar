@@ -39,7 +39,7 @@ storage. None of it is transmitted to the developer.
   storage on your device; if you back them up, an encrypted copy is published to
   your relays (see Live video below). Favorite songs and radio stations are kept the
   same way: on your device, unless you choose **Save to account**, which publishes an
-  encrypted copy to your relays (see Radio below).
+  encrypted copy to your relays (see Music and Radio below).
 - **Local activity log** — a capped, on-device history of signing/permission
   events, shown in the Activity tab. It never leaves your device and can be
   cleared at any time.
@@ -147,13 +147,13 @@ Sidecar only talks to services **you choose**:
   stream's relays and those same public relays; a message you send is signed by
   your account and published. Saved streams stay on your device. A backup, if you
   make one, is encrypted to your own key before it is published to your relays.
-- **Radio** — nothing is sent until you open the Radio tab, search tracks or
-  stations, or open a track/station link or bookmark, and **Enable live video**
-  in Settings turns the tab off. Browsing tracks reads public Nostr music tracks
+- **Music and Radio** — nothing is sent until you open the Music or Radio tab, search
+  tracks or stations, or open a track/station link or bookmark, and **Enable live
+  video** in Settings turns both tabs off. Browsing tracks reads public Nostr music tracks
   (`kind:36787`) and releases (`kind:34139`) without signing in from
   **relay.wavlake.com** (and the public live-video relays above for Following or
   address lookups). Searching tracks sends your query to **search.wavlake.com**
-  (no public key is sent). Opening or searching the **Stations** sub-tab queries
+  (no public key is sent). Opening or searching the **Radio** tab queries
   the public **Radio Browser** directory (**de1.api.radio-browser.info** /
   **fi1.api.radio-browser.info**) with no account information or public key.
   Adding a `.pls` or `.m3u` playlist link fetches that playlist over HTTPS with
@@ -175,16 +175,17 @@ Sidecar only talks to services **you choose**:
   extension storage on your device unless you choose **Save to account** in Favorites,
   which encrypts them to your own key (NIP-44) and publishes them to your write relays
   as an app-data event (`kind:30078`); **Restore from account** reads it back. Your
-  recently played stations (cleared with **Clear** in the Stations list) and the
+  recently played stations (cleared with **Clear** in the Radio tab) and the
   player volume stay on your device. The genre and country lists
-  in Stations come from the same Radio Browser directory. To show what a station is
+  in Radio come from the same Radio Browser directory. To show what a station is
   playing, Sidecar reads the song titles an HLS stream carries, and for other HTTPS
   streams asks the station's own server for its Icecast status page
   (`/status-json.xsl`) every 30 seconds while the station plays and the panel is open.
   That is the same server already sending the audio, so no one new is contacted. A
-  server without that page is not asked again until Sidecar restarts.
+  server without that page is not asked again while the panel stays open; one that
+  answered before is asked again on the same 30-second beat.
 - **Now playing status** — off unless you turn on **Share what I'm playing** in
-  Settings. While it is on, what you play in Radio (a track's title and artist, or a
+  Settings. While it is on, what you play in Music or Radio (a track's title and artist, or a
   station's name and current song) is signed by your active account and published to
   your write relays as a public NIP-38 status (`kind:30315`, `d` tag `music`), with
   a link to the track or the station's homepage. Each status expires when the track

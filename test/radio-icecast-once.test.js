@@ -12,7 +12,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'streams.js'), 'utf8');
-const start = source.indexOf('  const icecastFailed = new Set();');
+const start = source.indexOf('  const icecastFailed = new Set()');
 const CODE = source.slice(start, source.indexOf('\n  }\n', source.indexOf('  function startIcecastPoll(', start)) + 4);
 const radioCore = require('../radio-core.js');
 
@@ -54,4 +54,19 @@ test('a poll cut short by switching stations does not mark the page as failed', 
   h.ctx.startIcecastPoll(1); await h.settle();
   h.ctx.generation = 3; h.ctx.startIcecastPoll(3); await h.settle();
   assert.equal(h.asked.length, 2, 'an aborted poll stopped the station from being asked later');
+});
+
+test('a page that answered before and then misses is asked again, and its old song is taken down', async () => {
+  const body = JSON.stringify({ icestats: { source: { listenurl: 'https://stream.example.org/live', title: 'Artist - Song' } } });
+  let fail = false;
+  const h = harness(() => (fail ? { ok: false, status: 503, headers: { get: () => null } } : { ok: true, headers: { get: () => null }, text: async () => body }));
+  h.ctx.startIcecastPoll(1); await h.settle();
+  assert.equal(h.ctx.nowPlaying, 'Artist - Song');
+  fail = true;
+  await h.timers.pop().fn(); await h.settle();
+  assert.equal(h.ctx.nowPlaying, '', 'the last song stayed up (and shared) after the page stopped answering');
+  assert.ok(h.timers.some((t) => t.ms === 30000), 'a page that used to answer was given up on after one miss');
+  fail = false;
+  await h.timers.pop().fn(); await h.settle();
+  assert.equal(h.ctx.nowPlaying, 'Artist - Song', 'the song did not come back once the page answered again');
 });

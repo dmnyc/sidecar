@@ -69,3 +69,23 @@ test('next, previous, the end of a track and the jukebox all step with queueStep
   assert.deepEqual(calls.map((c) => c.track || c.station), ['c', 'a', 'j0', 'r1']);
   assert.ok(calls.every((c) => c.opts && c.opts.queueStep === true), 'a queue step went out without queueStep');
 });
+
+test('the end of a track in a plain queue (no jukebox) steps with queueStep too', () => {
+  const start = source.indexOf("    audio.addEventListener('ended', () => {");
+  const body = source.slice(start, source.indexOf('\n    });\n', start) + 8);
+  const handlers = {}, calls = [];
+  const ctx = {
+    audio: { duration: 200, addEventListener: (name, fn) => { handlers[name] = fn; } },
+    syncEntryStreaming() {}, paintMusicTransport() {}, stepMusicQueue() { calls.push('step'); },
+    musicMode: true, selected: {}, radioMode: false, jukeboxMode: false, jukeboxErrors: 0,
+    musicQueue: ['a', 'b'], musicQueueIndex: 0,
+    playMusic: (track, queue, opts) => calls.push({ track, opts }),
+    Number,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(body, ctx);
+  handlers.ended();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].track, 'b');
+  assert.equal(calls[0].opts && calls[0].opts.queueStep, true, 'an album stopped at the end of a track behind the lock');
+});

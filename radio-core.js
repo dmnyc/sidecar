@@ -724,7 +724,7 @@
         // given there directly.
         if (res.redirected && res.url && !safeRadioUrl(res.url)) return { error: 'playlist-fetch-failed' };
         body = await readLimitedText(res, MAX_PLAYLIST_BYTES);
-        if (body == null) return { error: 'empty-playlist' };
+        if (body == null) return { error: 'playlist-fetch-failed' }; // larger than any real playlist
       } catch (_) {
         return { error: 'playlist-fetch-failed' };
       }
