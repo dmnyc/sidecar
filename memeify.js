@@ -2115,6 +2115,7 @@
         className: 'meme-mode-btn',
         type: 'button',
         title: t('Text'),
+        'aria-label': t('Text'),
         'aria-pressed': 'true',
       }, [icon('type'), h('span', { textContent: t('Text') })]);
       textTabBtn.dataset.mode = 'text';
@@ -2122,6 +2123,7 @@
         className: 'meme-mode-btn',
         type: 'button',
         title: t('Crop & rotate'),
+        'aria-label': t('Crop & rotate'),
         'aria-pressed': 'false',
       }, [icon('crop'), h('span', { textContent: t('Crop & rotate') })]);
       cropTabBtn.dataset.mode = 'crop';
@@ -2129,6 +2131,7 @@
         className: 'meme-mode-btn',
         type: 'button',
         title: t('Color'),
+        'aria-label': t('Color'),
         'aria-pressed': 'false',
       }, [icon('palette'), h('span', { textContent: t('Color') })]);
       colorTabBtn.dataset.mode = 'color';
@@ -2136,6 +2139,7 @@
         className: 'meme-mode-btn',
         type: 'button',
         title: t('Size'),
+        'aria-label': t('Size'),
         'aria-pressed': 'false',
       }, [icon('minimize-2'), h('span', { textContent: t('Size') })]);
       sizeTabBtn.dataset.mode = 'size';
@@ -2431,6 +2435,10 @@
         satValEl,
       ]);
 
+      // The tone names as literal t() calls, so the key extractor (scripts/i18n-keys.mjs) and
+      // translators see them; a variable key never reaches a locale file.
+      const TONE_LABELS = { none: t('None'), classic: t('Classic'), warm: t('Amber'), faded: t('Faded'), deep: t('Espresso') };
+      const toneLabel = (tone) => TONE_LABELS[tone.id] || tone.label;
       const toneBtns = COLOR_TONES.map((tone) => {
         const kids = [];
         if (tone.swatch) {
@@ -2438,7 +2446,7 @@
           dot.style.background = tone.swatch;
           kids.push(dot);
         }
-        kids.push(h('span', { textContent: t(tone.label) }));
+        kids.push(h('span', { textContent: toneLabel(tone) }));
         const b = h('button', {
           className: 'secondary meme-preset-btn meme-tone-btn',
           type: 'button',

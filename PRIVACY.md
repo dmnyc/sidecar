@@ -35,7 +35,9 @@ storage. None of it is transmitted to the developer.
 - **Settings and preferences** — auto-lock timer, relay list, per-site
   permissions, per-site spending budgets, default web client, and similar.
   Preferences that follow your account (theme, zap amount and message, quick
-  reactions, default client, language, display and composer choices) are also
+  reactions, default client, language, the auto-lock timer, the payment size that
+  asks for confirmation, whether Sidecar answers WebLN on pages, and display, wallet
+  and composer choices) are also
   published to your relays as one event per account (kind 30078), encrypted to
   your own key, so another browser signed in as you can restore them. The event
   says which of your browsers wrote it only inside the encrypted content. This is
@@ -196,16 +198,16 @@ Sidecar only talks to services **you choose**:
   That is the same server already sending the audio, so no one new is contacted. A
   server without that page is not asked again while the panel stays open; one that
   answered before is asked again on the same 30-second beat.
-- **Now playing status** — off unless you turn on **Share what I'm playing** in
+- **Now playing status** — off unless you turn on **Share what I’m playing** in
   Settings. While it is on, what you play in Music or Radio (a track's title and artist, or a
   station's name and current song) is signed by your active account and published to
   your write relays as a public NIP-38 status (`kind:30315`, `d` tag `music`), with
   a link to the track or the station's homepage. Each status expires when the track
   would end (about 15 minutes for a station, renewed while it plays). Stopping, or
   pausing for a minute, publishes an empty status, which clears it; so does turning the
-  setting off. If you switch accounts or Sidecar locks while something plays, the
-  status already published stays until it expires, since clearing it needs that
-  account's key. Anyone reading your
+  setting off. If you switch accounts, Sidecar locks, or you close the panel while
+  something plays, the status already published stays until it expires, since clearing
+  it needs that account's key and the open panel. Anyone reading your
   relays can see it while it lasts.
 - **@-mention search** — when you type `@` in the composer to mention someone,
   Sidecar searches your follows locally. To find people beyond your follows it asks a

@@ -34,6 +34,7 @@ function homePage({ settings = {}, seen, above = [] } = {}) {
   const content = new El();
   for (const id of above.slice().reverse()) content.insertAdjacentElement('afterbegin', new El({ id }));
   const buttons = [];
+  const listeners = new Set();
   const ctx = {
     SEASONS: S, window: { SidecarYule: Y, dispatchEvent: (e) => events.push(e.type) },
     CustomEvent: class { constructor(type) { this.type = type; } },
@@ -41,11 +42,12 @@ function homePage({ settings = {}, seen, above = [] } = {}) {
     h: (tag, props) => { const el = new El(props); if (tag === 'button') buttons.push(el); return el; },
     t: (x) => x, icon: () => new El(),
     document: { querySelector: () => content },
-    chrome: { storage: { local: { get: (k, cb) => cb(seen ? { yuleCardSeen: seen } : {}), set: (o) => writes.push(o) } } },
+    chrome: { storage: { local: { get: (k, cb) => cb(seen ? { yuleCardSeen: seen } : {}), set: (o) => writes.push(o) },
+      onChanged: { addListener: (f) => listeners.add(f), removeListener: (f) => listeners.delete(f) } } },
   };
   vm.createContext(ctx);
   vm.runInContext(fn + '\nmaybeShowYuleCard(' + JSON.stringify(settings) + ');', ctx);
-  return { ids: content.kids.map((k) => k.id), buttons, events, writes, byId };
+  return { ids: content.kids.map((k) => k.id), buttons, events, writes, byId, listeners };
 }
 
 test('in the week the card is on the home tab, under the update and season cards', () => {
@@ -71,4 +73,23 @@ test('Light the fire asks the player to play and leaves the card up; the X puts 
   page.buttons.find((b) => b.className === 'switch-tip-x').on.click();
   assert.equal(JSON.stringify(page.writes), JSON.stringify([{ yuleCardSeen: '2026' }]));
   assert.equal(page.byId.get('yule-card'), undefined);
+});
+
+test('turning Live video off takes the card away, since the fire plays in that player', () => {
+  const page = homePage({ settings: { devDate: '2026-12-20' } });
+  assert.ok(page.byId.get('yule-card'));
+  for (const f of [...page.listeners]) f({ sidecar_settings: { newValue: { theme: 'aegean' } } }, 'local');
+  assert.ok(page.byId.get('yule-card'), 'another setting leaves it');
+  for (const f of [...page.listeners]) f({ sidecar_settings: { newValue: { liveVideoEnabled: false } } }, 'local');
+  assert.equal(page.byId.get('yule-card'), undefined);
+  assert.equal(page.listeners.size, 0, 'and stops listening');
+});
+
+test('with Special editions’ cards switched off there is no Yule card, and switching them off takes it away', () => {
+  assert.deepEqual(homePage({ settings: { devDate: '2026-12-20', seasonalOffers: false } }).ids, []);
+  const page = homePage({ settings: { devDate: '2026-12-20' } });
+  assert.ok(page.byId.get('yule-card'));
+  for (const f of [...page.listeners]) f({ sidecar_settings: { newValue: { seasonalOffers: false } } }, 'local');
+  assert.equal(page.byId.get('yule-card'), undefined);
+  assert.equal(page.listeners.size, 0);
 });

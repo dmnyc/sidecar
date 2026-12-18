@@ -14,6 +14,9 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
 const stripComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+// A list inside :is( … ) may break across lines, html.x:is(\n  [data-theme="a"], …), and that is
+// still one compound; the space after the parenthesis is layout, not a descendant combinator.
+const closeParens = (css) => css.replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
 const sheets = ['styles.css', ...fs.readdirSync(path.join(ROOT, 'themes'))
   .filter((f) => f.endsWith('.css'))
   .map((f) => path.join('themes', f))];
@@ -21,7 +24,7 @@ const sheets = ['styles.css', ...fs.readdirSync(path.join(ROOT, 'themes'))
 test('no selector puts [data-theme] in a descendant of a qualified html', () => {
   const bad = [];
   for (const f of sheets) {
-    const css = stripComments(fs.readFileSync(path.join(ROOT, f), 'utf8'));
+    const css = closeParens(stripComments(fs.readFileSync(path.join(ROOT, f), 'utf8')));
     for (const m of css.matchAll(/\bhtml(?:[.:[][^\s,{]*)?\s+\[data-theme\b[^,{]*/g)) {
       bad.push(`${f}: ${m[0].trim()}`);
     }

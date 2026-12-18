@@ -107,5 +107,5 @@ test('THE TAB CAN TURN ITS OWN DEFAULT ON AND OFF', () => {
   assert.match(tabHtml, /data-i18n="Always use the full-size composer"/);
   assert.match(page, /settings: \{ composeInTab: tabDefault\.checked \}/);
   assert.match(page, /changes\.sidecar_settings\.newValue \|\| \{\}\)\.composeInTab === true/);
-  assert.match(bare, /\$\('compose-tab-toggle'\)\.checked = \(changes\.sidecar_settings\.newValue/);
+  assert.match(bare, /const nv = changes\.sidecar_settings\.newValue \|\| \{\};\s*\$\('compose-tab-toggle'\)\.checked = nv\.composeInTab === true;/);
 });

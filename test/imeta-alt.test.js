@@ -388,7 +388,7 @@ test('THE REFERENCE DRAWER SAYS WHERE THE ATTACHMENTS GO', () => {
   const row = core.slice(core.indexOf('function buildUrlRow'), core.indexOf('function buildAttachmentsLabel'));
   assert.match(row, /compose-media-copy/);
   assert.match(row, /copyWithCheck\(cp, url\)/);
-  assert.match(core.slice(core.indexOf('function copyWithCheck')), /navigator\.clipboard\.writeText\(text\)/);
+  assert.match(core.slice(core.indexOf('function copyWithCheck')), /copyText\(text\)/, 'copied through copyText, which writes the clipboard and falls back to execCommand');
 });
 
 test('THE QUOTE BLOCK COPIES ITS REFERENCE, AND THE ARROW ENDS BOTH ROWS', () => {

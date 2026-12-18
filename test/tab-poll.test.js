@@ -68,7 +68,8 @@ test('THE POLL RIDES IN ITS OWN DRAFT SLOT, AND A NOTE NEVER CARRIES ONE', () =>
   assert.match(page, /else if \(all\[dkey\]\) delete all\[dkey\]\.poll;/);
   // Restored on every path that changes which slot is open: boot, re-key, account switch.
   // The poll slot always opens with a poll, every other slot with none.
-  assert.equal((page.match(/draft\.poll = pollFrom\(saved\);/g) || []).length, 3,
+  // (The reply overlay never carries a poll, so two of them read isOverlay ? null : pollFrom.)
+  assert.equal((page.match(/draft\.poll = (?:isOverlay \? null : )?pollFrom\(saved\);/g) || []).length, 3,
     'a slot change leaves the previous poll on screen');
   assert.match(page, /return pollSlot \? \(\(saved && saved\.poll\) \|\| SC\.newPollDraft\(\)\) : null;/);
 });
