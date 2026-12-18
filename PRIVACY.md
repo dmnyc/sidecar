@@ -175,8 +175,9 @@ Sidecar only talks to services **you choose**:
   extension storage on your device unless you choose **Save to account** in Favorites,
   which encrypts them to your own key (NIP-44) and publishes them to your write relays
   as an app-data event (`kind:30078`); **Restore from account** reads it back. Your
-  recently played stations (cleared with **Clear** in the Radio tab) and the
-  player volume stay on your device. The genre and country lists
+  recently played stations (cleared with **Clear** in the Radio tab), the
+  player volume, and your Music genre and length filters with the genre sets you
+  recently played stay on your device. The genre and country lists
   in Radio come from the same Radio Browser directory. To show what a station is
   playing, Sidecar reads the song titles an HLS stream carries, and for other HTTPS
   streams asks the station's own server for its Icecast status page

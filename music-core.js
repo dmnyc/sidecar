@@ -736,6 +736,38 @@
     };
   }
 
+  // The genre filter you last used, and the sets you recently started the jukebox with.
+  // Stored on this device only; every read is cleaned, since storage can hold anything.
+  const GENRE_PREFS_STORAGE_KEY = 'sidecar_music_genres';
+  const MAX_RECENT_GENRE_SETS = 4;
+  const MAX_GENRES_PER_SET = 12;
+  const MIN_DURATION_CHOICES = [0, 30, 60, 120];
+  function genreSetList(input) {
+    const out = [];
+    for (const value of (Array.isArray(input) ? input : [])) {
+      if (typeof value !== 'string') continue;
+      const g = normalizeGenre(value).slice(0, 80);
+      if (g && !out.includes(g)) out.push(g);
+      if (out.length >= MAX_GENRES_PER_SET) break;
+    }
+    return out;
+  }
+  const genreSetKey = (set) => [...set].sort().join('\u0000');
+  function recordGenreSet(recent, set) {
+    const next = genreSetList(set);
+    const prior = Array.isArray(recent) ? recent : [];
+    if (next.length < 2) return prior.slice(0, MAX_RECENT_GENRE_SETS);
+    const key = genreSetKey(next);
+    return [next, ...prior.filter((s) => genreSetKey(s) !== key)].slice(0, MAX_RECENT_GENRE_SETS);
+  }
+  function normalizeGenrePrefs(raw) {
+    const obj = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const minDuration = MIN_DURATION_CHOICES.includes(obj.minDuration) ? obj.minDuration : 60;
+    let recent = [];
+    for (const set of (Array.isArray(obj.recent) ? obj.recent : []).slice(0, 20).reverse()) recent = recordGenreSet(recent, genreSetList(set));
+    return { genres: genreSetList(obj.genres), minDuration, recent };
+  }
+
   const api = {
     WAVLAKE_RELAY,
     WAVLAKE_SEARCH_RELAY,
@@ -744,6 +776,10 @@
     WAVLAKE_SEED_GENRES,
     FAVORITES_STORAGE_KEY,
     MAX_FAVORITE_TRACKS,
+    GENRE_PREFS_STORAGE_KEY,
+    MAX_RECENT_GENRE_SETS,
+    normalizeGenrePrefs,
+    recordGenreSet,
     FAVORITES_BACKUP_DTAG,
     FAVORITES_BACKUP_MAX_PLAINTEXT,
     normalizeGenre,

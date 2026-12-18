@@ -568,7 +568,7 @@ test('wavlakeHosted flag distinguishes Wavlake-supplied tracks from third-party 
   assert.equal(otherRelease.wavlakeHosted, false);
 });
 
-test('sidepanel.html, streams.js, and streams.css wire multi-select genre picker, monochrome Wavlake mark, 2-row pill clamping, and streaming wave pulse', () => {
+test('sidepanel.html, streams.js, and streams.css wire multi-select genre picker, monochrome Wavlake mark, one-pill jukebox summary, and streaming wave pulse', () => {
   const html = fs.readFileSync(path.join(ROOT, 'sidepanel.html'), 'utf8');
   const js = fs.readFileSync(path.join(ROOT, 'streams.js'), 'utf8');
   const css = fs.readFileSync(path.join(ROOT, 'streams.css'), 'utf8');
@@ -580,17 +580,16 @@ test('sidepanel.html, streams.js, and streams.css wire multi-select genre picker
   assert.match(js, /function wavlakeLogoIcon\([\s\S]*fill',\s*'currentColor'/);
   assert.ok(js.includes('buildWavlakeBadge'));
   assert.ok(js.includes('buildWavlakeBadge({ iconOnly: true })'));
-  assert.match(js, /function clampMusicGenrePills\(/);
+  assert.match(js, /function openJukeboxGenres\(/);
+  assert.doesNotMatch(js, /clampMusicGenrePills|stream-music-genre-pill is-more/);
   assert.match(js, /function syncEntryStreaming\(/);
   assert.ok(js.includes('stream-music-genre-pill'));
-  assert.ok(js.includes('stream-music-genre-pill is-more'));
   assert.ok(js.includes('stream-music-genre-trigger'));
   assert.ok(js.includes('stream-music-genre-panel'));
   assert.ok(js.includes('stream-music-genre-chips'));
   assert.ok(css.includes('.stream-music-source-badge'));
   assert.ok(css.includes('.stream-music-status-jukebox'));
   assert.ok(css.includes('.stream-music-genre-pill'));
-  assert.ok(css.includes('.stream-music-genre-pill.is-more'));
   assert.ok(css.includes('.stream-wavlake-logo'));
   assert.doesNotMatch(css, /\.stream-wavlake-logo\s*\{[^}]*background\s*:\s*#fff/i);
   assert.ok(css.includes('.stream-wavlake-badge'));
@@ -988,4 +987,18 @@ test('SidecarAudioFavorites uses NIP-44 self-encryption on kind 30078 d=sidecar:
   remoteEvent = ev;
   activePubkey = OTHER;
   await assert.rejects(() => bridge.restore(pk), /Account changed/);
+});
+
+test('genre prefs: stored values are cleaned, and recent sets are distinct, newest first, capped', () => {
+  const p = SidecarMusic.normalizeGenrePrefs({ genres: ['Rock', 'rock', ' folk ', 5, ''], minDuration: 45, recent: [['a', 'b'], ['b', 'a'], ['c'], 'x', ['d', 'e']] });
+  assert.deepEqual(p.genres, ['rock', 'folk']);
+  assert.equal(p.minDuration, 60, 'a length the menu does not offer falls back to 1m+');
+  assert.deepEqual(p.recent, [['a', 'b'], ['d', 'e']]);
+  assert.deepEqual(SidecarMusic.normalizeGenrePrefs('junk'), { genres: [], minDuration: 60, recent: [] });
+  assert.equal(SidecarMusic.normalizeGenrePrefs({ minDuration: 0 }).minDuration, 0);
+  let recent = [];
+  for (const set of [['a', 'b'], ['c', 'd'], ['e', 'f'], ['g', 'h'], ['i', 'j']]) recent = SidecarMusic.recordGenreSet(recent, set);
+  assert.deepEqual(recent, [['i', 'j'], ['g', 'h'], ['e', 'f'], ['c', 'd']]);
+  assert.deepEqual(SidecarMusic.recordGenreSet(recent, ['F', 'e']), [['f', 'e'], ['i', 'j'], ['g', 'h'], ['c', 'd']], 'a set in another order moves to the front');
+  assert.deepEqual(SidecarMusic.recordGenreSet(recent, ['solo']), recent, 'one genre is not a set');
 });
