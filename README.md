@@ -80,6 +80,11 @@ Established at Bitcoin block [954179](https://mempool.space/block/954179).
 >
 > — [Aaron of Essex](https://jumble.social/notes/nevent1qvzqqqqqqypzp3z2kmhwkwswt4wgmzhg9tadpcuhhhaujgqd0k8u8ms5560f7aqvqqsymklungek73rpqg0degprhtdc0m4ph49ct4wqw87d33m3mh5rlac70wdfe), on Nostr
 
+
+> “Sidecar keeps getting better! Love seeing these useful updates and new features. Excited to see what the next release brings! Great work! ⚡👏”
+>
+> — [muffin](https://jumble.social/users/npub1x8g6r2ae6rsvqcd9zsfdpw86pne0tkr7pkgkal5xvnv87sfn33uq2f5ctm), on Nostr
+
 </details>
 
 ## Features

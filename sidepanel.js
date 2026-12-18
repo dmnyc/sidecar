@@ -13823,7 +13823,10 @@
   function renderOnThisDay() {
     const host = $('otd');
     if (!host) return;
-    const entry = showOnThisDay ? pickOnThisDay(null, state.activePubkey) : null;
+    // Not before the first account: its Post this opens a composer with no one to post as,
+    // and on the welcome screen it sat where the "Keystore created" toast lands.
+    const hasAccount = !!(state.accounts && state.accounts.length);
+    const entry = showOnThisDay && hasAccount ? pickOnThisDay(null, state.activePubkey) : null;
     if (!entry) { host.textContent = ''; hide(host); return; }
 
     const share = h('button', { className: 'otd-share', type: 'button', title: t('Post this') }, [icon('share')]);

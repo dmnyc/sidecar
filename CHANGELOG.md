@@ -32,6 +32,7 @@ has entries, and that heading becomes the version heading when the release is cu
 - **The stream list’s category tabs stay at the top** as you scroll, on a frosted bar.
 - **Snort has its new icon** in the app directory.
 - **Developer tools moved into the dev-build bug menu.**
+- **On this day waits for your first account,** since its Post this needs an account to post from. The welcome screen no longer shows it.
 
 ### Fixed
 - **Clicking the active account in the header menu** closes the menu instead of reloading it.
