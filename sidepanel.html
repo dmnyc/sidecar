@@ -44,12 +44,48 @@
       <div class="stream-controls">
       <button id="stream-expand" aria-expanded="false" aria-label="Expand video" title="Expand video" data-i18n-aria-label="Expand video" data-i18n-title="Expand video" hidden><svg class="stream-expand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg><svg class="stream-collapse-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h5V3m8 0v5h5M8 21v-5H3m18 0h-5v5"/></svg></button>
       <span id="stream-viewers" hidden></span>
-      <button id="stream-stop" hidden title="Close player" data-i18n-title="Close player" aria-label="Close player" data-i18n-aria-label="Close player"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke-linecap="round"/></svg></button>
+      <button id="stream-stop" hidden title="Stop and close player" data-i18n-title="Stop and close player" aria-label="Stop and close player" data-i18n-aria-label="Stop and close player"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" stroke="none"/></svg></button>
       </div>
     </div>
     <video id="stream-video" controls controlslist="nofullscreen" playsinline hidden></video>
+    <div id="stream-music-deck" class="stream-music-deck" hidden>
+      <audio id="stream-audio" preload="metadata"></audio>
+      <div class="stream-music-main">
+        <span class="stream-music-art-well" aria-hidden="true">
+          <svg class="stream-music-art-placeholder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          <img id="stream-music-art" alt="" referrerpolicy="no-referrer" hidden />
+        </span>
+        <div class="stream-music-body">
+          <div class="stream-music-transport">
+            <button type="button" id="stream-music-prev" class="icon-btn stream-music-btn" aria-label="Previous track" title="Previous track" data-i18n-aria-label="Previous track" data-i18n-title="Previous track" disabled><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
+            <button type="button" id="stream-music-play" class="icon-btn stream-music-btn stream-music-play-btn" aria-label="Play" title="Play" data-i18n-aria-label="Play" data-i18n-title="Play"><svg class="stream-music-icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="stream-music-icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg></button>
+            <button type="button" id="stream-music-next" class="icon-btn stream-music-btn" aria-label="Next track" title="Next track" data-i18n-aria-label="Next track" data-i18n-title="Next track" disabled><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
+            <button type="button" id="stream-music-favorite" class="icon-btn stream-music-btn stream-music-favorite" aria-pressed="false" aria-label="Add to favorites" title="Add to favorites" data-i18n-aria-label="Add to favorites" data-i18n-title="Add to favorites" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></button>
+            <a id="stream-music-open" class="icon-btn stream-music-open" target="_blank" rel="noopener noreferrer" aria-label="Open on Wavlake" title="Open on Wavlake" data-i18n-aria-label="Open on Wavlake" data-i18n-title="Open on Wavlake" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>
+          </div>
+          <div class="stream-music-volume">
+            <button type="button" id="stream-music-mute" class="icon-btn stream-music-btn" aria-pressed="false" aria-label="Mute" title="Mute" data-i18n-aria-label="Mute" data-i18n-title="Mute"><svg class="stream-music-icon-volume" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z" fill="currentColor"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></svg><svg class="stream-music-icon-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z" fill="currentColor"/><path d="m23 9-6 6m0-6 6 6"/></svg></button>
+            <input id="stream-music-volume" class="stream-music-volume-range" type="range" min="0" max="100" step="1" value="100" aria-label="Volume" data-i18n-aria-label="Volume" />
+          </div>
+          <div class="stream-music-progress">
+            <span id="stream-music-elapsed" class="stream-music-time">0:00</span>
+            <input id="stream-music-seek" class="stream-music-seek" type="range" min="0" max="0" step="1" value="0" aria-label="Seek track" data-i18n-aria-label="Seek track" />
+            <span id="stream-music-duration" class="stream-music-time">0:00</span>
+          </div>
+          <div id="stream-radio-live" class="stream-radio-live" hidden>
+            <span class="stream-radio-dot" aria-hidden="true"></span>
+            <span id="stream-radio-meta" class="stream-radio-meta"><span class="stream-radio-meta-text"></span></span>
+          </div>
+        </div>
+      </div>
+      <div id="stream-music-status" class="stream-music-status" hidden>
+        <span id="stream-music-source" class="stream-music-source-badge" hidden></span>
+        <button type="button" id="stream-music-jukebox" class="icon-btn stream-music-status-jukebox" aria-pressed="false" aria-label="Jukebox mode" title="Jukebox mode" data-i18n-aria-label="Jukebox mode" data-i18n-title="Jukebox mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg><span data-i18n="Jukebox">Jukebox</span></button>
+        <span id="stream-music-badge" class="stream-music-badge" hidden></span>
+      </div>
+    </div>
     <div id="stream-info" hidden>
-      <button id="stream-feed-toggle" type="button" aria-label="Live streams" title="Live streams" data-i18n-aria-label="Live streams" data-i18n-title="Live streams" aria-expanded="false" aria-controls="stream-directory" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <button id="stream-feed-toggle" type="button" aria-label="Show list" title="Show list" data-i18n-aria-label="Show list" data-i18n-title="Show list" aria-expanded="false" aria-controls="stream-directory" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
       <a id="stream-host" target="_blank" rel="noopener noreferrer"><span class="stream-host-avatar"><img id="stream-host-image" alt="" referrerpolicy="no-referrer" hidden /></span><span id="stream-host-name" dir="auto"></span></a>
       <span id="stream-zap-total" hidden></span>
       <button id="stream-zap" class="icon-btn" aria-label="Zap streamer" title="Zap streamer" data-i18n-aria-label="Zap streamer" data-i18n-title="Zap streamer"><svg viewBox="0 0 55 94" fill="currentColor" aria-hidden="true"><path d="M35.563 0V40.406H54.969L21.016 93.75V51.719H0L35.563 0Z"></path></svg></button>
@@ -60,6 +96,7 @@
       <div class="stream-directory-actions">
         <button class="icon-btn" id="stream-refresh" aria-label="Refresh streams" title="Refresh streams" data-i18n-aria-label="Refresh streams" data-i18n-title="Refresh streams"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg></button>
         <button id="stream-saved-toggle" class="icon-btn" aria-pressed="false" aria-label="Saved streams" title="Saved streams" data-i18n-aria-label="Saved streams" data-i18n-title="Saved streams"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4V3z"/></svg></button>
+        <button id="stream-favorites-toggle" class="icon-btn" aria-pressed="false" aria-label="Favorites" title="Favorites" data-i18n-aria-label="Favorites" data-i18n-title="Favorites" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></button>
         <button id="stream-more-toggle" class="ghost" aria-expanded="false" aria-controls="stream-more-list" hidden><span class="stream-more-label">More</span><svg class="stream-more-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>
         <button id="stream-url-toggle" class="ghost" aria-expanded="false" aria-controls="stream-advanced" aria-label="Open a stream" data-i18n-aria-label="Open a stream" data-i18n="Open a stream">Open a stream</button>
       </div>
@@ -192,7 +229,7 @@
              visibly small in the row. Scaling the geometry inside the same 24-unit box
              (rather than bumping the CSS size) keeps stroke-width 2 rendering at the
              same weight as every other icon. -->
-        <button id="stream-entry" class="icon-btn" title="Live streams" aria-label="Live streams" data-i18n-title="Live streams" data-i18n-aria-label="Live streams" aria-expanded="false" aria-controls="stream-directory"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="translate(0 1)"><circle cx="12" cy="8" r="1"/><path d="m8 21 4-11 4 11M9.5 17h5M7.1 12.9a7 7 0 0 1 0-9.8m9.8 0a7 7 0 0 1 0 9.8M4.3 15.7a11 11 0 0 1 0-15.4m15.4 0a11 11 0 0 1 0 15.4"/></g></svg></button>
+        <button id="stream-entry" class="icon-btn" title="Live streams" aria-label="Live streams" data-i18n-title="Live streams" data-i18n-aria-label="Live streams" aria-expanded="false" aria-controls="stream-directory"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="translate(0 1)"><circle cx="12" cy="8" r="1"/><path d="m8 21 4-11 4 11M9.5 17h5"/><path class="stream-entry-wave-inner" d="M7.1 12.9a7 7 0 0 1 0-9.8m9.8 0a7 7 0 0 1 0 9.8"/><path class="stream-entry-wave-outer" d="M4.3 15.7a11 11 0 0 1 0-15.4m15.4 0a11 11 0 0 1 0 15.4"/></g></svg></button>
         <!-- The account's library: the sheet behind it holds its bookmarks, highlights,
              comments and reactions. Drawn for Sidecar: a book with a bookmark in it, so
              the entry and its first tab agree without wearing the same glyph. Converted
@@ -633,6 +670,12 @@
             <h4 data-i18n="Live video">Live video</h4>
             <p class="hint" data-i18n="Turning this off hides the LIVE strip and stops playback and stream discovery.">Turning this off hides the LIVE strip and stops playback and stream discovery.</p>
             <label class="toggle-row"><input type="checkbox" id="livevideo-toggle" /> <span data-i18n="Enable live video">Enable live video</span></label>
+          </div>
+
+          <div class="setting">
+            <h4 data-i18n="Now playing status">Now playing status</h4>
+            <p class="hint" data-i18n="Shows what you play in Radio as your public Nostr status. It clears when you stop.">Shows what you play in Radio as your public Nostr status. It clears when you stop.</p>
+            <label class="toggle-row"><input type="checkbox" id="musicstatus-toggle" /> <span data-i18n="Share what I'm playing">Share what I'm playing</span></label>
           </div>
 
           <div class="setting">
@@ -1409,6 +1452,9 @@
   <script src="settings-sync.js"></script>
   <script src="sidepanel.js"></script>
   <script src="stream-core.js?v=cocktail-names"></script>
+  <script src="music-core.js"></script>
+  <script src="radio-logo-fixes.js"></script>
+  <script src="radio-core.js"></script>
   <script src="stream-chat.js"></script><script src="stream-details.js"></script><script src="streams.js"></script>
 </body>
 </html>

@@ -4,6 +4,7 @@ const vm=require('node:vm');
 const fs=require('node:fs');
 const source=fs.readFileSync(require('node:path').join(__dirname,'../streams.js'),'utf8');
 const lookup=source.slice(source.indexOf('  function profileImage('),source.indexOf('  // THE DIRECTORY IS A LIST THAT SCROLLS'));
+const payable=source.slice(source.indexOf('  function profilePayable('),source.indexOf('  function paintZapRoute('));
 // ---- profile lookups are batched: one read for every host asked about in a moment ----
 const core=require('../stream-core');
 function harness({batch=async()=>{},get=async()=>null,enabled=true,locked=false}={}){
@@ -13,7 +14,7 @@ function harness({batch=async()=>{},get=async()=>null,enabled=true,locked=false}
   SidecarStreams:{httpsUrl:core.httpsUrl,profileBatch:async args=>{batches.push({sources:[...args.sources],keys:[...args.keys],verify:args.verify,onProfile:args.onProfile});return batch(args);}},
   NostrTools:{verifyEvent:()=>true,SimplePool:class{constructor(){this.destroyed=false;pools.push(this);}get(sources,filter,params){gets.push({sources:[...sources],kind:filter.kinds[0],host:filter.authors[0]});return get(sources,filter,params);}destroy(){this.destroyed=true;}}},
   setTimeout:(f)=>{timer=f;return 1;},Date:{now:()=>now}};
- vm.createContext(ctx);vm.runInContext(lookup,ctx);
+ vm.createContext(ctx);vm.runInContext(payable+lookup,ctx);
  return {ctx,pools,batches,gets,updates,advance:ms=>{now+=ms;},flush:async()=>{const f=timer;timer=null;if(f)await f();},hasTimer:()=>timer!==null,
   ask:(h,hints)=>ctx.profileImage(h,hints)};
 }
@@ -146,8 +147,55 @@ test('a later directory profile result refreshes the playing identity without ch
  const start=source.indexOf('  function updatePlayingProfile(');
  const fn=source.slice(start,source.indexOf('  function profileImage(',start));
  const name={textContent:'Fallback title'},avatar={src:'',getAttribute(){return this.src;}};
- const ctx={selectedHost:'current',document:{getElementById:id=>id==='stream-host-name'?name:avatar}};
+ const ctx={selectedHost:'current',paintZapRoute(){},document:{getElementById:id=>id==='stream-host-name'?name:avatar}};
  vm.createContext(ctx);vm.runInContext(fn,ctx);
  ctx.updatePlayingProfile('other',{name:'Other'},'https://example.com/other.png');assert.equal(name.textContent,'Fallback title');assert.equal(avatar.src,'');
  ctx.updatePlayingProfile('current',{name:'Resolved name'},'https://example.com/current.png');assert.equal(name.textContent,'Resolved name');assert.equal(avatar.src,'https://example.com/current.png');
+});
+
+// ---- the zap bolt is dimmed for someone with no way to be paid ----
+function boltHarness(record,hostName='E.R.I.E.'){
+ const start=source.indexOf('  function profilePayable(');
+ const fn=source.slice(start,source.indexOf('  function updatePlayingProfile(',start));
+ const attrs={},classes=new Set();
+ const bolt={title:'',classList:{toggle:(c,on)=>on?classes.add(c):classes.delete(c)},setAttribute:(k,v)=>{attrs[k]=v;},removeAttribute:k=>{delete attrs[k];},getAttribute:k=>attrs[k]};
+ const ctx={selectedHost:'artist',profileImages:new Map(record?[['artist',record]]:[]),t:(s,p)=>s.replace(/\{\{(\w+)\}\}/g,(_,k)=>p[k]),
+  document:{getElementById:id=>id==='stream-zap'?bolt:{textContent:hostName}}};
+ vm.createContext(ctx);vm.runInContext(fn,ctx);
+ return {ctx,bolt,attrs,classes};
+}
+test('a lightning address or a CLINK offer makes a profile payable; neither, or junk, does not',()=>{
+ const {ctx}=boltHarness();
+ assert.equal(ctx.profilePayable({lud16:'artist@coinos.io'}),true);
+ assert.equal(ctx.profilePayable({clink_offer:'noffer1qqqsomething'}),true);
+ assert.equal(ctx.profilePayable({offer:'NOFFER1abc'}),true);
+ assert.equal(ctx.profilePayable({name:'E.R.I.E.'}),false,'no address');
+ assert.equal(ctx.profilePayable({lud16:''}),false);
+ assert.equal(ctx.profilePayable({lud16:'not an address'}),false);
+ assert.equal(ctx.profilePayable({lud16:{evil:true}}),false);
+ assert.equal(ctx.profilePayable({noffer:'lnurl1abc'}),false);
+ assert.equal(ctx.profilePayable(null),false);
+});
+test('the bolt dims only once a profile has said there is nothing to pay, and says why',()=>{
+ const unknown=boltHarness(null);unknown.ctx.paintZapRoute();
+ assert.equal(unknown.classes.has('is-unpayable'),false,'a profile still loading leaves the bolt alone');
+ assert.equal(unknown.attrs['aria-disabled'],undefined);
+ const none=boltHarness({payable:false});none.ctx.paintZapRoute();
+ assert.equal(none.classes.has('is-unpayable'),true);
+ assert.equal(none.attrs['aria-disabled'],'true');
+ assert.equal(none.bolt.title,'E.R.I.E. has no lightning address');
+ assert.equal(none.attrs['aria-label'],'E.R.I.E. has no lightning address');
+ const paid=boltHarness({payable:true});paid.ctx.paintZapRoute();
+ assert.equal(paid.classes.has('is-unpayable'),false);
+ assert.equal(paid.attrs['aria-disabled'],undefined);
+ assert.equal(paid.bolt.title,'Zap streamer');
+ // Moving from an unpayable artist to a payable one undoes the dimming.
+ none.ctx.profileImages.set('artist',{payable:true});none.ctx.paintZapRoute();
+ assert.equal(none.classes.has('is-unpayable'),false);assert.equal(none.attrs['aria-disabled'],undefined);
+});
+test('a profile that arrives records whether its owner can be paid',async()=>{
+ const h=harness({batch:async({onProfile})=>{onProfile('h0',{name:'A',content:{lud16:'a@coinos.io'},created_at:10});onProfile('h1',{name:'B',content:{name:'B'},created_at:10});}});
+ h.ask('h0');h.ask('h1');await h.flush();
+ assert.equal(h.ctx.profileImages.get('h0').payable,true);
+ assert.equal(h.ctx.profileImages.get('h1').payable,false);
 });

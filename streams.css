@@ -11,7 +11,6 @@ body { padding-top: var(--stream-height); }
 #stream-dock[hidden], #stream-video[hidden], #stream-dock [hidden] { display:none; }
 .stream-expanded #stream-video { height: min(360px, calc(48vh / var(--panel-zoom, 1))); }
 .stream-approving #stream-video { height:min(140px, calc(22vh / var(--panel-zoom, 1))); }
-.stream-approving .stream-toolbar button:not(#stream-stop) { display:none; }
 #stream-directory { max-height: min(480px, calc(60vh / var(--panel-zoom, 1))); overflow:auto; padding:12px; }
 #stream-form { display:flex; flex-direction:column; gap:8px; }
 #stream-form input { width:100%; box-sizing:border-box; }
@@ -54,7 +53,7 @@ body { padding-top: var(--stream-height); }
 .stream-toolbar #stream-browse:hover, .stream-toolbar #stream-expand:hover { background:var(--hover-soft); border-color:var(--border); }
 .stream-toolbar button:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
 /* Preserve hidden and approval states despite the more specific control styling. */
-.stream-toolbar #stream-expand[hidden], .stream-approving #stream-expand, .stream-approving #stream-browse { display:none; }
+.stream-toolbar #stream-expand[hidden], .stream-approving #stream-expand { display:none; }
 
 .stream-toolbar #stream-stop { width:32px; height:32px; padding:0; flex-shrink:0; border-color:transparent; background:transparent; }
 
@@ -122,6 +121,7 @@ html.reduce-motion #stream-title, html.reduce-balance-motion #stream-title { ani
 #stream-title-window { display:block; }
 .stream-controls { position:absolute; inset-inline-end:8px; top:0; height:32px; }
 .stream-approving #stream-title-button { display:grid; pointer-events:none; }
+.stream-toolbar #stream-browse:disabled, .stream-toolbar #stream-title-button:disabled { cursor:default; }
 
 /* Keep unlock and navigation available beneath even the expanded player. */
 #stream-dock { max-height:calc(50dvh / var(--panel-zoom, 1)); display:flex; flex-direction:column; }
@@ -139,7 +139,8 @@ html.reduce-motion #stream-title, html.reduce-balance-motion #stream-title { ani
 #stream-list { margin-top:0; }
 .stream-thumbnail { position:relative; display:grid; place-items:center; flex:0 0 86px; width:86px; height:48px; overflow:hidden; border-radius:6px; background:linear-gradient(145deg,var(--velvet-1),var(--velvet-2)); border:1px solid var(--border); }
 .stream-thumbnail-play { width:0; height:0; border-top:7px solid transparent; border-bottom:7px solid transparent; border-left:10px solid var(--muted); opacity:.65; margin-left:3px; }
-.stream-result .stream-thumbnail img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.stream-thumbnail:has(> img:not([hidden])) .stream-thumbnail-play { display:none; }
+.stream-result .stream-thumbnail img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:var(--velvet-1); }
 #stream-advanced { border-top:1px solid var(--border); margin-top:12px; }
 #stream-form { padding:4px 0 8px; }
 #stream-form input { min-width:0; }
@@ -151,6 +152,7 @@ html.reduce-motion #stream-title, html.reduce-balance-motion #stream-title { ani
 .stream-directory-actions #stream-refresh { margin:0; align-self:auto; }
 /* More turns into Less, and its chevron over, when the list behind it is open. */
 .stream-directory-actions #stream-more-toggle { display:inline-flex; align-items:center; justify-content:center; gap:4px; }
+.stream-directory-actions #stream-more-toggle[hidden] { display:none; }
 .stream-directory-actions #stream-more-toggle .stream-more-chevron { width:16px; height:16px; flex:0 0 auto; }
 .stream-directory-actions #stream-more-toggle[aria-expanded="true"] .stream-more-chevron { transform:rotate(180deg); }
 .stream-directory-actions #stream-more-toggle[aria-expanded="true"] { color:var(--gold); }
@@ -213,17 +215,23 @@ html.reduce-motion #stream-title, html.reduce-balance-motion #stream-title { ani
 #stream-host-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
 .stream-host-avatar { position:relative; width:24px; height:24px; flex:0 0 24px; border-radius:50%; overflow:hidden; background:var(--velvet-2); }
 .stream-host-avatar::before { content:''; position:absolute; inset:18%; background:var(--muted); mask:url('icons/avatar-default.svg') center / contain no-repeat; }
-#stream-host-image { position:absolute; width:100%; height:100%; object-fit:cover; }
+.stream-host-avatar:has(> img:not([hidden]))::before { display:none; }
+#stream-host-image { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+#stream-host-image[hidden] { display:none; }
 #stream-viewers { font-size:12px; color:var(--muted); white-space:nowrap; }
 #stream-viewers::after { content:''; display:inline-block; width:14px; height:14px; vertical-align:-2px; margin-inline-start:5px; background:currentColor; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center / contain no-repeat; }
 #stream-zap { width:32px; height:32px; flex-shrink:0; padding:7px; }
 #stream-zap svg { width:11px; height:18px; fill:currentColor; stroke:none; }
 #stream-zap { display:flex; align-items:center; justify-content:center; padding:5px; }
 #stream-zap:disabled { opacity:.4; cursor:default; }
+/* Nobody to pay: a lightning address or CLINK offer is missing from the profile (streams.js
+   paintZapRoute). Half strength, still showing its tooltip, with no hover to invite a tap. */
+#stream-zap.is-unpayable { opacity:.5; cursor:not-allowed; }
+#stream-zap.is-unpayable:hover { background:transparent; color:inherit; }
 /* Its sheet is open: the bolt is pressed in, so pressing it again reads as closing it. */
 #stream-zap[aria-expanded="true"] { color:var(--gold); background:var(--hover-medium); }
 
-#stream-stop svg { width:16px; height:16px; display:block; }
+#stream-stop svg { width:18px; height:18px; display:block; }
 
 
 /* Stream payments stay below the player; profile biography cannot enlarge them. */
@@ -294,7 +302,6 @@ html.reduce-motion #stream-title, html.reduce-balance-motion #stream-title { ani
 
 #stream-zap-total[hidden] { display:none; }
 
-#stream-stop svg > rect:first-child { stroke:var(--muted); stroke-opacity:.55; }
 
 #stream-feed-toggle {
   display:flex; align-items:center; justify-content:center;
@@ -315,6 +322,14 @@ html.reduce-motion #stream-title, html.reduce-balance-motion #stream-title { ani
 }
 #stream-feed-toggle svg { width:16px; height:16px; stroke-width:2; }
 #stream-feed-toggle { color:color-mix(in srgb, var(--muted) 65%, var(--text)); }
+/* The list toggle reads as a control, not a mark on the divider: a capsule in the middle of
+   the row, which turns to the accent while the list is open. */
+#stream-feed-toggle { top:50%; bottom:auto; transform:translate(-50%,-50%); width:40px; height:22px;
+  border:1px solid color-mix(in srgb, var(--muted) 45%, transparent); border-radius:999px;
+  background:color-mix(in srgb, var(--muted) 10%, transparent); color:var(--text); }
+#stream-feed-toggle svg { width:15px; height:15px; }
+#stream-feed-toggle:hover { border-color:var(--gold); color:var(--gold); background:var(--hover-soft); }
+#stream-feed-toggle[aria-expanded="true"] { border-color:var(--gold); color:var(--gold); }
 
 /* Keep names clear of the centered feed disclosure. */
 #stream-info:has(#stream-feed-toggle:not([hidden])) #stream-host {
@@ -449,10 +464,14 @@ html.reduce-motion #stream-zap-total .t-digit { animation:none !important; }
 .stream-copy { padding:7px; }
 .stream-copy svg { width:18px; height:18px; }
 .stream-row .stream-copy { position:absolute; inset-inline-end:4px; top:36px; width:32px; height:32px; z-index:1; }
-.stream-bookmark[aria-pressed="true"], #stream-saved-toggle[aria-pressed="true"] { color:var(--gold); }
+.stream-bookmark[aria-pressed="true"], #stream-saved-toggle[aria-pressed="true"], #stream-favorites-toggle[aria-pressed="true"] { color:var(--gold); }
 
-.stream-directory-actions #stream-saved-toggle { width:36px; flex:0 0 36px; padding:9px; }
-#stream-saved-toggle[aria-pressed="true"] svg { fill:currentColor; }
+.stream-directory-actions #stream-saved-toggle,
+.stream-directory-actions #stream-favorites-toggle { width:36px; flex:0 0 36px; padding:9px; }
+.stream-directory-actions #stream-saved-toggle[hidden],
+.stream-directory-actions #stream-favorites-toggle[hidden] { display:none; }
+#stream-saved-toggle[aria-pressed="true"] svg,
+#stream-favorites-toggle[aria-pressed="true"] svg { fill:currentColor; }
 
 /* Chat takes over the app below the player, retaining active bottom status bars. */
 #stream-chat-panel { position:fixed; inset-inline:0; z-index:94; box-sizing:border-box; padding:0 0 8px; background:var(--velvet-1); color:var(--text); display:flex; flex-direction:column; min-height:0; }
@@ -559,7 +578,6 @@ html.stream-chat-active #compose-menu { display:none; }
 #stream-dock :is(#stream-zap, #stream-chat-toggle, #stream-stop):not(:disabled):hover {
   color:var(--gold);
 }
-#stream-stop:hover svg > rect:first-child { stroke:currentColor; stroke-opacity:1; }
 
 .stream-chat-zap { border:0; border-radius:0; margin:0; padding:4px 0; }
 .stream-chat-zap .stream-chat-author { max-width:55%; font-size:12px; }
@@ -587,6 +605,9 @@ html.stream-directory-active :is(#compose-fab,#compose-menu) { display:none; }
 .stream-directory-content { display:flex; flex-direction:column; flex:1 1 auto; min-width:0; min-height:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; padding-bottom:12px; }
 .stream-directory-content > * { flex-shrink:0; }
 #stream-directory .stream-directory-hide { display:flex; justify-content:center; align-items:center; align-self:stretch; flex:0 0 auto; min-height:44px; margin:0; padding:10px 16px; border:0; border-top:1px solid var(--border); border-radius:0; background:var(--velvet-1); color:var(--text); font:inherit; font-weight:600; text-align:center; box-shadow:none; }
+#stream-directory .stream-directory-hide { gap:6px; }
+#stream-directory .stream-directory-hide svg { width:16px; height:16px; flex:0 0 auto; }
+:root[dir="rtl"] #stream-directory .stream-directory-hide svg { transform:scaleX(-1); }
 #stream-directory .stream-directory-hide:hover { color:var(--gold); background:var(--hover-soft); }
 #stream-directory .stream-directory-hide:focus-visible { outline:2px solid var(--gold); outline-offset:-3px; }
 
@@ -660,10 +681,15 @@ html.stream-about-active #view-main { justify-content:flex-end; }
 .stream-bookmark-backup > p { overflow-wrap:anywhere; }
 
 
-/* Lifecycle views stay within the existing stream panel. */
-.stream-category-tabs { display:flex; gap:4px; margin-bottom:8px; }
-.stream-category-tabs button { flex:1; min-width:0; padding:9px 4px; border:0; border-bottom:2px solid transparent; border-radius:0; background:none; color:var(--muted); font:inherit; font-size:13px; box-shadow:none; }
-.stream-category-tabs button[aria-pressed="true"] { color:var(--gold); border-bottom-color:var(--gold); }
+/* Lifecycle views stay within the existing stream panel (icon tabs leave room for Podcasts). */
+.stream-category-tabs { display:flex; align-items:stretch; gap:4px; margin-bottom:8px; border-bottom:1px solid var(--border); }
+.stream-category-tabs button { display:inline-flex; align-items:center; justify-content:center; gap:6px; flex:1 1 0; min-width:36px; min-height:36px; padding:7px 6px; margin-bottom:-1px; border:0; border-bottom:2px solid transparent; border-radius:0; background:none; color:var(--muted); font:inherit; font-size:12.5px; font-weight:500; box-shadow:none; cursor:pointer; }
+.stream-category-tabs button:hover { color:var(--text); }
+.stream-category-tabs button:focus-visible { outline:2px solid var(--gold); outline-offset:-2px; border-radius:6px; }
+.stream-category-icon { width:16px; height:16px; flex:0 0 auto; display:block; }
+.stream-category-label { display:none; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.stream-category-tabs button[aria-pressed="true"] { flex:0 1 auto; padding-inline:10px; color:var(--gold); border-bottom-color:var(--gold); font-weight:600; }
+.stream-category-tabs button[aria-pressed="true"] .stream-category-label { display:inline; }
 .stream-result-copy { display:flex; flex-direction:column; gap:4px; min-width:0; text-align:start; }
 .stream-result-time { display:block; font-size:11px; color:var(--muted); overflow-wrap:anywhere; }
 .stream-directory-description { white-space:pre-wrap; overflow-wrap:anywhere; }
@@ -687,3 +713,243 @@ html[dir="rtl"] .stream-history-back svg { transform:rotate(180deg); }
    first letters of English lines, so the 4px gutter that did for the right is widened. */
 :root[dir="rtl"] .stream-chat-log { padding-inline-end: 10px; }
 :root[dir="rtl"] .stream-chat-spam-row { margin-inline: -10px; }
+
+/* Radio mode: compact audio deck, directory controls, stations, and comment timestamp cues. */
+#stream-dock.stream-music .stream-pilot { display:none; }
+#stream-dock.stream-radio #stream-zap,
+#stream-dock.stream-radio #stream-zap-total,
+#stream-dock.stream-radio #stream-chat-toggle { display:none; }
+.stream-music-deck { display:flex; flex-direction:column; gap:6px; padding:6px 10px 8px; border-top:1px solid var(--border); min-width:0; }
+.stream-music-deck[hidden], .stream-music-deck audio { display:none; }
+.stream-music-main { display:flex; align-items:center; gap:10px; min-width:0; }
+/* The artwork stands as tall as the three rows beside it: transport, volume, and the song
+   or seek bar. */
+.stream-music-art-well { position:relative; display:grid; place-items:center; flex:0 0 78px; width:78px; height:78px; border-radius:8px; overflow:hidden; background:var(--velvet-2); border:1px solid var(--border); color:var(--muted); }
+.stream-music-art-placeholder { width:30px; height:30px; opacity:.7; }
+#stream-music-art { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+#stream-music-art[hidden] { display:none; }
+.stream-music-body { flex:1; min-width:0; display:flex; flex-direction:column; gap:4px; }
+.stream-music-transport { display:flex; align-items:center; gap:4px; min-width:0; }
+.stream-music-btn, .stream-music-open { display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; flex:0 0 30px; padding:0; border:0; border-radius:6px; background:transparent; color:var(--text); text-decoration:none; }
+.stream-music-btn[hidden] { display:none; }
+.stream-music-btn:hover:not(:disabled), .stream-music-open:hover { color:var(--gold); background:var(--hover-soft); }
+.stream-music-btn[aria-pressed="true"] { color:var(--gold); background:var(--hover-soft); }
+.stream-music-btn:disabled { opacity:.35; cursor:default; }
+.stream-music-btn svg { width:16px; height:16px; display:block; }
+.stream-music-favorite { margin-inline-start:auto; }
+.stream-music-favorite[aria-pressed="true"] svg { fill:currentColor; }
+.stream-music-favorite[hidden] + .stream-music-open { margin-inline-start:auto; }
+.stream-music-open svg { width:15px; height:15px; display:block; }
+.stream-music-open[hidden] { display:none; }
+.stream-music-play-btn { background:var(--velvet-2); border:1px solid var(--border); color:var(--gold); }
+.stream-music-play-btn .stream-music-icon-pause { display:none; }
+#stream-dock.stream-audio-playing .stream-music-play-btn .stream-music-icon-play { display:none; }
+#stream-dock.stream-audio-playing .stream-music-play-btn .stream-music-icon-pause { display:block; }
+.stream-music-status { display:flex; flex-wrap:wrap; align-items:center; gap:5px; min-width:0; }
+.stream-music-status[hidden] { display:none; }
+.stream-wavlake-logo { display:block; width:13px; height:11px; flex:0 0 auto; color:currentColor; }
+.stream-music-source-badge { display:inline-flex; align-items:center; gap:5px; flex:0 0 auto; height:22px; box-sizing:border-box; padding:0 8px 0 6px; border:1px solid var(--border); border-radius:999px; background:var(--velvet-2); color:var(--text); font-size:11px; font-weight:600; white-space:nowrap; }
+.stream-music-source-badge[hidden] { display:none; }
+.stream-music-source-badge .stream-wavlake-logo { width:14px; height:12px; }
+/* Labeled, and on shows as gold text only: the genre pill beside it already says the jukebox is running. */
+.stream-music-status-jukebox { display:inline-flex; align-items:center; justify-content:center; gap:4px; flex:0 0 auto; width:auto; min-width:26px; height:22px; padding:0 8px 0 6px; border:1px solid var(--border); border-radius:999px; background:var(--velvet-2); color:var(--muted); font:inherit; font-size:11px; font-weight:600; white-space:nowrap; cursor:pointer; }
+.stream-music-status-jukebox[hidden] { display:none; }
+.stream-music-status-jukebox svg { width:13px; height:13px; display:block; flex:0 0 auto; }
+.stream-music-status-jukebox[aria-pressed="true"] { color:var(--gold); }
+.stream-music-status-jukebox:hover, .stream-music-status-jukebox:focus-visible { color:var(--gold); border-color:var(--gold); background:var(--hover-soft); }
+.stream-music-badge { display:contents; }
+.stream-music-badge[hidden] { display:none; }
+.stream-music-genre-pill { display:block; flex:0 1 auto; min-width:0; max-width:100%; height:22px; box-sizing:border-box; padding:0 8px; border:1px solid var(--border); border-radius:999px; background:var(--velvet-2); color:var(--gold); font:inherit; font-size:11px; font-weight:600; line-height:20px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
+.stream-music-genre-pill:hover, .stream-music-genre-pill:focus-visible { border-color:var(--gold); }
+/* The three rows beside the artwork share a 30px first column (Previous, mute, and the
+   dot or elapsed time centered in it), so their content starts at one line: Play, the
+   volume slider, the song or seek bar. */
+.stream-music-progress { display:flex; align-items:center; gap:4px; min-width:0; }
+.stream-music-progress[hidden] { display:none; }
+.stream-music-time { flex:0 0 auto; font-size:10px; font-variant-numeric:tabular-nums; color:var(--muted); min-width:30px; text-align:center; }
+.stream-music-time:last-child { text-align:end; }
+.stream-music-seek { flex:1; min-width:0; height:16px; margin:0; cursor:pointer; }
+.stream-radio-live { display:flex; align-items:center; gap:4px; min-width:0; font-size:11px; color:var(--muted); }
+.stream-radio-live[hidden] { display:none; }
+.stream-radio-dot { width:7px; height:7px; flex:0 0 7px; margin-inline:11.5px; border-radius:50%; background:var(--gold); }
+#stream-dock.stream-audio-playing .stream-radio-dot { background:var(--green, var(--gold)); }
+.stream-radio-meta { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.stream-radio-meta.has-now-playing { color:var(--text); }
+.stream-radio-meta.is-drifting { text-overflow:clip; }
+.stream-radio-meta.is-drifting .stream-radio-meta-text { display:inline-block; will-change:transform; }
+/* Volume: under the transport, beside the artwork, in the same place whatever plays. The
+   song line or seek bar below takes the deck's full width. */
+.stream-music-volume { display:flex; align-items:center; gap:4px; min-width:0; }
+.stream-music-volume .stream-music-btn { width:30px; height:24px; flex:0 0 30px; }
+.stream-music-volume .stream-music-btn svg { width:15px; height:15px; }
+.stream-music-volume-range { flex:1 1 auto; min-width:0; height:16px; margin:0; cursor:pointer; }
+/* BOTH DECK SLIDERS ARE DRAWN HERE, thin, rather than as the platform's thick bar: on
+   the light themes --gold is near black (Ben Day's is #111), and a native bar filled with
+   it read as a heavy black stripe. The seek bar leads, in the theme's accent; volume is a
+   step quieter, muted until it is being used. --range-fill is set by streams.js. */
+.stream-music-deck input[type="range"] { -webkit-appearance:none; appearance:none; background:transparent;
+  --range-h:2px; --range-on:color-mix(in srgb, var(--gold) 50%, transparent); --range-off:color-mix(in srgb, var(--muted) 12%, transparent); --range-thumb:8px;
+  /* The handle is the same tint made solid against the deck, so the bar never shows through it. */
+  --range-knob:color-mix(in srgb, var(--gold) 50%, var(--velvet-1)); }
+.stream-music-deck input.stream-music-volume-range { --range-on:color-mix(in srgb, var(--muted) 32%, transparent); --range-off:color-mix(in srgb, var(--muted) 9%, transparent); --range-thumb:7px;
+  --range-knob:color-mix(in srgb, var(--muted) 32%, var(--velvet-1)); }
+.stream-music-deck input[type="range"]:hover, .stream-music-deck input[type="range"]:focus-visible, .stream-music-deck input[type="range"]:active { --range-on:color-mix(in srgb, var(--gold) 80%, transparent); --range-knob:color-mix(in srgb, var(--gold) 80%, var(--velvet-1)); }
+.stream-music-deck input[type="range"]::-webkit-slider-runnable-track { height:var(--range-h); border-radius:1px;
+  background:linear-gradient(to right, var(--range-on) 0 var(--range-fill, 0%), var(--range-off) var(--range-fill, 0%) 100%); }
+:root[dir="rtl"] .stream-music-deck input[type="range"]::-webkit-slider-runnable-track {
+  background:linear-gradient(to left, var(--range-on) 0 var(--range-fill, 0%), var(--range-off) var(--range-fill, 0%) 100%); }
+.stream-music-deck input[type="range"]::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:var(--range-thumb); height:var(--range-thumb); margin-top:calc((var(--range-h) - var(--range-thumb)) / 2); border:0; border-radius:50%; background:var(--range-knob); }
+.stream-music-deck input[type="range"]::-moz-range-track { height:var(--range-h); border-radius:1px; background:var(--range-off); }
+.stream-music-deck input[type="range"]::-moz-range-progress { height:var(--range-h); border-radius:1px; background:var(--range-on); }
+.stream-music-deck input[type="range"]::-moz-range-thumb { width:var(--range-thumb); height:var(--range-thumb); border:0; border-radius:50%; background:var(--range-knob); }
+.stream-music-volume .stream-music-icon-muted { display:none; }
+#stream-music-mute[aria-pressed="true"] .stream-music-icon-volume { display:none; }
+#stream-music-mute[aria-pressed="true"] .stream-music-icon-muted { display:block; }
+#stream-music-mute[aria-pressed="true"] { background:transparent; color:var(--muted); }
+/* The panel's field style (padding, border, background) is for text inputs. On a range
+   it insets the track, so the handle stopped 13px short of each end. */
+.stream-music-deck input[type="range"] { padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; }
+.stream-radio-filter-row .stream-radio-country { flex:1 1 0; min-width:96px; max-width:50%; }
+.stream-radio-filter-row .stream-radio-country.has-selection { border-color:var(--gold); color:var(--gold); }
+.stream-radio-filter-row .stream-music-genre-trigger[hidden], .stream-radio-filter-row .stream-radio-country[hidden] { display:none; }
+
+.stream-music-controls { display:flex; flex-direction:column; gap:8px; margin-bottom:10px; }
+.stream-music-controls[hidden] { display:none; }
+.stream-music-search { width:100%; box-sizing:border-box; min-width:0; padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:var(--input-bg, var(--velvet-2)); color:var(--text); font:inherit; font-size:13px; }
+.stream-music-search:focus { outline:none; border-color:var(--gold); }
+.stream-music-subfilters { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.stream-music-subfilters[hidden] { display:none; }
+.stream-music-subfilter { padding:5px 10px; border:1px solid var(--border); border-radius:999px; background:var(--velvet-2); color:var(--muted); font:inherit; font-size:12px; cursor:pointer; }
+.stream-music-subfilter:hover { color:var(--text); background:var(--hover-soft); }
+.stream-music-subfilter[aria-pressed="true"] { color:var(--gold); border-color:var(--gold); background:var(--hover-soft); }
+.stream-music-filter-row { display:flex; flex-wrap:nowrap; align-items:center; gap:6px; min-width:0; }
+.stream-music-filter-row[hidden] { display:none; }
+.stream-music-select { width:auto; min-width:0; height:32px; padding:0 28px 0 10px; border:1px solid var(--border); border-radius:8px; color:var(--text); font:inherit; font-size:12px; cursor:pointer; }
+:root[dir="rtl"] .stream-music-select { padding:0 10px 0 28px; }
+.stream-music-select:focus-visible { outline:2px solid var(--gold); outline-offset:1px; }
+.stream-music-genre-trigger { display:inline-flex; align-items:center; justify-content:space-between; gap:6px; flex:1 1 0; min-width:96px; height:32px; padding:0 8px 0 10px; border:1px solid var(--border); border-radius:8px; background:var(--velvet-2); color:var(--text); font:inherit; font-size:12px; cursor:pointer; text-align:start; }
+:root[dir="rtl"] .stream-music-genre-trigger { padding:0 10px 0 8px; }
+.stream-music-genre-trigger:hover { border-color:var(--gold); background:var(--hover-soft); }
+.stream-music-genre-trigger:focus-visible { outline:2px solid var(--gold); outline-offset:1px; }
+.stream-music-genre-trigger.has-selection,
+.stream-music-genre-trigger[aria-expanded="true"] { border-color:var(--gold); color:var(--gold); }
+.stream-music-genre-trigger-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.stream-music-genre-caret { width:14px; height:14px; flex:0 0 auto; opacity:.8; transition:transform .15s ease; }
+.stream-music-genre-trigger[aria-expanded="true"] .stream-music-genre-caret { transform:rotate(180deg); }
+.stream-music-genre-panel { display:flex; flex-direction:column; gap:8px; padding:8px; border:1px solid var(--border); border-radius:8px; background:var(--velvet-2); }
+.stream-music-genre-panel[hidden] { display:none; }
+.stream-music-genre-panel-head { display:flex; align-items:center; gap:6px; font-size:11px; color:var(--muted); }
+.stream-music-genre-panel-title { flex:1; font-weight:600; }
+.stream-music-genre-action { padding:2px 8px; border:1px solid var(--border); border-radius:999px; background:transparent; color:var(--muted); font:inherit; font-size:11px; cursor:pointer; }
+.stream-music-genre-action:hover { color:var(--gold); border-color:var(--gold); background:var(--hover-soft); }
+.stream-music-genre-action[hidden] { display:none; }
+.stream-music-genre-recent { display:flex; flex-direction:column; align-items:stretch; gap:4px; min-width:0; }
+.stream-music-genre-recent[hidden] { display:none; }
+.stream-music-genre-recent-title { font-size:11px; font-weight:600; color:var(--muted); }
+.stream-music-genre-set { display:block; min-width:0; max-width:100%; padding:4px 8px; border:1px solid var(--border); border-radius:999px; background:var(--velvet-1); color:var(--muted); font:inherit; font-size:11px; text-align:start; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
+.stream-music-genre-set:hover { color:var(--text); border-color:var(--gold); background:var(--hover-soft); }
+.stream-music-genre-set[aria-pressed="true"] { color:var(--gold); border-color:var(--gold); background:var(--hover-soft); font-weight:600; }
+.stream-music-genre-options { display:flex; flex-wrap:wrap; gap:6px; max-height:160px; overflow-y:auto; padding:5px; margin:-4px; scroll-padding:6px; }
+.stream-music-genre-option { display:inline-flex; align-items:center; gap:4px; padding:4px 8px; border:1px solid var(--border); border-radius:999px; background:var(--velvet-1); color:var(--muted); font:inherit; font-size:11px; cursor:pointer; }
+.stream-music-genre-option:hover { color:var(--text); border-color:var(--gold); background:var(--hover-soft); }
+.stream-music-genre-option[aria-pressed="true"] { color:var(--gold); border-color:var(--gold); background:var(--hover-soft); font-weight:600; }
+.stream-music-genre-count { opacity:.75; font-variant-numeric:tabular-nums; }
+.stream-music-genre-chips { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
+.stream-music-genre-chips[hidden] { display:none; }
+.stream-music-genre-chip { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border:1px solid var(--gold); border-radius:999px; background:var(--hover-soft); color:var(--gold); font:inherit; font-size:11px; font-weight:600; cursor:pointer; }
+.stream-music-genre-chip:hover { opacity:.85; }
+.stream-music-genre-chip-x { font-size:12px; line-height:1; opacity:.8; }
+.stream-music-length { flex:0 0 auto; }
+.stream-music-jukebox { display:inline-flex; align-items:center; gap:5px; flex:0 0 auto; height:32px; padding:0 10px; border:1px solid var(--border); border-radius:8px; background:var(--velvet-2); color:var(--text); font:inherit; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap; }
+.stream-music-jukebox svg { width:14px; height:14px; flex:0 0 auto; }
+.stream-music-jukebox:hover { color:var(--gold); border-color:var(--gold); background:var(--hover-soft); }
+.stream-music-jukebox[aria-pressed="true"] { color:var(--gold); border-color:var(--gold); background:var(--hover-soft); }
+
+.stream-radio-add { display:flex; align-items:center; gap:6px; min-width:0; }
+.stream-radio-add[hidden] { display:none; }
+.stream-radio-add-url { flex:1 1 0; min-width:0; width:auto; height:32px; padding:0 10px; border:1px solid var(--border); border-radius:8px; background:var(--input-bg, var(--velvet-2)); color:var(--text); font:inherit; font-size:12px; box-sizing:border-box; }
+.stream-radio-add-url:focus { outline:none; border-color:var(--gold); }
+.stream-radio-import { display:inline-flex; align-items:center; justify-content:center; flex:0 0 32px; width:32px; height:32px; padding:0; border:1px solid var(--border); border-radius:8px; background:var(--velvet-2); color:var(--muted); cursor:pointer; }
+.stream-radio-import:hover { color:var(--gold); border-color:var(--gold); background:var(--hover-soft); }
+.stream-radio-import svg { width:16px; height:16px; display:block; }
+.stream-radio-add-btn { flex:0 0 auto; height:32px; padding:0 10px; border:1px solid var(--border); border-radius:8px; background:var(--velvet-2); color:var(--gold); font:inherit; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap; }
+.stream-radio-add-btn:hover:not(:disabled) { border-color:var(--gold); background:var(--hover-soft); }
+.stream-radio-add-btn:disabled { opacity:.5; cursor:default; }
+.stream-radio-section-heading { margin:8px 2px 4px; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+.stream-radio-section-heading:first-child { margin-top:0; }
+.stream-favorites-section-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:8px 2px 4px; }
+.stream-favorites-section-head:first-child { margin-top:0; }
+.stream-favorites-section-head .stream-radio-section-heading { margin:0; }
+.stream-favorites-action { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border:1px solid var(--border); border-radius:999px; background:var(--velvet-2); color:var(--gold); font:inherit; font-size:11px; font-weight:600; cursor:pointer; white-space:nowrap; }
+.stream-favorites-action:hover { border-color:var(--gold); background:var(--hover-soft); }
+.stream-favorites-action svg { width:12px; height:12px; display:block; }
+
+.stream-music-thumb { position:relative; display:grid; place-items:center; flex:0 0 48px; width:48px; height:48px; border-radius:6px; overflow:hidden; background:var(--velvet-1); border:1px solid var(--border); color:var(--muted); }
+.stream-music-thumb svg { width:20px; height:20px; opacity:.7; }
+.stream-music-thumb img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.stream-music-thumb img[hidden] { display:none; }
+.stream-music-thumb:has(> img:not([hidden])) svg,
+.stream-music-thumb:has(> img:not([hidden])) .stream-radio-monogram,
+.stream-music-art-well:has(> #stream-music-art:not([hidden])) .stream-music-art-placeholder,
+.stream-music-art-well:has(> #stream-music-art:not([hidden])) .stream-radio-monogram { display:none; }
+.stream-radio-thumb:has(> img:not([hidden])),
+#stream-dock.stream-radio .stream-music-art-well:has(> #stream-music-art:not([hidden])),
+#stream-dock.stream-radio .stream-host-avatar:has(> #stream-host-image:not([hidden])) { background:#eef0f3; }
+.stream-radio-thumb img,
+#stream-dock.stream-radio #stream-music-art,
+#stream-dock.stream-radio #stream-host-image { box-sizing:border-box; padding:2px; object-fit:contain; background:transparent; filter:drop-shadow(0 0 1px rgba(0, 0, 0, .28)); }
+#stream-dock.stream-radio #stream-host-image { border-radius:0; }
+.stream-music-art-well.has-monogram .stream-music-art-placeholder { display:none; }
+.stream-radio-monogram {
+  display:grid; place-items:center; width:100%; height:100%; padding:2px; box-sizing:border-box;
+  font-size:13px; font-weight:700; letter-spacing:.04em; line-height:1; color:var(--gold);
+  background:linear-gradient(150deg, var(--velvet-1), var(--velvet-2));
+  text-transform:uppercase; user-select:none;
+}
+.stream-radio-monogram[data-len="3"] { font-size:12px; letter-spacing:.03em; }
+.stream-radio-monogram[data-len="4"] { font-size:10.5px; letter-spacing:.02em; }
+.stream-radio-monogram[hidden] { display:none; }
+.stream-music-art-well .stream-radio-monogram { padding:4px; font-size:20px; }
+.stream-music-art-well .stream-radio-monogram[data-len="3"] { font-size:19px; }
+.stream-music-art-well .stream-radio-monogram[data-len="4"] { font-size:16px; }
+#stream-dock.stream-radio .stream-host-avatar::before {
+  inset:16%;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='2'/%3E%3Cpath d='M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14'/%3E%3C/svg%3E") center / contain no-repeat;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='2'/%3E%3Cpath d='M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.stream-music-row.is-active .stream-result { border-color:var(--gold); }
+.stream-music-index { flex:0 0 22px; text-align:center; font-size:12px; font-variant-numeric:tabular-nums; color:var(--muted); }
+.stream-music-meta { display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
+.stream-wavlake-badge { display:inline-flex; align-items:center; gap:4px; flex:0 0 auto; padding:1px 6px 1px 5px; border:1px solid var(--border); border-radius:999px; background:var(--velvet-2); color:var(--text); font-size:10px; font-weight:600; line-height:1.3; white-space:nowrap; }
+.stream-wavlake-badge .stream-wavlake-logo { width:12px; height:10px; }
+.stream-wavlake-badge.is-icon-only { padding:0; border:0; border-radius:0; background:transparent; color:var(--text); opacity:.78; }
+.stream-wavlake-badge.is-icon-only .stream-wavlake-logo { width:14px; height:12px; }
+.stream-release-tracks { display:grid; gap:8px; }
+.stream-about-links { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; margin-top:8px; }
+.stream-about-links[hidden] { display:none; }
+.stream-about-link { display:inline-flex; align-items:center; gap:6px; color:var(--gold); font-size:13px; text-decoration:none; }
+.stream-about-link:hover { text-decoration:underline; }
+.stream-about-link[hidden] { display:none; }
+.stream-about .stream-about-share { display:inline-flex; align-items:center; padding:5px 12px; border:1px solid var(--border); border-radius:999px; background:var(--velvet-2); box-shadow:none; color:var(--gold); font:inherit; font-size:13px; cursor:pointer; }
+.stream-about .stream-about-share:hover { border-color:var(--gold); background:var(--hover-soft); }
+.stream-about .stream-about-share:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+.stream-about .stream-about-share[hidden] { display:none; }
+
+.stream-chat-timestamp { display:inline-flex; align-items:center; padding:1px 6px; border:1px solid var(--border); border-radius:999px; background:var(--velvet-2); color:var(--gold); font:inherit; font-size:11px; font-variant-numeric:tabular-nums; line-height:1.3; cursor:pointer; flex-shrink:0; }
+.stream-chat-timestamp:hover, .stream-chat-timestamp:focus-visible { border-color:var(--gold); background:var(--hover-soft); }
+.stream-chat-stamp-toggle { flex:0 0 auto; min-height:28px; padding:2px 8px; border:1px solid var(--border); border-radius:999px; background:transparent; color:var(--muted); font:inherit; font-size:11px; font-variant-numeric:tabular-nums; cursor:pointer; }
+.stream-chat-stamp-toggle[hidden] { display:none; }
+.stream-chat-stamp-toggle[aria-pressed="true"] { color:var(--gold); border-color:var(--gold); background:var(--hover-soft); }
+
+@keyframes stream-entry-wave {
+  0%, 100% { opacity:.28; }
+  40% { opacity:1; }
+}
+#stream-entry.is-streaming { color:var(--gold); }
+#stream-entry.is-streaming .stream-entry-wave-inner { animation:stream-entry-wave 1.8s ease-in-out infinite; }
+#stream-entry.is-streaming .stream-entry-wave-outer { animation:stream-entry-wave 1.8s ease-in-out .35s infinite; }
+@media (prefers-reduced-motion: reduce) {
+  #stream-entry.is-streaming .stream-entry-wave-inner,
+  #stream-entry.is-streaming .stream-entry-wave-outer { animation:none; }
+}
+

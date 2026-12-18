@@ -3183,6 +3183,15 @@
         if(signal?.aborted)return;cacheProfile(key,p.content);onProfile?.(key,p);
       }});
     },
+    follows: async function() {
+      const me = this.identity()?.pubkey;
+      if (!me) return [];
+      if (!followListCache || followListPubkey !== me) {
+        await Promise.race([getFollowList().catch(() => []), new Promise((r) => setTimeout(r, 3000))]);
+      }
+      if (this.identity()?.pubkey !== me || !followListCache || followListPubkey !== me) return [];
+      return [...new Set(followListCache.map((f) => f.pubkey || f).filter((pk) => /^[a-f0-9]{64}$/.test(pk)))];
+    },
     hashtagUrl: async function(tag) {
       const client=await preferredClient();
       return (client.hashtag || VIEW_CLIENTS.primal.hashtag)(tag);
@@ -3191,9 +3200,27 @@
     profile(pubkey) { if (this.identity()) openProfileSheet(pubkey); },
     zapRecipient(pubkey) { if (this.identity() && /^[a-f0-9]{64}$/.test(pubkey)) openProfileSheet(pubkey, {zap:true}); },
     zap(event) {
-      if (this.identity() && event.kind === 1311 && NT.verifyEvent(event)) openProfileSheet(event.pubkey, {zap:true, chatEvent:event});
+      if (this.identity() && (event.kind === 1311 || event.kind === 1111) && NT.verifyEvent(event)) openProfileSheet(event.pubkey, {zap:true, chatEvent:event});
     },
     pickReaction(host,onPick) { return emojiPickerOver(host,onPick); },
+    // Share from the player: the composer, prefilled and editable, never a silent publish.
+    compose(text) {
+      if (!this.identity() || typeof text !== 'string' || !text.trim()) return false;
+      openComposer(text.slice(0, 2000), { fresh: true });
+      return true;
+    },
+    // The Radio player's NIP-38 music status, for the account it was started under. The
+    // event is rebuilt from the fields (musicStatusEvent); nothing else is signed here.
+    musicStatus: async function(fields, expectedPubkey) {
+      const check=()=>{if(this.identity()?.pubkey!==expectedPubkey)throw new Error('Account changed');};
+      check();
+      const event=musicStatusEvent(fields || {});
+      const targets=await postRelays();check();
+      const signed=await call({type:'SIDECAR_OWNER_SIGN',event,expectedPubkey});check();
+      if(signed.pubkey!==expectedPubkey)throw new Error('Account changed');
+      await publishToRelays(targets,signed);
+      return signed;
+    },
     react: async function(target,content,hints,expectedPubkey) {
       const check=()=>{if(this.identity()?.pubkey!==expectedPubkey)throw new Error('Account changed');};
       check();if(!NT.verifyEvent(target))throw new Error('Invalid chat message');
@@ -3205,14 +3232,19 @@
       await publishToRelays(targets,signed);return signed;
     },
     send: async function (event, hints, expectedPubkey) {
-      if (this.identity()?.pubkey !== expectedPubkey || event.kind !== 1311) throw new Error('Account changed');
-      const address = event.tags.find(tag => tag[0] === 'a')?.[1];
+      if (this.identity()?.pubkey !== expectedPubkey || (event.kind !== 1311 && event.kind !== 1111)) throw new Error('Account changed');
+      const address = event.kind === 1111
+        ? (event.tags.find(tag => tag[0] === 'A')?.[1] || event.tags.find(tag => tag[0] === 'a')?.[1])
+        : event.tags.find(tag => tag[0] === 'a')?.[1];
       // Rebuild rather than forwarding arbitrary kinds or tags to the signer.
       const replyId = event.tags.find(tag => tag[0] === 'e')?.[1];
       const replyAuthor = event.tags.find(tag => tag[0] === 'p')?.[1];
+      const tsTag = event.kind === 1111 ? event.tags.find(tag => tag[0] === 'timestamp')?.[1] : null;
+      const timestamp = tsTag != null && /^\d+$/.test(String(tsTag)) ? Number(tsTag) : undefined;
       // The stream's first relay is where its chat is read, so it is the hint for both.
       const hint = hints.find(url => typeof url === 'string' && url.startsWith('wss://')) || '';
-      const message = window.SidecarStreamChat.template(address, event.content, replyId ? {id:replyId,pubkey:replyAuthor} : null, undefined, hint);
+      const message = window.SidecarStreamChat.template(address, event.content, replyId ? {id:replyId,pubkey:replyAuthor} : null, undefined, hint, timestamp != null ? {timestamp} : undefined);
+      if (message.kind !== event.kind) throw new Error('Invalid chat message');
       const targets = [...new Set([...(await postRelays()), ...hints.filter(url => typeof url === 'string' && url.startsWith('wss://')).slice(0,6)])];
       if (this.identity()?.pubkey !== expectedPubkey) throw new Error('Account changed');
       const signed = await call({type:'SIDECAR_OWNER_SIGN', event:message, expectedPubkey});
@@ -3244,6 +3276,34 @@
         !event.tags.some(x=>x[0]==='encryption' && x[1]==='nip44') || event.content.length>100000)throw new Error('Invalid stream backup');
       const plaintext=await call({type:'SIDECAR_OWNER_DECRYPT',nip:44,peer:pubkey,expectedPubkey:pubkey,ciphertext:event.content});check();
       return window.SidecarStreams.decodeBookmarks(plaintext);
+    },
+  };
+
+  // Explicit NIP-44 self-encrypted NIP-78 save/restore for favorite songs and radio stations.
+  window.SidecarAudioFavorites = {
+    identity: () => window.SidecarStreamChatAccount.identity(),
+    async save(bundle, pubkey) {
+      const check=()=>{if(this.identity()?.pubkey!==pubkey)throw new Error('Account changed');};
+      check();const targets=await postRelays();check();
+      const dtag=window.SidecarMusic.FAVORITES_BACKUP_DTAG;
+      const plaintext=window.SidecarMusic.encodeFavoritesBackup(bundle,{normalizeStation:window.SidecarRadio?.normalizeSavedStation});
+      const content=await call({type:'SIDECAR_OWNER_ENCRYPT',nip:44,peer:pubkey,expectedPubkey:pubkey,plaintext});check();
+      const event={kind:30078,created_at:Math.floor(Date.now()/1000),tags:[['d',dtag],['encryption','nip44']],content};
+      const signed=await call({type:'SIDECAR_OWNER_SIGN',event,expectedPubkey:pubkey});check();
+      if(signed.pubkey!==pubkey)throw new Error('Account changed');
+      await publishToRelays(targets,signed);check();
+    },
+    async restore(pubkey) {
+      const check=()=>{if(this.identity()?.pubkey!==pubkey)throw new Error('Account changed');};
+      check();const targets=await backupReadRelays();check();
+      const dtag=window.SidecarMusic.FAVORITES_BACKUP_DTAG;
+      const event=await poolGet(targets,{kinds:[30078],authors:[pubkey],'#d':[dtag]});check();
+      if(!event)return null;
+      if(event.kind!==30078 || event.pubkey!==pubkey || !NT.verifyEvent(event) || event.created_at>Math.floor(Date.now()/1000)+60 ||
+        event.tags.filter(x=>x[0]==='d').length!==1 || !event.tags.some(x=>x[0]==='d' && x[1]===dtag) ||
+        !event.tags.some(x=>x[0]==='encryption' && x[1]==='nip44') || event.content.length>100000)throw new Error('Invalid favorites backup');
+      const plaintext=await call({type:'SIDECAR_OWNER_DECRYPT',nip:44,peer:pubkey,expectedPubkey:pubkey,ciphertext:event.content});check();
+      return window.SidecarMusic.decodeFavoritesBackup(plaintext,{normalizeStation:window.SidecarRadio?.normalizeSavedStation});
     },
   };
 
@@ -3699,15 +3759,12 @@
           // commits it to the invoice and settles it with a 9735 receipt on Nostr, where
           // every other zap lands. Without it the spec says the request is treated as a
           // spontaneous payment — sats arrive and nothing is ever published.
-          const relays = [offerData.relay].concat(await readRelayUrls(pubkey))
-            .filter((r, i, all) => all.indexOf(r) === i).slice(0, 6);
+          const relays = mergeStreamZapRelays([offerData.relay].concat(await readRelayUrls(pubkey)), options?.streamEvent);
           const zapTemplate = options?.chatEvent
             ? NT.nip57.makeZapRequest({ event: options.chatEvent, amount: paying * 1000, relays })
             : NT.nip57.makeZapRequest({ pubkey, amount: paying * 1000, relays });
-          // Keep the payment recipient as the host, even when a provider published the stream.
-          if (options?.streamEvent && /^30311:[a-f0-9]{64}:/.test(options.streamEvent.address || '') && /^[a-f0-9]{64}$/.test(options.streamEvent.id || '')) {
-            zapTemplate.tags.push(['a', options.streamEvent.address], ['e', options.streamEvent.id], ['k', '30311']);
-          }
+          // Keep the payment recipient as the host/artist, even when a provider published the event.
+          attachStreamZapTags(zapTemplate, options?.streamEvent);
           const signed = await call({ type: 'SIDECAR_OWNER_SIGN', event: zapTemplate, expectedPubkey: state.activePubkey });
           const { bolt11 } = await clink.requestInvoice(offerData, {
             amountSats: needsAmount ? sats : offerData.price,
@@ -7961,12 +8018,13 @@
   //
   // An addressable event whose `d` tag names the KIND of status, not an id, so
   // one per type per account and each new one replaces the last. The spec defines
-  // two: `general` ("Working", "Hiking") and `music`. Sidecar only writes
-  // `general` — `music` is meant to be written automatically by whatever is
-  // playing the track, with an expiry matching when it stops, and a signer has no
-  // media player to read.
+  // two: `general` ("Working", "Hiking") and `music`. The status sheet writes
+  // `general`. `music` is written by the Radio player, and only when "Share what I'm
+  // playing" is on: it is meant to be written automatically by whatever plays the
+  // track, with an expiry matching when it stops (musicStatusEvent).
   const STATUS_KIND = 30315;
   const STATUS_D = 'general';
+  const MUSIC_STATUS_D = 'music';
 
   // EMPTY CONTENT IS THE CLEAR. Per the spec, "if the content is an empty string
   // then the client should clear the status" — so clearing is a publish, not a
@@ -7996,6 +8054,25 @@
     const content = (text || '').trim();
     if (content && ttl > 0) tags.push(['expiration', String(at + ttl)]);
     return { kind: STATUS_KIND, created_at: at, tags, content };
+  }
+
+  // THE MUSIC STATUS, rebuilt here from plain fields rather than signed as handed in.
+  // Content is what is playing; `r` the page to hear it; `a` the track's own address when
+  // it is a Nostr track. Always expires, so a status nobody clears (a panel closed or
+  // locked mid-song) still goes away when the song would have ended. Empty content is
+  // the clear, with no expiry for the reason statusEvent gives.
+  function musicStatusEvent({ content, url, address, seconds }, now) {
+    const at = now || Math.floor(Date.now() / 1000);
+    const tags = [['d', MUSIC_STATUS_D]];
+    const text = [...String(content || '').replace(/\s+/g, ' ').trim()].slice(0, 280).join('');
+    if (text) {
+      const link = typeof url === 'string' && /^https:\/\/[^\s]+$/i.test(url.trim()) ? url.trim() : '';
+      if (link) tags.push(['r', link]);
+      if (typeof address === 'string' && /^36787:[0-9a-f]{64}:[^\s]{1,200}$/.test(address)) tags.push(['a', address]);
+      const ttl = Math.max(60, Math.min(6 * 3600, Math.round(Number(seconds) || 0) || 600));
+      tags.push(['expiration', String(at + ttl)]);
+    }
+    return { kind: STATUS_KIND, created_at: at, tags, content: text };
   }
 
   // A status is live only if it has content AND has not expired. Relays are asked
@@ -16529,6 +16606,7 @@
     });
     paintNameSearchSetting(settings);
     $('livevideo-toggle').checked = settings.liveVideoEnabled !== false;
+    $('musicstatus-toggle').checked = settings.musicStatusEnabled === true;
     $('pinbalance-toggle').checked = settings.pinBalanceBar === true; // default off
     $('btc-sweep-toggle').checked = settings.btcSweep === true; // default off — nothing is looked up until it is on
     $('large-send-sats').value = String(resolveLargeSendSats(settings));
@@ -32491,6 +32569,31 @@
   // NOTE (which is how a client shows it under the note, and how the recipient can tell
   // what was zapped). Without it the zap is of the person, which is what the profile
   // sheet sends.
+  function mergeStreamZapRelays(baseRelays, streamEvent) {
+    const hints = Array.isArray(streamEvent?.relays)
+      ? streamEvent.relays.filter((r) => typeof r === 'string' && r.startsWith('wss://'))
+      : [];
+    const merged = [...hints, ...(Array.isArray(baseRelays) ? baseRelays : [])]
+      .filter((r) => typeof r === 'string' && r.startsWith('wss://'));
+    return [...new Set(merged)].slice(0, 6);
+  }
+
+  function attachStreamZapTags(template, streamEvent) {
+    if (!template || !Array.isArray(template.tags) || !streamEvent) return;
+    const addr = typeof streamEvent.address === 'string' ? streamEvent.address : '';
+    const match = /^(30311|36787|34139):[a-f0-9]{64}:.+$/.exec(addr);
+    if (!match || !/^[a-f0-9]{64}$/.test(streamEvent.id || '')) return;
+    const kind = match[1];
+    template.tags.push(['a', addr]);
+    if (kind === '36787' && typeof streamEvent.releaseAddress === 'string' && /^34139:[a-f0-9]{64}:.+$/.test(streamEvent.releaseAddress)) {
+      template.tags.push(['a', streamEvent.releaseAddress]);
+    }
+    template.tags.push(['e', streamEvent.id], ['k', kind]);
+    if ((kind === '36787' || kind === '34139') && Number.isFinite(streamEvent.timestamp) && streamEvent.timestamp >= 0 && streamEvent.timestamp <= 86400) {
+      template.tags.push(['timestamp', String(Math.floor(streamEvent.timestamp))]);
+    }
+  }
+
   async function zapInvoice({ addr, msats, comment, recipientPubkey, event, streamEvent }) {
     const { meta } = await lnAddressParams(addr);
     if (!(meta.allowsNostr && meta.nostrPubkey)) {
@@ -32501,17 +32604,33 @@
     }
 
     // The relays the recipient's provider should publish the receipt to. Theirs, not
-    // ours: a receipt on relays they never read is a receipt they never see.
-    const relays = (await readRelayUrls(recipientPubkey)).slice(0, 6);
+    // ours: a receipt on relays they never read is a receipt they never see. For
+    // Wavlake/music events, streamEvent.relays prepends the track's relay (e.g.
+    // wss://relay.wavlake.com) so receipts land where the track's listener sees them.
+    const baseRelays = await readRelayUrls(recipientPubkey);
+    const streamRelays = Array.isArray(streamEvent?.relays)
+      ? streamEvent.relays.filter((r) => typeof r === 'string' && r.startsWith('wss://'))
+      : [];
+    const relays = [...new Set([...streamRelays, ...(Array.isArray(baseRelays) ? baseRelays : [])].filter((r) => typeof r === 'string' && r.startsWith('wss://')))].slice(0, 6);
     // makeZapRequest reads the recipient off `event.pubkey` when an event is given, so
     // the two forms are exclusive rather than additive.
     const template = event
       ? NT.nip57.makeZapRequest({ event, amount: msats, relays, comment: comment || '' })
       : NT.nip57.makeZapRequest({ pubkey: recipientPubkey, amount: msats, relays, comment: comment || '' });
 
-    // Keep the payment recipient as the host, even when a provider published the stream.
-    if (streamEvent && /^30311:[a-f0-9]{64}:/.test(streamEvent.address || '') && /^[a-f0-9]{64}$/.test(streamEvent.id || '')) {
-      template.tags.push(['a', streamEvent.address], ['e', streamEvent.id], ['k', '30311']);
+    // Keep the payment recipient as the host/artist, even when a provider published the event.
+    const streamAddr = typeof streamEvent?.address === 'string' ? streamEvent.address : '';
+    const streamMatch = /^(30311|36787|34139):[a-f0-9]{64}:.+$/.exec(streamAddr);
+    if (streamMatch && /^[a-f0-9]{64}$/.test(streamEvent.id || '')) {
+      const streamKind = streamMatch[1];
+      template.tags.push(['a', streamAddr]);
+      if (streamKind === '36787' && typeof streamEvent.releaseAddress === 'string' && /^34139:[a-f0-9]{64}:.+$/.test(streamEvent.releaseAddress)) {
+        template.tags.push(['a', streamEvent.releaseAddress]);
+      }
+      template.tags.push(['e', streamEvent.id], ['k', streamKind]);
+      if ((streamKind === '36787' || streamKind === '34139') && Number.isFinite(streamEvent.timestamp) && streamEvent.timestamp >= 0 && streamEvent.timestamp <= 86400) {
+        template.tags.push(['timestamp', String(Math.floor(streamEvent.timestamp))]);
+      }
     }
 
     // PUBLIC ONLY, for now. Anonymous (an ephemeral signing key) and private (the
@@ -33027,6 +33146,9 @@
 
   $('livevideo-toggle').addEventListener('change', async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { liveVideoEnabled: e.target.checked } });
+  });
+  $('musicstatus-toggle').addEventListener('change', async (e) => {
+    await call({ type: 'SIDECAR_SET_SETTINGS', settings: { musicStatusEnabled: e.target.checked } });
   });
 
   $('pinbalance-toggle').addEventListener('change', async (e) => {

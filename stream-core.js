@@ -132,7 +132,7 @@
   }
   function bookmark(item) {
     const url = httpsUrl(item?.url);
-    const address = /^30311:[a-f0-9]{64}:/.test(item?.key || '') ? item.key : null;
+    const address = /^(?:30311|36787):[a-f0-9]{64}:/.test(item?.key || '') ? item.key : null;
     if (!url && !address) return null;
     const key = address || 'url:' + url;
     return { key, url, title:String(item.title || (url ? new URL(url).hostname : 'Untitled livestream')).slice(0,240),
@@ -349,10 +349,19 @@
     async accept(receipt, {address, recipient, provider, verify, digest}) {
       try {
         const one=(event,key)=>{const tags=event.tags.filter(t=>Array.isArray(t)&&t[0]===key);return tags.length===1?tags[0][1]:null;};
+        const matchesAddress=(event)=>{
+          const tags=event.tags.filter(t=>Array.isArray(t)&&t[0]==='a').map(t=>t[1]);
+          if(!address.startsWith('36787:'))return tags.length===1 && tags[0]===address;
+          const trackTags=tags.filter(v=>typeof v==='string' && v.startsWith('36787:'));
+          const releaseTags=tags.filter(v=>typeof v==='string' && /^34139:[a-f0-9]{64}:.+$/.test(v));
+          return trackTags.length===1 && trackTags[0]===address && releaseTags.length<=1 && tags.length===trackTags.length+releaseTags.length;
+        };
+        const releaseOf=(event)=>event.tags.filter(t=>Array.isArray(t)&&t[0]==='a'&&typeof t[1]==='string'&&/^34139:[a-f0-9]{64}:.+$/.test(t[1])).map(t=>t[1])[0]||null;
         if(receipt.kind!==9735 || receipt.pubkey!==provider || !verify(receipt))return false;
-        if(one(receipt,'a')!==address || one(receipt,'p')!==recipient)return false;
+        if(!matchesAddress(receipt) || one(receipt,'p')!==recipient)return false;
         const description=one(receipt,'description'), request=JSON.parse(description);
-        if(request.kind!==9734 || !verify(request) || one(request,'a')!==address || one(request,'p')!==recipient)return false;
+        if(request.kind!==9734 || !verify(request) || !matchesAddress(request) || one(request,'p')!==recipient)return false;
+        if(address.startsWith('36787:')){const recRel=releaseOf(receipt);if(recRel && recRel!==releaseOf(request))return false;}
         const invoice=invoiceDetails(one(receipt,'bolt11'));
         if(!invoice || this.payments.has(invoice.paymentHash))return false;
         const requested=one(request,'amount');

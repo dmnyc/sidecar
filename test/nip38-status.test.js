@@ -57,11 +57,13 @@ vm.runInContext(
     source.match(/const STATUS_DURATIONS = \[[\s\S]*?\];/)[0],
     lift('function statusEvent('),
     lift('function readStatus('),
-    'globalThis.out = { statusEvent, readStatus, STATUS_KIND, STATUS_D, STATUS_DURATIONS };',
+    source.match(/const MUSIC_STATUS_D = '[^']*';/)[0],
+    lift('function musicStatusEvent('),
+    'globalThis.out = { statusEvent, readStatus, STATUS_KIND, STATUS_D, STATUS_DURATIONS, musicStatusEvent };',
   ].join('\n'),
   ctx
 );
-const { statusEvent, readStatus, STATUS_KIND, STATUS_D, STATUS_DURATIONS } = ctx.out;
+const { statusEvent, readStatus, STATUS_KIND, STATUS_D, STATUS_DURATIONS, musicStatusEvent } = ctx.out;
 
 const NOW = 1_800_000_000;
 // Array.from on BOTH levels, not filter().map(). The event is built inside the vm,
@@ -348,4 +350,45 @@ test('THE DURATION LABELS ARE READ WHEN THE EDITOR OPENS, NOT AT STARTUP', () =>
   for (const d of STATUS_DURATIONS) assert.equal(typeof d.label, 'function', 'a duration label is a fixed string');
   const fn = source.slice(source.indexOf('function openStatusEditor('), source.indexOf('function openStatusEditor(') + 1500);
   assert.match(fn, /textContent: d\.label\(\)/, 'the editor no longer calls the label');
+});
+
+// ---- the music status (written by the Radio player) -----------------------------
+
+test('music status: d=music, r link, track address and an expiry it never lacks', () => {
+  const pk = 'a'.repeat(64);
+  const ev = musicStatusEvent({ content: '  So What  –  Miles Davis ', url: 'https://wavlake.com/track/naddr1x', address: `36787:${pk}:track-1`, seconds: 200 }, NOW);
+  assert.equal(ev.kind, STATUS_KIND);
+  assert.equal(ev.content, 'So What – Miles Davis');
+  assert.deepEqual(tagsOf(ev, 'd'), [['d', 'music']]);
+  assert.deepEqual(tagsOf(ev, 'r'), [['r', 'https://wavlake.com/track/naddr1x']]);
+  assert.deepEqual(tagsOf(ev, 'a'), [['a', `36787:${pk}:track-1`]]);
+  assert.deepEqual(tagsOf(ev, 'expiration'), [['expiration', String(NOW + 200)]]);
+  // No duration at all still expires: a status nobody clears must end on its own.
+  const bare = musicStatusEvent({ content: 'Radio station' }, NOW);
+  assert.equal(tagsOf(bare, 'expiration').length, 1);
+  assert.ok(Number(tagsOf(bare, 'expiration')[0][1]) > NOW);
+});
+
+test('music status: hostile fields are dropped, not signed', () => {
+  const ev = musicStatusEvent({ content: 'x', url: 'javascript:alert(1)', address: '1:abc:def', seconds: 1e12 }, NOW);
+  assert.equal(tagsOf(ev, 'r').length, 0, 'only an https link becomes an r tag');
+  assert.equal(tagsOf(ev, 'a').length, 0, 'only a kind 36787 address becomes an a tag');
+  assert.ok(Number(tagsOf(ev, 'expiration')[0][1]) <= NOW + 6 * 3600, 'expiry is capped');
+  const long = musicStatusEvent({ content: 'y'.repeat(1000) }, NOW);
+  assert.equal(long.content.length, 280);
+});
+
+test('music status: empty content is the clear, with no expiry and no links', () => {
+  const ev = musicStatusEvent({ content: '   ', url: 'https://a.example', seconds: 300 }, NOW);
+  assert.equal(ev.content, '');
+  assert.deepEqual(Array.from(ev.tags).map((t) => Array.from(t)), [['d', 'music']]);
+});
+
+test('music status is off by default and has its own setting', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'sidepanel.html'), 'utf8');
+  assert.match(html, /id="musicstatus-toggle"/);
+  assert.match(source, /\$\('musicstatus-toggle'\)\.checked = settings\.musicStatusEnabled === true;/);
+  const streams = fs.readFileSync(path.join(ROOT, 'streams.js'), 'utf8');
+  assert.match(streams, /musicStatusEnabled === true/);
+  assert.doesNotMatch(streams, /musicStatusEnabled !== false/);
 });

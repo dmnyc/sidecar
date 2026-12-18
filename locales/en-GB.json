@@ -13,5 +13,20 @@
   "Choose your preferred color scheme and aesthetic. Sets the theme for the account you are in.": "Choose your preferred colour scheme and aesthetic. Sets the theme for the account you are in.",
   "2 cups flour": "250 g flour",
   "Align center": "Align centre",
-  "Colors": "Colours"
+  "Colors": "Colours",
+  "Could not save favorites. Try again.": "Could not save favourites. Try again.",
+  "Remove from favorites": "Remove from favourites",
+  "Add to favorites": "Add to favourites",
+  "Favorites": "Favourites",
+  "Favorite stations": "Favourite stations",
+  "Favorite songs": "Favourite songs",
+  "No matching favorites.": "No matching favourites.",
+  "No favorite songs yet. Tap the heart on a song to save it here.": "No favourite songs yet. Tap the heart on a song to save it here.",
+  "No favorite stations yet. Tap the heart on a station to save it here.": "No favourite stations yet. Tap the heart on a station to save it here.",
+  "Filter favorites…": "Filter favourites…",
+  "Filter favorites": "Filter favourites",
+  "No saved favorites found for this account.": "No saved favourites found for this account.",
+  "Favorites restored.": "Favourites restored.",
+  "Favorites saved to your account.": "Favourites saved to your account.",
+  "Could not sync favorites. Check your connection and try again.": "Could not sync favourites. Check your connection and try again."
 }
