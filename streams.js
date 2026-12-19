@@ -29,6 +29,8 @@
     document.documentElement.classList.toggle('stream-directory-active',on && !root.hidden);
   }
   const expand = document.getElementById('stream-expand');
+  const watchTab = document.getElementById('stream-watch-tab');
+  let playingUrl = null;
   const relays = ['wss://relay.damus.io', 'wss://relay.primal.net', 'wss://relay.ditto.pub'];
   const profileImages = new Map();
   let savedStreams = [], savedOnly = false, savedRevision = 0;
@@ -184,6 +186,7 @@
   function layout() {
     const wide = root.getBoundingClientRect().width >= 480;
     expand.hidden = !selected || !wide || musicMode;
+    if (watchTab) watchTab.hidden = !selected || musicMode || radioMode || !playingUrl;
     if ((!wide || musicMode) && root.classList.contains('stream-expanded')) {
       root.classList.remove('stream-expanded'); setExpanded(false);
     }
@@ -259,7 +262,7 @@
     clearMediaSession();
     setExpanded(false);
     document.getElementById('stream-stop').hidden = true;
-    selected = false; root.classList.remove('stream-playing', 'stream-expanded');
+    selected = false; playingUrl = null; root.classList.remove('stream-playing', 'stream-expanded');
     title.textContent = ''; title.removeAttribute('title'); expand.hidden = true; message(''); syncVisibility();
   }
   function setZapDigits(output, text, animate) {
@@ -408,6 +411,7 @@
     }
     clearTimeout(feedCloseTimer); directory.classList.remove('is-open','is-closing');
     stop(); root.append(directory); directory.classList.remove('stream-idle-directory'); const run = generation;
+    playingUrl = url;
     selectedHost = host || null; selectedEvent = item || null;
     if (item && host) watchZaps(item, run);
     if (host) {
@@ -487,6 +491,73 @@
   }
   for (const type of ['play', 'playing', 'pause', 'volumechange', 'ended']) video.addEventListener(type, syncYuleCrackle);
   window.addEventListener('sidecar-play-yule', () => playYule());
+  // WATCH IN A TAB (watch.html). The panel cannot go fullscreen: Chrome's side panel has none
+  // to give, so the button is hidden (streams.css), and Firefox's sidebar shows it and refuses.
+  // So the video moves to a tab dressed like the expanded composer, where the browser's own
+  // controls do fullscreen and picture-in-picture. Handed over in storage.session, which only
+  // the extension's pages can read; a watch tab already open takes it and comes forward rather
+  // than a second one opening. The panel stops its own player once it has handed over, so one
+  // thing plays at a time, and a replay, a video or the fire picks up where it was.
+  const WATCH_REQUEST_KEY = 'sidecar_watch_request';
+  function findWatchTab() {
+    if (typeof BroadcastChannel !== 'function') return Promise.resolve(null);
+    return new Promise((resolve) => {
+      const channel = new BroadcastChannel('sidecar-watch');
+      const done = (value) => { clearTimeout(timer); channel.close(); resolve(value); };
+      const timer = setTimeout(() => done(null), 300);
+      channel.addEventListener('message', (e) => {
+        if (e.data && e.data.type === 'here' && Number.isInteger(e.data.tabId)) done(e.data);
+      });
+      channel.postMessage({ type: 'ping' });
+    });
+  }
+  let watchHandoff = false;
+  async function watchInTab() {
+    if (watchHandoff || !selected || musicMode || radioMode || !playingUrl || !enabled || isLocked()) return;
+    watchHandoff = true;
+    try {
+      const kind = root.classList.contains('stream-yule') ? 'yule'
+        : selectedEvent ? (selectedEvent.status === 'ended' ? 'replay' : 'live')
+        // A typed address: a file has an end, a stream does not.
+        : Number.isFinite(video.duration) ? 'video' : 'live';
+      // A live stream joins at the live edge; anything with an end (a replay, a file, the fire)
+      // carries its place.
+      const position = kind !== 'live' && Number.isFinite(video.duration) ? video.currentTime : 0;
+      const hostLink = document.getElementById('stream-host');
+      const avatar = document.getElementById('stream-host-image');
+      const request = {
+        id: (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()) + Math.random(),
+        url: playingUrl,
+        kind,
+        title: title.textContent,
+        hostName: selectedHost ? document.getElementById('stream-host-name').textContent : '',
+        hostHref: selectedHost && hostLink ? hostLink.href : '',
+        hostPicture: selectedHost && avatar && !avatar.hidden ? avatar.src : '',
+        position,
+        at: Date.now(),
+      };
+      try { await chrome.storage.session.set({ [WATCH_REQUEST_KEY]: request }); }
+      catch (_) { message(t('Could not open a tab. Try again.')); return; }
+      const open = await findWatchTab();
+      if (open) {
+        chrome.tabs.update(open.tabId, { active: true }, () => { void chrome.runtime.lastError; });
+        if (Number.isInteger(open.windowId)) chrome.windows?.update(open.windowId, { focused: true }, () => { void chrome.runtime.lastError; });
+      } else {
+        const created = await new Promise((resolve) => {
+          try { chrome.tabs.create({ url: chrome.runtime.getURL('watch.html') }, (tab) => { void chrome.runtime.lastError; resolve(tab || null); }); }
+          catch (_) { resolve(null); }
+        });
+        if (!created) { message(t('Could not open a tab. Try again.')); return; }
+      }
+      stop(); disconnect(); directory.hidden = true; setFeedExpanded(false);
+    } finally { watchHandoff = false; }
+  }
+  watchTab?.addEventListener('click', () => { watchInTab(); });
+  // Firefox's player keeps a fullscreen button the sidebar refuses. A refused fullscreen of
+  // this video means someone asked for it, so they get the tab where it works.
+  document.addEventListener?.('fullscreenerror', (e) => {
+    if (e.target === video || e.target === document) watchInTab();
+  });
   // The card at the top of the Live list, built once and shown only in the week.
   let yuleCard = null;
   function paintYuleCard() {

@@ -15,7 +15,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
-const PAGES = ['sidepanel', 'prompt', 'compose', 'highlight'];
+const PAGES = ['sidepanel', 'prompt', 'compose', 'highlight', 'watch'];
 // compose.js also runs in reply-overlay.html, the Reply with Sidecar overlay, which holds the
 // overlay's own controls (its Open in a tab button); an id either page provides is found.
 const ALSO_LOADED_BY = { compose: ['reply-overlay'] };
