@@ -99,12 +99,14 @@ test('articles and recipes keep their own drafts, apart from the note', opts, as
     await sleep(800);
     assert.equal(await tab.evaluate(`getComputedStyle(document.getElementById('compose-drafts-pane')).display`) !== 'none', true, 'Saved drafts did not open from the Recipe tab');
     assert.equal(await tab.evaluate(`getComputedStyle(document.querySelector('.lf-recipe')).display`), 'none', 'the recipe form stayed over the list');
+    assert.equal(await tab.evaluate(`getComputedStyle(document.querySelector('.lf-mode-row')).display`), 'none', 'the post type selector stayed over Saved drafts');
     const rows = await tab.evaluate(`[...document.querySelectorAll('.lf-saved-drafts .saved-draft-label')].map((e) => e.textContent)`);
     assert.deepEqual(rows, ['Article', 'Recipe']);
     await tab.evaluate(`document.querySelector('.lf-saved-drafts .saved-draft-open').click()`);
     await sleep(300);
     assert.equal(await tab.evaluate(`document.querySelector('.compose-sheet').dataset.mode`), 'article');
     assert.equal(await tab.evaluate(`document.getElementById('compose-drafts-pane').classList.contains('hidden')`), true);
+    assert.notEqual(await tab.evaluate(`getComputedStyle(document.querySelector('.lf-mode-row')).display`), 'none', 'the post type selector did not return after leaving Saved drafts');
     assert.equal(await tab.evaluate(`document.querySelector('.lf-article .lf-title').value`), 'An article');
 
     // From the Recipe tab, the note's row is not "Open now", and picking it opens the Note tab.

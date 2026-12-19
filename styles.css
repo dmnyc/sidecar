@@ -9469,9 +9469,11 @@ a.thread-anc:hover { background: var(--hover-soft); color: var(--text); }
 .lf-recipe-tabs { flex-wrap: wrap; align-items: center; }
 .lf-recipe-tabs .lf-zc-badge { margin-inline-start: auto; padding-bottom: 4px; }
 .lf-images .lf-links { margin: 0; }
-/* Saved drafts takes the card in every tab: the article or recipe form and its footer notes
-   step aside while it is up, as the note editor does. */
+/* Saved drafts takes the card in every tab: the post-type selector, the article or recipe
+   form, and its footer notes step aside while it is up, as the note editor does. */
+.compose-sheet:has(#compose-drafts-pane:not(.hidden)) .lf-mode-row,
 .compose-sheet:has(#compose-drafts-pane:not(.hidden)) .lf-form,
+.compose-sheet:has(#compose-drafts-pane:not(.hidden)) .lf-confirm,
 .compose-sheet:has(#compose-drafts-pane:not(.hidden)) .lf-length,
 .compose-sheet:has(#compose-drafts-pane:not(.hidden)) .lf-missing,
 .compose-sheet:has(#compose-drafts-pane:not(.hidden)) .lf-saved { display: none; }
