@@ -4956,7 +4956,7 @@ html.compose-booting .compose-brand { visibility: hidden; }
    full-size picture counted at its natural width, so Post wrapped under it and the bar
    was twice as tall. */
 .compose-dock.is-docked .compose-dock-tile { flex-basis: 44px; width: 44px; height: 44px; border-radius: min(8px, var(--dock-card-r, 8px)); }
-.compose-dock.is-docked .compose-dock-tile.is-quote { font-size: 26px; }
+.compose-dock.is-docked .compose-dock-tile.is-quote { font-size: 64px; }
 .compose-dock-tile {
   position: relative; flex: 0 0 56px; width: 56px; height: 56px;
   display: grid; place-items: center; overflow: hidden; cursor: pointer;
@@ -4966,7 +4966,11 @@ html.compose-booting .compose-brand { visibility: hidden; }
 .compose-dock-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .compose-dock-tile .compose-thumb-vid svg { width: 16px; height: 16px; }
 .compose-dock-tile .compose-thumb-vid span { font-size: 8px; }
-.compose-dock-tile.is-quote { font-size: 30px; line-height: 1; font-family: Georgia, serif; }
+/* The quote mark large, and centered by its ink rather than its line. A “ sits high: in
+   Georgia its ink centers 0.263em above its line's middle. A zero-height line never outgrows
+   the tile, and padding twice that offset (only the space below moves the middle) brings the
+   ink down to the tile's center. */
+.compose-dock-tile.is-quote { font-size: 80px; line-height: 0; font-family: Georgia, serif; padding-top: 0.526em; }
 .compose-dock-tile.is-new { animation: compose-dock-tile-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
 @keyframes compose-dock-tile-in {
   from { transform: scale(0.6); opacity: 0; }
