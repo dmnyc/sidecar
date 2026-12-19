@@ -137,6 +137,12 @@ test('A SHORT NAME IS ONLY TRACKING ON THE HOST THAT OWNS IT', () => {
     'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
   assert.equal(cleanTrackedUrl('https://youtu.be/dQw4w9WgXcQ?si=xyz&t=43'),
     'https://youtu.be/dQw4w9WgXcQ?t=43', 'youtu.be t= is a timestamp, not x.com t=');
+  assert.equal(cleanTrackedUrl('https://youtu.be/myzwHDf3NhY?is=OtazFbXqgHhK-62q'),
+    'https://youtu.be/myzwHDf3NhY', 'youtu.be is= is YouTube share tracking');
+  assert.equal(cleanTrackedUrl('https://www.youtube.com/watch?v=myzwHDf3NhY&is=OtazFbXqgHhK-62q&t=12'),
+    'https://www.youtube.com/watch?v=myzwHDf3NhY&t=12');
+  assert.equal(cleanTrackedUrl('https://cdn.discordapp.com/attachments/1/2/a.png?ex=1&is=2&hm=3'),
+    null, 'is= on non-YouTube hosts stays intact');
 });
 
 test("Amazon's affiliate tag is deliberately left alone", () => {

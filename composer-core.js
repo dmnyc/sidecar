@@ -283,15 +283,16 @@ window.SidecarCore = (function () {
   const TRACKING_PREFIXES = ['utm_', 'pk_', 'piwik_', 'mtm_', 'hsa_'];
 
   // Pure tracking on a specific host, but possibly load-bearing elsewhere, so only
-  // stripped where we know what it means. YouTube's `si` is the most common
-  // real-world splitter there is: every press of Share mints a fresh one, so one
-  // video would otherwise carry a separate thread per sharer.
+  // stripped where we know what it means. YouTube's `si` (and its newer `is`
+  // counterpart) are the most common real-world splitters there are: every press of
+  // Share mints a fresh one, so one video would otherwise carry a separate thread
+  // per sharer.
   //
   // Amazon is deliberately absent. Its `tag` is an affiliate code, which is sometimes
   // the entire reason somebody shared the link, and a button offering to remove
   // "tracking" should not quietly be a button that removes their earnings.
   const HOST_TRACKING_PARAMS = [
-    { host: /(^|\.)(youtube\.com|youtu\.be)$/i, params: ['si', 'pp', 'feature', 'kw'] },
+    { host: /(^|\.)(youtube\.com|youtu\.be)$/i, params: ['si', 'is', 'pp', 'feature', 'kw'] },
     // Same shape as YouTube's `si`, and the same consequence: `t` is minted fresh on
     // every press of Share, so one post would carry a separate thread per sharer.
     { host: /^(x\.com|twitter\.com)$/i, params: ['s', 't'] },
