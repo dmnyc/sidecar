@@ -821,6 +821,38 @@ html.reduce-balance-motion .nip65-suggest-toggle svg { transition: none; }
 }
 .wallet-anywhere-nudge .explore-link:hover { color: var(--text); }
 .wallet-notice .explore-link { display: inline; color: inherit; text-decoration: underline; }
+/* The lock screen's field and its Unlock button, one row with no gap between them, the
+   button at the inline end (the left in a right-to-left language), like the stream chat's
+   box and Send. The joined corners come off with logical properties so they mirror. The
+   button keeps the theme's .primary fill and drops only what would part it from the
+   field: the lift on hover, the margin and the corners on the shared edge. Its selectors
+   start at the form's id so they outrank a theme's .primary at (0,4,1) without
+   !important. */
+.unlock-row { display: flex; align-items: stretch; }
+#unlock-form .unlock-row > input {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+  border-inline-end: 0;   /* the button's own edge is the seam: two borders there read as one thick bar */
+}
+/* The focused field comes above the button, so its ring is drawn whole across the seam. */
+#unlock-form .unlock-row > input:focus { position: relative; z-index: 1; }
+#unlock-form .unlock-row > .unlock-go {
+  flex: 0 0 48px;
+  width: 48px;
+  min-width: 48px;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+#unlock-form .unlock-row > .unlock-go:hover:not(:disabled),
+#unlock-form .unlock-row > .unlock-go:active:not(:disabled) { transform: none; }
+#unlock-form .unlock-row > .unlock-go svg { width: 21px; height: 21px; display: block; }
 .unlock-forgot { align-self: center; margin-top: 16px; font-size: 13px; color: var(--muted); text-decoration: none; text-align: center; }
 .unlock-forgot:hover { color: var(--lav); text-decoration: underline; }
 /* unlock cooldown: a small countdown ring (same style as the composer's, scaled down) */
