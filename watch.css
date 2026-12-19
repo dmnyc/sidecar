@@ -3,6 +3,8 @@
 /* Wider than the composer's 720px: a video wants the room a line of prose does not. */
 .watch-sheet { max-width: 1040px; }
 .watch-head { display: flex; align-items: center; gap: 14px; min-width: 0; padding-inline-end: 44px; }
+/* The close box where the composer card keeps its own: on the 24px content inset. */
+.compose-sheet #watch-x { top: 24px; inset-inline-end: 26px; }
 .watch-heading { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
 .watch-title {
   margin: 0; font-size: 18px; font-weight: 600; line-height: 1.3; color: var(--text);

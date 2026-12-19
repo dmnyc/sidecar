@@ -131,6 +131,22 @@ test('the watch tab says so when nothing was handed to it', { ...opts, skip: opt
   }
 });
 
+// The page's own markup in the reader's language, and laid out right to left for Arabic: the
+// close button's name comes from data-i18n, which only applyDom fills, and applyDom is also
+// what sets <html dir>.
+test('the watch tab reads in the chosen language, right to left for Arabic', { ...opts, skip: opts.skip || (FIREFOX && 'Chrome only') }, async (t) => {
+  let x;
+  try {
+    try { x = await startExtension({ bare: true, settings: { language: 'ar' } }); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+    const page = await x.openPage(`chrome-extension://${x.extId}/watch.html`);
+    await sleep(800);
+    const got = JSON.parse(await page.evaluate(`JSON.stringify({ dir: document.documentElement.dir, lang: document.documentElement.lang, close: document.getElementById('watch-x').title })`));
+    assert.deepEqual(got, { dir: 'rtl', lang: 'ar', close: require('../locales/ar.json').Close });
+  } finally {
+    if (x) x.close();
+  }
+});
+
 // Firefox's player keeps a fullscreen button the sidebar refuses. Asked for without a press, a
 // tab refuses it the same way, which is how the test stands in for the button.
 test('a refused fullscreen in Firefox opens the watch tab', { ...opts, skip: opts.skip || (!FIREFOX && 'Firefox only: SIDECAR_BROWSER=firefox') }, async (t) => {

@@ -196,6 +196,8 @@
   }
 
   await I18N.ready;
+  // The page's own labels in the reader's language, and <html lang dir> with them.
+  I18N.applyDom();
   const settingsP = bg({ type: 'SIDECAR_GET_SETTINGS' });
   const stateP = bg({ type: 'SIDECAR_GET_STATE' });
   const got = await chrome.storage.session.get(REQUEST_KEY).catch(() => ({}));

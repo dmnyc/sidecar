@@ -233,7 +233,7 @@ test('THE ACCOUNT MENU OFFERS WHAT CAN BE WORN ALL YEAR, NOT THE EDITIONS', () =
 });
 
 test('every page that applies a theme loads the calendar before its own script', () => {
-  for (const page of ['sidepanel.html', 'compose.html', 'prompt.html']) {
+  for (const page of ['sidepanel.html', 'compose.html', 'prompt.html', 'watch.html']) {
     const scripts = [...read(page).matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
     const at = scripts.indexOf('seasons.js');
     assert.ok(at !== -1, page + ' does not load seasons.js');
@@ -251,7 +251,7 @@ test('every edition ships its sheet, and every page that links themes links it',
   for (const ed of S.EDITIONS) {
     assert.ok(fs.existsSync(path.join(ROOT, 'themes', ed.key + '.css')), 'no themes/' + ed.key + '.css');
     assert.ok(['dark', 'light'].includes(ed.mode), ed.key + ' has no gallery half');
-    for (const page of ['sidepanel.html', 'compose.html', 'prompt.html', 'help.html', 'wallets.html', 'welcome.html']) {
+    for (const page of ['sidepanel.html', 'compose.html', 'prompt.html', 'help.html', 'wallets.html', 'welcome.html', 'watch.html']) {
       assert.ok(read(page).includes('href="themes/' + ed.key + '.css"'), page + ' does not link ' + ed.key + '.css');
     }
     const light = read('composer-core.js').match(/const LIGHT_THEMES = new Set\(\[([^\]]*)\]\)/)[1];
