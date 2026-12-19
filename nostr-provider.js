@@ -957,6 +957,15 @@
       return false;
     }
 
+    // The post the page's own address names (/notes/<note|nevent|hex>), as hex, or "".
+    function pagePostId() {
+      try {
+        const r = extractLinkRefFromHref(location.pathname + location.search);
+        if (!r) return "";
+        return r.kind === "hex" ? r.hex : (decodeNostrEventId(r.ref) || "");
+      } catch (_) { return ""; }
+    }
+
     function resolveAtElement(rawTarget, linkUrl) {
       const target = rawTarget && rawTarget.nodeType === 3 ? rawTarget.parentElement : rawTarget;
 
@@ -980,6 +989,18 @@
         if (isChrome(cur)) break;
         const l1 = checkExplicitAttr(cur);
         if (l1) { nearestL1 = l1; nearestL1Step = step; break; }
+      }
+
+      // A single-note page (Jumble's /notes/<nevent>) draws its main note with no permalink
+      // and no attribute, and a mention in its opening keeps its text from matching, so
+      // most of it found nothing, and a reply below it, matched higher up, took its action
+      // bar. When the nearest component holding a post holds the very post the address
+      // names, the spot is that post's: two signals agree, and nothing is guessed. A reply
+      // in the list has its own component, nearer, and keeps resolving to itself.
+      const pageId = pagePostId();
+      if (pageId && (!nearestL1 || nearestL1.id === pageId)) {
+        const own = fiberEvents(target).find((ev) => isReplyableShape(ev));
+        if (own && own.id.toLowerCase() === pageId) return { layer: "L4-react-fiber:page-post", id: pageId, event: own };
       }
 
       // L2: Observed-event match strictly tighter than nearestL1 (prevents parent-attribute shadowing!)
