@@ -436,8 +436,10 @@
      resting on the chip: that room is half the screen less the content below the middle
      (153px), the chip (31px) and the board (146px), and the board sits mid-way in it. */
   bottom: calc(calc(25vh / var(--panel-zoom, 1)) - 134px);
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  /* Wide enough for a 12-hour time with its AM or PM; the track column grows to its
+     header's word, and every row shares the columns, so they stay aligned. */
+  grid-template-columns: 5.2em 1fr minmax(2.4em, max-content);
   gap: 4px;
   padding: 8px;
   background: #0E0E0D;
@@ -457,9 +459,8 @@
 [data-theme="departures"] .lb-head,
 [data-theme="departures"] .lb-row {
   display: grid;
-  /* Wide enough for a 12-hour time with its AM or PM. */
-  grid-template-columns: 5.2em 1fr 2.4em;
-  gap: 4px;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
 }
 [data-theme="departures"] .lb-head span {
   font-size: 10.5px;
