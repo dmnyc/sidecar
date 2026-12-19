@@ -62,7 +62,9 @@ function nostrTools() {
 // `onEvent(event, { push, events })` sees each event a client publishes, after it is stored: a pretend wallet answers there.
 // `okFor(event)`, when given, shapes the relay's answer to a published event: { delayMs, ok,
 // message }. A slow or refusing relay, for what the panel shows while it waits and when it fails.
-function startRelay({ delayMs = 0, tls = null, http: onHttp = null, onEvent = null, okFor = null } = {}) {
+// `maxFilterLimit` caps what one filter returns, newest first, as public relays do (500 is a common
+// limit): a REQ naming more people than that gets back only some of them.
+function startRelay({ delayMs = 0, tls = null, http: onHttp = null, onEvent = null, okFor = null, maxFilterLimit = 0 } = {}) {
   const events = [];
   const log = [];
   const live = new Set();   // open subscriptions, so an event arriving later is pushed to them
@@ -123,6 +125,7 @@ function startRelay({ delayMs = 0, tls = null, http: onHttp = null, onEvent = nu
             for (const f of filters) {
               let hit = events.filter((e) => matches(e, f)).sort((a, b) => b.created_at - a.created_at);
               if (f.limit) hit = hit.slice(0, f.limit);
+              if (maxFilterLimit) hit = hit.slice(0, maxFilterLimit);
               for (const e of hit) send(['EVENT', sub, e]);
             }
             send(['EOSE', sub]);
@@ -468,7 +471,7 @@ async function startExtension({ relayDelayMs = 0, settings = {}, bare = false, c
   }
 }
 
-module.exports = { startExtension, CHROME, sleep, _internals: { startRelay, nostrTools, SK, PIN, withIndexersLocal, indexerHosts } };
+module.exports = { startExtension, CHROME, sleep, _internals: { startRelay, nostrTools, SK, PIN, withIndexersLocal, indexerHosts, localCert } };
 
 // SIDECAR_BROWSER=firefox runs the same tests in Firefox (real-extension-firefox.js).
 if (process.env.SIDECAR_BROWSER === 'firefox') module.exports = { ...module.exports, ...require('./real-extension-firefox.js') };

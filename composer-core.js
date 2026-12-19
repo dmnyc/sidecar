@@ -1267,6 +1267,7 @@ window.SidecarCore = (function () {
     let acDropdown = null, acResults = [], acIndex = 0;
     let acSeq = 0, acSuggestTimer = null; // guard stale async + debounce global search
     let reAskDismissed = false; // "Just my follows" answered on the ask that returns when nothing matches
+    const threadAsked = new Set(); // reply-thread profiles already looked up for the mention list
     // The link offers under the editor (tracking tags, http), checked again on every change.
     // A no-op until they are built further down, since the editor reports changes as it is set up.
     let linkOffersChanged = () => {};
@@ -1439,7 +1440,14 @@ window.SidecarCore = (function () {
       const willSearchGlobal = ctx.query.length >= 2 && deps.naAvailable();
 
       const ownList = ownAccountCandidates(deps.ownAccounts ? deps.ownAccounts() : [], deps.cachedProfile);
-      const matchFollows = (list) => mergeCandidates(opts?.candidates?.() || [], ownList, list).filter((c) => c.name && personMatches(c, q));
+      // THE PEOPLE IN THE CONVERSATION COME FIRST. Replying, the person you answer (and
+      // anyone the note already tags) is who you are most likely to name, and is often
+      // someone you do not follow: left to the follows and a global search, typing their
+      // name offered strangers with similar names and never them.
+      const threadPks = replyThreadPubkeys(opts?.replyTarget?.(), deps.activePubkey ? deps.activePubkey() : null);
+      const threadRank = new Map(threadPks.map((pk, i) => [pk, i === 0 && threadPks.isAuthor ? 4 : 3]));
+      const threadList = () => threadPks.map((pk) => threadCandidate(pk, deps.cachedProfile(pk))).filter(Boolean);
+      const matchFollows = (list) => mergeCandidates(threadList(), opts?.candidates?.() || [], ownList, list).filter((c) => c.name && personMatches(c, q));
       let followMatches = matchFollows([]);
       let globals = [];
       let globalPending = false;
@@ -1453,8 +1461,13 @@ window.SidecarCore = (function () {
         if (seq !== acSeq) return;
         const ownSet = new Set(ownList.map((c) => c.pubkey));
         const localByPk = new Map(followMatches.map((c) => [c.pubkey, c]));
-        const tierOf = (c) => (ownSet.has(c.pubkey) ? 2 : localByPk.has(c.pubkey) ? 1 : 0);
-        const localTop = rankPersonCandidates(followMatches, q, tierOf).slice(0, 8);
+        const tierOf = (c) => threadRank.get(c.pubkey) || (ownSet.has(c.pubkey) ? 2 : localByPk.has(c.pubkey) ? 1 : 0);
+        // Thread matches ahead of every other match, however close the other's name is.
+        const rank = (list) => {
+          const r = rankPersonCandidates(list, q, tierOf);
+          return [...r.filter((c) => threadRank.has(c.pubkey)), ...r.filter((c) => !threadRank.has(c.pubkey))];
+        };
+        const localTop = rank(followMatches).slice(0, 8);
         const seen = new Set(localTop.map((c) => c.pubkey));
         const merged = localTop.slice();
         for (const g of globals) {
@@ -1464,7 +1477,7 @@ window.SidecarCore = (function () {
           }
         }
         const ask = askEl || (reAsk && followsReady && !merged.length && !reAskDismissed ? reAsk : null);
-        renderAcResults(rankPersonCandidates(merged, q, tierOf), ctx, globalPending, ask);
+        renderAcResults(rank(merged), ctx, globalPending, ask);
       };
 
       // Follows: use the cache synchronously if present; otherwise load in the
@@ -1476,10 +1489,24 @@ window.SidecarCore = (function () {
       // names are not in scope here at all, so it would have thrown on the first @ typed in
       // the expanded composer.
       const cached = deps.cachedFollowList();
+      let followList = cached || [];
       if (cached) { followMatches = matchFollows(cached); followsReady = true; }
       paint(); // instant feedback: local matches (maybe none)
       if (!cached) {
-        deps.getFollowList().then((list) => { if (seq === acSeq) { followMatches = matchFollows(list); followsReady = true; paint(); } }).catch(() => { if (seq === acSeq) { followsReady = true; paint(); } });
+        deps.getFollowList().then((list) => { if (seq === acSeq) { followList = list || []; followMatches = matchFollows(followList); followsReady = true; paint(); } }).catch(() => { if (seq === acSeq) { followsReady = true; paint(); } });
+      }
+      // A thread member whose profile is not loaded yet is looked up, and the list repainted
+      // when it lands. The lookup caches, so the next keystroke finds it without asking.
+      // Each is asked once per editor: someone with no profile at all is not looked up again
+      // on every keystroke.
+      const unnamed = threadPks.filter((pk) => !threadAsked.has(pk) && !threadCandidate(pk, deps.cachedProfile(pk)));
+      if (unnamed.length && deps.fetchPreviewProfile) {
+        for (const pk of unnamed) threadAsked.add(pk);
+        Promise.all(unnamed.map((pk) => Promise.resolve(deps.fetchPreviewProfile(pk)).catch(() => null))).then(() => {
+          if (seq !== acSeq) return;
+          followMatches = matchFollows(followList);
+          paint();
+        });
       }
 
       // Global search across all of Nostr so you can tag people you don't
@@ -9706,6 +9733,62 @@ window.SidecarCore = (function () {
       .map((x) => x.c);
   }
 
+  // PROFILES FOR A LONG LIST OF PEOPLE (a follow list), asked in batches. One REQ naming
+  // every follow came back cut: relays cap what a filter returns (500 is a common limit,
+  // newest first), so with more follows than that, whoever had not edited their profile
+  // lately had no name and could not be found by typing it. A batch is never larger than the
+  // cap, and a few run at a time so a relay is not handed dozens of subscriptions at once.
+  // Resolves a Map of pubkey → newest kind 0 event.
+  const PROFILE_BATCH = 200;
+  const PROFILE_BATCHES_AT_ONCE = 3;
+  async function queryProfilesBatched(querySync, relays, pubkeys, params) {
+    const newest = new Map();
+    const ids = [...new Set((pubkeys || []).filter((pk) => typeof pk === 'string' && /^[0-9a-f]{64}$/.test(pk)))];
+    const batches = [];
+    for (let i = 0; i < ids.length; i += PROFILE_BATCH) batches.push(ids.slice(i, i + PROFILE_BATCH));
+    let next = 0;
+    const worker = async () => {
+      while (next < batches.length) {
+        const authors = batches[next++];
+        const want = new Set(authors);
+        let events = [];
+        try { events = (await querySync(relays, { kinds: [0], authors, limit: authors.length }, params)) || []; } catch (_) { /* a batch that fails leaves its people unnamed */ }
+        for (const ev of events) {
+          if (!ev || ev.kind !== 0 || !want.has(ev.pubkey)) continue;
+          const had = newest.get(ev.pubkey);
+          if (!had || ev.created_at > had.created_at) newest.set(ev.pubkey, ev);
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(PROFILE_BATCHES_AT_ONCE, batches.length) }, worker));
+    return newest;
+  }
+
+  // WHO IS IN THE CONVERSATION a reply answers: the note's author, then the people it
+  // tags, in its order, without the account writing (you do not tag yourself) and capped,
+  // since a note can tag hundreds and each one unknown is a profile lookup. `isAuthor` on
+  // the result says whether the first entry is the author.
+  const REPLY_THREAD_MAX = 20;
+  function replyThreadPubkeys(target, selfPk) {
+    const out = [];
+    out.isAuthor = false;
+    if (!target || typeof target !== 'object') return out;
+    const ok = (pk) => typeof pk === 'string' && /^[0-9a-f]{64}$/.test(pk) && pk !== selfPk && !out.includes(pk);
+    if (ok(target.pubkey)) { out.push(target.pubkey); out.isAuthor = true; }
+    for (const tag of Array.isArray(target.tags) ? target.tags : []) {
+      if (out.length >= REPLY_THREAD_MAX) break;
+      if (Array.isArray(tag) && tag[0] === 'p' && ok(tag[1])) out.push(tag[1]);
+    }
+    return out;
+  }
+  // A cached profile as a mention candidate, or null while it has no name to show. The
+  // panel's cache keeps the kind 0 as `content`; the full-size composer's does too.
+  function threadCandidate(pubkey, prof) {
+    if (!prof || typeof prof.name !== 'string' || !prof.name.trim()) return null;
+    const meta = prof.content && typeof prof.content === 'object' ? prof.content : null;
+    return { pubkey, name: prof.name.trim(), picture: prof.picture || null, aka: meta ? personAka(meta) : [] };
+  }
+
   // Your own Sidecar accounts as local search / @-mention candidates, enriched with any
   // cached kind:0 aliases (other name, NIP-05, lightning address) so self-search and
   // searching your secondary accounts work immediately without relying on a follow list
@@ -9837,7 +9920,7 @@ window.SidecarCore = (function () {
     queryAnswered, installRelayDrafts, buildRelayDraftsPane,
     publishFailed, publishRefusal, publishToRelays, groupRefusals, PUBLISH_CAP_MS,
     refusalLines, acceptedLine, relayReportNode, CHECK_CAP_MS, checkPublishedEvent, relayCheckNode,
-    personAka, personMatchScore, personMatchBand, personMatches, rankPersonCandidates, ownAccountCandidates, mergeCandidates,
+    personAka, replyThreadPubkeys, queryProfilesBatched, personMatchScore, personMatchBand, personMatches, rankPersonCandidates, ownAccountCandidates, mergeCandidates,
     bolt11Sats, decodeBolt11, bech32WordsToText, extractBolt11Invoices, stripBolt11Invoices, lightningInvoiceEl,
   };
 })();

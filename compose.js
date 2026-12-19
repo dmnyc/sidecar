@@ -395,6 +395,7 @@
       pubkey,
       name: metaName(content),
       picture: (content && content.picture) || null,
+      content: content && typeof content === 'object' ? content : null,
     });
   }
   // The panel's rule (cacheProfile in sidepanel.js): display_name, then the camelCase
@@ -517,7 +518,8 @@
         if (!ev) return null;
         const meta = parse(ev);
         const name = metaName(meta);
-        const p = { pubkey, name, picture: meta.picture || null };
+        // The kind 0 goes along, so the @ suggestions can match its other name and address.
+        const p = { pubkey, name, picture: meta.picture || null, content: meta };
         if (name) profileCache.set(pubkey, p);
         return p;
       } catch (_) { return null; } finally { profileInflight.delete(pubkey); }
@@ -546,28 +548,44 @@
   // The follow list, once, in the background. The editor is built to work without it:
   // it paints local matches immediately and repaints when this resolves, so a slow relay
   // costs the first keystroke nothing.
-  async function getFollowList() {
-    if (followCache) return followCache;
-    try {
-      const relays = await relayUrls(false);
-      const ev = await pool().get(relays, { kinds: [3], authors: [state.activePubkey] });
-      const pubkeys = (ev ? ev.tags : []).filter((t) => t[0] === 'p' && t[1]).map((t) => t[1]).slice(0, 400);
-      if (!pubkeys.length) return (followCache = []);
-      const metas = await pool().querySync(relays, { kinds: [0], authors: pubkeys });
-      const byKey = new Map();
-      for (const m of metas) {
-        const prev = byKey.get(m.pubkey);
-        if (!prev || m.created_at > prev.created_at) byKey.set(m.pubkey, m);
-      }
-      followCache = pubkeys.map((pk) => {
-        let meta = {};
-        try { meta = JSON.parse((byKey.get(pk) || {}).content || '{}'); } catch (_) {}
-        const entry = { pubkey: pk, name: metaName(meta), picture: meta.picture || null, aka: window.SidecarCore.personAka(meta) };
-        profileCache.set(pk, entry);
-        return entry;
-      }).filter((c) => c.name);
-      return followCache;
-    } catch (_) { return (followCache = []); }
+  //
+  // EVERY FOLLOW, as in the panel. This kept the first 400 and asked for their profiles in
+  // one filter, which a relay cuts at its cap, so a person followed recently (a follow list
+  // grows at its end) or one whose profile was not among the newest returned was not in the
+  // list at all: typing their name offered strangers instead. Profiles are now asked in
+  // batches, from the account's relays and then the indexers for whoever is still unnamed.
+  let followLoad = null;
+  function getFollowList() {
+    if (followCache) return Promise.resolve(followCache);
+    if (followLoad) return followLoad;
+    const pubkey = state.activePubkey;
+    const load = followLoad = (async () => {
+      try {
+        const relays = await relayUrls(false);
+        const ev = await pool().get(relays, { kinds: [3], authors: [pubkey] });
+        if (!ev) return [];   // not found is not cached: the next @ asks again
+        const pubkeys = [...new Set(ev.tags.filter((t) => t[0] === 'p' && isHex64(t[1])).map((t) => t[1].toLowerCase()))];
+        // Kept only while the account it was read for is still the one writing.
+        const keep = (list) => { if (state.activePubkey === pubkey) followCache = list; return list; };
+        if (!pubkeys.length) return keep([]);
+        const query = (rs, filter, params) => pool().querySync(rs, filter, params);
+        const byKey = await SC.queryProfilesBatched(query, relays, pubkeys, { maxWait: 10000 });
+        const missing = pubkeys.filter((pk) => !byKey.has(pk));
+        if (missing.length) {
+          const indexers = (typeof self !== 'undefined' && self.SidecarRelayPolicy && self.SidecarRelayPolicy.INDEXER_RELAYS) || ['wss://purplepag.es'];
+          const more = await SC.queryProfilesBatched(query, indexers, missing, { maxWait: 8000 }).catch(() => new Map());
+          more.forEach((m, pk) => byKey.set(pk, m));
+        }
+        return keep(pubkeys.map((pk) => {
+          let meta = {};
+          try { meta = JSON.parse((byKey.get(pk) || {}).content || '{}') || {}; } catch (_) {}
+          const entry = { pubkey: pk, name: metaName(meta), picture: meta.picture || null, aka: SC.personAka(meta), content: meta };
+          if (entry.name) profileCache.set(pk, entry);
+          return entry;
+        }).filter((c) => c.name));
+      } catch (_) { return []; } finally { if (followLoad === load) followLoad = null; }
+    })();
+    return load;
   }
 
   // ---- the global name search, at full parity with the panel ----
@@ -1576,6 +1594,7 @@
     handoverRelays = null; // a different account can publish somewhere else entirely
     handoverPubkey = null;
     followCache = null;
+    followLoad = null; // a load still running is the other account's
     const saved = await loadDraft();
     restorePostAs(saved);
     paintWho();
@@ -3237,6 +3256,8 @@
 
     editorApi = composer.createMentionEditor({
       placeholder: t('What’s on your mind?'),
+      // Whom the reply answers, so they and the people it tags come first in @ suggestions.
+      replyTarget: () => replyTo,
       onNotice: (msg) => toast(msg, 'error'),
       onChange: (text) => {
         draft.text = text;
