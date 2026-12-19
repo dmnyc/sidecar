@@ -30,6 +30,7 @@
   <link rel="stylesheet" href="themes/phantom-bouquet.css" />
   <link rel="stylesheet" href="themes/borealis.css" />
   <link rel="stylesheet" href="themes/patterns.css" />
+  <link rel="stylesheet" href="streams.css" />
   <link rel="stylesheet" href="watch.css" />
   <script src="sky-plate.js"></script>
   <script src="seasons.js"></script>
@@ -47,9 +48,6 @@
 
   <div class="compose-body">
     <main class="compose-sheet watch-sheet">
-      <button type="button" class="modal-x compose-x" id="watch-x" title="Close" data-i18n-title="Close">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-      </button>
       <header class="watch-head">
         <span class="watch-cue" id="watch-cue"><span class="stream-pilot" aria-hidden="true"></span><span id="watch-cue-label" data-i18n="Live">Live</span></span>
         <div class="watch-heading">
@@ -59,18 +57,35 @@
             <span id="watch-host-name" dir="auto"></span>
           </a>
         </div>
+        <span class="watch-chat-slot" id="watch-chat-slot"></span>
+        <button type="button" class="modal-x compose-x" id="watch-x" title="Close" data-i18n-title="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
       </header>
       <!-- The browser's own controls, fullscreen and picture-in-picture included: the
            panel's player has to hide fullscreen, and this page is where it lives. -->
-      <video id="watch-video" class="watch-video" controls playsinline></video>
+      <!-- The video, and over it the stream's chat when it has one (watch-chat.js): a
+           translucent column at the picture's end edge, above the controls. The head's
+           button shows and hides it. Where the picture is too narrow to share, the chat
+           drops below it instead (watch.css). -->
+      <div class="watch-stage" id="watch-stage">
+        <video id="watch-video" class="watch-video" controls playsinline></video>
+        <section class="watch-chat" id="watch-chat" hidden><div class="watch-chat-host" id="watch-chat-host"></div></section>
+      </div>
       <p class="watch-message" id="watch-message" role="status" hidden></p>
     </main>
   </div>
 
   <script src="i18n.js"></script>
+  <script src="nostr-tools.js"></script>
+  <script src="ws-guard.js"></script>
+  <script src="emoji-data.js"></script>
   <script src="composer-core.js"></script>
+  <script src="relay-policy.js"></script>
   <script src="stream-core.js"></script>
+  <script src="stream-chat.js"></script>
   <script src="yule-core.js"></script>
+  <script src="watch-chat.js"></script>
   <script src="watch.js"></script>
 </body>
 </html>

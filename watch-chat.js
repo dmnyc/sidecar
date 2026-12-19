@@ -1,0 +1,325 @@
+'use strict';
+
+// ---- the stream's chat, under the video in the watch tab ----
+//
+// The panel's chat (stream-chat.js) is placed here under the video when the stream handed
+// over has one, the NIP-53 chat of a live stream or a replay. stream-chat.js reads its
+// account, its profiles and its signing through a bridge, window.SidecarStreamChatAccount,
+// which the panel provides from its own state (sidepanel.js). This is that bridge for a tab,
+// built the way thread.js and the composer's tab work: its own relay pool, the account and
+// the lock read from the worker, every event signed by the worker for the account shown and
+// published from this page.
+//
+// What it leaves out, it leaves out of sight: zapping a message, muting from the chat and the
+// spam fold need the panel's sheets and its spam model, and the chat draws no button for what
+// the bridge does not provide. Messages from people on your mute list stay hidden, as in the
+// panel; the panel's word mutes also match a sender's name, which this does not yet do.
+(function () {
+  const SC = window.SidecarCore;
+  const I18N = window.SidecarI18n;
+  const { t } = I18N;
+  const NT = window.NostrTools;
+  const $ = (id) => document.getElementById(id);
+  const HEX = /^[a-f0-9]{64}$/;
+  const RELAY = /^wss:\/\/[^\s"'<>\\]{1,200}$/i;
+  const QUICK_REACTIONS = ['❤️', '🔥', '👍', '😂', '🙌', '🤙', '😮', '🫡'];
+
+  let state = null, settings = {}, item = null, chat = null, pool = null, windowId = null;
+  const profiles = new Map();
+  const muteLists = new Map();
+
+  function call(message) {
+    return new Promise((resolve, reject) => {
+      try {
+        chrome.runtime.sendMessage(message, (resp) => {
+          const err = chrome.runtime.lastError;
+          if (err) return reject(new Error(err.message));
+          if (!resp || !resp.ok) return reject(new Error((resp && resp.error) || 'No response'));
+          resolve(resp.result);
+        });
+      } catch (e) { reject(e); }
+    });
+  }
+  const getPool = () => pool || (pool = new NT.SimplePool({
+    allowConnectingToRelay: (url) => (typeof globalThis.SidecarAllowRelay === 'function' ? globalThis.SidecarAllowRelay(url) : true),
+  }));
+  const locked = () => !state || !!state.locked;
+  const indexers = () => (self.SidecarRelayPolicy && self.SidecarRelayPolicy.INDEXER_RELAYS) || ['wss://purplepag.es'];
+
+  // The account's relays, split by what each is for, as thread.js reads them.
+  async function accountRelays() {
+    const out = { read: [], write: [] };
+    try {
+      const map = await call({ type: 'SIDECAR_GET_ACCOUNT_RELAYS', pubkey: state && state.activePubkey });
+      for (const [u, m] of Object.entries(map || {})) {
+        if (!m || m.read !== false) out.read.push(u);
+        if (!m || m.write !== false) out.write.push(u);
+      }
+    } catch (_) {}
+    return out;
+  }
+
+  // Told to the chat whenever the account or the lock may have changed under it.
+  function announce() { window.dispatchEvent(new CustomEvent('sidecar-chat-account')); }
+  async function refreshState() {
+    const before = state && (state.locked ? 'locked' : state.activePubkey);
+    try { state = await call({ type: 'SIDECAR_GET_STATE' }); } catch (_) { /* keep what we had */ }
+    try { settings = (await call({ type: 'SIDECAR_GET_SETTINGS' })) || {}; } catch (_) {}
+    document.documentElement.classList.toggle('reduce-balance-motion', !!settings.reduceBalanceMotion);
+    const after = state && (state.locked ? 'locked' : state.activePubkey);
+    if (before !== after) { announce(); sync(); }
+  }
+
+  // ---- the mute list: people, hashtags, threads and words, public and private ----
+  function collect(tags, into) {
+    for (const tag of Array.isArray(tags) ? tags : []) {
+      if (!Array.isArray(tag) || typeof tag[1] !== 'string') continue;
+      if (tag[0] === 'p' && HEX.test(tag[1])) into.pubkeys.add(tag[1]);
+      else if (tag[0] === 't') into.hashtags.add(tag[1].replace(/^#/, '').toLowerCase());
+      else if (tag[0] === 'e' && HEX.test(tag[1])) into.threads.add(tag[1]);
+      else if (tag[0] === 'word' && tag[1].trim()) into.words.push(tag[1].trim().toLowerCase());
+    }
+  }
+  async function loadMutes(pubkey) {
+    const mute = { pubkeys: new Set(), hashtags: new Set(), threads: new Set(), words: [] };
+    const relays = await accountRelays();
+    const sources = [...new Set([...relays.write, ...relays.read, ...indexers()])];
+    try {
+      const events = await getPool().querySync(sources, { kinds: [10000], authors: [pubkey] }, { maxWait: 4000 });
+      const ev = (events || []).filter((e) => NT.verifyEvent(e)).sort((a, b) => b.created_at - a.created_at)[0];
+      if (ev) {
+        collect(ev.tags, mute);
+        if (ev.content) {
+          for (const nip of ev.content.includes('?iv=') ? [4, 44] : [44, 4]) {
+            try {
+              const privateTags = JSON.parse(await call({ type: 'SIDECAR_OWNER_DECRYPT', ciphertext: ev.content, nip }));
+              if (Array.isArray(privateTags)) { collect(privateTags, mute); break; }
+            } catch (_) {}
+          }
+        }
+      }
+    } catch (_) {}
+    muteLists.set(pubkey, mute);
+    return mute;
+  }
+  const WORDISH = /[\p{L}\p{N}_]/u;
+  function wordHit(text, word) {
+    if (!WORDISH.test(word)) return text.includes(word);
+    for (let i = text.indexOf(word); i !== -1; i = text.indexOf(word, i + 1)) {
+      const before = text[i - 1], after = text[i + word.length];
+      if ((before === undefined || !WORDISH.test(before)) && (after === undefined || !WORDISH.test(after))) return true;
+    }
+    return false;
+  }
+
+  // The page's profiles, as the chat asks for them.
+  function remember(key, profile) { if (profile) profiles.set(key, profile); }
+
+  // Opened where you read Nostr: your chosen client, as the panel's links are.
+  function clientFor() { return SC.resolveClient(settings || {}, state && state.activePubkey); }
+  function openUrl(url) { if (url) window.open(url, '_blank', 'noopener,noreferrer'); }
+
+  async function publish(signed, hints) {
+    const relays = [...new Set([...(await accountRelays()).write, ...hints.filter((u) => typeof u === 'string' && RELAY.test(u)).slice(0, 6)])];
+    if (!relays.length) throw new Error(t('No relays configured (add some in Settings)'));
+    const report = await SC.publishToRelays({
+      pool: getPool(), relays, signed,
+      params: { onauth: (tpl) => call({ type: 'SIDECAR_OWNER_SIGN', event: tpl, expectedPubkey: signed.pubkey }) },
+      normalize: (u) => NT.utils.normalizeURL(u),
+    });
+    if (!report.accepted.length) throw new Error('No relay accepted it');
+    return signed;
+  }
+
+  // The chat's message box is the composer's own editor, which takes its page's services
+  // when it is installed. The tab has a small set: names it has already read, the chat's own
+  // people to mention (handed in by the chat), and no follow list or name search to ask.
+  let installed = null;
+  function composer() {
+    if (installed) return installed;
+    const shortNpub = (npub) => (npub && npub.length > 20 ? npub.slice(0, 14) + '…' + npub.slice(-6) : npub || '');
+    installed = SC.installComposer({
+      NT,
+      call,
+      cachedProfile: (pubkey) => profiles.get(pubkey) || null,
+      fetchPreviewProfile: async (pubkey) => profiles.get(pubkey) || null,
+      applyAvatar(box, a) {
+        box.replaceChildren();
+        box.classList.toggle('avatar-ph', !(a && a.picture));
+        if (!(a && a.picture)) return;
+        const img = document.createElement('img');
+        img.alt = ''; img.referrerPolicy = 'no-referrer'; img.src = a.picture;
+        img.onerror = () => { img.remove(); box.classList.add('avatar-ph'); };
+        box.append(img);
+      },
+      cachedFollowList: () => [],
+      getFollowList: async () => [],
+      ownAccounts: () => (state && state.accounts) || [],
+      activePubkey: () => state && state.activePubkey,
+      naAvailable: () => false,
+      naSetting: async () => false,
+      naSuggest: async () => [],
+      naAskEl: () => null,
+      naDecide: async () => {},
+      noteActivity: () => { chrome.runtime.sendMessage({ type: 'SIDECAR_ACTIVITY' }).catch(() => {}); },
+      shortNpub,
+    });
+    return installed;
+  }
+
+  window.SidecarStreamChatAccount = {
+    readable() { return !locked(); },
+    identity() {
+      if (locked() || !state.activePubkey) return null;
+      const account = (state.accounts || []).find((a) => a.pubkey === state.activePubkey);
+      const name = profiles.get(state.activePubkey)?.name || account?.name || window.SidecarStreams.cocktailName(state.activePubkey);
+      return { pubkey: state.activePubkey, name };
+    },
+    // Signed out, the way to an account is the panel, where accounts are added.
+    showAccounts() {
+      try {
+        if (chrome.sidePanel && chrome.sidePanel.open && windowId != null) chrome.sidePanel.open({ windowId }).catch(() => {});
+        else if (typeof browser !== 'undefined' && browser.sidebarAction) browser.sidebarAction.open().catch(() => {});
+      } catch (_) {}
+    },
+    async prepare() {
+      const pubkey = this.identity()?.pubkey;
+      if (pubkey && !muteLists.has(pubkey)) await loadMutes(pubkey);
+    },
+    muted(event) {
+      const mute = muteLists.get(state && state.activePubkey);
+      if (!mute || !event) return false;
+      if (mute.pubkeys.has(event.pubkey) || mute.threads.has(event.id)) return true;
+      const tags = Array.isArray(event.tags) ? event.tags : [];
+      if (tags.some((g) => (g[0] === 'e' || g[0] === 'q' || g[0] === 'E') && mute.threads.has(g[1]))) return true;
+      if (tags.some((g) => g[0] === 't' && typeof g[1] === 'string' && mute.hashtags.has(g[1].replace(/^#/, '').toLowerCase()))) return true;
+      const text = String(event.content || '').toLowerCase();
+      for (const tag of mute.hashtags) if (wordHit(text, '#' + tag)) return true;
+      return mute.words.some((w) => wordHit(text, w));
+    },
+    createMentionEditor(options) { return composer().createMentionEditor(options); },
+    cachedProfiles(pubkeys) { return new Map(pubkeys.filter((k) => profiles.has(k)).map((k) => [k, profiles.get(k)])); },
+    async profiles(pubkeys, onProfile, signal) {
+      if (locked() || signal?.aborted) return new Map();
+      const sources = [...new Set([...indexers(), ...(await accountRelays()).read])];
+      if (signal?.aborted) return new Map();
+      return window.SidecarStreams.profileBatch({
+        pool: getPool(), sources, keys: pubkeys, signal, verify: NT.verifyEvent,
+        onProfile: (key, p) => { if (signal?.aborted) return; remember(key, p); onProfile?.(key, p); },
+      });
+    },
+    hashtagUrl: async (tag) => (clientFor().hashtag || SC.VIEW_CLIENTS.primal.hashtag)(tag),
+    async openHashtag(tag) { openUrl(await this.hashtagUrl(tag)); },
+    profile(pubkey) {
+      if (!this.identity() || !HEX.test(pubkey || '')) return;
+      const npub = NT.nip19.npubEncode(pubkey);
+      const client = clientFor();
+      openUrl(client.profile ? client.profile(npub) : 'https://njump.me/' + npub);
+    },
+    // A row of quick reactions over the chat, in place of the panel's full picker.
+    pickReaction(host, onPick) {
+      const reactions = Array.isArray(settings.quickReactions) && settings.quickReactions.length ? settings.quickReactions : QUICK_REACTIONS;
+      const sheet = document.createElement('div');
+      sheet.className = 'watch-react';
+      sheet.setAttribute('role', 'dialog');
+      sheet.setAttribute('aria-label', t('React'));
+      for (const ch of reactions.slice(0, 12)) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'emoji-cell'; b.textContent = ch; b.title = ch;
+        b.addEventListener('click', () => { sheet.remove(); onPick(ch); });
+        sheet.append(b);
+      }
+      sheet.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); sheet.remove(); } });
+      host.append(sheet);
+      sheet.querySelector('button')?.focus();
+      return sheet;
+    },
+    async react(target, content, hints, expectedPubkey) {
+      const check = () => { if (this.identity()?.pubkey !== expectedPubkey) throw new Error('Account changed'); };
+      check();
+      if (!NT.verifyEvent(target)) throw new Error('Invalid chat message');
+      const event = window.SidecarStreamChat.reactionTemplate(target, content, hints.find((u) => typeof u === 'string' && RELAY.test(u)) || '');
+      const signed = await call({ type: 'SIDECAR_OWNER_SIGN', event, expectedPubkey });
+      check();
+      if (signed.pubkey !== expectedPubkey) throw new Error('Account changed');
+      return publish(signed, hints);
+    },
+    // Rebuilt from its parts, as the panel does, so nothing but a chat message is signed.
+    async send(event, hints, expectedPubkey) {
+      if (this.identity()?.pubkey !== expectedPubkey || event.kind !== 1311) throw new Error('Account changed');
+      const address = event.tags.find((tag) => tag[0] === 'a')?.[1];
+      const replyId = event.tags.find((tag) => tag[0] === 'e')?.[1];
+      const replyAuthor = event.tags.find((tag) => tag[0] === 'p')?.[1];
+      const hint = hints.find((u) => typeof u === 'string' && RELAY.test(u)) || '';
+      const message = window.SidecarStreamChat.template(address, event.content, replyId ? { id: replyId, pubkey: replyAuthor } : null, undefined, hint);
+      if (message.kind !== 1311) throw new Error('Invalid chat message');
+      const signed = await call({ type: 'SIDECAR_OWNER_SIGN', event: message, expectedPubkey });
+      if (signed.pubkey !== expectedPubkey) throw new Error('Account changed');
+      return publish(signed, hints);
+    },
+  };
+
+  // ---- over the video: shown or hidden by the head's button ----
+  // Hidden stays hidden through a refocus or a lock and unlock; a new stream's chat comes
+  // back shown.
+  let dismissed = false;
+  const pane = () => document.getElementById('stream-chat-panel');
+  const chatOpen = () => !!pane() && !pane().hidden;
+  // Shown, it starts at its edge and slides in; hidden, it slides out and only then goes.
+  let leaving = 0;
+  const still = () => document.documentElement.classList.contains('reduce-balance-motion')
+    || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function paintOverlay() {
+    const section = $('watch-chat'), show = !!item && chatOpen();
+    if (show) {
+      clearTimeout(leaving); leaving = 0;
+      if (!section.hidden && !section.classList.contains('is-out')) return;
+      if (section.hidden) { section.classList.add('is-out'); section.hidden = false; void section.offsetWidth; }
+      section.classList.remove('is-out');
+    } else if (!section.hidden && !leaving) {
+      if (still()) { section.hidden = true; return; }
+      section.classList.add('is-out');
+      leaving = setTimeout(() => { leaving = 0; if (!chatOpen() || !item) section.hidden = true; }, 280);
+    }
+  }
+
+  function sync() {
+    if (!chat) return;
+    chat.sync();
+    if (item && !locked() && !dismissed) chat.open(); else if (!item || locked()) chat.close();
+    paintOverlay();
+  }
+
+  // watch.js hands over each stream's chat, or null for one without.
+  window.SidecarWatchChat = {
+    async take(next) {
+      const key = next && next.address;
+      if ((item && item.key) === key) return;
+      chat?.close();
+      item = key ? { key, relays: next.relays } : null;
+      dismissed = false;
+      if (!chat) {
+        chat = window.SidecarStreamChat.mount(null, () => item, () => !!item && !locked(), null, () => [], () => [],
+          { toggleSlot: $('watch-chat-slot'), host: $('watch-chat-host'), inline: true });
+        // The head's button shows and hides the chat; what it chose is kept.
+        $('stream-chat-toggle')?.addEventListener('click', () => { dismissed = !chatOpen(); paintOverlay(); });
+        new MutationObserver(paintOverlay).observe(pane(), { attributes: true, attributeFilter: ['hidden'] });
+      }
+      await refreshState();
+      sync();
+    },
+  };
+
+  // The lock and the unlock come from the worker; an account switched in the panel is read
+  // again when this tab is looked at.
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (!msg || msg.type !== 'SIDECAR_EVENT' || (msg.event !== 'locked' && msg.event !== 'unlocked')) return;
+    if (state) state.locked = msg.event === 'locked';
+    announce(); sync();
+    if (msg.event === 'unlocked') refreshState();
+  });
+  window.addEventListener('focus', () => { refreshState(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshState(); });
+  try { chrome.tabs.getCurrent((tab) => { void chrome.runtime.lastError; windowId = tab ? tab.windowId : null; }); } catch (_) {}
+  window.addEventListener('pagehide', () => { chat?.destroy(); pool?.destroy(); });
+})();
