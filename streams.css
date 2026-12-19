@@ -46,6 +46,11 @@ body { padding-top: var(--stream-height); }
   border-radius:50%; transform:rotate(-25deg);
   background:linear-gradient(180deg,#fff3e6e6,#ffd1b34d 65%,transparent);
 }
+/* Watch in a tab (watch.html): the same icon-button metrics as Expand. */
+.stream-toolbar #stream-watch-tab { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; padding:7px; flex-shrink:0; background:transparent; border-color:transparent; }
+#stream-watch-tab svg { width:16px; height:16px; display:block; }
+.stream-toolbar #stream-watch-tab:hover { background:var(--hover-soft); border-color:var(--border); }
+.stream-toolbar #stream-watch-tab[hidden], .stream-approving #stream-watch-tab, #stream-dock.stream-pip #stream-watch-tab { display:none; }
 .stream-toolbar #stream-expand { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; padding:7px; flex-shrink:0; background:transparent; border-color:transparent; }
 #stream-expand svg { width:16px; height:16px; display:block; }
 #stream-expand .stream-collapse-icon, #stream-expand[aria-expanded="true"] .stream-expand-icon { display:none; }
