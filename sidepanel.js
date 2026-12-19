@@ -18440,17 +18440,12 @@
   // on the next keystroke. Asks the kind 0 aggregator, which every profile lookup here
   // already asks, and no one else. Never blocks the initial dropdown.
   async function enrichFollowNames(list, missingPubkeys) {
-    const ids = [...new Set((missingPubkeys || []).filter(isHex64).map((p) => p.toLowerCase()))].slice(0, 500);
+    const ids = [...new Set((missingPubkeys || []).filter(isHex64).map((p) => p.toLowerCase()))];
     if (!ids.length) return;
-    let events = [];
     const indexers = (typeof self !== 'undefined' && self.SidecarRelayPolicy && self.SidecarRelayPolicy.INDEXER_RELAYS) || ['wss://purplepag.es'];
-    try { events = (await poolQuerySync(indexers, { kinds: [0], authors: ids }, { maxWait: 8000 })) || []; } catch (_) { return; }
-    const newest = new Map();
-    for (const ev of events) {
-      if (!ev || ev.kind !== 0 || !isHex64(ev.pubkey)) continue;
-      const had = newest.get(ev.pubkey);
-      if (!had || ev.created_at > had.created_at) newest.set(ev.pubkey, ev);
-    }
+    // In batches, and all of them: this once asked for the first 500 only, so the follows
+    // past that (the newest, since a follow list grows at its end) were never named.
+    const newest = await window.SidecarCore.queryProfilesBatched(poolQuerySync, indexers, ids, { maxWait: 8000 });
     const byPk = new Map(list.map((c) => [c.pubkey, c]));
     newest.forEach((ev, pk) => {
       const c = byPk.get(pk);
@@ -18494,11 +18489,8 @@
         .map((t) => t[1])
         .filter((pk) => pk && pk.length === 64);
       if (!pubkeys.length) return keep([]);
-      const profiles = await poolQuerySync(relays, { kinds: [0], authors: pubkeys }, { maxWait: 10000 });
-      const byPk = {};
-      (profiles || []).forEach((p) => {
-        if (!byPk[p.pubkey] || p.created_at > byPk[p.pubkey].created_at) byPk[p.pubkey] = p;
-      });
+      // In batches: one filter naming every follow is cut short by the relay's cap.
+      const byPk = Object.fromEntries(await window.SidecarCore.queryProfilesBatched(poolQuerySync, relays, pubkeys, { maxWait: 10000 }));
       const list = pubkeys.map((pk) => {
         let name = null, picture = null, aka = [];
         const prof = byPk[pk];
@@ -20658,6 +20650,8 @@
       let panelPasteText = () => false;
       const mentionEditor = createMentionEditor({
         placeholder: replyTo ? t('Write your reply…') : t('What’s on your mind?'),
+        // Whom the reply answers, so they and the people it tags come first in @ suggestions.
+        replyTarget: () => replyTo,
         onFiles: (files, how) => panelFiles(files, how),
         onPasteText: (plain) => panelPasteText(plain),
         onNotice: (msg) => toast(msg, 'error'),
