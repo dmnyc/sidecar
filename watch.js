@@ -164,7 +164,9 @@
     if (!/^30311:[a-f0-9]{64}:[^\n]{0,200}$/.test(raw.address)) return null;
     const relays = (Array.isArray(raw.relays) ? raw.relays : [])
       .filter((u) => typeof u === 'string' && /^wss:\/\/[^\s"'<>\\]{1,200}$/i.test(u)).slice(0, 6);
-    return { address: raw.address, relays };
+    // The host, whose zaps the chat shows: a key, or nothing.
+    const host = typeof raw.host === 'string' && /^[a-f0-9]{64}$/.test(raw.host) ? raw.host : null;
+    return { address: raw.address, relays, host };
   }
 
   // What the panel left, checked before it is used: an HTTPS address and plain strings.

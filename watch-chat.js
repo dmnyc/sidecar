@@ -10,10 +10,15 @@
 // the lock read from the worker, every event signed by the worker for the account shown and
 // published from this page.
 //
-// What it leaves out, it leaves out of sight: zapping a message, muting from the chat and the
-// spam fold need the panel's sheets and its spam model, and the chat draws no button for what
-// the bridge does not provide. Messages from people on your mute list stay hidden, as in the
-// panel; the panel's word mutes also match a sender's name, which this does not yet do.
+// The stream's zaps are read here as the panel reads them (stream-core.js, watchZaps), and
+// drawn in the chat with its top zappers. Paying is the panel's: Zap in the tab opens the
+// panel and hands it the message (or, on a zap, the person), and the panel opens its own zap
+// sheet for it, so no wallet is ever reached from this page.
+//
+// What it leaves out, it leaves out of sight: muting from the chat and the spam fold need the
+// panel's sheets and its spam model, and the chat draws no button for what the bridge does
+// not provide. Messages from people on your mute list stay hidden, as in the panel; the
+// panel's word mutes also match a sender's name, which this does not yet do.
 (function () {
   const SC = window.SidecarCore;
   const I18N = window.SidecarI18n;
@@ -27,6 +32,7 @@
   let state = null, settings = {}, item = null, chat = null, pool = null, windowId = null;
   const profiles = new Map();
   const muteLists = new Map();
+  const ZAP_REQUEST_KEY = 'sidecar_zap_request';
 
   function call(message) {
     return new Promise((resolve, reject) => {
@@ -112,6 +118,55 @@
     return false;
   }
 
+  // The panel, opened from a click in this tab: Chrome's side panel for this window, or
+  // Firefox's sidebar. Both must be asked before anything is awaited.
+  function openPanel() {
+    try {
+      if (chrome.sidePanel && chrome.sidePanel.open && windowId != null) chrome.sidePanel.open({ windowId }).catch(() => {});
+      else if (typeof browser !== 'undefined' && browser.sidebarAction) browser.sidebarAction.open().catch(() => {});
+    } catch (_) {}
+  }
+  function askPanelToZap(what) {
+    openPanel();
+    const id = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()) + Math.random();
+    chrome.storage.session.set({ [ZAP_REQUEST_KEY]: { id, ...what, windowId, at: Date.now() } }).catch(() => {});
+  }
+
+  // ---- the stream's zaps, read here as the panel reads them ----
+  // Read while the chat can be: not while Sidecar is locked. A stream's zaps are kept for
+  // the page, so coming back to it does not count them from nothing.
+  const zapSessions = new Map();
+  let zapWatch = null, zapRetry = null;
+  const zapSession = () => item && item.host ? zapSessions.get(item.key + ':' + item.host) : null;
+  function stopZaps() {
+    clearTimeout(zapRetry); zapRetry = null;
+    if (zapWatch) { zapWatch.controller.abort(); zapWatch.pool.destroy(); zapWatch = null; }
+  }
+  function watchZaps(attempt = 0) {
+    const want = item && item.host && !locked() ? item.key + ':' + item.host : null;
+    if (zapWatch && zapWatch.key === want) return;
+    stopZaps();
+    if (!want) return;
+    let session = zapSessions.get(want);
+    if (!session) { session = window.SidecarStreams.zapSession(); zapSessions.set(want, session); }
+    const controller = new AbortController();
+    const zapPool = new NT.SimplePool({
+      allowConnectingToRelay: (url) => (typeof globalThis.SidecarAllowRelay === 'function' ? globalThis.SidecarAllowRelay(url) : true),
+    });
+    const watch = zapWatch = { key: want, controller, pool: zapPool };
+    const current = () => zapWatch === watch && !controller.signal.aborted;
+    window.SidecarStreams.watchZaps({
+      item: { key: item.key, host: item.host, relays: item.relays }, session, pool: zapPool, signal: controller.signal,
+      verify: NT.verifyEvent, current,
+      onReceipts: () => window.dispatchEvent(new CustomEvent('sidecar-stream-zaps')),
+    }).catch(() => {
+      if (!current()) return;
+      zapPool.destroy(); zapWatch = null;
+      // As the panel does: twice more, two and then five seconds on.
+      if (attempt < 2) zapRetry = setTimeout(() => { zapRetry = null; if (!zapWatch) watchZaps(attempt + 1); }, [2000, 5000][attempt]);
+    });
+  }
+
   // The page's profiles, as the chat asks for them.
   function remember(key, profile) { if (profile) profiles.set(key, profile); }
 
@@ -176,11 +231,18 @@
       return { pubkey: state.activePubkey, name };
     },
     // Signed out, the way to an account is the panel, where accounts are added.
-    showAccounts() {
-      try {
-        if (chrome.sidePanel && chrome.sidePanel.open && windowId != null) chrome.sidePanel.open({ windowId }).catch(() => {});
-        else if (typeof browser !== 'undefined' && browser.sidebarAction) browser.sidebarAction.open().catch(() => {});
-      } catch (_) {}
+    showAccounts() { openPanel(); },
+    // Zap, handed to the panel: opened first, while the click still counts as one (the
+    // browser opens a side panel only for a click), then told what to zap. A message goes
+    // whole, so the panel can check its signature and zap it as its own chat does.
+    zap(event) {
+      if (!this.identity() || !event || (event.kind !== 1311 && event.kind !== 1111) || !HEX.test(event.pubkey || '')) return;
+      askPanelToZap({ pubkey: event.pubkey, event: { id: event.id, pubkey: event.pubkey, created_at: event.created_at, kind: event.kind, tags: event.tags, content: event.content, sig: event.sig } });
+    },
+    // On a zap row: the person who sent it.
+    zapRecipient(pubkey) {
+      if (!this.identity() || !HEX.test(pubkey || '')) return;
+      askPanelToZap({ pubkey });
     },
     async prepare() {
       const pubkey = this.identity()?.pubkey;
@@ -284,6 +346,7 @@
   }
 
   function sync() {
+    watchZaps();
     if (!chat) return;
     chat.sync();
     if (item && !locked() && !dismissed) chat.open(); else if (!item || locked()) chat.close();
@@ -296,10 +359,11 @@
       const key = next && next.address;
       if ((item && item.key) === key) return;
       chat?.close();
-      item = key ? { key, relays: next.relays } : null;
+      item = key ? { key, relays: next.relays, host: next.host || null } : null;
       dismissed = false;
       if (!chat) {
-        chat = window.SidecarStreamChat.mount(null, () => item, () => !!item && !locked(), null, () => [], () => [],
+        chat = window.SidecarStreamChat.mount(null, () => item, () => !!item && !locked(), null,
+          () => [...(zapSession()?.rows.values() || [])], () => window.SidecarStreams.topZappers(zapSession()?.totals),
           { toggleSlot: $('watch-chat-slot'), host: $('watch-chat-host'), inline: true });
         // The head's button shows and hides the chat; what it chose is kept.
         $('stream-chat-toggle')?.addEventListener('click', () => { dismissed = !chatOpen(); paintOverlay(); });
@@ -321,5 +385,5 @@
   window.addEventListener('focus', () => { refreshState(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshState(); });
   try { chrome.tabs.getCurrent((tab) => { void chrome.runtime.lastError; windowId = tab ? tab.windowId : null; }); } catch (_) {}
-  window.addEventListener('pagehide', () => { chat?.destroy(); pool?.destroy(); });
+  window.addEventListener('pagehide', () => { chat?.destroy(); stopZaps(); pool?.destroy(); });
 })();

@@ -47,6 +47,9 @@ test('the second scan is bounded', () => {
 // ---- the real player: stage two runs after stage one, pulses, and can be stopped ----
 const src = fs.readFileSync(path.join(__dirname, '..', 'streams.js'), 'utf8');
 const fn = src.slice(src.indexOf('  async function watchZaps('), src.indexOf('  function play('));
+// The reading itself is shared (stream-core.js, watchZaps); the stubs stand in for the rest of
+// the module it reads through.
+const stub = (parts) => { const s = { ...core, ...parts }; s.watchZaps = (o) => core.watchZaps({ ...o, streams: s }); return s; };
 
 async function run({ extra, history, sessions = new Map() }) {
   const log = [], timers = [], scans = [];
@@ -56,12 +59,12 @@ async function run({ extra, history, sessions = new Map() }) {
     setZapDigits(el, text) { log.push({ text }); }, shineZap() {}, window: { dispatchEvent() {} }, CustomEvent: class {},
     document: { getElementById: () => out }, AbortController, fetch: () => {}, relays: [], generation: 1, zapAbort: null, zapPool: null, zapRetryTimer: null,
     NostrTools: { SimplePool: class { subscribeMany() { return { close() {} }; } destroy() {} } },
-    SidecarStreams: {
+    SidecarStreams: stub({
       ZapTotals: class { constructor() { this.count = 4; this.msats = 4000; } },
       zapTotalMark: core.zapTotalMark, zapTotalUncertain: core.zapTotalUncertain, ZAP_QUORUM: core.ZAP_QUORUM, relayHints: core.relayHints,
       zapProvider: async () => ({ nostrPubkey: 'p' }), extraZapRelays: () => extra, relayPage: async () => ({ events: [], complete: true }),
       zapHistory: async (args) => { scans.push(args); return history({ ...args, __log: log }, scans.length); },
-    },
+    }),
     setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout() {},
   };
   vm.createContext(ctx);
@@ -77,7 +80,7 @@ test('after the first scan, the extra relays are read five at a time, and the to
   assert.equal(r.scans.length, 3, 'the first scan, then two batches');
   assert.deepEqual(r.scans[1].sources, extra.slice(0, 5));
   assert.deepEqual(r.scans[2].sources, extra.slice(5));
-  assert.match(src, /ZAP_EXTRA_BATCH=5/, 'the test context matches the player');
+  assert.equal(core.ZAP_EXTRA_BATCH, 5, 'the test matches the player');
   assert.equal(counting(r.log).at(-1), false, 'done pulsing at the end');
   assert.ok(counting(r.log).includes(true), 'it pulsed while the extra relays were read');
   assert.equal([...r.ctx.zapSessions.values()][0].extended, true);
@@ -111,12 +114,17 @@ test('the total pulses while the extra relays are being read', async () => {
 
 test('the second scan has a deadline of its own and stopping the player stops it', async () => {
   const extra = ['wss://a1.thing.net', 'wss://a2.thing.net'];
-  let stopSignal;
-  const r = await run({ extra, history: async (args, n) => { if (n === 2) stopSignal = args.signal; return { complete: true, answered: 6, truncated: false }; } });
-  assert.ok(r.timers.some((t) => t.ms === 30000), 'a deadline was set');
+  let stopSignal, deadline;
+  // The deadline is the shared reader's own timer (stream-core.js), so it is caught there.
+  const real = globalThis.setTimeout;
+  globalThis.setTimeout = (f, ms, ...rest) => { if (ms === 30000) deadline = f; return real(() => {}, 0, ...rest); };
+  try {
+    await run({ extra, history: async (args, n) => {
+      if (n === 2) { stopSignal = args.signal; assert.ok(deadline, 'a deadline was set'); assert.equal(stopSignal.aborted, false); deadline(); }
+      return { complete: true, answered: 6, truncated: false };
+    } });
+  } finally { globalThis.setTimeout = real; }
   assert.ok(stopSignal, 'the second scan got a signal of its own');
-  assert.equal(stopSignal.aborted, false);
-  r.timers.find((t) => t.ms === 30000).f();
   assert.equal(stopSignal.aborted, true, 'the deadline stops the second scan');
 });
 

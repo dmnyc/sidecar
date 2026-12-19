@@ -122,6 +122,8 @@
   // `host` its pane, and `inline` leaves the pane in the page's flow instead of sizing it
   // over the panel. Zap, mute and a person's profile are offered only where the bridge
   // provides them, so a page without the panel's sheets shows no button that does nothing.
+  // The player's bolt (#stream-zap), for a page that has no player to copy it from.
+  const BOLT='<svg viewBox="0 0 55 94" fill="currentColor" aria-hidden="true"><path d="M35.563 0V40.406H54.969L21.016 93.75V51.719H0L35.563 0Z"/></svg>';
   function mount(directory, getItem, allowed, onOpen, getZaps=()=>[], getTopZappers=()=>[], opts={}) {
     const {t}=SidecarI18n;
     const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n;};
@@ -245,6 +247,14 @@
       updateStampToggle();
       return current;
     }
+    // Zap is offered only to someone it can reach: not yourself, and only once their profile
+    // is known to name a lightning address (lud16 or lud06). Unknown yet, there is no button;
+    // it appears when the profile comes in (updateProfileNodes).
+    const canZap=key=>{
+      if(!account || key===account)return false;
+      const content=profiles.get(key)?.content;
+      return !!content && typeof content==='object' && [content.lud16,content.lud06].some(v=>typeof v==='string' && !!v.trim());
+    };
     const displayName=key=>{const name=profiles.get(key)?.name;return (typeof name==='string' && name.trim()) || SidecarStreams.cocktailName(key);};
     function avatar(picture,slot){
       let frame=avatarNodes.get(slot);
@@ -275,7 +285,10 @@
       for(const button of leaders.children){const key=button.dataset.pubkey;if(!changedProfiles.has(key))continue;
         button.title=t('{{name}} · {{sats}} sats',{name:displayName(key),sats:SidecarI18n.fmtNum(Number(button.dataset.sats))});button.setAttribute('aria-label',button.title);button.prepend(avatar(profiles.get(key)?.picture,'leader:'+key));
       }
+      // A profile that brought a lightning address, or took one away, changes a Zap button.
+      const zapChanged=[...log.querySelectorAll('[data-zap-for]')].some(row=>changedProfiles.has(row.dataset.zapFor) && (row.dataset.zap==='1')!==canZap(row.dataset.zapFor));
       changedProfiles.clear();mentionEditor?.refreshSuggestions?.();if(atBottom)revealLatest();
+      if(zapChanged)paint(true);
     }
     function receivedProfile(key,profile,token){
       if(token!==run || profiles.get(key)===profile)return;profiles.set(key,profile);changedProfiles.add(key);
@@ -388,8 +401,11 @@
         const time=el('time','stream-chat-time',SidecarI18n.fmtDate(date,{hour:'numeric',minute:'2-digit'}));time.dateTime=date.toISOString();time.title=SidecarI18n.fmtDate(date,{dateStyle:'full',timeStyle:'short'});
         const answer=el('button','icon-btn stream-chat-answer');answer.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 5-7 6 7 6M3 11h10a8 8 0 0 1 8 8"/></svg>';answer.type='button';answer.setAttribute('aria-label',t('Reply'));answer.onclick=()=>{reply=event;replyText.textContent=t('Replying to {{name}}',{name:profile?.name || author.textContent});replyLabel.hidden=false;input.focus();};
         const zap=el('button','icon-btn stream-chat-zap-action');zap.type='button';zap.setAttribute('aria-label',(event.kind===9735?t('Zap author'):t('Zap comment')));zap.title=zap.getAttribute('aria-label');
-        const bolt=document.getElementById('stream-zap')?.querySelector('svg');if(bolt)zap.append(bolt.cloneNode(true));zap.onclick=()=>{if(allowed())bridge()?.zap(event);};
-        const actions=el('div','stream-chat-actions');actions.append(answer);if(bridge()?.zap)actions.append(zap);
+        const bolt=document.getElementById('stream-zap')?.querySelector('svg');if(bolt)zap.append(bolt.cloneNode(true));else zap.innerHTML=BOLT;zap.onclick=()=>{if(allowed())bridge()?.zap(event);};
+        const actions=el('div','stream-chat-actions');actions.append(answer);
+        // A zap row's Zap zaps the person who sent it, a message's the message.
+        const zapsBy=event.kind===9735?bridge()?.zapRecipient:bridge()?.zap;
+        if(zapsBy && account){row.dataset.zapFor=event.pubkey;row.dataset.zap=canZap(event.pubkey)?'1':'0';if(canZap(event.pubkey))actions.append(zap);}
         // Mute, from the message: tap, then tap again within four seconds, as in the bell.
         if((event.kind===1311 || event.kind===1111) && account && event.pubkey!==account && bridge()?.mute){
           const who=profile?.name || displayName(event.pubkey),mute=el('button','icon-btn stream-chat-mute');mute.type='button';
@@ -428,6 +444,8 @@
           head.insertBefore(amount,time);
           if(event.content.trim()){body.title=event.content;body.tabIndex=0;row.append(body);}
           zap.onclick=()=>{if(allowed())bridge()?.zapRecipient?.(event.pubkey);};
+          // Its only action is Zap, when there is one to offer.
+          if(zap.parentNode===actions){actions.replaceChildren(zap);row.append(actions);}
         }else{
           const parentId=event.tags.find(tag=>tag[0]==='e' && tag[3]==='reply')?.[1] || event.tags.find(tag=>tag[0]==='e')?.[1];
           if(/^[a-f0-9]{64}$/.test(parentId || '')){

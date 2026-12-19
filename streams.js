@@ -294,7 +294,8 @@
     document.getElementById('stream-zap').classList.remove('is-shining');
   });
   const zapSessions=new Map();
-  const ZAP_EXTRA_DEADLINE=30000, ZAP_EXTRA_BATCH=5;
+  // The reading is shared with the watch tab (stream-core.js, watchZaps); the total over the
+  // bolt, its pulse and its retry are the player's.
   async function watchZaps(item, run, attempt = 0) {
     const output=document.getElementById('stream-zap-total');
     const cacheKey=item.key+':'+item.host;
@@ -304,10 +305,7 @@
     const controller=zapAbort=new AbortController();
     const active=zapPool=new NostrTools.SimplePool({allowConnectingToRelay:(url)=>(typeof globalThis.SidecarAllowRelay==='function'?globalThis.SidecarAllowRelay(url):true)});
     const current=()=>run===generation && !controller.signal.aborted;
-    let loading=true, extending=!session.extended, partial=true, answered=0, truncated=false, receiptPaintTimer=null, receiptAnimate=false;
-    const hints=new Map();
-    controller.signal.addEventListener('abort',()=>clearTimeout(receiptPaintTimer),{once:true});
-    const paint=(animate=false)=>{
+    const paint=({loading,extending,answered,truncated},animate=false)=>{
       if(!current())return;
       const value=SidecarI18n.fmtNum(session.totals.msats/1000,{notation:'compact',maximumFractionDigits:1});
       const counting=loading || extending;
@@ -323,78 +321,13 @@
       if(session.totals.count)output.title+=' '+t('{{sats}} sats · {{count}} zaps observed for this event',{sats:SidecarI18n.fmtNum(session.totals.msats/1000),count:SidecarI18n.fmtNum(session.totals.count)});
       output.setAttribute('aria-label',output.title);
     };
-    const scheduleReceiptPaint=animate=>{
-      receiptAnimate ||= animate;
-      if(receiptPaintTimer!==null)return;
-      receiptPaintTimer=setTimeout(()=>{
-        receiptPaintTimer=null;if(!current())return;
-        window.dispatchEvent(new CustomEvent('sidecar-stream-zaps'));
-        paint(receiptAnimate);receiptAnimate=false;
-      },100);
-    };
-    paint();
-    // Receipt archives are separate from the small live-discovery relay set.
-    const indexers=(typeof self!=='undefined' && self.SidecarRelayPolicy && self.SidecarRelayPolicy.INDEXER_RELAYS) || ['wss://purplepag.es'];
-    const sources=[...new Set([...item.relays || [],...relays,...indexers,'wss://nostr.wine','wss://relay.snort.social'])];
     try {
-      const meta=await SidecarStreams.zapProvider(active,sources,item.host,controller.signal,fetch);
-      if(!current())return;
-      if(session.provider && session.provider!==meta.nostrPubkey){session.totals=new SidecarStreams.ZapTotals();session.rows=new Map();}
-      session.provider=meta.nostrPubkey;
-      const started=Math.floor(Date.now()/1000);
-      const accept=async(receipt,animate=false)=>{
-        if(!current())return;
-        const accepted=await session.totals.accept(receipt,{address:item.key,recipient:item.host,provider:meta.nostrPubkey,verify:NostrTools.verifyEvent,
-          digest:async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,'0')).join('')});
-        if(accepted){
-          const request=JSON.parse(receipt.tags.find(t=>t[0]==='description')[1]);
-          const invoice=SidecarStreams.invoiceDetails(receipt.tags.find(t=>t[0]==='bolt11')[1]);
-          for(const url of SidecarStreams.relayHints(request))hints.set(url,(hints.get(url)||0)+1);
-          const reqTs=(request.tags||[]).find(tag=>tag[0]==='timestamp' && /^\d+$/.test(String(tag[1]||'')));
-          const rowTags=reqTs && !receipt.tags.some(tag=>tag[0]==='timestamp') ? [...receipt.tags, reqTs] : receipt.tags;
-          session.rows.set(receipt.id,{id:receipt.id,kind:9735,pubkey:request.pubkey,content:request.content || '',created_at:receipt.created_at,tags:rowTags,sats:invoice.msats/1000});
-          if(session.rows.size>1000){const oldest=[...session.rows.values()].sort((a,b)=>a.created_at-b.created_at || a.id.localeCompare(b.id))[0];session.rows.delete(oldest.id);}
-          if(current())scheduleReceiptPaint(animate);
-        }
-      };
-      const filter={kinds:[9735],'#a':[item.key],'#p':[item.host]};
-      const query=(relay,request)=>SidecarStreams.relayPage(active,relay,request,controller.signal);
-      const subscribe=()=>active.subscribeMany(sources,{...filter,since:started},{abort:controller.signal,onevent:receipt=>{accept(receipt,!loading&&receipt.created_at>=started).catch(()=>{});}});
-      let live=subscribe();
-      let watermark=started;
-      const recover=async()=>{
-        const before=Math.floor(Date.now()/1000);
-        const result=await SidecarStreams.zapHistory({sources,query,accept,filter:partial?filter:{...filter,since:Math.max(0,watermark-2)},signal:controller.signal});
-        if(!current())return;
-        loading=false;partial=!result.complete;answered=result.answered;truncated=!!result.truncated;if(!partial)watermark=before;paint();
-        zapHistoryTimer=setTimeout(()=>{if(!current())return;live.close();live=subscribe();recover().catch(()=>{});},60000);
-      };
-      // The second scan reads more relays once the first has answered, so the player is never kept
-      // waiting on it. It pulses the total until it is done or its deadline passes.
-      const extend=async()=>{
-        if(!current())return;
-        const more=session.extended ? [] : SidecarStreams.extraZapRelays({known:sources,hints});
-        if(!more.length){extending=false;paint();return;}
-        const stop=new AbortController(),abort=()=>stop.abort();
-        controller.signal.addEventListener('abort',abort,{once:true});
-        const cap=setTimeout(abort,ZAP_EXTRA_DEADLINE);
-        try {
-          for(let i=0;i<more.length && !stop.signal.aborted;i+=ZAP_EXTRA_BATCH) {
-            const result=await SidecarStreams.zapHistory({sources:more.slice(i,i+ZAP_EXTRA_BATCH),query:(relay,request)=>SidecarStreams.relayPage(active,relay,request,stop.signal),accept,filter,signal:stop.signal});
-            if(!current())return;
-            answered+=result.answered;truncated=truncated || !!result.truncated;paint();
-          }
-          if(!stop.signal.aborted)session.extended=true;
-        } finally {
-          clearTimeout(cap);controller.signal.removeEventListener('abort',abort);
-          if(current()){extending=false;paint();}
-        }
-      };
-      await recover();
-      await extend();
+      await SidecarStreams.watchZaps({item,session,pool:active,signal:controller.signal,sources:SidecarStreams.zapSources(item,relays),
+        verify:NostrTools.verifyEvent,request:fetch,current,onState:paint,
+        onReceipts:(state,animate)=>{window.dispatchEvent(new CustomEvent('sidecar-stream-zaps'));paint(state,animate);},
+        schedule:(fn,ms)=>{zapHistoryTimer=setTimeout(fn,ms);}});
     } catch (_) {
       active.destroy();if(!current())return;
-      loading=false;extending=false;partial=true;paint();
       if(attempt<2)zapRetryTimer=setTimeout(()=>{zapRetryTimer=null;if(current())watchZaps(item,run,attempt+1);},[2000,5000][attempt]);
     }
   }
@@ -535,10 +468,11 @@
         hostPicture: selectedHost && avatar && !avatar.hidden ? avatar.src : '',
         position,
         // A stream's chat goes with it: its address and the relays it names, the tab's
-        // chat reads and writes it there (watch-chat.js). A typed address and the fire
-        // have none.
+        // chat reads and writes it there (watch-chat.js), and its host, whose zaps the
+        // chat shows. A typed address and the fire have none.
         chat: (kind === 'live' || kind === 'replay') && /^30311:[a-f0-9]{64}:/.test(selectedEvent?.key || '')
-          ? { address: selectedEvent.key, relays: (selectedEvent.relays || []).filter((u) => typeof u === 'string' && /^wss:\/\/[^\s"'<>\\]{1,200}$/i.test(u)).slice(0, 6) }
+          ? { address: selectedEvent.key, relays: (selectedEvent.relays || []).filter((u) => typeof u === 'string' && /^wss:\/\/[^\s"'<>\\]{1,200}$/i.test(u)).slice(0, 6),
+            ...(/^[a-f0-9]{64}$/.test(selectedHost || '') ? { host: selectedHost } : {}) }
           : null,
         at: Date.now(),
       };

@@ -155,7 +155,14 @@ html.reduce-balance-motion .watch-chat { transition: none; }
   .watch-chat .stream-chat-author { display: inline; }
   .watch-chat .stream-chat-author { max-width: none; font-weight: 700; color: #fff; }
   .watch-chat .stream-chat-author > .stream-chat-avatar, .watch-chat .stream-chat-author img { display: none; }
-  .watch-chat .stream-chat-time, .watch-chat .stream-chat-more, .watch-chat .stream-top-zappers { display: none; }
+  .watch-chat .stream-chat-time, .watch-chat .stream-chat-more { display: none; }
+  /* A zap reads as a message does: who, then how much, then what they said, wrapping. */
+  .watch-chat .stream-chat-zap .stream-chat-author { max-width: none; font-size: inherit; }
+  .watch-chat .stream-chat-zap-amount { margin-inline-start: 6px; }
+  .watch-chat .stream-chat-zap .stream-chat-body { white-space: normal; font-size: inherit; }
+  /* The top zappers, a row over the messages with no rule under it. */
+  .watch-chat .stream-top-zappers { padding: 0 0 6px; border-bottom: 0; }
+  .watch-chat .stream-top-zapper { text-shadow: none; }
   .watch-chat .stream-chat-body { display: inline; margin: 0; -webkit-line-clamp: none; }
   .watch-chat .stream-chat-parent { display: block; font-size: 12px; color: var(--muted); }
   .watch-chat .stream-chat-reactions:not(:empty) { margin-top: 3px; }
