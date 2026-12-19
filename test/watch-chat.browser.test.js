@@ -158,7 +158,7 @@ test('Watch in a tab sends a live stream’s chat with it', { ...opts, skip: opt
   } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
   try {
     const now = Math.floor(Date.now() / 1000);
-    x.put({ kind: 30311, created_at: now - 30, content: '', tags: [['d', 'harbor'], ['title', 'Morning at the harbor'], ['status', 'live'],
+    const live = x.put({ kind: 30311, created_at: now - 30, content: '', tags: [['d', 'harbor'], ['title', 'Morning at the harbor'], ['status', 'live'],
       ['streaming', 'https://127.0.0.1:9/live.m3u8'], ['starts', String(now - 600)], ['relays', 'wss://chat.test', 'ws://192.168.1.5:7777']] }, 'bea');
     
     await x.reload();
@@ -178,7 +178,8 @@ test('Watch in a tab sends a live stream’s chat with it', { ...opts, skip: opt
     const stored = await x.waitFor(`chrome.storage.session.get('sidecar_watch_request').then((o) => o.sidecar_watch_request && JSON.stringify(o.sidecar_watch_request))`);
     const req = JSON.parse(stored);
     assert.equal(req.kind, 'live');
-    assert.deepEqual(req.chat, { address: `30311:${x.bea}:harbor`, relays: ['wss://chat.test'], host: x.bea }, 'the chat did not go with the stream, or kept a relay that is not wss');
+    // With the version it was playing, for the tab's head: its viewers (none reported here) and status.
+    assert.deepEqual(req.chat, { address: `30311:${x.bea}:harbor`, relays: ['wss://chat.test'], host: x.bea, id: live.id, status: 'live', viewers: null }, 'the chat did not go with the stream, or kept a relay that is not wss');
   } finally {
     if (x) x.close();
   }

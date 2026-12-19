@@ -158,7 +158,8 @@
     window.SidecarStreams.watchZaps({
       item: { key: item.key, host: item.host, relays: item.relays }, session, pool: zapPool, signal: controller.signal,
       verify: NT.verifyEvent, current,
-      onReceipts: () => window.dispatchEvent(new CustomEvent('sidecar-stream-zaps')),
+      onState: (st) => { zapState = st; paintZapTotal(); },
+      onReceipts: (st) => { zapState = st; paintZapTotal(); window.dispatchEvent(new CustomEvent('sidecar-stream-zaps')); },
     }).catch(() => {
       if (!current()) return;
       zapPool.destroy(); zapWatch = null;
@@ -166,6 +167,72 @@
       if (attempt < 2) zapRetry = setTimeout(() => { zapRetry = null; if (!zapWatch) watchZaps(attempt + 1); }, [2000, 5000][attempt]);
     });
   }
+
+  // ---- the head's stats: the zap total by its bolt, and the reported viewers ----
+  // As the panel's player shows them (streams.js): the total compact, with the mark that says
+  // whether it is still being counted or may be missing receipts; the viewers as the stream's
+  // event reports them, gone once it has ended or when it does not say.
+  let zapState = null;
+  function paintZapTotal() {
+    const bolt = $('watch-zap'), output = $('watch-zap-total');
+    if (!bolt || !output) return;
+    bolt.hidden = !(item && item.host);
+    const session = zapSession();
+    if (bolt.hidden || !session) { output.hidden = true; output.textContent = ''; return; }
+    const st = zapState || { loading: false, extending: false, answered: 0, truncated: false };
+    const counting = !!(st.loading || st.extending);
+    const count = session.totals.count;
+    const mark = window.SidecarStreams.zapTotalMark({ count, loading: counting, answered: st.answered, truncated: st.truncated });
+    const text = count ? I18N.fmtNum(session.totals.msats / 1000, { notation: 'compact', maximumFractionDigits: 1 }) + mark : mark;
+    output.hidden = !text;
+    output.textContent = text;
+    output.classList.toggle('stream-zap-counting', counting && !!count);
+    let title = counting ? t('Loading verified zap history…')
+      : window.SidecarStreams.zapTotalUncertain(st) ? t('Zap history incomplete; retrying available relays.')
+      : t('Verified zaps observed on available relays; other receipts may exist.');
+    if (count) title += ' ' + t('{{sats}} sats · {{count}} zaps observed for this event', { sats: I18N.fmtNum(session.totals.msats / 1000), count: I18N.fmtNum(count) });
+    output.title = title;
+  }
+  // The stream's own event, read here and followed as the host publishes new versions: a
+  // public read, kept up whether or not Sidecar is locked.
+  let stats = null, statsSub = null;
+  function paintViewers() {
+    const el = $('watch-viewers');
+    if (!el) return;
+    el.hidden = !stats || stats.status === 'ended' || stats.viewers == null;
+    if (el.hidden) { el.textContent = ''; return; }
+    el.textContent = I18N.fmtNum(stats.viewers);
+    el.title = t('Reported viewers');
+    el.setAttribute('aria-label', t('Reported viewers: {{count}}', { count: I18N.fmtNum(stats.viewers) }));
+  }
+  function stopStats() { try { statsSub?.close(); } catch (_) {} statsSub = null; }
+  function watchStats() {
+    stopStats();
+    stats = item ? { updated: 0, id: item.id, viewers: item.viewers, status: item.status } : null;
+    paintViewers();
+    const match = item && /^30311:([a-f0-9]{64}):([^\n]{1,200})$/.exec(item.key);
+    if (!match) return;
+    const key = item.key;
+    const core = window.SidecarStreams;
+    const sources = [...new Set([...item.relays, ...(core.STREAM_RELAYS || [])])];
+    statsSub = getPool().subscribeMany(sources, { kinds: [30311], authors: [match[1]], '#d': [match[2]] }, {
+      onevent(event) {
+        if (!item || item.key !== key || !NT.verifyEvent(event)) return;
+        const next = core.parse(event);
+        if (!next || next.key !== key || !stats) return;
+        if (stats.updated > next.updated || (stats.updated === next.updated && stats.id && stats.id <= next.id)) return;
+        stats = { updated: next.updated, id: next.id, viewers: next.viewers, status: next.status };
+        item.id = next.id;
+        paintViewers();
+      },
+    });
+  }
+  // The bolt: a zap for the host of this stream, asked of the panel, which waits for an
+  // unlock if Sidecar is locked (sidepanel.js, takeZapRequest).
+  $('watch-zap')?.addEventListener('click', () => {
+    if (!item || !HEX.test(item.host || '')) return;
+    askPanelToZap({ pubkey: item.host, stream: { address: item.key, ...(HEX.test(item.id || '') ? { id: item.id } : {}) } });
+  });
 
   // The page's profiles, as the chat asks for them.
   function remember(key, profile) { if (profile) profiles.set(key, profile); }
@@ -347,6 +414,7 @@
 
   function sync() {
     watchZaps();
+    paintZapTotal();
     if (!chat) return;
     chat.sync();
     if (item && !locked() && !dismissed) chat.open(); else if (!item || locked()) chat.close();
@@ -359,8 +427,11 @@
       const key = next && next.address;
       if ((item && item.key) === key) return;
       chat?.close();
-      item = key ? { key, relays: next.relays, host: next.host || null } : null;
+      item = key ? { key, relays: next.relays, host: next.host || null, id: next.id || null, viewers: next.viewers ?? null, status: next.status || null } : null;
       dismissed = false;
+      zapState = null;
+      watchStats();
+      paintZapTotal();
       if (!chat) {
         chat = window.SidecarStreamChat.mount(null, () => item, () => !!item && !locked(), null,
           () => [...(zapSession()?.rows.values() || [])], () => window.SidecarStreams.topZappers(zapSession()?.totals),
@@ -385,5 +456,5 @@
   window.addEventListener('focus', () => { refreshState(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshState(); });
   try { chrome.tabs.getCurrent((tab) => { void chrome.runtime.lastError; windowId = tab ? tab.windowId : null; }); } catch (_) {}
-  window.addEventListener('pagehide', () => { chat?.destroy(); stopZaps(); pool?.destroy(); });
+  window.addEventListener('pagehide', () => { chat?.destroy(); stopZaps(); stopStats(); pool?.destroy(); });
 })();

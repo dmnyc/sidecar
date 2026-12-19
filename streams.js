@@ -164,11 +164,17 @@
     onOpen:()=>{returnToChat=document.documentElement.classList.contains('stream-chat-active');chat?.close();clearTimeout(feedCloseTimer);disconnect();directory.hidden=true;setFeedExpanded(false);},
     onClose:()=>{if(returnToChat)chat?.open();returnToChat=false;},
     share:{available:()=>canShare(),run:()=>shareNowPlaying()}});
+  // The watch tab's player, as it reports itself (watch.js, sidecar_watch_playing): the
+  // panel stops its own player when it hands the video over, and the icon still glows for it.
+  let tabPlaying = null;
   function syncEntryStreaming() {
     if (!entry) return;
     const videoLive = selected && !musicMode && video && !video.paused && !video.ended;
     const audioLive = selected && musicMode && audio && !audio.paused && !audio.ended;
-    entry.classList.toggle('is-streaming', Boolean(enabled && (videoLive || audioLive)));
+    entry.classList.toggle('is-streaming', Boolean(enabled && (videoLive || audioLive || tabPlaying)));
+    // The fire burning in the tab turns the mast to its flame, as it does here.
+    const burning = root.classList.contains('stream-yule') && !video.paused && !video.ended;
+    entry.classList.toggle('is-fireside', Boolean(burning || (enabled && tabPlaying && tabPlaying.kind === 'yule')));
   }
   function syncVisibility() {
     chat?.sync();
@@ -247,7 +253,7 @@
     document.getElementById('stream-info').hidden = true;
     document.getElementById('stream-viewers').hidden = true;
     root.classList.remove('stream-pip', 'stream-music', 'stream-radio', 'stream-audio-playing', 'stream-yule');
-    yuleCrackle?.stop(); video.loop = false; entry?.classList.remove('is-fireside');
+    yuleCrackle?.stop(); video.loop = false;
     generation++;
     if (hls) { hls.destroy(); hls = null; }
     if (radioHls) { radioHls.destroy(); radioHls = null; }
@@ -416,7 +422,7 @@
   function syncYuleCrackle() {
     // While the fire burns, the topbar's broadcast mast becomes a glowing flame (streams.css).
     const burning = root.classList.contains('stream-yule') && !video.paused && !video.ended;
-    entry?.classList.toggle('is-fireside', burning);
+    syncEntryStreaming();
     if (!yuleCrackle) return;
     if (!burning) { yuleCrackle.stop(); return; }
     yuleCrackle.setVolume(video.muted ? 0 : video.volume);
@@ -472,7 +478,9 @@
         // chat shows. A typed address and the fire have none.
         chat: (kind === 'live' || kind === 'replay') && /^30311:[a-f0-9]{64}:/.test(selectedEvent?.key || '')
           ? { address: selectedEvent.key, relays: (selectedEvent.relays || []).filter((u) => typeof u === 'string' && /^wss:\/\/[^\s"'<>\\]{1,200}$/i.test(u)).slice(0, 6),
-            ...(/^[a-f0-9]{64}$/.test(selectedHost || '') ? { host: selectedHost } : {}) }
+            ...(/^[a-f0-9]{64}$/.test(selectedHost || '') ? { host: selectedHost } : {}),
+            // The head's viewers until the tab reads the event itself, and the version a zap names.
+            id: selectedEvent.id, viewers: selectedEvent.viewers, status: selectedEvent.status }
           : null,
         at: Date.now(),
       };
@@ -493,6 +501,34 @@
     } finally { watchHandoff = false; }
   }
   watchTab?.addEventListener('click', () => { watchInTab(); });
+  // Trusted only while the tab it names is there: a tab that crashed never cleared its flag,
+  // and that flag must not light the icon until the browser restarts.
+  const WATCH_PLAYING_KEY = 'sidecar_watch_playing';
+  let tabPlayingRead = 0;
+  async function readTabPlaying(raw) {
+    const run = ++tabPlayingRead;
+    let next = null;
+    if (raw && typeof raw === 'object' && raw.playing === true && Number.isInteger(raw.tabId)) {
+      const alive = await new Promise((resolve) => {
+        try { chrome.tabs.get(raw.tabId, (tab) => { void chrome.runtime.lastError; resolve(!!tab); }); } catch (_) { resolve(false); }
+      });
+      if (alive) next = { tabId: raw.tabId, kind: typeof raw.kind === 'string' ? raw.kind : null };
+      else Promise.resolve(chrome.storage.session.remove(WATCH_PLAYING_KEY)).catch(() => {});
+    }
+    if (run !== tabPlayingRead) return;
+    tabPlaying = next;
+    syncEntryStreaming();
+  }
+  if (typeof chrome !== 'undefined' && chrome.storage?.session && chrome.storage.onChanged) {
+    Promise.resolve(chrome.storage.session.get(WATCH_PLAYING_KEY)).then((got) => readTabPlaying(got && got[WATCH_PLAYING_KEY]), () => {});
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === 'session' && changes[WATCH_PLAYING_KEY]) readTabPlaying(changes[WATCH_PLAYING_KEY].newValue);
+    });
+    // A tab closed without its page saying so: the flag goes with it.
+    chrome.tabs?.onRemoved?.addListener((tabId) => {
+      if (tabPlaying && tabPlaying.tabId === tabId) { tabPlaying = null; syncEntryStreaming(); Promise.resolve(chrome.storage.session.remove(WATCH_PLAYING_KEY)).catch(() => {}); }
+    });
+  }
   // Firefox's player keeps a fullscreen button the sidebar refuses. A refused fullscreen of
   // this video means someone asked for it, so they get the tab where it works.
   document.addEventListener?.('fullscreenerror', (e) => {

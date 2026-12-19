@@ -3328,8 +3328,9 @@
   });
 
   // A ZAP ASKED FOR IN THE WATCH TAB. The tab has no wallet: its Zap opens this panel and
-  // leaves the message (or, for a zap row, the person) in session storage, and the panel
-  // opens the same zap sheet its own chat does. Locked, or behind an approval, it waits for
+  // leaves the message (or, for a zap row, the person; for the bolt in its head, the host
+  // and the stream) in session storage, and the panel opens the same zap sheet its own chat
+  // or its player's bolt does. Locked, or behind an approval, it waits for
   // the panel to be ready (refresh() asks again); one left longer than two minutes is
   // dropped, so a zap is never offered long after it was asked for. Each window's panel
   // takes only its own window's request.
@@ -3352,8 +3353,13 @@
       const chat = window.SidecarStreamChatAccount;
       if (!chat.identity()) return; // locked, an approval up, or no account yet: it waits
       await chrome.storage.session.remove(ZAP_REQUEST_KEY).catch(() => {});
-      const event = req.event;
+      const event = req.event, stream = req.stream;
       if (event && typeof event === 'object' && event.pubkey === req.pubkey) chat.zap(event);
+      // The tab's bolt: the host, for the stream, in the same sheet the player's bolt opens.
+      else if (!event && stream && typeof stream === 'object' && /^[a-f0-9]{64}$/.test(req.pubkey || '')
+        && typeof stream.address === 'string' && /^30311:[a-f0-9]{64}:[^\n]{1,200}$/.test(stream.address)) {
+        openProfileSheet(req.pubkey, { zap: true, streamEvent: { address: stream.address, ...(/^[a-f0-9]{64}$/.test(stream.id || '') ? { id: stream.id } : {}) } });
+      }
       else if (!event) chat.zapRecipient(req.pubkey);
     } finally {
       zapRequestBusy = false;
