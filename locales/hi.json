@@ -3038,5 +3038,11 @@
   "Optional message (e.g. ⚡)": "वैकल्पिक संदेश (जैसे: ⚡)",
   "Settings sync": "सेटिंग सिंक",
   "Encrypted preferences saved to your relays so themes, zap defaults, and custom clients follow you across browsers. Keys, PINs, wallets, and Auto Zaps stay local.": "एन्क्रिप्टेड प्राथमिकताएँ आपके रिले पर सहेजी जाती हैं, ताकि थीम, ज़ैप डिफ़ॉल्ट और कस्टम क्लाइंट हर ब्राउज़र में आपके साथ रहें। कुंजियाँ, PIN, वॉलेट और ऑटो ज़ैप लोकल रहते हैं।",
-  "Sync settings across browsers": "सभी ब्राउज़र में सेटिंग सिंक करें"
+  "Sync settings across browsers": "सभी ब्राउज़र में सेटिंग सिंक करें",
+  "Watch in a tab": "टैब में देखें",
+  "Watch in Sidecar": "Sidecar में देखें",
+  "Nothing is playing": "कुछ नहीं चल रहा है",
+  "Choose a stream in Sidecar’s panel, then Watch in a tab.": "Sidecar पैनल में कोई स्ट्रीम चुनें, फिर ‘टैब में देखें’।",
+  "Could not open a tab. Try again.": "टैब नहीं खुल सका। फिर कोशिश करें।",
+  "{{title}} · Sidecar": "{{title}} · Sidecar"
 }

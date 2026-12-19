@@ -3038,5 +3038,11 @@
   "Optional message (e.g. ⚡)": "Προαιρετικό μήνυμα (π.χ. ⚡)",
   "Settings sync": "Συγχρονισμός ρυθμίσεων",
   "Encrypted preferences saved to your relays so themes, zap defaults, and custom clients follow you across browsers. Keys, PINs, wallets, and Auto Zaps stay local.": "Κρυπτογραφημένες προτιμήσεις αποθηκευμένες στα relay σας, ώστε τα θέματα, οι προεπιλογές zap και οι προσαρμοσμένες εφαρμογές-πελάτες να σας ακολουθούν σε κάθε πρόγραμμα περιήγησης. Τα κλειδιά, τα PIN, τα πορτοφόλια και τα Αυτόματα Zap παραμένουν τοπικά.",
-  "Sync settings across browsers": "Συγχρονισμός ρυθμίσεων μεταξύ προγραμμάτων περιήγησης"
+  "Sync settings across browsers": "Συγχρονισμός ρυθμίσεων μεταξύ προγραμμάτων περιήγησης",
+  "Watch in a tab": "Παρακολούθηση σε καρτέλα",
+  "Watch in Sidecar": "Παρακολούθηση στο Sidecar",
+  "Nothing is playing": "Δεν παίζει τίποτα",
+  "Choose a stream in Sidecar’s panel, then Watch in a tab.": "Επιλέξτε μια ροή στο πλαίσιο του Sidecar και μετά «Παρακολούθηση σε καρτέλα».",
+  "Could not open a tab. Try again.": "Δεν ήταν δυνατό το άνοιγμα καρτέλας. Δοκιμάστε ξανά.",
+  "{{title}} · Sidecar": "{{title}} · Sidecar"
 }

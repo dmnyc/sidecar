@@ -3144,5 +3144,11 @@
   "Optional message (e.g. ⚡)": "Messaggio facoltativo (es. ⚡)",
   "Settings sync": "Sincronizzazione delle impostazioni",
   "Encrypted preferences saved to your relays so themes, zap defaults, and custom clients follow you across browsers. Keys, PINs, wallets, and Auto Zaps stay local.": "Preferenze cifrate salvate sui tuoi relay, così temi, impostazioni predefinite degli zap e client personalizzati ti seguono da un browser all’altro. Chiavi, PIN, wallet e Auto Zap restano in locale.",
-  "Sync settings across browsers": "Sincronizza le impostazioni tra i browser"
+  "Sync settings across browsers": "Sincronizza le impostazioni tra i browser",
+  "Watch in a tab": "Guarda in una scheda",
+  "Watch in Sidecar": "Guarda in Sidecar",
+  "Nothing is playing": "Nessuna riproduzione in corso",
+  "Choose a stream in Sidecar’s panel, then Watch in a tab.": "Scegli uno stream nel pannello di Sidecar, poi «Guarda in una scheda».",
+  "Could not open a tab. Try again.": "Impossibile aprire una scheda. Riprova.",
+  "{{title}} · Sidecar": "{{title}} · Sidecar"
 }

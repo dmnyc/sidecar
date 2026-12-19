@@ -3038,5 +3038,11 @@
   "Optional message (e.g. ⚡)": "پیام اختیاری (مثلاً ⚡)",
   "Settings sync": "همگام‌سازی تنظیمات",
   "Encrypted preferences saved to your relays so themes, zap defaults, and custom clients follow you across browsers. Keys, PINs, wallets, and Auto Zaps stay local.": "ترجیحات رمزگذاری‌شده روی ریلی‌های شما ذخیره می‌شوند تا پوسته‌ها، پیش‌فرض‌های Zap و کلاینت‌های سفارشی در همهٔ مرورگرها همراهتان باشند. کلیدها، PINها، کیف پول‌ها و Auto Zaps محلی می‌مانند.",
-  "Sync settings across browsers": "همگام‌سازی تنظیمات در همهٔ مرورگرها"
+  "Sync settings across browsers": "همگام‌سازی تنظیمات در همهٔ مرورگرها",
+  "Watch in a tab": "تماشا در یک تب",
+  "Watch in Sidecar": "تماشا در Sidecar",
+  "Nothing is playing": "چیزی در حال پخش نیست",
+  "Choose a stream in Sidecar’s panel, then Watch in a tab.": "یک پخش را در پنل Sidecar انتخاب کنید، سپس «تماشا در یک تب».",
+  "Could not open a tab. Try again.": "تب باز نشد. دوباره تلاش کنید.",
+  "{{title}} · Sidecar": "{{title}} · Sidecar"
 }

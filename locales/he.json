@@ -3144,5 +3144,11 @@
   "Optional message (e.g. ⚡)": "הודעה אופציונלית (למשל ⚡)",
   "Settings sync": "סנכרון הגדרות",
   "Encrypted preferences saved to your relays so themes, zap defaults, and custom clients follow you across browsers. Keys, PINs, wallets, and Auto Zaps stay local.": "העדפות מוצפנות שנשמרות בריליים שלכם, כך שערכות נושא, ברירות מחדל של Zap ולקוחות מותאמים אישית עוברים איתכם בין דפדפנים. מפתחות, קודי PIN, ארנקים ו-Zaps אוטומטיים נשארים מקומיים.",
-  "Sync settings across browsers": "סנכרון הגדרות בין דפדפנים"
+  "Sync settings across browsers": "סנכרון הגדרות בין דפדפנים",
+  "Watch in a tab": "צפייה בלשונית",
+  "Watch in Sidecar": "צפייה ב־Sidecar",
+  "Nothing is playing": "שום דבר לא מתנגן",
+  "Choose a stream in Sidecar’s panel, then Watch in a tab.": "בחרו שידור בלוח של Sidecar, ואז ״צפייה בלשונית״.",
+  "Could not open a tab. Try again.": "לא ניתן היה לפתוח לשונית. נסו שוב.",
+  "{{title}} · Sidecar": "{{title}} · Sidecar"
 }

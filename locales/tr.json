@@ -3038,5 +3038,11 @@
   "Optional message (e.g. ⚡)": "İsteğe bağlı mesaj (ör. ⚡)",
   "Settings sync": "Ayar eşitleme",
   "Encrypted preferences saved to your relays so themes, zap defaults, and custom clients follow you across browsers. Keys, PINs, wallets, and Auto Zaps stay local.": "Şifrelenmiş tercihler relay’lerinize kaydedilir; böylece temalar, zap varsayılanları ve özel istemciler tarayıcıdan tarayıcıya sizinle gelir. Anahtarlar, PIN’ler, cüzdanlar ve Otomatik Zap yerelde kalır.",
-  "Sync settings across browsers": "Ayarları tarayıcılar arasında eşitle"
+  "Sync settings across browsers": "Ayarları tarayıcılar arasında eşitle",
+  "Watch in a tab": "Sekmede izle",
+  "Watch in Sidecar": "Sidecar’da izle",
+  "Nothing is playing": "Hiçbir şey oynatılmıyor",
+  "Choose a stream in Sidecar’s panel, then Watch in a tab.": "Sidecar panelinde bir yayın seçin, ardından “Sekmede izle”ye basın.",
+  "Could not open a tab. Try again.": "Sekme açılamadı. Tekrar deneyin.",
+  "{{title}} · Sidecar": "{{title}} · Sidecar"
 }

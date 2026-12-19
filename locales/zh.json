@@ -2932,5 +2932,11 @@
   "Optional message (e.g. ⚡)": "可选留言（例如 ⚡）",
   "Settings sync": "设置同步",
   "Encrypted preferences saved to your relays so themes, zap defaults, and custom clients follow you across browsers. Keys, PINs, wallets, and Auto Zaps stay local.": "偏好设置会加密保存到你的 relay，让主题、zap 默认值和自定义客户端在不同浏览器间跟随你。密钥、PIN、钱包和自动 zap 仅保留在本地。",
-  "Sync settings across browsers": "在不同浏览器间同步设置"
+  "Sync settings across browsers": "在不同浏览器间同步设置",
+  "Watch in a tab": "在标签页中观看",
+  "Watch in Sidecar": "在 Sidecar 中观看",
+  "Nothing is playing": "当前没有播放内容",
+  "Choose a stream in Sidecar’s panel, then Watch in a tab.": "在 Sidecar 面板中选择直播，然后点“在标签页中观看”。",
+  "Could not open a tab. Try again.": "无法打开标签页。请重试。",
+  "{{title}} · Sidecar": "{{title}} · Sidecar"
 }
