@@ -534,6 +534,12 @@
         hostHref: selectedHost && hostLink ? hostLink.href : '',
         hostPicture: selectedHost && avatar && !avatar.hidden ? avatar.src : '',
         position,
+        // A stream's chat goes with it: its address and the relays it names, the tab's
+        // chat reads and writes it there (watch-chat.js). A typed address and the fire
+        // have none.
+        chat: (kind === 'live' || kind === 'replay') && /^30311:[a-f0-9]{64}:/.test(selectedEvent?.key || '')
+          ? { address: selectedEvent.key, relays: (selectedEvent.relays || []).filter((u) => typeof u === 'string' && /^wss:\/\/[^\s"'<>\\]{1,200}$/i.test(u)).slice(0, 6) }
+          : null,
         at: Date.now(),
       };
       try { await chrome.storage.session.set({ [WATCH_REQUEST_KEY]: request }); }

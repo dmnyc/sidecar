@@ -118,14 +118,18 @@
     const excerpt=document.createElement('blockquote');excerpt.textContent=contentParts(event.content,NostrTools.nip19.decode).map(part=>part.pubkey?'@'+nameFor(part.pubkey):part.entity?(part.type==='naddr'?SidecarI18n.t('Linked event'):SidecarI18n.t('Linked note')):part.text).join('');excerpt.dir='auto';excerpt.title=event.content;
     context.append(label,excerpt);return context;
   }
-  function mount(directory, getItem, allowed, onOpen, getZaps=()=>[], getTopZappers=()=>[]) {
+  // `opts` places the chat somewhere other than the panel: `toggleSlot` takes its button,
+  // `host` its pane, and `inline` leaves the pane in the page's flow instead of sizing it
+  // over the panel. Zap, mute and a person's profile are offered only where the bridge
+  // provides them, so a page without the panel's sheets shows no button that does nothing.
+  function mount(directory, getItem, allowed, onOpen, getZaps=()=>[], getTopZappers=()=>[], opts={}) {
     const {t}=SidecarI18n;
     const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n;};
     const toggle=el('button','icon-btn');toggle.type='button';toggle.id='stream-chat-toggle';
     toggle.setAttribute('aria-label',t('Stream chat'));toggle.title=t('Stream chat');
     toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','stream-chat-panel');
     toggle.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z"/></svg>';
-    document.getElementById('stream-info').append(toggle);
+    (opts.toggleSlot || document.getElementById('stream-info')).append(toggle);
     const pane=el('section','stream-chat');pane.id='stream-chat-panel';pane.setAttribute('aria-label',t('Stream chat'));pane.hidden=true;
     const older=el('button','ghost',t('Older messages')),log=el('div','stream-chat-log'),newer=el('button','ghost',t('New messages'));
     const leaders=el('div','stream-top-zappers');leaders.setAttribute('aria-label',t('Top zappers'));leaders.setAttribute('role','region');leaders.tabIndex=0;leaders.hidden=true;
@@ -163,7 +167,7 @@
     const replyText=el('span'),cancelReply=el('button','icon-btn');
     cancelReply.type='button';cancelReply.setAttribute('aria-label',t('Cancel reply'));cancelReply.title=t('Cancel reply');
     cancelReply.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
-    replyLabel.append(replyText,cancelReply);replyLabel.hidden=true;send.type='submit';form.append(identityRow,replyLabel,input,send);pane.append(leaders,log,newer,form);document.body.append(pane);
+    replyLabel.append(replyText,cancelReply);replyLabel.hidden=true;send.type='submit';form.append(identityRow,replyLabel,input,send);pane.append(leaders,log,newer,form);(opts.host || document.body).append(pane);
     let pool=null,sub=null,model=null,run=0,reply=null,account=null,busy=false,historyBusy=false,profiles=new Map(),abort=null,retryTimer=null,paintTimer=null;
     let retryAttempt=0,visibleLimit=50,profileRetry=null,noticeTimer=null,reactions=new Reactions(),reactionPicker=null,reactionTimer=null;
     // The spam check (bridge().judge): messages it folded, messages asked about already, and
@@ -199,7 +203,7 @@
     const changedProfiles=new Set(),avatarNodes=new Map();let leaderSignature=null;
     const bridge=()=>root.SidecarStreamChatAccount;
     function sizeChat(){
-      if(pane.hidden)return;
+      if(pane.hidden || opts.inline)return;
       const top=document.getElementById('stream-dock').getBoundingClientRect().bottom;
       let bottom=window.innerHeight;
       for(const id of ['relax-status','mining-status']){
@@ -288,7 +292,7 @@
           link.onclick=e=>{if(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)return;e.preventDefault();bridge().openHashtag(part.hashtag).catch(()=>{});};
         }
         // Signed out there is no profile sheet to open, so the mention stays an ordinary link.
-        if(part.pubkey){link.dataset.pubkey=part.pubkey;if(account)link.onclick=e=>{e.preventDefault();bridge()?.profile(part.pubkey);};}
+        if(part.pubkey){link.dataset.pubkey=part.pubkey;if(account && bridge()?.profile)link.onclick=e=>{e.preventDefault();bridge()?.profile(part.pubkey);};}
         node.append(link);
       }
     }
@@ -328,7 +332,7 @@
       for(const entry of top){
         const name=displayName(entry.pubkey),button=el('button','stream-top-zapper');button.type='button';button.dataset.pubkey=entry.pubkey;button.dataset.sats=entry.sats;
         button.title=t('{{name}} · {{sats}} sats',{name,sats:SidecarI18n.fmtNum(entry.sats)});button.setAttribute('aria-label',button.title);
-        button.onclick=()=>bridge()?.profile(entry.pubkey);button.disabled=!account;
+        button.onclick=()=>bridge()?.profile(entry.pubkey);button.disabled=!account || !bridge()?.profile;
         button.append(avatar(profiles.get(entry.pubkey)?.picture,'leader:'+entry.pubkey));
         button.append(el('span',null,'⚡ '+SidecarI18n.fmtNum(entry.sats,{notation:'compact',maximumFractionDigits:1})));leaders.append(button);
       }
@@ -378,16 +382,16 @@
         }
         const row=el('article','stream-chat-message'),head=el('div','stream-chat-head'),profile=profiles.get(event.pubkey);
         row.id='stream-chat-'+event.id;
-        const author=el('button','stream-chat-author');author.type='button';author.dataset.pubkey=event.pubkey;author.dataset.avatarSlot='message:'+event.id;author.onclick=()=>bridge()?.profile(event.pubkey);author.disabled=!account;
+        const author=el('button','stream-chat-author');author.type='button';author.dataset.pubkey=event.pubkey;author.dataset.avatarSlot='message:'+event.id;author.onclick=()=>bridge()?.profile(event.pubkey);author.disabled=!account || !bridge()?.profile;
         const name=el('span','stream-chat-name',displayName(event.pubkey));name.dir='auto';author.append(name);author.title=displayName(event.pubkey);
         author.prepend(avatar(profile?.picture,author.dataset.avatarSlot));
         const time=el('time','stream-chat-time',SidecarI18n.fmtDate(date,{hour:'numeric',minute:'2-digit'}));time.dateTime=date.toISOString();time.title=SidecarI18n.fmtDate(date,{dateStyle:'full',timeStyle:'short'});
         const answer=el('button','icon-btn stream-chat-answer');answer.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 5-7 6 7 6M3 11h10a8 8 0 0 1 8 8"/></svg>';answer.type='button';answer.setAttribute('aria-label',t('Reply'));answer.onclick=()=>{reply=event;replyText.textContent=t('Replying to {{name}}',{name:profile?.name || author.textContent});replyLabel.hidden=false;input.focus();};
         const zap=el('button','icon-btn stream-chat-zap-action');zap.type='button';zap.setAttribute('aria-label',(event.kind===9735?t('Zap author'):t('Zap comment')));zap.title=zap.getAttribute('aria-label');
         const bolt=document.getElementById('stream-zap')?.querySelector('svg');if(bolt)zap.append(bolt.cloneNode(true));zap.onclick=()=>{if(allowed())bridge()?.zap(event);};
-        const actions=el('div','stream-chat-actions');actions.append(answer,zap);
+        const actions=el('div','stream-chat-actions');actions.append(answer);if(bridge()?.zap)actions.append(zap);
         // Mute, from the message: tap, then tap again within four seconds, as in the bell.
-        if((event.kind===1311 || event.kind===1111) && account && event.pubkey!==account){
+        if((event.kind===1311 || event.kind===1111) && account && event.pubkey!==account && bridge()?.mute){
           const who=profile?.name || displayName(event.pubkey),mute=el('button','icon-btn stream-chat-mute');mute.type='button';
           mute.setAttribute('aria-label',t('Mute {{name}}',{name:who}));mute.title=mute.getAttribute('aria-label');
           mute.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m23 9-6 6M17 9l6 6"/></svg>';

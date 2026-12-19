@@ -14,8 +14,9 @@
 // this tab is open plays here too, rather than opening another tab: the panel asks on a
 // BroadcastChannel whether a watch tab is open, and this one answers with its tab.
 //
-// Nothing here is an account's. The streams are public, the page talks to the background
-// only for the theme, and nothing on it signs, pays or posts.
+// The video is public and needs no account. A stream's chat comes with it, under the video
+// (watch-chat.js), and posting there signs through the worker for the account shown, as the
+// composer's tab does. Nothing here pays.
 (async function () {
   const SC = window.SidecarCore;
   const I18N = window.SidecarI18n;
@@ -157,6 +158,15 @@
   }
   video.addEventListener('playing', () => message(''));
 
+  // A stream's chat: its NIP-53 address and up to six wss:// relays it names.
+  function readChat(raw) {
+    if (!raw || typeof raw !== 'object' || typeof raw.address !== 'string') return null;
+    if (!/^30311:[a-f0-9]{64}:[^\n]{0,200}$/.test(raw.address)) return null;
+    const relays = (Array.isArray(raw.relays) ? raw.relays : [])
+      .filter((u) => typeof u === 'string' && /^wss:\/\/[^\s"'<>\\]{1,200}$/i.test(u)).slice(0, 6);
+    return { address: raw.address, relays };
+  }
+
   // What the panel left, checked before it is used: an HTTPS address and plain strings.
   function readRequest(raw) {
     if (!raw || typeof raw !== 'object') return null;
@@ -173,6 +183,7 @@
       hostHref: str(raw.hostHref, 300),
       hostPicture: str(raw.hostPicture, 1000),
       position: Number(raw.position),
+      chat: readChat(raw.chat),
     };
   }
 
@@ -184,6 +195,7 @@
     host.hidden = true;
     video.hidden = true;
     message(t('Choose a stream in Sidecar’s panel, then Watch in a tab.'));
+    window.SidecarWatchChat?.take(null);
   }
 
   function take(raw) {
@@ -193,6 +205,7 @@
     $('watch-cue').hidden = false;
     video.hidden = false;
     play(req);
+    window.SidecarWatchChat?.take(req.chat);
   }
 
   await I18N.ready;
