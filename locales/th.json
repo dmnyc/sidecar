@@ -1581,7 +1581,6 @@
   "Could not sync streams. Check your connection and try again.": "ซิงค์สตรีมไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
   "Stream categories": "หมวดหมู่สตรีม",
   "Upcoming": "กำลังจะมาถึง",
-  "Past": "ที่ผ่านมา",
   "That address is not a stream.": "address นั้นไม่ใช่สตรีม",
   "Enter a video link or a stream naddr.": "ใส่ลิงก์วิดีโอหรือ naddr ของสตรีม",
   "Looking…": "กำลังค้นหา…",

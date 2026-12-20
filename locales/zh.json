@@ -1581,7 +1581,6 @@
   "Could not sync streams. Check your connection and try again.": "无法同步直播。请检查网络连接后重试。",
   "Stream categories": "直播分类",
   "Upcoming": "即将开始",
-  "Past": "过往",
   "That address is not a stream.": "该地址不是直播。",
   "Enter a video link or a stream naddr.": "请输入视频链接或直播 naddr。",
   "Looking…": "查找中……",

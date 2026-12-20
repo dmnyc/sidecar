@@ -1639,7 +1639,6 @@
   "Could not sync streams. Check your connection and try again.": "Δεν ήταν δυνατός ο συγχρονισμός των ροών. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.",
   "Stream categories": "Κατηγορίες ροών",
   "Upcoming": "Επερχόμενες",
-  "Past": "Παλαιότερες",
   "That address is not a stream.": "Αυτή η διεύθυνση δεν είναι ροή.",
   "Enter a video link or a stream naddr.": "Εισαγάγετε σύνδεσμο βίντεο ή naddr ροής.",
   "Looking…": "Αναζήτηση…",

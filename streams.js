@@ -34,8 +34,8 @@
   const relays = ['wss://relay.damus.io', 'wss://relay.primal.net', 'wss://relay.ditto.pub'];
   const profileImages = new Map();
   let savedStreams = [], savedOnly = false, savedRevision = 0;
-  // The directory's filter ('all', 'video' or 'rooms') and search, shared by Live, Upcoming, Past
-  // and Saved for as long as the panel is open. Not stored.
+  // The directory's filter ('all', 'video' or 'rooms') and search, shared by Live's Now, Replays and
+  // Upcoming and by Saved, for as long as the panel is open. Not stored.
   let streamFilter = 'all', streamQuery = '', streamFilterBuilt = false;
   // THE VIDEO / AUDIO ROOM FILTER IS OFF for now. The only audio rooms announced on Nostr are
   // Corny Chat's, and few are worth finding, so a filter for them is a control with nothing behind
@@ -1843,8 +1843,13 @@
   const REVEAL_BATCH = 20;
   const reveal = { main: REVEAL_BATCH, more: REVEAL_BATCH };
   const listTotals = { main: 0, more: 0 };
-  let category = 'live', detailItem = null, detailScroll = 0;
-  const currentTab = () => category === 'music' && musicSubFilter === 'stations' && radioCore ? 'radio' : category;
+  // LIVE HOLDS THREE VIEWS: Now ('live'), Replays ('past') and Upcoming ('upcoming'), picked by the
+  // pills under the tabs. `category` is the view itself, so everything that reads it (history,
+  // the empty sentences, the Yule log card) is unchanged; the tab bar shows one Live tab for all
+  // three, and `liveView` is the one Live goes back to after Music or Radio.
+  const LIVE_VIEWS = ['live', 'past', 'upcoming'];
+  let category = 'live', liveView = 'live', detailItem = null, detailScroll = 0;
+  const currentTab = () => LIVE_VIEWS.includes(category) ? 'live' : category === 'music' && musicSubFilter === 'stations' && radioCore ? 'radio' : category;
   let historyLoaded = false, historyBusy = false;
   // A history scan that came back with nothing while more history remains. It is not retried on
   // its own: the list ends in a button, so the reader chooses to keep looking.
@@ -1931,7 +1936,7 @@
     const run=discoveryGeneration, view=category, extra=kind==='more';
     const current=()=>run===discoveryGeneration && view===category && !savedOnly && !detailItem;
     // Counted through the filter and search, so a filter nothing matches stops and asks to keep looking.
-    const known=()=>filterStreams(view==='past'?model.past():model.upcoming()).filter(item=>SidecarStreams.behindMore(item)===extra).length;
+    const known=()=>filterStreams(view==='past'?model.past():model.upcoming()).filter(item=>SidecarStreams.behindMore(item,view)===extra).length;
     const before=known();
     historyPaging=true;paint();
     try {
@@ -2182,7 +2187,10 @@
       if(item.room && item.url && item.status!=='ended'){const where=document.createElement('span');where.className='stream-result-time';where.textContent=t('Audio room on {{host}}',{host:new URL(item.url).hostname});copy.append(where);}
       if(!savedOnly && item.status!=='live') {
         const timing=document.createElement('span');timing.className='stream-result-time';timing.textContent=itemTiming(item);copy.append(timing);
-        if(item.status==='ended'){const state=document.createElement('span');state.className='stream-result-time';state.textContent=item.recording?t('Replay available'):t('No recording available.');copy.append(state);}
+        // Replays lists only streams with one, and the fold under it holds the ones without, so
+        // neither line says it again. Only a stream folded away for another reason (an untitled
+        // one, or a setup test) that does have a replay says so.
+        if(item.status==='ended' && item.recording && SidecarStreams.behindMore(item)){const state=document.createElement('span');state.className='stream-result-time';state.textContent=t('Replay available');copy.append(state);}
       }
       button.append(copy);
       button.addEventListener('click',()=>savedOnly ? openSaved(item) : openDirectoryItem(item));
@@ -3257,7 +3265,7 @@
     const more = document.getElementById('stream-more-list');
     const actions = directory.querySelector('.stream-directory-actions');
     more.replaceChildren(); more.hidden = true;
-    document.getElementById('stream-more-toggle').hidden = true;
+    document.getElementById('stream-more-toggle').hidden = true; paintEndedToggle(0);
     foot.more.hidden = true;
     if (musicControls) musicControls.hidden = !!musicReleaseDetail;
     actions.hidden = !!musicReleaseDetail;
@@ -3334,6 +3342,16 @@
     list.setAttribute('aria-busy', String(busy));
     scheduleEndCheck();
   }
+  // The row that ends Replays and opens the streams that ended without a replay: the fold More
+  // opens in the other views. `count` 0 hides it.
+  function paintEndedToggle(count) {
+    const toggle = document.getElementById('stream-ended-toggle');
+    if (!toggle) return;
+    toggle.hidden = !count;
+    if (!count) return;
+    toggle.querySelector('.stream-ended-count').textContent = SidecarI18n.fmtNum(count);
+    toggle.setAttribute('aria-label', tn('{{count}} stream ended without a replay', '{{count}} streams ended without a replay', count));
+  }
   function paint() {
     paintYuleCard();
     paintStreamFilter();
@@ -3344,7 +3362,7 @@
     const actions=directory.querySelector('.stream-directory-actions');
     actions.hidden=!!detailItem;
     if(detailItem){
-      list.replaceChildren();more.replaceChildren();foot.main.hidden=foot.more.hidden=true;
+      list.replaceChildren();more.replaceChildren();foot.main.hidden=foot.more.hidden=true;paintEndedToggle(0);
       detailItem=model.events.get(detailItem.key)||detailItem;more.hidden=true;document.getElementById('stream-advanced').hidden=true;drawDirectoryDetails(detailItem);return;
     }
     const all = savedOnly ? savedStreams : category==='upcoming' ? model.upcoming() : category==='past' ? model.past() : model.live();
@@ -3352,17 +3370,22 @@
     const items = filterStreams(all);
     // Behind More: streams with no title, and ones that look like a test of the setup. A stream
     // you saved is there because you chose it, so only the missing title moves it.
-    const behindMore = item => savedOnly ? item.title === 'Untitled livestream' : SidecarStreams.behindMore(item);
+    const behindMore = item => savedOnly ? item.title === 'Untitled livestream' : SidecarStreams.behindMore(item, category);
     const named = items.filter(item => !behindMore(item));
+    // In Replays the fold is the streams that ended without one, opened from a row at the end
+    // of the list rather than from More.
+    const replays = category === 'past' && !savedOnly;
     const untitled = items.filter(behindMore);
     listTotals.main=named.length;listTotals.more=untitled.length;
     if (!items.length) { const p=document.createElement('p');p.className='stream-empty';p.setAttribute('role','status');p.textContent=all.length ? filteredEmptyText() : savedOnly ? t('No favorite streams yet. Tap the star on a stream to save it here.') : (lookingForStreams || historyBusy) ? t('Looking for streams…') : category==='upcoming' ? t('No upcoming streams found.') : category==='past' ? t('No past streams found.') : t('No live streams found. Try refreshing.');list.replaceChildren(p); }
+    else if (!named.length && replays) { const p=document.createElement('p');p.className='stream-empty';p.setAttribute('role','status');p.textContent=(lookingForStreams || historyBusy) ? t('Looking for streams…') : t('No replays found.');list.replaceChildren(p); }
     else syncRows(list,named.slice(0,reveal.main));
     syncRows(more,untitled.slice(0,reveal.more));
     // Rows that left the lists are forgotten, so a long session does not hold every stream it saw.
     const keep=new Set([...named.slice(0,reveal.main),...untitled.slice(0,reveal.more)].map(item=>item.key));
     for(const key of [...rowCache.keys()])if(!keep.has(key))rowCache.delete(key);
-    document.getElementById('stream-more-toggle').hidden = !untitled.length;
+    document.getElementById('stream-more-toggle').hidden = !untitled.length || replays;
+    paintEndedToggle(replays && untitled.length ? untitled.length : 0);
     more.hidden = !untitled.length || !moreOpen;
     foot.main.hidden=false;foot.more.hidden=more.hidden;
     paintFoot('main',named.length);paintFoot('more',untitled.length);
@@ -3569,9 +3592,8 @@
     return svg;
   }
   const filters=document.createElement('div');filters.className='stream-category-tabs';filters.setAttribute('role','group');filters.setAttribute('aria-label',t('Stream categories'));
-  const categoryTabs = musicCore
-    ? [['live',t('Live')],['upcoming',t('Upcoming')],['past',t('Past')],['music',t('Music')],...(radioCore?[['radio',t('Radio')]]:[])]
-    : [['live',t('Live')],['upcoming',t('Upcoming')],['past',t('Past')]];
+  // Three tabs: Live (whose Now, Replays and Upcoming are the pills below), Music and Radio.
+  const categoryTabs = [['live',t('Live')],...(musicCore?[['music',t('Music')]]:[]),...(musicCore && radioCore?[['radio',t('Radio')]]:[])];
   for(const [value,label] of categoryTabs) {
     const button=document.createElement('button');button.type='button';
     button.setAttribute('data-category', value);
@@ -3588,7 +3610,8 @@
       if (currentTab() !== value) favoritesQuery = ''; // a favorites filter belongs to the tab it was typed in
       if (value === 'radio') { if (musicSubFilter !== 'stations') lastTrackSubFilter = musicSubFilter; musicSubFilter = 'stations'; }
       else if (value === 'music' && musicSubFilter === 'stations') musicSubFilter = lastTrackSubFilter;
-      directoryError('');category=(value==='radio'?'music':value);detailItem=null;savedOnly=false;moreOpen=false;paintMoreToggle();resetReveal();musicFavoritesOnly=false;musicReleaseDetail=null;
+      // Live goes back to the view it was left on.
+      directoryError('');category=(value==='radio'?'music':value==='live'?liveView:value);detailItem=null;savedOnly=false;moreOpen=false;paintMoreToggle();resetReveal();musicFavoritesOnly=false;musicReleaseDetail=null;
       syncDirectorySaveButtons();updateBackup();
       paintCategoryTabs();
       if (value === 'music' || value === 'radio') {
@@ -3599,13 +3622,34 @@
         else { paint(); if (musicSubFilter === 'following' && !musicFollows) loadFollowingMusic(); }
       } else {
         if (prevCategory === 'music' || !pool) discover();
-        else { paint(); if (value!=='live' && !historyLoaded) loadHistory(); }
+        else { paint(); if (category!=='live' && !historyLoaded) loadHistory(); }
       }
     };
     filters.append(button);
   }
   directory.insertBefore(filters,list);
-  // SEARCH AND FILTER FOR LIVE, UPCOMING, PAST AND SAVED, above the tabs. Music and Radio have
+  // LIVE'S VIEWS, as pills under the tabs, the way Music has Recent, Following and Releases.
+  const liveViews=document.createElement('div');liveViews.className='stream-music-subfilters stream-live-views';
+  liveViews.setAttribute('role','group');liveViews.setAttribute('aria-label',t('Live streams'));
+  for(const [value,label] of [['live',t('Now')],['past',t('Replays')],['upcoming',t('Upcoming')]]) {
+    const pill=document.createElement('button');pill.type='button';pill.className='stream-music-subfilter';pill.textContent=label;pill.setAttribute('data-view',value);
+    pill.addEventListener('click',()=>{
+      if(category===value)return;
+      category=liveView=value;
+      directoryError('');detailItem=null;savedOnly=false;moreOpen=false;paintMoreToggle();resetReveal();
+      syncDirectorySaveButtons();updateBackup();paintCategoryTabs();
+      if(!pool)discover();
+      else { paint(); if(value!=='live' && !historyLoaded) loadHistory(); }
+    });
+    liveViews.append(pill);
+  }
+  directory.insertBefore(liveViews,list);
+  function paintLiveViews() {
+    // Saved lists every saved stream whatever its state, so the views step aside there.
+    liveViews.hidden=!LIVE_VIEWS.includes(category) || savedOnly || !!detailItem;
+    for(const pill of liveViews.children)pill.setAttribute('aria-pressed',String(pill.getAttribute('data-view')===category));
+  }
+  // SEARCH AND FILTER FOR LIVE (NOW, REPLAYS, UPCOMING) AND SAVED, above the tabs. Music and Radio have
   // their own search, so the row hides there. The filter button opens a row of pills (the Music
   // tab's parts); a filter that is on colors the icon and fills its knobs, and while the pills are
   // closed a line says what is showing, with a way back to everything.
@@ -3652,6 +3696,7 @@
     streamSearchBlock.hidden=!!detailItem || (category==='music' && !savedOnly && !!musicCore);
     streamFilterControl.paint();
     streamFilterPills.hidden=!streamFilterControl.open;
+    paintLiveViews();
     for(const pill of streamFilterPillList)pill.setAttribute('aria-pressed',String(pill.getAttribute('data-filter')===streamFilter));
   }
   function paintCategoryTabs() {
@@ -4039,15 +4084,19 @@
     const toggle = document.getElementById('stream-more-toggle');
     toggle.setAttribute('aria-expanded', String(moreOpen));
     toggle.querySelector('.stream-more-label').textContent = moreOpen ? t('Less') : t('More');
+    document.getElementById('stream-ended-toggle')?.setAttribute('aria-expanded', String(moreOpen));
   }
   paintMoreToggle();
-  document.getElementById('stream-more-toggle').addEventListener('click', () => {
+  // More, and Replays' "Ended without a replay" row, open and shut the same fold.
+  function toggleMore() {
     moreOpen = !moreOpen;
     paint();
     document.getElementById('stream-more-list').hidden = !moreOpen;
     paintMoreToggle();
     if (moreOpen) revealContent(document.getElementById('stream-more-list'));
-  });
+  }
+  document.getElementById('stream-more-toggle').addEventListener('click', toggleMore);
+  document.getElementById('stream-ended-toggle')?.addEventListener('click', toggleMore);
   document.getElementById('stream-url-toggle').addEventListener('click', () => {
     const advanced = document.getElementById('stream-advanced');
     advanced.hidden = !advanced.hidden;

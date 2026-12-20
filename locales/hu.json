@@ -1639,7 +1639,6 @@
   "Could not sync streams. Check your connection and try again.": "A streamek szinkronizálása nem sikerült. Ellenőrizze a kapcsolatot, és próbálja újra.",
   "Stream categories": "Streamkategóriák",
   "Upcoming": "Közelgő",
-  "Past": "Korábbi",
   "That address is not a stream.": "Ez a cím nem stream.",
   "Enter a video link or a stream naddr.": "Adjon meg videóhivatkozást vagy stream-naddr-t.",
   "Looking…": "Keresés…",

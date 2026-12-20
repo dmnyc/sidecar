@@ -1755,7 +1755,6 @@
   "Could not sync streams. Check your connection and try again.": "Не удалось синхронизировать трансляции. Проверьте подключение и повторите попытку.",
   "Stream categories": "Категории трансляций",
   "Upcoming": "Предстоящие",
-  "Past": "Прошедшие",
   "That address is not a stream.": "Этот адрес не является трансляцией.",
   "Enter a video link or a stream naddr.": "Введите ссылку на видео или naddr трансляции.",
   "Looking…": "Поиск…",

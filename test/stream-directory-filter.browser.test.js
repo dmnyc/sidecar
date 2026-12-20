@@ -1,7 +1,7 @@
 'use strict';
 
 // THE STREAM DIRECTORY'S SEARCH AND FILTER. The real extension in Chrome: above the Live,
-// Upcoming, Past tabs sits a search field and a filter button. The button opens a row of pills
+// Music, Radio tabs sits a search field and a filter button. The button opens a row of pills
 // (All, Video, Audio rooms); a filter that is on colors the button's icon and fills its knobs,
 // and while the pills are closed a line says what is showing, with a way back to everything.
 // The search narrows the list by title as you type.

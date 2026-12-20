@@ -1697,7 +1697,6 @@
   "Could not sync streams. Check your connection and try again.": "Impossibile sincronizzare gli stream. Controlla la connessione e riprova.",
   "Stream categories": "Categorie di stream",
   "Upcoming": "In programma",
-  "Past": "Passati",
   "That address is not a stream.": "Quell’indirizzo non è uno stream.",
   "Enter a video link or a stream naddr.": "Inserisci un link video o un naddr di stream.",
   "Looking…": "Ricerca…",

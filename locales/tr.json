@@ -1639,7 +1639,6 @@
   "Could not sync streams. Check your connection and try again.": "Yayınlar eşitlenemedi. Bağlantınızı kontrol edip tekrar deneyin.",
   "Stream categories": "Yayın kategorileri",
   "Upcoming": "Yaklaşan",
-  "Past": "Geçmiş",
   "That address is not a stream.": "Bu adres bir yayın değil.",
   "Enter a video link or a stream naddr.": "Bir video bağlantısı veya yayın naddr’ı girin.",
   "Looking…": "Aranıyor…",

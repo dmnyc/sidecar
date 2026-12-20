@@ -1581,7 +1581,6 @@
   "Could not sync streams. Check your connection and try again.": "ストリームを同期できませんでした。接続を確認して、もう一度お試しください。",
   "Stream categories": "ストリームのカテゴリ",
   "Upcoming": "予定",
-  "Past": "過去",
   "That address is not a stream.": "そのアドレスはストリームではありません。",
   "Enter a video link or a stream naddr.": "動画リンクまたはストリームのnaddrを入力してください。",
   "Looking…": "検索中…",

@@ -1871,7 +1871,6 @@
   "Could not sync streams. Check your connection and try again.": "تعذّرت مزامنة البثوث. تحقق من اتصالك وأعد المحاولة.",
   "Stream categories": "فئات البثوث",
   "Upcoming": "القادمة",
-  "Past": "السابقة",
   "That address is not a stream.": "هذا العنوان ليس بثًا.",
   "Enter a video link or a stream naddr.": "أدخل رابط فيديو أو naddr لبث.",
   "Looking…": "جارٍ البحث…",

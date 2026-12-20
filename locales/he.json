@@ -1697,7 +1697,6 @@
   "Could not sync streams. Check your connection and try again.": "לא ניתן היה לסנכרן שידורים. בדקו את החיבור ונסו שוב.",
   "Stream categories": "קטגוריות שידורים",
   "Upcoming": "קרובים",
-  "Past": "קודמים",
   "That address is not a stream.": "הכתובת הזו אינה שידור.",
   "Enter a video link or a stream naddr.": "הזינו קישור לסרטון או naddr של שידור.",
   "Looking…": "מחפש…",

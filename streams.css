@@ -713,7 +713,8 @@ html.stream-about-active #view-main { justify-content:flex-end; }
 .stream-category-tabs button:focus-visible { outline:2px solid var(--gold); outline-offset:-2px; border-radius:6px; }
 .stream-category-icon { width:16px; height:16px; flex:0 0 auto; display:block; }
 .stream-category-label { display:none; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.stream-category-tabs button[aria-pressed="true"] { flex:0 1 auto; padding-inline:10px; color:var(--gold); border-bottom-color:var(--gold); font-weight:600; }
+/* Three tabs share the bar evenly; the pressed one keeps its share and shows its label. */
+.stream-category-tabs button[aria-pressed="true"] { color:var(--gold); border-bottom-color:var(--gold); font-weight:600; }
 .stream-category-tabs button[aria-pressed="true"] .stream-category-label { display:inline; }
 .stream-result-copy { display:flex; flex-direction:column; gap:4px; min-width:0; text-align:start; }
 .stream-result-time { display:block; font-size:11px; color:var(--muted); overflow-wrap:anywhere; }
@@ -847,7 +848,21 @@ html[dir="rtl"] .stream-history-back svg { transform:rotate(180deg); }
 .stream-music-subfilter { padding:5px 10px; border:1px solid var(--border); border-radius:999px; background:var(--velvet-2); color:var(--muted); font:inherit; font-size:12px; cursor:pointer; }
 .stream-music-subfilter:hover { color:var(--text); background:var(--hover-soft); }
 .stream-music-subfilter[aria-pressed="true"] { color:var(--gold); border-color:var(--gold); background:var(--hover-soft); }
-/* Search and filter for Live, Upcoming, Past and Saved, above the category tabs. The field fills
+/* Live's Now, Replays and Upcoming, between the tabs and the list. */
+.stream-live-views { margin-bottom:10px; }
+/* The row that ends Replays and opens the streams that ended without one: a list row's box, the
+   label truncating at the start and the count and chevron kept at the end. */
+.stream-ended-toggle { display:flex; align-items:center; gap:8px; width:100%; box-sizing:border-box; min-height:44px; margin-top:10px; padding:10px 14px; border:1px solid var(--border); border-radius:8px; background:var(--velvet-2); color:var(--muted); font:inherit; font-size:13px; text-align:start; box-shadow:none; cursor:pointer; }
+.stream-ended-toggle[hidden] { display:none; }
+.stream-ended-toggle:hover { color:var(--text); background:var(--hover-soft); }
+.stream-ended-toggle:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+.stream-ended-toggle[aria-expanded="true"] { color:var(--gold); }
+.stream-ended-label { flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.stream-ended-count { flex:0 0 auto; padding:0 7px; border-radius:999px; background:color-mix(in srgb, currentColor 18%, transparent); font-size:11px; font-weight:700; line-height:18px; }
+.stream-ended-chevron { flex:0 0 auto; width:16px; height:16px; }
+html[dir="rtl"] .stream-ended-chevron { transform:scaleX(-1); }
+html .stream-ended-toggle[aria-expanded="true"] .stream-ended-chevron { transform:rotate(90deg); }
+/* Search and filter for Live (Now, Replays, Upcoming) and Saved, above the category tabs. The field fills
    the row and the filter button keeps its square at the inline end; the pills and the note below
    it are the Music tab's parts. */
 .stream-directory-search { display:flex; flex-direction:column; gap:8px; padding-bottom:8px; position:sticky; top:0; z-index:3; background:color-mix(in srgb, var(--velvet-1) 93%, transparent); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); }

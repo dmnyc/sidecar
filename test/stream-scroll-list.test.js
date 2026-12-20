@@ -34,7 +34,8 @@ const item = (i, over) => ({ key: 'k' + i, title: 'Stream ' + i, status: 'live',
 const many = (n, from = 0) => Array.from({ length: n }, (_, i) => item(from + i));
 
 function page({ live = many(55), savedStreams = [], savedOnly = false, category = 'live', moreOpen = false } = {}) {
-  const els = { 'stream-more-list': node(), 'stream-more-toggle': node(), 'stream-advanced': node() };
+  const ended = node(); ended.count = node(); ended.querySelector = () => ended.count;
+  const els = { 'stream-more-list': node(), 'stream-more-toggle': node(), 'stream-advanced': node(), 'stream-ended-toggle': ended };
   const actions = node();
   const list = node();
   const calls = { history: [], details: 0, raf: [] };
@@ -48,6 +49,8 @@ function page({ live = many(55), savedStreams = [], savedOnly = false, category 
     model: { live: () => ctx.live, past: () => ctx.live, upcoming: () => ctx.live, events: new Map() },
     live,
     t: (s) => s,
+    tn: (one, other, n) => (n === 1 ? one : other).replace('{{count}}', n),
+    SidecarI18n: { fmtNum: (n) => String(n) },
     canLoadHistory: () => ctx.canLoad === true, canLoad: false,
     loadMoreHistory: (kind) => calls.history.push(kind),
     drawDirectoryDetails: () => { calls.details++; list.append(node()); },   // the details are drawn into the list
@@ -160,11 +163,23 @@ test('test streams go to the More group, in every list but the one you saved', (
     item(3, { status: 'ended', title: 'Ada' }),                       // ended, nothing to open
     item(4, { status: 'ended', title: 'Gaming', recording: 'https://rec.example/r.mp4' }),
   ];
+  // Upcoming: a test stream folds away behind More.
+  const up = page({ live: [item(5, { status: 'planned' }), item(6, { status: 'planned', title: 'Test C' })], category: 'upcoming', moreOpen: true });
+  up.paint();
+  assert.deepEqual(rows(up.list), ['k5']);
+  assert.deepEqual(rows(up.els['stream-more-list']), ['k6']);
+  assert.equal(up.els['stream-more-toggle'].hidden, false);
+  assert.equal(up.els['stream-ended-toggle'].hidden, true, 'only Replays ends in the "Ended without a replay" row');
+  // Replays: only streams with a replay are in the list; the rest, and the test streams, are
+  // behind the "Ended without a replay" row, which stands in for More there.
   const p = page({ live, category: 'past', moreOpen: true });
   p.paint();
-  assert.deepEqual(rows(p.list), ['k1', 'k4'], 'a titled past stream with something to open stays in the list');
-  assert.deepEqual(rows(p.els['stream-more-list']), ['k2', 'k3']);
-  assert.equal(p.els['stream-more-toggle'].hidden, false);
+  assert.deepEqual(rows(p.list), ['k4'], 'a titled past stream with a replay stays in the list');
+  assert.deepEqual(rows(p.els['stream-more-list']), ['k1', 'k2', 'k3']);
+  assert.equal(p.els['stream-more-toggle'].hidden, true, 'More stands aside in Replays');
+  assert.equal(p.els['stream-ended-toggle'].hidden, false);
+  assert.equal(p.els['stream-ended-toggle'].count.textContent, '3');
+  assert.equal(p.els['stream-ended-toggle'].getAttribute('aria-label'), '3 streams ended without a replay');
   // Saved on purpose, so it stays where it was put, unless it has no title.
   const q = page({ live: [], savedStreams: live, savedOnly: true, moreOpen: true });
   q.paint();
@@ -179,6 +194,15 @@ test('the More group stays shut until it is opened, and has no toggle when there
   const q = page({ live: many(2) });
   q.paint();
   assert.equal(q.els['stream-more-toggle'].hidden, true);
+});
+
+test('Replays with only streams that ended without one says there are no replays, above the row that opens them', () => {
+  const p = page({ live: [item(1, { status: 'ended', title: 'Ada', image: 'https://art.example/a.png' })], category: 'past' });
+  p.paint();
+  assert.equal(p.list.children.length, 1);
+  assert.match(p.list.children[0].textContent, /No replays found/);
+  assert.equal(p.els['stream-ended-toggle'].hidden, false);
+  assert.equal(p.els['stream-ended-toggle'].getAttribute('aria-label'), '1 stream ended without a replay');
 });
 
 test('with nothing to show, the list says so and holds no rows', () => {
@@ -379,7 +403,8 @@ test('the end of each list is watched from inside the scroller, with a scroll fa
 });
 
 test('every view change starts the list at the top', () => {
-  assert.match(source, /directoryError\(''\);category=\(value==='radio'\?'music':value\);detailItem=null;savedOnly=false;moreOpen=false;paintMoreToggle\(\);resetReveal\(\);/, 'a category tab, with the More button put back to More');
+  assert.match(source, /directoryError\(''\);category=\(value==='radio'\?'music':value==='live'\?liveView:value\);detailItem=null;savedOnly=false;moreOpen=false;paintMoreToggle\(\);resetReveal\(\);/, 'a category tab, with the More button put back to More');
+  assert.match(source, /category=liveView=value;\s*directoryError\(''\);detailItem=null;savedOnly=false;moreOpen=false;paintMoreToggle\(\);resetReveal\(\);/, 'a Live view pill, likewise');
   assert.match(source, /savedOnly=!savedOnly;detailItem=null;updateBackup\(\);moreOpen=false;paintMoreToggle\(\);resetReveal\(\);/, 'the saved toggle, with the More button put back to More');
   assert.match(source, /'stream-refresh'\)\.addEventListener\('click',\(\)=>\{resetReveal\(\);discover\(true\);\}\);/, 'refresh');
   assert.match(source, /if\(reset\)\{historyCursors\.clear\(\);historyLoaded=false;historyStalled=false;\}/, 'a history reset forgets that it stalled');

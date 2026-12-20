@@ -1,0 +1,127 @@
+'use strict';
+
+// LIVE, MUSIC, RADIO, AND LIVE'S THREE VIEWS. The real extension in Chrome: the directory's tab
+// bar holds three tabs spread evenly, and Live holds Now, Replays and Upcoming as pills, Now
+// first. Replays lists only streams with a replay, without saying so on each row, and ends in a
+// row that counts the streams that ended without one and opens them. The filter and search
+// apply in every view, and Live goes back to the view it was left on.
+//
+//     node --test test/stream-live-views.browser.test.js
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { startExtension, CHROME } = require('./helpers/real-extension');
+
+const opts = { skip: CHROME ? false : 'no Chrome found', timeout: 120000 };
+
+test('Live holds Now, Replays and Upcoming; Replays folds the streams without a replay into one row', { ...opts, skip: opts.skip || (process.env.SIDECAR_BROWSER === 'firefox' && 'Chrome only') }, async (t) => {
+  let x;
+  try { x = await startExtension({ settings: { liveVideoEnabled: true } }); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+  try {
+    const now = Math.floor(Date.now() / 1000);
+    const announce = (who, d, title, status, extra, ago) => x.indexer.events.push(x.sign({ kind: 30311, created_at: now - ago, content: '',
+      tags: [['d', d], ['title', title], ['status', status], ...extra] }, who));
+    announce('bea', 'harbor', 'Harbor cam at dusk', 'live', [['streaming', 'https://video.example/harbor.m3u8']], 60);
+    announce('dan', 'pier', 'Morning talk at the pier', 'live', [['service', 'https://rooms.example/pier'], ['l', 'audiospace', 'com.example']], 40);
+    announce('bea', 'meetup', 'Nostr design meetup', 'ended', [['recording', 'https://video.example/r1.mp4'], ['ends', String(now - 86000)]], 86000);
+    announce('cal', 'workshop', 'Lightning workshop', 'ended', [['recording', 'https://video.example/r2.mp4'], ['ends', String(now - 180000)]], 180000);
+    announce('cal', 'roomrec', 'Recorded room', 'ended', [['service', 'https://rooms.example/rec'], ['l', 'audiospace', 'com.example'], ['recording', 'https://video.example/r3.mp4'], ['ends', String(now - 90000)]], 90000);
+    announce('dan', 'jam', 'Late night jam', 'ended', [['image', 'https://img.example/jam.png'], ['ends', String(now - 45000)]], 45000);
+    announce('dan', 'chat', 'Coffee chat', 'ended', [['summary', 'Talk'], ['ends', String(now - 290000)]], 290000);
+    announce('bea', 'call', 'Weekly builders call', 'planned', [['starts', String(now + 86400)]], 1000);
+
+    await x.evaluate(`(() => { const q = (s) => document.querySelector(s); if (q('#stream-entry').getAttribute('aria-expanded') !== 'true') q('#stream-entry').click(); return true; })()`);
+    await x.waitFor(`[...document.querySelectorAll('#stream-list .stream-result-title')].some((el) => el.textContent === 'Harbor cam at dusk')`, 20000);
+
+    const state = () => x.evaluate(`JSON.stringify((() => {
+      const q = (s) => document.querySelector(s);
+      const vis = (el) => !!el && !el.hidden && el.getClientRects().length > 0;
+      const tabs = [...document.querySelectorAll('.stream-category-tabs > button')];
+      const views = q('.stream-live-views');
+      const ended = q('#stream-ended-toggle');
+      return {
+        tabs: tabs.map((b) => b.dataset.category),
+        pressedTab: tabs.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.category),
+        widths: tabs.map((b) => Math.round(b.getBoundingClientRect().width)),
+        views: vis(views) ? [...views.children].map((b) => b.textContent) : null,
+        pressedView: views ? [...views.children].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent) : [],
+        viewsBeforeList: !!views && !!(views.compareDocumentPosition(q('#stream-list')) & Node.DOCUMENT_POSITION_FOLLOWING),
+        titles: [...document.querySelectorAll('#stream-list .stream-result-title')].map((el) => el.textContent),
+        lines: [...document.querySelectorAll('#stream-list .stream-result-time')].map((el) => el.textContent),
+        empty: q('#stream-list .stream-empty')?.textContent || null,
+        ended: vis(ended) ? { label: ended.querySelector('.stream-ended-label').textContent, count: ended.querySelector('.stream-ended-count').textContent, name: ended.getAttribute('aria-label'), expanded: ended.getAttribute('aria-expanded') } : null,
+        more: vis(q('#stream-more-toggle')),
+        fold: vis(q('#stream-more-list')) ? [...q('#stream-more-list').querySelectorAll('.stream-result-title')].map((el) => el.textContent) : null,
+        search: vis(q('.stream-directory-search')),
+      };
+    })())`).then(JSON.parse);
+    const pick = (label) => x.evaluate(`[...document.querySelectorAll('.stream-live-views button')].find((b) => b.textContent === ${JSON.stringify(label)}).click()`);
+
+    // Three tabs, spread evenly, Live pressed, and Now pressed under it.
+    let s = await state();
+    assert.deepEqual(s.tabs, ['live', 'music', 'radio'], 'the tab bar is not Live, Music, Radio');
+    assert.deepEqual(s.pressedTab, ['live']);
+    assert.ok(Math.max(...s.widths) - Math.min(...s.widths) <= 1, 'the tabs are not spread evenly: ' + s.widths.join(', '));
+    assert.deepEqual(s.views, ['Now', 'Replays', 'Upcoming'], 'no Now / Replays / Upcoming pills under Live');
+    assert.deepEqual(s.pressedView, ['Now']);
+    assert.equal(s.viewsBeforeList, true);
+    assert.deepEqual(s.titles.sort(), ['Harbor cam at dusk', 'Morning talk at the pier']);
+    assert.equal(s.ended, null, 'Now ends in the replay row');
+
+    // Replays: streams with a replay, no "Replay available" on each, and the rest behind one row.
+    await pick('Replays');
+    await x.waitFor(`[...document.querySelectorAll('#stream-list .stream-result-title')].some((el) => el.textContent === 'Lightning workshop')`, 20000);
+    await x.waitFor(`!document.getElementById('stream-ended-toggle').hidden`, 20000);
+    s = await state();
+    assert.deepEqual(s.pressedTab, ['live'], 'Replays is not under the Live tab');
+    assert.deepEqual(s.pressedView, ['Replays']);
+    assert.deepEqual(s.titles.sort(), ['Lightning workshop', 'Nostr design meetup', 'Recorded room']);
+    assert.ok(!s.lines.some((line) => /Replay available|No recording/.test(line)), 'a Replays row still says whether it has a replay: ' + s.lines.join(' | '));
+    assert.deepEqual(s.ended, { label: 'Ended without a replay', count: '2', name: '2 streams ended without a replay', expanded: 'false' });
+    assert.equal(s.more, false, 'More shows beside the row that does its job');
+    assert.equal(s.fold, null);
+    await x.evaluate(`document.getElementById('stream-ended-toggle').click()`);
+    s = await state();
+    assert.equal(s.ended.expanded, 'true');
+    assert.deepEqual(s.fold.sort(), ['Coffee chat', 'Late night jam'], 'the row did not open the streams that ended without a replay');
+
+    // The filter applies in Replays too, and its empty sentence names the view.
+    await x.evaluate(`document.querySelector('.stream-directory-filter-toggle').click()`);
+    await x.evaluate(`[...document.querySelectorAll('.stream-directory-filters .stream-music-subfilter')].find((b) => b.textContent === 'Audio rooms').click()`);
+    s = await state();
+    assert.deepEqual(s.titles, ['Recorded room'], 'Audio rooms did not narrow Replays');
+    assert.equal(s.ended, null, 'no room ended without a replay, so there is no row for them');
+
+    // Upcoming, with the filter still on: its own empty sentence.
+    await pick('Upcoming');
+    s = await state();
+    assert.deepEqual(s.pressedView, ['Upcoming']);
+    assert.match(s.empty || '', /No upcoming audio rooms found/);
+    await x.evaluate(`[...document.querySelectorAll('.stream-directory-filters .stream-music-subfilter')].find((b) => b.textContent === 'All').click()`);
+    s = await state();
+    assert.deepEqual(s.titles, ['Weekly builders call']);
+    assert.equal(s.ended, null);
+    assert.equal(s.search, true, 'no search row on Upcoming');
+
+    // Music, then back to Live: the view it was left on.
+    await x.evaluate(`document.querySelector('.stream-category-tabs [data-category="music"]').click()`);
+    s = await state();
+    assert.deepEqual(s.pressedTab, ['music']);
+    assert.equal(s.views, null, 'Live\'s pills show on Music');
+    await x.evaluate(`document.querySelector('.stream-category-tabs [data-category="live"]').click()`);
+    s = await state();
+    assert.deepEqual(s.pressedTab, ['live']);
+    assert.deepEqual(s.pressedView, ['Upcoming'], 'Live did not go back to the view it was left on');
+    assert.deepEqual(s.titles, ['Weekly builders call']);
+
+    // Saved lists every saved stream, so the views step aside.
+    await x.evaluate(`document.getElementById('stream-saved-toggle').click()`);
+    s = await state();
+    assert.equal(s.views, null, 'Live\'s pills show over Saved');
+    await x.evaluate(`document.getElementById('stream-saved-toggle').click()`);
+    s = await state();
+    assert.deepEqual(s.pressedView, ['Upcoming']);
+  } finally {
+    if (x) x.close();
+  }
+});
