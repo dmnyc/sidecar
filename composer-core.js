@@ -7637,8 +7637,11 @@ window.SidecarCore = (function () {
       const r = btn.getBoundingClientRect();
       const pad = 12;
       const w = Math.min(352, window.innerWidth - pad * 2);
-      const rtl = getComputedStyle(document.documentElement).direction === 'rtl';
-      let left = rtl ? r.left : (r.right - w);
+      // Toward the side with room, whatever the direction: the panel's ⋯ ends its row, so the
+      // popover hangs back from its far edge; the full-size composer's sits among the tools at
+      // the row's start, and hung back from there it reached out past the card.
+      const towardEnd = (r.left + r.right) / 2 < window.innerWidth / 2;
+      let left = towardEnd ? r.left : (r.right - w);
       left = Math.max(pad, Math.min(left, window.innerWidth - w - pad));
       panelEl.style.left = Math.round(left) + 'px';
       panelEl.style.right = 'auto';

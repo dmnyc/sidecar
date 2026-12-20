@@ -70,6 +70,15 @@ test('More options popover, mobile sheet, NSFW & PoW chips, and Poll row filteri
     assert.deepEqual(desktopMenu.cdPills, ['5s', '10s', '15s', '30s']);
     assert.match(desktopMenu.cdSub, /^Wait \d+s before sending$/);
     assert.equal(desktopMenu.width, 352, 'desktop popover should be 352px wide');
+    // With ••• among the tools at the row's start, the popover opens toward the room and
+    // stays on the card, its edge on the button's, instead of hanging back past the card.
+    const popPlace = await tab.evaluate(`(() => {
+      const s = document.querySelector('.compose-more-surface').getBoundingClientRect();
+      const card = document.querySelector('.compose-sheet').getBoundingClientRect();
+      const b = document.querySelector('.compose-more-btn').getBoundingClientRect();
+      return { onCard: s.left >= card.left && s.right <= card.right, alignedToButton: Math.abs(s.left - b.left) <= 1 };
+    })()`);
+    assert.deepEqual(popPlace, { onCard: true, alignedToButton: true });
 
     // Turn on Mark as sensitive and Proof of work, pick 20 bits.
     await tab.evaluate(`(() => {
