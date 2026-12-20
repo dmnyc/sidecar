@@ -2114,6 +2114,7 @@
       maybeShowSeasonCard(settings);
       maybeShowYuleCard(settings);
       takeZapRequest(); // a zap asked for in the watch tab, waiting for the panel
+      takeMuteRequest(); // and a mute
       if (state.activePubkey && typeof scheduleSettingsSyncPull === 'function') {
         scheduleSettingsSyncPull(state.activePubkey);
       }
@@ -3136,7 +3137,10 @@
     },
     prepare: async function () {
       const pubkey = this.identity()?.pubkey;
-      if (pubkey) await loadMuteList(pubkey, await relayUrls(false));
+      if (!pubkey) return;
+      // Whose images show on sight (trusted): a list that arrives after the messages draws them again.
+      if (!(followListCache && followListPubkey === pubkey)) getFollowList().then(() => { if (followListCache && followListPubkey === pubkey) window.dispatchEvent(new CustomEvent('sidecar-chat-trust')); }).catch(() => {});
+      await loadMuteList(pubkey, await relayUrls(false));
     },
     muted(event) { return isMutedNotif(_muteLists.get(state?.activePubkey), event); },
     // THE BELL'S SPAM CHECK, FOR THE CHAT: a stranger's message the model is sure of comes
@@ -3153,6 +3157,10 @@
     // rest until judge() answers. Only what is already loaded; nothing is fetched.
     vouched(pubkey) {
       return !self.SidecarSpamCheck || self.SidecarSpamCheck.vouchedInChat(pubkey, chatSpamIo());
+    },
+    // Whose images load on sight: you, your follows, your network. The rest wait for a tap.
+    trusted(pubkey) {
+      return !!self.SidecarSpamCheck && self.SidecarSpamCheck.trustedInChat(pubkey, chatSpamIo());
     },
     // Mute from the chat: the bell's writer, for the account on screen.
     // `noteId` is the chat message it was muted over, kept with the mute so the list can say
@@ -3353,7 +3361,47 @@
   }
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'session' && changes.sidecar_zap_request && changes.sidecar_zap_request.newValue) takeZapRequest();
+    if (area === 'session' && changes.sidecar_mute_request && changes.sidecar_mute_request.newValue) takeMuteRequest();
   });
+
+  // A MUTE ASKED FOR IN THE WATCH TAB, taken as a zap is: this window's, under two minutes old,
+  // and only for the account the tab was showing, so a mute is never written to another
+  // account's list. It goes through the chat's own Mute (the bell's writer, then the reason
+  // question), and the answer goes back to the tab, which brings the message back if it failed.
+  var muteRequestBusy = false;
+  async function takeMuteRequest() {
+    const REQ = 'sidecar_mute_request', RES = 'sidecar_mute_result', TTL = 2 * 60 * 1000;
+    if (muteRequestBusy || !chrome.storage || !chrome.storage.session) return;
+    muteRequestBusy = true;
+    let req = null;
+    const answer = (result) => chrome.storage.session.set({ [RES]: { id: req.id, ...result } }).catch(() => {});
+    try {
+      const got = await chrome.storage.session.get(REQ).catch(() => ({}));
+      req = got && got[REQ];
+      if (!req || typeof req !== 'object' || typeof req.id !== 'string') return;
+      const win = await panelWindowId();
+      if (req.windowId != null && win != null && req.windowId !== win) return;
+      if (!(Date.now() - (req.at || 0) < TTL)) { await chrome.storage.session.remove(REQ).catch(() => {}); return; }
+      const chat = window.SidecarStreamChatAccount;
+      const me = chat.identity() && chat.identity().pubkey;
+      if (!me) return; // locked, an approval up, or no account yet: it waits
+      await chrome.storage.session.remove(REQ).catch(() => {});
+      if (req.account !== me) { answer({ ok: false, error: t('Switched accounts. Not muted.') }); return; }
+      const hex = /^[a-f0-9]{64}$/;
+      if (!hex.test(req.pubkey || '') || req.pubkey === me) { answer({ ok: false }); return; }
+      try {
+        const added = await chat.mute(req.pubkey, hex.test(req.noteId || '') ? req.noteId : '',
+          typeof req.name === 'string' ? req.name.slice(0, 100) : '',
+          typeof req.relay === 'string' && /^wss:\/\//.test(req.relay) ? req.relay : undefined);
+        if (added === false) toast(t('Already muted'), 'success');
+        answer({ ok: true, added: added !== false });
+      } catch (e) {
+        answer({ ok: false, error: (e && e.message) || t('Could not mute') });
+      }
+    } finally {
+      muteRequestBusy = false;
+    }
+  }
 
   function streamZapSheetOpenFor(pubkey) {
     const modal = $('modal');

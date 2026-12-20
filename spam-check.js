@@ -158,9 +158,22 @@
     return !!(net && self.SidecarWot && self.SidecarWot.inNetwork(net, pubkey));
   }
 
+  // Whose pictures the chat may load on sight: you, someone you follow, someone in your
+  // network. Unlike vouchedInChat this does not lapse when the spam check is off: loading a
+  // stranger's image tells their server you are reading, so it waits for a tap either way.
+  function trustedInChat(pubkey, io) {
+    const me = io.me();
+    if (!me) return false;
+    if (pubkey === me) return true;
+    const follows = io.follows(me);
+    if (follows && follows.some((f) => ((f && f.pubkey) || f) === pubkey)) return true;
+    const net = io.network(me);
+    return !!(net && self.SidecarWot && self.SidecarWot.inNetwork(net, pubkey));
+  }
+
   const api = {
     LIFT, LABEL, warm, model: () => model, carriesLink, judgeStrangers, wotFilterFor, noteLinkOnly,
-    judgeChat, vouchedInChat,
+    judgeChat, vouchedInChat, trustedInChat,
   };
   if (typeof self !== 'undefined') self.SidecarSpamCheck = api;
   if (typeof globalThis !== 'undefined') globalThis.SidecarSpamCheck = api;
