@@ -135,17 +135,20 @@ test('an aborted scan is a failure, not a truncation, and is never complete', as
 
 test('the player passes the scan\'s answer to the mark and the tooltip', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'streams.js'), 'utf8');
-  assert.match(src, /let loading=true, extending=!session\.extended, partial=true, answered=0, truncated=false,/);
+  const shared = fs.readFileSync(path.join(__dirname, '..', 'stream-core.js'), 'utf8');
+  assert.match(shared, /const state=\{loading:true,extending:!session\.extended,partial:true,answered:0,truncated:false\};/);
   assert.match(src, /const mark=SidecarStreams\.zapTotalMark\(\{count:session\.totals\.count,loading:counting,answered,truncated\}\);/);
   assert.match(src, /setZapDigits\(output,text,animate\);/);
-  assert.match(src, /partial=!result\.complete;answered=result\.answered;truncated=!!result\.truncated;/);
+  assert.match(shared, /state\.partial=!result\.complete;state\.answered=result\.answered;state\.truncated=!!result\.truncated;/);
   assert.match(src, /SidecarStreams\.zapTotalUncertain\(\{answered,truncated\}\) \? t\('Zap history incomplete; retrying available relays\.'\)/);
   assert.doesNotMatch(src, /loading \|\| partial\?'…':'\+'/, 'the all-or-nothing rule is back');
 });
 
 test('an incomplete history is still retried on a timer', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'streams.js'), 'utf8');
-  assert.match(src, /zapHistoryTimer=setTimeout\(\(\)=>\{[^}]*recover\(\)/, 'the incomplete scan is retried');
+  const shared = fs.readFileSync(path.join(__dirname, '..', 'stream-core.js'), 'utf8');
+  assert.match(shared, /schedule\(\(\)=>\{[^}]*recover\(\)/, 'the incomplete scan is retried');
+  assert.match(src, /schedule:\(fn,ms\)=>\{zapHistoryTimer=setTimeout\(fn,ms\);\}/, 'the player can still stop the retry');
 });
 
 // ---- the real player: an empty total is hidden, and the loading mark is the only thing shown before it ----
@@ -165,7 +168,8 @@ async function watch({ count = 0 } = {}) {
     zapSessions: new Map(), setZapDigits(el, text) { log.push({ text }); }, SidecarI18n: { fmtNum: String }, t: (x) => x,
     document: { getElementById: () => out }, AbortController, fetch: () => {}, relays: [], generation: 1, zapAbort: null, zapPool: null, zapRetryTimer: null,
     NostrTools: { SimplePool: class { destroy() {} } },
-    SidecarStreams: { ZapTotals: class { constructor() { this.count = count; this.msats = count * 1000; } }, zapTotalMark: core.zapTotalMark, zapTotalUncertain: core.zapTotalUncertain, zapProvider: async () => { throw Error('offline'); } },
+    SidecarStreams: (() => { const s = { ...core, ZapTotals: class { constructor() { this.count = count; this.msats = count * 1000; } }, zapProvider: async () => { throw Error('offline'); } };
+      s.watchZaps = (o) => core.watchZaps({ ...o, streams: s }); return s; })(),
     setTimeout: () => 0, clearTimeout() {}, shineZap() {}, window: { dispatchEvent() {} }, CustomEvent: class {},
   };
   vm.createContext(context);

@@ -7,6 +7,10 @@
 .watch-page { --watch-chrome-h: 124px; --watch-fit-h: calc(calc(100vh / var(--panel-zoom, 1)) - var(--compose-topbar-h) - var(--watch-chrome-h)); }
 .watch-page .compose-body { padding: 16px 16px 20px; }
 .compose-sheet.watch-sheet { max-width: max(640px, calc(var(--watch-fit-h) * 16 / 9 + 32px)); padding: 12px 16px 16px; gap: 12px; border-radius: 16px; }
+/* NO SIGN OVER THE PLAYER. Departures' board name and Turnstile's enamel sign hang above the
+   composer's card, in the room its centering leaves. This card fills the window's height, so
+   there is never room above it and the sign would only be cut off under the bar. */
+html[data-theme] body.watch-page .compose-sheet.watch-sheet::before { content: none; }
 /* ONE ROW: the lamp and its word on the title's line, the title over the host, and the chat
    and close buttons centered on the whole of it. The close button is in the row rather than
    in the card's corner, so it stays level with the chat button whether or not there is a
@@ -30,6 +34,27 @@ html[dir="rtl"] .watch-title { text-align: right; }
 .watch-host span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .watch-host-image { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
 .watch-host[hidden], .watch-host-image[hidden], .watch-cue[hidden], .watch-video[hidden], .watch-message[hidden] { display: none; }
+/* THE STREAM'S STATS, at the head's end before the chat button: the zap total against its
+   bolt, then the reported viewers with the panel's eye, a dot between them when both show.
+   They keep their size; the title is what gives way (it ellipsizes). */
+.watch-stats { display: inline-flex; align-items: center; gap: 0; flex-shrink: 0; align-self: center; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.watch-stats:not(:has(> :not([hidden]))) { display: none; }
+.watch-zap {
+  display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 8px; margin: 0;
+  border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer;
+}
+.watch-zap:hover { color: var(--text); background: var(--hover-medium, transparent); }
+.watch-zap:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.watch-zap svg { width: 10px; height: 17px; flex-shrink: 0; }
+.watch-zap[hidden], .watch-zap-total[hidden], .watch-viewers[hidden] { display: none; }
+.watch-zap-total.stream-zap-counting { animation: stream-zap-count 1.2s ease-in-out infinite; }
+html.reduce-balance-motion .watch-zap-total.stream-zap-counting, html.reduce-motion .watch-zap-total.stream-zap-counting { animation: none; }
+@media (prefers-reduced-motion: reduce) { .watch-zap-total.stream-zap-counting { animation: none; } }
+.watch-zap:not([hidden]) + .watch-viewers:not([hidden])::before { content: '·'; margin-inline-end: 8px; }
+.watch-viewers::after {
+  content: ''; display: inline-block; width: 14px; height: 14px; vertical-align: -2px; margin-inline-start: 5px; background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center / contain no-repeat;
+}
 /* LIVE, as the panel's player says it, with its pilot lamp. */
 .watch-cue {
   display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0;
@@ -110,6 +135,10 @@ html.reduce-balance-motion .watch-chat { transition: none; }
   .watch-page .compose-body { padding: 0; }
   .compose-sheet.watch-sheet { max-width: none; min-height: calc(calc(100vh / var(--panel-zoom, 1)) - var(--compose-topbar-h)); margin: 0; padding: 10px 0 0; gap: 10px; border: 0; border-radius: 0; box-shadow: none; }
   .watch-sheet .watch-head { padding-inline: 14px 8px; }
+  /* No room beside the title for the stats as well: they take a row of their own under the
+     head, at its end, rather than squeezing the title to nothing. */
+  .watch-head { flex-wrap: wrap; row-gap: 0; }
+  .watch-head .watch-stats { order: 1; flex-basis: 100%; justify-content: flex-end; margin-top: -4px; }
   .watch-video { border-radius: 0; max-height: none; }
   .watch-chat { margin-top: 0; padding: 8px 6px 6px; height: max(240px, calc(calc(100svh / var(--panel-zoom, 1)) - var(--compose-topbar-h) - 100vw * 9 / 16 - 70px)); }
 }
@@ -155,7 +184,14 @@ html.reduce-balance-motion .watch-chat { transition: none; }
   .watch-chat .stream-chat-author { display: inline; }
   .watch-chat .stream-chat-author { max-width: none; font-weight: 700; color: #fff; }
   .watch-chat .stream-chat-author > .stream-chat-avatar, .watch-chat .stream-chat-author img { display: none; }
-  .watch-chat .stream-chat-time, .watch-chat .stream-chat-more, .watch-chat .stream-top-zappers { display: none; }
+  .watch-chat .stream-chat-time, .watch-chat .stream-chat-more { display: none; }
+  /* A zap reads as a message does: who, then how much, then what they said, wrapping. */
+  .watch-chat .stream-chat-zap .stream-chat-author { max-width: none; font-size: inherit; }
+  .watch-chat .stream-chat-zap-amount { margin-inline-start: 6px; }
+  .watch-chat .stream-chat-zap .stream-chat-body { white-space: normal; font-size: inherit; }
+  /* The top zappers, a row over the messages with no rule under it. */
+  .watch-chat .stream-top-zappers { padding: 0 0 6px; border-bottom: 0; }
+  .watch-chat .stream-top-zapper { text-shadow: none; }
   .watch-chat .stream-chat-body { display: inline; margin: 0; -webkit-line-clamp: none; }
   .watch-chat .stream-chat-parent { display: block; font-size: 12px; color: var(--muted); }
   .watch-chat .stream-chat-reactions:not(:empty) { margin-top: 3px; }

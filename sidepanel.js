@@ -2113,6 +2113,7 @@
       maybeSayFarewell(settings);
       maybeShowSeasonCard(settings);
       maybeShowYuleCard(settings);
+      takeZapRequest(); // a zap asked for in the watch tab, waiting for the panel
       if (state.activePubkey && typeof scheduleSettingsSyncPull === 'function') {
         scheduleSettingsSyncPull(state.activePubkey);
       }
@@ -3324,6 +3325,48 @@
     if (!/^[a-f0-9]{64}$/.test(pubkey || '')) return;
     if (streamZapSheetOpenFor(pubkey)) { closeModal(); return; }
     openProfileSheet(pubkey, { zap: true, streamEvent: event.detail?.event });
+  });
+
+  // A ZAP ASKED FOR IN THE WATCH TAB. The tab has no wallet: its Zap opens this panel and
+  // leaves the message (or, for a zap row, the person; for the bolt in its head, the host
+  // and the stream) in session storage, and the panel opens the same zap sheet its own chat
+  // or its player's bolt does. Locked, or behind an approval, it waits for
+  // the panel to be ready (refresh() asks again); one left longer than two minutes is
+  // dropped, so a zap is never offered long after it was asked for. Each window's panel
+  // takes only its own window's request.
+  // (Function-scoped, not consts beside it: refresh() may ask before this line has run.)
+  var zapRequestBusy = false;
+  async function takeZapRequest() {
+    const ZAP_REQUEST_KEY = 'sidecar_zap_request', ZAP_REQUEST_TTL = 2 * 60 * 1000;
+    if (zapRequestBusy || !chrome.storage || !chrome.storage.session) return;
+    zapRequestBusy = true;
+    try {
+      const got = await chrome.storage.session.get(ZAP_REQUEST_KEY).catch(() => ({}));
+      const req = got && got[ZAP_REQUEST_KEY];
+      if (!req || typeof req !== 'object') return;
+      const win = await panelWindowId();
+      if (req.windowId != null && win != null && req.windowId !== win) return;
+      if (!(Date.now() - (req.at || 0) < ZAP_REQUEST_TTL)) {
+        await chrome.storage.session.remove(ZAP_REQUEST_KEY).catch(() => {});
+        return;
+      }
+      const chat = window.SidecarStreamChatAccount;
+      if (!chat.identity()) return; // locked, an approval up, or no account yet: it waits
+      await chrome.storage.session.remove(ZAP_REQUEST_KEY).catch(() => {});
+      const event = req.event, stream = req.stream;
+      if (event && typeof event === 'object' && event.pubkey === req.pubkey) chat.zap(event);
+      // The tab's bolt: the host, for the stream, in the same sheet the player's bolt opens.
+      else if (!event && stream && typeof stream === 'object' && /^[a-f0-9]{64}$/.test(req.pubkey || '')
+        && typeof stream.address === 'string' && /^30311:[a-f0-9]{64}:[^\n]{1,200}$/.test(stream.address)) {
+        openProfileSheet(req.pubkey, { zap: true, streamEvent: { address: stream.address, ...(/^[a-f0-9]{64}$/.test(stream.id || '') ? { id: stream.id } : {}) } });
+      }
+      else if (!event) chat.zapRecipient(req.pubkey);
+    } finally {
+      zapRequestBusy = false;
+    }
+  }
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'session' && changes.sidecar_zap_request && changes.sidecar_zap_request.newValue) takeZapRequest();
   });
 
   function streamZapSheetOpenFor(pubkey) {

@@ -57,6 +57,12 @@
             <span id="watch-host-name" dir="auto"></span>
           </a>
         </div>
+        <!-- The stream's zap total with its bolt, and its reported viewers, as the panel's player
+             shows them (watch-chat.js). The bolt hands the panel a zap for the host. -->
+        <span class="watch-stats" id="watch-stats">
+          <button type="button" class="watch-zap" id="watch-zap" title="Zap streamer" aria-label="Zap streamer" data-i18n-title="Zap streamer" data-i18n-aria-label="Zap streamer" hidden><span class="watch-zap-total" id="watch-zap-total" hidden></span><svg viewBox="0 0 55 94" fill="currentColor" aria-hidden="true"><path d="M35.563 0V40.406H54.969L21.016 93.75V51.719H0L35.563 0Z"></path></svg></button>
+          <span class="watch-viewers" id="watch-viewers" hidden></span>
+        </span>
         <span class="watch-chat-slot" id="watch-chat-slot"></span>
         <button type="button" class="modal-x compose-x" id="watch-x" title="Close" data-i18n-title="Close">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>

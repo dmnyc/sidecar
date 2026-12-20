@@ -23,6 +23,7 @@
   const { t } = I18N;
   const $ = (id) => document.getElementById(id);
   const REQUEST_KEY = 'sidecar_watch_request';
+  const PLAYING_KEY = 'sidecar_watch_playing';
   const CHANNEL = 'sidecar-watch';
 
   const video = $('watch-video');
@@ -97,6 +98,24 @@
   }
   for (const type of ['play', 'playing', 'pause', 'volumechange', 'ended']) video.addEventListener(type, syncCrackle);
 
+  // PLAYING, TOLD TO THE PANEL. The panel's broadcast icon glows while something plays, and
+  // once the video has moved here the panel's own player is stopped, so this tab says whether
+  // it is playing (streams.js reads it). It names this tab, so a flag left by a tab that has
+  // since gone without a word (a crash) is seen for what it is; it is cleared when the tab
+  // closes or has nothing to play.
+  let me = null, told = null;
+  function tellPlaying() {
+    const playing = !!current && !video.paused && !video.ended;
+    if (!me || told === (playing ? current.kind : false)) return;
+    told = playing ? current.kind : false;
+    chrome.storage.session.set({ [PLAYING_KEY]: { playing, tabId: me.id, windowId: me.windowId, kind: current ? current.kind : null, at: Date.now() } }).catch(() => {});
+  }
+  function clearPlaying() {
+    told = null;
+    try { chrome.storage.session.remove(PLAYING_KEY).catch(() => {}); } catch (_) {}
+  }
+  for (const type of ['play', 'playing', 'pause', 'ended', 'emptied']) video.addEventListener(type, tellPlaying);
+
   function stop() {
     generation++;
     if (hls) { hls.destroy(); hls = null; }
@@ -164,7 +183,14 @@
     if (!/^30311:[a-f0-9]{64}:[^\n]{0,200}$/.test(raw.address)) return null;
     const relays = (Array.isArray(raw.relays) ? raw.relays : [])
       .filter((u) => typeof u === 'string' && /^wss:\/\/[^\s"'<>\\]{1,200}$/i.test(u)).slice(0, 6);
-    return { address: raw.address, relays };
+    // The host, whose zaps the chat shows: a key, or nothing.
+    const host = typeof raw.host === 'string' && /^[a-f0-9]{64}$/.test(raw.host) ? raw.host : null;
+    // The version the panel was showing, so the head has its viewers before a relay answers,
+    // and a zap names the event as the panel's does.
+    const id = typeof raw.id === 'string' && /^[a-f0-9]{64}$/.test(raw.id) ? raw.id : null;
+    const viewers = Number.isSafeInteger(raw.viewers) && raw.viewers >= 0 ? raw.viewers : null;
+    const status = typeof raw.status === 'string' ? raw.status.slice(0, 20) : null;
+    return { address: raw.address, relays, host, id, viewers, status };
   }
 
   // What the panel left, checked before it is used: an HTTPS address and plain strings.
@@ -196,6 +222,7 @@
     video.hidden = true;
     message(t('Choose a stream in Sidecar’s panel, then Watch in a tab.'));
     window.SidecarWatchChat?.take(null);
+    tellPlaying();
   }
 
   function take(raw) {
@@ -226,9 +253,10 @@
   });
 
   // The panel's "is a watch tab open?": answered with this tab, which the panel brings forward.
-  const me = await new Promise((resolve) => {
+  me = await new Promise((resolve) => {
     try { chrome.tabs.getCurrent((tab) => { void chrome.runtime.lastError; resolve(tab || null); }); } catch (_) { resolve(null); }
   });
+  tellPlaying();
   if (typeof BroadcastChannel === 'function') {
     const channel = new BroadcastChannel(CHANNEL);
     channel.addEventListener('message', (e) => {
@@ -238,8 +266,9 @@
 
   $('watch-x').addEventListener('click', () => {
     stop();
+    clearPlaying();
     if (me) chrome.tabs.remove(me.id, () => { void chrome.runtime.lastError; window.close(); });
     else window.close();
   });
-  window.addEventListener('pagehide', stop);
+  window.addEventListener('pagehide', () => { stop(); clearPlaying(); });
 })();

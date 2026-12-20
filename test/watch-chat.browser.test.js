@@ -4,7 +4,8 @@
 // test relay over TLS standing in for the stream's chat relays: the tab, handed a live
 // stream with a chat address, shows its messages under the video, leaves out a message from
 // someone on the account's mute list, posts a message signed by the account to the relays,
-// draws no Zap or Mute (the tab has no sheet for either), and puts the chat away when
+// draws no Mute (the tab has no sheet for it) and no Zap for someone with no lightning
+// address (test/watch-chat-zaps.browser.test.js has the zaps), and puts the chat away when
 // Sidecar locks.
 //
 //     node --test test/watch-chat.browser.test.js
@@ -78,7 +79,7 @@ test('a stream handed to the watch tab brings its chat: read, muted, sent, and p
     await sleep(800);
     const settled = await read();
     assert.doesNotMatch(settled.text, /Muted line from cal/, 'a muted person’s message showed');
-    assert.equal(settled.zap, 0, 'the tab drew Zap, which it cannot do');
+    assert.equal(settled.zap, 0, 'the tab drew Zap for someone with no lightning address');
     assert.equal(settled.mute, 0, 'the tab drew Mute, which it cannot do');
 
     // Typed and sent from the tab: signed by the account, for this stream, on the relay.
@@ -145,7 +146,7 @@ test('a stream handed to the watch tab brings its chat: read, muted, sent, and p
 });
 
 // The panel's half: a live stream opened from its address, sent to a tab, sends its chat's
-// address and relays with it.
+// address and relays with it, and its host, whose zaps the tab's chat shows.
 test('Watch in a tab sends a live stream’s chat with it', { ...opts, skip: opts.skip || (process.env.SIDECAR_BROWSER === 'firefox' && 'Chrome only') }, async (t) => {
   let x;
   try {
@@ -157,7 +158,7 @@ test('Watch in a tab sends a live stream’s chat with it', { ...opts, skip: opt
   } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
   try {
     const now = Math.floor(Date.now() / 1000);
-    x.put({ kind: 30311, created_at: now - 30, content: '', tags: [['d', 'harbor'], ['title', 'Morning at the harbor'], ['status', 'live'],
+    const live = x.put({ kind: 30311, created_at: now - 30, content: '', tags: [['d', 'harbor'], ['title', 'Morning at the harbor'], ['status', 'live'],
       ['streaming', 'https://127.0.0.1:9/live.m3u8'], ['starts', String(now - 600)], ['relays', 'wss://chat.test', 'ws://192.168.1.5:7777']] }, 'bea');
     
     await x.reload();
@@ -177,7 +178,8 @@ test('Watch in a tab sends a live stream’s chat with it', { ...opts, skip: opt
     const stored = await x.waitFor(`chrome.storage.session.get('sidecar_watch_request').then((o) => o.sidecar_watch_request && JSON.stringify(o.sidecar_watch_request))`);
     const req = JSON.parse(stored);
     assert.equal(req.kind, 'live');
-    assert.deepEqual(req.chat, { address: `30311:${x.bea}:harbor`, relays: ['wss://chat.test'] }, 'the chat did not go with the stream, or kept a relay that is not wss');
+    // With the version it was playing, for the tab's head: its viewers (none reported here) and status.
+    assert.deepEqual(req.chat, { address: `30311:${x.bea}:harbor`, relays: ['wss://chat.test'], host: x.bea, id: live.id, status: 'live', viewers: null }, 'the chat did not go with the stream, or kept a relay that is not wss');
   } finally {
     if (x) x.close();
   }
