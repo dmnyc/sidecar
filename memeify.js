@@ -2105,6 +2105,7 @@
         'aria-label': t('Memeify'),
       });
       card.setAttribute('role', 'dialog');
+      card.tabIndex = -1; // focusable itself, for a tab with nothing to focus (Color, Size)
 
       const closeBtn = h('button', { className: 'modal-x', type: 'button', title: t('Close'), 'aria-label': t('Close') }, [icon('x')]);
       const heading = h('h3', { className: 'meme-title', textContent: t('Memeify') });
@@ -4047,7 +4048,7 @@
       });
 
       downloadBtn.addEventListener('click', async () => {
-        if (busy || !currentCropValidation().ok) return;
+        if (busy || closed || !currentCropValidation().ok) return;
         errEl.textContent = '';
         busy = true;
         syncControls();
@@ -4058,6 +4059,7 @@
             decodedGif: isAnimatedGif ? decodedGif : null,
             decodedBitmap: isAnimatedGif ? null : imgBmp,
           });
+          if (closed) return; // closed while it rendered: nothing is saved
           const url = URL.createObjectURL(rendered.blob);
           const a = document.createElement('a');
           a.href = url;
@@ -4067,15 +4069,15 @@
           a.remove();
           setTimeout(() => URL.revokeObjectURL(url), 4000);
         } catch (e) {
-          errEl.textContent = e && e.message ? e.message : t('Could not render the meme image.');
+          if (!closed) errEl.textContent = e && e.message ? e.message : t('Could not render the meme image.');
         } finally {
           busy = false;
-          syncControls();
+          if (!closed) syncControls();
         }
       });
 
       resetBtn.addEventListener('click', async () => {
-        if (busy) return;
+        if (busy || closed) return;
         errEl.textContent = '';
         busy = true;
         syncControls();
@@ -4083,6 +4085,7 @@
           if (typeof onReset === 'function') await onReset();
           cleanup({ action: 'reset' });
         } catch (e) {
+          if (closed) return;
           errEl.textContent = e && e.message ? e.message : t('Could not reset the image.');
           busy = false;
           syncControls();
@@ -4090,7 +4093,7 @@
       });
 
       applyBtn.addEventListener('click', async () => {
-        if (busy || !currentCropValidation().ok) return;
+        if (busy || closed || !currentCropValidation().ok) return;
         errEl.textContent = '';
         const state = serializeMemeState(boxes, { rotate, crop, color, output });
         if (!hasMemeEdits(state)) {
@@ -4101,6 +4104,7 @@
               if (typeof onReset === 'function') await onReset();
               cleanup({ action: 'reset' });
             } catch (e) {
+              if (closed) return;
               errEl.textContent = e && e.message ? e.message : t('Could not reset the image.');
               busy = false;
               syncControls();
@@ -4116,11 +4120,13 @@
             decodedGif: isAnimatedGif ? decodedGif : null,
             decodedBitmap: isAnimatedGif ? null : imgBmp,
           });
+          if (closed) return; // closed while it rendered: the draft is not changed
           if (typeof onApply === 'function') {
             await onApply({ ...rendered, meme: state });
           }
           cleanup({ action: 'apply', ...rendered, meme: state });
         } catch (e) {
+          if (closed) return;
           errEl.textContent = e && e.message ? e.message : t('Could not render the meme image.');
           busy = false;
           syncControls();
@@ -4132,6 +4138,17 @@
           e.preventDefault();
           e.stopPropagation();
           if (!busy) cleanup({ action: 'cancel' });
+          return;
+        }
+        // FOCUS STAYS IN THE DIALOG: Tab and Shift+Tab wrap at its ends rather than walking
+        // out into the composer behind it, which the overlay covers but does not disable.
+        if (e.key === 'Tab') {
+          const items = focusableIn(card);
+          const at = document.activeElement;
+          if (!items.length) { e.preventDefault(); card.focus(); return; }
+          const first = items[0], last = items[items.length - 1];
+          if (e.shiftKey && (at === first || at === card || !card.contains(at))) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && (at === last || !card.contains(at))) { e.preventDefault(); first.focus(); }
           return;
         }
         if (mode !== 'size' || busy) return;
@@ -4170,6 +4187,18 @@
         sizeStage();
         drawNow();
       }
+
+      // Focus that lands outside the dialog anyway (a click on the page behind, a script)
+      // is brought back to it.
+      function onFocusIn(e) {
+        if (closed || card.contains(e.target)) return;
+        try { card.focus(); } catch (_) {}
+      }
+      // CLOSED FROM OUTSIDE (api.close): the page is locking, switching accounts or taking
+      // the composer away, so it goes now, whatever it is in the middle of. A render or a
+      // save still running finds it closed when it comes back and does nothing more.
+      const forceClose = () => cleanup({ action: 'cancel' });
+      activeClosers.add(forceClose);
 
       function scheduleNextGifFrame() {
         if (gifAnimTimer) {
@@ -4234,7 +4263,9 @@
           dismissGuardTimer = null;
         }
         document.removeEventListener('keydown', onKeyDown, true);
+        document.removeEventListener('focusin', onFocusIn, true);
         window.removeEventListener('resize', onResize);
+        activeClosers.delete(forceClose);
         backdrop.remove();
         if (imgBmp && typeof imgBmp.close === 'function') imgBmp.close();
         if (priorFocus && typeof priorFocus.focus === 'function' && document.contains(priorFocus)) {
@@ -4264,6 +4295,7 @@
         cleanup({ action: 'cancel' });
       });
       document.addEventListener('keydown', onKeyDown, true);
+      document.addEventListener('focusin', onFocusIn, true);
       window.addEventListener('resize', onResize);
 
       // Initial paint (async font warmup right after so first frame renders immediately)
@@ -4274,9 +4306,28 @@
       ensureFontsLoaded(boxes).then(() => { if (!closed) drawNow(); });
       if (mode === 'text') textInput.focus();
       else if (mode === 'crop') cropFrame.focus();
-      else if (mode === 'size') scheduleSizeEstimate(true);
+      else card.focus(); // Color and Size have no field of their own to start in
+      if (mode === 'size') scheduleSizeEstimate(true);
     });
   }
+
+  // What Tab can reach inside the dialog, in order: enabled, not hidden by attribute, by
+  // aria-hidden or by its own or an ancestor's display or visibility.
+  function focusableIn(root) {
+    const sel = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
+    return [...root.querySelectorAll(sel)].filter((el) => {
+      if (el.disabled || el.closest('[hidden], [aria-hidden="true"]')) return false;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === 'hidden' || cs.display === 'none') return false;
+      return el.getClientRects().length > 0; // display:none on an ancestor leaves no box
+    });
+  }
+
+  // Every Memeify open right now, closed together by api.close().
+  const activeClosers = new Set();
+  // Close any open Memeify, busy or not: for a page that is locking, switching accounts or
+  // taking its composer away. Resolves each one's open() as a cancel.
+  function close() { for (const c of [...activeClosers]) { try { c(); } catch (_) {} } }
 
   const api = {
     MEME_FONTS,
@@ -4366,6 +4417,7 @@
     renderMemeBlob,
     downloadFileName,
     open,
+    close,
   };
 
   if (typeof window !== 'undefined') window.SidecarMemeify = api;
