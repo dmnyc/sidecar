@@ -776,6 +776,8 @@
       || (draft.poll && draft.poll.options && draft.poll.options.some((o) => o.trim())));
     if (hasContent) {
       all[dkey] = { ...(all[dkey] || {}), text: draft.text, media: draft.media, savedAt: Date.now() };
+      // The panel's Memeify handoff is read once, as this tab opens the draft.
+      delete all[dkey].memeifyOpen;
       // Written back on every save. The spread above preserves it when it is already
       // there, but a slot this tab created from scratch would otherwise hold a reply
       // with no target, and the panel would reopen it as a plain note.
@@ -785,8 +787,6 @@
       // The difficulty travels with the note, the same as the text does, so cancelling out
       // of this tab and reopening the panel's composer finds the rung still chosen.
       if (draft.pow) all[dkey].pow = draft.pow;
-      // The panel's Memeify handoff is read once, as this tab opens the draft.
-      delete all[dkey].memeifyOpen;
       const postAs = typeof postPubkey !== 'undefined' ? postPubkey : null;
       if (postAs && state && postAs !== state.activePubkey) all[dkey].postAs = postAs;
       else if (all[dkey]) delete all[dkey].postAs;
