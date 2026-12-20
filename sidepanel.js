@@ -5657,8 +5657,25 @@
       if (!target || !target.offsetWidth) return;
       // Inset to match what the per-item rule drew: left:16%/right:16% of the item.
       const inset = target.offsetWidth * 0.16;
-      const x = target.offsetLeft + inset;
-      const w = target.offsetWidth - inset * 2;
+      let x = target.offsetLeft + inset;
+      let w = target.offsetWidth - inset * 2;
+      // A worded item: the mark spans the label itself rather than a fixed share of the
+      // item, so it matches the word in every language (a long Japanese label overhung a
+      // mark sized as a share of the item). An icon-only item keeps the inset.
+      if (target.textContent.trim()) {
+        // The label's own box, from a Range over the item's contents. Rects are in
+        // viewport pixels and offsets are in layout pixels, which differ under the
+        // panel's zoom, so the rect is scaled back by the item's own ratio.
+        const range = document.createRange();
+        range.selectNodeContents(target);
+        const label = range.getBoundingClientRect();
+        const box = target.getBoundingClientRect();
+        if (label.width && box.width) {
+          const scale = target.offsetWidth / box.width;
+          x = target.offsetLeft + (label.left - box.left) * scale;
+          w = label.width * scale;
+        }
+      }
       // Rows wrap at panel-narrow widths: the mark follows the active item's own row
       // rather than the bottom of the bar. For a one-row bar this is the same pixel
       // the bottom: -1px rule drew (the item stretches the full bar height), so the
@@ -36240,19 +36257,19 @@
   // THE ⬧ THAT KEEPS THE TOPBAR TO ONE LINE. Three stay visible, and each for a
   // reason: the bell carries the notification badge; settings and lock are the way
   // OUT — if a zoom or a theme goes wrong, the exit must never live inside the thing
-  // that broke. The other four MOVE into #topbar-more-menu, only as many as the width
+  // that broke. The other three MOVE into #topbar-more-menu, only as many as the width
   // makes necessary and the least-used first, so a panel a little under 340px keeps
   // most of its icons instead of folding all of them. Moved, not rebuilt:
   // appendChild keeps every listener wired by id, so folding is invisible to the rest
   // of the panel. The recorded parent and next sibling put each icon back exactly
   // where the inline row had it when the width comes back.
-  const TOPBAR_FOLD = ['stream-entry', 'bookmarks-btn', 'help-btn', 'search-btn']; // the tray's order
-  const TOPBAR_FOLD_FIRST = ['help-btn', 'bookmarks-btn', 'stream-entry', 'search-btn']; // who leaves first
+  const TOPBAR_FOLD = ['stream-entry', 'bookmarks-btn', 'help-btn']; // the tray's order
+  const TOPBAR_FOLD_FIRST = ['help-btn', 'bookmarks-btn', 'stream-entry']; // who leaves first
   const TOPBAR_FIXED = 3; // bell, settings, lock
   let topbarFolded = 0; // how many are in the tray
   const topbarRestore = new Map(); // id -> [parent, nextSibling] as the inline row had it
 
-  // How many to fold at this width: none while all seven icons fit beside the account chip,
+  // How many to fold at this width: none while all six icons fit beside the account chip,
   // then the fewest that make room. One icon is never enough, because the ⬧ takes the
   // place of the one it replaces.
   function topbarFoldCount(narrow) {

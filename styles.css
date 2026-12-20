@@ -1106,6 +1106,7 @@ html.reduce-balance-motion #settings-btn[data-sync-state="syncing"]::after { ani
 body.panel-narrow .topbar { flex-wrap: wrap; row-gap: 4px; padding-inline-start: 10px; padding-inline-end: 10px; }
 body.panel-narrow .topbar-actions { flex-wrap: wrap; justify-content: flex-end; gap: 2px; }
 body.panel-narrow .tabs { flex-wrap: wrap; }
+body.panel-narrow .tabs-list { flex-wrap: wrap; }
 body.panel-narrow .tab { flex: 1 1 45%; }
 /* The wallet's Send/Receive pair floors at its own min-content (icon + word + padding
    ≤ 106px each), which is wider than the effective width at 150% on a small panel
@@ -1357,10 +1358,22 @@ body.panel-narrow .wallet-budgets .item-actions { justify-content: flex-end; }
 .ip-name { font-weight: 600; font-size: 14px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ip-npub { font-family: var(--font-mono); font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
 
-.tabs { display: flex; border-bottom: 1px solid var(--border); padding: 0 6px; }
+.tabs { display: flex; align-items: stretch; border-bottom: 1px solid var(--border); padding: 0 6px; }
+.tabs-list { display: flex; flex: 1; min-width: 0; }
+.tab-search-btn {
+  flex-shrink: 0; align-self: center;
+  margin-inline-start: 2px;
+  padding: 6px;
+  color: var(--muted);
+}
+.tab-search-btn svg { width: 14px; height: 14px; }
+.tab-search-btn:hover,
+.tab-search-btn[aria-expanded="true"] { color: var(--text); }
 .tab {
   position: relative;
-  flex: 1;
+  /* Sized by the label, with the spare width shared equally: the gaps between words
+     stay even when one language's labels are much longer than another's. */
+  flex: 1 1 auto;
   background: transparent;
   border: none;
   color: var(--muted);

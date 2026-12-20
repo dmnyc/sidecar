@@ -387,9 +387,14 @@
   padding-bottom: 5px;
   box-shadow: 0 2px 0 rgba(21, 26, 30, 0.25);
 }
-[data-theme="turnstile"] .tabs .tab { color: #C9C0A8; }
+[data-theme="turnstile"] .tabs .tab,
+[data-theme="turnstile"] .tabs .tab-search-btn { color: #C9C0A8; }
 [data-theme="turnstile"] .tabs .tab.active,
-[data-theme="turnstile"] .tabs .tab:hover { color: #F1EBDA; }
+[data-theme="turnstile"] .tabs .tab:hover,
+[data-theme="turnstile"] .tabs .tab-search-btn:hover,
+[data-theme="turnstile"] .tabs .tab-search-btn[aria-expanded="true"] { color: #F1EBDA; }
+[data-theme="turnstile"] .tabs .tab-search-btn:hover,
+[data-theme="turnstile"] .tabs .tab-search-btn[aria-expanded="true"] { background: rgba(241, 235, 218, 0.14); }
 /* The active tab's marker is a row of yellow tile laid on the slate just above the green
    course, in the same joint, so it reads as tilework rather than a line drawn over it. */
 [data-theme="turnstile"] .tabs .tab-slider {
