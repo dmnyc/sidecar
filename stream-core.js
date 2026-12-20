@@ -56,9 +56,13 @@
     const timestamp = key => /^\d+$/.test(tag(key) || '') && Number.isSafeInteger(Number(tag(key))) && Number(tag(key)) > 0 && Number(tag(key)) <= 8640000000000 ? Number(tag(key)) : null;
     const d = tag('d');
     if (typeof d !== 'string') return null;
+    // AN AUDIO ROOM, NOT A VIDEO. Some apps announce their talk rooms as live activities and label
+    // them so (`l` "audiospace"): their streaming address is the room's web page, which the
+    // player cannot play. The room keeps its page as its url, marked, so it opens in a tab.
+    const room = event.tags.some(t => Array.isArray(t) && t[0] === 'l' && t[1] === 'audiospace');
     return { key: `30311:${event.pubkey}:${d}`, id: event.id, updated: event.created_at,
       title: String(tag('title') || 'Untitled livestream').slice(0, 240),
-      url: httpsUrl(tag('streaming')), recording: httpsUrl(tag('recording')), status: tag('status'), image: httpsUrl(tag('image')), thumb: httpsUrl(tag('thumb')),
+      url: room ? httpsUrl(tag('service')) || httpsUrl(tag('streaming')) : httpsUrl(tag('streaming')), room, recording: httpsUrl(tag('recording')), status: tag('status'), image: httpsUrl(tag('image')), thumb: httpsUrl(tag('thumb')),
       summary: String(tag('summary') || '').slice(0,12000),
       starts: timestamp('starts'), ends: timestamp('ends') && timestamp('ends') <= now ? timestamp('ends') : null,
       categories: event.tags.filter(t=>Array.isArray(t) && t[0]==='t' && typeof t[1]==='string').slice(0,12).map(t=>t[1].slice(0,80)),
@@ -81,12 +85,13 @@
       return [...this.events.values()].filter(e => e.status === 'planned' && (!e.starts || e.starts >= now))
         .sort((a,b) => (a.starts || Infinity) - (b.starts || Infinity) || b.updated - a.updated);
     }
+    // An ended room without a recording has nothing to open: its page is an empty room.
     past() {
-      return [...this.events.values()].filter(e => e.status === 'ended')
+      return [...this.events.values()].filter(e => e.status === 'ended' && !(e.room && !e.recording))
         .sort((a,b) => (b.ends || b.updated) - (a.ends || a.updated));
     }
     isLive(item, now = Date.now()/1000) {
-      return item?.status==='live' && !!item.url && (now-item.updated<3600 || this.verified.has(item.url) && now-this.verified.get(item.url)<180);
+      return item?.status==='live' && !!item.url && (now-item.updated<3600 || !item.room && this.verified.has(item.url) && now-this.verified.get(item.url)<180);
     }
     live(now = Date.now()/1000) {
       const seen=new Set();
@@ -510,7 +515,23 @@
   }
   // What the directory keeps behind its More button rather than in the list.
   const behindMore = item => !!item && (item.title === 'Untitled livestream' || looksLikeTest(item));
-  const api = { looksLikeTest, behindMore, parseStreamAddress, streamAddress, advancingPlaylist, mergeBookmarks, encodeBookmarks, decodeBookmarks, topZappers, runtime, cocktailName, httpsUrl, parse, bookmark, zapProvider, relayPage, profileBatch, zapHistory, zapTotalMark, zapTotalUncertain, ZAP_QUORUM, zapRelayUrl, relayHints, extraZapRelays, ZAP_ARCHIVE_RELAYS, Directory, invoiceDetails, ZapTotals, watchZaps, zapSession, zapSources, STREAM_RELAYS, ZAP_EXTRA_DEADLINE, ZAP_EXTRA_BATCH };
+  // THE DIRECTORY'S FILTER AND SEARCH. `type` keeps every stream ('all'), only video ('video')
+  // or only audio rooms ('rooms'); `isRoom` says which an item is, since a saved bookmark does not
+  // carry the mark itself. `query` keeps the items whose title, summary, categories or host's
+  // name hold every word of it, in any case; `hostName` gives the name when it is known.
+  function filterItems(items, { type = 'all', query = '', isRoom = item => !!item?.room, hostName = () => '' } = {}) {
+    const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+    return (Array.isArray(items) ? items : []).filter(item => {
+      if (!item) return false;
+      if (type === 'rooms' && !isRoom(item)) return false;
+      if (type === 'video' && isRoom(item)) return false;
+      if (!words.length) return true;
+      const text = [item.title, item.summary, ...(Array.isArray(item.categories) ? item.categories : []), hostName(item)]
+        .filter(v => typeof v === 'string').join('\n').toLowerCase();
+      return words.every(word => text.includes(word));
+    });
+  }
+  const api = { filterItems, looksLikeTest, behindMore, parseStreamAddress, streamAddress, advancingPlaylist, mergeBookmarks, encodeBookmarks, decodeBookmarks, topZappers, runtime, cocktailName, httpsUrl, parse, bookmark, zapProvider, relayPage, profileBatch, zapHistory, zapTotalMark, zapTotalUncertain, ZAP_QUORUM, zapRelayUrl, relayHints, extraZapRelays, ZAP_ARCHIVE_RELAYS, Directory, invoiceDetails, ZapTotals, watchZaps, zapSession, zapSources, STREAM_RELAYS, ZAP_EXTRA_DEADLINE, ZAP_EXTRA_BATCH };
   if (typeof module !== 'undefined') module.exports = api;
   root.SidecarStreams = api;
 })(globalThis);
