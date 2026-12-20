@@ -216,13 +216,6 @@
   padding: 5px 12px;
   border-radius: 999px;
 }
-/* The PIN form is a card on the stage, so its label is not on the open floor either. */
-[data-theme="jazz-age"] #view-lock .stack {
-  padding: 4px 14px 14px;
-  background: rgba(22, 16, 14, 0.94);
-  border: 1px solid rgba(184, 134, 75, 0.28);
-  border-radius: 8px;
-}
 
 /* ---- TITLES -------------------------------------------------------------------------- */
 [data-theme="jazz-age"] .tabview h2,

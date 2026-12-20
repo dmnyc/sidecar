@@ -524,12 +524,6 @@ html.reduce-balance-motion[data-theme="departures"] .lock-clock .lc-sec { displa
 [data-theme="departures"] .lock-clock .lc-sec rect,
 [data-theme="departures"] .lock-clock .lc-sec circle,
 [data-theme="departures"] .lock-clock .lc-cap { fill: #F5C400; }
-[data-theme="departures"] #view-lock .stack {
-  padding: 4px 14px 14px;
-  background: #0E0E0D;
-  border: 1px solid rgba(242, 241, 234, 0.14);
-  border-radius: 6px;
-}
 
 /* ---- THE COMPOSER TAB: THE SIGN ON THE WALL ------------------------------------------
    Above the note, on a wide enough tab, the board's name in cast gray letters standing a

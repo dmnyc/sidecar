@@ -1292,6 +1292,8 @@
   border: 2.5px solid #111111;
   box-shadow: 5px 5px 0 #111111;
 }
+/* The unlock form is one joined row with its label for screen readers only: it needs no panel. */
+[data-theme="ben-day"] #view-lock .stack { padding: 0; background: none; border: 0; box-shadow: none; }
 [data-theme="ben-day"] .unlock-forgot,
 [data-theme="ben-day"] .unlock-cooldown {
   padding: 4px 10px;
