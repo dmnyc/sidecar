@@ -15,10 +15,15 @@
 // panel and hands it the message (or, on a zap, the person), and the panel opens its own zap
 // sheet for it, so no wallet is ever reached from this page.
 //
-// What it leaves out, it leaves out of sight: muting from the chat and the spam fold need the
-// panel's sheets and its spam model, and the chat draws no button for what the bridge does
-// not provide. Messages from people on your mute list stay hidden, as in the panel; the
-// panel's word mutes also match a sender's name, which this does not yet do.
+// The spam fold is the panel's: a stranger's message the model is sure of is folded into
+// "Likely spam", by the same rules (spam-check.js), the same model, and the network the panel
+// keeps for the account (wot.js). The follow list is read here; the network is only read
+// back, never built: until the panel has built one, your follows alone are told apart.
+//
+// What it leaves out, it leaves out of sight: muting from the chat needs the panel's sheets,
+// and the chat draws no button for what the bridge does not provide. Messages from people on
+// your mute list stay hidden, as in the panel; the panel's word mutes also match a sender's
+// name, which this does not yet do.
 (function () {
   const SC = window.SidecarCore;
   const I18N = window.SidecarI18n;
@@ -117,6 +122,81 @@
     }
     return false;
   }
+
+  // ---- the spam check: what this tab knows, handed to spam-check.js ----
+  // The follow list, read as the panel reads it: kept once a list is found, and not when no
+  // relay had one, so an unknown list stays unknown and nothing is folded for it.
+  const followLists = new Map();
+  const followLoads = new Map();
+  function loadFollows(pubkey) {
+    if (!HEX.test(pubkey || '')) return Promise.resolve([]);
+    if (followLists.has(pubkey)) return Promise.resolve(followLists.get(pubkey));
+    if (followLoads.has(pubkey)) return followLoads.get(pubkey);
+    const load = (async () => {
+      const relays = await accountRelays();
+      const sources = [...new Set([...relays.read, ...relays.write, ...indexers()])];
+      const events = await getPool().querySync(sources, { kinds: [3], authors: [pubkey] }, { maxWait: 8000 });
+      const ev = (events || []).filter((e) => e && e.pubkey === pubkey && NT.verifyEvent(e)).sort((a, b) => b.created_at - a.created_at)[0];
+      if (!ev) return [];
+      const list = [...new Set((ev.tags || []).filter((g) => g[0] === 'p' && HEX.test(g[1] || '')).map((g) => g[1]))];
+      followLists.set(pubkey, list);
+      return list;
+    })().catch(() => []).finally(() => followLoads.delete(pubkey));
+    followLoads.set(pubkey, load);
+    return load;
+  }
+  // The network the panel built and keeps for the account, read back, never built here.
+  // Read again when the panel writes a new one.
+  const W = self.SidecarWot;
+  let network = { pubkey: null, set: null };
+  let networkRead = null;
+  function readNetwork(pubkey) {
+    if (!W || !pubkey) return Promise.resolve(null);
+    if (network.pubkey === pubkey) return Promise.resolve(network.set);
+    if (networkRead && networkRead.pubkey === pubkey) return networkRead.promise;
+    const promise = new Promise((resolve) => {
+      chrome.storage.local.get(W.STORE, (got) => {
+        void chrome.runtime.lastError;
+        const kept = W.keptEntry(got && got[W.STORE], pubkey);
+        const set = kept ? new Set(kept.keys) : null;
+        if (networkRead && networkRead.promise === promise) { network = { pubkey, set }; networkRead = null; }
+        resolve(set);
+      });
+    });
+    networkRead = { pubkey, promise };
+    return promise;
+  }
+  try {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === 'local' && W && changes[W.STORE]) { network = { pubkey: null, set: null }; networkRead = null; }
+    });
+  } catch (_) {}
+  // A note a message links to, fetched once from the account's relays and capped as the
+  // panel's is: a note no relay holds is a normal outcome.
+  const notes = new Map();
+  async function fetchNote(id) {
+    if (!HEX.test(id || '')) return null;
+    if (notes.has(id)) return notes.get(id);
+    const relays = await accountRelays();
+    const sources = [...new Set([...relays.read, ...relays.write])];
+    let ev = null;
+    try {
+      ev = await Promise.race([getPool().get(sources, { ids: [id] }), new Promise((r) => setTimeout(() => r(null), 6000))]);
+    } catch (_) { ev = null; }
+    if (ev && (ev.id !== id || !NT.verifyEvent(ev))) ev = null;
+    notes.set(id, ev || null);
+    return ev || null;
+  }
+  const spamCheck = () => self.SidecarSpamCheck || null;
+  const spamIo = {
+    me: () => window.SidecarStreamChatAccount.identity()?.pubkey || null,
+    enabled: () => !!spamCheck() && spamCheck().wotFilterFor(settings, state && state.activePubkey),
+    follows: (me) => (followLists.has(me) ? followLists.get(me) : null),
+    loadFollows: (me) => loadFollows(me),
+    network: (me) => (network.pubkey === me ? network.set : null),
+    fetchNote,
+    NT,
+  };
 
   // The panel, opened from a click in this tab: Chrome's side panel for this window, or
   // Firefox's sidebar. Both must be asked before anything is awaited.
@@ -311,9 +391,25 @@
       if (!this.identity() || !HEX.test(pubkey || '')) return;
       askPanelToZap({ pubkey });
     },
+    // The mute list, and what the spam check reads: the kept network now, the follow list
+    // started (judge waits for it, briefly).
     async prepare() {
       const pubkey = this.identity()?.pubkey;
-      if (pubkey && !muteLists.has(pubkey)) await loadMutes(pubkey);
+      if (!pubkey) return;
+      if (spamIo.enabled()) { loadFollows(pubkey); await readNetwork(pubkey); }
+      if (!muteLists.has(pubkey)) await loadMutes(pubkey);
+    },
+    // The panel's spam check, run here (spam-check.js): a stranger's message the model is sure
+    // of comes back to be folded; you, your follows and your network never are. Fails open.
+    async judge(events) {
+      if (!spamCheck()) return [];
+      const me = spamIo.me();
+      if (me && spamIo.enabled()) await readNetwork(me);
+      return spamCheck().judgeChat(events, spamIo);
+    },
+    // Who the chat may show before judge() answers. Only what is already loaded.
+    vouched(pubkey) {
+      return !spamCheck() || spamCheck().vouchedInChat(pubkey, spamIo);
     },
     muted(event) {
       const mute = muteLists.get(state && state.activePubkey);

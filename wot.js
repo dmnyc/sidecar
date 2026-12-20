@@ -205,7 +205,38 @@
     return { inn, out };
   }
 
-  const api = { KEY_LEN, THRESHOLD, CHUNK, CONCURRENCY, short, followsFromEvents, build, inNetwork, partition };
+  // ---- the kept network: chrome.storage.local[STORE] ----
+  // The panel builds an account's network and keeps it for a day (sidepanel.js, wotWrite); the
+  // watch tab only reads it back. Both read it through keptEntry, so a set the panel would not
+  // use is not used anywhere.
+  // BUMP ALGO WHENEVER THE SET IS COMPUTED DIFFERENTLY. A stored set outlives the code that
+  // made it: after the vote-counting fix the panel kept serving a day-old set built the wrong
+  // way and reported identical numbers, which looked exactly like the fix not working. A cache
+  // that cannot tell you which algorithm filled it is a trap.
+  const STORE = 'sidecar_wot';
+  const ALGO = 2;
+  const TTL_MS = 24 * 60 * 60 * 1000;
+  // The store is { sets: { [pubkey]: { pubkey, algo, keys, seen, qualified, ts, used } } }.
+  // Up to 1.19.1 it held one set, { pubkey, algo, keys, ... }; that shape is read as a store of
+  // one, so nobody rebuilds for the update.
+  function keptSets(raw) {
+    if (raw && raw.sets && typeof raw.sets === 'object') return Object.assign({}, raw.sets);
+    if (raw && raw.pubkey) return { [raw.pubkey]: raw };
+    return {};
+  }
+  // Whether a kept set is this account's and still good: built by this algorithm, under a day old.
+  function isKept(saved, pubkey, now) {
+    return !!(saved && pubkey && saved.pubkey === pubkey && saved.algo === ALGO && Array.isArray(saved.keys) &&
+      (now || Date.now()) - (saved.ts || 0) < TTL_MS);
+  }
+  // This account's kept set from the stored value, or null when there is none good.
+  function keptEntry(raw, pubkey, now) {
+    const saved = (pubkey && keptSets(raw)[pubkey]) || null;
+    return isKept(saved, pubkey, now) ? saved : null;
+  }
+
+  const api = { KEY_LEN, THRESHOLD, CHUNK, CONCURRENCY, short, followsFromEvents, build, inNetwork, partition,
+    STORE, ALGO, TTL_MS, keptSets, isKept, keptEntry };
   if (typeof self !== 'undefined') self.SidecarWot = api;
   if (typeof globalThis !== 'undefined') globalThis.SidecarWot = api;
 })();

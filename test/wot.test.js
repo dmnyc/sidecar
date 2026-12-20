@@ -223,9 +223,17 @@ test('no warm set means the spam check sorts alone, and the bell sorts again whe
 test('a set belongs to one account and expires', () => {
   // It is a social graph. Keeping one per account would put megabytes on disk for
   // accounts you are not looking at, and keeping it forever would be worse.
-  assert.match(panel, /const WOT_TTL_MS = 24 \* 60 \* 60 \* 1000;/);
-  assert.match(panel, /saved\.pubkey === pubkey/, 'a cached set must match the active account');
-  assert.match(panel, /Date\.now\(\) - \(saved\.ts \|\| 0\) < WOT_TTL_MS/);
+  // Read back through wot.js, by the panel and the watch tab alike.
+  const now = 1_800_000_000_000;
+  const good = { pubkey: ME, algo: W.ALGO, keys: ['k'], ts: now - 1000 };
+  assert.equal(W.TTL_MS, 24 * 60 * 60 * 1000);
+  assert.equal(W.isKept(good, ME, now), true);
+  assert.equal(W.isKept(good, hex('b'), now), false, 'a cached set must match the active account');
+  assert.equal(W.isKept({ ...good, ts: now - W.TTL_MS - 1 }, ME, now), false, 'a set more than a day old was used');
+  assert.equal(W.keptEntry({ sets: { [ME]: good } }, ME, now), good);
+  assert.equal(W.keptEntry(good, ME, now), good, 'the one-set store from before 1.19.2 is not read');
+  assert.equal(W.keptEntry({ sets: { [ME]: good } }, hex('b'), now), null);
+  assert.match(panel, /self\.SidecarWot\.isKept\(saved, pubkey\)/, 'the panel does not read its kept set through wot.js');
   assert.match(panel, /function forgetWot\(\)/);
   assert.match(panel, /forgetWot\(\);/, 'dropped when the follow list is');
   // An empty set is the fail-open signal and is not worth persisting, and neither is a
@@ -409,8 +417,11 @@ test('A CACHED SET CANNOT OUTLIVE THE ALGORITHM THAT BUILT IT', () => {
   // After the vote-counting fix the panel kept serving a day-old set built the wrong way
   // and reported byte-identical numbers, which looked exactly like the fix not working.
   // A cache that cannot say which algorithm filled it is a trap.
-  assert.match(panel, /const WOT_ALGO = \d+;/);
-  assert.match(panel, /saved\.algo === WOT_ALGO/, 'a stale algorithm must miss the cache');
+  assert.ok(Number.isInteger(W.ALGO) && W.ALGO > 0);
+  const now = 1_800_000_000_000;
+  const saved = { pubkey: ME, algo: W.ALGO - 1, keys: ['k'], ts: now - 1000 };
+  assert.equal(W.isKept(saved, ME, now), false, 'a stale algorithm must miss the cache');
+  assert.match(panel, /const WOT_ALGO = self\.SidecarWot && self\.SidecarWot\.ALGO;/);
   assert.match(panel, /algo: WOT_ALGO,/, 'and be stamped on write');
 });
 
