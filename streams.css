@@ -831,6 +831,26 @@ html[dir="rtl"] .stream-history-back svg { transform:rotate(180deg); }
 .stream-music-subfilter { padding:5px 10px; border:1px solid var(--border); border-radius:999px; background:var(--velvet-2); color:var(--muted); font:inherit; font-size:12px; cursor:pointer; }
 .stream-music-subfilter:hover { color:var(--text); background:var(--hover-soft); }
 .stream-music-subfilter[aria-pressed="true"] { color:var(--gold); border-color:var(--gold); background:var(--hover-soft); }
+/* Search and filter for Live, Upcoming, Past and Saved, above the category tabs. The field fills
+   the row and the filter button keeps its square at the inline end; the pills and the note below
+   it are the Music tab's parts. */
+.stream-directory-search { display:flex; flex-direction:column; gap:8px; padding-bottom:8px; position:sticky; top:0; z-index:3; background:color-mix(in srgb, var(--velvet-1) 93%, transparent); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); }
+.stream-directory-search:not([hidden]) + .stream-category-tabs { top:var(--stream-search-h, 0px); }
+.stream-directory-search[hidden], .stream-directory-filter-note[hidden] { display:none; }
+.stream-directory-search-row { display:flex; align-items:stretch; gap:6px; }
+.stream-directory-search-row .stream-music-search { flex:1 1 auto; width:auto; min-height:38px; }
+.stream-directory-filter-toggle { display:grid; place-items:center; flex:0 0 38px; width:38px; min-height:38px; padding:0; border:1px solid var(--border); border-radius:8px; background:var(--input-bg, var(--velvet-2)); color:var(--muted); box-shadow:none; cursor:pointer; }
+.stream-directory-filter-toggle:hover { color:var(--text); }
+.stream-directory-filter-toggle:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+.stream-directory-filter-toggle[aria-expanded="true"] { border-color:var(--gold); }
+.stream-directory-filter-toggle.is-filtered { color:var(--gold); }
+.stream-directory-filter-toggle svg { width:22px; height:22px; }
+.stream-directory-filter-note { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:12.5px; }
+.stream-directory-filter-note > span { flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* "Show all" reads as a link in the note's own line, not as a button beside it. */
+.stream-directory-filter-link { flex-shrink:0; padding:0; border:0; background:none; box-shadow:none; color:var(--gold); font:inherit; cursor:pointer; }
+.stream-directory-filter-link:hover { text-decoration:underline; }
+.stream-directory-filter-link:focus-visible { outline:2px solid var(--gold); outline-offset:2px; border-radius:4px; }
 .stream-music-filter-row { display:flex; flex-wrap:nowrap; align-items:center; gap:6px; min-width:0; }
 .stream-music-filter-row[hidden] { display:none; }
 .stream-music-select { width:auto; min-width:0; height:32px; padding:0 28px 0 10px; border:1px solid var(--border); border-radius:8px; color:var(--text); font:inherit; font-size:12px; cursor:pointer; }

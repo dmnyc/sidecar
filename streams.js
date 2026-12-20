@@ -34,6 +34,9 @@
   const relays = ['wss://relay.damus.io', 'wss://relay.primal.net', 'wss://relay.ditto.pub'];
   const profileImages = new Map();
   let savedStreams = [], savedOnly = false, savedRevision = 0;
+  // The directory's filter ('all', 'video' or 'rooms') and search, shared by Live, Upcoming, Past
+  // and Saved for as long as the panel is open. Not stored.
+  let streamFilter = 'all', streamQuery = '', streamFiltersOpen = false, streamFilterBuilt = false;
   let savedRadioStations = [], radioSavedRevision = 0;
   let favoriteTracks = [], favoriteTracksRevision = 0;
   const savedStorage = typeof chrome !== 'undefined' && chrome.storage?.local;
@@ -537,7 +540,7 @@
   // The card at the top of the Live list, built once and shown only in the week.
   let yuleCard = null;
   function paintYuleCard() {
-    const show = !!yule && yule.inYuleWeek(yuleToday()) && !savedOnly && category === 'live' && !detailItem;
+    const show = !!yule && yule.inYuleWeek(yuleToday()) && !savedOnly && category === 'live' && !detailItem && streamFilter !== 'rooms';
     if (!show) { if (yuleCard) yuleCard.hidden = true; return; }
     if (!yuleCard) {
       yuleCard = document.createElement('button');
@@ -1843,8 +1846,18 @@
     if (item.status === 'ended') return item.ends ? t('Ended {{date}}', {date:streamDate(item.ends)}) : t('Ended');
     return '';
   }
+  // A live audio room opens on its own site, in a new tab in this window, where the room's app
+  // runs the call and Sidecar signs in and pays as on any page. The player never gets its page.
+  async function openRoom(url) {
+    if (!SidecarStreams.httpsUrl(url)) return;
+    if (!(chrome.tabs && chrome.tabs.create)) { window.open(url, '_blank', 'noopener'); return; }
+    let here = null;
+    try { const w = await chrome.windows.getCurrent(); if (w && w.type === 'normal') here = w; } catch (_) { /* not in a window */ }
+    chrome.tabs.create(here && here.id != null ? { url, windowId: here.id } : { url }, () => void chrome.runtime.lastError);
+  }
   function openDirectoryItem(item) {
     if (item.status === 'ended' && item.recording) { play(item.recording,item.title,item.host,item); return; }
+    if (item.room && model.isLive(item)) { openRoom(item.url); return; }
     if (model.isLive(item)) { play(item.url,item.title,item.host,item); return; }
     detailScroll=directoryContent.scrollTop;detailItem=item; paint(); revealContent(list); list.querySelector('.stream-history-back')?.focus();
   }
@@ -1860,7 +1873,7 @@
     header.append(back,heading);content.append(header,timing,description);
     const state=document.createElement('p');state.textContent=item.status==='planned' ? t('This stream has not started yet.') : model.isLive(item) ? t('Live') : t('No recording available.');
     if((item.status==='ended' && item.recording) || (model.isLive(item))) {
-      const watch=document.createElement('button');watch.type='button';watch.className='primary';watch.textContent=t('Watch');watch.onclick=()=>openDirectoryItem(item);content.append(watch);
+      const watch=document.createElement('button');watch.type='button';watch.className='primary';watch.textContent=item.room && model.isLive(item) ? t('Join room') : t('Watch');watch.onclick=()=>openDirectoryItem(item);content.append(watch);
     }
     else content.append(state);
     const save=document.createElement('button');save.type='button';save.className='stream-bookmark icon-btn';
@@ -1906,7 +1919,8 @@
     if(historyBusy || historyPaging || !canLoadHistory())return;
     const run=discoveryGeneration, view=category, extra=kind==='more';
     const current=()=>run===discoveryGeneration && view===category && !savedOnly && !detailItem;
-    const known=()=>(view==='past'?model.past():model.upcoming()).filter(item=>SidecarStreams.behindMore(item)===extra).length;
+    // Counted through the filter and search, so a filter nothing matches stops and asks to keep looking.
+    const known=()=>filterStreams(view==='past'?model.past():model.upcoming()).filter(item=>SidecarStreams.behindMore(item)===extra).length;
     const before=known();
     historyPaging=true;paint();
     try {
@@ -2048,13 +2062,38 @@
     });
     return button;
   }
+  // A saved bookmark does not carry the room mark, so it is a room when the directory knows its
+  // address as one, and video otherwise.
+  function isRoomItem(item) {
+    return !!item && (item.room === true || (savedOnly && !!model.events.get(item.key)?.room));
+  }
+  function filterStreams(items) {
+    return SidecarStreams.filterItems(items, { type: streamFilter, query: streamQuery, isRoom: isRoomItem,
+      hostName: item => (item.host && profileImages.get(item.host)?.name) || '' });
+  }
+  // What an empty list says when there are streams, but the filter or search keeps them all out.
+  function filteredEmptyText() {
+    if (streamQuery.trim()) return streamFilter === 'rooms' ? t('No audio rooms match your search.') : streamFilter === 'video' ? t('No video streams match your search.') : t('No streams match your search.');
+    if (streamFilter === 'rooms') return savedOnly ? t('No saved audio rooms.') : category === 'upcoming' ? t('No upcoming audio rooms found.') : category === 'past' ? t('No past audio rooms found.') : t('No audio rooms live right now.');
+    if (streamFilter === 'video') return savedOnly ? t('No saved video streams.') : category === 'upcoming' ? t('No upcoming video streams found.') : category === 'past' ? t('No past video streams found.') : t('No video streams live right now.');
+    return t('No streams match your search.');
+  }
+  function micIcon() {
+    const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+    for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(k, v);
+    for (const d of ['M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z', 'M19 10v2a7 7 0 0 1-14 0v-2', 'M12 19v3', 'M8 22h8']) {
+      const path = document.createElementNS(NS, 'path'); path.setAttribute('d', d); svg.append(path);
+    }
+    return svg;
+  }
   function buildRow(item) {
       const row=document.createElement('div');row.className='stream-row';
       const button=document.createElement('button');button.type='button';button.className='stream-result';
       const thumb = document.createElement('span'); thumb.className = 'stream-thumbnail'; thumb.setAttribute('aria-hidden', 'true');
       const placeholder = document.createElement('span'); placeholder.className = 'stream-thumbnail-play';
-      const streamIcon = entry?.querySelector('svg');
-      if (streamIcon) placeholder.append(streamIcon.cloneNode(true));
+      // A room with no picture shows a microphone, so it reads as a talk before its line says so.
+      const streamIcon = isRoomItem(item) ? micIcon() : entry?.querySelector('svg')?.cloneNode(true);
+      if (streamIcon) placeholder.append(streamIcon);
       thumb.append(placeholder);
       // Hidden-until-loaded artwork must load eagerly; lazy loading waits for visibility.
       const artwork=document.createElement('img');artwork.alt='';artwork.loading='eager';artwork.referrerPolicy='no-referrer';artwork.hidden=true;
@@ -2083,6 +2122,8 @@
       button.append(thumb);
       const label=document.createElement('span'); label.textContent=item.title === 'Untitled livestream' ? t('Untitled livestream') : item.title;label.dir='auto';label.className='stream-result-title';button.title=label.textContent;
       const copy=document.createElement('span');copy.className='stream-result-copy';copy.append(label);
+      // A room says what it is and where it opens, since a tap leaves the panel for its site.
+      if(item.room && item.url && item.status!=='ended'){const where=document.createElement('span');where.className='stream-result-time';where.textContent=t('Audio room on {{host}}',{host:new URL(item.url).hostname});copy.append(where);}
       if(!savedOnly && item.status!=='live') {
         const timing=document.createElement('span');timing.className='stream-result-time';timing.textContent=itemTiming(item);copy.append(timing);
         if(item.status==='ended'){const state=document.createElement('span');state.className='stream-result-time';state.textContent=item.recording?t('Replay available'):t('No recording available.');copy.append(state);}
@@ -3185,6 +3226,7 @@
   }
   function paint() {
     paintYuleCard();
+    paintStreamFilter();
     if (musicControls) musicControls.hidden = true;
     syncDirectorySaveButtons();
     if (category === 'music' && !savedOnly && musicCore) { paintMusic(); return; }
@@ -3195,14 +3237,16 @@
       list.replaceChildren();more.replaceChildren();foot.main.hidden=foot.more.hidden=true;
       detailItem=model.events.get(detailItem.key)||detailItem;more.hidden=true;document.getElementById('stream-advanced').hidden=true;drawDirectoryDetails(detailItem);return;
     }
-    const items = savedOnly ? savedStreams : category==='upcoming' ? model.upcoming() : category==='past' ? model.past() : model.live();
+    const all = savedOnly ? savedStreams : category==='upcoming' ? model.upcoming() : category==='past' ? model.past() : model.live();
+    // The filter and search narrow the list and its More fold alike.
+    const items = filterStreams(all);
     // Behind More: streams with no title, and ones that look like a test of the setup. A stream
     // you saved is there because you chose it, so only the missing title moves it.
     const behindMore = item => savedOnly ? item.title === 'Untitled livestream' : SidecarStreams.behindMore(item);
     const named = items.filter(item => !behindMore(item));
     const untitled = items.filter(behindMore);
     listTotals.main=named.length;listTotals.more=untitled.length;
-    if (!items.length) { const p=document.createElement('p');p.className='stream-empty';p.setAttribute('role','status');p.textContent=savedOnly ? t('No saved streams yet.') : (lookingForStreams || historyBusy) ? t('Looking for streams…') : category==='upcoming' ? t('No upcoming streams found.') : category==='past' ? t('No past streams found.') : t('No live streams found. Try refreshing.');list.replaceChildren(p); }
+    if (!items.length) { const p=document.createElement('p');p.className='stream-empty';p.setAttribute('role','status');p.textContent=all.length ? filteredEmptyText() : savedOnly ? t('No saved streams yet.') : (lookingForStreams || historyBusy) ? t('Looking for streams…') : category==='upcoming' ? t('No upcoming streams found.') : category==='past' ? t('No past streams found.') : t('No live streams found. Try refreshing.');list.replaceChildren(p); }
     else syncRows(list,named.slice(0,reveal.main));
     syncRows(more,untitled.slice(0,reveal.more));
     // Rows that left the lists are forgotten, so a long session does not hold every stream it saw.
@@ -3230,7 +3274,7 @@
   async function checkOlderLiveStreams(){
     if(!enabled || isLocked() || !pool || !discoveryAbort || liveCheckRun===discoveryGeneration)return;
     const run=discoveryGeneration,signal=discoveryAbort.signal,now=Date.now()/1000;
-    const urls=[...new Set([...model.events.values()].filter(item=>item.status==='live' && item.url && now-item.updated>=3600)
+    const urls=[...new Set([...model.events.values()].filter(item=>item.status==='live' && item.url && !item.room && now-item.updated>=3600)
       .sort((a,b)=>b.updated-a.updated).map(item=>item.url))];
     // Two concurrent probes, with a cooldown per URL, bound work for noisy relays.
     const pending=urls.filter(url=>![...model.events.values()].some(item=>item.status==='live' && item.url===url && now-item.updated<3600) && (!liveChecks.has(url)||now-liveChecks.get(url)>60)).sort((a,b)=>(liveChecks.get(a)||0)-(liveChecks.get(b)||0));
@@ -3451,9 +3495,75 @@
     filters.append(button);
   }
   directory.insertBefore(filters,list);
+  // SEARCH AND FILTER FOR LIVE, UPCOMING, PAST AND SAVED, above the tabs. Music and Radio have
+  // their own search, so the row hides there. The filter button opens a row of pills (the Music
+  // tab's parts); a filter that is on colors the icon and fills its knobs, and while the pills are
+  // closed a line says what is showing, with a way back to everything.
+  const streamSearchBlock=document.createElement('div');streamSearchBlock.className='stream-directory-search';
+  const streamSearchRow=document.createElement('div');streamSearchRow.className='stream-directory-search-row';
+  const streamSearchInput=document.createElement('input');streamSearchInput.type='search';streamSearchInput.className='stream-music-search';
+  streamSearchInput.placeholder=t('Search streams…');streamSearchInput.setAttribute('aria-label',t('Search streams'));
+  streamSearchInput.autocomplete='off';streamSearchInput.spellcheck=false;
+  const streamFilterButton=document.createElement('button');streamFilterButton.type='button';streamFilterButton.className='stream-directory-filter-toggle';
+  streamFilterButton.setAttribute('aria-label',t('Filters'));streamFilterButton.title=t('Filters');
+  streamFilterButton.setAttribute('aria-expanded','false');streamFilterButton.setAttribute('aria-controls','stream-directory-filters');
+  const filterKnobs=[];
+  {
+    const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');
+    for(const [k,v] of Object.entries({viewBox:'0 0 24 24',width:'22',height:'22',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))svg.setAttribute(k,v);
+    const path=document.createElementNS(NS,'path');path.setAttribute('d','M4 7h9M17 7h3M4 17h3M11 17h9');svg.append(path);
+    for(const [cx,cy] of [['15','7'],['9','17']]){const c=document.createElementNS(NS,'circle');c.setAttribute('cx',cx);c.setAttribute('cy',cy);c.setAttribute('r','2');c.setAttribute('fill','none');svg.append(c);filterKnobs.push(c);}
+    streamFilterButton.append(svg);
+  }
+  streamSearchRow.append(streamSearchInput,streamFilterButton);
+  const streamFilterPills=document.createElement('div');streamFilterPills.id='stream-directory-filters';
+  streamFilterPills.className='stream-music-subfilters stream-directory-filters';streamFilterPills.setAttribute('role','group');
+  streamFilterPills.setAttribute('aria-label',t('Filters'));streamFilterPills.hidden=true;
+  const streamFilterPillList=[['all',t('All')],['video',t('Video')],['rooms',t('Audio rooms')]].map(([value,label])=>{
+    const pill=document.createElement('button');pill.type='button';pill.className='stream-music-subfilter';pill.textContent=label;pill.setAttribute('data-filter',value);
+    pill.addEventListener('click',()=>setStreamFilter(value));
+    streamFilterPills.append(pill);
+    return pill;
+  });
+  const streamFilterNote=document.createElement('div');streamFilterNote.className='stream-directory-filter-note';streamFilterNote.hidden=true;
+  const streamFilterNoteText=document.createElement('span');
+  const streamFilterShowAll=document.createElement('button');streamFilterShowAll.type='button';streamFilterShowAll.className='stream-directory-filter-link';streamFilterShowAll.textContent=t('Show all');
+  streamFilterShowAll.addEventListener('click',()=>{setStreamFilter('all');streamSearchInput.focus();});
+  streamFilterNote.append(streamFilterNoteText,streamFilterShowAll);
+  streamSearchBlock.append(streamSearchRow,streamFilterPills,streamFilterNote);
+  directory.insertBefore(streamSearchBlock,filters);
+  // The search stays pinned above the pinned tabs as the list scrolls. Its height changes with the
+  // pills and the note, so the tabs' offset follows it.
+  if(typeof ResizeObserver==='function')new ResizeObserver(()=>directory.style.setProperty('--stream-search-h',(streamSearchBlock.hidden?0:streamSearchBlock.offsetHeight)+'px')).observe(streamSearchBlock);
+  streamFilterBuilt=true;
+  streamFilterButton.addEventListener('click',()=>{streamFiltersOpen=!streamFiltersOpen;paintStreamFilter();});
+  let streamSearchTimer=null;
+  streamSearchInput.addEventListener('input',()=>{
+    clearTimeout(streamSearchTimer);
+    streamSearchTimer=setTimeout(()=>{streamSearchTimer=null;if(streamQuery===streamSearchInput.value)return;streamQuery=streamSearchInput.value;restartStreamList();paint();},150);
+  });
+  function setStreamFilter(value){
+    if(streamFilter===value){paintStreamFilter();return;}
+    streamFilter=value;restartStreamList();paint();
+  }
+  // A new filter or search starts the list from its top, keeping the rows already built.
+  function restartStreamList(){reveal.main=reveal.more=REVEAL_BATCH;historyStalled=false;directoryContent.scrollTop=0;}
+  function paintStreamFilter(){
+    if(!streamFilterBuilt)return;
+    streamSearchBlock.hidden=!!detailItem || (category==='music' && !savedOnly && !!musicCore);
+    const on=streamFilter!=='all';
+    streamFilterButton.setAttribute('aria-expanded',String(streamFiltersOpen));
+    streamFilterButton.classList.toggle('is-filtered',on);
+    for(const knob of filterKnobs)knob.setAttribute('fill',on?'currentColor':'none');
+    streamFilterPills.hidden=!streamFiltersOpen;
+    for(const pill of streamFilterPillList)pill.setAttribute('aria-pressed',String(pill.getAttribute('data-filter')===streamFilter));
+    streamFilterNote.hidden=streamFiltersOpen || !on;
+    streamFilterNoteText.textContent=streamFilter==='rooms' ? t('Showing audio rooms') : streamFilter==='video' ? t('Showing video only') : '';
+  }
   function paintCategoryTabs() {
     const tab = currentTab();
     for (const child of filters.children) child.setAttribute('aria-pressed', String(child.dataset.category === tab));
+    paintStreamFilter();
   }
   if (musicCore) {
     musicControls = document.createElement('div');
