@@ -40,7 +40,7 @@ function harness({ post, configured, nip65Only, postThrows, answer }) {
   };
   vm.createContext(ctx);
   vm.runInContext(
-    lift(/async function backupReadRelays\(\)\s*\{[\s\S]*?\n  \}/, 'backupReadRelays') + '\n' +
+    lift(/async function backupReadRelays\([^)]*\)\s*\{[\s\S]*?\n  \}/, 'backupReadRelays') + '\n' +
     lift(/const BACKUP_READ_CAP_MS = \d+;/, 'BACKUP_READ_CAP_MS') + '\n' +
     lift(/async function fetchBackupEvent\(dtag\)\s*\{[\s\S]*?\n  \}/, 'fetchBackupEvent') + '\n' +
     'globalThis.fetchBackupEvent = fetchBackupEvent;',

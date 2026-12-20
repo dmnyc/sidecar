@@ -361,8 +361,9 @@
       if (!report.accepted.length) throw new Error(t('No relay accepted it.'));
       return report.accepted.length;
     },
-    readRelays: async () => [...new Set([...(await targetRelays(state && state.activePubkey)), ...(await relayUrls(false).catch(() => []))])],
-    writeRelays: () => targetRelays(state && state.activePubkey),
+    // For the account the work started for (the core names it), not whoever is active now.
+    readRelays: async (pubkey) => [...new Set([...(await targetRelays(pubkey || (state && state.activePubkey))), ...(await relayUrls(false).catch(() => []))])],
+    writeRelays: (pubkey) => targetRelays(pubkey || (state && state.activePubkey)),
     // The note a reply answers, for its reply block: capped, since a miss only means the
     // block shows the draft's own tags and no text.
     fetchEvent: async (id) => {

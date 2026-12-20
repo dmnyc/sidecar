@@ -441,6 +441,33 @@ test('no private relay answering the draft read is "unreachable", not an empty l
   assert.equal((await w.controller.list(PK)).status, 'unreachable');
 });
 
+// ONE PAGE PER RELAY IS NOT ENOUGH, and neither is "nothing new" counted across relays: a
+// relay whose first page repeated another's stopped there, and what only it held further
+// back was never read.
+test('a relay whose first page repeats another’s still pages on to what only it holds', async () => {
+  const w = fakeWorld();
+  w.relay.push(privateList(['wss://private.example']));
+  await w.controller.privateRelays(PK, true);
+  const ck = NT.nip44.v2.utils.getConversationKey(SK, PK);
+  const wrapAt = (text, d, at) => sign({ kind: 31234, created_at: at, tags: [['d', d], ['k', '1']], content: NT.nip44.v2.encrypt(JSON.stringify({ kind: 1, content: text, tags: [] }), ck) });
+  const shared = Array.from({ length: 50 }, (_, i) => wrapAt('shared ' + i, 's' + i, 10000 + i));
+  const onlyB = wrapAt('Only on the write relay', 'only-b', 5000);
+  const held = { 'wss://private.example': shared, 'wss://write.example': [...shared, onlyB] };
+  const realQuery = w.io.query;
+  w.io.query = async (relays, filter) => {
+    if (filter.kinds[0] !== 31234) return realQuery(relays, filter);
+    if (relays[0] === 'wss://write.example') await new Promise((r) => setTimeout(r, 10)); // answers second
+    // Each relay's own cap is 50, under the 200 asked for.
+    const events = (held[relays[0]] || []).filter((ev) => filter.until === undefined || ev.created_at <= filter.until)
+      .sort((a, b) => b.created_at - a.created_at).slice(0, 50);
+    return { events, answered: true, complete: true };
+  };
+  const res = await w.controller.list(PK);
+  assert.equal(res.status, 'ok');
+  assert.ok(res.items.some((it) => it.d === 'only-b'), 'the draft only the second relay held, past its first page, was never read');
+  assert.equal(res.items.length, 51);
+});
+
 // ---- cleanup ----
 
 test('posting or deleting a draft with a relay copy blanks it: same d, newer, empty', async () => {
@@ -485,20 +512,20 @@ test('a posted draft whose blank failed is hidden from the list and blanked when
   const res = await w.controller.list(PK);
   assert.equal(res.status, 'ok');
   assert.ok(!res.items.some((it) => it.d === ptr.d), 'the posted draft is listed as unposted');
-  for (let i = 0; i < 20 && w.gone[PK]; i++) await new Promise((r) => setTimeout(r, 5));
+  for (let i = 0; i < 20 && !(w.gone[PK] && w.gone[PK][0].sent); i++) await new Promise((r) => setTimeout(r, 5));
   const blank = w.published.at(-1).event;
   assert.equal(blank.content, '');
   assert.equal(blank.tags[0][1], ptr.d);
-  assert.equal(w.gone[PK], undefined, 'still waiting after the blank landed');
+  assert.ok(w.gone[PK][0].sent, 'not marked sent after the blank landed');
   assert.ok(!(await w.controller.list(PK)).items.some((it) => it.d === ptr.d));
 });
 
-test('a blank that lands strikes the draft off at once, and a newer copy under the same d is shown and kept', async () => {
+test('a blank that lands is marked sent and kept, and a newer copy under the same d is shown and kept', async () => {
   const w = fakeWorld();
   w.relay.push(privateList(['wss://private.example']));
   const ptr = await w.controller.save(PK, { text: 'Posted', media: [] }, null);
   assert.equal(await w.controller.forget(PK, { relay: ptr }), true);
-  assert.equal(w.gone[PK], undefined);
+  assert.deepEqual(plain(w.gone[PK].map((x) => [x.d, !!x.sent])), [[ptr.d, true]]);
 
   // Failed this time, then saved again under the same d by another app, later.
   const ptr2 = await w.controller.save(PK, { text: 'Second', media: [] }, null);
@@ -510,9 +537,70 @@ test('a blank that lands strikes the draft off at once, and a newer copy under t
   const published = w.published.length;
   const res = await w.controller.list(PK);
   assert.ok(res.items.some((it) => it.d === ptr2.d && it.draft.text === 'Written again elsewhere'), 'the newer draft is hidden');
-  for (let i = 0; i < 20 && w.gone[PK]; i++) await new Promise((r) => setTimeout(r, 5));
+  for (let i = 0; i < 20 && w.gone[PK].some((x) => x.d === ptr2.d); i++) await new Promise((r) => setTimeout(r, 5));
   assert.equal(w.published.length, published, 'the newer draft was blanked');
-  assert.equal(w.gone[PK], undefined);
+  assert.deepEqual(plain(w.gone[PK].map((x) => x.d)), [ptr.d], 'the newer draft’s line was not struck off, or the sent one was');
+});
+
+// A BLANK LANDS WHEN ONE RELAY TAKES IT. One that was offline then keeps the old copy, and a
+// read where only it answers used to bring the deleted draft back.
+test('a sent blank still hides the copy a lagging relay kept, and is not sent again', async () => {
+  const w = fakeWorld();
+  w.relay.push(privateList(['wss://private.example']));
+  const ptr = await w.controller.save(PK, { text: 'Posted', media: [] }, null);
+  const stale = w.relay.find((ev) => ev.kind === 31234 && ev.tags[0][1] === ptr.d);
+  assert.equal(await w.controller.forget(PK, { relay: ptr }), true);
+  const realQuery = w.io.query;
+  w.io.query = async (relays, filter) => (filter.kinds[0] === 31234 ? { events: [stale], answered: true, complete: true } : realQuery(relays, filter));
+  const before = w.published.length;
+  const res = await w.controller.list(PK);
+  assert.equal(res.status, 'ok');
+  assert.ok(!res.items.some((it) => it.d === ptr.d), 'the deleted draft came back from the relay that missed its blank');
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(w.published.length, before, 'the blank was sent again');
+  assert.deepEqual(plain(w.gone[PK].map((x) => x.d)), [ptr.d]);
+});
+
+test('a line older than a relay keeps a draft is dropped the next time one is written', async () => {
+  const old = Math.floor(Date.now() / 1000) - SC.RELAY_DRAFT_TTL_SECS - 60;
+  const w = fakeWorld();
+  w.relay.push(privateList(['wss://private.example']));
+  await w.io.goneStore.set({ [PK]: [{ d: 'ancient', k: 1, at: 1, gone: old, sent: old }] });
+  const ptr = await w.controller.save(PK, { text: 'Posted', media: [] }, null);
+  await w.controller.forget(PK, { relay: ptr });
+  assert.deepEqual(plain(w.gone[PK].map((x) => x.d)), [ptr.d]);
+});
+
+// DELETED WHILE IT SAVED: the copy that just went out had nothing pointing at it, so it was
+// never blanked and showed in "On your relays" as a draft still to post.
+test('a draft deleted while it saves to relays has the copy it just sent blanked', async () => {
+  const w = fakeWorld({ store: { [PK]: { text: 'Going', media: [], savedAt: 1 } } });
+  w.relay.push(privateList(['wss://private.example']));
+  const realPublish = w.io.publish;
+  w.io.publish = async (relays, ev) => {
+    if (ev.kind === 31234 && ev.content) await w.io.call({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: {} }); // deleted meanwhile
+    return realPublish(relays, ev);
+  };
+  const ptr = await w.controller.saveEntry(PK, { key: PK, draft: w.store[PK] });
+  const last = w.published.at(-1).event;
+  assert.equal(last.content, '', 'the copy that went out was left on the relays');
+  assert.equal(last.tags[0][1], ptr.d);
+  assert.deepEqual(plain(w.store), {}, 'the deleted draft came back');
+  assert.ok(!(await w.controller.list(PK)).items.some((it) => it.d === ptr.d));
+});
+
+// ACCOUNT SWITCHED MID-WAY: the relays are asked for by the account the work started for.
+test('every relay lookup names the account it is for', async () => {
+  const w = fakeWorld();
+  w.relay.push(privateList(['wss://private.example']));
+  const asked = [];
+  w.io.readRelays = async (pk) => { asked.push(pk); return ['wss://write.example']; };
+  w.io.writeRelays = async (pk) => { asked.push(pk); return ['wss://write.example']; };
+  await w.controller.list(PK);
+  await w.controller.setUp(PK, ['wss://private.example']);
+  await w.controller.relayListStatus(PK);
+  assert.ok(asked.length >= 3, 'the lookups were not made');
+  assert.deepEqual([...new Set(asked)], [PK], 'a relay lookup did not say which account');
 });
 
 // ---- deleted in another app ----
