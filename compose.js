@@ -764,6 +764,7 @@
       .catch(() => null);
   }
   async function persistDraft() {
+    const seq = editSeq; // what this write holds: every edit made before it started
     // A TAB ON ITS RECEIPT HAS NO DRAFT TO KEEP. Its draft is empty, and an empty one
     // deletes the slot below, which is the slot the panel may just have written for the
     // next reply to the same note. visibilitychange and beforeunload both land here.
@@ -798,6 +799,7 @@
     }
     else delete all[dkey];
     await call({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: all });
+    savedSeq = Math.max(savedSeq, seq);
   }
   // SAVED, SAID. The draft is written about 0.4s after typing stops, and nothing on screen used
   // to say so. "Saved" appears after a write lands and stays while typing goes on (the next
@@ -813,7 +815,14 @@
     savedState = next;
     SC.paintSavedState($('compose-saved'), next, !!(state && state.locked));
   }
+  // EDITS COUNTED, WRITES COUNTED. A tab whose last edit has been written holds nothing the
+  // store does not, so the saves that happen on their own (the tab hidden or closing, the
+  // unlock, the close box) write nothing then. They used to write the draft every time, and a
+  // draft posted or deleted in the panel while this tab sat open untouched came back the
+  // moment you switched away from it, one tap from going out twice.
+  let editSeq = 0, savedSeq = 0;
   function scheduleSave() {
+    editSeq++;
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = setTimeout(() => { noteSaved(persistDraft()); }, 400);
   }
@@ -822,6 +831,11 @@
   function flushDraft() {
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
     return noteSaved(persistDraft());
+  }
+  // Only what is not yet written: for the saves nobody asked for (see editSeq).
+  function flushUnsaved() {
+    if (!saveTimer && editSeq === savedSeq) return Promise.resolve();
+    return flushDraft();
   }
 
   // ---- the store is locked, and this page can do nothing about it ----
@@ -3405,12 +3419,12 @@
         // moment it can finally land. Without this flush, closing the tab the wrong
         // way (a crash, a discarded tab, a browser quit) loses the last stretch of
         // the note while the earlier text, saved before the lock, looks fine.
-        flushDraft();
+        flushUnsaved();
       }
     });
     // Two ways out, the same way out. In overlay mode, xBtn and backdrop/Escape were
     // already wired before target resolution so a slow lookup can be cancelled immediately.
-    const leave = () => { flushDraft().then(() => window.close()); };
+    const leave = () => { flushUnsaved().then(() => window.close()); };
     if (!isOverlay) {
       x.addEventListener('click', leave);
     } else {
@@ -3472,7 +3486,7 @@
     // which costs one storage write and means the draft is already safe by the time
     // anything closes.
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') flushDraft();
+      if (document.visibilityState === 'hidden') flushUnsaved();
       else refreshWho();
     });
     // Focus as well as visibility: a second window can be raised over this one without
@@ -3480,7 +3494,7 @@
     window.addEventListener('focus', refreshWho);
     // Kept as a backstop for the paths visibilitychange can miss, and harmless when the
     // write does not land, since by then the other one usually has.
-    window.addEventListener('beforeunload', flushDraft);
+    window.addEventListener('beforeunload', flushUnsaved);
   }
 
   // The card was held back by compose-boot.js until it had a theme and a draft in it.

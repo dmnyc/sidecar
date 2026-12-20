@@ -22,9 +22,10 @@ function fixture(draft, fail = false) {
   const ctx = {
     draft, notices, dkey: 'account', saveTimer: null, published: false,
     handedToTab: false, switchingDraft: false, enteredEditor: true, powMinimizing: false,
+    editSeq: 1, savedSeq: 0, // an edit not yet written, unless a test says otherwise
     stopCountdown() {}, powCancel() {}, pruneReplyDrafts() {},
     chrome: { storage: { session: { remove: async () => {} } } },
-    window: { SidecarCore: { revokeAllStagedSrc() {} } },
+    window: { SidecarCore: { revokeAllStagedSrc() {}, draftHasContent: (d) => !!((d.text && d.text.trim()) || (d.media && d.media.length)) } },
     opts: { returnTo() { throw Error('Should not reopen a modal during approval'); } },
     t: s => s, toast: (...args) => notices.push(args),
     call: async msg => {
@@ -34,7 +35,7 @@ function fixture(draft, fail = false) {
     },
   };
   vm.createContext(ctx);
-  vm.runInContext([lift('saveComposeDraft'), lift('persistDraft'), lift('closeComposer')].join('\n'), ctx);
+  vm.runInContext([lift('saveComposeDraft'), lift('persistDraft'), lift('unsaved'), lift('closeComposer')].join('\n'), ctx);
   return { ctx, notices, finish };
 }
 const settle = () => new Promise(resolve => setImmediate(resolve));
@@ -57,6 +58,23 @@ for (const [label, draft, fail] of [
   await settle();
   assert.equal(f.notices.length, 0);
 });
+// UNTOUCHED, NOTHING IS WRITTEN: the draft is in the store as it is, or was posted or deleted
+// elsewhere meanwhile and must not be written back. An approval that closed it still says it
+// is saved.
+test('an untouched draft is not written on close, and an approval still says it is saved', async () => {
+  for (const reason of [undefined, 'approval']) {
+    const f = fixture({ text: 'Untouched', media: [] });
+    f.ctx.editSeq = 0;
+    const writes = [];
+    const call = f.ctx.call;
+    f.ctx.call = async (msg) => { if (msg.type === 'SIDECAR_SECRET_SET') writes.push(msg); return call(msg); };
+    f.ctx.opts = null;
+    f.ctx.closeComposer(reason); f.finish(); await settle();
+    assert.equal(writes.length, 0, 'an untouched draft was written on close');
+    assert.deepEqual(f.notices, reason ? [['Draft saved', 'success']] : []);
+  }
+});
+
 test('media-only draft gets a saved confirmation', async () => {
   const f = fixture({ text: '', media: [{ url: 'https://example.com/photo.jpg' }] });
   f.ctx.closeComposer('approval'); f.finish(); await settle();

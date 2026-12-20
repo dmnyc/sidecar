@@ -332,7 +332,7 @@ test('REPLYING COMES BACK TO WHERE YOU WERE', () => {
   // reply to the tab, the way back is owed just the same, and the slot was written by
   // handOffToTab before that point rather than by persistDraft.
   const at = composer.indexOf("typeof opts.returnTo === 'function'");
-  assert.match(composer.slice(at - 260, at), /persistDraft\(\)/, 'the return runs before the draft is saved');
+  assert.match(composer.slice(at - 400, at), /persistDraft\(\)/, 'the return runs before the draft is saved');
   assert.match(composer, /await handOffToTab\(dk, \(opts && opts\.replyTo\) \|\| null\);\s*\n(\s*\n)?\s*if \(opts && opts\.returnTo\) opts\.returnTo\(\);/,
     'a reply sent to the tab never gives the bell back');
   assert.match(composer.slice(at, at + 120), /try \{/, 'a failing return can break closing the composer');
