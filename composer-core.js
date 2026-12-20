@@ -3902,7 +3902,7 @@ window.SidecarCore = (function () {
     if (idx >= 0) media.splice(idx, 1, back);
     return back;
   }
-  async function openRemoteMemeify(m, { getMedia, forPubkey, onChange } = {}) {
+  async function openRemoteMemeify(m, { getMedia, forPubkey, onChange, resume, onExpand } = {}) {
     const SM = typeof window !== 'undefined' ? window.SidecarMemeify : null;
     if (!SM || !isRemoteMemeableSlot(m) || remoteMemeLoads.has(m.url)) return;
     const url = m.url;
@@ -3932,6 +3932,8 @@ window.SidecarCore = (function () {
       mime: prepared.type,
       name: prepared.name,
       meme: null,
+      resume: resume || null,
+      onExpand: onExpand ? (state) => onExpand(m, state) : undefined,
       onApply: async (rendered) => {
         const media = getMedia() || [];
         if (!media.includes(m)) return;
@@ -3945,7 +3947,9 @@ window.SidecarCore = (function () {
   }
   // A Memeify button's whole job, for either kind of slot: a staged picture opens on its
   // kept original (and Reset on one that began as a link makes it that link again), a link
-  // is read first. `ui` is the page's: { getMedia, forPubkey, onChange, onError, closeAlt }.
+  // is read first. `ui` is the page's: { getMedia, forPubkey, onChange, onError, closeAlt },
+  // and optionally `resume` (unapplied edits to start from) and `onExpand(slot, state)` (a
+  // page that can hand the editor to a bigger one: the panel, to the full-size composer).
   async function memeifySlot(m, ui) {
     const SM = typeof window !== 'undefined' ? window.SidecarMemeify : null;
     if (!m || !SM) return;
@@ -3966,6 +3970,8 @@ window.SidecarCore = (function () {
       }
       await SM.open({
         ...data,
+        resume: u.resume || null,
+        onExpand: u.onExpand ? (state) => u.onExpand(m, state) : undefined,
         onApply: async (rendered) => {
           await saveStagedMeme(m, rendered);
           if (u.onChange) u.onChange(m);

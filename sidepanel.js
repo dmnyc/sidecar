@@ -19654,6 +19654,11 @@
     } catch (_) {}
     if (!all[dkey]) all[dkey] = { text: '', media: [], savedAt: Date.now() };
     if (relays && relays.length) all[dkey].expandRelays = relays;
+    // MEMEIFY GOES ALONG: which picture, and the edits not applied yet. The tab opens the
+    // editor on it and takes this off the draft as it does.
+    const memeify = (typeof handOff !== 'undefined' && handOff && handOff.memeify) || null;
+    if (memeify && Number.isInteger(memeify.index)) all[dkey].memeifyOpen = { index: memeify.index, meme: memeify.meme || null };
+    else delete all[dkey].memeifyOpen;
     if (typeof handOff !== 'undefined' && handOff && handOff.pubkey) {
       if (handOff.pubkey !== dkey.split('|')[0]) all[dkey].postAs = handOff.pubkey;
       else delete all[dkey].postAs;
@@ -19680,6 +19685,9 @@
           chrome.runtime.sendMessage({ type: 'SIDECAR_COMPOSE_OPEN', replyId: wantId, showDrafts: true }).catch(() => {});
         } else if (composeTabNeedsSwitch(open, wantId)) {
           chrome.runtime.sendMessage({ type: 'SIDECAR_COMPOSE_OPEN', replyId: wantId }).catch(() => {});
+        } else if (memeify) {
+          // Already on this draft: it reads it again, picture and all.
+          chrome.runtime.sendMessage({ type: 'SIDECAR_COMPOSE_OPEN', replyId: wantId, reload: true }).catch(() => {});
         }
         await window.SidecarCore.showComposeTab(open);
       } catch (_) {}
@@ -19867,6 +19875,8 @@
     // NOT named `expanded`: buildReplyBlock has its own `expanded` for the Show more
     // toggle, and a shadowed flag whose two meanings are both "expanded" is the next bug.
     let handedToTab = false;
+    // Expand's work, set once the button exists; Memeify's own Expand calls it too.
+    let expandToTab = async () => {};
     // The fingerprint Post last asked "again?" about, or null. Declared here rather than
     // beside the Post button because the editor's change handler reads it, and the editor
     // can report a change while it is still being built, before that line would run.
@@ -21016,6 +21026,12 @@
       // (memeifySlot), shared with the full-size composer.
       function openMemeifyFor(i) {
         return window.SidecarCore.memeifySlot(draft.media[i], {
+          // Expand inside Memeify: the draft goes to the tab with the editor still open on
+          // this picture, the edits not applied yet carried with it.
+          onExpand: (slot, meme) => {
+            const index = draft.media.indexOf(slot);
+            if (index >= 0) expandToTab({ index, meme }).catch(() => {});
+          },
           getMedia: () => draft.media,
           forPubkey: () => postPubkey,
           closeAlt: () => closeAltEditor(),
@@ -21447,26 +21463,27 @@
       });
       expand.setAttribute('aria-label', t('Expand'));
       expand.append(icon('maximize'));
-      if (expand) {
-        expand.addEventListener('click', async () => {
-          expand.disabled = true;
-          try {
-            // AWAITED. It is a read-modify-write of the whole draft store and so is
-            // handOffToTab; running them concurrently means whichever finishes last
-            // wins, and for an empty reply this one's answer is "delete the slot".
-            await persistDraft();
-            // From here the slot belongs to the tab. Set BEFORE closeModal below, whose
-            // own close handler would otherwise save, and therefore delete, an empty one.
-            handedToTab = true;
-            await handOffToTab(dkey, replyTo, { pubkey: postPubkey });
-            closeModal();
-          } catch (e) {
-            expand.disabled = false;
-            handedToTab = false;
-            toast(e.message || t('Could not open a tab'), 'error');
-          }
-        });
-      }
+      // `memeify` is Memeify's own Expand: { index, meme } of the picture it was editing.
+      expandToTab = async (memeify) => {
+        if (expand.disabled) return;
+        expand.disabled = true;
+        try {
+          // AWAITED. It is a read-modify-write of the whole draft store and so is
+          // handOffToTab; running them concurrently means whichever finishes last
+          // wins, and for an empty reply this one's answer is "delete the slot".
+          await persistDraft();
+          // From here the slot belongs to the tab. Set BEFORE closeModal below, whose
+          // own close handler would otherwise save, and therefore delete, an empty one.
+          handedToTab = true;
+          await handOffToTab(dkey, replyTo, { pubkey: postPubkey, memeify });
+          closeModal();
+        } catch (e) {
+          expand.disabled = false;
+          handedToTab = false;
+          toast(e.message || t('Could not open a tab'), 'error');
+        }
+      };
+      expand.addEventListener('click', () => expandToTab());
 
       if (expand) modal.append(expand);
       moreBtn.addEventListener('click', () => { if (expand && !expand.disabled) expand.click(); });
