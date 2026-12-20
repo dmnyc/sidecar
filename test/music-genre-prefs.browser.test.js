@@ -46,6 +46,9 @@ const state=()=>({label:q('.stream-music-genre-trigger-label')?.textContent, len
   await SidecarI18n.ready; await wait(300);
   q('#stream-entry').click(); await wait(300);
   q('[data-category="music"]').click(); await wait(800);
+  // Genre and length sit behind the search row's filter button.
+  q('[aria-controls="stream-music-filters"]').click(); await wait(200);
+  if (q('#stream-music-filters').hidden) throw new Error('the filter button did not show genre and length');
   q('.stream-music-genre-trigger').click(); await wait(300);
   const out={};
   ${steps}
