@@ -837,8 +837,14 @@ html.reduce-balance-motion .nip65-suggest-toggle svg { transition: none; }
   border-end-end-radius: 0;
   border-inline-end: 0;   /* the button's own edge is the seam: two borders there read as one thick bar */
 }
-/* The focused field comes above the button, so its ring is drawn whole across the seam. */
-#unlock-form .unlock-row > input:focus { position: relative; z-index: 1; }
+/* Focus rings the row, field and button together (as the chip box does): a ring on the
+   field alone stood taller than the button and closed across the seam. The row's corners
+   are the field's and the button's, 10px (3px in Departures, which sets it there). */
+.unlock-row { border-radius: 10px; transition: box-shadow 0.15s; }
+#unlock-form .unlock-row > input:focus { box-shadow: none; }
+#unlock-form .unlock-row > input:focus-visible { outline: none; }
+.unlock-row:has(> input:focus) { box-shadow: 0 0 0 3px var(--focus-ring, rgba(203, 161, 78, 0.16)); }
+.unlock-row:has(> input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 0; }
 #unlock-form .unlock-row > .unlock-go {
   flex: 0 0 48px;
   width: 48px;
@@ -853,7 +859,8 @@ html.reduce-balance-motion .nip65-suggest-toggle svg { transition: none; }
 #unlock-form .unlock-row > .unlock-go:hover:not(:disabled),
 #unlock-form .unlock-row > .unlock-go:active:not(:disabled) { transform: none; }
 #unlock-form .unlock-row > .unlock-go svg { width: 21px; height: 21px; display: block; }
-.unlock-forgot { align-self: center; margin-top: 16px; font-size: 13px; color: var(--muted); text-decoration: none; text-align: center; }
+/* Under the field at its starting edge, as quiet as the placeholder: a way out, not a step. */
+.unlock-forgot { align-self: flex-start; margin-top: 16px; font-size: 13px; color: var(--placeholder, var(--faint)); text-decoration: none; text-align: start; }
 .unlock-forgot:hover { color: var(--lav); text-decoration: underline; }
 /* unlock cooldown: a small countdown ring (same style as the composer's, scaled down) */
 .unlock-cooldown { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 16px; }

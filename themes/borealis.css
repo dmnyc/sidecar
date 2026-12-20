@@ -317,6 +317,7 @@ html[data-theme="borealis"] #unlock-forgot {
   color: var(--text-2);
   text-shadow: 0 1px 3px #040914, 0 0 8px #040914;
 }
+html[data-theme="borealis"] #unlock-forgot { color: var(--muted); }
 
 /* The pinned bar uses a separate amount class. Center Josefin's numeral ink,
    leaving its absolute reflection out of the flex layout. */
