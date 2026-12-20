@@ -542,7 +542,7 @@ html.stream-chat-active #view-main { justify-content:flex-end; }
 .stream-chat-parent { display:block; color:var(--muted); font-size:12px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; border-inline-start:2px solid var(--border); padding-inline-start:6px; margin-block:3px; text-decoration:none; }
 @media (hover:none) { .stream-chat-actions { position:static; opacity:1; pointer-events:auto; justify-content:flex-end; background:none; } }
 .stream-chat-form { margin-inline:10px; flex-shrink:0; display:grid; gap:8px; padding-top:8px; border-top:1px solid var(--border); }
-.stream-chat-form textarea { width:100%; box-sizing:border-box; resize:none; height:64px; min-height:64px; margin:0; }
+.stream-chat-form textarea { width:100%; box-sizing:border-box; resize:none; height:40px; min-height:40px; margin:0; }
 .stream-chat-identity,.stream-chat-status { font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
 .stream-chat-status { margin-inline:10px; }
 .stream-chat-status:empty { display:none; }
@@ -550,7 +550,8 @@ html.stream-chat-active #view-main { justify-content:flex-end; }
 .stream-chat-log > .stream-chat-history { margin:10px 0 6px; text-align:center; font-size:11px; }
 .stream-chat-form { grid-template-columns:minmax(0,1fr) 44px; align-items:stretch; column-gap:0; }
 .stream-chat-identity,.stream-chat-form > .ghost { grid-column:1 / -1; }
-.stream-chat-form > .primary { width:44px; height:64px; margin:0; padding:0; display:grid; place-items:center; }
+/* Send is as tall as the box beside it, whatever height the box has grown to. */
+.stream-chat-form > .primary { width:44px; height:auto; min-height:40px; align-self:stretch; margin:0; padding:0; display:grid; place-items:center; }
 @media (max-height:700px) {
   html.stream-chat-active #stream-video { height:min(110px,calc(20vh / var(--panel-zoom, 1))); }
 }
@@ -591,7 +592,9 @@ html.stream-chat-active #compose-menu { display:none; }
 
 /* Reuse the note composer's mention pills, keeping the chat input joined to Send. */
 .stream-chat-editor { min-width:0; position:relative; }
-#stream-chat-panel .stream-chat-editor .compose-editor { box-sizing:border-box; height:64px; min-height:64px; max-height:64px; overflow:auto; margin:0; padding:12px; font-size:14px; border:1px solid var(--border); border-radius:10px; background:var(--input-bg,linear-gradient(180deg,rgba(8,2,20,.6),rgba(20,4,40,.6))); color:var(--text); border-start-end-radius:0; border-end-end-radius:0; border-inline-end:0; }
+/* THE BOX TO WRITE IN: one line at rest, growing to three as a longer message is written,
+   then scrolling, as the watch tab's does. */
+#stream-chat-panel .stream-chat-editor .compose-editor { box-sizing:border-box; height:auto; min-height:40px; max-height:80px; overflow:auto; margin:0; padding:9px 12px; font-size:14px; line-height:20px; border:1px solid var(--border); border-radius:10px; background:var(--input-bg,linear-gradient(180deg,rgba(8,2,20,.6),rgba(20,4,40,.6))); color:var(--text); border-start-end-radius:0; border-end-end-radius:0; border-inline-end:0; }
 #stream-chat-panel .stream-chat-editor .ac-dropdown { top:auto !important; bottom:calc(100% + 4px); max-height:min(200px,calc(35vh / var(--panel-zoom, 1))); inset-inline:0; width:auto; z-index:2; }
 
 #stream-chat-panel .stream-chat-editor .compose-editor:focus { border-color:var(--gold-soft); box-shadow:0 0 0 3px var(--focus-ring,rgba(203,161,78,.16)); }
