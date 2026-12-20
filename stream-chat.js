@@ -89,7 +89,7 @@
       let text=match[0],part={text};
       if(/^https?:/.test(text)){
         const clean=text.replace(/[.,!?;:)]+$/,'');
-        try{const url=new URL(clean);part={text:url.host+(url.pathname==='/'?'':url.pathname).slice(0,36)+(url.search?'…':''),href:clean};}catch(_){}
+        try{const url=new URL(clean),path=url.pathname==='/'?'':url.pathname;part={text:url.host+(path.length>36?path.slice(0,36)+'…':path+(url.search?'…':'')),href:clean};}catch(_){}
         parts.push(part);if(clean.length<text.length)parts.push({text:text.slice(clean.length)});
       }else if(text.startsWith('#'))parts.push({text,hashtag:text.slice(1)});
       else {
@@ -101,6 +101,14 @@
     }
     if(last<content.length)parts.push({text:content.slice(last)});
     return parts;
+  }
+  // A link the chat draws as a picture: https only, a picture's file ending, or one of the hosts
+  // that serve nothing else and leave the ending off (a GIF from a nostr.build picker).
+  function imageHref(href){
+    try{
+      const url=new URL(href);if(url.protocol!=='https:')return false;
+      return /\.(?:jpe?g|png|gif|webp|avif)$/i.test(url.pathname) || /^(?:i|image|gifs)\.nostr\.build$/i.test(url.hostname);
+    }catch(_){return false;}
   }
   function recentRows(messages,zaps,limit=50) {
     return [...new Map([...messages,...zaps].map(e=>[e.id,e])).values()]
@@ -200,7 +208,7 @@
     function historyNotice(text,{stay=false}={}){if(!busy && !noticeTimer)setNotice(text,text && !stay?7000:0);}
     function revealLatest(){newer.hidden=true;log.scrollTop=log.scrollHeight;}
     const profileAttempts=new Map();
-    const sessions=new Map(),expanded=new Set();
+    const sessions=new Map(),expanded=new Set(),shownImages=new Set();
     let profilePending=new Set(),profileQueue=new Set(),profileWorkers=0,profilePaintTimer=null,profileScrollTimer=null;
     const changedProfiles=new Set(),avatarNodes=new Map();let leaderSignature=null;
     const bridge=()=>root.SidecarStreamChatAccount;
@@ -294,10 +302,12 @@
       if(token!==run || profiles.get(key)===profile)return;profiles.set(key,profile);changedProfiles.add(key);
       if(!profilePaintTimer)profilePaintTimer=setTimeout(updateProfileNodes,50);
     }
-    function richText(node,content){
+    // Pictures go to `images` instead of the text, for mediaBlock to draw under it.
+    function richText(node,content,images){
       for(const part of contentParts(content,NostrTools.nip19.decode)){
         if(!part.href && !part.entity && !part.hashtag){node.append(document.createTextNode(part.text));continue;}
-        const link=el('a','stream-chat-link');link.target='_blank';link.rel='noopener noreferrer';
+        if(images && part.href && imageHref(part.href)){images.push(part);continue;}
+        const link=el('a',part.href?'stream-chat-link stream-chat-url':'stream-chat-link');link.target='_blank';link.rel='noopener noreferrer';
         link.href=part.href || (part.hashtag?'https://primal.net/search/'+encodeURIComponent('#'+part.hashtag):'https://njump.me/'+part.entity);
         link.textContent=part.pubkey?'@'+displayName(part.pubkey):part.entity?(part.type==='naddr'?t('Linked event'):t('Linked note')):part.text;
         if(part.hashtag && bridge()?.openHashtag){
@@ -308,6 +318,30 @@
         if(part.pubkey){link.dataset.pubkey=part.pubkey;if(account && bridge()?.profile)link.onclick=e=>{e.preventDefault();bridge()?.profile(part.pubkey);};}
         node.append(link);
       }
+    }
+    // A message's pictures, under its words. From you, your follows or your network they load
+    // at once; from anyone else nothing is fetched (that would tell their server you are
+    // reading) until Show image is tapped, which holds for that message from then on. Tapped,
+    // a picture opens in the composer's lightbox (composer-core.js), never as its raw address
+    // in a tab. A picture that will not load goes back to being its link.
+    function mediaBlock(images,event){
+      const box=el('div','stream-chat-media');
+      const linkFor=part=>{const a=el('a','stream-chat-link stream-chat-url',part.text);a.href=part.href;a.target='_blank';a.rel='noopener noreferrer';return a;};
+      const picture=part=>{
+        const a=el('button','stream-chat-image');a.type='button';a.setAttribute('aria-label',t('View image'));
+        a.onclick=e=>{e.preventDefault();e.stopPropagation();root.SidecarCore?.openMediaLightbox?.(part.href,false);};
+        const img=el('img');img.alt='';img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';
+        img.onerror=()=>a.replaceWith(linkFor(part));img.src=part.href;a.append(img);return a;
+      };
+      const trusted=event.pubkey===account || !!bridge()?.trusted?.(event.pubkey);
+      for(const part of images){
+        const key=event.id+' '+part.href;
+        if(trusted || shownImages.has(key)){box.append(picture(part));continue;}
+        const show=el('button','stream-chat-image-hidden',t('Show image'));show.type='button';show.title=part.href;
+        show.onclick=()=>{shownImages.add(key);show.replaceWith(picture(part));};
+        box.append(show);
+      }
+      return box;
     }
     const shownRows=()=>recentRows(model?.rows() || [],getZaps(),1000).filter(e=>!bridge()?.muted(e) && !mutedHere(e));
     const visibleRows=()=>shownRows().slice(0,visibleLimit).reverse();
@@ -437,7 +471,7 @@
           head.append(cue);
         }
         head.append(time);row.append(head);
-        const body=el('p','stream-chat-body');body.dir='auto';richText(body,event.content);
+        const body=el('p','stream-chat-body'),images=[];body.dir='auto';richText(body,event.content,images);
         if(event.kind===9735){
           row.classList.add('stream-chat-zap');answer.remove();
           const amount=el('span','stream-chat-zap-amount',t('⚡ {{amount}} sats',{amount:SidecarI18n.fmtNum(event.sats)}));
@@ -457,6 +491,7 @@
           }
           row.append(body);
         }
+        if(images.length)row.append(mediaBlock(images,event));
         const more=el('button','stream-chat-more',(expanded.has(event.id)?t('Less'):t('More')));more.type='button';more.setAttribute('aria-expanded',String(expanded.has(event.id)));more.hidden=true;
         row.classList.toggle('is-expanded',expanded.has(event.id));
         more.onclick=()=>{const open=!expanded.has(event.id);if(open)expanded.add(event.id);else expanded.delete(event.id);row.classList.toggle('is-expanded',open);more.textContent=(open?t('Less'):t('More'));more.setAttribute('aria-expanded',String(open));};
@@ -609,6 +644,8 @@
       finally{busy=false;syncAccount();if(token===run && account===who.pubkey)input.focus();}
     };
     root.addEventListener('sidecar-chat-account',()=>{syncAccount();if(!allowed()){show(false);return;}if(!pane.hidden){bridge()?.prepare().then(paint).catch(()=>{});paint();}});
+    // The follow list arrived after the messages did: pictures from follows can show now.
+    root.addEventListener('sidecar-chat-trust',()=>{if(!pane.hidden && allowed())paint();});
     return {sync(){toggle.hidden=!addressOK(getItem()?.key) || !allowed();if(toggle.hidden){show(false);clearDraft();mentionEditor?.close();clearReply();stampArmed=false;}applySurfaceLabels(!pane.hidden);syncAccount();},open(){show(true);},close(){show(false);},destroy:stop};
   }
   const api={template,Messages,reactionTemplate,Reactions,readPage,contentParts,recentRows,pastePlainText,commentZapContext,mount};root.SidecarStreamChat=api;if(typeof module!=='undefined')module.exports=api;

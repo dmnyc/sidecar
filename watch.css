@@ -179,7 +179,7 @@ html.reduce-balance-motion .watch-chat { transition: none; }
   }
   .watch-chat.is-out { transform: translateY(24px); }
   .watch-chat .stream-chat-log {
-    padding-inline: 0 2px; scrollbar-width: none;
+    padding-inline: 2px; scrollbar-width: none; /* a pixel or two for the first letters, which the clip took */
     -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22%);
     mask-image: linear-gradient(to bottom, transparent 0, #000 22%);
   }
@@ -204,8 +204,22 @@ html.reduce-balance-motion .watch-chat { transition: none; }
   .watch-chat .stream-chat-body { display: inline; margin: 0; -webkit-line-clamp: none; }
   .watch-chat .stream-chat-parent { display: block; font-size: 12px; color: var(--muted); }
   .watch-chat .stream-chat-reactions:not(:empty) { margin-top: 3px; }
+  .watch-chat .stream-chat-media { margin-top: 3px; }
+  .watch-chat .stream-chat-image img { height: 120px; }
+  .watch-chat .stream-chat-image-hidden { text-shadow: none; background: rgba(12, 10, 16, 0.5); }
   .watch-chat .stream-chat-reaction { text-shadow: none; }
-  .watch-chat .stream-chat-actions { top: 0; border-radius: 8px; background: rgba(12, 10, 16, 0.88); text-shadow: none; }
+  /* The buttons float over the row's top edge, clear of the words: a row here is one line of
+     name and text, so sitting on it would cover what was said. A row too near the top of the
+     list has them under it instead (watch-chat.js), where the fade would swallow them. */
+  .watch-chat .stream-chat-actions {
+    top: auto; bottom: calc(100% - 6px); z-index: 3; padding: 2px; border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 8px; background: rgba(12, 10, 16, 0.94); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5); text-shadow: none;
+  }
+  .watch-chat .stream-chat-message.actions-below .stream-chat-actions { bottom: auto; top: calc(100% - 6px); }
+  .watch-chat .stream-chat-message:hover, .watch-chat .stream-chat-message:focus-within { z-index: 3; }
+  /* The log has next to no side padding here, so the spam band keeps to its width rather than
+     reaching past it into the clip. */
+  .watch-chat .stream-chat-spam-row { margin-inline: 0; padding-inline: 0; }
   .watch-chat .stream-chat-history, .watch-chat .stream-chat-log > .ghost { color: var(--muted); }
   /* The box to write in, glass over the picture: who is posting in small type above it. */
   .watch-chat .stream-chat-form { margin-inline: 0; padding-top: 6px; border-top: 0; gap: 4px 0; } /* rows apart, the box and Send joined */

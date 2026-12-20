@@ -4,9 +4,10 @@
 // test relay over TLS standing in for the stream's chat relays: the tab, handed a live
 // stream with a chat address, shows its messages under the video, leaves out a message from
 // someone on the account's mute list, posts a message signed by the account to the relays,
-// draws no Mute (the tab has no sheet for it) and no Zap for someone with no lightning
-// address (test/watch-chat-zaps.browser.test.js has the zaps), and puts the chat away when
-// Sidecar locks.
+// draws no Zap for someone with no lightning address (test/watch-chat-zaps.browser.test.js
+// has the zaps), and puts the chat away when Sidecar locks. Then: Mute in the tab, handed to
+// the panel and written to the mute list; a row's buttons kept off its words over the
+// picture; and pictures, shown at once from a follow and only on a tap from anyone else.
 //
 //     node --test test/watch-chat.browser.test.js
 
@@ -80,7 +81,7 @@ test('a stream handed to the watch tab brings its chat: read, muted, sent, and p
     const settled = await read();
     assert.doesNotMatch(settled.text, /Muted line from cal/, 'a muted person’s message showed');
     assert.equal(settled.zap, 0, 'the tab drew Zap for someone with no lightning address');
-    assert.equal(settled.mute, 0, 'the tab drew Mute, which it cannot do');
+    assert.ok(settled.mute > 0, 'the tab drew no Mute');
 
     // Typed and sent from the tab: signed by the account, for this stream, on the relay.
     await page.evaluate(`(() => {
@@ -139,6 +140,90 @@ test('a stream handed to the watch tab brings its chat: read, muted, sent, and p
     // Locked, the chat goes; nothing is read or written while Sidecar is locked.
     await x.message({ type: 'SIDECAR_LOCK' });
     assert.ok(await until(async () => !(await read()).open, 8000), 'the chat stayed open after Sidecar locked');
+    assert.deepEqual(x.errors, []);
+  } finally {
+    if (x) x.close();
+  }
+});
+
+// A 1×1 PNG, the picture the test relay serves at /pic/.
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+
+test('the watch tab’s chat mutes through the panel, keeps its buttons off the words, and shows pictures by trust', { ...opts, skip: opts.skip || (process.env.SIDECAR_BROWSER === 'firefox' && 'Chrome only') }, async (t) => {
+  let x;
+  const asked = [];
+  try {
+    x = await startExtension({
+      settings: { liveVideoEnabled: true },
+      relayOptions: { tls: cert(), http: (q, r) => {
+        asked.push(q.url);
+        if (q.url.startsWith('/pic/')) { r.writeHead(200, { 'content-type': 'image/png' }); r.end(PNG); } else { r.writeHead(404); r.end(); }
+      } },
+      chromeArgsFor: (relay) => ['--host-resolver-rules=' + [...CHAT_HOSTS, 'img.test'].map((h) => `MAP ${h} 127.0.0.1:${relay.port}`).join(', ')],
+    });
+  } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+  try {
+    const now = Math.floor(Date.now() / 1000);
+    const address = `30311:${x.bea}:harbor`;
+    x.put({ kind: 3, created_at: now - 3000, tags: [['p', x.bea]], content: '' }, 'me');
+    x.put({ kind: 1311, created_at: now - 180, tags: [['a', address]], content: 'Look https://img.test/pic/from-bea.png' }, 'bea');
+    x.put({ kind: 1311, created_at: now - 120, tags: [['a', address]], content: 'https://img.test/pic/from-cal.png' }, 'cal');
+    x.put({ kind: 1311, created_at: now - 90, tags: [['a', address]], content: 'Long https://' + 'a-very-long-name-'.repeat(8) + 'example.test/path' }, 'bea');
+    x.put({ kind: 1311, created_at: now - 60, tags: [['a', address]], content: 'Hello from the pier' }, 'bea');
+    await x.reload(); // the panel on its main view, with the account: it takes the tab's mute
+
+    await x.evaluate(`chrome.storage.session.set({ sidecar_watch_request: {
+      id: 'chat-2', url: 'https://127.0.0.1:9/none.webm', kind: 'live', title: 'Morning at the harbor',
+      chat: { address: ${JSON.stringify(address)}, relays: ['wss://chat.test'] }, at: Date.now() } })`);
+    const page = await x.openPage(`chrome-extension://${x.extId}/watch.html`);
+    await page.cdp('Emulation.setDeviceMetricsOverride', { width: 1345, height: 960, deviceScaleFactor: 1, mobile: false });
+    const rowOf = (text) => `[...document.querySelectorAll('#watch-chat .stream-chat-message')].find((r) => r.textContent.includes(${JSON.stringify(text)}) || r.innerHTML.includes(${JSON.stringify(text)}))`;
+    assert.ok(await until(() => page.evaluate(`!!(${rowOf('Hello from the pier')}) && !!(${rowOf('from-cal.png')})`)), 'the messages never showed');
+
+    // Pictures: a follow's loads on sight; a stranger's is not fetched until Show image.
+    const bea = await until(() => page.evaluate(`(() => { const img = (${rowOf('from-bea.png')})?.querySelector('.stream-chat-image img'); return !!img && img.complete && img.naturalWidth > 0; })()`));
+    assert.ok(bea, 'a follow’s picture did not show');
+    const cal = await page.evaluate(`(() => { const r = ${rowOf('from-cal.png')}; return JSON.stringify({ img: !!r.querySelector('img'), button: !!r.querySelector('.stream-chat-image-hidden') }); })()`).then(JSON.parse);
+    assert.deepEqual(cal, { img: false, button: true }, 'a stranger’s picture was not held behind Show image');
+    assert.ok(!asked.some((u) => u.includes('from-cal')), 'a stranger’s picture was fetched before a tap');
+    await page.evaluate(`(${rowOf('from-cal.png')}).querySelector('.stream-chat-image-hidden').click()`);
+    assert.ok(await until(() => page.evaluate(`(() => { const img = (${rowOf('from-cal.png')})?.querySelector('.stream-chat-image img'); return !!img && img.complete && img.naturalWidth > 0; })()`)), 'Show image did not show it');
+
+    // Tapped, a picture opens in the lightbox, not as its address in a tab; Escape puts it away.
+    const box = await page.evaluate(`new Promise((done) => { const b = (${rowOf('from-bea.png')}).querySelector('.stream-chat-image'); b.click();
+      setTimeout(() => { const l = document.querySelector('.media-lightbox'); done(JSON.stringify({ tag: b.tagName, href: b.getAttribute('href'), open: !!l, src: l && l.querySelector('.media-lightbox-item').src })); }, 200); })`).then(JSON.parse);
+    assert.deepEqual(box, { tag: 'BUTTON', href: null, open: true, src: 'https://img.test/pic/from-bea.png' }, 'the picture did not open in the lightbox');
+    await page.evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    assert.equal(await page.evaluate(`!!document.querySelector('.media-lightbox')`), false, 'Escape did not close the lightbox');
+
+    // A web address too long for the column keeps to one line inside it, cut with an ellipsis.
+    const url = await page.evaluate(`(() => { const r = ${rowOf('a-very-long-name')}, a = r.querySelector('.stream-chat-link'), b = a.getBoundingClientRect(), row = r.getBoundingClientRect();
+      return JSON.stringify({ height: b.height, line: parseFloat(getComputedStyle(a).lineHeight) || 20, over: b.right - row.right, cut: a.scrollWidth > a.clientWidth }); })()`).then(JSON.parse);
+    assert.ok(url.height <= url.line + 2 && url.over <= 1 && url.cut, 'a long address broke the column: ' + JSON.stringify(url));
+
+    // Over the picture, a row's buttons float above its line, not over what was said.
+    const at = await page.evaluate(`(() => { const r = (${rowOf('Hello from the pier')}).getBoundingClientRect(); return JSON.stringify({ x: r.left + 20, y: r.top + r.height / 2 }); })()`).then(JSON.parse);
+    await page.cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y });
+    await sleep(200);
+    const place = await page.evaluate(`(() => { const r = ${rowOf('Hello from the pier')}, a = r.querySelector('.stream-chat-actions').getBoundingClientRect(),
+      words = r.querySelector('.stream-chat-body').getBoundingClientRect(), shown = getComputedStyle(r.querySelector('.stream-chat-actions')).opacity;
+      return JSON.stringify({ shown, actionsBottom: a.bottom, wordsTop: words.top, wordsBottom: words.bottom, actionsTop: a.top }); })()`).then(JSON.parse);
+    assert.equal(place.shown, '1', 'hovering a row did not show its buttons');
+    assert.ok(place.actionsBottom <= place.wordsTop + 3 || place.actionsTop >= place.wordsBottom - 3, 'the buttons cover the message: ' + JSON.stringify(place));
+
+    // Mute, twice tapped: the panel writes cal to the mute list, and cal's messages go.
+    await page.evaluate(`(() => { const r = ${rowOf('from-cal.png')}; r.querySelector('.stream-chat-mute').click(); r.querySelector('.stream-chat-mute').click(); return true; })()`);
+    // The tab asks the panel of its own window; the test's panel is a tab in another one, so the
+    // request is passed on with no window, as test/watch-chat-zaps.browser.test.js does.
+    const req = await until(() => x.evaluate(`chrome.storage.session.get('sidecar_mute_request').then((o) => o.sidecar_mute_request && JSON.stringify(o.sidecar_mute_request))`));
+    assert.ok(req, 'the tab never asked the panel to mute');
+    assert.equal(JSON.parse(req).pubkey, x.cal);
+    await x.evaluate(`chrome.storage.session.set({ sidecar_mute_request: { ...${req}, windowId: null } })`);
+    const list = await until(() => x.relay.events.find((e) => e.kind === 10000 && e.pubkey === x.me));
+    assert.ok(list, 'the panel never wrote the mute list');
+    // On the list in the open or in its private part, which the panel encrypts to the account.
+    assert.ok(list.tags.some((g) => g[0] === 'p' && g[1] === x.cal) || list.content, 'cal is not on the mute list');
+    assert.ok(await until(async () => !(await page.evaluate(`!!(${rowOf('from-cal.png')})`))), 'cal’s message stayed after the mute');
     assert.deepEqual(x.errors, []);
   } finally {
     if (x) x.close();

@@ -20,10 +20,10 @@
 // keeps for the account (wot.js). The follow list is read here; the network is only read
 // back, never built: until the panel has built one, your follows alone are told apart.
 //
-// What it leaves out, it leaves out of sight: muting from the chat needs the panel's sheets,
-// and the chat draws no button for what the bridge does not provide. Messages from people on
-// your mute list stay hidden, as in the panel; the panel's word mutes also match a sender's
-// name, which this does not yet do.
+// Muting is the panel's too: Mute in the tab hands the person to the panel, which writes your
+// mute list and asks why, as its own chat does, and says back whether it was written.
+// Messages from people on your mute list stay hidden, as in the panel; the panel's word mutes
+// also match a sender's name, which this does not yet do.
 (function () {
   const SC = window.SidecarCore;
   const I18N = window.SidecarI18n;
@@ -38,6 +38,7 @@
   const profiles = new Map();
   const muteLists = new Map();
   const ZAP_REQUEST_KEY = 'sidecar_zap_request';
+  const MUTE_REQUEST_KEY = 'sidecar_mute_request', MUTE_RESULT_KEY = 'sidecar_mute_result', MUTE_WAIT = 2 * 60 * 1000;
 
   function call(message) {
     return new Promise((resolve, reject) => {
@@ -210,6 +211,28 @@
     openPanel();
     const id = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()) + Math.random();
     chrome.storage.session.set({ [ZAP_REQUEST_KEY]: { id, ...what, windowId, at: Date.now() } }).catch(() => {});
+  }
+
+  // Mute, handed to the panel as Zap is: the panel holds the mute list's writer (read before it
+  // writes, private part encrypted to the account) and asks for a reason afterward. It answers
+  // in session storage with whether the mute was written, so a failure here brings the message
+  // back. A panel that never takes it (closed, locked past the panel's own two minutes) fails it.
+  function askPanelToMute(what) {
+    openPanel();
+    const id = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()) + Math.random();
+    return new Promise((resolve, reject) => {
+      const done = () => { clearTimeout(timer); chrome.storage.onChanged.removeListener(onChange); };
+      const timer = setTimeout(() => { done(); reject(new Error(t('Could not mute'))); }, MUTE_WAIT);
+      function onChange(changes, area) {
+        const r = area === 'session' && changes[MUTE_RESULT_KEY] && changes[MUTE_RESULT_KEY].newValue;
+        if (!r || r.id !== id) return;
+        done();
+        chrome.storage.session.remove(MUTE_RESULT_KEY).catch(() => {});
+        if (r.ok) resolve(r.added !== false); else reject(new Error(r.error || t('Could not mute')));
+      }
+      chrome.storage.onChanged.addListener(onChange);
+      chrome.storage.session.set({ [MUTE_REQUEST_KEY]: { id, ...what, windowId, at: Date.now() } }).catch((e) => { done(); reject(e); });
+    });
   }
 
   // ---- the stream's zaps, read here as the panel reads them ----
@@ -386,6 +409,20 @@
       if (!this.identity() || !event || (event.kind !== 1311 && event.kind !== 1111) || !HEX.test(event.pubkey || '')) return;
       askPanelToZap({ pubkey: event.pubkey, event: { id: event.id, pubkey: event.pubkey, created_at: event.created_at, kind: event.kind, tags: event.tags, content: event.content, sig: event.sig } });
     },
+    // Mute, from a message: the panel writes it, for the account on screen here. Called inside
+    // the second tap, so the panel can still be opened (the browser opens it only for a click).
+    async mute(pubkey, noteId, name, relay) {
+      const me = this.identity() && this.identity().pubkey;
+      if (!me || !HEX.test(pubkey || '') || pubkey === me) throw new Error(t('Could not mute'));
+      const added = await askPanelToMute({
+        account: me, pubkey,
+        ...(HEX.test(noteId || '') ? { noteId } : {}),
+        name: typeof name === 'string' ? name.slice(0, 100) : '',
+        ...(typeof relay === 'string' && /^wss:\/\//.test(relay) ? { relay } : {}),
+      });
+      loadMutes(me).catch(() => {}); // the list as the panel left it, for the next paint
+      return added;
+    },
     // On a zap row: the person who sent it.
     zapRecipient(pubkey) {
       if (!this.identity() || !HEX.test(pubkey || '')) return;
@@ -396,7 +433,10 @@
     async prepare() {
       const pubkey = this.identity()?.pubkey;
       if (!pubkey) return;
-      if (spamIo.enabled()) { loadFollows(pubkey); await readNetwork(pubkey); }
+      // Read whether or not the spam check runs: they also say whose images show on sight, so a
+      // list that arrives after the messages draws them again.
+      if (!followLists.has(pubkey)) loadFollows(pubkey).then(() => { if (followLists.has(pubkey)) window.dispatchEvent(new CustomEvent('sidecar-chat-trust')); });
+      await readNetwork(pubkey);
       if (!muteLists.has(pubkey)) await loadMutes(pubkey);
     },
     // The panel's spam check, run here (spam-check.js): a stranger's message the model is sure
@@ -410,6 +450,10 @@
     // Who the chat may show before judge() answers. Only what is already loaded.
     vouched(pubkey) {
       return !spamCheck() || spamCheck().vouchedInChat(pubkey, spamIo);
+    },
+    // Whose images load on sight; the rest wait for a tap.
+    trusted(pubkey) {
+      return !!spamCheck() && spamCheck().trustedInChat(pubkey, spamIo);
     },
     muted(event) {
       const mute = muteLists.get(state && state.activePubkey);
@@ -535,6 +579,15 @@
         // The head's button shows and hides the chat; what it chose is kept.
         $('stream-chat-toggle')?.addEventListener('click', () => { dismissed = !chatOpen(); paintOverlay(); });
         new MutationObserver(paintOverlay).observe(pane(), { attributes: true, attributeFilter: ['hidden'] });
+        // Over the picture, a row's buttons float above it; one too near the top of the list
+        // has them below instead, out of the fade and the clip (watch.css).
+        const placeActions = (e) => {
+          const row = e.target.closest?.('.stream-chat-message'), log = row?.closest('.stream-chat-log');
+          if (!row || !log) return;
+          row.classList.toggle('actions-below', row.getBoundingClientRect().top - log.getBoundingClientRect().top < 60);
+        };
+        $('watch-chat').addEventListener('pointerover', placeActions);
+        $('watch-chat').addEventListener('focusin', placeActions);
       }
       await refreshState();
       sync();
