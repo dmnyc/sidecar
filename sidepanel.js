@@ -24985,7 +24985,12 @@
   // top-40 quick reactions). Keys, PINs, wallets, Auto Zaps, permissions, panelZoom, and
   // dev flags are structurally excluded in settings-sync.js.
   const SETTINGS_SYNC = window.SidecarSettingsSync;
-  const SETTINGS_SYNC_DEBOUNCE_MS = 3000;
+  // A change goes to the relays only once the settings have been left alone this long.
+  // Each change restarts the wait, so trying themes one after another sends one copy,
+  // of the one you settled on, rather than a copy per theme. The change is saved on this
+  // device at once; only the upload waits, and a panel closed before then sends it the
+  // next time it opens.
+  const SETTINGS_SYNC_DEBOUNCE_MS = 15000;
   const SETTINGS_SYNC_FIRST_GRACE_MS = 6000;
   // A few minutes, not fifteen: two browsers open side by side should meet before their
   // edits collide, and a pull is one small query.
@@ -25458,7 +25463,7 @@
   }
 
   // One quiet signal for settings writes: a line in the Settings bar and a dot on the gear.
-  // 'syncing' while a change waits or is sent, 'synced' and 'merged' for a moment after,
+  // 'syncing' while a change is sent, 'synced' and 'merged' for a moment after,
   // 'pending' while a push that reached no relay waits to retry. Everyday writes made
   // outside Settings (a reaction, a zap amount) show only on the gear.
   function setSettingsSyncIndicator(next) {
@@ -25596,7 +25601,7 @@
     if (!sync || sync.enabled === false) return;
     const isFirstSync = !sync.noticeShown && !(sync.lastSyncedAt && sync.lastSyncedAt[pubkey]);
     if (_settingsSyncPushTimer) clearTimeout(_settingsSyncPushTimer);
-    if (!isFirstSync) setSettingsSyncIndicator('syncing');
+    // No "Syncing…" during the wait: the push shows it when it actually starts.
     if (isFirstSync) {
       showSettingsSyncOptOutNotice(pubkey);
       _settingsSyncPushTimer = setTimeout(() => {

@@ -16,7 +16,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { startExtension, CHROME, sleep } = require('./helpers/real-extension');
 
-const opts = { skip: CHROME ? false : 'no Chrome found', timeout: 120000 };
+const opts = { skip: CHROME ? false : 'no Chrome found', timeout: 180000 };
 
 const click = (sel) => `(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false; e.click(); return true; })()`;
 
@@ -203,7 +203,7 @@ test('NIP-78 settings sync: two browsers editing at once both keep their changes
     throw e;
   }
   const isSettings = (e) => e.kind === 30078 && e.tags.some((tg) => tg[0] === 'd' && tg[1] === 'sidecar:settings');
-  const waitNewSettings = async (browser, seen, ms = 12000) => {
+  const waitNewSettings = async (browser, seen, ms = 25000) => {
     const end = Date.now() + ms;
     while (Date.now() < end) {
       const hit = browser.relay.events.filter(isSettings).find((e) => !seen.has(e.id));
@@ -297,7 +297,7 @@ test('NIP-78 settings sync: two browsers editing at once both keep their changes
     assert.equal((await getSync(B)).enabled, false, 'B turned sync off');
     // A later edit on B stays local.
     await B.message({ type: 'SIDECAR_SET_SETTINGS', settings: { fiatCurrency: 'GBP' } });
-    await sleep(4500);
+    await sleep(17000); // past the 15s quiet period a push would wait for
     assert.equal(B.relay.events.filter(isSettings).length, before, 'B did not upload its settings again');
 
     assert.deepEqual(A.errors, [], 'A ran without runtime errors');
@@ -306,4 +306,41 @@ test('NIP-78 settings sync: two browsers editing at once both keep their changes
     A.close();
     B.close();
   }
+});
+
+// Trying themes one after another is not settling on one: the relays get a single copy,
+// sent once the settings have been left alone for 15 seconds, and the gear does not say
+// "Syncing" while it waits.
+test('NIP-78 settings sync: a run of changes uploads once, after 15 quiet seconds', opts, async (t) => {
+  let A;
+  try { A = await startExtension(); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+  const isSettings = (e) => e.kind === 30078 && e.tags.some((tg) => tg[0] === 'd' && tg[1] === 'sidecar:settings');
+  const count = () => A.relay.events.filter(isSettings).length;
+  try {
+    const me = A.me;
+    await A.evaluate(`new Promise((res) => chrome.storage.local.set({ sidecar_settings_sync: { enabled: true, noticeShown: true } }, res))`);
+    await A.reload();
+    await sleep(1000);
+    const before = count();
+
+    for (const theme of ['metropolis', 'aegean', 'nixie', 'speakeasy']) {
+      await A.message({ type: 'SIDECAR_SET_THEME_FOR', pubkey: me, theme });
+      await sleep(4000); // each well inside the quiet period, all of them well past the old 3s
+    }
+    assert.equal(count(), before, 'nothing went out while themes were still changing');
+    assert.notEqual(await A.evaluate(`document.getElementById('settings-btn').dataset.syncState || ''`), 'syncing',
+      'the gear says Syncing while it is only waiting');
+
+    // 4s after the last change: 11s more to go.
+    await sleep(8000);
+    assert.equal(count(), before, 'went out before 15 quiet seconds');
+
+    const end = Date.now() + 12000;
+    while (count() === before && Date.now() < end) await sleep(200);
+    assert.equal(count(), before + 1, 'one copy, once the changes stopped');
+    await sleep(2000);
+    assert.equal(count(), before + 1, 'and only one');
+    assert.equal((await A.message({ type: 'SIDECAR_GET_SETTINGS_SYNC' })).result.dirty[me], false, 'nothing left owed');
+    assert.deepEqual(A.errors, []);
+  } finally { A.close(); }
 });
