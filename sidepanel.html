@@ -183,10 +183,17 @@
     </div>
     <p class="lede" data-i18n="Enter your PIN to unlock.">Enter your PIN to unlock.</p>
     <form id="unlock-form" class="stack">
-      <label for="unlock-pin" data-i18n="PIN or passphrase">PIN or passphrase</label>
-      <input type="password" id="unlock-pin" autocomplete="current-password" maxlength="32" autofocus />
+      <label for="unlock-pin" class="sr-only" data-i18n="PIN or passphrase">PIN or passphrase</label>
+      <!-- The field names itself in its placeholder; the label stays for screen readers.
+           The field and its button share one row, joined like the stream chat's box and
+           Send. The button is an open lock with its name in aria-label and title. -->
+      <div class="unlock-row">
+        <input type="password" id="unlock-pin" autocomplete="current-password" maxlength="32" autofocus placeholder="PIN or passphrase" data-i18n-placeholder="PIN or passphrase" />
+        <button type="submit" class="primary unlock-go" aria-label="Unlock" title="Unlock" data-i18n-aria-label="Unlock" data-i18n-title="Unlock">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path></svg>
+        </button>
+      </div>
       <div class="error" id="unlock-error" role="alert"></div>
-      <button type="submit" class="primary" data-i18n="Unlock">Unlock</button>
     </form>
     <div id="unlock-cooldown" class="unlock-cooldown hidden"></div>
     <a href="#" id="unlock-forgot" class="unlock-forgot" data-i18n="Forgot your PIN?">Forgot your PIN?</a>

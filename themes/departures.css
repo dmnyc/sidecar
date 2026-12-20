@@ -205,6 +205,8 @@
 [data-theme="departures"] input,
 [data-theme="departures"] select,
 [data-theme="departures"] textarea { border-radius: 3px; }
+/* The lock screen's field-and-button row, whose focus ring follows those corners. */
+[data-theme="departures"] .unlock-row { border-radius: 3px; }
 /* THE SELECTED ROW has one yellow edge, its left, like the strip a board lights beside
    the train that is boarding; its other edges stay the board's hairline. */
 [data-theme="departures"] .item.item-active,
