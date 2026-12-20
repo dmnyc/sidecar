@@ -202,7 +202,7 @@
 
   // ---- state ----
   let state = null;
-  let draft = { text: '', media: [], poll: null };
+  let draft = { text: '', media: [], poll: null, sensitive: false };
   let dkey = null;
   let saveTimer = null;
   let posting = false;
@@ -785,6 +785,8 @@
       // The difficulty travels with the note, the same as the text does, so cancelling out
       // of this tab and reopening the panel's composer finds the rung still chosen.
       if (draft.pow) all[dkey].pow = draft.pow;
+      if (draft.sensitive) all[dkey].sensitive = true;
+      else if (all[dkey]) delete all[dkey].sensitive;
       const postAs = typeof postPubkey !== 'undefined' ? postPubkey : null;
       if (postAs && state && postAs !== state.activePubkey) all[dkey].postAs = postAs;
       else if (all[dkey]) delete all[dkey].postAs;
@@ -1134,7 +1136,7 @@
     });
     // Rule 2 of the narrow-panel rules: a button with words takes its own row.
     const go = h('button', { type: 'button', className: 'secondary', textContent: t('Reply to this event') });
-    const hint = h('p', { className: 'hint', textContent: t('Dev build only. Paste an ID, or type one and press Enter.') });
+    const hint = h('p', { className: 'hint', textContent: t('Paste a kind 1 note ID.') });
     devReplyField = field;
     // THE REPLY'S KIND, chosen before the event loads, as in the panel.
     const kindSelect = h('select', { id: 'compose-dev-reply-kind' });
@@ -1188,9 +1190,12 @@
     // A paste or Enter loads the id; Post refuses while an unloaded one is in the field.
     field.addEventListener('paste', () => setTimeout(() => { if (SC.parseEventRef(field.value, NT)) load(); }, 0));
     field.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); load(); } });
-    return h('div', { className: 'compose-dev-kind compose-dev-reply' }, [
-      h('label', { htmlFor: 'compose-dev-reply', textContent: t('Reply to an event') }), field,
-      h('label', { htmlFor: 'compose-dev-reply-kind', textContent: t('Demo event kind') }), kindSelect, go, hint,
+    return h('details', { className: 'compose-dev-reply-details' }, [
+      h('summary', { className: 'compose-dev-reply-summary', textContent: t('Reply to an event') }),
+      h('div', { className: 'compose-dev-kind compose-dev-reply' }, [
+        h('label', { htmlFor: 'compose-dev-reply', textContent: t('Reply to an event') }), field,
+        h('label', { htmlFor: 'compose-dev-reply-kind', textContent: t('Demo event kind') }), kindSelect, go, hint,
+      ]),
     ]);
   }
 
@@ -1513,6 +1518,7 @@
       handoverPubkey = activePostPubkey();
     }
     draft.poll = pollFrom(saved);
+    draft.sensitive = !!(saved && saved.sensitive);
     if (pollEditor) pollEditor.paint();
     paintWho();
     paintReplyTarget();
@@ -1752,6 +1758,7 @@
     // thumbnails and the attachments' drawer would each be the same note a second
     // time, and a second rendering is not a second look.
     if (on) closeAltEditor(); // nothing left to edit: the note was decided at Post
+    if (on) closeMoreMenu();
     // Back on this draft's own view, which is what the review window hands back to, and
     // the folder goes with the rest: a post is decided, so there is nothing to switch to,
     // and a control left showing that does nothing reads as broken.
@@ -1847,6 +1854,7 @@
           ...silentP,
           ...body.q,
           ...body.t,
+          ...(draft.sensitive ? [['content-warning', '']] : []),
           ...(asPoll ? SC.buildPollTags(draft.poll, Math.floor(Date.now() / 1000), await targetRelays(postPk)) : []),
           ...SC.imetaTagsForMedia(draft.media, { videoImeta: settings.videoImeta, blurhash: settings.imageBlurhash }),
         ],
@@ -1912,12 +1920,14 @@
       // ALL of it goes, the poll and the target included, so the save below deletes the
       // slot. Clearing only the text left a posted poll's options behind, saved as a
       // draft one tap from going out twice, and a reply's slot kept its target.
+      draft.sensitive = false;
       draft.text = '';
       draft.media = [];
       draft.poll = null;
       replyTo = null;
       await persistDraft();
       relayDrafts.forget(state.activePubkey, postedSlot);
+      repaintPow();
       editorSetText('');
       renderThumbs();
       status.textContent = '';
@@ -2881,6 +2891,8 @@
   // The same for the emoji picker, and the button that opens it, which goes with the editor.
   let closeEmojiPicker = () => {};
   let emojiBtn = null;
+  // The same for the More options menu and its status chips above the toolbar.
+  let closeMoreMenu = () => {};
 
   // ---- the toolbar: media, a poll, and a proof of work for this note ----
   function buildToolbar() {
@@ -2937,25 +2949,6 @@
       addBtn.classList.remove('is-uploading');
     };
 
-    // Cycles Off, 16, 18, 20, 22 and back, the same ladder and the same badge as the
-    // panel.
-    const powControl = SC.buildPowButton();
-    const powBtn = powControl.btn;
-    function paintPow() {
-      powControl.paint(powForThisPost.on ? SC.powLevelFor(powForThisPost.bits) : null);
-    }
-    repaintPow = paintPow;
-    powBtn.addEventListener('click', () => {
-      const order = [null, ...SC.POW_LEVELS.map((l) => l.bits)];
-      const at = order.indexOf(powForThisPost.on ? powForThisPost.bits : null);
-      const next = order[(at + 1) % order.length];
-      powForThisPost = next == null ? { on: false, bits: powForThisPost.bits } : { on: true, bits: next };
-      draft.pow = powForThisPost;
-      scheduleSave();
-      paintPow();
-    });
-    paintPow();
-
     // A GIF from nostr.build goes into the media slot by URL, as a pasted image URL does:
     // it is already hosted, so there is nothing to upload.
     const gifPicker = SC.buildGifPicker({
@@ -2981,6 +2974,40 @@
     closeEmojiPicker = emojiPicker.close;
     emojiBtn = emojiPicker.addBtn;
 
+    const moreMenu = SC.buildMoreOptionsMenu({
+      getSensitive: () => !!draft.sensitive,
+      setSensitive: (on) => {
+        draft.sensitive = !!on;
+        scheduleSave();
+      },
+      getPow: () => powForThisPost,
+      setPow: (next) => {
+        powForThisPost = next;
+        draft.pow = powForThisPost;
+        scheduleSave();
+      },
+      getCountdown: () => composer.postCountdownSetting(),
+      setCountdown: (patch) => composer.savePostCountdownSetting(patch),
+      isPoll: () => !!draft.poll,
+      onPasteImage: async () => {
+        if (draft.poll) { toast(t('A poll can\u2019t carry attachments.'), 'error'); return; }
+        try {
+          const file = await SC.readClipboardImageFile();
+          if (!file) { toast(t('No image found on your clipboard.'), 'info'); return; }
+          await uploadFiles([file], { pasted: true });
+        } catch (e) {
+          toast((e && e.message) || t('Couldn\u2019t read clipboard.'), 'error');
+        }
+      },
+      scheduler: window.SidecarComposeScheduler || null,
+      onOpen: () => { closeGifPicker(); closeEmojiPicker(); },
+    });
+    repaintPow = () => moreMenu.paint();
+    closeMoreMenu = moreMenu.close;
+    moreMenu.chips.id = 'compose-opt-chips';
+    row.before(moreMenu.chips);
+    repaintPow();
+
     pollEditor = SC.buildPollEditor({
       poll: () => draft.poll || null,
       setPoll: (p) => { draft.poll = p; },
@@ -2998,7 +3025,7 @@
     });
     // Hidden: the Poll tab opens the poll's own draft instead of adding one to the note.
     pollEditor.addBtn.classList.add('compose-poll-add');
-    row.append(addBtn, gifPicker.addBtn, emojiPicker.addBtn, pollEditor.addBtn, powBtn, fileInput);
+    row.append(addBtn, gifPicker.addBtn, emojiPicker.addBtn, pollEditor.addBtn, moreMenu.btn, fileInput);
     // THE DOCK'S TOOLS BUTTON. Floating over a long note, the bar had nothing at its start
     // until something was attached, and the toolbar (Media, GIF, Emoji, Poll, proof of work)
     // was above the fold. A tap scrolls the page down to that row, Post in its place below it,
@@ -3057,10 +3084,10 @@
       // note and the note it answers read as part of the list, whose own row already says
       // "Reply to". A class of its own rather than .hidden, which each of them sets for its
       // own reasons and would get back wrong.
-      for (const el of [$('compose-reply-target'), $('compose-thumbs'), mediaDrawer.wrap, $('compose-dev')]) {
-        el.classList.toggle('drafts-away', which === 'drafts');
+      for (const el of [$('compose-reply-target'), $('compose-thumbs'), mediaDrawer.wrap, $('compose-opt-chips'), $('compose-dev'), pollEditor && pollEditor.wrap]) {
+        if (el) el.classList.toggle('drafts-away', which === 'drafts');
       }
-      if (which === 'drafts') { closeGifPicker(); closeAltEditor(); }
+      if (which === 'drafts') { closeGifPicker(); closeAltEditor(); if (typeof closeMoreMenu === 'function') closeMoreMenu(); }
       // It writes into the editor, which Preview and the drafts list both put away.
       if (which !== 'write') closeEmojiPicker();
       if (emojiBtn) emojiBtn.classList.toggle('hidden', which !== 'write' || !SC.emojiGroups());
@@ -3069,6 +3096,7 @@
       $('compose-post').classList.toggle('hidden', which === 'drafts');
       // Invisible rather than gone: it is the spacer that holds the footer's end to the right.
       $('compose-count').style.visibility = which === 'drafts' ? 'hidden' : '';
+      placeDock();
       if (which === 'drafts') { paintSavedDrafts(); return; }
       // THE FOLDER COMES BACK WITH THE EDITOR. It stands down while the list is up, and
       // repainting it is what brings it back: Back to composer, and a pick (whose own
@@ -3253,6 +3281,7 @@
     // The poll slot's poll, the question being its text. Painted after buildToolbar has made
     // the editor.
     draft.poll = isOverlay ? null : pollFrom(saved);
+    draft.sensitive = !!(saved && saved.sensitive);
 
     editorApi = composer.createMentionEditor({
       placeholder: t('What’s on your mind?'),
@@ -3432,6 +3461,8 @@
               savedAt: Date.now(),
             };
             if (draft.pow) entry.pow = draft.pow;
+            if (draft.sensitive) entry.sensitive = true;
+            else delete entry.sensitive;
             const postAs = typeof postPubkey !== 'undefined' ? postPubkey : null;
             if (postAs && state && postAs !== state.activePubkey) entry.postAs = postAs;
             else delete entry.postAs;

@@ -218,10 +218,15 @@
 [data-theme="turnstile"] .fab:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .fab-drafts-dot:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .ln-icon-btn:not(.theme-card):not(.theme-card *),
-[data-theme="turnstile"] .ln-spinner:not(.theme-card):not(.theme-card *) {
+[data-theme="turnstile"] .ln-spinner:not(.theme-card):not(.theme-card *),
+[data-theme="turnstile"] .compose-more-dot:not(.theme-card):not(.theme-card *),
+[data-theme="turnstile"] .compose-opt-chip-x:not(.theme-card):not(.theme-card *),
+[data-theme="turnstile"] .compose-more-close:not(.theme-card):not(.theme-card *),
+[data-theme="turnstile"] .compose-ios-knob:not(.theme-card):not(.theme-card *) {
   border-radius: 50%;
 }
 [data-theme="turnstile"] .switch-track:not(.theme-card):not(.theme-card *),
+[data-theme="turnstile"] .compose-ios-switch:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .compose-thumb-meme:not(.theme-card):not(.theme-card *) {
   border-radius: 999px;
 }

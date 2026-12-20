@@ -36,7 +36,7 @@ test('a pick goes into the editor at the caret, in both composers', () => {
 });
 
 test('the button is mounted in each toolbar and stands down over Preview', () => {
-  assert.match(strip(panel), /\[addBtn, gifPicker\.addBtn, emojiPicker\.addBtn, moreBtn, powBtn\]/);
+  assert.match(strip(panel), /\[addBtn, gifPicker\.addBtn, emojiPicker\.addBtn, moreMenu\.btn\]/);
   assert.match(strip(panel), /emojiPicker\.addBtn\.classList\.toggle\('hidden', p \|\| !emojiPicker\.available\)/);
   assert.match(strip(page), /emojiPicker\.addBtn, pollEditor\.addBtn/);
   assert.match(strip(page), /emojiBtn\.classList\.toggle\('hidden', which !== 'write'/);

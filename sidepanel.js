@@ -7512,7 +7512,7 @@
     pollOptionId, newPollDraft, pollEndsAtFor, pollDraftOptions, pollDraftIsPostable,
     buildPollTags, buildPollEditor,
   } = window.SidecarCore;
-  const { buildGifPicker, buildEmojiPicker, composeToolBtn, buildPowButton } = window.SidecarCore;
+  const { buildGifPicker, buildEmojiPicker, composeToolBtn, buildPowButton, buildMoreOptionsMenu, readClipboardImageFile } = window.SidecarCore;
   // Saved drafts, listed the same way the expanded composer lists them.
   const { otherDraftEntries, buildSavedDraftList } = window.SidecarCore;
   const { buildRelayDraftsPane } = window.SidecarCore;
@@ -19195,7 +19195,7 @@
     renderNotePreview, uploadMedia, minePow, powCancel, resolveClient,
     showPostCountdown, splitGlyphs, ironDiceStyle,
     resolveQuotePreviews, sha256Hex, glyphBeat, relTime, quoteSnippet, firstQuoteImage,
-    powSetting, postCountdownSetting,
+    powSetting, postCountdownSetting, savePostCountdownSetting,
     renderNoteText, renderLinkCard, resolveMentions, embedRef, tryBlossomFirst,
     paintCountdownNum, buildQuoteBlock, checkPastedQuote,
     createAccountPicker, ownerSignMsg, stageMedia, finalizeMedia, uploadStagedNow,
@@ -19281,6 +19281,7 @@
         // threw away a rung the user had just chosen. Written even when off, because off
         // can also be the deliberate choice against an account that mines by default.
         if (draft.pow) all[key].pow = draft.pow;
+        if (draft.sensitive) all[key].sensitive = true;
         const slotOwner = String(key).split('|')[0];
         if (draft.postAs && draft.postAs !== slotOwner) all[key].postAs = draft.postAs;
         if (draft.replyTo) {
@@ -19848,7 +19849,8 @@
     // The end time is stored as a DURATION rather than a timestamp, because a draft
     // written on Monday and posted on Thursday should still run its full duration instead
     // of arriving three days spent. See pollEndsAtFor.
-    let draft = { ...seedFrom(initialText), replyTo, poll: null };
+    let draft = { ...seedFrom(initialText), replyTo, poll: null, sensitive: false };
+    let closeMoreMenu = () => {};
     const modal = $('modal');
     let countdown = null; // active review countdown, if any (see showPostCountdown)
     let saveTimer = null;
@@ -20445,6 +20447,7 @@
       const tags = settings && settings.showClientTag === false
         ? [...base, ...bodyP, ...silentP, ...quotes.tags, ...body.t]
         : [...base, CLIENT_TAG.slice(), ...bodyP, ...silentP, ...quotes.tags, ...body.t];
+      if (draft.sensitive) tags.push(['content-warning', '']);
       // One imeta per DESCRIBED attachment (NIP-92, as zap.cooking writes it), after
       // the body-derived tags. Undescribed media emits nothing, so a note of bare
       // URLs is byte-identical to what it published before alt text existed. A poll
@@ -21218,31 +21221,6 @@
       //
       // Not offered on a reply. NIP-88 has no notion of a poll answering a note, and a
       // 1068 carrying NIP-10 threading tags would be a shape no client reads.
-      // ---- proof of work, for this post ----
-      //
-      // Cycles Off, 16, 18, 20, 22 and back. Five states is too many for a
-      // toggle and too few to be worth a sheet, and a chooser would be a second surface
-      // saying what Settings already says. The badge on the pickaxe carries the current
-      // state, so what one more tap costs is always on screen rather than in a tooltip.
-      //
-      // Seeded from Settings and never written back: this is a decision about this note.
-      const powControl = buildPowButton();
-      const powBtn = powControl.btn;
-      function paintPowBtn() {
-        powControl.paint(powForThisPost.on ? powLevelFor(powForThisPost.bits) : null);
-      }
-      repaintPowBtn = paintPowBtn;
-      powBtn.addEventListener('click', () => {
-        const order = [null, ...POW_LEVELS.map((l) => l.bits)];
-        const at = order.indexOf(powForThisPost.on ? powForThisPost.bits : null);
-        const next = order[(at + 1) % order.length];
-        powForThisPost = next == null ? { on: false, bits: powForThisPost.bits } : { on: true, bits: next };
-        draft.pow = powForThisPost;
-        scheduleSave();
-        paintPowBtn();
-      });
-      paintPowBtn();
-
       // ---- GIFs, from nostr.build ----
       //
       // Already hosted, so a pick goes into the media slot by URL, the way a pasted image
@@ -21273,7 +21251,7 @@
         setPoll: (p) => { draft.poll = p; },
         // One callback for both, because they always went together here except at two
         // sites that only saved, and those two stopped updating Post when they did not.
-        changed: () => { updatePostState(); scheduleSave(); paintPrompt(); },
+        changed: () => { updatePostState(); scheduleSave(); paintPrompt(); repaintPowBtn(); },
         isReply: () => !!replyTo,
         hasMedia: () => !!(draft.media && draft.media.length),
         mediaBtn: () => addBtn,
@@ -21288,12 +21266,37 @@
           : draft.poll ? t('Ask your question…') : t('What’s on your mind?');
       }
       paintPrompt();
-      // MORE OPTIONS, where the poll button was: a poll, an article and a recipe are each
-      // written in the full-size composer, which has a tab for every one of them. This
-      // hands the note over the way Expand does. A poll saved in the note from before the poll
-      // had a draft of its own is moved to that draft when the note opens (openComposer).
-      const moreBtn = composeToolBtn('more', t('More options: polls, articles and recipes'));
-      moreBtn.classList.add('compose-more-options');
+      // ---- More options (NSFW, PoW, Send countdown, clipboard image paste, tab handoff) ----
+      const moreMenu = buildMoreOptionsMenu({
+        getSensitive: () => !!draft.sensitive,
+        setSensitive: (on) => {
+          draft.sensitive = !!on;
+          scheduleSave();
+        },
+        getPow: () => powForThisPost,
+        setPow: (next) => {
+          powForThisPost = next;
+          draft.pow = powForThisPost;
+          scheduleSave();
+        },
+        getCountdown: () => postCountdownSetting(),
+        setCountdown: (patch) => savePostCountdownSetting(patch),
+        isPoll: () => !!draft.poll,
+        onPasteImage: async () => {
+          if (draft.poll) { toast(t('A poll can\u2019t carry attachments.'), 'error'); return; }
+          try {
+            const file = await readClipboardImageFile();
+            if (!file) { toast(t('No image found on your clipboard.'), 'info'); return; }
+            await panelFiles([file], { pasted: true });
+          } catch (e) {
+            toast((e && e.message) || t('Couldn\u2019t read clipboard.'), 'error');
+          }
+        },
+        onExpand: () => { if (expand && !expand.disabled) expand.click(); },
+        onOpen: () => { gifPicker.close(); emojiPicker.close(); },
+      });
+      repaintPowBtn = () => moreMenu.paint();
+      closeMoreMenu = moreMenu.close;
       const paintPoll = pollEditor.paint;
       const paintEitherOr = pollEditor.paintEitherOr;
 
@@ -21403,7 +21406,7 @@
             powSetting(postPubkey).then((p) => {
               if (postPubkey !== nextPk || draft.pow) return;
               powForThisPost = p;
-              paintPowBtn();
+              repaintPowBtn();
             }).catch(() => {});
           }
           scheduleSave();
@@ -21465,7 +21468,6 @@
       }
 
       if (expand) modal.append(expand);
-      moreBtn.addEventListener('click', () => { if (expand && !expand.disabled) expand.click(); });
 
       modal.append(
         h('h3', { textContent: replyTo ? t('Reply') : t('New note') }),
@@ -21479,7 +21481,8 @@
         previewPane,
         thumbs,
         mediaDrawer.wrap,
-        h('div', { className: 'compose-actions' }, [addBtn, gifPicker.addBtn, emojiPicker.addBtn, moreBtn, powBtn]),
+        moreMenu.chips,
+        h('div', { className: 'compose-actions' }, [addBtn, gifPicker.addBtn, emojiPicker.addBtn, moreMenu.btn]),
         fileInput,
         gifPicker.wrap,
         emojiPicker.wrap,
@@ -21488,6 +21491,7 @@
         err,
         h('div', { className: 'actions' }, [post, cancel])
       );
+      repaintPowBtn();
       paintPoll();
       paintCount();
       updatePostState();
@@ -21630,6 +21634,7 @@
         media: (saved.media || []).slice(),
         replyTo,
         poll: saved.poll || null,
+        sensitive: !!saved.sensitive,
       };
       const savedPostAs = saved.postAs && state.accounts.some((a) => a.pubkey === saved.postAs) ? saved.postAs : null;
       postPubkey = savedPostAs || pubkey;
@@ -21692,7 +21697,7 @@
         // The target you ARRIVED with, not the saved one: the Reply just tapped stays.
         postPubkey = pubkey;
         replyTo = (opts && opts.replyTo) || null;
-        draft = { ...seedFrom(initialText), replyTo, poll: null };
+        draft = { ...seedFrom(initialText), replyTo, poll: null, sensitive: false };
         showEditor();
       });
 
@@ -21795,6 +21800,7 @@
         // Unless this close is a minimize, which is the one that means "keep going". The
         // footer bar is up by then and owns the stop.
         if (!powMinimizing) powCancel();
+        if (typeof closeMoreMenu === 'function') closeMoreMenu({ focusTrigger: false });
         // No longer this composer's draft, for the tab's Saved drafts.
         try { chrome.storage.session.remove('sidecar_panel_compose').catch(() => {}); } catch (_) {}
         // The staged pictures' object URLs: the blobs stay in the store with the draft.
@@ -33641,7 +33647,7 @@
   $('countdown-toggle').addEventListener('change', async (e) => {
     const on = e.target.checked;
     $('countdown-presets').classList.toggle('hidden', !on);
-    await call({ type: 'SIDECAR_SET_SETTINGS', settings: { noteCountdown: on } });
+    await savePostCountdownSetting({ on });
   });
 
   $('countdown-presets').addEventListener('click', async (e) => {
@@ -33649,7 +33655,7 @@
     if (!btn) return;
     const secs = Number(btn.dataset.secs);
     $('countdown-presets').querySelectorAll('.preset-chip').forEach((c) => c.classList.toggle('active', c === btn));
-    await call({ type: 'SIDECAR_SET_SETTINGS', settings: { noteCountdownSecs: secs } });
+    await savePostCountdownSetting({ secs });
   });
 
   // ---- the theme gallery ----------------------------------------------------------
