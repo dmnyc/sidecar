@@ -5141,6 +5141,32 @@ html.compose-booting .compose-brand { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .compose-ios-switch, .compose-ios-knob { transition: none; }
 }
+/* Opening and closing (composer-core.js adds .is-open after placing the layer, and
+   .is-closing while it leaves). The popover fades and grows out of its button, from the
+   corner and side positionSurface sets; the sheet slides up from the bottom edge and its
+   backdrop fades in. Leaving is quicker than arriving. */
+.compose-more-surface {
+  transition: opacity 150ms ease-out, transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.compose-more-layer:not(.is-open) .compose-more-surface {
+  opacity: 0; transform: translateY(var(--more-from, 6px)) scale(0.97);
+}
+.compose-more-layer.is-sheet .compose-more-surface {
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.compose-more-layer.is-sheet:not(.is-open) .compose-more-surface { opacity: 1; transform: translateY(100%); }
+.compose-more-layer.is-sheet .compose-more-backdrop { transition: opacity 220ms ease-out; }
+.compose-more-layer.is-sheet:not(.is-open) .compose-more-backdrop { opacity: 0; }
+.compose-more-layer.is-closing { pointer-events: none; }
+.compose-more-layer.is-closing .compose-more-surface,
+.compose-more-layer.is-closing .compose-more-backdrop { transition-duration: 110ms; transition-timing-function: ease-in; }
+.compose-more-layer.is-sheet.is-closing .compose-more-surface,
+.compose-more-layer.is-sheet.is-closing .compose-more-backdrop { transition-duration: 180ms; }
+@media (prefers-reduced-motion: reduce) {
+  .compose-more-surface, .compose-more-backdrop { transition: none !important; }
+}
+html.reduce-balance-motion .compose-more-surface,
+html.reduce-balance-motion .compose-more-backdrop { transition: none !important; }
 .compose-dev-reply-details { margin: 4px 0; }
 .compose-dev-reply-summary {
   cursor: pointer; font-size: 12px; font-weight: 600; color: var(--muted);

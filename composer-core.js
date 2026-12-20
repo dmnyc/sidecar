@@ -7540,6 +7540,8 @@ window.SidecarCore = (function () {
     let layer = null;
     let panelEl = null;
     let isOpen = false;
+    // A layer on its way out: inert and already unlabeled, removed when its transition ends.
+    let closingLayer = null;
     let countdownState = { on: true, secs: NOTE_COUNTDOWN_DEFAULT };
 
     const getSensitive = () => !!(opts.getSensitive && opts.getSensitive());
@@ -7648,13 +7650,17 @@ window.SidecarCore = (function () {
       const spaceAbove = r.top - pad;
       const spaceBelow = window.innerHeight - r.bottom - pad;
       const needed = Math.max(220, (panelEl.offsetHeight || 0) + 8);
-      if (spaceAbove >= needed || spaceAbove >= spaceBelow) {
+      const above = spaceAbove >= needed || spaceAbove >= spaceBelow;
+      if (above) {
         panelEl.style.top = 'auto';
         panelEl.style.bottom = Math.max(pad, Math.round(window.innerHeight - r.top + 8)) + 'px';
       } else {
         panelEl.style.bottom = 'auto';
         panelEl.style.top = Math.max(pad, Math.round(r.bottom + 8)) + 'px';
       }
+      // It grows out of the button: from the corner nearest it, rising when above it.
+      panelEl.style.transformOrigin = `${towardEnd ? 'left' : 'right'} ${above ? 'bottom' : 'top'}`;
+      panelEl.style.setProperty('--more-from', above ? '6px' : '-6px');
     }
 
     const MORE_COUNTDOWN_PRESETS = [5, 10, 15, 30];
@@ -7858,8 +7864,35 @@ window.SidecarCore = (function () {
       document.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('scroll', onScroll, true);
-      if (layer) { layer.remove(); layer = null; panelEl = null; }
+      if (layer) leave(layer);
+      layer = null; panelEl = null;
       if (focusTrigger && btn.isConnected) btn.focus();
+    }
+
+    // THE WAY OUT IS ANIMATED TOO. The layer stays for its transition, but as nothing: inert,
+    // no longer a dialog, and clicks pass through it. Without motion (Reduce motion, or the
+    // operating system's setting), there is no transition to wait for and it goes at once.
+    function leave(l) {
+      const surface = l.querySelector('.compose-more-surface');
+      l.inert = true;
+      l.classList.remove('is-open');
+      l.classList.add('is-closing');
+      if (surface) { surface.removeAttribute('role'); surface.removeAttribute('aria-modal'); }
+      // The longest of the surface's transitions, read after .is-closing set the way out's.
+      const secs = surface ? Math.max(0, ...getComputedStyle(surface).transitionDuration
+        .split(',').map((d) => parseFloat(d) || 0)) : 0;
+      const moves = secs > 0;
+      const done = () => {
+        if (l.isConnected) l.remove();
+        if (closingLayer === l) closingLayer = null;
+      };
+      if (!moves) { done(); return; }
+      if (closingLayer && closingLayer !== l) closingLayer.remove();
+      closingLayer = l;
+      // The surface's own transition, not a switch knob's bubbling up from inside it.
+      surface.addEventListener('transitionend', (e) => { if (e.target === surface) done(); });
+      // And by the clock as well: a page in the background runs no transitions to end.
+      setTimeout(done, Math.ceil(secs * 1000) + 60);
     }
 
     function open() {
@@ -7874,9 +7907,14 @@ window.SidecarCore = (function () {
         'aria-modal': 'true',
         'aria-label': t('More options'),
       });
+      // One that is still leaving goes now, so there is only ever one menu to find.
+      if (closingLayer) { closingLayer.remove(); closingLayer = null; }
       layer = h('div', { className: 'compose-more-layer' }, [backdrop, panelEl]);
       document.body.append(layer);
       paintBody();
+      // Placed first, closed state painted, then open: the transition runs from there.
+      void layer.offsetWidth;
+      layer.classList.add('is-open');
       document.addEventListener('keydown', onKeyDown, true);
       window.addEventListener('resize', onResize);
       window.addEventListener('scroll', onScroll, { capture: true, passive: true });

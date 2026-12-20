@@ -52,7 +52,8 @@ test('Escape closes More options and gives focus back to its button', opts, asyn
     const open = `!!document.querySelector('.compose-more-surface') && getComputedStyle(document.querySelector('.compose-more-surface')).display !== 'none' && !document.querySelector('.compose-more-surface').closest('[hidden]')`;
     assert.equal(await x.evaluate(open), true, 'the menu did not open');
     await x.evaluate(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
-    await sleep(300);
+    // It leaves with a short transition, so wait for it to be gone rather than a fixed time.
+    await x.waitFor(`!(${open})`, 1500).catch(() => {});
     assert.equal(await x.evaluate(open), false, 'Escape left the menu open');
     assert.equal(await x.evaluate(`document.activeElement === document.querySelector('#modal .compose-more-btn')`), true, 'focus did not go back to More options');
     // And the composer is still there: Escape closed the menu, not the note.

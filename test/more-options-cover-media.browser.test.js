@@ -119,7 +119,8 @@ test('More options popover, mobile sheet, NSFW & PoW chips, and Poll row filteri
 
     // Dismiss with Escape, then remove NSFW chip via its × button.
     await tab.press('Escape');
-    await sleep(120);
+    // It leaves with a short transition: wait for it to be gone rather than a fixed time.
+    for (let i = 0; i < 15 && !(await tab.evaluate(`!document.querySelector('.compose-more-layer')`)); i++) await sleep(100);
     assert.equal(await tab.evaluate(`!document.querySelector('.compose-more-layer')`), true);
 
     await tab.evaluate(`document.querySelector('#compose-opt-chips .compose-opt-chip.is-nsfw .compose-opt-chip-x').click()`);
@@ -217,7 +218,7 @@ test('More options popover, mobile sheet, NSFW & PoW chips, and Poll row filteri
     await tab.evaluate(`(() => {
       if (!document.querySelector('.compose-more-surface')) document.querySelector('.compose-more-btn').click();
     })()`);
-    await sleep(120);
+    await sleep(400); // the sheet slides up for 220ms
     const mobileSheet = await tab.evaluate(`(() => {
       const surface = document.querySelector('.compose-more-surface');
       const grabber = surface.querySelector('.compose-more-grabber');
