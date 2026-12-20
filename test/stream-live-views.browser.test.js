@@ -8,11 +8,16 @@
 //
 //     node --test test/stream-live-views.browser.test.js
 
+const fs = require('node:fs');
+const path = require('node:path');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { startExtension, CHROME } = require('./helpers/real-extension');
 
 const opts = { skip: CHROME ? false : 'no Chrome found', timeout: 120000 };
+// The video / audio room filter is off in this build (STREAM_KIND_FILTER in streams.js); its part
+// of this test runs again once the switch is turned back on.
+const KIND_FILTER = /const STREAM_KIND_FILTER = true;/.test(fs.readFileSync(path.join(process.env.EXTENSION_ROOT || path.join(__dirname, '..'), 'streams.js'), 'utf8'));
 
 test('Live holds Now, Replays and Upcoming; Replays folds the streams without a replay into one row', { ...opts, skip: opts.skip || (process.env.SIDECAR_BROWSER === 'firefox' && 'Chrome only') }, async (t) => {
   let x;
@@ -96,37 +101,48 @@ test('Live holds Now, Replays and Upcoming; Replays folds the streams without a 
     assert.equal(s.ended.expanded, 'true');
     assert.deepEqual(s.fold.sort(), ['Coffee chat', 'Late night jam'], 'the row did not open the streams that ended without a replay');
 
-    // The filter is one segmented bar. Replays offers All and Video only, since rooms are not
-    // recorded, and Video narrows it.
-    const seg = () => x.evaluate(`JSON.stringify([...document.querySelectorAll('.stream-directory-filters .stream-music-subfilter')].filter((b) => !b.hidden && b.getClientRects().length).map((b) => b.textContent))`).then(JSON.parse);
-    const choose = (label) => x.evaluate(`[...document.querySelectorAll('.stream-directory-filters .stream-music-subfilter')].find((b) => b.textContent === ${JSON.stringify(label)}).click()`);
-    await x.evaluate(`document.querySelector('.stream-directory-filter-toggle').click()`);
-    assert.deepEqual(await seg(), ['All', 'Video'], 'Replays offers Audio rooms');
-    const bar = await x.evaluate(`(() => { const b = document.querySelector('.stream-directory-filters'); const cs = getComputedStyle(b); const r = b.getBoundingClientRect(); const kids = [...b.children].filter((k) => !k.hidden).map((k) => k.getBoundingClientRect()); return { border: cs.borderTopWidth, oneRow: kids.every((k) => Math.abs(k.top - kids[0].top) < 1), inside: kids.every((k) => k.left >= r.left && k.right <= r.right), kidBorder: getComputedStyle(b.children[0]).borderTopWidth }; })()`);
-    assert.deepEqual(bar, { border: '1px', oneRow: true, inside: true, kidBorder: '0px' }, 'the filter is not one outlined bar of segments');
-    await choose('Video');
-    s = await state();
-    assert.deepEqual(s.titles.sort(), ['Lightning workshop', 'Nostr design meetup'], 'Video did not narrow Replays');
+    if (KIND_FILTER) {
+      // The filter is one segmented bar. Replays offers All and Video only, since rooms are not
+      // recorded, and Video narrows it.
+      const seg = () => x.evaluate(`JSON.stringify([...document.querySelectorAll('.stream-directory-filters .stream-music-subfilter')].filter((b) => !b.hidden && b.getClientRects().length).map((b) => b.textContent))`).then(JSON.parse);
+      const choose = (label) => x.evaluate(`[...document.querySelectorAll('.stream-directory-filters .stream-music-subfilter')].find((b) => b.textContent === ${JSON.stringify(label)}).click()`);
+      await x.evaluate(`document.querySelector('.stream-directory-filter-toggle').click()`);
+      assert.deepEqual(await seg(), ['All', 'Video'], 'Replays offers Audio rooms');
+      const bar = await x.evaluate(`(() => { const b = document.querySelector('.stream-directory-filters'); const cs = getComputedStyle(b); const r = b.getBoundingClientRect(); const kids = [...b.children].filter((k) => !k.hidden).map((k) => k.getBoundingClientRect()); return { border: cs.borderTopWidth, oneRow: kids.every((k) => Math.abs(k.top - kids[0].top) < 1), inside: kids.every((k) => k.left >= r.left && k.right <= r.right), kidBorder: getComputedStyle(b.children[0]).borderTopWidth }; })()`);
+      assert.deepEqual(bar, { border: '1px', oneRow: true, inside: true, kidBorder: '0px' }, 'the filter is not one outlined bar of segments');
+      await choose('Video');
+      s = await state();
+      assert.deepEqual(s.titles.sort(), ['Lightning workshop', 'Nostr design meetup'], 'Video did not narrow Replays');
 
-    // Upcoming offers Audio rooms again, with its own empty sentence.
-    await pick('Upcoming');
-    assert.deepEqual(await seg(), ['All', 'Video', 'Audio rooms']);
-    await choose('Audio rooms');
-    s = await state();
-    assert.deepEqual(s.pressedView, ['Upcoming']);
-    assert.match(s.empty || '', /No upcoming audio rooms found/);
-    // Audio rooms reads as All in Replays, and comes back on leaving it.
-    await pick('Replays');
-    s = await state();
-    assert.deepEqual(s.titles.sort(), ['Lightning workshop', 'Nostr design meetup', 'Recorded room'], 'Audio rooms emptied Replays');
-    assert.equal(await x.evaluate(`document.querySelector('.stream-directory-filters [aria-pressed="true"]').textContent`), 'All');
-    await pick('Upcoming');
-    assert.equal(await x.evaluate(`document.querySelector('.stream-directory-filters [aria-pressed="true"]').textContent`), 'Audio rooms');
-    await choose('All');
-    s = await state();
-    assert.deepEqual(s.titles, ['Weekly builders call']);
-    assert.equal(s.ended, null);
-    assert.equal(s.search, true, 'no search row on Upcoming');
+      // Upcoming offers Audio rooms again, with its own empty sentence.
+      await pick('Upcoming');
+      assert.deepEqual(await seg(), ['All', 'Video', 'Audio rooms']);
+      await choose('Audio rooms');
+      s = await state();
+      assert.deepEqual(s.pressedView, ['Upcoming']);
+      assert.match(s.empty || '', /No upcoming audio rooms found/);
+      // Audio rooms reads as All in Replays, and comes back on leaving it.
+      await pick('Replays');
+      s = await state();
+      assert.deepEqual(s.titles.sort(), ['Lightning workshop', 'Nostr design meetup', 'Recorded room'], 'Audio rooms emptied Replays');
+      assert.equal(await x.evaluate(`document.querySelector('.stream-directory-filters [aria-pressed="true"]').textContent`), 'All');
+      await pick('Upcoming');
+      assert.equal(await x.evaluate(`document.querySelector('.stream-directory-filters [aria-pressed="true"]').textContent`), 'Audio rooms');
+      await choose('All');
+      s = await state();
+      assert.deepEqual(s.titles, ['Weekly builders call']);
+      assert.equal(s.ended, null);
+      assert.equal(s.search, true, 'no search row on Upcoming');
+    } else {
+      // No filter: Upcoming lists what is planned, with no filter button beside the search.
+      assert.equal(await x.evaluate(`(() => { const b = document.querySelector('.stream-directory-filter-toggle'); return !!b && !b.hidden && b.getClientRects().length > 0; })()`), false, 'the filter button shows with the filter off');
+      await pick('Upcoming');
+      s = await state();
+      assert.deepEqual(s.pressedView, ['Upcoming']);
+      assert.deepEqual(s.titles, ['Weekly builders call']);
+      assert.equal(s.ended, null);
+      assert.equal(s.search, true, 'no search row on Upcoming');
+    }
 
     // Music, then back to Live: the view it was left on.
     await x.evaluate(`document.querySelector('.stream-category-tabs [data-category="music"]').click()`);
