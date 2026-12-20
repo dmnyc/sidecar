@@ -848,7 +848,14 @@ html[dir="rtl"] .stream-history-back svg { transform:rotate(180deg); }
 .stream-music-subfilter { padding:5px 10px; border:1px solid var(--border); border-radius:999px; background:var(--velvet-2); color:var(--muted); font:inherit; font-size:12px; cursor:pointer; }
 .stream-music-subfilter:hover { color:var(--text); background:var(--hover-soft); }
 .stream-music-subfilter[aria-pressed="true"] { color:var(--gold); border-color:var(--gold); background:var(--hover-soft); }
-/* Live's Now, Replays and Upcoming, between the tabs and the list. */
+/* VIEWS ARE WORDS, NOT PILLS. Live's Now, Replays and Upcoming and Music's Recent, Following and
+   Releases choose what the list is, under the search row: the chosen one in gold, the others
+   muted, with nothing drawn around them, so the pills that remain are filters. */
+.stream-views { gap:4px 18px; }
+.stream-views .stream-music-subfilter { padding:4px 0; border:0; border-radius:0; background:none; box-shadow:none; color:var(--muted); font-size:13px; font-weight:500; }
+.stream-views .stream-music-subfilter:hover { color:var(--text); background:none; }
+.stream-views .stream-music-subfilter[aria-pressed="true"] { color:var(--gold); background:none; font-weight:600; }
+.stream-views .stream-music-subfilter:focus-visible { outline:2px solid var(--gold); outline-offset:3px; border-radius:4px; }
 .stream-live-views { margin-bottom:10px; }
 /* The row that ends Replays and opens the streams that ended without one: a list row's box, the
    label truncating at the start and the count and chevron kept at the end. */
@@ -862,14 +869,23 @@ html[dir="rtl"] .stream-history-back svg { transform:rotate(180deg); }
 .stream-ended-chevron { flex:0 0 auto; width:16px; height:16px; }
 html[dir="rtl"] .stream-ended-chevron { transform:scaleX(-1); }
 html .stream-ended-toggle[aria-expanded="true"] .stream-ended-chevron { transform:rotate(90deg); }
-/* Search and filter for Live (Now, Replays, Upcoming) and Saved, above the category tabs. The field fills
-   the row and the filter button keeps its square at the inline end; the pills and the note below
-   it are the Music tab's parts. */
-.stream-directory-search { display:flex; flex-direction:column; gap:8px; padding-bottom:8px; position:sticky; top:0; z-index:3; background:color-mix(in srgb, var(--velvet-1) 93%, transparent); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); }
-.stream-directory-search:not([hidden]) + .stream-category-tabs { top:var(--stream-search-h, 0px); }
+/* Search and filter for Live (Now, Replays, Upcoming) and Saved, under the category tabs as in
+   Music, scrolling with the list while the tabs stay. The field fills the row and the filter
+   button keeps its square at the inline end; the pills and the note below it are the Music tab's parts. */
+.stream-directory-search { display:flex; flex-direction:column; gap:8px; padding-bottom:8px; }
 .stream-directory-search[hidden], .stream-directory-filter-note[hidden] { display:none; }
 .stream-directory-search-row { display:flex; align-items:stretch; gap:6px; }
 .stream-directory-search-row .stream-music-search { flex:1 1 auto; width:auto; min-height:38px; }
+/* A FILTER IS ONE SEGMENTED CONTROL, not a row of pills, so it reads apart from the views (words)
+   below it: one outlined bar, the chosen segment filled. Segments share the width equally, and a label longer
+   than its share takes more rather than being squeezed. */
+.stream-segmented { display:flex; flex-wrap:nowrap; gap:2px; padding:2px; border:1px solid var(--border); border-radius:9px; background:var(--input-bg, var(--velvet-2)); }
+.stream-segmented[hidden] { display:none; }
+.stream-segmented .stream-music-subfilter { flex:1 1 0; padding:5px 10px; border:0; border-radius:7px; background:none; box-shadow:none; color:var(--muted); font-size:12.5px; white-space:nowrap; }
+.stream-segmented .stream-music-subfilter[hidden] { display:none; }
+.stream-segmented .stream-music-subfilter:hover { color:var(--text); background:none; }
+.stream-segmented .stream-music-subfilter[aria-pressed="true"] { color:var(--gold); background:var(--hover-soft); font-weight:600; box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--gold) 40%, transparent); }
+.stream-segmented .stream-music-subfilter:focus-visible { outline:2px solid var(--gold); outline-offset:-2px; }
 .stream-directory-filter-toggle { display:grid; place-items:center; flex:0 0 38px; width:38px; min-height:38px; padding:0; border:1px solid var(--border); border-radius:8px; background:var(--input-bg, var(--velvet-2)); color:var(--muted); box-shadow:none; cursor:pointer; }
 .stream-directory-filter-toggle:hover { color:var(--text); }
 .stream-directory-filter-toggle:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }

@@ -44,7 +44,7 @@ test('the directory filter shows only audio rooms, says so, and search narrows t
       const vis = (el) => !!el && !el.hidden && el.getClientRects().length > 0;
       return {
         search: vis(q('.stream-directory-search .stream-music-search')),
-        searchBeforeTabs: !!q('.stream-directory-search') && !!(q('.stream-directory-search').compareDocumentPosition(q('.stream-category-tabs')) & Node.DOCUMENT_POSITION_FOLLOWING),
+        searchAfterTabs: !!q('.stream-directory-search') && !!(q('.stream-category-tabs').compareDocumentPosition(q('.stream-directory-search')) & Node.DOCUMENT_POSITION_FOLLOWING),
         expanded: button && button.getAttribute('aria-expanded'),
         pills: vis(pills),
         pressed: pills ? [...pills.querySelectorAll('.stream-music-subfilter')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent) : [],
@@ -55,7 +55,7 @@ test('the directory filter shows only audio rooms, says so, and search narrows t
 
     let s = await state();
     assert.equal(s.search, true, 'no search field above the stream tabs');
-    assert.equal(s.searchBeforeTabs, true, 'the search row is not above the category tabs');
+    assert.equal(s.searchAfterTabs, true, 'the search row is not under the category tabs, as in Music');
     assert.equal(s.pills, false, 'the filter pills show before the filter button is tapped');
     assert.equal(s.expanded, 'false');
     assert.deepEqual(s.fills, ['none', 'none'], 'the knobs are filled with no filter on');

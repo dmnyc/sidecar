@@ -39,9 +39,12 @@
   let streamFilter = 'all', streamQuery = '', streamFilterBuilt = false;
   // THE VIDEO / AUDIO ROOM FILTER IS OFF for now. The only audio rooms announced on Nostr are
   // Corny Chat's, and few are worth finding, so a filter for them is a control with nothing behind
-  // it. Everything it needs is kept: set this to true and the filter button, its pills and the
-  // tests that cover them come back, for real audio spaces or a stream product of our own.
+  // it. Everything it needs is kept: set this to true and the filter button, its segmented bar
+  // and the tests that cover them come back, for real audio spaces or a stream product of our own.
   const STREAM_KIND_FILTER = false;
+  // The filter as it applies here: Audio rooms, chosen in Now or Upcoming, reads as All in Replays
+  // and comes back on leaving it.
+  const shownStreamFilter = () => (streamFilter === 'rooms' && category === 'past' && !savedOnly ? 'all' : streamFilter);
   let savedRadioStations = [], radioSavedRevision = 0;
   let favoriteTracks = [], favoriteTracksRevision = 0;
   const savedStorage = typeof chrome !== 'undefined' && chrome.storage?.local;
@@ -2084,13 +2087,14 @@
     return !!item && (item.room === true || (savedOnly && !!model.events.get(item.key)?.room));
   }
   function filterStreams(items) {
-    return SidecarStreams.filterItems(items, { type: streamFilter, query: streamQuery, isRoom: isRoomItem,
+    return SidecarStreams.filterItems(items, { type: shownStreamFilter(), query: streamQuery, isRoom: isRoomItem,
       hostName: item => (item.host && profileImages.get(item.host)?.name) || '' });
   }
   // What an empty list says when there are streams, but the filter or search keeps them all out.
   function filteredEmptyText() {
+    const streamFilter = shownStreamFilter();
     if (streamQuery.trim()) return streamFilter === 'rooms' ? t('No audio rooms match your search.') : streamFilter === 'video' ? t('No video streams match your search.') : t('No streams match your search.');
-    if (streamFilter === 'rooms') return savedOnly ? t('No favorite audio rooms.') : category === 'upcoming' ? t('No upcoming audio rooms found.') : category === 'past' ? t('No past audio rooms found.') : t('No audio rooms live right now.');
+    if (streamFilter === 'rooms') return savedOnly ? t('No favorite audio rooms.') : category === 'upcoming' ? t('No upcoming audio rooms found.') : t('No audio rooms live right now.');
     if (streamFilter === 'video') return savedOnly ? t('No favorite video streams.') : category === 'upcoming' ? t('No upcoming video streams found.') : category === 'past' ? t('No past video streams found.') : t('No video streams live right now.');
     return t('No streams match your search.');
   }
@@ -3628,8 +3632,8 @@
     filters.append(button);
   }
   directory.insertBefore(filters,list);
-  // LIVE'S VIEWS, as pills under the tabs, the way Music has Recent, Following and Releases.
-  const liveViews=document.createElement('div');liveViews.className='stream-music-subfilters stream-live-views';
+  // LIVE'S VIEWS, as words under the search row, the way Music has Recent, Following and Releases.
+  const liveViews=document.createElement('div');liveViews.className='stream-music-subfilters stream-views stream-live-views';
   liveViews.setAttribute('role','group');liveViews.setAttribute('aria-label',t('Live streams'));
   for(const [value,label] of [['live',t('Now')],['past',t('Replays')],['upcoming',t('Upcoming')]]) {
     const pill=document.createElement('button');pill.type='button';pill.className='stream-music-subfilter';pill.textContent=label;pill.setAttribute('data-view',value);
@@ -3649,7 +3653,7 @@
     liveViews.hidden=!LIVE_VIEWS.includes(category) || savedOnly || !!detailItem;
     for(const pill of liveViews.children)pill.setAttribute('aria-pressed',String(pill.getAttribute('data-view')===category));
   }
-  // SEARCH AND FILTER FOR LIVE (NOW, REPLAYS, UPCOMING) AND SAVED, above the tabs. Music and Radio have
+  // SEARCH AND FILTER FOR LIVE (NOW, REPLAYS, UPCOMING) AND SAVED, under the tabs as in Music. Music and Radio have
   // their own search, so the row hides there. The filter button opens a row of pills (the Music
   // tab's parts); a filter that is on colors the icon and fills its knobs, and while the pills are
   // closed a line says what is showing, with a way back to everything.
@@ -3658,14 +3662,14 @@
   const streamSearchInput=document.createElement('input');streamSearchInput.type='search';streamSearchInput.className='stream-music-search';
   streamSearchInput.placeholder=t('Search streams…');streamSearchInput.setAttribute('aria-label',t('Search streams'));
   streamSearchInput.autocomplete='off';streamSearchInput.spellcheck=false;
-  const streamFilterControl=filterToggle({id:'stream-directory-filters',isActive:()=>streamFilter!=='all',
-    note:()=>streamFilter==='rooms' ? t('Showing audio rooms') : t('Showing video only'),
+  const streamFilterControl=filterToggle({id:'stream-directory-filters',isActive:()=>shownStreamFilter()!=='all',
+    note:()=>shownStreamFilter()==='rooms' ? t('Showing audio rooms') : t('Showing video only'),
     onReset:()=>{setStreamFilter('all');streamSearchInput.focus();},onToggle:()=>paintStreamFilter()});
   const streamFilterButton=streamFilterControl.button;
   streamFilterButton.hidden=!STREAM_KIND_FILTER;
   streamSearchRow.append(streamSearchInput,streamFilterButton);
   const streamFilterPills=document.createElement('div');streamFilterPills.id='stream-directory-filters';
-  streamFilterPills.className='stream-music-subfilters stream-directory-filters';streamFilterPills.setAttribute('role','group');
+  streamFilterPills.className='stream-music-subfilters stream-directory-filters stream-segmented';streamFilterPills.setAttribute('role','group');
   streamFilterPills.setAttribute('aria-label',t('Filters'));streamFilterPills.hidden=true;
   const streamFilterPillList=[['all',t('All')],['video',t('Video')],['rooms',t('Audio rooms')]].map(([value,label])=>{
     const pill=document.createElement('button');pill.type='button';pill.className='stream-music-subfilter';pill.textContent=label;pill.setAttribute('data-filter',value);
@@ -3675,10 +3679,9 @@
   });
   const streamFilterNote=streamFilterControl.note;
   streamSearchBlock.append(streamSearchRow,streamFilterPills,streamFilterNote);
-  directory.insertBefore(streamSearchBlock,filters);
+  directory.insertBefore(streamSearchBlock,liveViews);
   // The search stays pinned above the pinned tabs as the list scrolls. Its height changes with the
   // pills and the note, so the tabs' offset follows it.
-  if(typeof ResizeObserver==='function')new ResizeObserver(()=>directory.style.setProperty('--stream-search-h',(streamSearchBlock.hidden?0:streamSearchBlock.offsetHeight)+'px')).observe(streamSearchBlock);
   streamFilterBuilt=true;
   let streamSearchTimer=null;
   streamSearchInput.addEventListener('input',()=>{
@@ -3697,7 +3700,11 @@
     streamFilterControl.paint();
     streamFilterPills.hidden=!streamFilterControl.open;
     paintLiveViews();
-    for(const pill of streamFilterPillList)pill.setAttribute('aria-pressed',String(pill.getAttribute('data-filter')===streamFilter));
+    // Replays offers no Audio rooms: rooms are not recorded, so it would only ever be empty.
+    for(const pill of streamFilterPillList){
+      pill.hidden=pill.getAttribute('data-filter')==='rooms' && category==='past' && !savedOnly;
+      pill.setAttribute('aria-pressed',String(pill.getAttribute('data-filter')===shownStreamFilter()));
+    }
   }
   function paintCategoryTabs() {
     const tab = currentTab();
@@ -3749,7 +3756,7 @@
     musicFilterControl = filterToggle({ id: 'stream-music-filters', isActive: musicFiltersActive, note: musicFilterNote, onReset: resetMusicFilters,
       onToggle: () => { if (!musicFilterControl.open) musicGenrePanelOpen = false; syncMusicControlsMode(); } });
     const subRow = musicSubRow = document.createElement('div');
-    subRow.className = 'stream-music-subfilters';
+    subRow.className = 'stream-music-subfilters stream-views';
     subRow.setAttribute('role', 'group');
     subRow.setAttribute('aria-label', t('Music filters'));
     const subTabs = [['recent', t('Recent')], ['following', t('Following')], ['releases', t('Releases')]];

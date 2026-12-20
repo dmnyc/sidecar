@@ -46,6 +46,10 @@ test('Live holds Now, Replays and Upcoming; Replays folds the streams without a 
         views: vis(views) ? [...views.children].map((b) => b.textContent) : null,
         pressedView: views ? [...views.children].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent) : [],
         viewsBeforeList: !!views && !!(views.compareDocumentPosition(q('#stream-list')) & Node.DOCUMENT_POSITION_FOLLOWING),
+        viewsAfterSearch: !!views && !!(q('.stream-directory-search').compareDocumentPosition(views) & Node.DOCUMENT_POSITION_FOLLOWING),
+        // Views are words: nothing drawn around a choice, the chosen one in the gold the tab wears.
+        viewLook: views ? [...views.children].map((b) => { const cs = getComputedStyle(b); return { border: cs.borderTopWidth, bg: cs.backgroundColor, color: cs.color }; }) : [],
+        gold: getComputedStyle(tabs.find((b) => b.getAttribute('aria-pressed') === 'true')).color,
         titles: [...document.querySelectorAll('#stream-list .stream-result-title')].map((el) => el.textContent),
         lines: [...document.querySelectorAll('#stream-list .stream-result-time')].map((el) => el.textContent),
         empty: q('#stream-list .stream-empty')?.textContent || null,
@@ -65,6 +69,13 @@ test('Live holds Now, Replays and Upcoming; Replays folds the streams without a 
     assert.deepEqual(s.views, ['Now', 'Replays', 'Upcoming'], 'no Now / Replays / Upcoming pills under Live');
     assert.deepEqual(s.pressedView, ['Now']);
     assert.equal(s.viewsBeforeList, true);
+    assert.equal(s.viewsAfterSearch, true, 'the views are not under the search row');
+    for (const look of s.viewLook) {
+      assert.equal(look.border, '0px', 'a view is drawn as a pill');
+      assert.match(look.bg, /rgba\(0, 0, 0, 0\)|transparent/, 'a view has a background');
+    }
+    assert.equal(s.viewLook[0].color, s.gold, 'the chosen view is not in gold');
+    assert.notEqual(s.viewLook[1].color, s.gold, 'an unchosen view is in gold');
     assert.deepEqual(s.titles.sort(), ['Harbor cam at dusk', 'Morning talk at the pier']);
     assert.equal(s.ended, null, 'Now ends in the replay row');
 
@@ -85,19 +96,33 @@ test('Live holds Now, Replays and Upcoming; Replays folds the streams without a 
     assert.equal(s.ended.expanded, 'true');
     assert.deepEqual(s.fold.sort(), ['Coffee chat', 'Late night jam'], 'the row did not open the streams that ended without a replay');
 
-    // The filter applies in Replays too, and its empty sentence names the view.
+    // The filter is one segmented bar. Replays offers All and Video only, since rooms are not
+    // recorded, and Video narrows it.
+    const seg = () => x.evaluate(`JSON.stringify([...document.querySelectorAll('.stream-directory-filters .stream-music-subfilter')].filter((b) => !b.hidden && b.getClientRects().length).map((b) => b.textContent))`).then(JSON.parse);
+    const choose = (label) => x.evaluate(`[...document.querySelectorAll('.stream-directory-filters .stream-music-subfilter')].find((b) => b.textContent === ${JSON.stringify(label)}).click()`);
     await x.evaluate(`document.querySelector('.stream-directory-filter-toggle').click()`);
-    await x.evaluate(`[...document.querySelectorAll('.stream-directory-filters .stream-music-subfilter')].find((b) => b.textContent === 'Audio rooms').click()`);
+    assert.deepEqual(await seg(), ['All', 'Video'], 'Replays offers Audio rooms');
+    const bar = await x.evaluate(`(() => { const b = document.querySelector('.stream-directory-filters'); const cs = getComputedStyle(b); const r = b.getBoundingClientRect(); const kids = [...b.children].filter((k) => !k.hidden).map((k) => k.getBoundingClientRect()); return { border: cs.borderTopWidth, oneRow: kids.every((k) => Math.abs(k.top - kids[0].top) < 1), inside: kids.every((k) => k.left >= r.left && k.right <= r.right), kidBorder: getComputedStyle(b.children[0]).borderTopWidth }; })()`);
+    assert.deepEqual(bar, { border: '1px', oneRow: true, inside: true, kidBorder: '0px' }, 'the filter is not one outlined bar of segments');
+    await choose('Video');
     s = await state();
-    assert.deepEqual(s.titles, ['Recorded room'], 'Audio rooms did not narrow Replays');
-    assert.equal(s.ended, null, 'no room ended without a replay, so there is no row for them');
+    assert.deepEqual(s.titles.sort(), ['Lightning workshop', 'Nostr design meetup'], 'Video did not narrow Replays');
 
-    // Upcoming, with the filter still on: its own empty sentence.
+    // Upcoming offers Audio rooms again, with its own empty sentence.
     await pick('Upcoming');
+    assert.deepEqual(await seg(), ['All', 'Video', 'Audio rooms']);
+    await choose('Audio rooms');
     s = await state();
     assert.deepEqual(s.pressedView, ['Upcoming']);
     assert.match(s.empty || '', /No upcoming audio rooms found/);
-    await x.evaluate(`[...document.querySelectorAll('.stream-directory-filters .stream-music-subfilter')].find((b) => b.textContent === 'All').click()`);
+    // Audio rooms reads as All in Replays, and comes back on leaving it.
+    await pick('Replays');
+    s = await state();
+    assert.deepEqual(s.titles.sort(), ['Lightning workshop', 'Nostr design meetup', 'Recorded room'], 'Audio rooms emptied Replays');
+    assert.equal(await x.evaluate(`document.querySelector('.stream-directory-filters [aria-pressed="true"]').textContent`), 'All');
+    await pick('Upcoming');
+    assert.equal(await x.evaluate(`document.querySelector('.stream-directory-filters [aria-pressed="true"]').textContent`), 'Audio rooms');
+    await choose('All');
     s = await state();
     assert.deepEqual(s.titles, ['Weekly builders call']);
     assert.equal(s.ended, null);
