@@ -1371,7 +1371,9 @@ body.panel-narrow .wallet-budgets .item-actions { justify-content: flex-end; }
 .tab-search-btn[aria-expanded="true"] { color: var(--text); }
 .tab {
   position: relative;
-  flex: 1;
+  /* Sized by the label, with the spare width shared equally: the gaps between words
+     stay even when one language's labels are much longer than another's. */
+  flex: 1 1 auto;
   background: transparent;
   border: none;
   color: var(--muted);

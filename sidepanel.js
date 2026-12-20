@@ -5657,8 +5657,25 @@
       if (!target || !target.offsetWidth) return;
       // Inset to match what the per-item rule drew: left:16%/right:16% of the item.
       const inset = target.offsetWidth * 0.16;
-      const x = target.offsetLeft + inset;
-      const w = target.offsetWidth - inset * 2;
+      let x = target.offsetLeft + inset;
+      let w = target.offsetWidth - inset * 2;
+      // A worded item: the mark spans the label itself rather than a fixed share of the
+      // item, so it matches the word in every language (a long Japanese label overhung a
+      // mark sized as a share of the item). An icon-only item keeps the inset.
+      if (target.textContent.trim()) {
+        // The label's own box, from a Range over the item's contents. Rects are in
+        // viewport pixels and offsets are in layout pixels, which differ under the
+        // panel's zoom, so the rect is scaled back by the item's own ratio.
+        const range = document.createRange();
+        range.selectNodeContents(target);
+        const label = range.getBoundingClientRect();
+        const box = target.getBoundingClientRect();
+        if (label.width && box.width) {
+          const scale = target.offsetWidth / box.width;
+          x = target.offsetLeft + (label.left - box.left) * scale;
+          w = label.width * scale;
+        }
+      }
       // Rows wrap at panel-narrow widths: the mark follows the active item's own row
       // rather than the bottom of the bar. For a one-row bar this is the same pixel
       // the bottom: -1px rule drew (the item stretches the full bar height), so the
