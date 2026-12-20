@@ -6440,6 +6440,9 @@ window.SidecarCore = (function () {
         // published elsewhere carries the same t tags the note would have.
         ...body.t,
         ...imetaTagsForMedia(media, { videoImeta: o.videoImeta, blurhash: o.blurhash }),
+        // Marked sensitive (NIP-36), as Post would mark it, so the flag survives the relay
+        // round trip and a client that publishes the draft keeps the warning.
+        ...(draft.sensitive ? [['content-warning', '']] : []),
       ],
       content: composeNoteContent(text, media),
     };
@@ -6567,6 +6570,7 @@ window.SidecarCore = (function () {
     const { text, media } = splitDraftContent(ev.content, tags);
     const out = { text, media };
     if (replyTo) out.replyTo = replyTo;
+    if (tags.some((tg) => tg[0] === 'content-warning')) out.sensitive = true;
     return out;
   }
 
@@ -6603,6 +6607,8 @@ window.SidecarCore = (function () {
       String(d.text || '').trim(),
       (d.media || []).map((m) => (m && (m.url || m.quote || (m.localId ? 'local:' + m.localId + (m.memeRev ? ':m' + m.memeRev : '') : ''))) + '|' + ((m && m.alt) || '')),
       (d.replyTo && d.replyTo.id) || '',
+      // Only when on, so a draft saved before the flag existed keeps the sum it was saved with.
+      ...(d.sensitive ? ['cw'] : []),
     ]);
     let hsh = 0x811c9dc5;
     for (let i = 0; i < src.length; i++) {

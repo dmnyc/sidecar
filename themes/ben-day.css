@@ -481,6 +481,7 @@
   box-shadow: none;
 }
 [data-theme="ben-day"] .switch input:checked ~ .switch-track { background: #C8102E; }
+[data-theme="ben-day"] .compose-ios-switch.is-on { background: #C8102E; border-color: #C8102E; }
 [data-theme="ben-day"] .switch input:checked ~ .switch-track::after { background: #FFFFFF; }
 [data-theme="ben-day"] input[type=checkbox] { accent-color: #C8102E; }
 

@@ -524,6 +524,7 @@
   letter-spacing: 0;
 }
 [data-theme="turnstile"] .switch input:checked ~ .switch-track { background: #1F4A3B; }
+[data-theme="turnstile"] .compose-ios-switch.is-on { background: #1F4A3B; border-color: #1F4A3B; }
 [data-theme="turnstile"] input[type=checkbox] { accent-color: #1F4A3B; }
 
 /* ---- WHITE ENAMEL PLATES: THE CARDS -----------------------------------------------------

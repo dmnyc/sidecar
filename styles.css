@@ -5105,9 +5105,10 @@ html.compose-booting .compose-brand { visibility: hidden; }
   border-radius: 999px; background: var(--velvet-2, rgba(255, 255, 255, 0.14));
   cursor: pointer; transition: background 0.16s ease, border-color 0.16s ease;
 }
+/* On is the Settings switch's on (.switch), so a theme that recolors one recolors both. */
 .compose-ios-switch.is-on {
-  background: var(--lav);
-  border-color: var(--lav);
+  background: var(--gold);
+  border-color: var(--gold);
 }
 .compose-ios-switch:disabled { opacity: 0.45; cursor: not-allowed; }
 .compose-ios-knob {

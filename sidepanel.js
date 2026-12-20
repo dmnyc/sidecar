@@ -20766,7 +20766,10 @@
         // The editor it writes into is hidden in Preview, so the button goes with it.
         emojiPicker.addBtn.classList.toggle('hidden', p || !emojiPicker.available);
         if (p) emojiPicker.close();
-        moreBtn.classList.toggle('hidden', p || !!draft.poll || !!replyTo);
+        // More options sets how this post goes out (sensitive, proof of work, the countdown),
+        // which applies to polls and replies too, so only Preview puts it away.
+        moreMenu.btn.classList.toggle('hidden', p);
+        if (p) closeMoreMenu({ focusTrigger: false });
         pollWrap.classList.toggle('hidden', p || !draft.poll);
         previewPane.classList.toggle('hidden', !p);
         if (p) { mentionEditor.close(); renderPreview(); }

@@ -333,7 +333,7 @@ test('notes set aside belong to whichever composer has the note open', () => {
 
 // ---- the tab's Saved drafts list, run ----------------------------------------------------
 
-test('the tab puts the open draft’s strip, drawer and dev fields away while Saved drafts is up', () => {
+test('the tab puts the open draft’s strip, drawer, poll form and dev fields away while Saved drafts is up', () => {
   const els = {};
   const el = (id) => els[id] || (els[id] = {
     id, style: {}, offsetHeight: 200, _c: new Set(['hidden'].filter(() => id === 'compose-drafts-pane')),
@@ -344,28 +344,29 @@ test('the tab puts the open draft’s strip, drawer and dev fields away while Sa
     addEventListener() {}, prepend() {}, append() {},
   });
   const drawer = el('drawer');
+  const poll = el('poll');
   const calls = { alt: 0, gif: 0, folder: 0 };
   const ctx = {
-    $: el, mediaDrawer: { wrap: drawer }, emojiBtn: null, SC: { emojiGroups: () => [], composeNoteContent: () => '', previewNoteContent: () => '' },
+    $: el, mediaDrawer: { wrap: drawer }, pollEditor: { wrap: poll }, emojiBtn: null, SC: { emojiGroups: () => [], composeNoteContent: () => '', previewNoteContent: () => '' },
     closeGifPicker: () => { calls.gif++; }, closeAltEditor: () => { calls.alt++; }, closeEmojiPicker() {},
     paintSavedDrafts: () => { calls.folder++; }, busy: () => false, icon: () => ({}), h: () => ({}), t: (s) => s,
-    draft: { text: '', media: [] }, composer: {},
+    draft: { text: '', media: [] }, composer: {}, closeMoreMenu() {}, placeDock() {},
   };
   vm.createContext(ctx);
   vm.runInContext('let showTab, paintPreview;\n' + liftBraces(read('compose.js'), 'function buildTabs(')
     + '\nbuildTabs(); globalThis.show = showTab;', ctx);
-  const away = () => ['compose-thumbs', 'drawer', 'compose-dev'].map((id) => el(id).classList.contains('drafts-away'));
+  const away = () => ['compose-thumbs', 'drawer', 'poll', 'compose-dev'].map((id) => el(id).classList.contains('drafts-away'));
   ctx.show('drafts');
-  assert.deepEqual(away(), [true, true, true]);
+  assert.deepEqual(away(), [true, true, true, true], 'the strip, drawer, poll form and dev fields stay up over Saved drafts');
   assert.equal(calls.alt, 1, 'the ALT row was left open over the list');
   assert.equal(calls.folder, 1);
   ctx.show('write');
-  assert.deepEqual(away(), [false, false, false]);
+  assert.deepEqual(away(), [false, false, false, false]);
   // Back to the editor repaints the folder, or it stays hidden with drafts saved.
   assert.equal(calls.folder, 2, 'the folder was not repainted on the way back');
   ctx.show('preview');
   assert.equal(calls.folder, 2, 'a Write/Preview switch need not reread the store');
   ctx.show('preview');
-  assert.deepEqual(away(), [false, false, false], 'Preview still shows the strip');
+  assert.deepEqual(away(), [false, false, false, false], 'Preview still shows the strip');
   assert.match(read('styles.css'), /\.drafts-away \{ display: none !important; \}/);
 });
