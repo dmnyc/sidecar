@@ -5010,7 +5010,8 @@ html.compose-booting .compose-brand { visibility: hidden; }
 .compose-more-dot {
   position: absolute; top: 6px; inset-inline-end: 7px;
   width: 7px; height: 7px; border-radius: 50%;
-  background: var(--lav);
+  /* The switches' on color: the dot says an option in here is switched on. */
+  background: var(--gold);
   box-shadow: 0 0 0 2px var(--velvet-1, #15121d);
 }
 .compose-opt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 6px; }

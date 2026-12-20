@@ -2,8 +2,9 @@
 
 // THE MORE OPTIONS SWITCHES ARE THE SETTINGS SWITCHES. On is the color Settings uses for on,
 // in every theme, so a theme that recolors one recolors both: in Departures a lavender-less
-// accent once left a cream knob on a cream track, on and off the same at a glance. And the
-// sheet answers the keyboard: Escape closes it and gives focus back to its button.
+// accent once left a cream knob on a cream track, on and off the same at a glance. The dot
+// on the ⋯ button is that on color too. And the sheet answers the keyboard: Escape closes it
+// and gives focus back to its button.
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -28,11 +29,15 @@ for (const theme of ['speakeasy', 'departures', 'ben-day']) {
       await x.evaluate(`document.querySelector('[data-option="sensitive"] .compose-ios-switch').click()`);
       await x.evaluate(`(() => { const l = document.createElement('label'); l.className = 'switch'; l.id = 'probe'; l.innerHTML = '<input type="checkbox" checked><span class="switch-track"></span>'; document.getElementById('modal').append(l); })()`);
       await sleep(600);
-      const r = await x.evaluate(`(() => { const sw = document.querySelector('[data-option="sensitive"] .compose-ios-switch'); const tr = document.querySelector('#probe .switch-track'); return { on: sw.classList.contains('is-on'), menu: getComputedStyle(sw).backgroundColor, knob: getComputedStyle(sw.querySelector('.compose-ios-knob')).backgroundColor, settings: getComputedStyle(tr).backgroundColor, settingsKnob: getComputedStyle(tr, '::after').backgroundColor }; })()`);
+      const r = await x.evaluate(`(() => { const sw = document.querySelector('[data-option="sensitive"] .compose-ios-switch'); const tr = document.querySelector('#probe .switch-track'); const dot = document.querySelector('#modal .compose-more-dot'); return { on: sw.classList.contains('is-on'), dotShown: !dot.classList.contains('hidden'), dot: getComputedStyle(dot).backgroundColor, menu: getComputedStyle(sw).backgroundColor, knob: getComputedStyle(sw.querySelector('.compose-ios-knob')).backgroundColor, settings: getComputedStyle(tr).backgroundColor, settingsKnob: getComputedStyle(tr, '::after').backgroundColor }; })()`);
       assert.equal(r.on, true);
       assert.equal(r.menu, r.settings, `the menu's on track is ${r.menu}, Settings' is ${r.settings}`);
       assert.equal(r.knob, r.settingsKnob, `the menu's knob is ${r.knob}, Settings' is ${r.settingsKnob}`);
       assert.notEqual(r.menu, r.knob, 'the knob disappears into its track');
+      // The dot on ⋯ says an option is on, in the color of the switch that turned it on
+      // (in Departures a cream dot read as a fourth dot of the ellipsis).
+      assert.equal(r.dotShown, true, 'no dot on More options with an option on');
+      assert.equal(r.dot, r.menu, `the dot is ${r.dot}, the switch's on is ${r.menu}`);
       assert.deepEqual(x.errors, []);
     } finally { x.close(); }
   });
