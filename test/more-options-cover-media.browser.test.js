@@ -31,21 +31,24 @@ test('More options popover, mobile sheet, NSFW & PoW chips, and Poll row filteri
     await tab.viewport({ width: 1100, height: 820, scale: 1 });
     await sleep(150);
 
-    // Toolbar consolidates primary tools as compact 42x38 buttons on the left and ••• flush right.
+    // Toolbar: compact 42x38 tool buttons on the left, with ••• right beside them (the far
+    // end of the row is kept for the NSFW and PoW pills).
     const toolbar = await tab.evaluate(`(() => {
-      const row = document.getElementById('compose-actions').getBoundingClientRect();
       const visible = [...document.querySelectorAll('#compose-actions .compose-add-icon')].filter((el) => {
         const r = el.getBoundingClientRect();
         return r.width > 0 && r.height > 0;
       });
-      const more = document.querySelector('#compose-actions .compose-more-btn').getBoundingClientRect();
+      const moreBtn = document.querySelector('#compose-actions .compose-more-btn');
+      const more = moreBtn.getBoundingClientRect();
+      const before = visible.filter((el) => el !== moreBtn).map((el) => el.getBoundingClientRect());
+      const lastTool = before[before.length - 1];
       return {
         sizes: visible.map((el) => { const r = el.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }),
-        flushRight: Math.abs(Math.round(row.right - more.right)) <= 2,
+        besideTools: more.left - lastTool.right >= 0 && more.left - lastTool.right <= 12,
       };
     })()`);
     assert.deepEqual(toolbar.sizes, [[42, 38], [42, 38], [42, 38], [42, 38]]);
-    assert.equal(toolbar.flushRight, true, '••• trigger should sit flush on the right edge');
+    assert.equal(toolbar.besideTools, true, '••• trigger should sit beside the other tools, not at the far end');
 
     // Open desktop popover via ••• button.
     await tab.evaluate(`document.querySelector('.compose-more-btn').click()`);
@@ -87,6 +90,23 @@ test('More options popover, mobile sheet, NSFW & PoW chips, and Poll row filteri
     assert.match(activeState.powSub, /^20 bits · /);
     assert.deepEqual(activeState.powPills, ['16', '18', '20', '22']);
     assert.deepEqual(activeState.chips, ['Sensitive (NSFW)', 'PoW 20b']);
+
+    // The pills ride the tools row rather than adding a row of their own: same line,
+    // flush with its far end, and the row keeps its button height.
+    const pillsRow = await tab.evaluate(`(() => {
+      const rowEl = document.getElementById('compose-actions');
+      const row = rowEl.getBoundingClientRect();
+      const chipsEl = document.getElementById('compose-opt-chips');
+      const chips = chipsEl.getBoundingClientRect();
+      const more = document.querySelector('#compose-actions .compose-more-btn').getBoundingClientRect();
+      return {
+        inRow: chipsEl.parentElement === rowEl,
+        rowH: Math.round(row.height),
+        sameLine: Math.abs((chips.top + chips.bottom) / 2 - (more.top + more.bottom) / 2) <= 2,
+        flushEnd: Math.abs(Math.round(row.right - chips.right)) <= 2,
+      };
+    })()`);
+    assert.deepEqual(pillsRow, { inRow: true, rowH: 38, sameLine: true, flushEnd: true });
 
     // Dismiss with Escape, then remove NSFW chip via its × button.
     await tab.press('Escape');

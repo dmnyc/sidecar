@@ -3005,7 +3005,6 @@
     repaintPow = () => moreMenu.paint();
     closeMoreMenu = moreMenu.close;
     moreMenu.chips.id = 'compose-opt-chips';
-    row.before(moreMenu.chips);
     repaintPow();
 
     pollEditor = SC.buildPollEditor({
@@ -3025,7 +3024,10 @@
     });
     // Hidden: the Poll tab opens the poll's own draft instead of adding one to the note.
     pollEditor.addBtn.classList.add('compose-poll-add');
-    row.append(addBtn, gifPicker.addBtn, emojiPicker.addBtn, pollEditor.addBtn, moreMenu.btn, fileInput);
+    // THE PILLS RIDE THE TOOLS ROW. Here there is room beside the buttons, so Sensitive and
+    // PoW sit at its far end rather than adding a row above it; a window too narrow for both
+    // wraps them under. The panel keeps them on a row of their own.
+    row.append(addBtn, gifPicker.addBtn, emojiPicker.addBtn, pollEditor.addBtn, moreMenu.btn, moreMenu.chips, fileInput);
     // THE DOCK'S TOOLS BUTTON. Floating over a long note, the bar had nothing at its start
     // until something was attached, and the toolbar (Media, GIF, Emoji, Poll, proof of work)
     // was above the fold. A tap scrolls the page down to that row, Post in its place below it,

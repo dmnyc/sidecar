@@ -5016,6 +5016,12 @@ html.compose-booting .compose-brand { visibility: hidden; }
 }
 .compose-opt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 6px; }
 .compose-sheet .compose-opt-chips { margin: 0; }
+/* In the full-size composer the ⋯ joins the other tools at the start of the row, and the
+   pills take its far end (compose.js puts them in the row). */
+.compose-sheet .compose-actions .compose-more-btn { margin-inline-start: 0; }
+.compose-sheet .compose-actions .compose-opt-chips {
+  margin-inline-start: auto; align-self: center; justify-content: flex-end; min-width: 0;
+}
 .compose-opt-chip {
   display: inline-flex; align-items: center; max-width: 100%;
   border-radius: 999px; border: 1px solid var(--border-strong);
