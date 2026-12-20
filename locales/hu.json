@@ -3038,5 +3038,11 @@
   "Optional message (e.g. ⚡)": "Nem kötelező üzenet (pl. ⚡)",
   "Settings sync": "Beállítások szinkronizálása",
   "Encrypted preferences saved to your relays so themes, zap defaults, and custom clients follow you across browsers. Keys, PINs, wallets, and Auto Zaps stay local.": "A relékre mentett titkosított beállítások révén a témák, a zap-alapértékek és az egyéni kliensek minden böngészőben elkísérik. A kulcsok, PIN-kódok, tárcák és automatikus zapok helyben maradnak.",
-  "Sync settings across browsers": "Beállítások szinkronizálása böngészők között"
+  "Sync settings across browsers": "Beállítások szinkronizálása böngészők között",
+  "Watch in a tab": "Megtekintés lapon",
+  "Watch in Sidecar": "Megtekintés a Sidecarban",
+  "Nothing is playing": "Nincs lejátszás folyamatban",
+  "Choose a stream in Sidecar’s panel, then Watch in a tab.": "Válasszon egy közvetítést a Sidecar panelen, majd a „Megtekintés lapon” gombot.",
+  "Could not open a tab. Try again.": "A lap nem nyitható meg. Próbálja újra.",
+  "{{title}} · Sidecar": "{{title}} · Sidecar"
 }

@@ -2932,5 +2932,11 @@
   "Optional message (e.g. ⚡)": "選填訊息（例如 ⚡）",
   "Settings sync": "設定同步",
   "Encrypted preferences saved to your relays so themes, zap defaults, and custom clients follow you across browsers. Keys, PINs, wallets, and Auto Zaps stay local.": "偏好設定會加密儲存到您的中繼站，讓佈景主題、Zap 預設值和自訂用戶端在不同瀏覽器間跟著您。金鑰、PIN 碼、錢包和自動 Zap 只會留在本機。",
-  "Sync settings across browsers": "在不同瀏覽器間同步設定"
+  "Sync settings across browsers": "在不同瀏覽器間同步設定",
+  "Watch in a tab": "在分頁中觀看",
+  "Watch in Sidecar": "在 Sidecar 中觀看",
+  "Nothing is playing": "目前沒有播放內容",
+  "Choose a stream in Sidecar’s panel, then Watch in a tab.": "在 Sidecar 面板中選擇直播，然後點「在分頁中觀看」。",
+  "Could not open a tab. Try again.": "無法開啟分頁。請再試一次。",
+  "{{title}} · Sidecar": "{{title}} · Sidecar"
 }

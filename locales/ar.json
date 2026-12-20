@@ -3462,5 +3462,11 @@
   "Optional message (e.g. ⚡)": "رسالة اختيارية (مثال: ⚡)",
   "Settings sync": "مزامنة الإعدادات",
   "Encrypted preferences saved to your relays so themes, zap defaults, and custom clients follow you across browsers. Keys, PINs, wallets, and Auto Zaps stay local.": "تفضيلات مشفّرة تُحفظ على مرحّلاتك لتنتقل معك السمات وإعدادات Zap الافتراضية والعملاء المخصصون عبر المتصفحات. تبقى المفاتيح ورموز PIN والمحافظ وAuto Zaps محلية.",
-  "Sync settings across browsers": "مزامنة الإعدادات عبر المتصفحات"
+  "Sync settings across browsers": "مزامنة الإعدادات عبر المتصفحات",
+  "Watch in a tab": "مشاهدة في تبويب",
+  "Watch in Sidecar": "المشاهدة في Sidecar",
+  "Nothing is playing": "لا شيء قيد التشغيل",
+  "Choose a stream in Sidecar’s panel, then Watch in a tab.": "اختر بثًا في لوحة Sidecar، ثم «مشاهدة في تبويب».",
+  "Could not open a tab. Try again.": "تعذّر فتح تبويب. حاول مرة أخرى.",
+  "{{title}} · Sidecar": "{{title}} · Sidecar"
 }

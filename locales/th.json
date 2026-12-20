@@ -2932,5 +2932,11 @@
   "Optional message (e.g. ⚡)": "ข้อความ (ไม่บังคับ เช่น ⚡)",
   "Settings sync": "ซิงค์การตั้งค่า",
   "Encrypted preferences saved to your relays so themes, zap defaults, and custom clients follow you across browsers. Keys, PINs, wallets, and Auto Zaps stay local.": "ค่ากำหนดที่เข้ารหัสจะบันทึกไว้ในรีเลย์ของคุณ เพื่อให้ธีม ค่าเริ่มต้นของ Zap และไคลเอนต์ที่กำหนดเองตามคุณไปทุกเบราว์เซอร์ คีย์ PIN กระเป๋าเงิน และ Auto Zap จะอยู่ในเครื่องเท่านั้น",
-  "Sync settings across browsers": "ซิงค์การตั้งค่าข้ามเบราว์เซอร์"
+  "Sync settings across browsers": "ซิงค์การตั้งค่าข้ามเบราว์เซอร์",
+  "Watch in a tab": "ดูในแท็บ",
+  "Watch in Sidecar": "ดูใน Sidecar",
+  "Nothing is playing": "ไม่มีอะไรกำลังเล่น",
+  "Choose a stream in Sidecar’s panel, then Watch in a tab.": "เลือกสตรีมในแผง Sidecar แล้วกด “ดูในแท็บ”",
+  "Could not open a tab. Try again.": "เปิดแท็บไม่ได้ ลองอีกครั้ง",
+  "{{title}} · Sidecar": "{{title}} · Sidecar"
 }
