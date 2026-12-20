@@ -103,18 +103,16 @@ test('a bundle is the newest ten at most, as the model was trained', () => {
 
 // ---- the bell's use of it (sidepanel.js) ----------------------------------------------------
 
-// judgeStrangers, lifted out of the panel and run with the real model.
+// judgeStrangers, from spam-check.js (shared by the panel and the watch tab), run with the
+// real model.
 function judge(model) {
-  const panel = fs.readFileSync(path.join(ROOT, 'sidepanel.js'), 'utf8');
-  const src = panel.match(/\n {2}function judgeStrangers\(events\) \{[\s\S]*?\n {2}\}\n/);
-  assert.ok(src, 'judgeStrangers not found in sidepanel.js');
-  // And the link test it asks before lifting (const NSPAM_URL … carriesLink).
-  const link = panel.match(/\n {2}const NSPAM_URL = [\s\S]*?\n {2}\};\n/);
-  assert.ok(link, 'carriesLink not found in sidepanel.js');
   const vm = require('node:vm');
-  const ctx = { self: { SidecarNspam: N }, _nspamModel: model, NSPAM_LIFT: 0.05, Map, Set };
-  vm.runInNewContext(link[0] + src[0] + '\nthis.judgeStrangers = judgeStrangers;', ctx);
-  return ctx.judgeStrangers;
+  const ctx = { self: { SidecarNspam: N }, Map, Set };
+  ctx.globalThis = ctx;
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'spam-check.js'), 'utf8'), ctx, { filename: 'spam-check.js' });
+  const check = ctx.self.SidecarSpamCheck;
+  assert.ok(check, 'spam-check.js did not load');
+  return (events) => check.judgeStrangers(events, model);
 }
 // The reference bundles as bell events: kind 1, from one author each.
 const asEvents = (c) => c.notes.map((n) => ({ ...n, kind: 1, pubkey: c.pubkey }));

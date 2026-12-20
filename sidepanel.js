@@ -3108,6 +3108,20 @@
     return row;
   }
 
+  // What the panel knows, for the chat's spam check (spam-check.js, judgeChat): the account
+  // on screen, the bell's switch, its follow list and its network, and notes by id.
+  function chatSpamIo() {
+    return {
+      me: () => window.SidecarStreamChatAccount.identity()?.pubkey || null,
+      enabled: () => notifWotFilter,
+      follows: (me) => (followListCache && followListPubkey === me ? followListCache : null),
+      loadFollows: () => getFollowList(),
+      network: (me) => (_wotPubkey === me ? _wotSet : null),
+      fetchNote: (id) => fetchNoteById(id),
+      NT,
+    };
+  }
+
   // Chat keeps no signing keys; every send pins the account reviewed in its composer.
   window.SidecarStreamChatAccount = {
     // Reading chat needs no account, only a panel that is showing its own content: not locked,
@@ -3125,48 +3139,20 @@
       if (pubkey) await loadMuteList(pubkey, await relayUrls(false));
     },
     muted(event) { return isMutedNotif(_muteLists.get(state?.activePubkey), event); },
-    // THE BELL'S SPAM CHECK, FOR THE CHAT. Strangers only: you, the people you follow and
-    // your network show as they are. A stranger's message is read by the same model the bell
-    // uses, shaped as the reply it was trained on, and one it is sure of (NSPAM_LABEL) comes
-    // back to be folded, not hidden. A message that is only a link to a note says nothing on
-    // its own and is the usual shape of chat spam, so the note it points to is read with it.
-    // Fails open: no model, no account or the sort switched off, and nothing comes back.
+    // THE BELL'S SPAM CHECK, FOR THE CHAT: a stranger's message the model is sure of comes
+    // back to be folded, and a message that is only a link to a note is read with the note.
+    // The rules are spam-check.js's, shared with the watch tab's chat; this hands in what the
+    // panel knows. Fails open: no model, no account or the sort switched off, and nothing
+    // comes back.
     judge: async function(events) {
-      const me = this.identity()?.pubkey;
-      if (!me || !notifWotFilter || !self.SidecarNspam || !Array.isArray(events) || !events.length) return [];
-      await (warmNspam() || Promise.resolve());
-      if (!_nspamModel) return [];
-      const net = _wotPubkey === me && _wotSet && _wotSet.size && self.SidecarWot ? _wotSet : null;
-      // WHO YOU FOLLOW, KNOWN FIRST. With no network yet, your follows are told apart by your
-      // follow list alone, and before it had loaded they were all strangers: the chat folded
-      // the people you follow. So it is waited for, briefly; still unknown, nothing is folded.
-      const knownFollows = () => followListCache && followListPubkey === me;
-      if (!net && !knownFollows()) await Promise.race([getFollowList().catch(() => []), new Promise((r) => setTimeout(r, 3000))]);
-      if (!net && !knownFollows()) return [];
-      if (this.identity()?.pubkey !== me) return [];
-      const follows = new Set(knownFollows() ? followListCache.map((f) => f.pubkey || f) : []);
-      const shims = [];
-      for (const ev of events) {
-        if (!ev || ev.pubkey === me || follows.has(ev.pubkey) || (net && self.SidecarWot.inNetwork(net, ev.pubkey))) continue;
-        let content = String(ev.content || '');
-        const ref = noteLinkOnly(content);
-        if (ref) {
-          const note = await fetchNoteById(ref).catch(() => null);
-          if (note && note.content) content = note.content + '\n' + content;
-        }
-        shims.push({ id: ev.id, pubkey: ev.pubkey, created_at: ev.created_at, kind: 1, tags: [['e', ev.id]], content });
-      }
-      const { scores } = judgeStrangers(shims);
-      return [...scores].filter(([, score]) => score >= NSPAM_LABEL).map(([id]) => id);
+      if (!self.SidecarSpamCheck) return [];
+      return self.SidecarSpamCheck.judgeChat(events, chatSpamIo());
     },
     // Whether a message from this person needs no check: you, someone you follow, someone in
     // your network, or the check is not running. The chat shows these at once and holds the
     // rest until judge() answers. Only what is already loaded; nothing is fetched.
     vouched(pubkey) {
-      const me = this.identity()?.pubkey;
-      if (!me || !notifWotFilter || !self.SidecarNspam || pubkey === me) return true;
-      if (followListCache && followListPubkey === me && followListCache.some((f) => (f.pubkey || f) === pubkey)) return true;
-      return !!(_wotPubkey === me && _wotSet && self.SidecarWot && self.SidecarWot.inNetwork(_wotSet, pubkey));
+      return !self.SidecarSpamCheck || self.SidecarSpamCheck.vouchedInChat(pubkey, chatSpamIo());
     },
     // Mute from the chat: the bell's writer, for the account on screen.
     // `noteId` is the chat message it was muted over, kept with the mute so the list can say
@@ -4781,16 +4767,15 @@
   // which is public, so this is not the class of secret that payMeta and drafts are
   // encrypted for, but it is still a social graph, which is why it expires rather than
   // living there forever, and goes when its account is removed.
-  const WOT_TTL_MS = 24 * 60 * 60 * 1000;
+  // The store's key, its day, and the version of the algorithm that filled it are wot.js's,
+  // where the watch tab reads them too (SidecarWot.STORE, TTL_MS, ALGO).
+  const WOT_TTL_MS = (self.SidecarWot && self.SidecarWot.TTL_MS) || 24 * 60 * 60 * 1000;
   const WOT_BUDGET = 3 * 1024 * 1024; // bytes of kept networks, the most recently used first
   const WOT_RETRY_MS = 10 * 60 * 1000;
   let _wotFailed = null; // { pubkey, at } of the last build that could not read the whole network
-  const WOT_STORE = 'sidecar_wot';
-  // BUMP THIS WHENEVER THE SET IS COMPUTED DIFFERENTLY. A stored set outlives the code
-  // that made it: after the vote-counting fix the panel kept serving a day-old set built
-  // the wrong way and reported identical numbers, which looked exactly like the fix not
-  // working. A cache that cannot tell you which algorithm filled it is a trap.
-  const WOT_ALGO = 2;
+  const WOT_STORE = (self.SidecarWot && self.SidecarWot.STORE) || 'sidecar_wot';
+  // Bumped in wot.js whenever the set is computed differently, so a kept set from before misses.
+  const WOT_ALGO = self.SidecarWot && self.SidecarWot.ALGO;
   let _wotSet = null;        // Set of truncated keys for _wotPubkey
   let _wotPubkey = null;
   let _wotInflight = null;
@@ -4815,17 +4800,12 @@
   const WOT_STALL_MS = 20 * 1000;
   let _wotStallTimer = null;
 
-  // The store is { sets: { [pubkey]: { pubkey, algo, keys, seen, qualified, ts, used } } }.
-  // Up to 1.19.1 it held one set, { pubkey, algo, keys, ... }; that shape is read as a
-  // store of one, so nobody rebuilds for the update.
+  // The store's shapes, old and new, are read by wot.js (keptSets).
   function wotStoreRead() {
     return new Promise((resolve) =>
       chrome.storage.local.get(WOT_STORE, (got) => {
         void chrome.runtime.lastError;
-        const raw = got && got[WOT_STORE];
-        if (raw && raw.sets && typeof raw.sets === 'object') return resolve({ sets: Object.assign({}, raw.sets) });
-        if (raw && raw.pubkey) return resolve({ sets: { [raw.pubkey]: raw } });
-        resolve({ sets: {} });
+        resolve({ sets: self.SidecarWot ? self.SidecarWot.keptSets(got && got[WOT_STORE]) : {} });
       })
     );
   }
@@ -4856,66 +4836,18 @@
   }
 
   // ---- nspam: a second opinion on strangers' replies (nspam.js) ----
-  // THE WEB OF TRUST KNOWS YOUR CIRCLE AND NOTHING ABOUT A STRANGER; nspam knows nothing about
-  // your circle and something about the stranger, from how their replies read. So it only ever
-  // re-sorts the out-of-network group: a reply it clearly takes for a person's (NSPAM_LIFT or
-  // under) joins your list, and one it takes for a bot's (NSPAM_LABEL or over) stays in the group
-  // marked "Likely spam". Its calibration is nearly a step, so almost every score is 0 or 1 and
-  // the two lines are far apart. Nothing is hidden, and with no model loaded the bell sorts as it
-  // always did: fail open, like the trust set.
-  const NSPAM_LIFT = 0.05;
-  const NSPAM_LABEL = 0.9;
-  let _nspamModel = null;
-  let _nspamLoading = null;
-  function warmNspam() {
-    if (_nspamModel || _nspamLoading || !self.SidecarNspam) return _nspamLoading;
-    _nspamLoading = fetch(chrome.runtime.getURL('models/nspam.bin'))
-      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('nspam model: ' + r.status))))
-      .then((buf) => { _nspamModel = self.SidecarNspam.load(buf); })
-      .catch(() => { /* no model: the bell sorts by the trust set alone */ })
-      .finally(() => { _nspamLoading = null; });
-    return _nspamLoading;
-  }
-  // A LINK IS NEVER LIFTED. The model reads a stranger's one short reply pushing a domain
-  // ("👀 LOok At tHis: one.example.cc") as a person's, sure of it, and lifting it put spam at the
-  // top of the bell. A reply with a link or a bare domain stays in the group, as every
-  // stranger's did before; the model lifts conversation only. nostr: references are not links.
-  // A picture or a video is not that kind of link: people answer with GIFs and photos all the
-  // time, and bait points at a page. One is known by its file ending or its Blossom hash.
-  // A domain ends in a lowercase name, which "point.Agreed" with its space left out does not.
-  const NSPAM_URL = /https?:\/\/|www\./i;
-  const NSPAM_DOMAIN = /(^|[^\w@.\/-])[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[a-z]{2,}(?![\w-])/;
-  const NSPAM_MEDIA = /https?:\/\/\S+?(\.(png|jpe?g|gif|webp|avif|heic|svg|mp4|webm|mov|m4v)|\/[0-9a-f]{64}(\.\w{2,5})?)(\?\S*)?(?=\s|$)/gi;
-  const carriesLink = (ev) => {
-    const text = String((ev && ev.content) || '').replace(/nostr:[a-z0-9]+/gi, '').replace(NSPAM_MEDIA, ' ');
-    return NSPAM_URL.test(text) || NSPAM_DOMAIN.test(text);
-  };
-
-  // Out-of-network events in; each scored reply's score by id, and the ids to lift. An author's
-  // replies are scored together, newest first, up to ten: that is how the model reads them.
+  // The model, its two lines and the scoring are spam-check.js's, shared with the watch tab's
+  // chat; why they are what they are is written there. A reply it clearly takes for a
+  // person's (its LIFT or under) joins your list, and one it takes for a bot's (NSPAM_LABEL
+  // or over) stays in the out-of-network group marked "Likely spam". Nothing is hidden, and
+  // with no model loaded the bell sorts as it always did.
+  const NSPAM_LABEL = (self.SidecarSpamCheck && self.SidecarSpamCheck.LABEL) || 0.9;
+  const spamCheck = () => self.SidecarSpamCheck || null;
+  const nspamModel = () => (spamCheck() ? spamCheck().model() : null);
+  function warmNspam() { return spamCheck() ? spamCheck().warm() : null; }
+  // Out-of-network events in; each scored reply's score by id, and the ids to lift.
   function judgeStrangers(events) {
-    const N = self.SidecarNspam;
-    const scores = new Map();
-    const lift = new Set();
-    if (!_nspamModel || !N) return { scores, lift };
-    const byAuthor = new Map();
-    for (const ev of events) {
-      if (!N.scorable(ev)) continue;
-      const mine = byAuthor.get(ev.pubkey) || [];
-      if (!mine.some((x) => x.id === ev.id)) mine.push(ev);
-      byAuthor.set(ev.pubkey, mine);
-    }
-    for (const mine of byAuthor.values()) {
-      mine.sort((x, y) => y.created_at - x.created_at);
-      let r = null;
-      try { r = N.score(_nspamModel, mine); } catch (_) { /* unscored, so unmoved */ }
-      if (!r) continue;
-      for (const ev of mine) {
-        scores.set(ev.id, r.score);
-        if (r.score <= NSPAM_LIFT && !carriesLink(ev)) lift.add(ev.id);
-      }
-    }
-    return { scores, lift };
+    return spamCheck() ? spamCheck().judgeStrangers(events) : { scores: new Map(), lift: new Set() };
   }
 
   // NO NETWORK TO SORT BY, AND THE SPAM CHECK STILL RUNS. The model needs nothing from the
@@ -4988,8 +4920,7 @@
   // "building" state, so the bar at the foot does not flash up for a network only read back.
   async function adoptKeptWot(pubkey) {
     const saved = await wotRead(pubkey);
-    if (!(saved && saved.pubkey === pubkey && saved.algo === WOT_ALGO && Array.isArray(saved.keys) &&
-        Date.now() - (saved.ts || 0) < WOT_TTL_MS)) return null;
+    if (!(self.SidecarWot && self.SidecarWot.isKept(saved, pubkey))) return null;
     if (state.activePubkey !== pubkey) return null;
     wotWrite(pubkey, Object.assign({}, saved, { used: Date.now() })).catch(() => {});
     _wotPubkey = pubkey;
@@ -6255,10 +6186,10 @@
   // chose follows the switch as it was when it was one setting for everyone, so nothing
   // changes on the update; off only when turned off.
   function wotFilterFor(settings, pubkey) {
-    const by = settings && settings.notifWotFilterBy;
-    if (by && pubkey && typeof by[pubkey] === 'boolean') return by[pubkey];
+    if (self.SidecarSpamCheck) return self.SidecarSpamCheck.wotFilterFor(settings, pubkey);
     return !(settings && settings.notifWotFilter === false);
   }
+
 
   async function notifBootstrapFor(pubkey) {
     if (!pubkey) return true;
@@ -9575,15 +9506,9 @@
   // or nevent1…, or a client's address for one (njump.to/nevent1…, …/e/note1…). Its id, or
   // null for anything that says something of its own.
   function noteLinkOnly(text) {
-    const m = String(text || '').trim().match(/^(?:nostr:|https?:\/\/\S*?\/)?((?:note|nevent)1[02-9ac-hj-np-z]+)\/?$/i);
-    if (!m) return null;
-    try {
-      const d = NT.nip19.decode(m[1].toLowerCase());
-      if (d.type === 'note') return d.data;
-      if (d.type === 'nevent') return d.data.id;
-    } catch (_) {}
-    return null;
+    return self.SidecarSpamCheck ? self.SidecarSpamCheck.noteLinkOnly(text, NT) : null;
   }
+
 
   async function fetchNoteById(id) {
     if (!id) return null;
@@ -11974,7 +11899,7 @@
     const offNetLabel = (n) => (spamOnly
       ? tn('{{count}} likely spam', '{{count}} likely spam', n)
       : tn('{{count}} from outside your network', '{{count}} from outside your network', n));
-    if (notifWotFilter && !_nspamModel) warmNspam();
+    if (notifWotFilter && !nspamModel()) warmNspam();
     const PAGE = NOTIF_SCREEN;
 
     function buildItem(ev) {
@@ -13688,11 +13613,11 @@
       // until the next open, which is when spam sat at the top. Once either lands, the sheet is
       // rebuilt in place, as Refresh does, unless you are partway through something in it (a
       // zap's amount, a repost's choice), which a rebuild would throw away.
-      if (notifWotFilter && (!sortingSet || !_nspamModel)) {
-        const hadModel = !!_nspamModel;
+      if (notifWotFilter && (!sortingSet || !nspamModel())) {
+        const hadModel = !!nspamModel();
         Promise.all([sortingSet ? null : getWotSet().catch(() => null), hadModel ? null : warmNspam()]).then(() => {
           const set = _wotPubkey === a.pubkey ? _wotSet : null;
-          const gained = (!sortingSet && set && set.size) || (!hadModel && _nspamModel);
+          const gained = (!sortingSet && set && set.size) || (!hadModel && nspamModel());
           if (!gained || !_openNotifBell || _openNotifBell.list !== list || !list.isConnected) return;
           if (!notifSheetBusy(modal)) showNotifModal(a, notifPlace(), list);
         });
