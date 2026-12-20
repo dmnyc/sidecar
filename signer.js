@@ -65,5 +65,5 @@
     return type !== 'getPublicKey' && type !== 'getRelays';
   }
 
-  root.SidecarSigner = { perform, clearCache, needsPrivateKey };
+  root.SidecarSigner = { perform, clearCache, needsPrivateKey, getConversationKey: convKey };
 })(typeof self !== 'undefined' ? self : this);

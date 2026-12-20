@@ -219,9 +219,13 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
           <span class="notif-badge hidden"></span>
         </button>
+        <button id="dm-btn" class="icon-btn dm-bell" title="Messages" aria-label="Messages" data-i18n-title="Messages" data-i18n-aria-label="Messages">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.86 5.3H5.32A3.81 3.81 0 0 0 1.5 9.11v5.73a3.82 3.82 0 0 0 3.82 3.82h1.91l2.86 2.86L13 18.66h1.91a3.82 3.82 0 0 0 3.82-3.82V9.11A3.81 3.81 0 0 0 14.86 5.3Z"></path><path d="M18.68 14.84A3.82 3.82 0 0 0 22.5 11V5.3a3.82 3.82 0 0 0-3.82-3.82H9.14A3.82 3.82 0 0 0 5.32 5.3"></path></svg>
+          <span class="notif-badge dm-badge hidden"></span>
+        </button>
         <!-- Comment on the current page (NIP-22 kind 1111). Feather's message-circle:
              a pencil reads as "edit", and the composer FAB already owns the quill.
-             Grouped with the bell and library — those act on content, while
+             Grouped with the bell and messages — those act on content, while
              help/settings/lock are app chrome.
              No dots inside the bubble. At the topbar's 19px they collapsed into a
              smudge instead of reading as speech, and the rounded bubble carries the
@@ -257,10 +261,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
         </button>
         </span>
-        <!-- The overflow affordance for body.panel-narrow: the three icons that fold
+        <!-- The overflow affordance for body.panel-narrow: the four icons that fold
              behind it MOVE into #topbar-more-menu (applyTopbarFold) — moved, not
              rebuilt, so every listener wired by id keeps working. Hidden at any width
-             the inline row can hold all six. -->
+             the inline row can hold all seven. -->
         <button id="topbar-more-btn" class="icon-btn topbar-more hidden" title="More" aria-label="More" data-i18n-title="More" data-i18n-aria-label="More" aria-expanded="false" aria-controls="topbar-more-menu">
           <svg viewBox="0 0 24 24" fill="none" stroke="none"><circle cx="5" cy="12" r="1.6" fill="currentColor"></circle><circle cx="12" cy="12" r="1.6" fill="currentColor"></circle><circle cx="19" cy="12" r="1.6" fill="currentColor"></circle></svg>
         </button>
@@ -274,7 +278,7 @@
          gallery's Dark and Light, so none of the three draws its own. -->
     <!-- A tab list to a screen reader: role, selection and the arrow keys are kept by
          wirePanelTabs in sidepanel.js. Search sits at the trailing edge of the bar so
-         it stays one tap away while keeping the topbar uncluttered. -->
+         Messages fits inline in the topbar at 360px while Search stays one tap away. -->
     <nav class="tabs">
       <div class="tabs-list" role="tablist">
         <button class="tab active" data-tab="accounts" id="tabbtn-accounts" role="tab" aria-controls="tab-accounts" aria-selected="true" data-i18n="Accounts">Accounts</button>
@@ -514,6 +518,95 @@
       <h2 data-i18n="Edit profile">Edit profile</h2>
       <div id="profile-edit-body"></div>
     </main>
+  </section>
+
+  <!-- ===== Private Direct Messages (NIP-17 / NIP-59) ===== -->
+  <section id="view-dms" class="hidden" aria-label="Messages" data-i18n-aria-label="Messages">
+    <!-- Pane 1: Conversation inbox -->
+    <div id="dm-inbox-pane" class="dm-pane">
+      <header class="topbar dm-topbar">
+        <div class="dm-topbar-lead">
+          <h2 class="dm-title" data-i18n="Messages">Messages</h2>
+        </div>
+        <div class="dm-topbar-actions">
+          <button type="button" id="dm-relays-btn" class="icon-btn dm-relays-btn" title="DM inbox relays" aria-label="DM inbox relays" data-i18n-title="DM inbox relays" data-i18n-aria-label="DM inbox relays">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M1.42 9a16 16 0 0 1 21.16 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>
+            <span id="dm-relays-dot" class="dm-relays-dot hidden" aria-hidden="true"></span>
+          </button>
+          <button type="button" id="dm-refresh-btn" class="icon-btn" title="Refresh" aria-label="Refresh" data-i18n-title="Refresh" data-i18n-aria-label="Refresh">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+          </button>
+          <button type="button" id="dm-close-btn" class="icon-btn" title="Close" aria-label="Close" data-i18n-title="Close" data-i18n-aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </div>
+      </header>
+      <div class="dm-inbox-subbar">
+        <span id="dm-inbox-status" class="dm-inbox-status" role="status" aria-live="polite"></span>
+        <div class="dm-inbox-subbar-actions">
+          <button type="button" id="dm-mark-all-read-btn" class="ghost dm-mark-all-read-btn hidden" data-i18n="Mark all read">Mark all read</button>
+          <button type="button" id="dm-new-btn" class="secondary dm-new-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            <span data-i18n="New">New</span>
+          </button>
+        </div>
+      </div>
+      <div id="dm-inbox-banner" class="dm-banner hidden" role="status"></div>
+      <div id="dm-thread-list" class="dm-thread-list"></div>
+    </div>
+
+    <!-- Pane 2: + New recipient picker -->
+    <div id="dm-picker-pane" class="dm-pane hidden">
+      <header class="topbar dm-topbar">
+        <button type="button" id="dm-picker-back" class="icon-btn" title="Back" aria-label="Back" data-i18n-title="Back" data-i18n-aria-label="Back">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+        </button>
+        <h2 class="dm-title dm-title-grow" data-i18n="New message">New message</h2>
+        <button type="button" id="dm-picker-close" class="icon-btn" title="Close" aria-label="Close" data-i18n-title="Close" data-i18n-aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </header>
+      <div class="dm-picker-search">
+        <input type="text" id="dm-picker-input" spellcheck="false" autocomplete="off" placeholder="Search follows or paste npub, nprofile, hex…" data-i18n-placeholder="Search follows or paste npub, nprofile, hex…" aria-label="Recipient" data-i18n-aria-label="Recipient" />
+      </div>
+      <div id="dm-picker-status" class="dm-picker-status hidden" role="status" aria-live="polite"></div>
+      <div id="dm-picker-results" class="dm-picker-results"></div>
+    </div>
+
+    <!-- Pane 3: Active conversation thread (pinned header + internal scroll log + pinned composer) -->
+    <div id="dm-thread-pane" class="dm-pane hidden">
+      <header class="topbar dm-topbar dm-thread-header">
+        <button type="button" id="dm-thread-back" class="icon-btn" title="Back" aria-label="Back" data-i18n-title="Back" data-i18n-aria-label="Back">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+        </button>
+        <button type="button" id="dm-thread-peer" class="dm-thread-peer" title="View profile" aria-label="View profile" data-i18n-title="View profile" data-i18n-aria-label="View profile">
+          <span id="dm-thread-av" class="dm-thread-av"></span>
+          <span class="dm-thread-meta">
+            <span id="dm-thread-name" class="dm-thread-name" dir="auto"></span>
+            <span id="dm-thread-sub" class="dm-thread-sub"></span>
+          </span>
+        </button>
+        <button type="button" id="dm-thread-more-btn" class="icon-btn" title="Conversation actions" aria-label="Conversation actions" data-i18n-title="Conversation actions" data-i18n-aria-label="Conversation actions" aria-expanded="false" aria-controls="dm-thread-menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="none" aria-hidden="true"><circle cx="5" cy="12" r="1.6" fill="currentColor"></circle><circle cx="12" cy="12" r="1.6" fill="currentColor"></circle><circle cx="19" cy="12" r="1.6" fill="currentColor"></circle></svg>
+        </button>
+        <button type="button" id="dm-thread-close" class="icon-btn" title="Close" aria-label="Close" data-i18n-title="Close" data-i18n-aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+        <div id="dm-thread-menu" class="dm-action-menu hidden" role="menu"></div>
+      </header>
+      <div id="dm-thread-banner" class="dm-banner dm-banner-subtle hidden" role="status"></div>
+      <div id="dm-blocked-banner" class="dm-banner dm-blocked-banner hidden" role="status"></div>
+      <div id="dm-message-list" class="dm-message-list" role="log" aria-live="polite"></div>
+      <form id="dm-composer" class="dm-composer">
+        <div id="dm-send-error" class="error dm-send-error hidden" role="alert"></div>
+        <div class="dm-composer-row">
+          <textarea id="dm-input" class="dm-input" rows="1" dir="auto" placeholder="Write a private message…" data-i18n-placeholder="Write a private message…" aria-label="Message" data-i18n-aria-label="Message"></textarea>
+          <button type="submit" id="dm-send-btn" class="primary dm-send-btn" title="Send" aria-label="Send" data-i18n-title="Send" data-i18n-aria-label="Send">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7M12 5v14"></path></svg>
+          </button>
+        </div>
+      </form>
+    </div>
   </section>
 
   <!-- ===== Settings (opened from the gear icon) ===== -->
@@ -1053,6 +1146,12 @@
           </div>
 
           <div class="setting">
+            <h4 data-i18n="DM inbox relays">DM inbox relays</h4>
+            <p class="hint" data-i18n="Relays where other Nostr apps deliver your private NIP-17 messages.">Relays where other Nostr apps deliver your private NIP-17 messages.</p>
+            <button class="secondary" id="edit-dm-relays-btn" data-i18n="Edit DM relays">Edit DM relays</button>
+          </div>
+
+          <div class="setting">
             <!-- Per account, so the heading names the account when Settings opens
                  (nip65-only-scope): "Bootstrap relays for {{name}}", one sentence, so a
                  language can order it its own way. With more than one account it is
@@ -1445,6 +1544,7 @@
   <!-- Which relays an account uses (self.SidecarRelayPolicy). Shared with the background,
        which answers a client's getRelays() from the same rule the panel posts by. -->
   <script src="relay-policy.js"></script>
+  <script src="nip17.js"></script>
   <script src="wot.js"></script>
   <script src="nspam.js"></script>
   <!-- Lazarus, recovery of user data from relay history (self.SidecarLazarus). Own

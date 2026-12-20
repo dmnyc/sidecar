@@ -1,6 +1,6 @@
 # Sidecar Privacy Policy
 
-_Last updated: 2026-12-17_
+_Last updated: 2026-12-19_
 
 Sidecar is a browser extension that acts as a Nostr signer (NIP-07) and a
 Lightning wallet client (Nostr Wallet Connect / NIP-47). It is designed so that
@@ -66,6 +66,13 @@ storage. None of it is transmitted to the developer.
   version are migrated to the encrypted store on first access after update
   (the old plaintext copy is removed once the encrypted one is written).
   Forgetting sites or clearing the activity log does not erase drafts.
+- **Private direct messages (NIP-17 / NIP-59)** — decrypted direct messages,
+  seen gift-wrap IDs (for cross-relay deduplication), and per-conversation read
+  watermarks are cached per account in extension storage, **encrypted at rest**
+  under the same PIN-derived key that protects your keys. In-memory messages are
+  cleared on lock or account switch, and an account's cached messages are removed
+  when you remove that account. Each account's public DM inbox relay list
+  (`kind:10050`) is cached locally alongside its NIP-65 relay list.
 
 There is **no account recovery**: if you forget your PIN/passphrase, your data
 cannot be recovered. Back up your nsecs.
@@ -92,15 +99,31 @@ Sidecar only talks to services **you choose**:
   relays above. Skip it and the account keeps using the bootstrap relays, with
   no relay list published. You can edit or replace your relays at any time on
   the Profile tab or in Settings.
+- **Private direct messages (NIP-17 / NIP-59)** — Sidecar reads incoming gift
+  wraps (`kind:1059` tagged to your public key) from your own DM inbox relays
+  (`kind:10050`), falling back to your NIP-65 read relays (`kind:10002`) or
+  configured relays when no DM relay list is set. When one of your own DM inbox
+  relays requests NIP-42 authentication (`kind:22242`), Sidecar signs the
+  challenge automatically for that relay only; relays from other people's lists
+  are never authenticated to. When you send a direct message, Sidecar looks up
+  the recipient's `kind:10050` DM inbox relays (falling back to their
+  `kind:10002` read relays or your fallback relays, rejecting private/local
+  network addresses from other people's lists), encrypts the message locally
+  into a `kind:14` rumor, `kind:13` seal, and fresh ephemeral-key `kind:1059`
+  gift wrap, and publishes the recipient copy to their relays plus a self-copy
+  to your own DM relays so your sent history syncs across devices. When you
+  configure DM inbox relays in Sidecar, it publishes a public `kind:10050`
+  event to your write relays and the named DM relays.
 - **Public metadata indexers** — to discover NIP-65 (`kind:10002`) relay
-  lists, profiles (`kind:0`), and follow lists (`kind:3`) reliably across
-  accounts, Sidecar queries a small set of public Nostr indexers:
+  lists, NIP-17 (`kind:10050`) DM relay lists, profiles (`kind:0`), and follow
+  lists (`kind:3`) reliably across accounts, Sidecar queries a small set of
+  public Nostr indexers:
   **purplepag.es**, **profiles.nostr1.com**, and **user.kindpag.es** (for
   profiles, follow lists, and relay lists), plus **indexer.coracle.social**
-  (for `kind:10002` relay lists). When you publish a relay list, Sidecar also
-  sends that `kind:10002` event to those NIP-65 indexers so other clients can
-  discover your relays, unless you turn off **Use bootstrap relays** for that
-  account.
+  (for `kind:10002` and `kind:10050` relay lists). When you publish a relay
+  list, Sidecar also sends that `kind:10002` event to those NIP-65 indexers so
+  other clients can discover your relays, unless you turn off **Use bootstrap
+  relays** for that account.
 - **Your Lightning wallet** — payments and invoices go to the wallet you connect
   via Nostr Wallet Connect. Sidecar never holds your funds. One thing worth
   naming: a Podcasting 2.0 boost carries the message you write and the name you
