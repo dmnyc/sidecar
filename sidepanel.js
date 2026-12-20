@@ -36235,19 +36235,19 @@
   // THE ⬧ THAT KEEPS THE TOPBAR TO ONE LINE. Three stay visible, and each for a
   // reason: the bell carries the notification badge; settings and lock are the way
   // OUT — if a zoom or a theme goes wrong, the exit must never live inside the thing
-  // that broke. The other four MOVE into #topbar-more-menu, only as many as the width
+  // that broke. The other three MOVE into #topbar-more-menu, only as many as the width
   // makes necessary and the least-used first, so a panel a little under 340px keeps
   // most of its icons instead of folding all of them. Moved, not rebuilt:
   // appendChild keeps every listener wired by id, so folding is invisible to the rest
   // of the panel. The recorded parent and next sibling put each icon back exactly
   // where the inline row had it when the width comes back.
-  const TOPBAR_FOLD = ['stream-entry', 'bookmarks-btn', 'help-btn', 'search-btn']; // the tray's order
-  const TOPBAR_FOLD_FIRST = ['help-btn', 'bookmarks-btn', 'stream-entry', 'search-btn']; // who leaves first
+  const TOPBAR_FOLD = ['stream-entry', 'bookmarks-btn', 'help-btn']; // the tray's order
+  const TOPBAR_FOLD_FIRST = ['help-btn', 'bookmarks-btn', 'stream-entry']; // who leaves first
   const TOPBAR_FIXED = 3; // bell, settings, lock
   let topbarFolded = 0; // how many are in the tray
   const topbarRestore = new Map(); // id -> [parent, nextSibling] as the inline row had it
 
-  // How many to fold at this width: none while all seven icons fit beside the account chip,
+  // How many to fold at this width: none while all six icons fit beside the account chip,
   // then the fewest that make room. One icon is never enough, because the ⬧ takes the
   // place of the one it replaces.
   function topbarFoldCount(narrow) {
