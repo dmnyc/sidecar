@@ -101,7 +101,7 @@ vm.runInContext(
   'const __more = __els["topbar-more-btn"] = __makeEl("topbar-more-btn"); __more.classes.add("hidden");\n' +
   'const __menu = __els["topbar-more-menu"] = __makeEl("topbar-more-menu"); __menu.classes.add("hidden");\n' +
   '__actions.appendChild(__content); __actions.appendChild(__chrome); __actions.appendChild(__more);\n' +
-  'for (const id of ["notif-bell-btn", "stream-entry", "bookmarks-btn"]) __content.appendChild(__els[id] || (__els[id] = __makeEl(id)));\n' +
+  'for (const id of ["notif-bell-btn", "dm-btn", "stream-entry", "bookmarks-btn"]) __content.appendChild(__els[id] || (__els[id] = __makeEl(id)));\n' +
   'for (const id of ["help-btn", "settings-btn", "lock-btn"]) __chrome.appendChild(__els[id] || (__els[id] = __makeEl(id)));\n' +
   '__actions.appendChild(__makeEl("acct-chip"));' + '\n' +
   'globalThis.PANEL_NARROW_PX = PANEL_NARROW_PX;' +
@@ -438,19 +438,20 @@ test('THE TOPBAR ICONS CARRY THE GROUPS THE COMMENTS ALWAYS NAMED', () => {
   assert.equal(groups.length, 2, 'content and chrome, nothing else');
   const chrome = row.indexOf('topbar-group-chrome');
   assert.ok(chrome > -1, 'the chrome group is marked as such');
-  for (const id of ['notif-bell-btn', 'stream-entry', 'bookmarks-btn']) {
+  for (const id of ['notif-bell-btn', 'dm-btn', 'stream-entry', 'bookmarks-btn']) {
     const at2 = row.indexOf(id);
     assert.ok(at2 > -1 && at2 < chrome, id + ' acts on content, and sits in the content group');
   }
   for (const id of ['help-btn', 'settings-btn', 'lock-btn']) {
     assert.ok(row.indexOf(id) > chrome, id + ' is app chrome, and sits in the chrome group');
   }
+  // Search sits at the trailing edge of the tab bar so Messages fits inline in the 7-icon topbar.
   const tabsAt = html.indexOf('<nav class="tabs"');
   const tabsEnd = html.indexOf('</nav>', tabsAt);
   assert.ok(tabsAt > -1 && html.slice(tabsAt, tabsEnd).includes('id="search-btn"'),
-    'search-btn sits at the trailing edge of the tab bar');
+    'search-btn sits in the tab bar so the topbar stays at seven icons');
   // The groups are atomic at every width, and seamless when unwrapped: the gaps
-  // inside a group equal the gaps between groups, so one row of six is unchanged.
+  // inside a group equal the gaps between groups, so one row of seven is unchanged.
   const css0 = fs.readFileSync(path.join(ROOT, 'styles.css'), 'utf8');
   assert.match(css0, /\.topbar-group \{ display: inline-flex; align-items: center; gap: 4px; \}/);
 });
@@ -461,7 +462,7 @@ test('THE TRAVELING MARK FOLLOWS A WRAPPED TAB\u2019S OWN ROW', () => {
     'positioned from the measured item, not the bar\u2019s bottom edge');
 });
 
-// ---- the expandable ⋯ menu (review: folding is better than wrapping) --
+// ---- the expandable ⋯ menu (review: four icons folding is better than wrapping) --
 
 test('THE ⋯ FOLDS THE REST INTO THE TRAY AND GIVES THEM BACK WHOLE', () => {
   __window.innerWidth = 400;
@@ -469,7 +470,7 @@ test('THE ⋯ FOLDS THE REST INTO THE TRAY AND GIVES THEM BACK WHOLE', () => {
   updatePanelNarrow();
   assert.equal(__els['topbar-more-btn'].attrs['aria-expanded'], 'true');
   assert.ok(!__els['topbar-more-btn'].classes.has('hidden'), 'the affordance shows');
-  for (const id of ['stream-entry', 'bookmarks-btn', 'help-btn']) {
+  for (const id of ['dm-btn', 'stream-entry', 'bookmarks-btn', 'help-btn']) {
     assert.equal(__els[id].parentElement, __els['topbar-more-menu'], id + ' moved, not rebuilt');
   }
   // The three that never fold: the badge, and the ways out.
@@ -482,11 +483,11 @@ test('THE ⋯ FOLDS THE REST INTO THE TRAY AND GIVES THEM BACK WHOLE', () => {
   assert.equal(__els['topbar-more-btn'].attrs['aria-expanded'], 'false');
   assert.ok(__els['topbar-more-btn'].classes.has('hidden'), 'the affordance hides');
   assert.ok(__els['topbar-more-menu'].classes.has('hidden'), 'the tray closed');
-  // The inline row is exactly what it was: stream between bell and bookmarks,
+  // The inline row is exactly what it was: dm back between bell and stream,
   // settings between help and lock. (Joined strings, not deepEqual: the children
   // array is vm-realm and the harness compares prototypes before contents.)
   assert.equal(__els['group-content'].children.map((c) => c.id).join(','),
-    'notif-bell-btn,stream-entry,bookmarks-btn');
+    'notif-bell-btn,dm-btn,stream-entry,bookmarks-btn');
   assert.equal(__els['group-chrome'].children.map((c) => c.id).join(','), 'help-btn,settings-btn,lock-btn');
 });
 
@@ -503,22 +504,23 @@ test('FOLDING IS IDEMPOTENT, AND A SECOND ROUND TRIP STILL RESTORES', () => {
 // A panel a little under 340px folds only as many icons as the width makes necessary,
 // least used first, and never one alone (the ⋯ would take its place).
 test('THE TOPBAR FOLDS ONLY AS MANY ICONS AS THE WIDTH MAKES NECESSARY', () => {
-  const inTray = () => ['stream-entry', 'bookmarks-btn', 'help-btn']
+  const inTray = () => ['dm-btn', 'stream-entry', 'bookmarks-btn', 'help-btn']
     .filter((id) => __els[id].parentElement === __els['topbar-more-menu']).join(',');
   const at = (width) => { __document.body.style.zoom = ''; __window.innerWidth = width; updatePanelNarrow(); return inTray(); };
-  assert.equal(at(420), '', 'room to spare');
-  assert.equal(at(340), '', 'all six icons fit here');
-  assert.equal(at(300), '', 'all six still fit well below the narrow line');
-  assert.equal(at(290), 'bookmarks-btn,help-btn', 'two make room for the ⋯; help goes first, then bookmarks');
-  assert.equal(at(250), 'stream-entry,bookmarks-btn,help-btn', 'then the live streams');
+  assert.equal(at(400), '', 'room to spare');
+  assert.equal(at(360), '', 'all seven icons fit inline at default width');
+  assert.equal(at(340), '', 'all seven fit right at the edge');
+  assert.equal(at(320), 'bookmarks-btn,help-btn', 'two make room for the ⋯; help goes first, then bookmarks');
+  assert.equal(at(285), 'stream-entry,bookmarks-btn,help-btn', 'then the live streams');
+  assert.equal(at(250), 'dm-btn,stream-entry,bookmarks-btn,help-btn', 'messages stays longest');
   assert.ok(!__els['topbar-more-btn'].classes.has('hidden'));
   // Coming back through every step leaves the row exactly as it was, with the tray shut.
-  assert.equal(at(290), 'bookmarks-btn,help-btn', 'a partial unfold puts back only what fits');
-  assert.equal(__els['group-content'].children.map((c) => c.id).join(','), 'notif-bell-btn,stream-entry');
-  assert.equal(at(420), '');
+  assert.equal(at(320), 'bookmarks-btn,help-btn', 'a partial unfold puts back only what fits');
+  assert.equal(__els['group-content'].children.map((c) => c.id).join(','), 'notif-bell-btn,dm-btn,stream-entry');
+  assert.equal(at(360), '');
   assert.ok(__els['topbar-more-btn'].classes.has('hidden'));
   assert.equal(__els['group-content'].children.map((c) => c.id).join(','),
-    'notif-bell-btn,stream-entry,bookmarks-btn');
+    'notif-bell-btn,dm-btn,stream-entry,bookmarks-btn');
   assert.equal(__els['group-chrome'].children.map((c) => c.id).join(','), 'help-btn,settings-btn,lock-btn');
   __window.innerWidth = 400;
 });
@@ -530,7 +532,7 @@ test('THE TRAY IS WIRED LIKE THE ACCOUNT MENU, ON EVERY NARROW JUDGMENT', () => 
     'a click outside the tray closes it');
   assert.match(bare, /applyTopbarFold\(topbarFoldCount\(narrow\)\);/, 'every narrow judgment folds or unfolds');
   assert.match(bare,
-    /const TOPBAR_FOLD = \['stream-entry', 'bookmarks-btn', 'help-btn'\];/,
+    /const TOPBAR_FOLD = \['dm-btn', 'stream-entry', 'bookmarks-btn', 'help-btn'\];/,
     'bell, settings and lock stay visible: the badge, and the ways out');
   const menuAt = html.indexOf('id="topbar-more-menu"');
   assert.ok(menuAt > -1, 'the tray exists in the markup');

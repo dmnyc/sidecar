@@ -2034,10 +2034,14 @@
     // the main view is shown again.
     const mainScroller = $('view-main').querySelector('.content');
     const mainScroll = !$('view-main').classList.contains('hidden') && mainScroller ? mainScroller.scrollTop : null;
+    const dmWasOpen = $('view-dms') && !$('view-dms').classList.contains('hidden');
+    const dmPrevPubkey = typeof getDmActivePubkey === 'function' ? getDmActivePubkey() : null;
     [$('view-onboarding'), $('view-lock'), $('view-main'), $('view-settings'), $('view-profile-edit'), $('view-approval')].forEach(hide);
+    hide($('view-dms'));
     stopLockClock();
     if (!state.initialized) {
       clearFabDrafts();
+      if (typeof clearDmRuntimeState === 'function') clearDmRuntimeState();
       // Clear any stale PIN left in the inputs (e.g. after a reset) — the panel is
       // an SPA, so values would otherwise persist across the view switch. Setting
       // .value doesn't fire an 'input' event, so the validity checkmarks won't
@@ -2051,6 +2055,7 @@
       setTimeout(() => $('ob-pin').focus(), 50);
     } else if (state.locked) {
       clearFabDrafts();
+      if (typeof clearDmRuntimeState === 'function') clearDmRuntimeState();
       // Lock is a security boundary and always wins: tear down any open modal
       // (composer, wallet, key backup, …) so nothing sensitive sits over the lock
       // screen. The composer draft is autosaved, so it's offered again on unlock.
@@ -2104,11 +2109,17 @@
         forgetBalancePaint('pinned');
       }
       wasLocked = false;
-      show($('view-main'));
+      const keepDmOpen = dmWasOpen && dmPrevPubkey && dmPrevPubkey === state.activePubkey;
+      if (keepDmOpen) {
+        show($('view-dms'));
+      } else {
+        show($('view-main'));
+      }
       dismissPostBanner(); // a note link is account-specific; clear on any state change
       renderMain();
       if (mainScroll != null && mainScroller) mainScroller.scrollTop = mainScroll;
       initNotifSubs();
+      if (typeof initDmForAccount === 'function') initDmForAccount(state.activePubkey);
       maybeShowAutoLockNotice(settings);
       maybeSayFarewell(settings);
       maybeShowSeasonCard(settings);
@@ -2476,6 +2487,12 @@
     if (!state?.activePubkey) return;
     const a = state.accounts.find((acc) => acc.pubkey === state.activePubkey);
     if (a) showNotifModal(a);
+  });
+
+  // ---- private direct messages (NIP-17 / NIP-59) ----
+  $('dm-btn').addEventListener('click', () => {
+    if (!state?.activePubkey) return;
+    openDmView();
   });
 
   // Bookmarks lives in the topbar's content group (bell, search, comment),
@@ -4059,7 +4076,16 @@
         }, { followKnown: false })
         : h('span', { className: 'ac-item-actions' });
       toolbar.classList.add('peek-person-actions');
-      if (manage) toolbar.append(h('span', { className: 'peek-tool-sep' }));
+      const dmBtn = manage ? h('button', { className: 'icon-btn sm peek-dm-btn', type: 'button', title: t('Message') }) : null;
+      if (dmBtn) {
+        dmBtn.setAttribute('aria-label', t('Message'));
+        dmBtn.append(icon('messages'));
+        dmBtn.addEventListener('click', () => {
+          closeModal();
+          openDmWithPubkey(pubkey);
+        });
+      }
+      if (manage) toolbar.append(h('span', { className: 'peek-tool-sep' }), dmBtn);
       toolbar.append(zapBtn, open);
       rel.after(toolbar);
       toolbar.after(zapWrap);
@@ -5898,6 +5924,8 @@
     for (const a of (state && state.accounts) || []) {
       const l = nip65Cache.get(a.pubkey);
       if (l && [...(l.read || []), ...(l.write || [])].some((u) => normalizeRelay(u) === n)) return true;
+      const dm = typeof getCachedDmRelays === 'function' ? getCachedDmRelays(a.pubkey) : null;
+      if (dm && dm.some((u) => normalizeRelay(u) === n)) return true;
     }
     return false;
   }
@@ -5927,12 +5955,23 @@
     if (!declared) {
       try { declared = await recallNip65(who); } catch (_) {}
     }
-    // Cleared only once both sources are in hand: a switch must not leave the previous
+    let dmRelays = typeof getCachedDmRelays === 'function' ? getCachedDmRelays(who) : null;
+    if (!dmRelays && typeof recallDmRelays === 'function') {
+      try { dmRelays = (await recallDmRelays(who))?.relays || null; } catch (_) {}
+    }
+    // Cleared only once all sources are in hand: a switch must not leave the previous
     // account's relays authable, and an empty window would let a challenge go
     // unanswered for no reason.
     authRelays.clear();
     configured.forEach((u) => authRelays.add(normalizeRelay(u)));
     if (declared) [...declared.read, ...declared.write].forEach((u) => authRelays.add(normalizeRelay(u)));
+    if (Array.isArray(dmRelays)) {
+      dmRelays.forEach((u) => {
+        const nu = normalizeRelay(u);
+        authRelays.add(nu);
+        ownRelayUrls.add(nu);
+      });
+    }
   }
 
   // Signs the kind:22242 the relay asked for. Routed through the service worker like
@@ -9752,6 +9791,7 @@
   // next open honest, and pulls the row out of a bell that is open right now.
   function pruneNameMuted(pubkey) {
     readsMutesChanged(pubkey);
+    if (typeof dmMutesChanged === 'function') dmMutesChanged(pubkey);
     const mute = _muteLists.get(pubkey);
     if (!mute || !mute.size) return;
     const cache = _notifCache.get(pubkey);
@@ -17701,6 +17741,9 @@
     }
     if (NIP65_STORE in changes) {
       syncNip65FromStorage(changes[NIP65_STORE].oldValue, changes[NIP65_STORE].newValue);
+    }
+    if ('sidecar_dm_relays' in changes && typeof syncDmRelaysFromStorage === 'function') {
+      syncDmRelaysFromStorage(changes.sidecar_dm_relays.newValue);
     }
     if (('sidecar_drafts_enc' in changes || 'sidecar_longform_enc' in changes) && state && !state.locked) {
       refreshFabDrafts();
@@ -33578,6 +33621,11 @@
     tab.click();
   });
 
+  $('edit-dm-relays-btn')?.addEventListener('click', () => {
+    if (!state?.activePubkey) return;
+    openDmRelaysModal();
+  });
+
   // Pinned balance bar — left: Send/Receive (wallet modals); right: hide balances
   // + unpin. The bar only renders when a wallet is connected.
   $('pinned-send').append(icon('arrow-up-right'));
@@ -36235,19 +36283,19 @@
   // THE ⬧ THAT KEEPS THE TOPBAR TO ONE LINE. Three stay visible, and each for a
   // reason: the bell carries the notification badge; settings and lock are the way
   // OUT — if a zoom or a theme goes wrong, the exit must never live inside the thing
-  // that broke. The other three MOVE into #topbar-more-menu, only as many as the width
+  // that broke. The other four MOVE into #topbar-more-menu, only as many as the width
   // makes necessary and the least-used first, so a panel a little under 340px keeps
   // most of its icons instead of folding all of them. Moved, not rebuilt:
   // appendChild keeps every listener wired by id, so folding is invisible to the rest
   // of the panel. The recorded parent and next sibling put each icon back exactly
   // where the inline row had it when the width comes back.
-  const TOPBAR_FOLD = ['stream-entry', 'bookmarks-btn', 'help-btn']; // the tray's order
-  const TOPBAR_FOLD_FIRST = ['help-btn', 'bookmarks-btn', 'stream-entry']; // who leaves first
+  const TOPBAR_FOLD = ['dm-btn', 'stream-entry', 'bookmarks-btn', 'help-btn']; // the tray's order
+  const TOPBAR_FOLD_FIRST = ['help-btn', 'bookmarks-btn', 'stream-entry', 'dm-btn']; // who leaves first
   const TOPBAR_FIXED = 3; // bell, settings, lock
   let topbarFolded = 0; // how many are in the tray
   const topbarRestore = new Map(); // id -> [parent, nextSibling] as the inline row had it
 
-  // How many to fold at this width: none while all six icons fit beside the account chip,
+  // How many to fold at this width: none while all seven icons fit beside the account chip,
   // then the fewest that make room. One icon is never enough, because the ⬧ takes the
   // place of the one it replaces.
   function topbarFoldCount(narrow) {
@@ -36475,6 +36523,2228 @@
     syncSettingsSectionVisibility();
   }
 
+  // ============================================================================
+  // Private Direct Messages (NIP-17 / NIP-59)
+  // ============================================================================
+  const NIP17 = window.SidecarNip17;
+  const DM_RELAYS_STORE = 'sidecar_dm_relays';
+  const DM_RELAY_TTL = 5 * 60 * 1000;
+  const _dmRelaysCache = new Map();     // pubkey -> { relays, found, at }
+  const _dmPeerRelaysCache = new Map(); // pubkey -> { relays, source, dmRelays, nip65Read, at }
+  const _dmPeerHints = new Map();       // pubkey -> string[] (from nprofile)
+
+  let _dmActivePubkey = null;
+  let _dmStore = NIP17 ? NIP17.emptyAccountStore() : { messages: [], seenWrapIds: [], threads: {}, lastSyncAt: 0 };
+  let _dmStoreLoaded = false;
+  let _dmSeenWrapSet = new Set();
+  let _dmPending = [];          // [{ tempId, threadId, recipients, content, created_at, status, error }]
+  let _dmActiveThreadId = null;
+  let _dmActiveRecipients = []; // non-self recipients (or [self] for note-to-self)
+  let _dmCurrentPane = 'inbox'; // 'inbox' | 'picker' | 'thread'
+  let _dmSub = null;
+  let _dmSubGen = 0;
+  let _dmInboxInfo = { relays: [], source: 'fallback' };
+  let _dmOwnRelaysFound = null; // null = unknown, true = kind:10050 found, false = none published
+  let _dmSyncing = false;
+  let _dmOffline = false;
+  let _dmUnwrapQueue = [];
+  let _dmUnwrapTimer = null;
+  let _dmPersistChain = Promise.resolve();
+  let _dmRelaysWrites = Promise.resolve();
+  let _dmPeerLookupGen = 0;
+  let _dmHiddenExpanded = false;
+  let _dmOpenMenuEl = null;
+  let _dmOpenMenuTrigger = null;
+  const _dmRevealedMedia = new Set(); // explicit click-to-view consent per session
+  const _dmOgCache = new Map();       // url -> { done, meta } | Promise
+  const _dmEmbedCache = new Map();    // bech -> { done, ev }
+  let _dmSending = false;
+
+  function getDmActivePubkey() {
+    return _dmActivePubkey;
+  }
+
+  function getDmMutedPubkeys(pubkey) {
+    const m = pubkey && _muteLists.get(pubkey);
+    return (m && m.pubkeys && m.pubkeys.size) ? m.pubkeys : null;
+  }
+
+  function closeDmActionMenu() {
+    if (_dmOpenMenuEl) {
+      _dmOpenMenuEl.classList.add('hidden');
+      _dmOpenMenuEl.innerHTML = '';
+      _dmOpenMenuEl = null;
+    }
+    if (_dmOpenMenuTrigger) {
+      _dmOpenMenuTrigger.setAttribute('aria-expanded', 'false');
+      _dmOpenMenuTrigger = null;
+    }
+  }
+
+  function dmMutesChanged(pubkey) {
+    if (!pubkey || pubkey !== _dmActivePubkey) return;
+    updateDmBadge();
+    if (!$('view-dms')?.classList.contains('hidden')) {
+      if (_dmCurrentPane === 'inbox') renderDmInbox();
+      else if (_dmCurrentPane === 'thread') renderDmThread({ scroll: false });
+    }
+  }
+
+  function getCachedDmRelays(pubkey) {
+    const rec = _dmRelaysCache.get(pubkey);
+    return rec && Array.isArray(rec.relays) && rec.relays.length ? rec.relays : null;
+  }
+
+  async function loadDmRelaysStore() {
+    try {
+      const all = await new Promise((res) => {
+        chrome.storage.local.get(DM_RELAYS_STORE, (o) => {
+          if (chrome.runtime.lastError) return res(null);
+          res(o && o[DM_RELAYS_STORE]);
+        });
+      });
+      return all && typeof all === 'object' ? all : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function rememberDmRelays(pubkey, relays, createdAt) {
+    if (!pubkey) return Promise.resolve();
+    const clean = Array.isArray(relays) ? [...new Set(relays.map((u) => NIP17.normRelayUrl(u)).filter(Boolean))] : [];
+    _dmRelaysCache.set(pubkey, { relays: clean, found: clean.length > 0, at: Date.now() });
+    _dmRelaysWrites = _dmRelaysWrites.then(async () => {
+      try {
+        const all = await loadDmRelaysStore();
+        if (clean.length) {
+          all[pubkey] = { relays: clean, created_at: createdAt || Math.floor(Date.now() / 1000), at: Date.now() };
+        } else {
+          delete all[pubkey];
+        }
+        await new Promise((res) => chrome.storage.local.set({ [DM_RELAYS_STORE]: all }, () => res()));
+      } catch (_) {}
+    });
+    return _dmRelaysWrites;
+  }
+
+  async function recallDmRelays(pubkey) {
+    if (!pubkey) return null;
+    await _dmRelaysWrites;
+    const rec = (await loadDmRelaysStore())[pubkey];
+    if (!rec || !Array.isArray(rec.relays)) return null;
+    const relays = rec.relays.map((u) => NIP17.normRelayUrl(u)).filter(Boolean);
+    return relays.length ? { relays, created_at: rec.created_at || 0, at: rec.at || 0 } : null;
+  }
+
+  function syncDmRelaysFromStorage(newVal) {
+    const map = newVal && typeof newVal === 'object' ? newVal : {};
+    const active = state && state.activePubkey;
+    for (const [pk, rec] of Object.entries(map)) {
+      if (rec && Array.isArray(rec.relays) && rec.relays.length) {
+        _dmRelaysCache.set(pk, { relays: rec.relays.slice(), found: true, at: Date.now() });
+      }
+    }
+    if (active && !(active in map) && _dmRelaysCache.has(active)) {
+      _dmRelaysCache.set(active, { relays: [], found: false, at: Date.now() });
+    }
+    if (active && !state.locked) {
+      refreshAuthRelays(active).catch(() => {});
+      if (active === _dmActivePubkey) {
+        const rec = _dmRelaysCache.get(active);
+        _dmOwnRelaysFound = rec ? rec.found : false;
+        renderDmInboxChrome();
+        startDmSub(active, { force: false }).catch(() => {});
+      }
+    }
+  }
+
+  function stopDmSub() {
+    _dmSubGen++;
+    if (_dmSub) {
+      try { _dmSub.close('dm-stop'); } catch (_) {}
+      _dmSub = null;
+    }
+    if (_dmUnwrapTimer) {
+      clearTimeout(_dmUnwrapTimer);
+      _dmUnwrapTimer = null;
+    }
+    _dmUnwrapQueue = [];
+  }
+
+  function clearDmRuntimeState() {
+    stopDmSub();
+    closeDmActionMenu();
+    _dmActivePubkey = null;
+    _dmStore = NIP17 ? NIP17.emptyAccountStore() : { messages: [], seenWrapIds: [], threads: {}, hiddenThreads: {}, lastSyncAt: 0 };
+    _dmStoreLoaded = false;
+    _dmSeenWrapSet = new Set();
+    _dmPending = [];
+    _dmActiveThreadId = null;
+    _dmActiveRecipients = [];
+    _dmCurrentPane = 'inbox';
+    _dmHiddenExpanded = false;
+    _dmRevealedMedia.clear();
+    _dmSending = false;
+    _dmPeerRelaysCache.clear();
+    _dmInboxInfo = { relays: [], source: 'fallback' };
+    _dmOwnRelaysFound = null;
+    _dmSyncing = false;
+    _dmOffline = false;
+    updateDmBadge();
+    if ($('dm-thread-list')) $('dm-thread-list').innerHTML = '';
+    if ($('dm-picker-results')) $('dm-picker-results').innerHTML = '';
+    if ($('dm-message-list')) $('dm-message-list').innerHTML = '';
+    if ($('dm-input')) $('dm-input').value = '';
+    if ($('dm-picker-input')) $('dm-picker-input').value = '';
+    if ($('dm-send-error')) { $('dm-send-error').textContent = ''; hide($('dm-send-error')); }
+    if ($('dm-blocked-banner')) { $('dm-blocked-banner').innerHTML = ''; hide($('dm-blocked-banner')); }
+  }
+
+  function updateDmBadge() {
+    const badge = document.querySelector('#dm-btn .dm-badge');
+    if (!badge) return;
+    if (!_dmActivePubkey || !state || state.locked || !NIP17) {
+      badge.textContent = '';
+      hide(badge);
+      return;
+    }
+    const n = NIP17.countTotalUnread(_dmStore, _dmActivePubkey, {
+      mutedPubkeys: getDmMutedPubkeys(_dmActivePubkey),
+    });
+    if (n > 0) {
+      badge.textContent = n > 99 ? '99+' : String(n);
+      show(badge);
+    } else {
+      badge.textContent = '';
+      hide(badge);
+    }
+  }
+
+  async function loadDmStoreFromSecret(pubkey) {
+    if (!pubkey || !NIP17) return false;
+    try {
+      const all = await call({ type: 'SIDECAR_SECRET_GET', store: 'dms' });
+      if (all === null || typeof all !== 'object') return false;
+      if (pubkey !== _dmActivePubkey) return false;
+      _dmStore = NIP17.cloneAccountStore(all[pubkey]);
+      _dmStoreLoaded = true;
+      _dmSeenWrapSet = new Set(_dmStore.seenWrapIds);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function persistDmStore(pubkey, snapshot) {
+    if (!pubkey || !_dmStoreLoaded || !state || state.locked) return Promise.resolve();
+    const copy = NIP17.cloneAccountStore(snapshot);
+    _dmPersistChain = _dmPersistChain.then(async () => {
+      if (!state || state.locked || pubkey !== _dmActivePubkey || !_dmStoreLoaded) return;
+      try {
+        const all = await call({ type: 'SIDECAR_SECRET_GET', store: 'dms' });
+        if (all === null || typeof all !== 'object') return;
+        all[pubkey] = copy;
+        await call({ type: 'SIDECAR_SECRET_SET', store: 'dms', value: all });
+      } catch (_) {}
+    });
+    return _dmPersistChain;
+  }
+
+  async function dmDiscoveryRelays(pubkey) {
+    const P = self.SidecarRelayPolicy;
+    const indexers = (P && P.NIP65_INDEXER_RELAYS) || ['wss://purplepag.es'];
+    const nip65 = await getNip65(pubkey).catch(() => null);
+    const nip65Only = await nip65OnlyFor(pubkey).catch(() => false);
+    const configured = nip65Only ? [] : await relayUrls(false).catch(() => []);
+    const ownDm = getCachedDmRelays(pubkey) || [];
+    const urls = [
+      ...ownDm,
+      ...((nip65 && nip65.read) || []),
+      ...((nip65 && nip65.write) || []),
+      ...configured,
+      ...indexers,
+    ];
+    return [...new Set(urls.map((u) => NIP17.normRelayUrl(u)).filter(Boolean))];
+  }
+
+  async function fetchOwnDmRelays(pubkey, { force = false } = {}) {
+    if (!pubkey || !NIP17) return { relays: [], found: false };
+    const cached = _dmRelaysCache.get(pubkey);
+    if (!force && cached && Date.now() - cached.at < DM_RELAY_TTL) {
+      return { relays: cached.relays, found: cached.found };
+    }
+    const recalled = await recallDmRelays(pubkey);
+    if (!force && recalled && recalled.relays.length) {
+      _dmRelaysCache.set(pubkey, { relays: recalled.relays, found: true, at: Date.now() });
+      // Refresh in background? Keep fast on open, update if newer arrives below.
+    }
+    const queryRelays = await dmDiscoveryRelays(pubkey);
+    if (!queryRelays.length) {
+      const r = recalled ? recalled.relays : [];
+      return { relays: r, found: r.length > 0 };
+    }
+    try {
+      const res = await poolQueryAnswered(queryRelays, { kinds: [NIP17.KIND_DM_RELAYS], authors: [pubkey] }, { maxWait: 4500 });
+      const newest = (res.events || []).reduce((best, ev) => (!best || ev.created_at > best.created_at ? ev : best), null);
+      if (newest) {
+        const parsed = NIP17.parseDmRelays(newest.tags, { allowPrivate: true });
+        await rememberDmRelays(pubkey, parsed, newest.created_at);
+        await refreshAuthRelays(pubkey).catch(() => {});
+        return { relays: parsed, found: parsed.length > 0 };
+      }
+      if (res.answered) {
+        if (recalled && recalled.relays.length && !force) {
+          return { relays: recalled.relays, found: true };
+        }
+        _dmRelaysCache.set(pubkey, { relays: [], found: false, at: Date.now() });
+        return { relays: [], found: false };
+      }
+    } catch (_) {}
+    const fallback = (recalled && recalled.relays) || (cached && cached.relays) || [];
+    return { relays: fallback, found: fallback.length > 0 };
+  }
+
+  async function resolveOwnInboxRelays(pubkey, { force = false } = {}) {
+    const own = await fetchOwnDmRelays(pubkey, { force });
+    _dmOwnRelaysFound = own.found;
+    const nip65 = await getNip65(pubkey).catch(() => null);
+    const nip65Only = await nip65OnlyFor(pubkey).catch(() => false);
+    const configured = nip65Only ? [] : await relayUrls(false).catch(() => []);
+    const resolved = NIP17.resolveInboxRelays({
+      ownDmRelays: own.relays,
+      ownNip65Read: (nip65 && nip65.read) || [],
+      configuredRead: configured,
+    });
+    // Ensure every chosen inbox relay is allowlisted for NIP-42 AUTH.
+    for (const u of resolved.relays) {
+      const nu = normalizeRelay(u);
+      authRelays.add(nu);
+      ownRelayUrls.add(nu);
+    }
+    return resolved;
+  }
+
+  async function getPeerDeliveryRelays(peerPubkey, { force = false } = {}) {
+    if (!peerPubkey || !NIP17) return { relays: [], source: 'fallback', dmRelays: [], nip65Read: [] };
+    const cached = _dmPeerRelaysCache.get(peerPubkey);
+    if (!force && cached && Date.now() - cached.at < DM_RELAY_TTL) return cached;
+
+    const P = self.SidecarRelayPolicy;
+    const me = state && state.activePubkey;
+    const baseQuery = await dmDiscoveryRelays(me);
+    const hints = _dmPeerHints.get(peerPubkey) || [];
+    const queryRelays = [...new Set([...baseQuery, ...hints])];
+
+    let dmRelays = [];
+    let nip65Read = [];
+    try {
+      const res = await poolQueryAnswered(
+        queryRelays,
+        { kinds: [NIP17.KIND_DM_RELAYS, 10002], authors: [peerPubkey] },
+        { maxWait: 4500 }
+      );
+      let bestDm = null;
+      let bestNip65 = null;
+      for (const ev of res.events || []) {
+        if (ev.kind === NIP17.KIND_DM_RELAYS && (!bestDm || ev.created_at > bestDm.created_at)) bestDm = ev;
+        if (ev.kind === 10002 && (!bestNip65 || ev.created_at > bestNip65.created_at)) bestNip65 = ev;
+      }
+      if (bestDm) {
+        dmRelays = NIP17.parseDmRelays(bestDm.tags, {
+          allowPrivate: false,
+          isPrivateAddress: (u) => !allowRelay(u),
+        });
+      }
+      if (bestNip65) {
+        const parsed = P && typeof P.listFromTags === 'function' ? P.listFromTags(bestNip65.tags) : null;
+        nip65Read = (parsed && parsed.read) || [];
+      }
+    } catch (_) {}
+
+    const ownWrite = await ownWriteRelays(me).catch(() => []);
+    const configured = await relayUrls(true).catch(() => []);
+    const fallbackRelays = [...new Set([...hints, ...ownWrite, ...configured])];
+
+    const resolved = NIP17.resolveDeliveryRelays({
+      peerDmRelays: dmRelays,
+      peerNip65Read: nip65Read,
+      fallbackRelays,
+      allowPrivate: false,
+      isPrivateAddress: (u) => !allowRelay(u),
+    });
+    const entry = {
+      relays: resolved.relays,
+      source: resolved.source,
+      dmRelays,
+      nip65Read,
+      at: Date.now(),
+    };
+    _dmPeerRelaysCache.set(peerPubkey, entry);
+    return entry;
+  }
+
+  async function publishOwnDmRelays(pubkey, relays) {
+    if (!pubkey || !NIP17) throw new Error('No active account');
+    const clean = [...new Set((relays || []).map((u) => NIP17.normRelayUrl(u)).filter(Boolean))];
+    if (!clean.length) throw new Error(t('Add at least one relay URL.'));
+    const unsigned = NIP17.buildDmRelayEvent(clean);
+    const signed = await call({ type: 'SIDECAR_OWNER_SIGN', event: unsigned, expectedPubkey: pubkey });
+    for (const u of clean) {
+      const nu = normalizeRelay(u);
+      authRelays.add(nu);
+      ownRelayUrls.add(nu);
+    }
+    const writeSet = await postRelays(pubkey).catch(() => []);
+    const targets = [...new Set([...writeSet, ...clean])];
+    await publishToRelays(targets, signed);
+    await rememberDmRelays(pubkey, clean, signed.created_at);
+    _dmOwnRelaysFound = true;
+    await refreshAuthRelays(pubkey).catch(() => {});
+    if (pubkey === _dmActivePubkey) {
+      renderDmInboxChrome();
+      startDmSub(pubkey, { force: true }).catch(() => {});
+    }
+    return clean;
+  }
+
+  function dmPeerDisplay(pubkey) {
+    const me = _dmActivePubkey;
+    if (pubkey === me) return { name: t('Note to self'), picture: null, npub: '' };
+    let npub = '';
+    try { npub = NT.nip19.npubEncode(pubkey); } catch (_) {}
+    const prof = cachedProfile(pubkey);
+    const followHit = followListCache && followListPubkey === me
+      ? followListCache.find((f) => f.pubkey === pubkey)
+      : null;
+    const ownAcc = (state && state.accounts || []).find((a) => a.pubkey === pubkey);
+    const name = (prof && prof.name)
+      || (followHit && followHit.name)
+      || (ownAcc && ownAcc.name)
+      || shortNpub(npub)
+      || (pubkey ? pubkey.slice(0, 12) + '…' : '');
+    const picture = (prof && prof.picture)
+      || (followHit && followHit.picture)
+      || (ownAcc && ownAcc.picture)
+      || null;
+    return { name, picture, npub };
+  }
+
+  function dmThreadMeta(threadId, recipients) {
+    const me = _dmActivePubkey;
+    const peers = (recipients || []).filter((pk) => pk !== me);
+    if (!peers.length || threadId === me) {
+      return { title: t('Note to self'), picture: null, isGroup: false, peers: [me] };
+    }
+    if (peers.length === 1 && !String(threadId).startsWith('group:')) {
+      const info = dmPeerDisplay(peers[0]);
+      return { title: info.name, picture: info.picture, isGroup: false, peers };
+    }
+    const summary = NIP17.buildThreadSummaries(_dmStore, me, { includeHidden: true, includeMuted: true })
+      .find((s) => s.threadId === threadId);
+    const names = peers.slice(0, 3).map((pk) => dmPeerDisplay(pk).name);
+    const title = (summary && summary.subject) || (names.length ? names.join(', ') : t('Group ({{n}})', { n: peers.length + 1 }));
+    return { title, picture: dmPeerDisplay(peers[0]).picture, isGroup: true, peers };
+  }
+
+  function warmDmProfiles(pubkeys) {
+    const uniq = [...new Set((pubkeys || []).filter((pk) => pk && !cachedProfile(pk)))];
+    if (!uniq.length) return;
+    Promise.allSettled(uniq.slice(0, 24).map((pk) => getProfile(pk))).then((results) => {
+      if (results.some((r) => r.status === 'fulfilled' && r.value)) {
+        if (!$('view-dms').classList.contains('hidden')) {
+          if (_dmCurrentPane === 'inbox') renderDmInbox();
+          else if (_dmCurrentPane === 'thread') renderDmThread({ scroll: false });
+        }
+      }
+    });
+  }
+
+  function enqueueDmWrap(wrap, pubkey) {
+    if (!wrap || wrap.kind !== NIP17.KIND_GIFT_WRAP || !wrap.id) return;
+    if (pubkey !== _dmActivePubkey || !state || state.locked) return;
+    if (_dmSeenWrapSet.has(wrap.id)) return;
+    _dmSeenWrapSet.add(wrap.id);
+    _dmUnwrapQueue.push(wrap);
+    if (_dmUnwrapQueue.length >= 25) {
+      flushDmUnwrapQueue(pubkey);
+    } else if (!_dmUnwrapTimer) {
+      _dmUnwrapTimer = setTimeout(() => flushDmUnwrapQueue(pubkey), 50);
+    }
+  }
+
+  async function flushDmUnwrapQueue(pubkey) {
+    if (_dmUnwrapTimer) { clearTimeout(_dmUnwrapTimer); _dmUnwrapTimer = null; }
+    if (!_dmUnwrapQueue.length || pubkey !== _dmActivePubkey || !state || state.locked) return;
+    const batch = _dmUnwrapQueue.splice(0, _dmUnwrapQueue.length);
+    let res;
+    try {
+      res = await call({ type: 'SIDECAR_NIP17_UNWRAP', expectedPubkey: pubkey, wraps: batch });
+    } catch (_) {
+      // Allow retry if the worker restarted mid-call.
+      for (const w of batch) _dmSeenWrapSet.delete(w.id);
+      return;
+    }
+    if (pubkey !== _dmActivePubkey || !state || state.locked) return;
+
+    const validMsgs = Array.isArray(res && res.messages) ? res.messages : [];
+    const failedIds = Array.isArray(res && res.failedWrapIds) ? res.failedWrapIds : [];
+    const seenIds = [
+      ...validMsgs.map((m) => m && m.wrapId).filter(Boolean),
+      ...failedIds.filter(Boolean),
+    ];
+    _dmStore = NIP17.recordSeenWrapIds(_dmStore, seenIds);
+    const { store: merged, added } = NIP17.mergeMessages(_dmStore, validMsgs);
+    _dmStore = merged;
+    _dmStore.lastSyncAt = Date.now();
+
+    const viewingThread = !$('view-dms').classList.contains('hidden')
+      && _dmCurrentPane === 'thread'
+      && _dmActiveThreadId;
+    if (viewingThread && added.some((m) => m.threadId === _dmActiveThreadId)) {
+      _dmStore = NIP17.markThreadRead(_dmStore, _dmActiveThreadId, pubkey);
+    }
+
+    persistDmStore(pubkey, _dmStore);
+    updateDmBadge();
+
+    if (added.length) {
+      warmDmProfiles(added.flatMap((m) => m.participants || [m.pubkey]));
+      if (!$('view-dms').classList.contains('hidden')) {
+        if (_dmCurrentPane === 'inbox') renderDmInbox();
+        else if (_dmCurrentPane === 'thread' && added.some((m) => m.threadId === _dmActiveThreadId)) {
+          renderDmThread({ scroll: 'ifNearBottom' });
+        }
+      }
+    }
+  }
+
+  async function startDmSub(pubkey, { force = false } = {}) {
+    if (!pubkey || !NIP17 || !state || state.locked) return;
+    stopDmSub();
+    const myGen = _dmSubGen;
+    _dmSyncing = true;
+    _dmOffline = false;
+    renderDmInboxChrome();
+
+    const inbox = await resolveOwnInboxRelays(pubkey, { force });
+    if (myGen !== _dmSubGen || pubkey !== _dmActivePubkey || !state || state.locked) return;
+    _dmInboxInfo = inbox;
+    renderDmInboxChrome();
+
+    if (!inbox.relays.length) {
+      _dmSyncing = false;
+      _dmOffline = true;
+      renderDmInboxChrome();
+      return;
+    }
+
+    const filter = { kinds: [NIP17.KIND_GIFT_WRAP], '#p': [pubkey] };
+    if (!force && _dmStore.lastSyncAt > 0 && _dmStore.messages.length > 0) {
+      // NIP-59 randomizes wrap timestamps up to 2 days into the past.
+      filter.since = Math.max(0, Math.floor(_dmStore.lastSyncAt / 1000) - NIP17.TWO_DAYS_SEC - 3600);
+    } else {
+      filter.limit = 200;
+    }
+
+    let gotAnyEventOrEose = false;
+    const eoseTimer = setTimeout(() => {
+      if (myGen !== _dmSubGen) return;
+      _dmSyncing = false;
+      if (!gotAnyEventOrEose) _dmOffline = true;
+      renderDmInboxChrome();
+    }, 6500);
+
+    try {
+      _dmSub = poolSubscribeMany(inbox.relays, filter, {
+        onevent(ev) {
+          if (myGen !== _dmSubGen || pubkey !== _dmActivePubkey) return;
+          gotAnyEventOrEose = true;
+          _dmOffline = false;
+          enqueueDmWrap(ev, pubkey);
+        },
+        oneose() {
+          if (myGen !== _dmSubGen || pubkey !== _dmActivePubkey) return;
+          clearTimeout(eoseTimer);
+          gotAnyEventOrEose = true;
+          _dmSyncing = false;
+          _dmOffline = false;
+          flushDmUnwrapQueue(pubkey);
+          _dmStore.lastSyncAt = Date.now();
+          persistDmStore(pubkey, _dmStore);
+          renderDmInboxChrome();
+        },
+        onclose() {
+          if (myGen !== _dmSubGen) return;
+          clearTimeout(eoseTimer);
+          _dmSyncing = false;
+          if (!gotAnyEventOrEose) _dmOffline = true;
+          renderDmInboxChrome();
+        },
+      });
+    } catch (_) {
+      clearTimeout(eoseTimer);
+      _dmSyncing = false;
+      _dmOffline = true;
+      renderDmInboxChrome();
+    }
+  }
+
+  async function initDmForAccount(pubkey) {
+    if (!pubkey || !NIP17 || !state || state.locked) {
+      clearDmRuntimeState();
+      return;
+    }
+    if (_dmActivePubkey === pubkey && _dmStoreLoaded) {
+      updateDmBadge();
+      if (!_dmSub) startDmSub(pubkey, { force: false }).catch(() => {});
+      return;
+    }
+    clearDmRuntimeState();
+    _dmActivePubkey = pubkey;
+    if (!_muteLists.has(pubkey)) {
+      readRelayUrls(pubkey).then((relays) => {
+        if (relays && relays.length) return loadMuteList(pubkey, relays);
+      }).catch(() => {});
+    }
+    await loadDmStoreFromSecret(pubkey);
+    if (pubkey !== _dmActivePubkey || !state || state.locked) return;
+    updateDmBadge();
+    if (!$('view-dms').classList.contains('hidden')) {
+      showDmPane('inbox');
+      renderDmInbox();
+    }
+    startDmSub(pubkey, { force: false }).catch(() => {});
+  }
+
+  // ---- DM UI navigation & rendering ----
+
+  function showDmPane(pane) {
+    closeDmActionMenu();
+    _dmCurrentPane = pane;
+    $('dm-inbox-pane')?.classList.toggle('hidden', pane !== 'inbox');
+    $('dm-picker-pane')?.classList.toggle('hidden', pane !== 'picker');
+    $('dm-thread-pane')?.classList.toggle('hidden', pane !== 'thread');
+  }
+
+  function openDmView() {
+    if (!state || state.locked || !state.activePubkey) return;
+    closeAcctMenu();
+    closeTopbarMore();
+    closeDmActionMenu();
+    hide($('view-main'));
+    hide($('view-settings'));
+    hide($('view-profile-edit'));
+    show($('view-dms'));
+    showDmPane('inbox');
+    if (_dmActivePubkey !== state.activePubkey || !_dmStoreLoaded) {
+      initDmForAccount(state.activePubkey);
+    } else {
+      if (!_muteLists.has(state.activePubkey)) {
+        const pk = state.activePubkey;
+        readRelayUrls(pk).then((relays) => {
+          if (relays && relays.length) return loadMuteList(pk, relays);
+        }).catch(() => {});
+      }
+      renderDmInbox();
+      if (!_dmSub) startDmSub(state.activePubkey, { force: false }).catch(() => {});
+    }
+  }
+
+  async function openDmWithPubkey(peerPubkey) {
+    if (!state || state.locked || !state.activePubkey || !NIP17) return;
+    const pk = NIP17.normHex(peerPubkey);
+    if (!pk) return;
+    closeAcctMenu();
+    closeTopbarMore();
+    closeDmActionMenu();
+    hide($('view-main'));
+    hide($('view-settings'));
+    hide($('view-profile-edit'));
+    show($('view-dms'));
+    if (_dmActivePubkey !== state.activePubkey || !_dmStoreLoaded) {
+      await initDmForAccount(state.activePubkey);
+      if (state.locked || _dmActivePubkey !== state.activePubkey) return;
+    } else if (!_dmSub) {
+      startDmSub(state.activePubkey, { force: false }).catch(() => {});
+    }
+    const tid = NIP17.threadKeyForParticipants([state.activePubkey, pk], state.activePubkey);
+    openDmThread(tid, [pk]);
+  }
+
+  function closeDmView() {
+    closeDmActionMenu();
+    _dmActiveThreadId = null;
+    _dmActiveRecipients = [];
+    hide($('view-dms'));
+    show($('view-main'));
+    updateDmBadge();
+  }
+
+  async function dmOpenPeerInClient(peerPubkey) {
+    if (!peerPubkey) return;
+    let npub = '';
+    try { npub = NT.nip19.npubEncode(peerPubkey); } catch (_) { return; }
+    const client = await preferredClient();
+    openInClient(client.profile(npub));
+  }
+
+  function dmHideConversation(threadId) {
+    if (!_dmActivePubkey || !threadId || !NIP17) return;
+    _dmStore = NIP17.hideThread(_dmStore, threadId, _dmActivePubkey);
+    persistDmStore(_dmActivePubkey, _dmStore);
+    updateDmBadge();
+    toast(t('Conversation hidden'), 'success');
+    if (_dmCurrentPane === 'thread' && _dmActiveThreadId === threadId) {
+      _dmActiveThreadId = null;
+      _dmActiveRecipients = [];
+      showDmPane('inbox');
+      renderDmInbox();
+    } else if (_dmCurrentPane === 'inbox') {
+      renderDmInbox();
+    }
+  }
+
+  function dmUnhideConversation(threadId) {
+    if (!_dmActivePubkey || !threadId || !NIP17) return;
+    _dmStore = NIP17.unhideThread(_dmStore, threadId);
+    persistDmStore(_dmActivePubkey, _dmStore);
+    updateDmBadge();
+    toast(t('Conversation unhidden'), 'success');
+    if (_dmCurrentPane === 'thread' && _dmActiveThreadId === threadId) {
+      renderDmThread({ scroll: false });
+    } else if (_dmCurrentPane === 'inbox') {
+      renderDmInbox();
+    }
+  }
+
+  async function dmBlockUser(peerPubkey, threadId) {
+    const owner = _dmActivePubkey;
+    if (!owner || !peerPubkey || peerPubkey === owner || !NIP17) return;
+    const info = dmPeerDisplay(peerPubkey);
+    try {
+      await muteAndAsk(owner, ['p', peerPubkey], t('Blocked {{name}}', { name: info.name }));
+      if (threadId && _dmStore) {
+        _dmStore = NIP17.markThreadRead(_dmStore, threadId, owner);
+        persistDmStore(owner, _dmStore);
+      }
+      updateDmBadge();
+      if (_dmCurrentPane === 'thread' && _dmActiveThreadId === threadId) {
+        _dmActiveThreadId = null;
+        _dmActiveRecipients = [];
+        showDmPane('inbox');
+      }
+      if (_dmCurrentPane === 'inbox') renderDmInbox();
+    } catch (e) {
+      toast((e && e.message) || t('Something went wrong.'), 'error');
+    }
+  }
+
+  async function dmUnblockUser(peerPubkey) {
+    const owner = _dmActivePubkey;
+    if (!owner || !peerPubkey || peerPubkey === owner) return;
+    const info = dmPeerDisplay(peerPubkey);
+    try {
+      await removeMute(owner, ['p', peerPubkey]);
+      toast(t('Unblocked {{name}}', { name: info.name }), 'success');
+      updateDmBadge();
+      if (_dmCurrentPane === 'thread') renderDmThread({ scroll: false });
+      else if (_dmCurrentPane === 'inbox') renderDmInbox();
+    } catch (e) {
+      toast((e && e.message) || t('Something went wrong.'), 'error');
+    }
+  }
+
+  function openDmParticipantsModal(peers) {
+    const listPeers = [...new Set((peers || []).filter((pk) => pk && pk !== _dmActivePubkey))];
+    if (!listPeers.length) return;
+    const muted = getDmMutedPubkeys(_dmActivePubkey);
+    openModal((modal) => {
+      modal.append(h('h3', { textContent: t('Participants') }));
+      const list = h('div', { className: 'dm-participant-list' });
+      for (const pk of listPeers) {
+        const info = dmPeerDisplay(pk);
+        const isMuted = !!(muted && muted.has(pk));
+        const row = h('button', { type: 'button', className: 'dm-picker-row' });
+        const av = avatarEl({ picture: info.picture }, 'dm-row-av');
+        const body = h('div', { className: 'dm-picker-info' });
+        const nameEl = h('div', { className: 'dm-picker-name', textContent: info.name });
+        nameEl.setAttribute('dir', 'auto');
+        const subEl = h('div', {
+          className: 'dm-picker-sub',
+          textContent: isMuted ? t('Blocked') : (shortNpub(info.npub) || pk.slice(0, 16) + '\u2026'),
+        });
+        body.append(nameEl, subEl);
+        row.append(av, body);
+        row.addEventListener('click', () => openProfileSheet(pk));
+        list.append(row);
+      }
+      const actions = h('div', { className: 'modal-actions' });
+      const closeBtn = h('button', { type: 'button', className: 'ghost', textContent: t('Close') });
+      closeBtn.addEventListener('click', () => closeModal());
+      actions.append(closeBtn);
+      modal.append(list, actions);
+    });
+  }
+
+  function populateDmActionMenu(menuEl, triggerEl, opts) {
+    if (!menuEl || !triggerEl) return;
+    if (_dmOpenMenuEl === menuEl) {
+      closeDmActionMenu();
+      return;
+    }
+    closeDmActionMenu();
+    const { threadId, peers, isGroup, isHidden, isMuted } = opts;
+    const singlePeer = !isGroup && peers && peers.length === 1 && peers[0] !== _dmActivePubkey ? peers[0] : null;
+    const addItem = (iconName, label, onClick, { danger = false, action = '' } = {}) => {
+      const btn = h('button', {
+        type: 'button',
+        className: 'dm-action-item' + (danger ? ' is-danger' : ''),
+        role: 'menuitem',
+      });
+      if (action) btn.dataset.dmAction = action;
+      btn.append(icon(iconName), h('span', { textContent: label }));
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeDmActionMenu();
+        onClick();
+      });
+      menuEl.append(btn);
+    };
+
+    menuEl.innerHTML = '';
+    if (singlePeer) {
+      addItem('users', t('View profile'), () => openProfileSheet(singlePeer), { action: 'profile' });
+      addItem('external', t('View in client'), () => dmOpenPeerInClient(singlePeer), { action: 'client' });
+    } else if (isGroup) {
+      addItem('users', t('Participants'), () => openDmParticipantsModal(peers), { action: 'participants' });
+    } else if (_dmActivePubkey) {
+      addItem('users', t('View profile'), () => openProfileSheet(_dmActivePubkey), { action: 'profile' });
+    }
+
+    menuEl.append(h('div', { className: 'dm-action-sep', role: 'separator' }));
+
+    if (isHidden) {
+      addItem('eye', t('Unhide conversation'), () => dmUnhideConversation(threadId), { action: 'unhide' });
+    } else {
+      addItem('eye-off', t('Hide conversation'), () => dmHideConversation(threadId), { action: 'hide' });
+    }
+
+    if (singlePeer) {
+      if (isMuted) {
+        addItem('volume-2', t('Unblock user'), () => dmUnblockUser(singlePeer), { action: 'unblock' });
+      } else {
+        addItem('volume-x', t('Block user'), () => dmBlockUser(singlePeer, threadId), { danger: true, action: 'block' });
+      }
+    }
+
+    menuEl.classList.remove('hidden', 'is-up');
+    const scroller = menuEl.closest('.dm-thread-list');
+    if (scroller) {
+      const listRect = scroller.getBoundingClientRect();
+      const menuRect = menuEl.getBoundingClientRect();
+      if (menuRect.bottom > listRect.bottom - 6) menuEl.classList.add('is-up');
+    }
+    triggerEl.setAttribute('aria-expanded', 'true');
+    _dmOpenMenuEl = menuEl;
+    _dmOpenMenuTrigger = triggerEl;
+  }
+
+  function dmMarkAllRead() {
+    if (!_dmActivePubkey || !NIP17) return;
+    const mutedPubkeys = getDmMutedPubkeys(_dmActivePubkey);
+    const prev = NIP17.countTotalUnread(_dmStore, _dmActivePubkey, { mutedPubkeys });
+    if (prev <= 0) return;
+    _dmStore = NIP17.markAllThreadsRead(_dmStore, _dmActivePubkey, { mutedPubkeys });
+    persistDmStore(_dmActivePubkey, _dmStore);
+    updateDmBadge();
+    renderDmInbox();
+    toast(t('All messages marked as read'), 'success');
+  }
+
+  function renderDmInboxChrome() {
+    const status = $('dm-inbox-status');
+    const dot = $('dm-relays-dot');
+    const banner = $('dm-inbox-banner');
+    const markAllBtn = $('dm-mark-all-read-btn');
+    if (!status || !banner) return;
+
+    if (dot) dot.classList.toggle('hidden', _dmOwnRelaysFound !== false);
+    if (markAllBtn && NIP17) {
+      const unread = _dmActivePubkey
+        ? NIP17.countTotalUnread(_dmStore, _dmActivePubkey, { mutedPubkeys: getDmMutedPubkeys(_dmActivePubkey) })
+        : 0;
+      markAllBtn.classList.toggle('hidden', unread <= 0);
+    }
+
+    if (_dmSyncing) {
+      status.textContent = t('Syncing\u2026');
+    } else if (_dmOffline) {
+      status.textContent = t('Offline \u2014 showing saved messages');
+    } else if (_dmInboxInfo.source === '10050') {
+      status.textContent = t('Using DM inbox relays');
+    } else if (_dmInboxInfo.source === '10002') {
+      status.textContent = t('Using NIP-65 fallback relays');
+    } else {
+      status.textContent = t('Using configured relays');
+    }
+
+    if (_dmOwnRelaysFound === false) {
+      banner.innerHTML = '';
+      const msg = h('div', { textContent: t('No DM inbox relays published yet. Set them up so other NIP-17 clients can reach you.') });
+      const actions = h('div', { className: 'dm-banner-actions' });
+      const btn = h('button', { type: 'button', className: 'secondary', textContent: t('Set up DM relays') });
+      btn.addEventListener('click', () => openDmRelaysModal());
+      actions.append(btn);
+      banner.append(msg, actions);
+      show(banner);
+    } else {
+      banner.innerHTML = '';
+      hide(banner);
+    }
+  }
+
+  function dmPreviewSnippet(content, toWarm) {
+    const base = window.SidecarCore && typeof window.SidecarCore.stripBolt11Invoices === 'function'
+      ? window.SidecarCore.stripBolt11Invoices(String(content || ''))
+      : String(content || '');
+    return base
+      .replace(/nostr:((?:npub1|nprofile1)[0-9a-z]+)/gi, (whole, run) => {
+        try {
+          const lc = run.toLowerCase();
+          const ref = window.SidecarCore && typeof window.SidecarCore.readRef === 'function'
+            ? window.SidecarCore.readRef(lc, NT)
+            : { code: lc, decoded: NT.nip19.decode(lc) };
+          const entity = ref.code;
+          const rest = run.slice(entity.length);
+          const decoded = ref.decoded;
+          const pk = decoded && (decoded.type === 'npub' ? decoded.data : decoded.data && decoded.data.pubkey);
+          if (pk) {
+            if (Array.isArray(toWarm)) toWarm.push(pk);
+            const name = notifProfileName(pk) || dmPeerDisplay(pk).name;
+            if (name) return '@' + name + (rest ? ' ' + rest : '');
+            return '@' + entity.slice(0, 12) + '\u2026' + (rest ? ' ' + rest : '');
+          }
+        } catch (_) {}
+        return whole;
+      })
+      .replace(/nostr:(?:note1|nevent1)[0-9a-z]+/gi, '[note]')
+      .replace(/nostr:naddr1[0-9a-z]+/gi, '[article]')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function buildDmInboxRow(s, toWarm) {
+    const meta = dmThreadMeta(s.threadId, s.peers);
+    toWarm.push(...s.peers);
+
+    const wrap = h('div', { className: 'dm-thread-row-wrap' });
+    wrap.dataset.threadId = s.threadId;
+
+    const row = h('button', {
+      type: 'button',
+      className: 'dm-thread-row' + (s.unreadCount > 0 ? ' is-unread' : ''),
+    });
+    row.dataset.threadId = s.threadId;
+
+    const av = avatarEl({ picture: meta.picture }, 'dm-row-av');
+    const body = h('div', { className: 'dm-row-body' });
+
+    const top = h('div', { className: 'dm-row-top' });
+    const nameEl = h('span', { className: 'dm-row-name', textContent: meta.title });
+    nameEl.setAttribute('dir', 'auto');
+    const timeEl = liveWhen(s.lastMessage.created_at, 'dm-row-time');
+    top.append(nameEl, timeEl);
+
+    const bottom = h('div', { className: 'dm-row-bottom' });
+    const rawText = dmPreviewSnippet(s.lastMessage.content, toWarm);
+    const snippetText = s.lastMessage.pubkey === _dmActivePubkey
+      ? t('You: {{text}}', { text: rawText })
+      : rawText;
+    const snippetEl = h('span', { className: 'dm-row-snippet', textContent: snippetText });
+    snippetEl.setAttribute('dir', 'auto');
+    bottom.append(snippetEl);
+    if (s.isMuted) {
+      bottom.append(h('span', { className: 'dm-state-pill is-blocked', textContent: t('Blocked') }));
+    } else if (s.isHidden) {
+      bottom.append(h('span', { className: 'dm-state-pill', textContent: t('Hidden') }));
+    } else if (s.unreadCount > 0) {
+      bottom.append(h('span', {
+        className: 'dm-unread-pill',
+        textContent: s.unreadCount > 99 ? '99+' : String(s.unreadCount),
+      }));
+    }
+
+    body.append(top, bottom);
+    row.append(av, body);
+    row.addEventListener('click', () => openDmThread(s.threadId, s.peers));
+
+    const moreBtn = h('button', {
+      type: 'button',
+      className: 'icon-btn dm-row-more-btn',
+      title: t('Conversation actions'),
+    });
+    moreBtn.setAttribute('aria-label', t('Conversation actions'));
+    moreBtn.setAttribute('aria-expanded', 'false');
+    moreBtn.append(icon('more'));
+
+    const rowMenu = h('div', { className: 'dm-action-menu hidden', role: 'menu' });
+    moreBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      populateDmActionMenu(rowMenu, moreBtn, {
+        threadId: s.threadId,
+        peers: s.peers,
+        isGroup: meta.isGroup,
+        isHidden: !!s.isHidden,
+        isMuted: !!s.isMuted,
+      });
+    });
+
+    wrap.append(row, moreBtn, rowMenu);
+    return wrap;
+  }
+
+  function renderDmInbox() {
+    closeDmActionMenu();
+    renderDmInboxChrome();
+    const list = $('dm-thread-list');
+    if (!list || !_dmActivePubkey || !NIP17) return;
+    list.innerHTML = '';
+
+    const mutedPubkeys = getDmMutedPubkeys(_dmActivePubkey);
+    const allSummaries = NIP17.buildThreadSummaries(_dmStore, _dmActivePubkey, {
+      mutedPubkeys,
+      includeHidden: true,
+      includeMuted: true,
+    });
+    const visible = allSummaries.filter((s) => !s.isHidden && !s.isMuted);
+    const filtered = allSummaries.filter((s) => s.isHidden || s.isMuted);
+
+    const toWarm = [];
+    if (!visible.length) {
+      const empty = h('div', { className: 'dm-empty' });
+      empty.append(
+        h('div', { className: 'dm-empty-title', textContent: t('No messages yet') }),
+        h('div', { textContent: t('Start a private encrypted conversation.') })
+      );
+      const startBtn = h('button', { type: 'button', className: 'primary', textContent: t('Start a message') });
+      startBtn.addEventListener('click', () => openDmPicker());
+      empty.append(startBtn);
+      list.append(empty);
+    } else {
+      for (const s of visible) list.append(buildDmInboxRow(s, toWarm));
+    }
+
+    if (filtered.length) {
+      const section = h('div', { className: 'dm-hidden-section' });
+      const toggle = h('button', {
+        type: 'button',
+        id: 'dm-hidden-toggle',
+        className: 'dm-hidden-toggle',
+      });
+      toggle.setAttribute('aria-expanded', String(_dmHiddenExpanded));
+      toggle.append(
+        icon('eye-off'),
+        h('span', { textContent: t('Hidden & blocked ({{n}})', { n: filtered.length }) }),
+        icon(_dmHiddenExpanded ? 'chevron-down' : 'arrow-right')
+      );
+      toggle.addEventListener('click', () => {
+        _dmHiddenExpanded = !_dmHiddenExpanded;
+        renderDmInbox();
+      });
+      section.append(toggle);
+
+      if (_dmHiddenExpanded) {
+        const subList = h('div', { className: 'dm-hidden-list', id: 'dm-hidden-list' });
+        for (const s of filtered) subList.append(buildDmInboxRow(s, toWarm));
+        section.append(subList);
+      }
+      list.append(section);
+    } else {
+      _dmHiddenExpanded = false;
+    }
+    warmDmProfiles(toWarm);
+  }
+
+  // ---- Recipient picker ----
+
+  function collectDmCandidates() {
+    const me = _dmActivePubkey;
+    const out = [];
+    const seen = new Set();
+    const push = (pk, name, picture, nip05) => {
+      const hpk = NIP17.normHex(pk);
+      if (!hpk || seen.has(hpk)) return;
+      seen.add(hpk);
+      let npub = '';
+      try { npub = NT.nip19.npubEncode(hpk); } catch (_) {}
+      out.push({
+        pubkey: hpk,
+        name: name || shortNpub(npub),
+        picture: picture || null,
+        nip05: nip05 || '',
+        npub,
+      });
+    };
+    if (followListCache && followListPubkey === me) {
+      for (const f of followListCache) {
+        const pk = f.pubkey || f;
+        const prof = cachedProfile(pk);
+        push(pk, f.name || (prof && prof.name), f.picture || (prof && prof.picture), prof && prof.content && prof.content.nip05);
+      }
+    }
+    for (const [pk, rec] of _profileCache.entries()) {
+      push(pk, rec && rec.name, rec && rec.picture, rec && rec.content && rec.content.nip05);
+    }
+    for (const s of NIP17.buildThreadSummaries(_dmStore, me)) {
+      for (const pk of s.peers) {
+        const info = dmPeerDisplay(pk);
+        push(pk, info.name, info.picture, '');
+      }
+    }
+    return out;
+  }
+
+  function openDmPicker() {
+    showDmPane('picker');
+    const inp = $('dm-picker-input');
+    if (inp) {
+      inp.value = '';
+      setTimeout(() => inp.focus(), 30);
+    }
+    renderDmPicker('');
+    // Warm follow list asynchronously if not yet cached.
+    if (!followListCache || followListPubkey !== _dmActivePubkey) {
+      getFollowList().then(() => {
+        if (_dmCurrentPane === 'picker' && !$('view-dms').classList.contains('hidden')) {
+          renderDmPicker($('dm-picker-input')?.value || '');
+        }
+      }).catch(() => {});
+    }
+  }
+
+  function renderDmPicker(query) {
+    const box = $('dm-picker-results');
+    const status = $('dm-picker-status');
+    if (!box || !status || !NIP17) return;
+    box.innerHTML = '';
+    status.textContent = '';
+    hide(status);
+
+    const q = String(query || '').trim();
+    const parsed = NIP17.parseRecipientInput(q);
+    if (parsed) {
+      if (parsed.relays && parsed.relays.length) {
+        _dmPeerHints.set(parsed.pubkey, parsed.relays);
+      }
+      box.append(h('div', { className: 'dm-picker-section', textContent: t('Direct recipient') }));
+      const info = dmPeerDisplay(parsed.pubkey);
+      const row = buildDmPickerRow({
+        pubkey: parsed.pubkey,
+        name: info.name,
+        picture: info.picture,
+        npub: info.npub || shortNpub(parsed.pubkey),
+      });
+      box.append(row);
+      if (!cachedProfile(parsed.pubkey)) {
+        getProfile(parsed.pubkey).then((prof) => {
+          if (prof && _dmCurrentPane === 'picker' && ($('dm-picker-input')?.value || '').trim() === q) {
+            renderDmPicker(q);
+          }
+        }).catch(() => {});
+      }
+    }
+
+    const candidates = NIP17.filterRecipientCandidates(collectDmCandidates(), q, 30)
+      .filter((c) => !parsed || c.pubkey !== parsed.pubkey);
+
+    if (candidates.length) {
+      box.append(h('div', { className: 'dm-picker-section', textContent: t('Follows') }));
+      for (const c of candidates) box.append(buildDmPickerRow(c));
+    } else if (!parsed) {
+      box.append(h('div', { className: 'dm-empty', textContent: t('No matching follows. Paste an npub, nprofile, or hex key.') }));
+    }
+  }
+
+  function buildDmPickerRow(c) {
+    const row = h('button', { type: 'button', className: 'dm-picker-row' });
+    row.dataset.pubkey = c.pubkey;
+    const av = avatarEl({ picture: c.picture }, 'dm-row-av');
+    const info = h('div', { className: 'dm-picker-info' });
+    const nameEl = h('div', { className: 'dm-picker-name', textContent: c.name || shortNpub(c.npub) });
+    nameEl.setAttribute('dir', 'auto');
+    const subEl = h('div', { className: 'dm-picker-sub', textContent: shortNpub(c.npub) || c.pubkey.slice(0, 16) + '…' });
+    info.append(nameEl, subEl);
+    row.append(av, info);
+    row.addEventListener('click', () => {
+      const tid = NIP17.threadKeyForParticipants([_dmActivePubkey, c.pubkey], _dmActivePubkey);
+      openDmThread(tid, [c.pubkey]);
+    });
+    return row;
+  }
+
+  // ---- Active thread view ----
+
+  function scrollDmListToBottom(mode) {
+    const list = $('dm-message-list');
+    if (!list) return;
+    const apply = () => {
+      if (mode === 'ifNearBottom') {
+        const gap = list.scrollHeight - list.scrollTop - list.clientHeight;
+        if (gap > 80) return;
+      }
+      list.scrollTop = list.scrollHeight;
+    };
+    apply();
+    requestAnimationFrame(apply);
+  }
+
+  function openDmThread(threadId, recipients) {
+    if (!_dmActivePubkey || !NIP17) return;
+    _dmActiveThreadId = threadId;
+    const cleanRecips = [...new Set((recipients || []).map((pk) => NIP17.normHex(pk)).filter(Boolean))];
+    _dmActiveRecipients = cleanRecips.length ? cleanRecips : [_dmActivePubkey];
+
+    showDmPane('thread');
+    if ($('dm-thread-sub')) $('dm-thread-sub').textContent = '';
+    if ($('dm-send-error')) { $('dm-send-error').textContent = ''; hide($('dm-send-error')); }
+
+    // Mark unread messages in this thread read using watermark + readIds.
+    const prevUnread = NIP17.countThreadUnread(_dmStore.messages, threadId, _dmActivePubkey, _dmStore.threads, {
+      mutedPubkeys: getDmMutedPubkeys(_dmActivePubkey),
+    });
+    if (prevUnread > 0) {
+      _dmStore = NIP17.markThreadRead(_dmStore, threadId, _dmActivePubkey);
+      persistDmStore(_dmActivePubkey, _dmStore);
+      updateDmBadge();
+    }
+
+    renderDmThread({ scroll: 'force' });
+    warmDmProfiles(_dmActiveRecipients);
+    refreshDmThreadRelayStatus();
+    setTimeout(() => $('dm-input')?.focus(), 30);
+  }
+
+  async function refreshDmThreadRelayStatus() {
+    const banner = $('dm-thread-banner');
+    const sub = $('dm-thread-sub');
+    if (!banner || !sub || !_dmActiveThreadId) return;
+    const peers = _dmActiveRecipients.filter((pk) => pk !== _dmActivePubkey);
+    if (!peers.length) {
+      hide(banner);
+      sub.textContent = _dmInboxInfo.source === '10050' ? t('Using DM inbox relays') : t('Using configured relays');
+      return;
+    }
+    const gen = ++_dmPeerLookupGen;
+    const primaryPeer = peers[0];
+    const info = await getPeerDeliveryRelays(primaryPeer);
+    if (gen !== _dmPeerLookupGen || _dmCurrentPane !== 'thread') return;
+    if (info.source === '10050') {
+      hide(banner);
+      sub.textContent = t('Using DM inbox relays');
+    } else if (info.source === '10002') {
+      sub.textContent = t('Using NIP-65 fallback relays');
+      banner.textContent = t('Recipient has no DM relays published \u2014 delivering to their NIP-65 relays.');
+      show(banner);
+    } else {
+      sub.textContent = t('Using configured relays');
+      banner.textContent = t('Recipient has no DM relays published \u2014 delivering to your fallback relays.');
+      show(banner);
+    }
+  }
+
+  function renderDmThread({ scroll = false } = {}) {
+    const list = $('dm-message-list');
+    if (!list || !_dmActivePubkey || !_dmActiveThreadId || !NIP17) return;
+
+    const meta = dmThreadMeta(_dmActiveThreadId, _dmActiveRecipients);
+    const avBox = $('dm-thread-av');
+    if (avBox) applyAvatar(avBox, { picture: meta.picture });
+    if ($('dm-thread-name')) $('dm-thread-name').textContent = meta.title;
+    if ($('dm-thread-sub') && !$('dm-thread-sub').textContent) {
+      $('dm-thread-sub').textContent = meta.isGroup
+        ? t('Group ({{n}})', { n: meta.peers.length + 1 })
+        : shortNpub(dmPeerDisplay(meta.peers[0]).npub);
+    }
+    const peerBtn = $('dm-thread-peer');
+    if (peerBtn) {
+      const label = meta.isGroup ? t('Participants') : t('View profile');
+      peerBtn.title = label;
+      peerBtn.setAttribute('aria-label', label);
+    }
+
+    const mutedPubkeys = getDmMutedPubkeys(_dmActivePubkey);
+    const singlePeer = !meta.isGroup && meta.peers[0] && meta.peers[0] !== _dmActivePubkey ? meta.peers[0] : null;
+    const isBlocked = !!(singlePeer && mutedPubkeys && mutedPubkeys.has(singlePeer));
+    const isHidden = NIP17.isThreadHidden(_dmStore, _dmActiveThreadId);
+    const stateBanner = $('dm-blocked-banner');
+    if (stateBanner) {
+      stateBanner.innerHTML = '';
+      if (isBlocked) {
+        stateBanner.append(h('span', { textContent: t('This user is blocked. Unblock to receive notifications or reply.') }));
+        const btn = h('button', { type: 'button', className: 'secondary', textContent: t('Unblock') });
+        btn.addEventListener('click', () => dmUnblockUser(singlePeer));
+        stateBanner.append(btn);
+        show(stateBanner);
+      } else if (isHidden) {
+        stateBanner.append(h('span', { textContent: t('This conversation is hidden.') }));
+        const btn = h('button', { type: 'button', className: 'secondary', textContent: t('Unhide') });
+        btn.addEventListener('click', () => dmUnhideConversation(_dmActiveThreadId));
+        stateBanner.append(btn);
+        show(stateBanner);
+      } else {
+        hide(stateBanner);
+      }
+    }
+
+    const msgs = _dmStore.messages.filter((m) => {
+      if (m.threadId !== _dmActiveThreadId) return false;
+      if (meta.isGroup && m.pubkey !== _dmActivePubkey && mutedPubkeys && mutedPubkeys.has(m.pubkey)) return false;
+      return true;
+    });
+    const pending = _dmPending.filter((p) => p.threadId === _dmActiveThreadId);
+
+    list.innerHTML = '';
+    if (!msgs.length && !pending.length) {
+      list.append(h('div', { className: 'dm-empty', textContent: t('No messages in this conversation yet.') }));
+      return;
+    }
+
+    const appendItem = (m, pendingEntry) => {
+      const isOut = pendingEntry ? true : m.pubkey === _dmActivePubkey;
+      const wrap = h('div', {
+        className: 'dm-msg ' + (isOut ? 'is-out' : 'is-in') + (pendingEntry && pendingEntry.status === 'failed' ? ' is-failed' : ''),
+      });
+      if (meta.isGroup && !isOut) {
+        const senderEl = h('button', {
+          type: 'button',
+          className: 'dm-msg-sender',
+          textContent: dmPeerDisplay(m.pubkey).name,
+          title: t('View profile'),
+        });
+        senderEl.setAttribute('dir', 'auto');
+        senderEl.addEventListener('click', () => openProfileSheet(m.pubkey));
+        wrap.append(senderEl);
+      }
+      const bubble = h('div', { className: 'dm-bubble' });
+      bubble.setAttribute('dir', 'auto');
+      renderDmMessageBody(bubble, m, pendingEntry);
+      wrap.append(bubble);
+
+      const foot = h('div', { className: 'dm-msg-foot' });
+      if (pendingEntry) {
+        if (pendingEntry.status === 'sending') {
+          foot.append(h('span', { textContent: t('Sending\u2026') }));
+        } else {
+          foot.append(h('span', { className: 'dm-msg-failed-label', textContent: t('Failed to send') }));
+          const retryBtn = h('button', { type: 'button', className: 'dm-msg-action dm-msg-retry', textContent: t('Retry') });
+          retryBtn.addEventListener('click', () => retryPendingDm(pendingEntry.tempId));
+          const dismissBtn = h('button', { type: 'button', className: 'dm-msg-action dm-msg-dismiss', textContent: t('Dismiss') });
+          dismissBtn.addEventListener('click', () => dismissPendingDm(pendingEntry.tempId));
+          foot.append(retryBtn, dismissBtn);
+        }
+      } else {
+        foot.append(liveWhen(m.created_at, 'dm-msg-time'));
+      }
+      wrap.append(foot);
+      list.append(wrap);
+    };
+
+    for (const m of msgs) appendItem(m, null);
+    for (const p of pending) appendItem(p, p);
+
+    if (scroll === 'force' || scroll === true) scrollDmListToBottom('force');
+    else if (scroll === 'ifNearBottom') scrollDmListToBottom('ifNearBottom');
+  }
+
+  // ---- Rich DM message rendering (tags, links, mentions, embeds, link previews, click-to-view media) ----
+
+  // Single-pass tokenizer: code spans/fences first so URLs and #tags inside code stay literal,
+  // then http(s) URLs (so URL fragments like #section never parse as hashtags), then nostr:
+  // entities, BOLT11 invoices, and finally #hashtags.
+  const DM_TOKEN_RE = /(```[\s\S]*?```)|(`[^`\n]+`)|(https?:\/\/[^\s<>"'`]+)|(?:nostr:)?(npub1[0-9a-z]{58}|nprofile1[0-9a-z]{50,}|note1[0-9a-z]{58}|nevent1[0-9a-z]{50,}|naddr1[0-9a-z]{50,})|(?:(?:lightning|nostr):)?((?:lnbc|lntb|lnbcrt)[0-9a-z]{50,})|(?<=^|[\s([{"'.,!?;:\u2018\u201C])#([\p{L}\p{N}_][\p{L}\p{N}_-]{0,63})/giu;
+
+  function dmDecodeHtml(s) {
+    if (!s) return '';
+    const ta = document.createElement('textarea');
+    ta.innerHTML = String(s);
+    return ta.value;
+  }
+
+  function dmUrlHost(url) {
+    try { return new URL(url).hostname.replace(/^www\./i, ''); } catch (_) { return ''; }
+  }
+
+  function dmImetaMimeMap(tags) {
+    const map = new Map();
+    for (const tag of tags || []) {
+      if (!Array.isArray(tag) || tag[0] !== 'imeta') continue;
+      let url = '';
+      let mime = '';
+      for (let i = 1; i < tag.length; i++) {
+        const entry = String(tag[i] || '');
+        if (entry.startsWith('url ')) url = entry.slice(4).trim();
+        else if (entry.startsWith('m ')) mime = entry.slice(2).trim().toLowerCase();
+      }
+      if (url && mime) map.set(url, mime);
+    }
+    return map;
+  }
+
+  function fetchDmOgMeta(url) {
+    const cached = _dmOgCache.get(url);
+    if (cached && cached.done) return Promise.resolve(cached.meta);
+    if (cached && typeof cached.then === 'function') return cached;
+    const p = call({ type: 'SIDECAR_FETCH_OG', url })
+      .then((meta) => {
+        const clean = meta && (meta.title || meta.description || meta.site) ? meta : null;
+        _dmOgCache.set(url, { done: true, meta: clean });
+        return clean;
+      })
+      .catch(() => {
+        _dmOgCache.set(url, { done: true, meta: null });
+        return null;
+      });
+    _dmOgCache.set(url, p);
+    return p;
+  }
+
+  async function fetchDmEmbed(bech, decoded) {
+    const cached = _dmEmbedCache.get(bech);
+    if (cached && cached.done) return cached.ev;
+    if (cached && typeof cached.then === 'function') return cached;
+    const p = (async () => {
+      try {
+        const ref = embedRef(decoded);
+        const relays = [...new Set([...(ref.relays || []), ...(await readRelayUrls(_dmActivePubkey).catch(() => []))])];
+        const ev = relays.length ? await poolGet(relays, ref.filter) : null;
+        _dmEmbedCache.set(bech, { done: true, ev: ev || null });
+        return ev || null;
+      } catch (_) {
+        _dmEmbedCache.set(bech, { done: true, ev: null });
+        return null;
+      }
+    })();
+    _dmEmbedCache.set(bech, p);
+    return p;
+  }
+
+  // Privacy gate for any attached image or video inside a DM:
+  // Remote media NEVER auto-loads on receipt. The user must explicitly click to view it.
+  function buildDmMediaGate({ kind, url, mediaKey }) {
+    const wrap = h('div', { className: 'dm-media-gate' });
+    wrap.dataset.mediaKind = kind;
+    wrap.dataset.mediaUrl = url;
+    const host = dmUrlHost(url) || url;
+
+    const paint = () => {
+      wrap.innerHTML = '';
+      const revealed = _dmRevealedMedia.has(mediaKey);
+      wrap.classList.toggle('is-revealed', revealed);
+      if (!revealed) {
+        const info = h('div', { className: 'dm-media-gate-info' }, [
+          icon(kind === 'video' ? 'video' : 'camera'),
+          h('span', {
+            className: 'dm-media-gate-label',
+            textContent: kind === 'video'
+              ? t('Video from {{host}}', { host })
+              : t('Image from {{host}}', { host }),
+          }),
+        ]);
+        const actions = h('div', { className: 'dm-media-gate-actions' });
+        const viewBtn = h('button', {
+          type: 'button',
+          className: 'dm-media-reveal-btn',
+          textContent: kind === 'video' ? t('View video') : t('View image'),
+        });
+        viewBtn.addEventListener('click', () => {
+          _dmRevealedMedia.add(mediaKey);
+          paint();
+        });
+        const openLink = h('a', {
+          className: 'dm-media-open-link',
+          href: url,
+          target: '_blank',
+          rel: 'noreferrer noopener',
+          title: t('Open link'),
+          'aria-label': t('Open link'),
+        }, [icon('external')]);
+        actions.append(viewBtn, openLink);
+        wrap.append(info, actions);
+        return;
+      }
+
+      if (kind === 'video') {
+        const video = document.createElement('video');
+        video.className = 'dm-media-video';
+        video.controls = true;
+        video.referrerPolicy = 'no-referrer';
+        video.src = url;
+        wrap.append(video);
+      } else {
+        const link = h('a', {
+          className: 'dm-media-link',
+          href: url,
+          target: '_blank',
+          rel: 'noreferrer noopener',
+        });
+        const img = document.createElement('img');
+        img.className = 'dm-media-img';
+        img.referrerPolicy = 'no-referrer';
+        img.alt = t('Attached image');
+        img.src = url;
+        img.onerror = () => {
+          link.replaceWith(h('div', { className: 'dm-media-error', textContent: t('Could not load image.') }));
+        };
+        link.append(img);
+        wrap.append(link);
+      }
+
+      const bar = h('div', { className: 'dm-media-revealed-bar' });
+      const hideBtn = h('button', {
+        type: 'button',
+        className: 'dm-media-hide-btn',
+        textContent: kind === 'video' ? t('Hide video') : t('Hide image'),
+      });
+      hideBtn.addEventListener('click', () => {
+        _dmRevealedMedia.delete(mediaKey);
+        paint();
+      });
+      const openLink = h('a', {
+        className: 'dm-media-open-link',
+        href: url,
+        target: '_blank',
+        rel: 'noreferrer noopener',
+        textContent: host,
+      });
+      bar.append(openLink, hideBtn);
+      wrap.append(bar);
+    };
+
+    paint();
+    return wrap;
+  }
+
+  function renderDmLinkCard(card, url, meta, msgKey) {
+    card.classList.remove('loading');
+    if (!meta) {
+      card.remove();
+      return;
+    }
+    card.innerHTML = '';
+
+    const imgUrl = typeof meta.image === 'string' && meta.image.startsWith('https://') ? meta.image : '';
+    if (imgUrl) {
+      const imgKey = msgKey + '|og|' + imgUrl;
+      const imgSlot = h('div', { className: 'dm-link-card-img-slot' });
+      const paintThumb = () => {
+        imgSlot.innerHTML = '';
+        if (_dmRevealedMedia.has(imgKey)) {
+          const img = document.createElement('img');
+          img.className = 'link-card-img dm-link-card-img';
+          img.referrerPolicy = 'no-referrer';
+          img.alt = '';
+          img.src = imgUrl;
+          img.onerror = () => { imgSlot.innerHTML = ''; };
+          const hideBtn = h('button', {
+            type: 'button',
+            className: 'dm-link-card-img-toggle',
+            textContent: t('Hide preview image'),
+          });
+          hideBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            _dmRevealedMedia.delete(imgKey);
+            paintThumb();
+          });
+          imgSlot.append(img, hideBtn);
+        } else {
+          const showBtn = h('button', {
+            type: 'button',
+            className: 'dm-link-card-img-gate',
+          }, [icon('eye'), h('span', { textContent: t('Show preview image') })]);
+          showBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            _dmRevealedMedia.add(imgKey);
+            paintThumb();
+          });
+          imgSlot.append(showBtn);
+        }
+      };
+      paintThumb();
+      card.append(imgSlot);
+    }
+
+    const main = h('a', {
+      className: 'dm-link-card-main',
+      href: url,
+      target: '_blank',
+      rel: 'noreferrer noopener',
+    });
+    const body = h('div', { className: 'link-card-body' });
+    const siteText = dmDecodeHtml(meta.site) || dmUrlHost(url);
+    if (siteText) body.append(h('div', { className: 'link-card-site', textContent: siteText }));
+    if (meta.title) body.append(h('div', { className: 'link-card-title', textContent: dmDecodeHtml(meta.title) }));
+    if (meta.description) body.append(h('div', { className: 'link-card-desc', textContent: dmDecodeHtml(meta.description) }));
+    main.append(body);
+    card.append(main);
+  }
+
+  function renderDmEmbedCard(card, bech, ev) {
+    card.classList.remove('loading');
+    card.innerHTML = '';
+    const open = async () => {
+      const client = await preferredClient();
+      openInClient((client.url || VIEW_CLIENTS.primal.url)(bech));
+    };
+    const btn = h('button', { type: 'button', className: 'dm-embed-btn' });
+    btn.addEventListener('click', open);
+    if (!ev) {
+      btn.append(
+        h('span', { className: 'dm-embed-author', textContent: t('Nostr note') }),
+        h('span', { className: 'dm-embed-text', textContent: bech.slice(0, 22) + '\u2026' })
+      );
+      card.append(btn);
+      return;
+    }
+    const author = dmPeerDisplay(ev.pubkey);
+    const authorEl = h('span', { className: 'dm-embed-author', textContent: author.name });
+    if (!cachedProfile(ev.pubkey)) {
+      getProfile(ev.pubkey).then((prof) => {
+        if (prof && prof.name && authorEl.isConnected) authorEl.textContent = prof.name;
+      }).catch(() => {});
+    }
+    const embedToWarm = [];
+    const formatEmbedSnippet = () => {
+      const snippet = dmPreviewSnippet(ev.content || '', embedToWarm);
+      const capped = snippet.length > 160 ? snippet.slice(0, 159) + '\u2026' : snippet;
+      return capped || t('Open in client');
+    };
+    const textEl = h('span', { className: 'dm-embed-text', textContent: formatEmbedSnippet() });
+    const uncachedMentions = [...new Set(embedToWarm.filter((pk) => pk && !cachedProfile(pk)))];
+    if (uncachedMentions.length) {
+      Promise.allSettled(uncachedMentions.slice(0, 6).map((pk) => getProfile(pk))).then((results) => {
+        if (results.some((r) => r.status === 'fulfilled' && r.value) && textEl.isConnected) {
+          textEl.textContent = formatEmbedSnippet();
+        }
+      }).catch(() => {});
+    }
+    btn.append(authorEl, textEl);
+    card.append(btn);
+  }
+
+  function renderDmMessageBody(bubble, msg, pendingEntry) {
+    const text = String((msg && msg.content) || '');
+    const msgKey = (msg && msg.id) || (pendingEntry && pendingEntry.tempId) || ('dm-' + text.length);
+    const imetaMime = dmImetaMimeMap(msg && msg.tags);
+    const trimTail = window.SidecarCore && window.SidecarCore.trimUrlTail;
+    const seenInlineTags = new Set();
+    const previewUrls = [];
+    const seenPreviewUrls = new Set();
+
+    let last = 0;
+    let skipLead = false;
+    let m;
+    DM_TOKEN_RE.lastIndex = 0;
+
+    const pushText = (s) => {
+      if (!s) return;
+      if (skipLead) {
+        s = s.replace(/^[ \t]*\n/, '');
+        skipLead = false;
+        if (!s) return;
+      }
+      bubble.append(document.createTextNode(s));
+    };
+
+    const pushBlock = (el) => {
+      const tail = bubble.lastChild;
+      if (tail && tail.nodeType === Node.TEXT_NODE) {
+        tail.textContent = tail.textContent.replace(/[ \t]*\n[ \t]*$/, '');
+      }
+      bubble.append(el);
+      skipLead = true;
+    };
+
+    while ((m = DM_TOKEN_RE.exec(text)) !== null) {
+      if (m.index > last) pushText(text.slice(last, m.index));
+
+      if (m[1]) {
+        // Fenced code block ```...```
+        const inner = m[1].replace(/^```[^\n]*\n?/, '').replace(/\n?```$/, '');
+        const pre = h('pre', { className: 'dm-code-block' }, [h('code', { textContent: inner })]);
+        pushBlock(pre);
+      } else if (m[2]) {
+        // Inline code `...`
+        bubble.append(h('code', { className: 'dm-code-inline', textContent: m[2].slice(1, -1) }));
+      } else if (m[3]) {
+        // http(s) URL
+        const rawUrl = m[3];
+        const cleanUrl = trimTail ? trimTail(rawUrl) : rawUrl;
+        const trailing = rawUrl.slice(cleanUrl.length);
+        const mime = imetaMime.get(cleanUrl) || '';
+        const isImg = IMG_EXT.test(cleanUrl) || mime.startsWith('image/');
+        const isVid = !isImg && (VID_EXT.test(cleanUrl) || mime.startsWith('video/'));
+
+        if (isImg || isVid) {
+          pushBlock(buildDmMediaGate({
+            kind: isVid ? 'video' : 'image',
+            url: cleanUrl,
+            mediaKey: msgKey + '|' + (isVid ? 'vid' : 'img') + '|' + cleanUrl,
+          }));
+        } else {
+          const a = h('a', {
+            className: 'dm-link',
+            href: cleanUrl,
+            target: '_blank',
+            rel: 'noreferrer noopener',
+            textContent: cleanUrl,
+          });
+          bubble.append(a);
+          if (cleanUrl.startsWith('https://') && !seenPreviewUrls.has(cleanUrl) && previewUrls.length < 3) {
+            seenPreviewUrls.add(cleanUrl);
+            previewUrls.push(cleanUrl);
+          }
+        }
+        if (trailing) pushText(trailing);
+      } else if (m[4]) {
+        // Nostr entity: npub, nprofile, note, nevent, naddr
+        const bech = m[4];
+        let d = null;
+        try { d = NT.nip19.decode(bech); } catch (_) {}
+        if (d && (d.type === 'npub' || d.type === 'nprofile')) {
+          const pk = d.type === 'npub' ? d.data : d.data.pubkey;
+          const info = dmPeerDisplay(pk);
+          const btn = h('button', {
+            type: 'button',
+            className: 'dm-mention',
+            textContent: '@' + info.name,
+            title: t('View profile'),
+          });
+          btn.dataset.pubkey = pk;
+          btn.addEventListener('click', () => openProfileSheet(pk));
+          bubble.append(btn);
+          if (!cachedProfile(pk)) {
+            getProfile(pk).then((prof) => {
+              if (prof && prof.name && btn.isConnected) btn.textContent = '@' + prof.name;
+            }).catch(() => {});
+          }
+        } else if (d && (d.type === 'note' || d.type === 'nevent' || d.type === 'naddr')) {
+          const card = h('div', { className: 'dm-embed loading', textContent: t('Loading nostr event\u2026') });
+          pushBlock(card);
+          const cached = _dmEmbedCache.get(bech);
+          if (cached && cached.done) {
+            renderDmEmbedCard(card, bech, cached.ev);
+          } else {
+            fetchDmEmbed(bech, d).then((ev) => {
+              if (card.isConnected) renderDmEmbedCard(card, bech, ev);
+            });
+          }
+        } else {
+          pushText(m[0]);
+        }
+      } else if (m[5]) {
+        // BOLT11 Lightning invoice
+        const lnFn = window.SidecarCore && window.SidecarCore.lightningInvoiceEl;
+        const card = lnFn ? lnFn(m[5], m[0]) : null;
+        if (card && card.classList && card.classList.contains('ln-card')) pushBlock(card);
+        else pushText(m[0]);
+      } else if (m[6]) {
+        // Inline #hashtag
+        const tag = m[6];
+        seenInlineTags.add(tag.toLowerCase());
+        const tagBtn = h('button', {
+          type: 'button',
+          className: 'dm-hashtag',
+          textContent: '#' + tag,
+        });
+        tagBtn.dataset.tag = tag;
+        tagBtn.addEventListener('click', () => openHashtagSearch(tag));
+        bubble.append(tagBtn);
+      }
+
+      last = DM_TOKEN_RE.lastIndex;
+    }
+
+    if (last < text.length) pushText(text.slice(last));
+
+    // Render any extra `t` tags from rumor.tags that were not already inline in the text.
+    const extraTags = [];
+    for (const tag of (msg && msg.tags) || []) {
+      if (!Array.isArray(tag) || tag[0] !== 't' || !tag[1]) continue;
+      const clean = String(tag[1]).replace(/^#/, '').trim();
+      if (!clean) continue;
+      const low = clean.toLowerCase();
+      if (seenInlineTags.has(low)) continue;
+      seenInlineTags.add(low);
+      extraTags.push(clean);
+    }
+    if (extraTags.length) {
+      const row = h('div', { className: 'dm-tags-row' });
+      for (const tag of extraTags) {
+        const chip = h('button', {
+          type: 'button',
+          className: 'dm-hashtag dm-hashtag-chip',
+          textContent: '#' + tag,
+        });
+        chip.dataset.tag = tag;
+        chip.addEventListener('click', () => openHashtagSearch(tag));
+        row.append(chip);
+      }
+      bubble.append(row);
+    }
+
+    // Attach working OG link previews for https:// web URLs (preview images stay gated behind user click).
+    for (const url of previewUrls) {
+      const card = h('div', { className: 'link-card dm-link-card loading', textContent: t('Loading preview\u2026') });
+      card.dataset.url = url;
+      bubble.append(card);
+      const cached = _dmOgCache.get(url);
+      if (cached && cached.done) {
+        renderDmLinkCard(card, url, cached.meta, msgKey);
+      } else {
+        fetchDmOgMeta(url).then((meta) => {
+          if (card.isConnected) renderDmLinkCard(card, url, meta, msgKey);
+        });
+      }
+    }
+  }
+
+  function autoResizeDmInput() {
+    const el = $('dm-input');
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = Math.min(110, Math.max(40, el.scrollHeight)) + 'px';
+  }
+
+  // Format DM relay delivery failures in DM-specific language (never note-composer "saved as a draft" copy).
+  function dmPublishErrorMessage(reports, isSelfDm) {
+    const failed = [];
+    for (const rep of reports || []) {
+      if (rep && Array.isArray(rep.failed)) failed.push(...rep.failed);
+    }
+    if (!failed.length) {
+      return isSelfDm
+        ? t("Couldn't reach your DM relays. Check your connection, then try again.")
+        : t("Couldn't reach the recipient's relays. Check your connection, then try again.");
+    }
+    const codes = new Set(failed.map((f) => f.code));
+    if (codes.size === 1) {
+      const [code] = codes;
+      if (code === 'timeout' || code === 'connect') {
+        return isSelfDm
+          ? t("Couldn't reach your DM relays. Check your connection, then try again.")
+          : t("Couldn't reach the recipient's relays. Check your connection, then try again.");
+      }
+      if (code === 'refused') return t('The relay refused this message.');
+      if (code === 'rate') return t('The relay rate-limited this message. Try again in a moment.');
+      if (code === 'auth') return t('The relay requires authentication.');
+      if (code === 'payment') return t('The relay requires a paid membership.');
+    }
+    if (codes.has('timeout') || codes.has('connect')) {
+      return isSelfDm
+        ? t("Couldn't reach your DM relays. Check your connection, then try again.")
+        : t("Couldn't reach the recipient's relays. Check your connection, then try again.");
+    }
+    return t('Could not deliver message to any relay.');
+  }
+
+  async function deliverDmEntry(entry) {
+    const pubkey = _dmActivePubkey;
+    if (!pubkey || !NIP17 || !state || state.locked) return;
+    const errEl = $('dm-send-error');
+    if (errEl) { errEl.textContent = ''; hide(errEl); }
+
+    try {
+      const wrapped = await call({
+        type: 'SIDECAR_NIP17_WRAP',
+        expectedPubkey: pubkey,
+        recipientPubkeys: entry.recipients,
+        content: entry.content,
+        createdAt: entry.created_at,
+      });
+      if (pubkey !== _dmActivePubkey || !state || state.locked) return;
+
+      const { rumor, recipientWraps, selfWrap } = wrapped;
+      const ownInbox = await resolveOwnInboxRelays(pubkey);
+      const isSelfDm = recipientWraps.length === 0;
+      const reports = [];
+
+      // Publish to each recipient's resolved delivery relays in parallel.
+      let recipientOk = 0;
+      if (recipientWraps.length) {
+        const deliveries = await Promise.allSettled(recipientWraps.map(async ({ targetPubkey, wrap }) => {
+          const dest = await getPeerDeliveryRelays(targetPubkey);
+          const relays = dest.relays.length ? dest.relays : ownInbox.relays;
+          const report = {};
+          reports.push(report);
+          return publishToRelays(relays, wrap, report);
+        }));
+        for (const r of deliveries) {
+          if (r.status === 'fulfilled' && r.value > 0) recipientOk++;
+        }
+      }
+
+      // Only publish the self-copy when recipient delivery succeeded (or for a note-to-self DM).
+      // Publishing selfWrap after a recipient failure would echo the unsent message back over our
+      // live inbox subscription as a duplicate "delivered" bubble beside the failed entry.
+      let selfOk = 0;
+      if (selfWrap && ownInbox.relays.length && (isSelfDm || recipientOk > 0)) {
+        // Mark wrap ID seen before publishing so the live subscription cannot race and double-render it.
+        if (selfWrap.id) _dmSeenWrapSet.add(selfWrap.id);
+        const selfReport = {};
+        if (isSelfDm) reports.push(selfReport);
+        try {
+          selfOk = await publishToRelays(ownInbox.relays, selfWrap, selfReport);
+        } catch (_) {
+          if (isSelfDm && selfWrap.id) _dmSeenWrapSet.delete(selfWrap.id);
+        }
+      }
+
+      const delivered = isSelfDm ? selfOk > 0 : recipientOk > 0;
+      if (!delivered) {
+        entry.status = 'failed';
+        entry.error = dmPublishErrorMessage(reports, isSelfDm);
+        if (errEl && _dmActiveThreadId === entry.threadId) {
+          errEl.textContent = entry.error;
+          show(errEl);
+        }
+        if (_dmCurrentPane === 'thread' && _dmActiveThreadId === entry.threadId) {
+          renderDmThread({ scroll: 'force' });
+        }
+        return;
+      }
+
+      // Remove optimistic entry and persist canonical decrypted message immediately.
+      _dmPending = _dmPending.filter((p) => p.tempId !== entry.tempId);
+      const participants = NIP17.participantsOfRumor(rumor);
+      const msgRecord = {
+        id: rumor.id,
+        wrapId: selfWrap ? selfWrap.id : '',
+        pubkey,
+        created_at: rumor.created_at,
+        kind: NIP17.KIND_DM,
+        content: rumor.content,
+        tags: rumor.tags,
+        participants,
+        threadId: NIP17.threadKeyForParticipants(participants, pubkey),
+        isGroup: participants.length > 2,
+        subject: '',
+        replyTo: '',
+      };
+      if (selfWrap && selfWrap.id) {
+        _dmSeenWrapSet.add(selfWrap.id);
+        _dmStore = NIP17.recordSeenWrapIds(_dmStore, [selfWrap.id]);
+      }
+      _dmStore = NIP17.mergeMessages(_dmStore, [msgRecord]).store;
+      _dmStore.lastSyncAt = Date.now();
+      persistDmStore(pubkey, _dmStore);
+      updateDmBadge();
+
+      if (!isSelfDm && selfOk === 0 && errEl && _dmActiveThreadId === entry.threadId) {
+        errEl.textContent = t('Delivered to recipient, but self-copy could not be saved to your relays.');
+        show(errEl);
+      }
+
+      if (_dmCurrentPane === 'thread' && _dmActiveThreadId === entry.threadId) {
+        renderDmThread({ scroll: 'force' });
+      } else if (_dmCurrentPane === 'inbox') {
+        renderDmInbox();
+      }
+    } catch (e) {
+      entry.status = 'failed';
+      const rawMsg = (e && e.message) ? String(e.message) : '';
+      entry.error = /saved as a draft/i.test(rawMsg)
+        ? dmPublishErrorMessage([], false)
+        : (rawMsg || t('Could not deliver message to any relay.'));
+      if (errEl && _dmActiveThreadId === entry.threadId) {
+        errEl.textContent = entry.error;
+        show(errEl);
+      }
+      if (_dmCurrentPane === 'thread' && _dmActiveThreadId === entry.threadId) {
+        renderDmThread({ scroll: 'force' });
+      }
+    }
+  }
+
+  async function sendActiveDm() {
+    if (_dmSending) return;
+    const inp = $('dm-input');
+    if (!inp || !_dmActivePubkey || !_dmActiveThreadId) return;
+    const text = inp.value.trim();
+    if (!text) return;
+    _dmSending = true;
+    try {
+      if (NIP17 && NIP17.isThreadHidden(_dmStore, _dmActiveThreadId)) {
+        _dmStore = NIP17.unhideThread(_dmStore, _dmActiveThreadId);
+        persistDmStore(_dmActivePubkey, _dmStore);
+      }
+
+      const entry = {
+        tempId: 'tmp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+        threadId: _dmActiveThreadId,
+        recipients: _dmActiveRecipients.slice(),
+        content: text,
+        created_at: Math.floor(Date.now() / 1000),
+        status: 'sending',
+        error: '',
+      };
+      _dmPending.push(entry);
+      inp.value = '';
+      autoResizeDmInput();
+      renderDmThread({ scroll: 'force' });
+      _dmSending = false;
+      await deliverDmEntry(entry);
+    } finally {
+      _dmSending = false;
+    }
+  }
+
+  async function retryPendingDm(tempId) {
+    const entry = _dmPending.find((p) => p.tempId === tempId);
+    if (!entry || entry.status === 'sending') return;
+    entry.status = 'sending';
+    entry.error = '';
+    const errEl = $('dm-send-error');
+    if (errEl) { errEl.textContent = ''; hide(errEl); }
+    renderDmThread({ scroll: 'ifNearBottom' });
+    await deliverDmEntry(entry);
+  }
+
+  function dismissPendingDm(tempId) {
+    const before = _dmPending.length;
+    _dmPending = _dmPending.filter((p) => p.tempId !== tempId);
+    if (_dmPending.length === before) return;
+    const stillFailed = _dmPending.some((p) => p.threadId === _dmActiveThreadId && p.status === 'failed');
+    if (!stillFailed) {
+      const errEl = $('dm-send-error');
+      if (errEl) { errEl.textContent = ''; hide(errEl); }
+    }
+    if (_dmCurrentPane === 'thread') renderDmThread({ scroll: false });
+  }
+
+  // ---- DM inbox relays modal (kind:10050) ----
+
+  async function openDmRelaysModal() {
+    const pubkey = state && state.activePubkey;
+    if (!pubkey || !NIP17) return;
+    const fetched = await fetchOwnDmRelays(pubkey, { force: false }).catch(() => ({ relays: [] }));
+    let draftRelays = (fetched.relays || []).slice();
+
+    openModal((modal) => {
+      modal.append(
+        h('h3', { textContent: t('DM inbox relays') }),
+        h('p', {
+          className: 'hint',
+          textContent: t('Other NIP-17 clients discover these relays (kind 10050) when sending you private messages.'),
+        })
+      );
+
+      const listEl = h('div', { className: 'dm-relays-list' });
+      const errEl = h('div', { className: 'error hidden' });
+      const statusEl = h('div', { className: 'hint hidden' });
+
+      const paintList = () => {
+        listEl.innerHTML = '';
+        if (!draftRelays.length) {
+          listEl.append(h('p', { className: 'hint', textContent: t('No DM relays added yet.') }));
+          return;
+        }
+        draftRelays.forEach((url, idx) => {
+          const row = h('div', { className: 'dm-relay-row' });
+          row.append(h('span', { className: 'dm-relay-url', textContent: url }));
+          const rm = h('button', { type: 'button', className: 'ghost', textContent: t('Remove') });
+          rm.addEventListener('click', () => {
+            draftRelays.splice(idx, 1);
+            paintList();
+          });
+          row.append(rm);
+          listEl.append(row);
+        });
+      };
+
+      const addRow = h('div', { className: 'row-inline' });
+      const input = h('input', {
+        type: 'text',
+        spellcheck: 'false',
+        autocomplete: 'off',
+        placeholder: t('Enter a relay URL (wss://…)'),
+      });
+      input.id = 'dm-relay-url-input';
+      const addBtn = h('button', { type: 'button', className: 'secondary', textContent: t('Add') });
+      addBtn.id = 'dm-relay-add-btn';
+      const doAdd = () => {
+        errEl.textContent = '';
+        hide(errEl);
+        const raw = input.value.trim();
+        if (!raw) return;
+        const norm = NIP17.normRelayUrl(raw, { defaultScheme: true });
+        if (!norm) {
+          errEl.textContent = t('Invalid relay URL.');
+          show(errEl);
+          return;
+        }
+        if (!draftRelays.includes(norm)) draftRelays.push(norm);
+        input.value = '';
+        paintList();
+      };
+      addBtn.addEventListener('click', doAdd);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); doAdd(); }
+      });
+      addRow.append(input, addBtn);
+
+      const quickBtn = h('button', { type: 'button', className: 'ghost', textContent: t('Use my current relays') });
+      quickBtn.addEventListener('click', async () => {
+        errEl.textContent = '';
+        hide(errEl);
+        const nip65 = await getNip65(pubkey).catch(() => null);
+        const cfg = await relayUrls(false).catch(() => []);
+        const src = (nip65 && nip65.read && nip65.read.length) ? nip65.read : cfg;
+        for (const u of src.slice(0, 3)) {
+          const norm = NIP17.normRelayUrl(u);
+          if (norm && !draftRelays.includes(norm)) draftRelays.push(norm);
+        }
+        paintList();
+      });
+
+      const actions = h('div', { className: 'modal-actions' });
+      const cancelBtn = h('button', { type: 'button', className: 'ghost', textContent: t('Cancel') });
+      cancelBtn.addEventListener('click', () => closeModal());
+      const saveBtn = h('button', { type: 'button', className: 'primary', textContent: t('Save & publish') });
+      saveBtn.id = 'dm-relays-save-btn';
+      saveBtn.addEventListener('click', async () => {
+        errEl.textContent = '';
+        hide(errEl);
+        if (!draftRelays.length) {
+          errEl.textContent = t('Add at least one relay URL.');
+          show(errEl);
+          return;
+        }
+        saveBtn.disabled = true;
+        saveBtn.textContent = t('Publishing…');
+        try {
+          await publishOwnDmRelays(pubkey, draftRelays);
+          statusEl.textContent = t('DM inbox relays published.');
+          show(statusEl);
+          setTimeout(() => closeModal(), 500);
+        } catch (e) {
+          errEl.textContent = (e && e.message) || String(e);
+          show(errEl);
+          saveBtn.disabled = false;
+          saveBtn.textContent = t('Save & publish');
+        }
+      });
+      actions.append(cancelBtn, saveBtn);
+
+      paintList();
+      modal.append(listEl, addRow, quickBtn, errEl, statusEl, actions);
+    });
+  }
+
+  function initDmUi() {
+    $('dm-close-btn')?.addEventListener('click', closeDmView);
+    $('dm-picker-close')?.addEventListener('click', closeDmView);
+    $('dm-thread-close')?.addEventListener('click', closeDmView);
+    $('dm-new-btn')?.addEventListener('click', openDmPicker);
+    $('dm-mark-all-read-btn')?.addEventListener('click', () => dmMarkAllRead());
+    $('dm-relays-btn')?.addEventListener('click', () => openDmRelaysModal());
+    $('dm-refresh-btn')?.addEventListener('click', () => {
+      if (_dmActivePubkey) startDmSub(_dmActivePubkey, { force: true }).catch(() => {});
+    });
+    $('dm-picker-back')?.addEventListener('click', () => {
+      showDmPane('inbox');
+      renderDmInbox();
+    });
+    $('dm-thread-back')?.addEventListener('click', () => {
+      _dmActiveThreadId = null;
+      _dmActiveRecipients = [];
+      showDmPane('inbox');
+      renderDmInbox();
+    });
+    $('dm-thread-peer')?.addEventListener('click', () => {
+      if (!_dmActivePubkey || !_dmActiveThreadId) return;
+      closeDmActionMenu();
+      const meta = dmThreadMeta(_dmActiveThreadId, _dmActiveRecipients);
+      if (meta.isGroup) {
+        openDmParticipantsModal(meta.peers);
+      } else {
+        const target = meta.peers[0] || _dmActivePubkey;
+        if (target) openProfileSheet(target);
+      }
+    });
+    $('dm-thread-more-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!_dmActivePubkey || !_dmActiveThreadId || !NIP17) return;
+      const meta = dmThreadMeta(_dmActiveThreadId, _dmActiveRecipients);
+      const muted = getDmMutedPubkeys(_dmActivePubkey);
+      const singlePeer = !meta.isGroup && meta.peers[0] && meta.peers[0] !== _dmActivePubkey ? meta.peers[0] : null;
+      populateDmActionMenu($('dm-thread-menu'), $('dm-thread-more-btn'), {
+        threadId: _dmActiveThreadId,
+        peers: meta.peers,
+        isGroup: meta.isGroup,
+        isHidden: NIP17.isThreadHidden(_dmStore, _dmActiveThreadId),
+        isMuted: !!(singlePeer && muted && muted.has(singlePeer)),
+      });
+    });
+    document.addEventListener('click', (e) => {
+      if (!_dmOpenMenuEl) return;
+      if (_dmOpenMenuEl.contains(e.target) || (_dmOpenMenuTrigger && _dmOpenMenuTrigger.contains(e.target))) return;
+      closeDmActionMenu();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && _dmOpenMenuEl) {
+        e.stopPropagation();
+        const trig = _dmOpenMenuTrigger;
+        closeDmActionMenu();
+        if (trig && trig.isConnected) trig.focus();
+      }
+    });
+    $('dm-picker-input')?.addEventListener('input', (e) => {
+      renderDmPicker(e.target.value);
+    });
+    $('dm-picker-input')?.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const raw = e.target.value.trim();
+      const parsed = NIP17.parseRecipientInput(raw);
+      if (parsed) {
+        if (parsed.relays && parsed.relays.length) _dmPeerHints.set(parsed.pubkey, parsed.relays);
+        const tid = NIP17.threadKeyForParticipants([_dmActivePubkey, parsed.pubkey], _dmActivePubkey);
+        openDmThread(tid, [parsed.pubkey]);
+        return;
+      }
+      const firstRow = $('dm-picker-results')?.querySelector('.dm-picker-row');
+      if (firstRow) {
+        firstRow.click();
+      } else if (raw) {
+        const status = $('dm-picker-status');
+        if (status) {
+          status.textContent = t('Enter a valid npub, nprofile, or 64-char hex pubkey.');
+          show(status);
+        }
+      }
+    });
+    $('dm-composer')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      sendActiveDm();
+    });
+    $('dm-input')?.addEventListener('input', () => {
+      autoResizeDmInput();
+      const errEl = $('dm-send-error');
+      if (errEl && !errEl.classList.contains('hidden')) {
+        errEl.textContent = '';
+        hide(errEl);
+      }
+    });
+    $('dm-input')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        sendActiveDm();
+      }
+    });
+  }
+
   // ---- boot ----
   // WAIT FOR THE LANGUAGE FILE before anything draws. The language code is known at once
   // (i18n.js reads a cached copy synchronously), but a real language's strings are a
@@ -36495,6 +38765,7 @@
   initHostPermGuard();
   initPanelZoom();
   initSettingsSections();
+  initDmUi();
   initStampedType();
   // At boot rather than on a tab or an account switch, because an update is about the
   // whole extension rather than about anything you did. A no-op unless the worker left a

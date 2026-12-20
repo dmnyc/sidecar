@@ -15,7 +15,7 @@
 // survive-restart machinery below applies equally to both.
 
 if (typeof importScripts === 'function') {
-  importScripts('i18n.js', 'private-host.js', 'nostr-tools.js', 'ws-guard.js', 'crypto.js', 'bitcoin.js', 'keystore.js', 'permissions.js', 'signer.js', 'wallet-budgets.js', 'nwc-client.js', 'signing-policy.js', 'relax-grants.js', 'kind-grants.js', 'replaceable-baseline.js', 'zap-requests.js', 'relay-policy.js', 'seasons.js');
+  importScripts('i18n.js', 'private-host.js', 'nostr-tools.js', 'ws-guard.js', 'crypto.js', 'bitcoin.js', 'keystore.js', 'permissions.js', 'signer.js', 'wallet-budgets.js', 'nwc-client.js', 'signing-policy.js', 'relax-grants.js', 'kind-grants.js', 'replaceable-baseline.js', 'zap-requests.js', 'relay-policy.js', 'nip17.js', 'seasons.js');
 }
 
 const KS = self.SidecarKeystore;
@@ -26,6 +26,7 @@ const NWC = self.SidecarNWC;
 const POLICY = self.SidecarSigningPolicy;
 const RELAX = self.SidecarRelax;
 const KINDS = self.SidecarKindGrants;
+const NIP17 = self.SidecarNip17;
 const BASELINE = self.SidecarBaseline;
 const ZAPREQ = self.SidecarZapRequests;
 
@@ -152,6 +153,20 @@ function rememberSignedRelayList(ev) {
     await sset({ [NIP65_STORE]: all });
   }).catch(() => {});
   return nip65StoreWrites;
+}
+
+const DM_RELAYS_STORE = 'sidecar_dm_relays'; // { [pubkey]: { relays, at, createdAt } }, shared with the panel
+let dmRelaysStoreWrites = Promise.resolve();
+function rememberSignedDmRelayList(ev) {
+  if (!ev || ev.kind !== 10050 || !/^[0-9a-f]{64}$/.test(ev.pubkey || '')) return dmRelaysStoreWrites;
+  const relays = NIP17 ? NIP17.parseDmRelays(ev.tags, { allowPrivate: true }) : [];
+  dmRelaysStoreWrites = dmRelaysStoreWrites.then(async () => {
+    const all = { ...((await sget(DM_RELAYS_STORE))[DM_RELAYS_STORE] || {}) };
+    if (relays.length) all[ev.pubkey] = { relays, at: Date.now(), createdAt: ev.created_at || 0 };
+    else delete all[ev.pubkey];
+    await sset({ [DM_RELAYS_STORE]: all });
+  }).catch(() => {});
+  return dmRelaysStoreWrites;
 }
 
 // ---- SSRF guard for server-side fetches (link previews) ----
@@ -562,6 +577,9 @@ const SECRET_STORES = {
   // above so they never appear in Saved drafts or open in the note editor. Never had a
   // plaintext predecessor; the legacy key is only there because secretGet reads one.
   longform: { v1: 'sidecar_longform_enc', legacy: 'sidecar_longform_drafts' },
+  // Cached decrypted NIP-17 direct messages, seen wrap IDs, and per-thread read state.
+  // Encrypted at rest under the same PIN-derived DEK as keys, drafts, and payment notes.
+  dms: { v1: 'sidecar_dms_enc', legacy: 'sidecar_dms_legacy' },
 };
 // Add one entry to the encrypted pay-meta store, mirroring the panel's savePayMeta:
 // same 300-entry cap, same oldest-first eviction, same merge-don't-clobber. Two writers
@@ -2696,6 +2714,7 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
     // publishes it, and a list signed and then never sent is rare and self-correcting,
     // since the panel's next lookup overwrites this with what the relays hold.
     if (method === 'signEvent' && result && result.kind === 10002) await rememberSignedRelayList(result);
+    if (method === 'signEvent' && result && result.kind === 10050) await rememberSignedDmRelayList(result);
 
     // A zap request the user just authorized. Remember it so the payment that follows
     // can be recognized as that zap (see zap-requests.js). Best-effort, same as above.
@@ -5721,6 +5740,18 @@ async function handleControl(message, sender, sendResponse) {
           if (windows[message.pubkey]) { delete windows[message.pubkey]; await sset({ [AUTOZAP_WINDOW_KEY]: windows }); }
         }
         await clearSettingsSyncForPubkey(message.pubkey);
+        try {
+          const dmRelaysAll = { ...((await sget(DM_RELAYS_STORE))[DM_RELAYS_STORE] || {}) };
+          if (dmRelaysAll[message.pubkey]) { delete dmRelaysAll[message.pubkey]; await sset({ [DM_RELAYS_STORE]: dmRelaysAll }); }
+        } catch (_) {}
+        try {
+          const dmAll = await secretGet('dms');
+          if (dmAll && typeof dmAll === 'object' && Object.prototype.hasOwnProperty.call(dmAll, message.pubkey)) {
+            const nextDms = { ...dmAll };
+            delete nextDms[message.pubkey];
+            await secretPut('dms', nextDms);
+          }
+        } catch (_) {}
         const acts = (await sget(ACTIVITY_KEY))[ACTIVITY_KEY] || [];
         await sset({ [ACTIVITY_KEY]: acts.filter((e) => e.pubkey !== message.pubkey) });
         break;
@@ -5838,6 +5869,7 @@ async function handleControl(message, sender, sendResponse) {
         // The panel's relay editor signs here. Saving it now keeps a client's next
         // getRelays() current without waiting for the panel's next lookup.
         if (result && result.kind === 10002) await rememberSignedRelayList(result);
+        if (result && result.kind === 10050) await rememberSignedDmRelayList(result);
         break;
       }
       case 'SIDECAR_OWNER_ENCRYPT': {
@@ -5862,6 +5894,51 @@ async function handleControl(message, sender, sendResponse) {
         }
         const m = message.nip === 44 ? 'nip44.decrypt' : 'nip04.decrypt';
         result = await SIGNER.perform(m, { pubkey: peer, ciphertext: message.ciphertext }, await KS.getPrivkey(pk), pk);
+        break;
+      }
+      // ---- NIP-17 / NIP-59 private direct message crypto (first-party extension only) ----
+      // Keys never leave the service worker, and peer NIP-44 conversation keys reuse
+      // SidecarSigner's cache while ephemeral gift-wrap keys stay uncached.
+      case 'SIDECAR_NIP17_WRAP': {
+        if (KS.isLocked()) throw new Error('Keystore is locked');
+        if (sender && typeof sender.frameId === 'number' && sender.frameId !== 0) {
+          throw new Error('Not allowed from this context');
+        }
+        const pk = await KS.getActivePubkey();
+        if (!message.expectedPubkey || message.expectedPubkey !== pk) throw new Error('Account changed');
+        const privBytes = await KS.getPrivkey(pk);
+        result = NIP17.buildDirectMessageWraps({
+          senderPrivBytes: privBytes,
+          senderPubkey: pk,
+          recipientPubkeys: message.recipientPubkeys,
+          content: message.content,
+          createdAt: message.createdAt,
+          replyTo: message.replyTo,
+          subject: message.subject,
+          getConvKey: (peer) => SIGNER.getConversationKey(privBytes, pk, peer),
+        });
+        break;
+      }
+      case 'SIDECAR_NIP17_UNWRAP': {
+        if (KS.isLocked()) throw new Error('Keystore is locked');
+        if (sender && typeof sender.frameId === 'number' && sender.frameId !== 0) {
+          throw new Error('Not allowed from this context');
+        }
+        const pk = await KS.getActivePubkey();
+        if (!message.expectedPubkey || message.expectedPubkey !== pk) throw new Error('Account changed');
+        const privBytes = await KS.getPrivkey(pk);
+        const wraps = Array.isArray(message.wraps) ? message.wraps : [];
+        const messages = [];
+        const failedWrapIds = [];
+        const getConvKey = (peer) => SIGNER.getConversationKey(privBytes, pk, peer);
+        for (const wrap of wraps) {
+          try {
+            messages.push(NIP17.unwrapGiftWrap(wrap, privBytes, pk, { getConvKey }));
+          } catch (_) {
+            if (wrap && typeof wrap.id === 'string' && wrap.id) failedWrapIds.push(wrap.id);
+          }
+        }
+        result = { messages, failedWrapIds };
         break;
       }
       case 'SIDECAR_GET_RELAYS':
