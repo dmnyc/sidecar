@@ -3431,24 +3431,31 @@ window.SidecarCore = (function () {
     } catch (_) {
       throw loadFail();
     }
-    if (!res || !res.ok) throw loadFail();
-    if (res.url) remoteImageUrl(res.url); // landed somewhere the guard refuses: throws
+    // A response refused before it is read is canceled first, so its connection is let go
+    // rather than held open with nobody reading it.
+    const drop = () => { try { if (res && res.body && typeof res.body.cancel === 'function') res.body.cancel().catch(() => {}); } catch (_) {} };
+    if (!res || !res.ok) { drop(); throw loadFail(); }
+    if (res.url) { try { remoteImageUrl(res.url); } catch (e) { drop(); throw e; } } // landed somewhere the guard refuses
     const declared = Number(res.headers && res.headers.get && res.headers.get('content-length'));
-    if (Number.isFinite(declared) && declared > maxBytes) throw tooBig();
+    if (Number.isFinite(declared) && declared > maxBytes) { drop(); throw tooBig(); }
     const chunks = [];
     let total = 0;
     if (res.body && typeof res.body.getReader === 'function') {
       const reader = res.body.getReader();
-      for (;;) {
-        let step;
-        try { step = await reader.read(); } catch (_) { throw loadFail(); }
-        if (step.done) break;
-        total += step.value.byteLength;
-        if (total > maxBytes) {
-          try { await reader.cancel(); } catch (_) {}
-          throw tooBig();
+      try {
+        for (;;) {
+          let step;
+          try { step = await reader.read(); } catch (_) { throw loadFail(); }
+          if (step.done) break;
+          total += step.value.byteLength;
+          if (total > maxBytes) {
+            try { await reader.cancel(); } catch (_) {}
+            throw tooBig();
+          }
+          chunks.push(step.value);
         }
-        chunks.push(step.value);
+      } finally {
+        try { reader.releaseLock(); } catch (_) {}
       }
     } else {
       let buf;

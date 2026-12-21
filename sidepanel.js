@@ -2055,6 +2055,10 @@
       // (composer, wallet, key backup, …) so nothing sensitive sits over the lock
       // screen. The composer draft is autosaved, so it's offered again on unlock.
       closeModal();
+      // Memeify too, which draws its own overlay above every modal and is not one of
+      // them: it stayed up over the lock screen, picture and all, still working. Closed
+      // as a cancel; an edit not yet applied is not kept, as with Cancel.
+      try { window.SidecarMemeify?.close?.(); } catch (_) {}
       // AND STOP MINING, for the same reason the modal goes. A mine is composer work and
       // it cannot outlive the lock usefully: ownerSign refuses while the keystore is
       // locked, so a mine left running finishes into an error the user is not even
