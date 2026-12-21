@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written for Sidecar's tests: a made-up show that uses the Podcasting 2.0 tags a player
+     reads, and the mistakes real feeds make. Nothing here is a real show or a real wallet. -->
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>The Workbench Hour</title>
+    <link>https://workbench.example/show</link>
+    <language>en-us</language>
+    <description>Two people &amp; a&nbsp;lathe talk about making things.</description>
+    <itunes:author>Ada &amp; Grace</itunes:author>
+    <itunes:image href="http://cdn.workbench.example/art/show.jpg"/>
+    <itunes:new-feed-url>https://feeds.workbench.example/hour.xml</itunes:new-feed-url>
+    <podcast:guid>2d8f8c4e-6a1b-5c3d-9e7f-0a1b2c3d4e5f</podcast:guid>
+    <podcast:medium>podcast</podcast:medium>
+    <podcast:value type="lightning" method="keysend" suggested="0.00000005000">
+      <podcast:valueRecipient name="Ada" type="node" address="02AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" split="60"/>
+      <podcast:valueRecipient name="Grace" type="lnaddress" address="grace@wallet.example" split="40"/>
+      <podcast:valueRecipient name="Host Co" type="node" address="03bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" split="3" fee="true" customKey="696969" customValue="eChoVKtO1KujpAA5HCoB"/>
+      <podcast:valueRecipient name="Broken key" type="node" address="02nothex" split="10"/>
+      <podcast:valueRecipient name="Zero" type="node" address="03cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc" split="0"/>
+      <podcast:valueRecipient name="Local" type="lnaddress" address="me@localhost.localdomain.local" split="5"/>
+    </podcast:value>
+    <podcast:liveItem status="live" start="2026-01-01T00:00:00Z" end="2026-01-01T01:00:00Z">
+      <title>Live from the shop</title>
+      <enclosure url="https://live.workbench.example/stream.mp3" type="audio/mpeg" length="0"/>
+    </podcast:liveItem>
+    <item>
+      <title>Episode 2: Tom & Jerry's lathe</title>
+      <guid isPermaLink="false">wb-0002</guid>
+      <pubDate>Tue, 08 Dec 2026 10:00:00 +0000</pubDate>
+      <itunes:duration>1:02:03</itunes:duration>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:image href="https://cdn.workbench.example/art/ep2.jpg"/>
+      <link>https://workbench.example/show/2</link>
+      <description>Plain description that content:encoded replaces.</description>
+      <content:encoded><![CDATA[<p>We turn a <b>spindle</b>.</p><p>Links:</p><ul><li>One &amp; two</li><li>Three</li></ul><script>alert(1)</script>]]></content:encoded>
+      <enclosure url="http://media.workbench.example/ep2.mp3" length="59572000" type="audio/mpeg"/>
+      <podcast:season>1</podcast:season>
+      <podcast:episode>2</podcast:episode>
+      <podcast:chapters url="https://workbench.example/ep2/chapters.json" type="application/json+chapters"/>
+      <podcast:transcript url="https://workbench.example/ep2/transcript.vtt" type="text/vtt" language="en" rel="captions"/>
+      <podcast:transcript url="javascript:alert(1)" type="text/html"/>
+      <podcast:person role="host" img="https://workbench.example/ada.jpg" href="https://workbench.example/ada">Ada</podcast:person>
+      <podcast:person role="guest">Linus</podcast:person>
+      <podcast:alternateEnclosure type="audio/opus" bitrate="64000" title="Smaller" default="false">
+        <podcast:source uri="https://media.workbench.example/ep2.opus"/>
+        <podcast:source uri="ipfs://bafy-not-fetched"/>
+      </podcast:alternateEnclosure>
+      <podcast:alternateEnclosure type="application/x-mpegURL" title="Adaptive">
+        <podcast:source uri="https://media.workbench.example/ep2/master.m3u8"/>
+      </podcast:alternateEnclosure>
+      <podcast:value type="lightning" method="keysend" suggested="0.00000010">
+        <podcast:valueRecipient name="Ada" type="node" address="02aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" split="90"/>
+        <podcast:valueRecipient name="Host Co" type="node" address="03bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" split="2" fee="true"/>
+        <podcast:valueTimeSplit startTime="600" duration="180" remotePercentage="150">
+          <podcast:remoteItem feedGuid="7c3b2a19-0000-5000-8000-000000000001" itemGuid="song-7" medium="music"/>
+        </podcast:valueTimeSplit>
+        <podcast:valueTimeSplit startTime="120" duration="60">
+          <podcast:valueRecipient name="Linus" type="node" address="02dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd" split="10"/>
+        </podcast:valueTimeSplit>
+        <podcast:valueTimeSplit startTime="-5" duration="60">
+          <podcast:valueRecipient name="Before the start" type="node" address="02dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd" split="10"/>
+        </podcast:valueTimeSplit>
+      </podcast:value>
+    </item>
+    <item>
+      <title>Episode 1: Hello</title>
+      <guid>wb-0001</guid>
+      <pubDate>Mon, 30 Nov 2026 10:00:00 GMT</pubDate>
+      <itunes:duration>1834</itunes:duration>
+      <description>&lt;p&gt;Escaped HTML, as most feeds write it.&lt;/p&gt;</description>
+      <enclosure url="https://media.workbench.example/ep1.mp3" length="29000000" type="audio/mpeg"/>
+    </item>
+    <item>
+      <title>Episode 1: Hello (duplicate guid)</title>
+      <guid>wb-0001</guid>
+      <pubDate>Mon, 30 Nov 2026 10:00:00 GMT</pubDate>
+      <enclosure url="https://media.workbench.example/ep1-again.mp3" type="audio/mpeg"/>
+    </item>
+    <item>
+      <title>Bonus: no enclosure, an alternate instead</title>
+      <guid>wb-bonus</guid>
+      <pubDate>Fri, 04 Dec 2026 10:00:00 GMT</pubDate>
+      <itunes:episodeType>bonus</itunes:episodeType>
+      <podcast:alternateEnclosure type="audio/mpeg" default="true">
+        <podcast:source uri="https://media.workbench.example/bonus.mp3"/>
+      </podcast:alternateEnclosure>
+    </item>
+    <item>
+      <title>Undated trailer</title>
+      <guid>wb-trailer</guid>
+      <itunes:episodeType>trailer</itunes:episodeType>
+      <itunes:duration>2:05</itunes:duration>
+      <enclosure url="https://media.workbench.example/trailer.mp3" type="audio/mpeg"/>
+    </item>
+    <item>
+      <title>Nothing to play</title>
+      <guid>wb-empty</guid>
+      <pubDate>Sat, 05 Dec 2026 10:00:00 GMT</pubDate>
+    </item>
+  </channel>
+</rss>
