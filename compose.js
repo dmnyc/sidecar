@@ -824,7 +824,7 @@
   function scheduleSave() {
     editSeq++;
     if (saveTimer) clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => { noteSaved(persistDraft()); }, 400);
+    saveTimer = setTimeout(() => { saveTimer = null; noteSaved(persistDraft()); }, 400);
   }
   // Write now rather than at the end of the debounce, and drop the pending one so the two
   // cannot race to put different text in the same slot.

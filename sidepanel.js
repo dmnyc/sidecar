@@ -19995,6 +19995,7 @@
       editSeq++;
       if (saveTimer) clearTimeout(saveTimer);
       saveTimer = setTimeout(() => {
+        saveTimer = null;
         const has = window.SidecarCore.draftHasContent(draft);
         persistDraft().then(() => paintSaved(has ? 'saved' : ''), () => paintSaved('failed'));
       }, 400);

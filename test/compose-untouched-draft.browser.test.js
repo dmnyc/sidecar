@@ -82,3 +82,59 @@ test('the panel composer closed untouched does not write back a draft posted els
     assert.deepEqual(x.errors, []);
   } finally { x.close(); }
 });
+
+// ONCE SAVED, AN EDIT IS NOT UNSAVED. The debounce's timer id outlived the save it ran, so
+// after the first edit every hide or close counted as "something not yet written" and wrote
+// the draft again, bringing back one posted or deleted elsewhere since.
+
+test('the tab, edited and saved, does not write back a draft deleted in the panel when hidden', opts, async (t) => {
+  let x;
+  try { x = await startExtension(); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+  try {
+    await x.reload();
+    const pk = (await x.message({ type: 'SIDECAR_GET_STATE' })).result.activePubkey;
+    await x.message({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: { [pk]: { text: 'Base', media: [], savedAt: Date.now() } } });
+    const tab = await x.openPage(`chrome-extension://${x.extId}/compose.html`);
+    await until(tab, `(document.querySelector('.compose-editor') || {}).innerText === 'Base' && !document.documentElement.classList.contains('compose-booting')`);
+    await sleep(800);
+    await tab.cdp('Page.bringToFront');
+    await tab.evaluate(`(() => { const e = document.querySelector('.compose-editor'); e.focus(); document.getSelection().selectAllChildren(e); document.getSelection().collapseToEnd(); document.execCommand('insertText', false, ' edited'); return true; })()`);
+    for (let i = 0; i < 40 && !/edited/.test(String(((await stored(x))[pk] || {}).text)); i++) await sleep(250);
+    assert.match(String(((await stored(x))[pk] || {}).text), /Base edited/, 'the debounce did not save the edit');
+
+    await x.message({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: {} }); // posted from the panel meanwhile
+    await x.front(); // the tab is hidden
+    await sleep(1200);
+    assert.deepEqual(await stored(x), {}, 'hiding the tab brought back a draft deleted after its edit was saved');
+    await tab.evaluate(`window.dispatchEvent(new Event('beforeunload'))`);
+    await sleep(800);
+    assert.deepEqual(await stored(x), {}, 'closing the tab brought back a draft deleted after its edit was saved');
+    assert.deepEqual(x.errors, []);
+  } finally { x.close(); }
+});
+
+test('the panel composer, edited and saved, does not write back a draft posted elsewhere when closed', opts, async (t) => {
+  let x;
+  try { x = await startExtension(); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+  try {
+    await x.reload();
+    const pk = (await x.message({ type: 'SIDECAR_GET_STATE' })).result.activePubkey;
+    await x.message({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: { [pk]: { text: 'Panel base', media: [], savedAt: Date.now() } } });
+    await x.evaluate(`document.getElementById('compose-fab').click()`); await sleep(400);
+    await x.evaluate(`document.getElementById('compose-note-btn').click()`);
+    const resume = `[...document.querySelectorAll('#modal button')].find((b) => b.textContent === 'Resume draft')`;
+    await x.waitFor(`!!${resume} || !!document.querySelector('#modal .compose-editor')`);
+    if (await x.evaluate(`!!${resume}`)) await x.evaluate(`${resume}.click()`);
+    await x.waitFor(`!!document.querySelector('#modal .compose-editor')`);
+    await sleep(800);
+    await x.evaluate(`(() => { const e = document.querySelector('#modal .compose-editor'); e.focus(); document.getSelection().selectAllChildren(e); document.getSelection().collapseToEnd(); document.execCommand('insertText', false, ' edited'); return true; })()`);
+    for (let i = 0; i < 40 && !/edited/.test(String(((await stored(x))[pk] || {}).text)); i++) await sleep(250);
+    assert.match(String(((await stored(x))[pk] || {}).text), /Panel base edited/, 'the debounce did not save the edit');
+
+    await x.message({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: {} }); // posted in the tab meanwhile
+    await x.evaluate(`document.querySelector('#modal .modal-x:not(.compose-expand)').click()`);
+    await sleep(1200);
+    assert.deepEqual(await stored(x), {}, 'closing the panel composer brought back a draft posted after its edit was saved');
+    assert.deepEqual(x.errors, []);
+  } finally { x.close(); }
+});
