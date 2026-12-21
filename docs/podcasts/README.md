@@ -6,7 +6,8 @@ maintainer. The open questions at the end are still open.
 Last checked on 21 December 2026 against:
 
 - Sidecar `main` at 70a98d7 (#863): release 1.21.0, plus the work merged since;
-- `fountain-fm/fountain-skills` 1.38.0;
+- `fountain-fm/fountain-skills` 1.38.0, and Fountain's API docs and terms of use on
+  `fountain.fm`;
 - `nostr-protocol/nips` at 6de9d24;
 - `Podcastindex-org/podcast-namespace` at d4036dc.
 
@@ -47,11 +48,38 @@ the plugin's local clip producer was removed.
 - **Tools:** every tool it names is for creators: projects, show connection, clip
   search, and social posts and channels. It can also publish and edit episodes in
   feeds that Fountain hosts.
-- **Nothing for a listener-side player.** Nothing in it, and nothing else in the
-  organization, helps Sidecar play podcasts or pay shows.
-- **Unread:** Fountain's API documentation (`fountain.fm/docs.md`) could not be read
-  from the session that wrote this plan, because its network did not allow
-  `fountain.fm`.
+- **No player code.** Nothing in the skills, and nothing else in the organization,
+  helps Sidecar play podcasts or pay shows.
+
+**Fountain's API** ([docs](https://fountain.fm/docs.md), served from
+`https://api.fountain.fm/v1`) is a different matter. Beside the creator endpoints,
+it has listener-side ones:
+
+- **Search Content** (`POST /search/content`): shows, episodes, albums and tracks
+  by title.
+- **Load Content** and **Load Content Children** (`GET /content/{id}`,
+  `.../children`): a show and its episodes, each with a playable `audio` (and
+  sometimes `video`) URL, artwork, duration and a `payable` flag.
+- **Load Transcript** and **Search Transcripts.**
+- **Lookup Podcast GUIDs** (`POST /search/lookup`): content by
+  `podcast:guid:{guid}` or `podcast:item:guid:{guid}`, the same forms as NIP-73.
+  This is the lookup that time-based splits need.
+
+What it does not give, and what limits its use:
+
+- **No value split.** A content result carries `payable`, not the split, so paying
+  a show still needs its RSS feed's `podcast:value`.
+- **Access.** Requests carry a Fountain API key as a Bearer token, or go through
+  Fountain sign-in (OAuth) or the MCP server. Fountain's
+  [terms of use](https://fountain.fm/terms-of-use) (last updated 4 November 2026,
+  §11) allow apps in by any of the three and say to keep API keys secret. So, as
+  with Podcast Index, a key cannot ship inside Sidecar.
+- **Possibly keyless, untested.** The docs' examples call Load Content and Lookup
+  Podcast GUIDs with no key, while Search Content, Load Content Children and Load
+  Transcript send one. Whether those two really answer without a key has not been
+  tested: `api.fountain.fm` was not reachable from the session that wrote this.
+  If they do, Fountain's terms still need checking for app use without an account,
+  and Fountain would see each lookup.
 
 One lesson carries over from the removed clip producer. At 1.29.0 (17e4e14), its
 `skills/fountain-clip-producer/modules/media/scripts/` held `build-time-map.py` and
@@ -259,9 +287,9 @@ Phases 1–4 are proposed as the first release.
   not retry in a loop. The existing rule refunds a budget only on an explicit
   wallet denial.
 - **Time-based splits** (`podcast:valueTimeSplit`, for example paying a featured
-  musician during their song) need remote feeds looked up by GUID, so they wait on
-  the Podcast Index decision. Until then, pay the show's own split, and check that
-  fallback against the spec.
+  musician during their song) need remote feeds looked up by GUID. That means
+  Podcast Index or Fountain's Lookup Podcast GUIDs, so they wait on that decision.
+  Until then, pay the show's own split, and check that fallback against the spec.
 - **Wallets.** Offered only when the wallet advertises `pay_keysend`.
 - **Tests.** Run the accumulator and the split arithmetic with a fake clock.
 
@@ -282,6 +310,9 @@ This builds on Watch in a tab instead of a new popup window.
 
 - Apple search as an opt-in, disclosed in `PRIVACY.md`.
 - Podcast Index, by one of the routes its terms allow (next section).
+- Fountain's Search Content and Lookup Podcast GUIDs, if they turn out to work
+  without a key and Fountain's terms allow it (see Background), or through Fountain
+  sign-in for users who have an account. Opt-in and disclosed like Apple's.
 
 ### 6. Nostr extras
 
@@ -417,7 +448,7 @@ Known OPML sources:
 - **Feeds and enclosures are hostile input:** size limits, text-only rendering, and
   no markup from a feed reaching `innerHTML`.
 - **Privacy:** feed hosts, audio hosts and tracking redirects see the user's
-  address. Apple and Podcast Index see whatever is sent to them.
+  address. Apple, Podcast Index and Fountain see whatever is sent to them.
 - **Locked wallet:** streaming cannot pay while Sidecar is locked.
 
 ## Open questions
@@ -434,6 +465,9 @@ Known OPML sources:
    covers Music and Radio (recommended), or get their own switch?
 7. **Paying from a tab:** may the tab send streaming payments, which changes Watch
    in a tab's "Nothing here pays", or does moving to a tab pause streaming?
+8. **Fountain's API:** test whether Load Content and Lookup Podcast GUIDs answer
+   without a key. If they do, and Fountain's terms allow it, is Fountain a source
+   for search and GUID lookups beside Podcast Index, or instead of it?
 
 ## Verification so far
 
@@ -450,6 +484,15 @@ Known OPML sources:
 - **Fountain:** the organization's repository list was read from GitHub on
   21 December 2026. `fountain-skills` was read at 1.38.0 (06ca98b), and its history
   back to 1.29.0 (17e4e14).
+- **Fountain's docs** were read on `fountain.fm` on 21 December 2026:
+  - the docs index (`docs.md`), Getting started, Connect your agent and Archive
+    search;
+  - the pages for Search Content, Lookup Podcast GUIDs, Load Content, Load Content
+    Children and Load Transcript;
+  - the ContentHit, ContentID and ContentType models;
+  - the terms of use (last updated 4 November 2026).
+
+  No request was made to `api.fountain.fm`.
 - **NIP-F4, NIP-51, NIP-73, NIP-22, NIP-38 and NIP-44** were read on 18 December
   2026. None had changed by 6de9d24, the head on 21 December.
 - **The value-split rules** (shares, fees, the one-minute interval, playback
