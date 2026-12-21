@@ -8,6 +8,7 @@
   const video = document.getElementById('stream-video');
   const musicCore = typeof SidecarMusic !== 'undefined' ? SidecarMusic : null;
   const radioCore = typeof SidecarRadio !== 'undefined' ? SidecarRadio : null;
+  const podcastCore = typeof SidecarPodcast !== 'undefined' ? SidecarPodcast : null;
   const musicModel = musicCore ? new musicCore.MusicDirectory(1500) : null;
   const musicDeck = document.getElementById('stream-music-deck');
   const audio = document.getElementById('stream-audio');
@@ -134,6 +135,20 @@
   let radioMode = false, radioStation = null, radioQueue = [], radioQueueIndex = -1, radioCandidateIndex = 0, radioHls = null;
   let radioNowPlaying = '', radioNowTimer = null, radioNowAbort = null, radioRecordedRun = -1;
   let recentRadioStations = [], radioRecentRevision = 0;
+  // PODCASTS: a third kind of audio in the same deck, from feeds the listener adds. The shows, a
+  // few recent episodes of each, where each episode was left, and the speed stay in this browser.
+  let podcastMode = false, podcastEpisode = null, podcastCandidates = [], podcastCandidateIndex = 0;
+  let podcastResumeAt = 0, podcastLastSave = 0;
+  let podcastShows = [], podcastShowsRevision = 0, podcastCache = {}, podcastPositions = {}, podcastPositionsRevision = 0, podcastRate = 1;
+  let podcastShowsWritten = '', podcastCacheWritten = '';
+  let podcastView = 'latest', podcastQuery = '', podcastNotice = '';
+  let podcastDetail = null, podcastDetailInfo = null, podcastDetailEpisodes = null, podcastDetailBusy = false, podcastDetailError = '', podcastDetailAbort = null;
+  let podcastRefresh = null; // { abort, total } while feeds are being checked
+  let podcastAddBusy = false, podcastAddOpen = false, podcastUnsubscribeArmed = false, podcastUnsubscribeTimer = null;
+  let podcastControls = null, podcastSearchInput = null, podcastSubRow = null, podcastAddToggle = null, podcastAddBar = null, podcastAddInput = null, podcastAddBtn = null, podcastFileInput = null;
+  const podcastFailures = new Map(); // show key -> when its feed last failed, so a dead feed is not asked every time
+  const PODCAST_STALE_MS = 30 * 60 * 1000;
+  const PODCAST_BACK = 15, PODCAST_FORWARD = 30;
   let radioTag = '', radioCountry = '', radioTags = null, radioCountries = null, radioFiltersLoading = false;
   let musicStatusEnabled = false;
   let jukeboxMode = false, jukeboxPending = false, jukeboxErrors = 0, jukeboxFavorites = false;
@@ -243,6 +258,10 @@
   }
   function stop() {
     chat?.close();details?.set(null);
+    // The place is kept before the audio lets go of it: stopping, switching to anything else and
+    // closing the panel (pagehide) all come through here.
+    if (podcastMode) savePodcastPosition();
+    podcastMode = false; podcastEpisode = null; podcastCandidates = []; podcastCandidateIndex = 0; podcastResumeAt = 0;
     selectedHost = null; selectedEvent = null;
     musicMode = false; musicQueue = []; musicQueueIndex = -1; musicSeeking = false;
     radioMode = false; radioStation = null; radioQueue = []; radioQueueIndex = -1; radioCandidateIndex = 0;
@@ -259,13 +278,14 @@
     document.getElementById('stream-zap-total').hidden = true;
     document.getElementById('stream-info').hidden = true;
     document.getElementById('stream-viewers').hidden = true;
-    root.classList.remove('stream-pip', 'stream-music', 'stream-radio', 'stream-audio-playing', 'stream-yule');
+    root.classList.remove('stream-pip', 'stream-music', 'stream-radio', 'stream-podcast', 'stream-audio-playing', 'stream-yule');
     yuleCrackle?.stop(); video.loop = false;
     generation++;
     if (hls) { hls.destroy(); hls = null; }
     if (radioHls) { radioHls.destroy(); radioHls = null; }
     video.pause(); video.removeAttribute('src'); video.load(); video.hidden = true;
-    if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); }
+    if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); audio.defaultPlaybackRate = 1; audio.playbackRate = 1; }
+    if (typeof syncPodcastDeck === 'function') syncPodcastDeck();
     if (musicDeck) musicDeck.hidden = true;
     if (typeof setDeckMonogram === 'function') setDeckMonogram('');
     if (typeof musicStatusRow !== 'undefined' && musicStatusRow) musicStatusRow.hidden = true;
@@ -592,6 +612,9 @@
   const musicPrevBtn = document.getElementById('stream-music-prev');
   const musicPlayBtn = document.getElementById('stream-music-play');
   const musicNextBtn = document.getElementById('stream-music-next');
+  const musicBackBtn = document.getElementById('stream-music-back');
+  const musicForwardBtn = document.getElementById('stream-music-forward');
+  const musicRateBtn = document.getElementById('stream-music-rate');
   const musicDeckFavoriteBtn = document.getElementById('stream-music-favorite');
   const musicDeckJukeboxBtn = document.getElementById('stream-music-jukebox');
   const musicStatusRow = document.getElementById('stream-music-status');
@@ -752,7 +775,7 @@
 
   function syncMusicStatusRow() {
     const wasHidden = musicStatusRow ? musicStatusRow.hidden : (musicBadge ? musicBadge.hidden : true);
-    const showTrackStatus = musicMode && !radioMode;
+    const showTrackStatus = musicMode && !radioMode && !podcastMode;
     const showWavlake = showTrackStatus && !!selectedEvent?.wavlakeHosted;
     const showJukebox = showTrackStatus && jukeboxMode;
     if (musicSourceBadge) {
@@ -904,6 +927,7 @@
       musicPlayBtn.setAttribute('aria-label', label);
       musicPlayBtn.title = label;
     }
+    if (podcastMode) { paintPodcastRate(); return; }
     if (radioMode) {
       if (musicPrevBtn) musicPrevBtn.disabled = !(radioQueueIndex > 0);
       if (musicNextBtn) musicNextBtn.disabled = !(radioQueueIndex >= 0 && radioQueueIndex + 1 < radioQueue.length);
@@ -919,7 +943,7 @@
     const cur = Number.isFinite(audio.currentTime) ? Math.max(0, audio.currentTime) : 0;
     const dur = Number.isFinite(audio.duration) && audio.duration > 0
       ? audio.duration
-      : (selectedEvent?.duration || 0);
+      : (selectedEvent?.duration || podcastEpisode?.duration || 0);
     if (musicElapsed) musicElapsed.textContent = formatMusicTime(cur);
     if (musicDuration) musicDuration.textContent = formatMusicTime(dur);
     if (musicSeek && !musicSeeking) {
@@ -932,6 +956,9 @@
 
   function stepMusicQueue(delta) {
     if (!musicMode) return;
+    // An episode has no next track: previous and next (the media keys, a headset's double tap)
+    // skip back and forward in it, as podcast players do.
+    if (podcastMode) { skipPodcast(delta < 0 ? -PODCAST_BACK : PODCAST_FORWARD); return; }
     if (radioMode) {
       const nextIdx = radioQueueIndex + delta;
       if (nextIdx >= 0 && nextIdx < radioQueue.length) {
@@ -964,7 +991,7 @@
     if (typeof navigator === 'undefined' || !navigator.mediaSession) return;
     try { navigator.mediaSession.playbackState = 'none'; } catch (_) {}
     try { navigator.mediaSession.metadata = null; } catch (_) {}
-    for (const action of ['play', 'pause', 'previoustrack', 'nexttrack', 'seekto']) {
+    for (const action of ['play', 'pause', 'previoustrack', 'nexttrack', 'seekto', 'seekbackward', 'seekforward']) {
       try { navigator.mediaSession.setActionHandler(action, null); } catch (_) {}
     }
   }
@@ -989,6 +1016,14 @@
         paintMusicProgress();
       });
     } catch (_) {}
+    // Skip back and forward exist for episodes only; elsewhere they are handed back.
+    for (const [action, seconds] of [['seekbackward', -PODCAST_BACK], ['seekforward', PODCAST_FORWARD]]) {
+      try {
+        navigator.mediaSession.setActionHandler(action, podcastMode
+          ? (details) => skipPodcast(Math.sign(seconds) * (Number(details?.seekOffset) > 0 ? Number(details.seekOffset) : Math.abs(seconds)))
+          : null);
+      } catch (_) {}
+    }
   }
 
   function loadRadioCandidate(run) {
@@ -1469,6 +1504,177 @@
     loadRadioCandidate(run);
   }
 
+  // ---- Podcasts: playback ----------------------------------------------------------------
+  // An episode plays through the same audio element and deck as a track or a station. Previous
+  // and next become skip back and forward, a speed button joins them, and the place is kept.
+  function podcastShowFor(ep) {
+    return (ep && podcastShows.find(show => show.key === ep.showKey)) || null;
+  }
+  function playEpisode(ep, queue, opts = {}) {
+    if (!enabled || (isLocked() && !opts.queueStep) || !ep || !podcastCore) return;
+    // The https address first; an http-only host is the fallback, as Radio does.
+    const candidates = podcastCore.mediaCandidates(ep.url);
+    if (!candidates.length) { directoryError(t('Episode audio unavailable.')); return; }
+    const keepList = !opts.closeList && radioListOpen();
+    clearTimeout(feedCloseTimer);
+    if (!keepList) directory.classList.remove('is-open', 'is-closing');
+    stop();
+    if (!keepList) { root.append(directory); directory.classList.remove('stream-idle-directory'); }
+    const run = generation;
+    const show = podcastShowFor(ep);
+    musicMode = true;
+    podcastMode = true;
+    podcastEpisode = ep;
+    podcastCandidates = candidates;
+    podcastCandidateIndex = 0;
+    podcastResumeAt = podcastCore.resumePoint(podcastPositions[ep.key]);
+    selectedHost = null;
+    selectedEvent = null;
+    const showTitle = show?.title || ep.showTitle || '';
+    const showImage = show?.image || ep.showImage || '';
+    const image = ep.image || showImage;
+    const link = ep.link || show?.link || '';
+    document.getElementById('stream-info').hidden = false;
+    const hostLink = document.getElementById('stream-host');
+    if (show?.link) hostLink.href = show.link; else hostLink.removeAttribute('href');
+    document.getElementById('stream-host-name').textContent = showTitle || t('Podcast');
+    const avatar = document.getElementById('stream-host-image');
+    avatar.hidden = true;
+    avatar.onload = () => { if (run === generation) avatar.hidden = false; };
+    avatar.onerror = () => { avatar.hidden = true; };
+    if (showImage) avatar.src = showImage; else avatar.removeAttribute('src');
+    document.getElementById('stream-viewers').hidden = true;
+    setDeckMonogram('');
+    if (musicArt) {
+      musicArt.hidden = true;
+      musicArt.onload = () => { if (run === generation) musicArt.hidden = false; };
+      musicArt.onerror = () => { musicArt.hidden = true; };
+      if (image) musicArt.src = image; else musicArt.removeAttribute('src');
+    }
+    if (musicOpenLink) {
+      if (link) {
+        musicOpenLink.href = link;
+        musicOpenLink.title = t('Open episode page');
+        musicOpenLink.setAttribute('aria-label', t('Open episode page'));
+        musicOpenLink.hidden = false;
+      } else {
+        musicOpenLink.removeAttribute('href');
+        musicOpenLink.hidden = true;
+      }
+    }
+    if (musicProgressRow) musicProgressRow.hidden = false;
+    if (radioLiveRow) radioLiveRow.hidden = true;
+    const liveLabel = root.querySelector('.stream-live-label');
+    if (liveLabel) liveLabel.textContent = t('Podcasts');
+    root.classList.remove('stream-replay', 'stream-radio');
+    root.classList.add('stream-music', 'stream-podcast', 'stream-playing');
+    selected = true;
+    document.getElementById('stream-stop').hidden = false;
+    video.hidden = true;
+    if (musicDeck) musicDeck.hidden = false;
+    expand.hidden = true;
+    title.textContent = ep.title || t('Untitled episode');
+    title.setAttribute('title', title.textContent);
+    details?.set({ title: ep.title || '', summary: ep.description || '', categories: [], externalUrl: link });
+    measureTitle();
+    message(t('Connecting…'));
+    if (keepList) { setFeedExpanded(true); queueDirectoryPaint(); }
+    else { directory.hidden = true; setFeedExpanded(false); disconnect(); }
+    syncVisibility();
+    syncJukeboxUi();
+    syncMusicFavoriteBtn();
+    syncPodcastDeck();
+    paintMusicProgress();
+    updateMediaSession({ title: ep.title || t('Untitled episode'), artist: showTitle, image });
+    loadPodcastCandidate(run);
+  }
+  function loadPodcastCandidate(run) {
+    if (!podcastMode || run !== generation || !audio) return;
+    const url = podcastCandidates[podcastCandidateIndex];
+    if (!url) { message(t('Episode unavailable. Try again later.')); return; }
+    // Loading a source resets the speed to the default, so the default is the chosen speed.
+    audio.defaultPlaybackRate = podcastRate;
+    audio.src = url;
+    audio.playbackRate = podcastRate;
+    audio.play().catch(() => { if (run === generation) message(t('Press Play to listen.')); });
+  }
+  function tryNextPodcastCandidate(run) {
+    if (!podcastMode || run !== generation) return;
+    podcastCandidateIndex++;
+    if (podcastCandidateIndex < podcastCandidates.length) { loadPodcastCandidate(run); return; }
+    message(t('Episode unavailable. Try again later.'));
+  }
+  // A saved place is picked up once the episode knows how long it is.
+  function applyPodcastResume() {
+    if (!podcastMode || !audio || !(podcastResumeAt > 0)) return;
+    const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
+    const at = dur ? Math.min(podcastResumeAt, Math.max(0, dur - 5)) : podcastResumeAt;
+    podcastResumeAt = 0;
+    try { audio.currentTime = at; } catch (_) {}
+    paintMusicProgress();
+  }
+  function skipPodcast(seconds) {
+    if (!podcastMode || !audio || !Number.isFinite(audio.currentTime)) return;
+    const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : Infinity;
+    podcastResumeAt = 0;
+    audio.currentTime = Math.max(0, Math.min(dur, audio.currentTime + seconds));
+    paintMusicProgress();
+  }
+  function savePodcastPosition(ended = false, { repaint = false } = {}) {
+    if (!podcastMode || !podcastEpisode || !podcastCore || !audio) return;
+    // Until the saved place is reached the clock still reads 0, and writing that would lose it.
+    if (podcastResumeAt > 0 && !ended) return;
+    const position = Number(audio.currentTime);
+    const prev = podcastPositions[podcastEpisode.key];
+    if (!ended && (!Number.isFinite(position) || (position < 1 && !prev))) return;
+    const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : podcastEpisode.duration;
+    podcastPositions = podcastCore.recordPosition(podcastPositions, podcastEpisode.key, { position, duration, ended });
+    podcastLastSave = Date.now();
+    podcastPositionsRevision++;
+    const value = podcastPositions;
+    try {
+      if (savedStorage) savedStorage.set({ [podcastCore.POSITIONS_KEY]: value }).catch(() => {});
+      else localStorage.setItem(podcastCore.POSITIONS_KEY, JSON.stringify(value));
+    } catch (_) { /* The place is kept in memory; the next save tries again. */ }
+    // The list is rebuilt when an episode becomes played, or on a pause, when the row's time
+    // left is worth bringing up to date; not every ten seconds while it plays.
+    if ((repaint || !!value[podcastEpisode.key]?.done !== !!prev?.done) && category === 'podcasts' && !directory.hidden) queueDirectoryPaint();
+  }
+  function paintPodcastRate() {
+    if (!musicRateBtn) return;
+    const rate = SidecarI18n.fmtNum(podcastRate);
+    musicRateBtn.textContent = t('{{rate}}×', { rate });
+    const label = t('Playback speed: {{rate}}×', { rate });
+    musicRateBtn.setAttribute('aria-label', label);
+    musicRateBtn.title = label;
+  }
+  function setPodcastRate(rate) {
+    podcastRate = podcastCore ? podcastCore.normalizeRate(rate) : 1;
+    if (audio && podcastMode) { audio.defaultPlaybackRate = podcastRate; audio.playbackRate = podcastRate; }
+    paintPodcastRate();
+  }
+  function syncPodcastDeck() {
+    for (const btn of [musicPrevBtn, musicNextBtn]) if (btn) btn.hidden = podcastMode;
+    for (const btn of [musicBackBtn, musicForwardBtn, musicRateBtn]) if (btn) btn.hidden = !podcastMode;
+    if (podcastMode) paintPodcastRate();
+  }
+  for (const [btn, label] of [
+    [musicBackBtn, tn('Back {{count}} second', 'Back {{count}} seconds', PODCAST_BACK)],
+    [musicForwardBtn, tn('Forward {{count}} second', 'Forward {{count}} seconds', PODCAST_FORWARD)],
+  ]) {
+    if (btn) { btn.setAttribute('aria-label', label); btn.title = label; }
+  }
+  musicBackBtn?.addEventListener('click', () => skipPodcast(-PODCAST_BACK));
+  musicForwardBtn?.addEventListener('click', () => skipPodcast(PODCAST_FORWARD));
+  musicRateBtn?.addEventListener('click', () => {
+    if (!podcastMode || !podcastCore) return;
+    setPodcastRate(podcastCore.nextRate(podcastRate));
+    try {
+      if (savedStorage) savedStorage.set({ [podcastCore.RATE_KEY]: podcastRate }).catch(() => {});
+      else localStorage.setItem(podcastCore.RATE_KEY, JSON.stringify(podcastRate));
+    } catch (_) {}
+  });
+
   function playMusic(track, queue, opts = {}) {
     if (!enabled || (isLocked() && !opts.queueStep) || !track || !musicCore) return;
     if (track.isPreview) {
@@ -1616,6 +1822,7 @@
       syncEntryStreaming();
       if (typeof navigator !== 'undefined' && navigator.mediaSession) { try { navigator.mediaSession.playbackState = 'paused'; } catch (_) {} }
       if (!audio.ended) scheduleMusicStatusClear(60000);
+      if (podcastMode && !audio.ended) savePodcastPosition(false, { repaint: true });
     });
     audio.addEventListener('waiting', () => { if (musicMode && selected) message(t('Buffering…')); });
     audio.addEventListener('error', () => {
@@ -1623,6 +1830,10 @@
       if (!musicMode || !selected) return;
       if (radioMode) {
         tryNextRadioCandidate(generation);
+        return;
+      }
+      if (podcastMode) {
+        tryNextPodcastCandidate(generation);
         return;
       }
       if (jukeboxMode && jukeboxErrors < 3) {
@@ -1634,6 +1845,10 @@
       message(t('Track unavailable. Choose another track or try again.'));
     });
     audio.addEventListener('loadedmetadata', paintMusicProgress);
+    audio.addEventListener('loadedmetadata', applyPodcastResume);
+    // While an episode plays, its place is kept every ten seconds, so a crash or a closed window
+    // loses at most that.
+    audio.addEventListener('timeupdate', () => { if (podcastMode && !audio.seeking && Date.now() - podcastLastSave > 10000) savePodcastPosition(); });
     audio.addEventListener('durationchange', paintMusicProgress);
     audio.addEventListener('timeupdate', paintMusicProgress);
     audio.addEventListener('ended', () => {
@@ -1641,6 +1856,9 @@
       if (!musicMode || !selected) return;
       paintMusicTransport();
       if (radioMode) return;
+      // An episode that ends is marked played. Nothing plays next on its own: the next episode of
+      // a show is a choice, not a queue.
+      if (podcastMode) { savePodcastPosition(true); return; }
       // Never cascade through abrupt micro-tracks (<5s).
       const abrupt = Number.isFinite(audio.duration) && audio.duration > 0 && audio.duration < 5;
       if (abrupt && !jukeboxMode) return;
@@ -1683,7 +1901,7 @@
     }
   });
   musicDeckJukeboxBtn?.addEventListener('click', () => {
-    if (!musicMode || radioMode) return;
+    if (!musicMode || radioMode || podcastMode) return;
     if (jukeboxMode) stopJukebox();
     else startJukebox(false);
   });
@@ -1916,7 +2134,7 @@
   }
   let historyPaging=false;
   function canLoadHistory() {
-    return !savedOnly && category!=='live' && category!=='music' && model.events.size<2000 && !relays.every(relay=>historyCursors.get(relay)===null);
+    return !savedOnly && category!=='live' && category!=='music' && category!=='podcasts' && model.events.size<2000 && !relays.every(relay=>historyCursors.get(relay)===null);
   }
   // Fetch the next batch of history for the list that has run out of known streams. Bounded: a
   // sparse history cannot trigger an unlimited scan, and a scan that finds nothing stops and asks.
@@ -3191,10 +3409,11 @@
   }
   function syncDirectorySaveButtons() {
     const inRadio = category === 'music' && !!musicCore;
+    const inPodcasts = category === 'podcasts' && !!podcastCore;
     const savedBtn = document.getElementById('stream-saved-toggle');
     const favBtn = document.getElementById('stream-favorites-toggle');
     if (savedBtn) {
-      savedBtn.hidden = inRadio;
+      savedBtn.hidden = inRadio || inPodcasts;
       savedBtn.setAttribute('aria-pressed', String(!inRadio && savedOnly));
     }
     if (favBtn) {
@@ -3333,7 +3552,9 @@
     paintYuleCard();
     paintStreamFilter();
     if (musicControls) musicControls.hidden = true;
+    if (podcastControls) podcastControls.hidden = true;
     syncDirectorySaveButtons();
+    if (category === 'podcasts' && podcastCore) { paintPodcasts(); return; }
     if (category === 'music' && !savedOnly && musicCore) { paintMusic(); return; }
     const more = document.getElementById('stream-more-list');
     const actions=directory.querySelector('.stream-directory-actions');
@@ -3406,6 +3627,13 @@
   document.getElementById('stream-host').addEventListener('click', openHostProfile);
   function discover(resetHistory=false) {
     if (!enabled || isLocked()) return;
+    if (category === 'podcasts' && podcastCore) {
+      disconnect();
+      paint();
+      // Refresh asks every feed again; opening the list asks only the ones not checked lately.
+      refreshPodcasts(resetHistory);
+      return;
+    }
     if (category === 'music' && !savedOnly && musicCore) {
       disconnect();
       if (musicFavoritesOnly) {
@@ -3564,9 +3792,9 @@
     return svg;
   }
   const filters=document.createElement('div');filters.className='stream-category-tabs';filters.setAttribute('role','group');filters.setAttribute('aria-label',t('Stream categories'));
-  const categoryTabs = musicCore
-    ? [['live',t('Live')],['upcoming',t('Upcoming')],['past',t('Past')],['music',t('Music')],...(radioCore?[['radio',t('Radio')]]:[])]
-    : [['live',t('Live')],['upcoming',t('Upcoming')],['past',t('Past')]];
+  const categoryTabs = [['live',t('Live')],['upcoming',t('Upcoming')],['past',t('Past')],
+    ...(musicCore ? [['music',t('Music')],...(radioCore?[['radio',t('Radio')]]:[])] : []),
+    ...(podcastCore ? [['podcasts',t('Podcasts')]] : [])];
   for(const [value,label] of categoryTabs) {
     const button=document.createElement('button');button.type='button';
     button.setAttribute('data-category', value);
@@ -3584,9 +3812,13 @@
       if (value === 'radio') { if (musicSubFilter !== 'stations') lastTrackSubFilter = musicSubFilter; musicSubFilter = 'stations'; }
       else if (value === 'music' && musicSubFilter === 'stations') musicSubFilter = lastTrackSubFilter;
       directoryError('');category=(value==='radio'?'music':value);detailItem=null;savedOnly=false;moreOpen=false;paintMoreToggle();resetReveal();musicFavoritesOnly=false;musicReleaseDetail=null;
+      closePodcastShow();podcastNotice='';
       syncDirectorySaveButtons();updateBackup();
       paintCategoryTabs();
-      if (value === 'music' || value === 'radio') {
+      if (value === 'podcasts') {
+        // Feeds come from their own hosts, not relays: the stream subscription is let go.
+        disconnect(); paint(); refreshPodcasts(false);
+      } else if (value === 'music' || value === 'radio') {
         if (musicSubFilter === 'stations' && radioCore) {
           if (!radioSearchLoaded) runRadioSearch(radioSearchQuery);
           else paint();
@@ -3643,7 +3875,7 @@
   function restartStreamList(){reveal.main=reveal.more=REVEAL_BATCH;historyStalled=false;directoryContent.scrollTop=0;}
   function paintStreamFilter(){
     if(!streamFilterBuilt)return;
-    streamSearchBlock.hidden=!!detailItem || (category==='music' && !savedOnly && !!musicCore);
+    streamSearchBlock.hidden=!!detailItem || (category==='music' && !savedOnly && !!musicCore) || (category==='podcasts' && !!podcastCore);
     streamFilterControl.paint();
     streamFilterPills.hidden=!streamFilterControl.open;
     for(const pill of streamFilterPillList)pill.setAttribute('aria-pressed',String(pill.getAttribute('data-filter')===streamFilter));
@@ -3930,6 +4162,587 @@
       subRow, filterRow, musicGenrePanel, musicGenreChips, ...(radioFilterRow ? [radioFilterRow, radioTagPanel, radioTagChips] : []));
     directory.insertBefore(musicControls, list);
   }
+  // ---- Podcasts: the list ------------------------------------------------------------------
+  // Latest (the newest episodes of every show), Shows (the shows themselves) and one show's
+  // episodes. A show is added by its feed address or from an OPML file another app exported.
+  if (podcastCore) {
+    podcastControls = document.createElement('div');
+    podcastControls.className = 'stream-music-controls stream-podcast-controls';
+    podcastControls.hidden = true;
+    const searchRow = document.createElement('div');
+    searchRow.className = 'stream-directory-search-row';
+    podcastSearchInput = document.createElement('input');
+    podcastSearchInput.type = 'search'; podcastSearchInput.className = 'stream-music-search';
+    podcastSearchInput.placeholder = t('Filter episodes and shows…');
+    podcastSearchInput.setAttribute('aria-label', t('Filter episodes and shows'));
+    podcastSearchInput.autocomplete = 'off'; podcastSearchInput.spellcheck = false;
+    podcastSearchInput.addEventListener('input', () => { podcastQuery = podcastSearchInput.value; resetReveal(); paint(); });
+    podcastSearchInput.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' || !pastedFeedUrl(podcastSearchInput.value)) return;
+      event.preventDefault();
+      addPodcastFromInput(podcastSearchInput.value);
+    });
+    // + shows and hides the row for adding a show by its feed address or an OPML file.
+    podcastAddToggle = document.createElement('button');
+    podcastAddToggle.type = 'button';
+    podcastAddToggle.className = 'stream-directory-filter-toggle stream-radio-add-toggle';
+    podcastAddToggle.setAttribute('aria-label', t('Add a show'));
+    podcastAddToggle.title = t('Add a show');
+    podcastAddToggle.setAttribute('aria-expanded', 'false');
+    podcastAddToggle.setAttribute('aria-controls', 'stream-podcast-add');
+    podcastAddToggle.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+    podcastAddToggle.addEventListener('click', () => {
+      podcastAddOpen = !podcastAddOpen;
+      syncPodcastControls();
+      if (podcastAddOpen) podcastAddInput?.focus();
+    });
+    podcastAddBar = document.createElement('form');
+    podcastAddBar.className = 'stream-radio-add';
+    podcastAddBar.id = 'stream-podcast-add';
+    podcastAddBar.hidden = true;
+    podcastAddInput = document.createElement('input');
+    podcastAddInput.type = 'text';
+    podcastAddInput.inputMode = 'url';
+    podcastAddInput.className = 'stream-radio-add-url';
+    podcastAddInput.placeholder = t('Paste a podcast feed address…');
+    podcastAddInput.setAttribute('aria-label', t('Podcast feed address'));
+    podcastAddInput.autocomplete = 'off';
+    podcastAddInput.spellcheck = false;
+    podcastFileInput = document.createElement('input');
+    podcastFileInput.type = 'file';
+    podcastFileInput.accept = '.opml,.xml,text/x-opml,text/xml,application/xml';
+    podcastFileInput.hidden = true;
+    podcastFileInput.addEventListener('change', () => {
+      const file = podcastFileInput.files?.[0];
+      podcastFileInput.value = '';
+      if (file) importPodcastOpml(file);
+    });
+    const importBtn = document.createElement('button');
+    importBtn.type = 'button';
+    importBtn.className = 'stream-radio-import';
+    importBtn.title = t('Import an OPML file');
+    importBtn.setAttribute('aria-label', importBtn.title);
+    importBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>';
+    importBtn.addEventListener('click', () => podcastFileInput.click());
+    podcastAddBtn = document.createElement('button');
+    podcastAddBtn.type = 'submit';
+    podcastAddBtn.className = 'stream-radio-add-btn';
+    podcastAddBtn.textContent = t('Add');
+    podcastAddBar.addEventListener('submit', event => {
+      event.preventDefault();
+      addPodcastFromInput(podcastAddInput.value);
+    });
+    podcastAddBar.append(podcastAddInput, podcastFileInput, importBtn, podcastAddBtn);
+    podcastSubRow = document.createElement('div');
+    podcastSubRow.className = 'stream-music-subfilters';
+    podcastSubRow.setAttribute('role', 'group');
+    podcastSubRow.setAttribute('aria-label', t('Podcast views'));
+    for (const [view, label] of [['latest', t('Latest')], ['shows', t('Shows')]]) {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'stream-music-subfilter'; btn.textContent = label;
+      btn.dataset.podcastView = view;
+      btn.addEventListener('click', () => { podcastView = view; podcastNotice = ''; closePodcastShow(); directoryError(''); resetReveal(); paint(); });
+      podcastSubRow.append(btn);
+    }
+    searchRow.append(podcastSearchInput, podcastAddToggle);
+    podcastControls.append(searchRow, podcastAddBar, podcastSubRow);
+    directory.insertBefore(podcastControls, list);
+  }
+  function syncPodcastControls() {
+    if (!podcastControls) return;
+    if (podcastSearchInput && podcastSearchInput.value !== podcastQuery) podcastSearchInput.value = podcastQuery;
+    podcastAddToggle?.setAttribute('aria-expanded', String(podcastAddOpen));
+    if (podcastAddBar) podcastAddBar.hidden = !podcastAddOpen;
+    if (podcastAddBtn) podcastAddBtn.disabled = podcastAddBusy;
+    for (const btn of podcastSubRow?.children || []) btn.setAttribute('aria-pressed', String(btn.dataset.podcastView === podcastView));
+  }
+  // A feed address typed or pasted into the filter: offered as a show to add, not filtered for.
+  function pastedFeedUrl(value) {
+    const text = String(value || '').trim();
+    return podcastCore && /^(?:https?|feed|pcast|itpc|podcast):/i.test(text) ? podcastCore.safeFeedUrl(text) : null;
+  }
+  function podcastMicIcon() {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.7', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(k, v);
+    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    for (const [k, v] of Object.entries({ x: '9', y: '2.5', width: '6', height: '11', rx: '3' })) rect.setAttribute(k, v);
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'M5 10.5a7 7 0 0 0 14 0M12 17.5V21M8.5 21h7');
+    svg.append(rect, path);
+    return svg;
+  }
+  function podcastThumb(src) {
+    const thumb = document.createElement('span');
+    thumb.className = 'stream-music-thumb';
+    thumb.setAttribute('aria-hidden', 'true');
+    thumb.append(podcastMicIcon());
+    if (src) {
+      // Hidden until it loads: a broken image shows the microphone instead.
+      const img = document.createElement('img');
+      img.alt = ''; img.loading = 'eager'; img.referrerPolicy = 'no-referrer'; img.hidden = true;
+      img.addEventListener('load', () => { img.hidden = false; });
+      img.addEventListener('error', () => { img.hidden = true; });
+      img.src = src;
+      thumb.append(img);
+    }
+    return thumb;
+  }
+  function podcastMinutes(seconds) {
+    return SidecarI18n.fmtNum(Math.max(1, Math.round(seconds / 60)), { style: 'unit', unit: 'minute', unitDisplay: 'short' });
+  }
+  function podcastDate(ms) {
+    if (!ms) return '';
+    const date = new Date(ms);
+    return SidecarI18n.fmtDate(date, date.getFullYear() === new Date().getFullYear() ? { month: 'short', day: 'numeric' } : { dateStyle: 'medium' });
+  }
+  // How long, how much is left, or that it was heard to the end.
+  function episodeProgressText(ep) {
+    const entry = podcastPositions[ep.key];
+    if (entry?.done) return t('Played');
+    const total = entry?.d || ep.duration || 0;
+    if (entry && entry.t > 0 && total > entry.t) return t('{{time}} left', { time: podcastMinutes(total - entry.t) });
+    return total > 0 ? podcastMinutes(total) : '';
+  }
+  // A row's second line: the show's or author's name, which the feed wrote and so takes its own
+  // direction, then the date and time, which follow the interface's.
+  function podcastMeta(name, ...parts) {
+    const meta = document.createElement('span');
+    meta.className = 'stream-result-time stream-podcast-meta';
+    const bits = [];
+    if (name) { const who = document.createElement('span'); who.dir = 'auto'; who.textContent = name; bits.push(who); }
+    // A date or a time left moves to the next line whole, never split as "21 / min left".
+    for (const part of parts) if (part) { const bit = document.createElement('span'); bit.className = 'stream-podcast-meta-part'; bit.textContent = part; bits.push(bit); }
+    bits.forEach((bit, i) => { if (i) meta.append(' · '); meta.append(bit); });
+    return meta;
+  }
+  function buildEpisodeRow(ep, queue, { showName = true } = {}) {
+    const row = document.createElement('div');
+    row.className = 'stream-row stream-music-row stream-podcast-row';
+    const entry = podcastPositions[ep.key];
+    if (podcastMode && podcastEpisode?.key === ep.key) row.classList.add('is-active');
+    if (entry?.done) row.classList.add('is-played');
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'stream-result stream-music-result';
+    button.append(podcastThumb(ep.image || ep.showImage));
+    const copy = document.createElement('span'); copy.className = 'stream-result-copy';
+    const label = document.createElement('span'); label.className = 'stream-result-title'; label.dir = 'auto';
+    label.textContent = ep.title || t('Untitled episode');
+    const meta = podcastMeta(showName ? ep.showTitle : '', podcastDate(ep.published), episodeProgressText(ep));
+    copy.append(label, meta);
+    const total = entry?.d || ep.duration || 0;
+    if (entry && !entry.done && entry.t > 0 && total > 0) {
+      const bar = document.createElement('span');
+      bar.className = 'stream-podcast-progress';
+      bar.style.setProperty('--progress', Math.round(podcastCore.progressOf({ ...entry, d: total }) * 100) + '%');
+      copy.append(bar);
+    }
+    button.append(copy);
+    button.title = [label.textContent, meta.textContent].filter(Boolean).join(' — ');
+    button.addEventListener('click', () => playEpisode(ep, queue));
+    row.append(button);
+    return row;
+  }
+  function buildShowRow(show) {
+    const row = document.createElement('div');
+    row.className = 'stream-row stream-music-row stream-podcast-row';
+    if (podcastMode && podcastEpisode?.showKey === show.key) row.classList.add('is-active');
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'stream-result stream-music-result';
+    button.append(podcastThumb(show.image));
+    const copy = document.createElement('span'); copy.className = 'stream-result-copy';
+    const label = document.createElement('span'); label.className = 'stream-result-title'; label.dir = 'auto';
+    let host = '';
+    try { host = new URL(show.feedUrl).hostname; } catch (_) {}
+    label.textContent = show.title || host;
+    const newest = podcastCache[show.key]?.episodes?.[0];
+    const meta = podcastFailures.has(show.key) && !newest
+      ? podcastMeta('', t('Could not check this feed'))
+      : podcastMeta(show.author, newest ? podcastDate(newest.published) : '');
+    copy.append(label, meta);
+    button.append(copy);
+    button.title = [label.textContent, meta.textContent].filter(Boolean).join(' — ');
+    button.addEventListener('click', () => openPodcastShow(show));
+    row.append(button);
+    return row;
+  }
+  function podcastEmpty(text) {
+    const p = document.createElement('p');
+    p.className = 'stream-empty';
+    p.setAttribute('role', 'status');
+    p.textContent = text;
+    return p;
+  }
+  // What sits above the list: a pasted address to add, a note from an import, feeds being checked.
+  function podcastLead() {
+    const nodes = [];
+    const pasted = pastedFeedUrl(podcastQuery);
+    if (pasted) {
+      const add = document.createElement('button');
+      add.type = 'button';
+      add.className = 'primary';
+      add.textContent = t('Add this show');
+      add.disabled = podcastAddBusy;
+      add.addEventListener('click', () => addPodcastFromInput(pasted));
+      nodes.push(add);
+    }
+    const note = podcastNotice || (podcastRefresh ? tn('Checking {{count}} show for new episodes…', 'Checking {{count}} shows for new episodes…', podcastRefresh.total) : '');
+    if (note) {
+      const p = document.createElement('p');
+      p.className = 'stream-podcast-status';
+      p.setAttribute('role', 'status');
+      p.textContent = note;
+      nodes.push(p);
+    }
+    if (!nodes.length) return [];
+    const lead = document.createElement('div');
+    lead.className = 'stream-podcast-lead';
+    lead.append(...nodes);
+    return [lead];
+  }
+  function podcastQueryMatches(text) {
+    const q = podcastQuery.trim().toLocaleLowerCase();
+    return !q || pastedFeedUrl(podcastQuery) !== null || String(text || '').toLocaleLowerCase().includes(q);
+  }
+  function paintPodcasts() {
+    const more = document.getElementById('stream-more-list');
+    const actions = directory.querySelector('.stream-directory-actions');
+    more.replaceChildren(); more.hidden = true;
+    document.getElementById('stream-more-toggle').hidden = true;
+    foot.more.hidden = true;
+    if (podcastControls) podcastControls.hidden = !!podcastDetail;
+    actions.hidden = !!podcastDetail;
+    syncPodcastControls();
+    if (podcastDetail) { drawPodcastShow(); return; }
+    const nodes = podcastLead();
+    let total = 0;
+    if (!podcastShows.length) {
+      nodes.push(podcastEmpty(t('Add a show by its feed address, or import an OPML file from another podcast app.')));
+    } else if (podcastView === 'shows') {
+      const shows = podcastShows.filter(show => podcastQueryMatches(show.title + '\n' + show.author));
+      total = shows.length;
+      const head = document.createElement('div');
+      head.className = 'stream-favorites-section-head';
+      const heading = document.createElement('p'); heading.className = 'stream-radio-section-heading'; heading.textContent = t('Your shows');
+      const exportBtn = document.createElement('button');
+      exportBtn.type = 'button';
+      exportBtn.className = 'stream-favorites-action';
+      exportBtn.textContent = t('Export OPML');
+      exportBtn.addEventListener('click', exportPodcastOpml);
+      head.append(heading, exportBtn);
+      nodes.push(head);
+      if (!shows.length) nodes.push(podcastEmpty(t('No shows match.')));
+      for (const show of shows.slice(0, reveal.main)) nodes.push(buildShowRow(show));
+    } else {
+      const episodes = podcastCore.latestEpisodes(podcastCache, podcastShows, { limit: 200 })
+        .filter(ep => podcastQueryMatches(ep.title + '\n' + ep.showTitle));
+      total = episodes.length;
+      if (!episodes.length) {
+        nodes.push(podcastEmpty(podcastQuery.trim() ? t('No episodes match.') : podcastRefresh ? t('Looking for episodes…') : t('No episodes yet. Try refreshing.')));
+      }
+      for (const ep of episodes.slice(0, reveal.main)) nodes.push(buildEpisodeRow(ep, episodes));
+    }
+    listTotals.main = total; listTotals.more = 0;
+    list.replaceChildren(...nodes);
+    foot.main.hidden = !total;
+    if (total) paintFoot('main', total, podcastView === 'shows' ? t('No more shows.') : t('No more episodes.'));
+    list.setAttribute('aria-busy', String(!!podcastRefresh));
+    scheduleEndCheck();
+  }
+
+  // ---- Podcasts: one show --------------------------------------------------------------------
+  function closePodcastShow() {
+    podcastDetailAbort?.abort();
+    podcastDetailAbort = null;
+    podcastDetail = null; podcastDetailInfo = null; podcastDetailEpisodes = null; podcastDetailBusy = false; podcastDetailError = '';
+    podcastUnsubscribeArmed = false;
+    clearTimeout(podcastUnsubscribeTimer);
+  }
+  function withShow(episodes, show) {
+    return (episodes || []).map(ep => ({ ...ep, showKey: show.key, showTitle: show.title, showImage: show.image }));
+  }
+  function openPodcastShow(show) {
+    closePodcastShow();
+    podcastDetail = show.key;
+    podcastNotice = '';
+    directoryError('');
+    resetReveal();
+    paint();
+    loadPodcastShow(show.key);
+  }
+  // A show's page asks its feed for every episode, not just the few the cache keeps.
+  async function loadPodcastShow(key) {
+    const show = podcastShows.find(s => s.key === key);
+    if (!show || !podcastCore) return;
+    podcastDetailAbort?.abort();
+    const ctl = podcastDetailAbort = new AbortController();
+    podcastDetailBusy = true; podcastDetailError = '';
+    const res = await podcastCore.fetchShowFeed(show.feedUrl, { signal: ctl.signal });
+    if (podcastDetailAbort !== ctl) return;
+    podcastDetailAbort = null; podcastDetailBusy = false;
+    if (res.error) {
+      if (res.error !== 'aborted') podcastDetailError = podcastErrorText(res.error);
+    } else {
+      const nextKey = adoptFeed(show, res);
+      const current = podcastShows.find(s => s.key === nextKey) || show;
+      if (podcastDetail === key) podcastDetail = nextKey;
+      podcastDetailInfo = res.show;
+      podcastDetailEpisodes = withShow(res.episodes, current);
+      savePodcastState();
+    }
+    if (category === 'podcasts' && podcastDetail) paint();
+  }
+  function drawPodcastShow() {
+    const show = podcastShows.find(s => s.key === podcastDetail);
+    if (!show) { closePodcastShow(); paintPodcasts(); return; }
+    const wrap = document.createElement('div');
+    wrap.className = 'stream-directory-detail stream-podcast-detail';
+    const header = document.createElement('div'); header.className = 'stream-directory-detail-header';
+    const back = document.createElement('button');
+    back.type = 'button'; back.className = 'stream-history-back';
+    back.setAttribute('aria-label', t('Back to podcasts')); back.title = t('Back to podcasts');
+    back.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>';
+    back.addEventListener('click', () => { closePodcastShow(); resetReveal(); paint(); });
+    const heading = document.createElement('h3'); heading.dir = 'auto';
+    heading.textContent = show.title || t('Podcast');
+    header.append(back, heading);
+    wrap.append(header);
+    if (show.author) {
+      const by = document.createElement('p'); by.className = 'stream-result-time'; by.dir = 'auto';
+      by.textContent = show.author;
+      wrap.append(by);
+    }
+    if (podcastDetailInfo?.description) {
+      const about = document.createElement('p'); about.className = 'stream-directory-description stream-podcast-about'; about.dir = 'auto';
+      about.textContent = podcastDetailInfo.description;
+      wrap.append(about);
+    }
+    // The confirm rewrites the button itself, so it costs no extra row (CLAUDE.md, UI rules).
+    const actions = document.createElement('div'); actions.className = 'stream-podcast-actions';
+    const unsubscribe = document.createElement('button');
+    unsubscribe.type = 'button';
+    unsubscribe.className = 'stream-podcast-unsubscribe' + (podcastUnsubscribeArmed ? ' is-armed' : '');
+    unsubscribe.textContent = podcastUnsubscribeArmed ? t('Tap again to unsubscribe') : t('Unsubscribe');
+    unsubscribe.addEventListener('click', () => {
+      if (!podcastUnsubscribeArmed) {
+        podcastUnsubscribeArmed = true;
+        clearTimeout(podcastUnsubscribeTimer);
+        podcastUnsubscribeTimer = setTimeout(() => { podcastUnsubscribeArmed = false; if (podcastDetail === show.key) paint(); }, 4000);
+        paint();
+        list.querySelector('.stream-podcast-unsubscribe')?.focus();
+        return;
+      }
+      unsubscribePodcast(show);
+    });
+    actions.append(unsubscribe);
+    if (show.link) {
+      const site = document.createElement('a');
+      site.className = 'stream-podcast-site';
+      site.href = show.link; site.target = '_blank'; site.rel = 'noopener noreferrer';
+      site.textContent = t('Website');
+      actions.append(site);
+    }
+    wrap.append(actions);
+    const episodes = podcastDetailEpisodes || withShow(podcastCache[show.key]?.episodes, show);
+    const nodes = [wrap];
+    if (podcastDetailBusy && !podcastDetailEpisodes) nodes.push(podcastEmpty(t('Loading episodes…')));
+    if (podcastDetailError) nodes.push(podcastEmpty(podcastDetailError));
+    if (!episodes.length && !podcastDetailBusy && !podcastDetailError) nodes.push(podcastEmpty(t('This show has no episodes to play.')));
+    for (const ep of episodes.slice(0, reveal.main)) nodes.push(buildEpisodeRow(ep, episodes, { showName: false }));
+    listTotals.main = episodes.length; listTotals.more = 0;
+    list.replaceChildren(...nodes);
+    foot.main.hidden = !episodes.length;
+    if (episodes.length) paintFoot('main', episodes.length, t('No more episodes.'));
+    list.setAttribute('aria-busy', String(podcastDetailBusy));
+    scheduleEndCheck();
+  }
+  async function unsubscribePodcast(show) {
+    podcastShows = podcastCore.removeShow(podcastShows, show);
+    const { [show.key]: _gone, ...rest } = podcastCache;
+    podcastCache = rest;
+    podcastFailures.delete(show.key);
+    closePodcastShow();
+    await savePodcastState();
+    resetReveal();
+    paint();
+  }
+
+  // ---- Podcasts: adding, importing, exporting, checking ------------------------------------
+  function podcastErrorText(code) {
+    if (code === 'invalid-url') return t('Enter a podcast feed address.');
+    if (code === 'not-a-feed' || code === 'empty-feed') return t('That address is not a podcast feed.');
+    if (code === 'too-large') return t('That feed is too large to load.');
+    return t('Could not load that feed. Check the address and try again.');
+  }
+  // What the feed now says about a show, kept: its name, art and address, and its newest episodes.
+  // Returns the show's key, which changes when the feed first reveals its podcast:guid.
+  function adoptFeed(show, res) {
+    const next = podcastCore.normalizeShow({
+      ...show,
+      feedUrl: res.show.feedUrl || show.feedUrl,
+      guid: res.show.guid || show.guid,
+      title: res.show.title || show.title,
+      author: res.show.author || show.author,
+      image: res.show.image || show.image,
+      link: res.show.link || show.link,
+    });
+    if (!next) return show.key;
+    podcastShows = podcastCore.normalizeShows(podcastShows.map(s => (s.key === show.key ? next : s)));
+    const kept = podcastCore.findShow(podcastShows, next) || next;
+    const cache = { ...podcastCache };
+    if (kept.key !== show.key) {
+      delete cache[show.key];
+      // The episodes' saved places are keyed under the show, so they move with it.
+      const positions = podcastCore.moveShowPositions(podcastPositions, show.key, kept.key);
+      if (positions !== podcastPositions) {
+        podcastPositions = positions;
+        podcastPositionsRevision++;
+        try {
+          if (savedStorage) savedStorage.set({ [podcastCore.POSITIONS_KEY]: positions }).catch(() => {});
+          else localStorage.setItem(podcastCore.POSITIONS_KEY, JSON.stringify(positions));
+        } catch (_) {}
+      }
+      if (podcastEpisode?.showKey === show.key && podcastEpisode.key.startsWith(show.key + '#')) {
+        podcastEpisode = { ...podcastEpisode, showKey: kept.key, key: kept.key + podcastEpisode.key.slice(show.key.length) };
+      }
+    }
+    cache[kept.key] = podcastCore.cacheEntry(res.episodes);
+    podcastCache = cache;
+    return kept.key;
+  }
+  async function savePodcastState({ cache = true } = {}) {
+    if (!podcastCore) return false;
+    const data = { [podcastCore.SHOWS_KEY]: podcastShows };
+    if (cache) data[podcastCore.EPISODE_CACHE_KEY] = podcastCore.normalizeCache(podcastCache, podcastShows);
+    podcastShowsRevision++;
+    podcastShowsWritten = JSON.stringify(data[podcastCore.SHOWS_KEY]);
+    if (cache) podcastCacheWritten = JSON.stringify(data[podcastCore.EPISODE_CACHE_KEY]);
+    try {
+      if (savedStorage) await savedStorage.set(data);
+      else for (const [key, value] of Object.entries(data)) localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch (_) {
+      directoryError(t('Could not save your podcasts. Try again.'));
+      return false;
+    }
+  }
+  async function addPodcastFromInput(raw) {
+    if (!podcastCore || !enabled || isLocked() || podcastAddBusy) return;
+    const url = podcastCore.safeFeedUrl(raw);
+    if (!url) { directoryError(podcastErrorText('invalid-url')); return; }
+    podcastAddBusy = true;
+    directoryError('');
+    podcastNotice = '';
+    syncPodcastControls();
+    try {
+      const res = await podcastCore.fetchShowFeed(url);
+      if (res.error) { directoryError(podcastErrorText(res.error)); return; }
+      // A feed that has moved, and answers at its new address, is kept at the new one.
+      const show = { ...res.show, feedUrl: res.show.feedUrl || url };
+      if (!podcastCore.findShow(podcastShows, show) && podcastShows.length >= podcastCore.MAX_SHOWS) {
+        directoryError(tn('You can add up to {{count}} show.', 'You can add up to {{count}} shows.', podcastCore.MAX_SHOWS));
+        return;
+      }
+      podcastShows = podcastCore.upsertShow(podcastShows, show);
+      const saved = podcastCore.findShow(podcastShows, show);
+      if (!saved) { directoryError(podcastErrorText('not-a-feed')); return; }
+      podcastCache = { ...podcastCache, [saved.key]: podcastCore.cacheEntry(res.episodes) };
+      podcastFailures.delete(saved.key);
+      if (!await savePodcastState()) return;
+      if (podcastAddInput) podcastAddInput.value = '';
+      if (pastedFeedUrl(podcastQuery)) podcastQuery = '';
+      podcastAddOpen = false;
+      closePodcastShow();
+      podcastDetail = saved.key;
+      podcastDetailInfo = res.show;
+      podcastDetailEpisodes = withShow(res.episodes, saved);
+      resetReveal();
+      paint();
+    } finally {
+      podcastAddBusy = false;
+      syncPodcastControls();
+    }
+  }
+  async function importPodcastOpml(file) {
+    if (!podcastCore || !enabled || isLocked() || podcastAddBusy) return;
+    directoryError('');
+    if (file.size > podcastCore.MAX_OPML_BYTES) { directoryError(t('That file is too large to import.')); return; }
+    let text = '';
+    try { text = await file.text(); } catch (_) { directoryError(t('Could not read that file.')); return; }
+    const res = podcastCore.parseOpml(text);
+    if (res.error === 'too-large') { directoryError(t('That file is too large to import.')); return; }
+    if (res.error || !res.feeds.length) { directoryError(t('No podcast feeds found in that file.')); return; }
+    let next = podcastShows, added = 0, full = false;
+    for (const feed of res.feeds) {
+      if (podcastCore.findShow(next, feed)) continue;
+      if (next.length >= podcastCore.MAX_SHOWS) { full = true; break; }
+      next = podcastCore.upsertShow(next, feed);
+      added++;
+    }
+    podcastShows = next;
+    if (!await savePodcastState({ cache: false })) return;
+    podcastNotice = full
+      ? tn('Added {{count}} show. The list is full, so the rest were left out.', 'Added {{count}} shows. The list is full, so the rest were left out.', added)
+      : added ? tn('Added {{count}} show.', 'Added {{count}} shows.', added) : t('Every show in that file is already here.');
+    podcastAddOpen = false;
+    podcastView = 'shows';
+    closePodcastShow();
+    resetReveal();
+    paint();
+    refreshPodcasts(false);
+  }
+  function exportPodcastOpml() {
+    if (!podcastCore || !podcastShows.length) return;
+    const blob = new Blob([podcastCore.buildOpml(podcastShows)], { type: 'text/x-opml' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'sidecar-podcasts.opml';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+  // Each feed is asked for straight from its host, three at a time, only while the panel is
+  // open; nothing checks in the background. A feed checked in the last half hour is not asked
+  // again unless Refresh says so, and neither is one that just failed.
+  async function refreshPodcasts(force = false) {
+    if (!podcastCore || !enabled || isLocked() || !podcastShows.length) return;
+    if (podcastRefresh) {
+      if (!force) return;
+      podcastRefresh.abort.abort();
+    }
+    const now = Date.now();
+    const due = podcastShows.filter(show => force || (
+      !(podcastCache[show.key]?.fetchedAt > now - PODCAST_STALE_MS) && !(podcastFailures.get(show.key) > now - PODCAST_STALE_MS)));
+    if (!due.length) return;
+    const ctl = new AbortController();
+    const run = podcastRefresh = { abort: ctl, total: due.length };
+    if (category === 'podcasts' && !directory.hidden) paint();
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < due.length && !ctl.signal.aborted) {
+        const show = due[cursor++];
+        const res = await podcastCore.fetchShowFeed(show.feedUrl, { signal: ctl.signal });
+        if (ctl.signal.aborted) return;
+        const current = podcastShows.find(s => s.key === show.key);
+        if (!current) continue; // unsubscribed while it was being asked
+        if (res.error) { podcastFailures.set(show.key, Date.now()); continue; }
+        podcastFailures.delete(show.key);
+        adoptFeed(current, res);
+        if (category === 'podcasts' && !directory.hidden && !podcastDetail) queueDirectoryPaint();
+      }
+    };
+    try {
+      await Promise.all([worker(), worker(), worker()]);
+    } finally {
+      if (podcastRefresh === run) podcastRefresh = null;
+      // What came back is kept even when the check was cut short.
+      await savePodcastState();
+      if (category === 'podcasts' && !directory.hidden) paint();
+    }
+  }
+  function stopPodcastWork() {
+    podcastRefresh?.abort.abort();
+    podcastDetailAbort?.abort();
+  }
   const directoryContent=document.createElement('div');directoryContent.className='stream-directory-content';
   const directoryActions=directory.querySelector('.stream-directory-actions');
   directoryContent.append(...directory.childNodes);
@@ -4174,7 +4987,7 @@
   }).observe(approval,{attributes:true,attributeFilter:['class']});
   if (lockView) new MutationObserver(() => {
     if (isLocked()) {
-      directory.hidden = true; disconnect();
+      directory.hidden = true; disconnect(); stopPodcastWork();
       setFeedExpanded(false);
       const advanced = document.getElementById('stream-advanced');
       if (advanced) advanced.hidden = true;
@@ -4230,7 +5043,7 @@
   function setEnabled(on) {
     enabled = on;
     if (!on) {
-      stop(); disconnect(); directory.hidden = true;
+      stop(); disconnect(); stopPodcastWork(); directory.hidden = true;
       list.replaceChildren(); setFeedExpanded(false);
     }
     syncVisibility();
@@ -4247,6 +5060,7 @@
       if(area==='local' && radioCore && changes[radioCore.RECENT_STORAGE_KEY]){const next=(Array.isArray(changes[radioCore.RECENT_STORAGE_KEY].newValue)?changes[radioCore.RECENT_STORAGE_KEY].newValue:[]).map(radioCore.normalizeSavedStation).filter(Boolean);if(JSON.stringify(next)!==JSON.stringify(recentRadioStations)){radioRecentRevision++;recentRadioStations=next;paint();}}
       if(area==='local' && radioCore && changes[radioCore.STORAGE_KEY]){radioSavedRevision++;savedRadioStations=(Array.isArray(changes[radioCore.STORAGE_KEY].newValue)?changes[radioCore.STORAGE_KEY].newValue:[]).map(radioCore.normalizeSavedStation).filter(Boolean);syncMusicFavoriteBtn();paint();}
       if(area==='local' && musicCore && changes[musicCore.GENRE_PREFS_STORAGE_KEY]){adoptStoredRecentGenreSets(changes[musicCore.GENRE_PREFS_STORAGE_KEY].newValue);}
+      if (area === 'local' && podcastCore) adoptPodcastChanges(changes);
       if(area==='local' && musicCore && changes[musicCore.FAVORITES_STORAGE_KEY]){favoriteTracksRevision++;favoriteTracks=(Array.isArray(changes[musicCore.FAVORITES_STORAGE_KEY].newValue)?changes[musicCore.FAVORITES_STORAGE_KEY].newValue:[]).map(musicCore.normalizeFavoriteTrack).filter(Boolean);syncMusicFavoriteBtn();paint();}
       if (area === 'local' && changes.sidecar_settings) {
         preferenceRevision++;
@@ -4281,8 +5095,50 @@
     syncMusicFavoriteBtn();
     paint();
   };
+  // PODCASTS FROM STORAGE. Each part is taken only if nothing newer was written while it was read;
+  // saved places from both sides are merged, newest entry first.
+  const readPodcastRevision = podcastShowsRevision, readPositionsRevision = podcastPositionsRevision;
+  function restorePodcasts(data) {
+    if (!podcastCore) return;
+    if (readPodcastRevision === podcastShowsRevision) {
+      podcastShows = podcastCore.normalizeShows(data[podcastCore.SHOWS_KEY]);
+      podcastCache = podcastCore.normalizeCache(data[podcastCore.EPISODE_CACHE_KEY], podcastShows);
+    }
+    podcastPositions = readPositionsRevision === podcastPositionsRevision
+      ? podcastCore.normalizePositions(data[podcastCore.POSITIONS_KEY])
+      : podcastCore.mergePositions(podcastPositions, data[podcastCore.POSITIONS_KEY]);
+    setPodcastRate(data[podcastCore.RATE_KEY]);
+    if (category === 'podcasts') paint();
+  }
+  // Another open panel saved: its shows and episodes are taken as they are (this panel's own
+  // writes come back here too, and are recognized and skipped), its saved places merged.
+  function adoptPodcastChanges(changes) {
+    let repaint = false;
+    const shows = changes[podcastCore.SHOWS_KEY];
+    if (shows && JSON.stringify(shows.newValue ?? []) !== podcastShowsWritten) {
+      podcastShows = podcastCore.normalizeShows(shows.newValue);
+      podcastCache = podcastCore.normalizeCache(podcastCache, podcastShows);
+      podcastShowsWritten = JSON.stringify(podcastShows);
+      repaint = true;
+    }
+    const cache = changes[podcastCore.EPISODE_CACHE_KEY];
+    if (cache && JSON.stringify(cache.newValue ?? {}) !== podcastCacheWritten) {
+      podcastCache = podcastCore.normalizeCache(cache.newValue, podcastShows);
+      podcastCacheWritten = JSON.stringify(podcastCache);
+      repaint = true;
+    }
+    const positions = changes[podcastCore.POSITIONS_KEY];
+    if (positions) {
+      const merged = podcastCore.mergePositions(podcastPositions, positions.newValue);
+      if (JSON.stringify(merged) !== JSON.stringify(podcastPositions)) { podcastPositions = merged; repaint = true; }
+    }
+    const rate = changes[podcastCore.RATE_KEY];
+    if (rate && podcastCore.normalizeRate(rate.newValue) !== podcastRate) setPodcastRate(rate.newValue);
+    if (repaint && category === 'podcasts' && !directory.hidden) queueDirectoryPaint();
+  }
   if(savedStorage) {
     const keys = ['sidecar_saved_streams'];
+    if (podcastCore) keys.push(podcastCore.SHOWS_KEY, podcastCore.EPISODE_CACHE_KEY, podcastCore.POSITIONS_KEY, podcastCore.RATE_KEY);
     if (radioCore) keys.push(radioCore.STORAGE_KEY);
     if (musicCore) keys.push(musicCore.FAVORITES_STORAGE_KEY);
     if (radioCore) keys.push(radioCore.RECENT_STORAGE_KEY);
@@ -4298,6 +5154,7 @@
       restoreSaved(data.sidecar_saved_streams);
       if (radioCore) restoreRadioSaved(data[radioCore.STORAGE_KEY]);
       if (musicCore) restoreFavoriteTracks(data[musicCore.FAVORITES_STORAGE_KEY], data.sidecar_saved_streams);
+      restorePodcasts(data);
     }).catch(() => { applyStoredGenrePrefs(null); });
   } else if(typeof localStorage!=='undefined') {
     let legacySaved = [];
@@ -4311,6 +5168,13 @@
         const rawFav = localStorage.getItem(musicCore.FAVORITES_STORAGE_KEY);
         restoreFavoriteTracks(rawFav === null ? undefined : JSON.parse(rawFav), legacySaved);
       } catch (_) {}
+    }
+    if (podcastCore) {
+      const data = {};
+      for (const key of [podcastCore.SHOWS_KEY, podcastCore.EPISODE_CACHE_KEY, podcastCore.POSITIONS_KEY, podcastCore.RATE_KEY]) {
+        try { data[key] = JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) {}
+      }
+      restorePodcasts(data);
     }
   }
 

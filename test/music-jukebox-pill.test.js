@@ -38,7 +38,7 @@ function harness(over = {}) {
   const ctx = {
     document: { createElement: (tag) => el(tag) },
     musicBadge: el(), musicStatusRow: el('div'), musicSourceBadge: el(), musicDeckJukeboxBtn: el('button'),
-    musicMode: true, radioMode: false, jukeboxMode: true, jukeboxFavorites: false,
+    musicMode: true, radioMode: false, podcastMode: false, jukeboxMode: true, jukeboxFavorites: false,
     selectedEvent: { wavlakeHosted: false }, musicGenres: new Set(), musicStatusSig: '',
     musicCore: { formatGenreLabel: (g) => g.replace(/(^|-)\w/g, (m) => m.toUpperCase()) },
     musicGenreBtn: Object.assign(el('button'), { focus() { calls.push('focusGenres'); } }), musicGenrePanelOpen: false,

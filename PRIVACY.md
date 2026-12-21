@@ -50,6 +50,11 @@ storage. None of it is transmitted to the developer.
   your relays (see Live video below). Favorite songs and radio stations are kept the
   same way: on your device, unless you choose **Save to account**, which publishes an
   encrypted copy to your relays (see Music and Radio below).
+- **Podcasts** — the shows you add (each one's feed address, title, author, artwork
+  and website), the newest few episodes of each, where you stopped in each episode
+  you have played, and your playback speed are kept in the browser's extension
+  storage on your device. None of it is published, synced or backed up. **Export
+  OPML** saves your shows to a file on your device.
 - **Local activity log** — a capped, on-device history of signing/permission
   events, shown in the Activity tab. It never leaves your device and can be
   cleared at any time.
@@ -198,6 +203,22 @@ Sidecar only talks to services **you choose**:
   That is the same server already sending the audio, so no one new is contacted. A
   server without that page is not asked again while the panel stays open; one that
   answered before is asked again on the same 30-second beat.
+- **Podcasts** — nothing is sent until you add a show, and **Enable live video** in
+  Settings turns the tab off. Sidecar reads each show's RSS feed straight from the
+  host in its address, over HTTPS only, with no cookies and no referrer; private and
+  local network addresses are refused, and a feed that redirects to one is discarded.
+  No podcast directory or search service is asked, and no account information or
+  public key is sent. Feeds are checked for new episodes while the panel is open and
+  the Podcasts tab is shown, at most once every 30 minutes per show unless you press the
+  refresh button; opening a show reads its feed again. A feed that says it has moved
+  (`itunes:new-feed-url`) is read at its new address, and kept there only if that
+  address answers with a feed. Importing an OPML file reads it on your device; the
+  shows in it are then checked like any other. Playing an episode loads its audio from
+  the address in the feed; an `http://` address is tried over HTTPS first and falls
+  back to plain HTTP if that fails. That address is chosen by the podcast, and often passes
+  through a measurement or advertising service before it reaches the file. Feed,
+  audio, artwork and any such service see your IP address and what you are listening
+  to; artwork loads with no referrer. Nothing about podcasts is published to Nostr.
 - **Now playing status** — off unless you turn on **Share what I’m playing** in
   Settings. While it is on, what you play in Music or Radio (a track's title and artist, or a
   station's name and current song) is signed by your active account and published to
@@ -208,7 +229,7 @@ Sidecar only talks to services **you choose**:
   setting off. If you switch accounts, Sidecar locks, or you close the panel while
   something plays, the status already published stays until it expires, since clearing
   it needs that account's key and the open panel. Anyone reading your
-  relays can see it while it lasts.
+  relays can see it while it lasts. Podcast episodes are never published as a status.
 - **@-mention search** — when you type `@` in the composer to mention someone,
   Sidecar searches your follows locally. To find people beyond your follows it asks a
   search relay, and which one is your choice in Settings ("Global name search"): the

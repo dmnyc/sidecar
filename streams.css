@@ -981,6 +981,28 @@ html[dir="rtl"] .stream-history-back svg { transform:rotate(180deg); }
 .stream-about .stream-about-share:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
 .stream-about .stream-about-share[hidden] { display:none; }
 
+/* Podcasts: an episode plays in the music deck. Nothing on it is zapped or chatted about, and
+   previous and next give way to skipping back and forward and a speed button. */
+#stream-dock.stream-podcast #stream-zap,
+#stream-dock.stream-podcast #stream-zap-total,
+#stream-dock.stream-podcast #stream-chat-toggle { display:none; }
+/* The speed reads as text ("1.25×"), so it takes the width it needs rather than a square. */
+.stream-music-btn.stream-music-rate { width:auto; min-width:38px; flex:0 0 auto; padding:0 6px; font:inherit; font-size:11px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.stream-podcast-row.is-played .stream-result-title { color:var(--muted); }
+.stream-podcast-meta-part { white-space:nowrap; }
+.stream-podcast-progress { display:block; height:3px; border-radius:999px; background:var(--border); overflow:hidden; }
+.stream-podcast-progress::before { content:""; display:block; width:var(--progress, 0%); height:100%; background:var(--gold); }
+.stream-podcast-status { margin:0; color:var(--muted); font-size:12px; text-align:center; overflow-wrap:anywhere; }
+.stream-podcast-lead { display:flex; flex-direction:column; align-items:stretch; gap:8px; margin-bottom:10px; }
+.stream-podcast-about { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:6; overflow:hidden; font-size:13px; color:var(--text-2, var(--muted)); }
+.stream-podcast-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; }
+.stream-podcast-unsubscribe { display:inline-flex; align-items:center; padding:5px 12px; border:1px solid var(--border); border-radius:999px; background:var(--velvet-2); box-shadow:none; color:var(--muted); font:inherit; font-size:13px; cursor:pointer; }
+.stream-podcast-unsubscribe:hover { color:var(--text); border-color:var(--gold); background:var(--hover-soft); }
+.stream-podcast-unsubscribe.is-armed, .stream-podcast-unsubscribe.is-armed:hover { color:var(--red); border-color:var(--red); }
+.stream-podcast-unsubscribe:focus-visible, .stream-podcast-site:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+.stream-podcast-site { color:var(--gold); font-size:13px; text-decoration:none; }
+.stream-podcast-site:hover { text-decoration:underline; }
+
 .stream-chat-timestamp { display:inline-flex; align-items:center; padding:1px 6px; border:1px solid var(--border); border-radius:999px; background:var(--velvet-2); color:var(--gold); font:inherit; font-size:11px; font-variant-numeric:tabular-nums; line-height:1.3; cursor:pointer; flex-shrink:0; }
 .stream-chat-timestamp:hover, .stream-chat-timestamp:focus-visible { border-color:var(--gold); background:var(--hover-soft); }
 .stream-chat-stamp-toggle { flex:0 0 auto; min-height:28px; padding:2px 8px; border:1px solid var(--border); border-radius:999px; background:transparent; color:var(--muted); font:inherit; font-size:11px; font-variant-numeric:tabular-nums; cursor:pointer; }

@@ -53,7 +53,7 @@ test('locked: a fresh pick is refused, a queue step goes through (stations)', ()
 test('next, previous, the end of a track and the jukebox all step with queueStep', () => {
   const calls = [];
   const ctx = {
-    musicMode: true, radioMode: false, jukeboxMode: false,
+    musicMode: true, radioMode: false, podcastMode: false, jukeboxMode: false,
     musicQueue: ['a', 'b', 'c'], musicQueueIndex: 1, radioQueue: ['r0', 'r1'], radioQueueIndex: 0,
     audio: { currentTime: 0 }, paintMusicProgress() {},
     playMusic: (track, queue, opts) => calls.push({ track, opts }),
@@ -77,7 +77,7 @@ test('the end of a track in a plain queue (no jukebox) steps with queueStep too'
   const ctx = {
     audio: { duration: 200, addEventListener: (name, fn) => { handlers[name] = fn; } },
     syncEntryStreaming() {}, paintMusicTransport() {}, stepMusicQueue() { calls.push('step'); },
-    musicMode: true, selected: {}, radioMode: false, jukeboxMode: false, jukeboxErrors: 0,
+    musicMode: true, selected: {}, radioMode: false, podcastMode: false, jukeboxMode: false, jukeboxErrors: 0,
     musicQueue: ['a', 'b'], musicQueueIndex: 0,
     playMusic: (track, queue, opts) => calls.push({ track, opts }),
     Number,
