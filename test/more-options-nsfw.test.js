@@ -3,7 +3,7 @@
 // MORE OPTIONS MENU, NIP-36 NSFW, BOXED LONG-FORM TITLE, AND COVER PICKER.
 //
 // Verifies the shared `•••` More options sheet/popover (NSFW, PoW, Send countdown,
-// clipboard image paste, optional host scheduler hook, removable status chips),
+// optional host scheduler hook, removable status chips),
 // NIP-36 `['content-warning', '']` tagging on both composers, boxed `.lf-title` styling,
 // cover picker replace/drop hooks, and docked counter suppression.
 
@@ -44,7 +44,6 @@ test('both composers persist draft.sensitive across drafts and reset it on clear
 
 test('buildMoreOptionsMenu is shared by both composers and wired to status chips', () => {
   assert.match(core, /function buildMoreOptionsMenu\(opts\)/);
-  assert.match(core, /async function readClipboardImageFile\(\)/);
   assert.match(core, /async function savePostCountdownSetting\(patch\)/);
   assert.match(compose, /moreMenu\.chips\.id = 'compose-opt-chips'/);
   assert.match(compose, /const moreMenu = SC\.buildMoreOptionsMenu\(/);

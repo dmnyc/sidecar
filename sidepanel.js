@@ -7512,7 +7512,7 @@
     pollOptionId, newPollDraft, pollEndsAtFor, pollDraftOptions, pollDraftIsPostable,
     buildPollTags, buildPollEditor,
   } = window.SidecarCore;
-  const { buildGifPicker, buildEmojiPicker, composeToolBtn, buildPowButton, buildMoreOptionsMenu, readClipboardImageFile } = window.SidecarCore;
+  const { buildGifPicker, buildEmojiPicker, composeToolBtn, buildMoreOptionsMenu } = window.SidecarCore;
   // Saved drafts, listed the same way the expanded composer lists them.
   const { otherDraftEntries, buildSavedDraftList } = window.SidecarCore;
   const { buildRelayDraftsPane } = window.SidecarCore;
@@ -21285,16 +21285,6 @@
         getCountdown: () => postCountdownSetting(),
         setCountdown: (patch) => savePostCountdownSetting(patch),
         isPoll: () => !!draft.poll,
-        onPasteImage: async () => {
-          if (draft.poll) { toast(t('A poll can\u2019t carry attachments.'), 'error'); return; }
-          try {
-            const file = await readClipboardImageFile();
-            if (!file) { toast(t('No image found on your clipboard.'), 'info'); return; }
-            await panelFiles([file], { pasted: true });
-          } catch (e) {
-            toast((e && e.message) || t('Couldn\u2019t read clipboard.'), 'error');
-          }
-        },
         onExpand: () => { if (expand && !expand.disabled) expand.click(); },
         onOpen: () => { gifPicker.close(); emojiPicker.close(); },
       });
@@ -21803,6 +21793,8 @@
         // Unless this close is a minimize, which is the one that means "keep going". The
         // footer bar is up by then and owns the stop.
         if (!powMinimizing) powCancel();
+        // (The typeof guard is for the tests that lift closeComposer into a vm without the
+        // menu; here closeMoreMenu is always a function.)
         if (typeof closeMoreMenu === 'function') closeMoreMenu({ focusTrigger: false });
         // No longer this composer's draft, for the tab's Saved drafts.
         try { chrome.storage.session.remove('sidecar_panel_compose').catch(() => {}); } catch (_) {}

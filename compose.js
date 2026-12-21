@@ -2989,16 +2989,6 @@
       getCountdown: () => composer.postCountdownSetting(),
       setCountdown: (patch) => composer.savePostCountdownSetting(patch),
       isPoll: () => !!draft.poll,
-      onPasteImage: async () => {
-        if (draft.poll) { toast(t('A poll can\u2019t carry attachments.'), 'error'); return; }
-        try {
-          const file = await SC.readClipboardImageFile();
-          if (!file) { toast(t('No image found on your clipboard.'), 'info'); return; }
-          await uploadFiles([file], { pasted: true });
-        } catch (e) {
-          toast((e && e.message) || t('Couldn\u2019t read clipboard.'), 'error');
-        }
-      },
       scheduler: window.SidecarComposeScheduler || null,
       onOpen: () => { closeGifPicker(); closeEmojiPicker(); },
     });
@@ -3089,6 +3079,8 @@
       for (const el of [$('compose-reply-target'), $('compose-thumbs'), mediaDrawer.wrap, $('compose-opt-chips'), $('compose-dev'), pollEditor && pollEditor.wrap]) {
         if (el) el.classList.toggle('drafts-away', which === 'drafts');
       }
+      // (The typeof guard is for the tests that lift this function into a vm without the
+      // menu; here closeMoreMenu is always a function.)
       if (which === 'drafts') { closeGifPicker(); closeAltEditor(); if (typeof closeMoreMenu === 'function') closeMoreMenu(); }
       // It writes into the editor, which Preview and the drafts list both put away.
       if (which !== 'write') closeEmojiPicker();

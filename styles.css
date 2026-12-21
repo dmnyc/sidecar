@@ -5091,7 +5091,8 @@ html.compose-booting .compose-brand { visibility: hidden; }
 .compose-more-trail { display: inline-flex; color: var(--muted); flex-shrink: 0; }
 .compose-more-trail svg { width: 16px; height: 16px; }
 .compose-more-pills {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+  /* One equal column per pill: four proof-of-work levels, five countdown lengths. */
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px;
   padding: 0 14px 10px 58px;
 }
 .compose-more-pill {

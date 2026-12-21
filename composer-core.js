@@ -163,9 +163,8 @@ window.SidecarCore = (function () {
     'user-x': '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="18" y1="8" x2="23" y2="13"></line><line x1="23" y1="8" x2="18" y2="13"></line>',
     'file-text': '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline>',
     mail: '<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline>',
-    // More options sheet rows: clipboard paste, proof-of-work shield, send countdown clock,
-    // optional host-provided schedule calendar, and row chevron.
-    clipboard: '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>',
+    // More options sheet rows: proof-of-work shield, send countdown clock, optional
+    // host-provided schedule calendar, and row chevron.
     shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>',
     clock: '<circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>',
     calendar: '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>',
@@ -7495,30 +7494,16 @@ window.SidecarCore = (function () {
     return { btn, paint };
   }
 
-  // Read the first image item from the browser clipboard as a File. Returns null when
-  // the clipboard holds no image, and throws with a readable message when the API is
-  // unavailable or permission was denied.
-  async function readClipboardImageFile() {
-    if (!navigator.clipboard || typeof navigator.clipboard.read !== 'function') {
-      throw new Error(t('Clipboard image paste isn\u2019t available in this browser.'));
-    }
-    let items;
-    try {
-      items = await navigator.clipboard.read();
-    } catch (e) {
-      if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) {
-        throw new Error(t('Clipboard access was blocked. You can still paste directly into the editor.'));
-      }
-      throw e;
-    }
-    for (const item of items) {
-      const type = item.types.find((mt) => mt.startsWith('image/'));
-      if (!type) continue;
-      const blob = await item.getType(type);
-      const ext = (type.split('/')[1] || 'png').replace(/[^a-z0-9]/gi, '') || 'png';
-      return new File([blob], 'pasted-image.' + ext, { type });
-    }
-    return null;
+  // What Tab reaches inside root, in order: enabled, shown, and not hidden from assistive
+  // technology. (Memeify keeps its own copy.)
+  function focusableIn(root) {
+    const sel = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
+    return [...root.querySelectorAll(sel)].filter((el) => {
+      if (el.disabled || el.closest('[hidden], [aria-hidden="true"]')) return false;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === 'hidden' || cs.display === 'none') return false;
+      return el.getClientRects().length > 0;
+    });
   }
 
   // Secondary publish options behind a single flush-right `•••` button, shared by both the
@@ -7555,7 +7540,40 @@ window.SidecarCore = (function () {
       return I18N.fmtDate(ts * 1000, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
     }
 
+    // KEYBOARD FOCUS SURVIVES A REPAINT. Every switch, pill and chip rebuilds the menu and the
+    // pills row, which took the control just used out of the page while it had focus, and
+    // focus fell to the body, outside the dialog. Each control is named by its option and
+    // part, so the rebuilt one can take focus back.
+    function focusKey(el) {
+      if (!el || !el.closest) return null;
+      if (el.closest('.compose-more-close')) return 'close';
+      const chip = el.closest('.compose-opt-chip');
+      if (chip) return 'chip:' + chip.className + (el.closest('.compose-opt-chip-x') ? ':x' : ':main');
+      const opt = el.closest('[data-option]');
+      const name = opt ? opt.getAttribute('data-option') : '';
+      if (el.closest('.compose-ios-switch')) return name + ':switch';
+      const pill = el.closest('[data-pow-bits], [data-countdown-secs]');
+      if (pill) return name + ':pill:' + (pill.getAttribute('data-pow-bits') || pill.getAttribute('data-countdown-secs'));
+      return name ? name + ':row' : null;
+    }
+    function findByKey(root, key) {
+      return focusableIn(root).find((el) => focusKey(el) === key) || null;
+    }
+    // Rebuilds root's contents with build(); whatever inside it had focus gets it back, or,
+    // when that control is gone (a chip just removed), fallback() picks where focus goes.
+    function keepingFocus(root, build, fallback) {
+      const at = document.activeElement;
+      const key = root && at && root.contains(at) ? focusKey(at) : null;
+      build();
+      if (!key) return;
+      const back = findByKey(root, key) || (fallback && fallback());
+      if (back) back.focus();
+    }
+
     function paintStatus() {
+      keepingFocus(chips, paintChips, () => (btn.isConnected ? btn : null));
+    }
+    function paintChips() {
       const sensitive = getSensitive();
       const pow = getPow();
       const scheduledAt = getScheduledAt();
@@ -7663,10 +7681,11 @@ window.SidecarCore = (function () {
       panelEl.style.setProperty('--more-from', above ? '6px' : '-6px');
     }
 
-    const MORE_COUNTDOWN_PRESETS = [5, 10, 15, 30];
-
     function paintBody() {
       if (!panelEl) return;
+      keepingFocus(panelEl, buildBody, () => focusableIn(panelEl)[0] || panelEl);
+    }
+    function buildBody() {
       const sensitive = getSensitive();
       const pow = getPow();
       const scheduledAt = getScheduledAt();
@@ -7676,23 +7695,7 @@ window.SidecarCore = (function () {
 
       const rows = [];
 
-      // 1. Paste image from clipboard (Notes only; hidden on Polls).
-      if (opts.onPasteImage && !poll) {
-        rows.push(h('button', {
-          type: 'button', className: 'compose-more-row compose-more-action',
-          'data-option': 'paste-image',
-          onclick: () => { close({ focusTrigger: false }); opts.onPasteImage(); },
-        }, [
-          h('span', { className: 'compose-more-ico', 'aria-hidden': 'true' }, [icon('clipboard')]),
-          h('span', { className: 'compose-more-copy' }, [
-            h('strong', { textContent: t('Paste image from clipboard') }),
-            h('span', { textContent: t('Attach an image currently on your clipboard') }),
-          ]),
-          h('span', { className: 'compose-more-trail', 'aria-hidden': 'true' }, [icon('chevron-right')]),
-        ]));
-      }
-
-      // 2. Mark as sensitive (NIP-36 content-warning).
+      // 1. Mark as sensitive (NIP-36 content-warning).
       const toggleSensitive = () => { if (opts.setSensitive) opts.setSensitive(!getSensitive()); paint(); };
       rows.push(h('div', {
         className: 'compose-more-row compose-more-toggle-row',
@@ -7707,7 +7710,7 @@ window.SidecarCore = (function () {
         iosSwitch(sensitive, false, t('Mark as sensitive'), toggleSensitive),
       ]));
 
-      // 3. Proof of work (switch + inline difficulty pills; disabled while scheduled).
+      // 2. Proof of work (switch + inline difficulty pills; disabled while scheduled).
       const togglePow = () => {
         if (getScheduledAt()) return;
         const cur = getPow();
@@ -7748,7 +7751,7 @@ window.SidecarCore = (function () {
       }
       rows.push(powBlock);
 
-      // 4. Schedule post (reserved slot; hidden in Sidecar until scheduling ships).
+      // 3. Schedule post (reserved slot; hidden in Sidecar until scheduling ships).
       if (opts.scheduler) {
         rows.push(h('button', {
           type: 'button', className: 'compose-more-row compose-more-action',
@@ -7764,7 +7767,7 @@ window.SidecarCore = (function () {
         ]));
       }
 
-      // 5. Send countdown (backed by Sidecar's post countdown setting).
+      // 4. Send countdown (backed by Sidecar's post countdown setting).
       if (opts.getCountdown && opts.setCountdown) {
         const toggleCd = () => {
           const nextOn = !countdownState.on;
@@ -7788,7 +7791,7 @@ window.SidecarCore = (function () {
         ]);
         if (countdownState.on) {
           cdBlock.append(h('div', { className: 'compose-more-pills', role: 'group', 'aria-label': t('Send countdown') },
-            MORE_COUNTDOWN_PRESETS.map((secs) => h('button', {
+            NOTE_COUNTDOWN_PRESETS.map((secs) => h('button', {
               type: 'button',
               className: 'compose-more-pill' + (countdownState.secs === secs ? ' is-active' : ''),
               'aria-pressed': countdownState.secs === secs ? 'true' : 'false',
@@ -7806,7 +7809,7 @@ window.SidecarCore = (function () {
         rows.push(cdBlock);
       }
 
-      // 6. Sidepanel handoff to the full-size tab for Polls, articles and recipes.
+      // 5. Sidepanel handoff to the full-size tab for Polls, articles and recipes.
       if (opts.onExpand && !poll) {
         rows.push(h('button', {
           type: 'button', className: 'compose-more-row compose-more-action',
@@ -7836,7 +7839,23 @@ window.SidecarCore = (function () {
       positionSurface();
     }
 
+    // FOCUS STAYS IN THE DIALOG, as in Memeify: it is aria-modal, and it sits on the body,
+    // outside the composer's own modal, so nothing else keeps Tab from walking out of it.
+    function onFocusIn(e) {
+      if (!isOpen || !layer || layer.contains(e.target)) return;
+      const first = panelEl && (focusableIn(panelEl)[0] || panelEl);
+      if (first) first.focus();
+    }
     function onKeyDown(e) {
+      if (e.key === 'Tab' && panelEl) {
+        const items = focusableIn(panelEl);
+        const at = document.activeElement;
+        if (!items.length) { e.preventDefault(); panelEl.focus(); return; }
+        const first = items[0], last = items[items.length - 1];
+        if (e.shiftKey && (at === first || at === panelEl || !panelEl.contains(at))) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && (at === last || !panelEl.contains(at))) { e.preventDefault(); first.focus(); }
+        return;
+      }
       if (e.key !== 'Escape') return;
       e.preventDefault();
       e.stopPropagation();
@@ -7862,6 +7881,7 @@ window.SidecarCore = (function () {
       isOpen = false;
       btn.setAttribute('aria-expanded', 'false');
       document.removeEventListener('keydown', onKeyDown, true);
+      document.removeEventListener('focusin', onFocusIn, true);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('scroll', onScroll, true);
       if (layer) leave(layer);
@@ -7906,6 +7926,7 @@ window.SidecarCore = (function () {
         role: 'dialog',
         'aria-modal': 'true',
         'aria-label': t('More options'),
+        tabIndex: -1,
       });
       // One that is still leaving goes now, so there is only ever one menu to find.
       if (closingLayer) { closingLayer.remove(); closingLayer = null; }
@@ -7916,12 +7937,15 @@ window.SidecarCore = (function () {
       void layer.offsetWidth;
       layer.classList.add('is-open');
       document.addEventListener('keydown', onKeyDown, true);
+      document.addEventListener('focusin', onFocusIn, true);
       window.addEventListener('resize', onResize);
       window.addEventListener('scroll', onScroll, { capture: true, passive: true });
       if (opts.getCountdown) {
         Promise.resolve(opts.getCountdown()).then((cd) => {
           if (!cd) return;
-          countdownState = { on: !!cd.on, secs: NOTE_COUNTDOWN_PRESETS.includes(cd.secs) ? cd.secs : NOTE_COUNTDOWN_DEFAULT };
+          const next = { on: !!cd.on, secs: NOTE_COUNTDOWN_PRESETS.includes(cd.secs) ? cd.secs : NOTE_COUNTDOWN_DEFAULT };
+          if (next.on === countdownState.on && next.secs === countdownState.secs) return;
+          countdownState = next;
           if (isOpen) paintBody();
         }).catch(() => {});
       }
@@ -10362,7 +10386,7 @@ window.SidecarCore = (function () {
     POLL_KIND, POLL_SINGLE, POLL_MULTIPLE, POLL_DEFAULT_SECS, POLL_DURATIONS,
     pollOptionId, newPollDraft, pollEndsAtFor, pollDraftOptions, pollDraftIsPostable, buildPollTags,
     buildPollEditor,
-    emojiGroups, emojiQuery, emojiHit, EMOJI_SEARCH_MAX, buildEmojiPicker, composeToolBtn, buildPowButton, readClipboardImageFile, buildMoreOptionsMenu,
+    emojiGroups, emojiQuery, emojiHit, EMOJI_SEARCH_MAX, buildEmojiPicker, composeToolBtn, buildPowButton, buildMoreOptionsMenu,
     recompressImage, stripPrivateMetadata, readTextFiles,
     // Pictures staged in this browser until the post goes out: pure of deps.
     DOWNSCALE_MAX_EDGE, downscalePlan, keepSmaller, downscaleImage,

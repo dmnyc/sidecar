@@ -3,7 +3,8 @@
 // REAL-BROWSER VERIFICATION:
 //   - `•••` More options menu (desktop popover > 640px, mobile bottom sheet <= 640px)
 //   - Mark as sensitive (NSFW) switch, PoW difficulty pills, Send countdown pills, status chips
-//   - Paste image from clipboard row shown on Notes and hidden on Polls
+//   - no Paste image from clipboard row (⌘V in the note already attaches a picture,
+//     and the row needed a clipboard permission Sidecar does not ask for)
 //   - Boxed `.lf-title` computed styles on desktop (22px) and mobile (20px)
 //   - Cover picker empty icon tile, frosted Cover photo / Cover image badge, Replace pill
 
@@ -62,12 +63,13 @@ test('More options popover, mobile sheet, NSFW & PoW chips, and Poll row filteri
       return { open: !!surface, labels, cdPills, cdSub, width: Math.round(rect.width) };
     })()`);
     assert.equal(desktopMenu.open, true);
-    assert.ok(desktopMenu.labels.includes('Paste image from clipboard'), 'Note menu should include clipboard paste');
+    assert.equal(desktopMenu.labels.includes('Paste image from clipboard'), false, 'the menu has no clipboard row');
     assert.ok(desktopMenu.labels.includes('Mark as sensitive'), 'Note menu should include Mark as sensitive');
     assert.ok(desktopMenu.labels.includes('Proof of work'), 'Note menu should include Proof of work');
     assert.ok(desktopMenu.labels.includes('Send countdown'), 'Note menu should include Send countdown');
     assert.equal(desktopMenu.labels.includes('Schedule post'), false, 'Schedule post stays hidden in Sidecar until scheduling ships');
-    assert.deepEqual(desktopMenu.cdPills, ['5s', '10s', '15s', '30s']);
+    // Every length Settings offers, 25s included, so the one chosen there is lit here.
+    assert.deepEqual(desktopMenu.cdPills, ['5s', '10s', '15s', '25s', '30s']);
     assert.match(desktopMenu.cdSub, /^Wait \d+s before sending$/);
     assert.equal(desktopMenu.width, 352, 'desktop popover should be 352px wide');
     // With ••• among the tools at the row's start, the popover opens toward the room and
@@ -137,13 +139,12 @@ test('More options popover, mobile sheet, NSFW & PoW chips, and Poll row filteri
     await sleep(100);
     assert.equal(await tab.evaluate(`document.querySelector('.compose-more-btn .compose-more-dot').classList.contains('hidden')`), true);
 
-    // Switch to Poll tab -> Paste image from clipboard row must be hidden.
+    // Switch to Poll tab: the poll's menu has the same rows.
     await tab.evaluate(`[...document.querySelectorAll('.compose-mode')].find((b) => b.textContent.trim() === 'Poll').click()`);
     await sleep(200);
     await tab.evaluate(`document.querySelector('.compose-more-btn').click()`);
     await sleep(120);
     const pollLabels = await tab.evaluate(`[...document.querySelectorAll('.compose-more-surface .compose-more-copy strong')].map((el) => el.textContent.trim())`);
-    assert.equal(pollLabels.includes('Paste image from clipboard'), false, 'Poll menu should omit Paste image from clipboard');
     assert.ok(pollLabels.includes('Mark as sensitive'));
     assert.ok(pollLabels.includes('Proof of work'));
 
