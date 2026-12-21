@@ -73,8 +73,8 @@
     const d = event.data;
     if (!d || d.ext !== 'sidecar') return;
 
-    // A fresh copy answered a request this cut-off copy stood aside for.
-    if (d.kind === 'response') {
+    // A fresh copy took a request this cut-off copy stood aside for, or answered it.
+    if (d.kind === 'taken' || d.kind === 'response') {
       const t = handoffs.get(d.id);
       if (t) { clearTimeout(t); handoffs.delete(d.id); }
       return;
@@ -136,6 +136,11 @@
       handOff(d);
       return;
     }
+
+    // Tell a cut-off copy standing aside for this request that this copy has it, so it
+    // stops waiting for an answer. The answer can take minutes: the first request after an
+    // update meets a locked vault, and waits on a PIN and a tap.
+    try { window.postMessage({ ext: 'sidecar', scope: d.scope, kind: 'taken', id: d.id }, '*'); } catch (_) {}
 
     // Always answer the page exactly once. If the service worker dies mid-request
     // (MV3 recycles it) the callback may never fire, which would hang the page's
@@ -227,9 +232,10 @@
     dispatch();
   });
 
-  // Requests this cut-off copy is leaving to a fresh one, by id. If none answers in time
+  // Requests this cut-off copy is leaving to a fresh one, by id. If none takes it in time
   // (the worker could not inject one, or has not yet), the page still gets its promise
-  // settled, with the one instruction that fixes it.
+  // settled, with the one instruction that fixes it. A fresh copy says when it takes one
+  // ('taken' above), and from then on the answer is its to give, however long it takes.
   const handoffs = new Map();
   const HANDOFF_MS = 2000;
   function handOff(d) {
@@ -262,7 +268,8 @@
   // received"), which reads as a Sidecar crash rather than the recoverable hiccup it is.
   function friendlyError(msg) {
     const m = String(msg || '');
-    if (/message port closed/i.test(m)) {
+    // Chrome has worded this two ways: "message port closed" and "message channel closed".
+    if (/message (port|channel) closed/i.test(m)) {
       // The request reached Sidecar but the answer didn't come back. Deliberately does
       // NOT say "try again" without qualification: if the user already approved, the
       // event may have been signed and re-sending would duplicate it.

@@ -297,6 +297,9 @@ async function startExtension({ relayDelayMs = 0, settings = {}, bare = false, c
     const handle = {
       extId, relay, indexer, errors, nt, me, bea: nt.pubkey('bea'), cal: nt.pubkey('cal'), dan: nt.pubkey('dan'),
       sleep, evaluate, message, waitFor,
+      // A browser-level DevTools command (Extensions.*, Target.*), for a test that acts as the browser does:
+      // reloading the extension the way an update does, for one.
+      browser: (method, params = {}) => chrome.send(method, params),
       sign: (template, who) => nt.sign(template, who),
       // An event on the relay, signed by `who`.
       put: (template, who) => { const e = nt.sign(template, who); relay.events.push(e); return e; },

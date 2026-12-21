@@ -674,6 +674,10 @@ try {
 } catch (_) { /* a browser without it opens nothing, which is fine */ }
 
 // ---- side panel open on toolbar click ----
+// The version an update brought, until the first unlock after it. Read by sidepanel.js
+// and prompt.js, which say so where the PIN is asked for.
+const UPDATED_UNLOCK_KEY = 'unlockAfterUpdate';
+
 chrome.runtime.onInstalled.addListener((details) => {
   if (chrome.sidePanel) chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
   createPayMenu();
@@ -697,7 +701,11 @@ chrome.runtime.onInstalled.addListener((details) => {
     // A downgrade is not news. It happens when a build is rolled back or sideloaded over
     // a newer one, and "what's new" pointing backwards would be a lie.
     if (!details.previousVersion || isNewerVersion(to, details.previousVersion)) {
+      // UPDATED_UNLOCK_KEY: the update locked the vault, and the lock screen and the PIN
+      // field on an approval say why until the first unlock clears it (SIDECAR_UNLOCK).
+      // Apart from versionCard, which waits for the panel's card to be dismissed.
       chrome.storage.local.set({ versionCard: { to, from: details.previousVersion || null } });
+      chrome.storage.local.set({ [UPDATED_UNLOCK_KEY]: to });
     }
   }
 });
@@ -5611,6 +5619,7 @@ async function handleControl(message, sender, sendResponse) {
           const state = await KS.unlock(message.pin);
           await clearUnlockGuard();
           bumpAutoLock();
+          chrome.storage.local.remove(UPDATED_UNLOCK_KEY).catch(() => {});
           // The mirror of the `locked` broadcast above. Another extension page can be
           // sitting on a locked store waiting to be told otherwise: the expanded composer
           // holds a written note and a Post button it has turned into Unlock, and without

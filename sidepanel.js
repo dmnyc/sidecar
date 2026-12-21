@@ -1919,9 +1919,18 @@
   // than stopping, so it has its own strings ending in an ellipsis. Strings, not CSS: a
   // stylesheet can add the dots but cannot take the period away, and a translation has to
   // be able to place them itself.
+  //
+  // After an update it says that instead, until the first unlock: an update locks the vault
+  // without a word, and a site asking to sign meanwhile was the first anyone heard of it.
+  // The worker keeps the version (UPDATED_UNLOCK_KEY in background.js).
   const LOCK_REASON_KEY = 'sidecar_lock_reason';
-  function lockLede(settings, reason) {
+  const UPDATED_UNLOCK_KEY = 'unlockAfterUpdate';
+  function lockLede(settings, reason, updatedTo) {
     const caption = document.documentElement.getAttribute('data-theme') === 'ben-day';
+    if (updatedTo) {
+      return caption ? t('Sidecar updated to {{version}}. Enter your PIN to unlock…', { version: updatedTo })
+        : t('Sidecar updated to {{version}}. Enter your PIN to unlock.', { version: updatedTo });
+    }
     const browserClosed = !!settings && settings.autoLockMinutes === 0 && !reason;
     return browserClosed
       ? (caption ? t('Locked since your browser closed. Enter your PIN to unlock…')
@@ -2079,11 +2088,12 @@
       Promise.all([
         call({ type: 'SIDECAR_GET_SETTINGS' }),
         chrome.storage.session.get(LOCK_REASON_KEY).catch(() => ({})),
+        chrome.storage.local.get(UPDATED_UNLOCK_KEY).catch(() => ({})),
       ])
-        .then(([s, got]) => {
+        .then(([s, got, upd]) => {
           // Both branches set it: the node outlives the setting, so a Never lede left
           // behind would still be there after a switch to a timed lock.
-          $('view-lock').querySelector('.lede').textContent = lockLede(s, got && got[LOCK_REASON_KEY]);
+          $('view-lock').querySelector('.lede').textContent = lockLede(s, got && got[LOCK_REASON_KEY], upd && upd[UPDATED_UNLOCK_KEY]);
         })
         .catch(() => {});
       setTimeout(() => $('unlock-pin').focus(), 50);
@@ -4570,8 +4580,8 @@
           // just before: a jump of several releases explains why so much looks different,
           // and a single step does not need explaining at all.
           textContent: versionCard.from
-            ? 'You were on ' + versionCard.from + '.'
-            : 'Sidecar updated in the background.',
+            ? t('You were on {{version}}.', { version: versionCard.from })
+            : t('Sidecar updated in the background.'),
         }),
         link,
         x,
@@ -35289,6 +35299,11 @@
         unlockLabel.textContent = data.autoLockNever
           ? t('Enter your PIN or passphrase: first unlock since your browser started')
           : t('Enter your PIN or passphrase');
+        // Just updated: that is what locked it, and the reason to give (see lockLede).
+        chrome.storage.local.get(UPDATED_UNLOCK_KEY).then((o) => {
+          const v = o && o[UPDATED_UNLOCK_KEY];
+          if (v && unlockLabel.isConnected) unlockLabel.textContent = t('Sidecar updated to {{version}}. Enter your PIN or passphrase to continue.', { version: v });
+        }).catch(() => {});
       }
       setTimeout(() => pin.focus(), 50);
     } else {
