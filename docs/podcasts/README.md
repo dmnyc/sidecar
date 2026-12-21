@@ -243,8 +243,12 @@ Phases 1–4 are proposed as the first release.
     - `podcast:chapters`, `podcast:transcript` and `podcast:person`;
     - `podcast:value`;
     - `podcast:valueTimeSplit`, parsed now and used later.
-  - Parsing uses `DOMParser`, so it runs in the panel or the tab, not in the
-    service worker, which has no DOM. No new library is needed.
+  - Parsing uses a small XML reader of its own, not `DOMParser`. Chrome's
+    `DOMParser` rejects a whole feed over one `&nbsp;`, one bare `&` or an
+    undeclared `podcast:` prefix, all common in real feeds (checked in Chromium
+    158: zero items for each). The reader tolerates those and unclosed tags, never
+    expands DOCTYPE entities, and runs in Node, so the tests run it directly. No
+    new library is needed.
 - **Fetching** reuses Radio's safe-fetch rules (see What Sidecar already has).
   Feeds come straight from their own hosts (the extension already has
   `https://*/*`), never through Podcast Index.
