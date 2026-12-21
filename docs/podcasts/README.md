@@ -74,12 +74,25 @@ What it does not give, and what limits its use:
   [terms of use](https://fountain.fm/terms-of-use) (last updated 4 November 2026,
   §11) allow apps in by any of the three and say to keep API keys secret. So, as
   with Podcast Index, a key cannot ship inside Sidecar.
-- **Possibly keyless, untested.** The docs' examples call Load Content and Lookup
-  Podcast GUIDs with no key, while Search Content, Load Content Children and Load
-  Transcript send one. Whether those two really answer without a key has not been
-  tested: `api.fountain.fm` was not reachable from the session that wrote this.
-  If they do, Fountain's terms still need checking for app use without an account,
-  and Fountain would see each lookup.
+- **Two endpoints answer without a key (tested 21 December 2026).** The docs'
+  examples call Load Content and Lookup Podcast GUIDs with no key, and both
+  answered that way. Search Content, Load Content Children and Load Transcript
+  refused with `403 missing credentials`. See Verification for the requests.
+  - A feed lookup returned the show with fields the documented model does not
+    list: `info.rss` (the feed address) and a `value` copy of its split.
+  - An episode load returned `info.rss`, the audio URL, the duration, and the
+    feed's own chapters and transcript links.
+  - The `value` copy has no `customKey`/`customValue`, which keysend recipients
+    may need. Being a copy, it may also lag the feed. Payments must keep reading
+    the feed itself.
+  - `_id` came back bare (`QRT0l2EfrKXNGDlRrmjL`), not in the documented
+    `show:id:…` form, though `GET /content/show:id:…` accepted the typed form.
+  - No rate-limit headers came back. The API sends
+    `access-control-allow-origin: *`.
+  - Fountain's terms speak of apps acting on a user's account, not of keyless
+    lookups, and the fields Sidecar would need are undocumented. Both are
+    questions to put to Fountain before relying on them. Fountain would see each
+    lookup, which says what the user is listening to.
 
 One lesson carries over from the removed clip producer. At 1.29.0 (17e4e14), its
 `skills/fountain-clip-producer/modules/media/scripts/` held `build-time-map.py` and
@@ -287,9 +300,16 @@ Phases 1–4 are proposed as the first release.
   not retry in a loop. The existing rule refunds a budget only on an explicit
   wallet denial.
 - **Time-based splits** (`podcast:valueTimeSplit`, for example paying a featured
-  musician during their song) need remote feeds looked up by GUID. That means
-  Podcast Index or Fountain's Lookup Podcast GUIDs, so they wait on that decision.
-  Until then, pay the show's own split, and check that fallback against the spec.
+  musician during their song) need remote feeds looked up by GUID.
+  - Fountain's Lookup Podcast GUIDs does this without a key and returns the remote
+    feed's address (see Background). Sidecar then reads that feed's own
+    `podcast:value`, never Fountain's copy.
+  - That rests on an undocumented field and on Fountain's agreement, so it is an
+    open question. Podcast Index is the alternative.
+  - Lookups happen during playback, so `PRIVACY.md` says that Fountain sees which
+    remote items are looked up.
+  - Until it is settled, pay the show's own split, and check that fallback against
+    the spec.
 - **Wallets.** Offered only when the wallet advertises `pay_keysend`.
 - **Tests.** Run the accumulator and the split arithmetic with a fake clock.
 
@@ -310,9 +330,9 @@ This builds on Watch in a tab instead of a new popup window.
 
 - Apple search as an opt-in, disclosed in `PRIVACY.md`.
 - Podcast Index, by one of the routes its terms allow (next section).
-- Fountain's Search Content and Lookup Podcast GUIDs, if they turn out to work
-  without a key and Fountain's terms allow it (see Background), or through Fountain
-  sign-in for users who have an account. Opt-in and disclosed like Apple's.
+- Fountain's Search Content needs credentials (tested), so it is possible only
+  through Fountain sign-in, for users who have an account. Opt-in and disclosed
+  like Apple's.
 
 ### 6. Nostr extras
 
@@ -465,9 +485,9 @@ Known OPML sources:
    covers Music and Radio (recommended), or get their own switch?
 7. **Paying from a tab:** may the tab send streaming payments, which changes Watch
    in a tab's "Nothing here pays", or does moving to a tab pause streaming?
-8. **Fountain's API:** test whether Load Content and Lookup Podcast GUIDs answer
-   without a key. If they do, and Fountain's terms allow it, is Fountain a source
-   for search and GUID lookups beside Podcast Index, or instead of it?
+8. **Fountain's keyless lookup for time-based splits:** use it, after asking
+   Fountain whether keyless app use is welcome and whether `info.rss` will stay?
+   Or use Podcast Index for lookups too? Search needs a key either way.
 
 ## Verification so far
 
@@ -491,8 +511,22 @@ Known OPML sources:
     Children and Load Transcript;
   - the ContentHit, ContentID and ContentType models;
   - the terms of use (last updated 4 November 2026).
+- **Fountain's API without a key** was tested on 21 December 2026 with eight
+  one-off `curl` requests to `https://api.fountain.fm/v1`, with no
+  `Authorization` header:
 
-  No request was made to `api.fountain.fm`.
+  | Request | Result |
+  | --- | --- |
+  | `POST /search/lookup`, `podcast:guid:917393e3-1b1e-5cef-ace4-edaa54e1f810` (Podcasting 2.0) | 200, the show, with `info.rss` and `value` |
+  | `POST /search/lookup`, `podcast:guid:c90e609a-df1e-596a-bd5e-57bcc8aad6cc` (the NIP-73 example) | 200, the show |
+  | `POST /search/lookup`, `podcast:item:guid:d98d189b-dc7b-45b1-8720-d4b98690f31f` with that show as `parent` | 200, one episode |
+  | `GET /content/show:id:QRT0l2EfrKXNGDlRrmjL` | 200, the show |
+  | `GET /content/episode:id:z1y9TMQRuqXl2awyrQxg` | 200, the episode, with `info.rss`, audio, chapters and transcript links |
+  | `GET /content/show:id:QRT0l2EfrKXNGDlRrmjL/children` | 403 `missing credentials` |
+  | `POST /search/content` | 403 `missing credentials` |
+  | `GET /content/episode:id:z1y9TMQRuqXl2awyrQxg/transcript` | 403 `missing credentials` |
+
+  None of the responses carried rate-limit headers.
 - **NIP-F4, NIP-51, NIP-73, NIP-22, NIP-38 and NIP-44** were read on 18 December
   2026. None had changed by 6de9d24, the head on 21 December.
 - **The value-split rules** (shares, fees, the one-minute interval, playback
