@@ -89,6 +89,15 @@
   // The panel's class names, so styles.css dresses this without a rule of its own. The
   // panel's version also dedupes repeats and holds a progress kind open; neither has a
   // caller here, and copying them would be copying maintenance rather than behavior.
+  // An action that failed says so, rather than ending in an unhandled rejection with
+  // nothing on screen (the panel has the same helper).
+  function reportsFailure(handler) {
+    return async (...args) => {
+      try { return await handler(...args); } catch (err) {
+        toast((err && err.message) || t('Something went wrong.'), 'error');
+      }
+    };
+  }
   function toast(message, kind) {
     const host = $('toasts');
     const el = h('div', { className: 'toast toast-' + (kind === 'error' ? 'error' : 'success') });
@@ -3046,11 +3055,11 @@
     fileInput.style.display = 'none';
     const addBtn = SC.composeToolBtn('camera', t('Media'));
     addBtn.addEventListener('click', () => fileInput.click());
-    fileInput.addEventListener('change', async () => {
+    fileInput.addEventListener('change', reportsFailure(async () => {
       const file = fileInput.files && fileInput.files[0];
       if (file) await uploadFiles([file]);
       fileInput.value = '';
-    });
+    }));
     // The Media button and a pasted image take the one path.
     uploadFiles = async (files, { pasted = false } = {}) => {
       err.textContent = '';

@@ -696,6 +696,27 @@
   // toast can retire it through the same fade the timer would have used.
   // `glyph` names the icon when the default (a check, or an alert for an error) would say the
   // wrong thing: a prompt to tap again has not done anything yet.
+  // A SAVE OR AN ACTION THAT FAILED SAYS SO. These panel handlers are async, and a rejection
+  // in one (the worker did not answer, the context went away) ended unhandled, with nothing
+  // on screen: a Settings switch stayed flipped over a value that was never stored.
+  // A Settings control that did not save: say so, and paint Settings again from what is stored.
+  function savesSetting(handler) {
+    return async (...args) => {
+      try { return await handler(...args); } catch (err) {
+        toast(t('That setting wasn\u2019t saved. {{reason}}', { reason: (err && err.message) || '' }).trim(), 'error');
+        renderSettings().catch(() => {});
+      }
+    };
+  }
+  // Any other action that failed: its reason, as the toast.
+  function reportsFailure(handler) {
+    return async (...args) => {
+      try { return await handler(...args); } catch (err) {
+        toast((err && err.message) || t('Something went wrong.'), 'error');
+      }
+    };
+  }
+
   function toast(message, type, glyph) {
     const host = document.getElementById('toasts');
     const holds = type === 'progress';
@@ -2409,10 +2430,18 @@
   });
 
   // ---- lock ----
+  // A LOCK THAT DID NOT HAPPEN IS NEVER QUIET. When the worker does not answer, the panel
+  // says Sidecar is still unlocked, and shows the true state either way.
   $('lock-btn').addEventListener('click', async () => {
-    await call({ type: 'SIDECAR_LOCK' });
-    await refresh();
-    toast(t('Locked'), 'success');
+    let locked = false;
+    try {
+      await call({ type: 'SIDECAR_LOCK' });
+      locked = true;
+    } catch (err) {
+      toast(t('Sidecar is still unlocked. {{reason}}', { reason: (err && err.message) || '' }).trim(), 'error');
+    }
+    await refresh().catch(() => {});
+    if (locked) toast(t('Locked'), 'success');
   });
 
   // "Open saved drafts" on the compose menu, for any account: the same list the folder in the
@@ -2503,10 +2532,10 @@
     btn.hidden = !window.SidecarCore.findPostRef(url || '', NT);
   }
   $('compose-fab').addEventListener('click', refreshReplyPostItem);
-  $('reply-post-btn').addEventListener('click', async () => {
+  $('reply-post-btn').addEventListener('click', reportsFailure(async () => {
     if ($('compose-fab').disabled) return;
     await replyToPost((await activeTabUrl()) || '');
-  });
+  }));
   $('saved-drafts-btn').addEventListener('click', () => {
     if ($('compose-fab').disabled) return;
     openComposer('', { showDrafts: true });
@@ -2798,7 +2827,7 @@
         }
       }
 
-      post.addEventListener('click', async () => {
+      post.addEventListener('click', reportsFailure(async () => {
         const text = commentEditor.getText().trim();
         if (!target) return (err.textContent = t('No page to comment on.'));
         if (!text) return (err.textContent = t('Write something first.'));
@@ -2834,7 +2863,7 @@
             commentEditor.focus();
           },
         });
-      });
+      }));
 
       showCommentEditor();
 
@@ -2926,7 +2955,7 @@
       btn.setAttribute('aria-label', title);
     });
   }
-  $('search-mode').addEventListener('click', async () => {
+  $('search-mode').addEventListener('click', reportsFailure(async () => {
     if ((await naSetting()) === true) {
       await naDecide(false);
       paintSearchModeIcon();
@@ -2939,7 +2968,7 @@
         updateSearchAc();
       });
     }));
-  });
+  }));
 
   // A NIP-19 string, with or without a nostr: prefix or a web wrapper pasted
   // around it (njump.me/npub1…, primal.net/p/npub1… and friends all end in the
@@ -4195,10 +4224,10 @@
       open.append(icon('popout'));
       // Opens the profile in a tab and leaves this card where it is: the way out is to
       // look something up, and coming back to a card that closed itself loses the place.
-      open.addEventListener('click', async () => {
+      open.addEventListener('click', reportsFailure(async () => {
         const client = await preferredClient();
         openInClient(client.profile(npub));
-      });
+      }));
       // THE WAY OUT IS THE CORNER X, where every other sheet puts it, drawn on a dark disc
       // because what sits behind it is somebody's banner picture and no text color is
       // legible on every one. It replaces a Close button at the foot of the card, which sat
@@ -5690,7 +5719,7 @@
         main.append(c);
         main.addEventListener('click', () => closeAcctMenu());
       } else {
-        main.addEventListener('click', async () => {
+        main.addEventListener('click', reportsFailure(async () => {
           if (pendingRow && pendingRow !== row) resetRow(pendingRow, state.accounts.find(x => x.pubkey === pendingRow.dataset.pubkey));
           if (row.classList.contains('acct-row-pending')) {
             closeAcctMenu();
@@ -5707,7 +5736,7 @@
             row.dataset.pubkey = a.pubkey;
             armCancel(row, a);
           }
-        });
+        }));
       }
       list.append(row);
     });
@@ -8683,7 +8712,7 @@
       btn.textContent = worth ? t('Save {{amount}} as your default', { amount: fmtSats(clampZapDefault(n)) }) : '\u00a0';
     };
     amountEl.addEventListener('input', sync);
-    btn.addEventListener('click', async (e) => {
+    btn.addEventListener('click', reportsFailure(async (e) => {
       if (stop) stop(e);
       const sats = clampZapDefault(amountEl.value);
       if (!state.activePubkey) return; // nothing for the amount to belong to
@@ -8701,7 +8730,7 @@
       if (field) field.value = String(sats);
       sync();
       toast(t('Default zap set to {{amount}} sats', { amount: fmtSats(sats) }), 'success');
-    });
+    }));
     sync();
     return btn;
   }
@@ -8756,7 +8785,7 @@
       btn.textContent = clean ? t('Save message as default') : t('Clear default message');
     };
     noteEl.addEventListener('input', sync);
-    btn.addEventListener('click', async (e) => {
+    btn.addEventListener('click', reportsFailure(async (e) => {
       if (stop) stop(e);
       if (!state.activePubkey) return;
       const clean = sanitizeZapMessage(noteEl.value);
@@ -8767,7 +8796,7 @@
       if (field) field.value = clean;
       sync();
       toast(clean ? t('Default zap message saved') : t('Default zap message cleared'), 'success');
-    });
+    }));
     sync();
     return btn;
   }
@@ -14449,7 +14478,7 @@
       e.dataTransfer.dropEffect = 'move';
       highlightAt(e.clientY);
     });
-    listEl.addEventListener('drop', async (e) => {
+    listEl.addEventListener('drop', reportsFailure(async (e) => {
       e.preventDefault();
       if (!dragged) return;
       // Capture the stats drawer before moving the row, so it follows on reorder.
@@ -14465,7 +14494,7 @@
       });
       const pubkeys = [...listEl.querySelectorAll('.item[data-pubkey]')].map((el) => el.dataset.pubkey);
       await call({ type: 'SIDECAR_REORDER_ACCOUNTS', pubkeys });
-    });
+    }));
   }
 
   function accountRow(a) {
@@ -17064,11 +17093,11 @@
     // The way back from the old explainer's "never again" answer: clears both flags in the local
     // store both surfaces read, and refreshes this document's memo so the next
     // shared-site confirm in the panel explains again.
-    $('headsup-restore').addEventListener('click', async () => {
+    $('headsup-restore').addEventListener('click', reportsFailure(async () => {
       await chrome.storage.local.remove(['sharedHeadsUpDismissed', 'sharedHeadsUpOptOut']);
       sharedHeadsUp = { dismissed: false, optedOut: false };
       toast(t('The multi-account note will show again'), 'success');
-    });
+    }));
     paintNameSearchSetting(settings);
     $('livevideo-toggle').checked = settings.liveVideoEnabled !== false;
     $('musicstatus-toggle').checked = settings.musicStatusEnabled === true;
@@ -17545,10 +17574,10 @@
       const off = h('div', { className: 'site-invoices-off' });
       off.append(h('span', { textContent: t('Invoices disabled') }));
       const enable = h('button', { type: 'button', className: 'site-invoices-enable', textContent: t('Re-enable') });
-      enable.addEventListener('click', async () => {
+      enable.addEventListener('click', reportsFailure(async () => {
         await call({ type: 'SIDECAR_SET_INVOICES_DISABLED', host, disabled: false });
         off.remove();
-      });
+      }));
       off.append(enable);
       main.append(off);
     }
@@ -17616,11 +17645,11 @@
         const yes = h('button', { className: 'mini del-confirm', textContent: t('Forget') });
         const no = h('button', { className: 'mini ghost', textContent: t('Cancel') });
         no.addEventListener('click', buildControls); // restore controls in place
-        yes.addEventListener('click', async () => {
+        yes.addEventListener('click', reportsFailure(async () => {
           await call({ type: 'SIDECAR_REMOVE_HOST', host });
           row.remove();
           if (onForget) onForget();
-        });
+        }));
         controls.append(msg, yes, no);
       });
       controls.append(sel, rm);
@@ -17644,12 +17673,12 @@
       const go = h('button', { className: 'primary', textContent: t('Detach {{host}}', { host }) });
       const cancel = h('button', { className: 'ghost', textContent: t('Cancel') });
       cancel.addEventListener('click', closeModal);
-      go.addEventListener('click', async () => {
+      go.addEventListener('click', reportsFailure(async () => {
         await call({ type: 'SIDECAR_CLEAR_BINDING', host });
         closeModal();
         toast(t('Detached. On {{host}}, switch to {{name}} or sign in with it.', { host, name: activeName }), 'success');
         renderActivity();
-      });
+      }));
       modal.append(
         h('h3', { textContent: t('Switch {{host}}', { host }) }),
         p,
@@ -17975,12 +18004,12 @@
           const yes = h('button', { className: 'mini del-confirm', textContent: t('Forget') });
           const no = h('button', { className: 'mini ghost', textContent: t('Cancel') });
           no.addEventListener('click', buildForgetAll);
-          yes.addEventListener('click', async () => {
+          yes.addEventListener('click', reportsFailure(async () => {
             await call({ type: 'SIDECAR_FORGET_ALL_SITES' });
             sitesShownN = 0;
             logShownN = 0;
             renderActivity();
-          });
+          }));
           forgetWrap.append(
             h('span', {
               className: 'confirm-msg',
@@ -18038,10 +18067,10 @@
     renderActivityLog();
   }
 
-  $('activity-clear').addEventListener('click', async () => {
+  $('activity-clear').addEventListener('click', reportsFailure(async () => {
     await call({ type: 'SIDECAR_CLEAR_ACTIVITY' });
     renderActivity();
-  });
+  }));
 
   // Live-refresh the Activity tab when the background records new signing
   // activity, a site binding moves (e.g. a login re-pairs a host), or a
@@ -22005,7 +22034,7 @@
         return true;
       }
       const fresh = h('button', { className: 'ghost', textContent: t('Start fresh') });
-      fresh.addEventListener('click', async () => {
+      fresh.addEventListener('click', reportsFailure(async () => {
         if (!(await setSavedAside())) return;
         // The target you ARRIVED with, not the saved one: the Reply just tapped stays.
         postPubkey = pubkey;
@@ -22013,7 +22042,7 @@
         draft = { ...seedFrom(initialText, opts && opts.quotePost), replyTo, poll: null, sensitive: false };
         if (window.SidecarCore.draftHasContent(draft)) editSeq++; // handed in, not yet stored
         showEditor();
-      });
+      }));
 
       // SAY WHICH KIND OF DRAFT IT IS. There is one slot per account, so the saved
       // draft may be a reply while you arrived here to write a note, or the other way
@@ -23180,7 +23209,7 @@
       // choices stay where they were.
       const list = h('div', { className: 'poll-voter-list hidden' });
 
-      headBtn.addEventListener('click', async () => {
+      headBtn.addEventListener('click', reportsFailure(async () => {
         const opening = openId !== opt.id;
         // Everything back to closed first, so the marks can never say two are open.
         bars.querySelectorAll('.poll-bar-pick').forEach((b) => {
@@ -23213,7 +23242,7 @@
         // The sheet can be shut, or another choice picked, while the lookup is in flight.
         if (!list.isConnected || openId !== opt.id) return;
         repaint(bars); // every built list, not just this one
-      });
+      }));
 
       row.append(headBtn, track, list);
       bars.append(row);
@@ -24126,13 +24155,13 @@
           summary ? h('div', { className: 'bm-snippet', dir: 'auto', textContent: summary }) : null,
           meta,
         ].filter(Boolean)), h('div', { className: 'item-actions' }, [menu.btn]), menu.panel);
-        item.addEventListener('click', async () => {
+        item.addEventListener('click', reportsFailure(async () => {
           if (armed) { menu.disarm(); return; }
           // Your own write relays go into the address, so the client finds the piece where it is.
           if (!nip65Cache.has(ev.pubkey)) await Promise.race([getNip65(ev.pubkey).catch(() => null), new Promise((r) => setTimeout(r, 1500))]);
           const naddr = addrNaddr(pieceCoord(ev));
           if (naddr) openInClient(via.url(naddr));
-        });
+        }));
         return item;
       };
       pane.append(list);
@@ -25890,7 +25919,7 @@
       setTimeout(() => card.remove(), 200);
       if (_settingsSyncNotice && _settingsSyncNotice.card === card) _settingsSyncNotice = null;
     };
-    optOut.addEventListener('click', async () => {
+    optOut.addEventListener('click', reportsFailure(async () => {
       cancelPendingSettingsSync();
       const prev = await call({ type: 'SIDECAR_GET_SETTINGS_SYNC' }).catch(() => ({}));
       await call({
@@ -25905,11 +25934,11 @@
       }
       renderSettingsSyncStatus().catch(() => {});
       toast(t('Settings sync turned off'), 'success');
-    });
-    okBtn.addEventListener('click', async () => {
+    }));
+    okBtn.addEventListener('click', reportsFailure(async () => {
       close();
       await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', noticeShown: true }).catch(() => {});
-    });
+    }));
     card.append(head, body, h('div', { className: 'settings-sync-notice-actions' }, [optOut, okBtn]));
     host.appendChild(card);
     requestAnimationFrame(() => card.classList.add('show'));
@@ -26543,12 +26572,12 @@
       const make = h('button', { type: 'button', className: 'secondary', textContent: tn('Make it private', 'Make them private', pub.length) });
       const later = h('button', { type: 'button', className: 'ghost', textContent: t('Not now') });
       make.addEventListener('click', () => askPrivate(pub));
-      later.addEventListener('click', async () => {
+      later.addEventListener('click', reportsFailure(async () => {
         const all = await readDismissed();
         all[pubkey] = pub.length;
         await new Promise((r) => chrome.storage.local.set({ [DISMISS_KEY]: all }, r));
         offer.hidden = true;
-      });
+      }));
       // The line on its own full-width row, the answers stretched beneath (CLAUDE.md).
       offer.append(
         h('p', { className: 'mute-offer-line', textContent: tn('{{count}} of your mutes is public, so anyone can see it.', '{{count}} of your mutes are public, so anyone can see them.', pub.length) }),
@@ -26713,7 +26742,7 @@
         b.classList.remove('armed'); b.replaceChildren(icon(glyph));
         b.title = label; b.setAttribute('aria-label', label);
       };
-      b.addEventListener('click', async () => {
+      b.addEventListener('click', reportsFailure(async () => {
         if (busy) return;
         if (!armed) {
           b.classList.add('armed'); b.replaceChildren(icon('check'));
@@ -26726,7 +26755,7 @@
         b.disabled = true;
         await run();
         if (b.isConnected) b.disabled = false;
-      });
+      }));
       return b;
     }
 
@@ -27346,12 +27375,12 @@
       suggestToggle.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       suggestToggle.focus({ preventScroll: true });
     });
-    watchKeep.addEventListener('click', async () => {
+    watchKeep.addEventListener('click', reportsFailure(async () => {
       const W = self.SidecarRelayWatch;
       if (!watchUrl || !W) return;
       await chrome.storage.local.set({ [RELAY_WATCH_KEY]: W.keep(await readRelayWatch(), active.pubkey, watchUrl) });
       paintWatch();
-    });
+    }));
 
     function renderRows() {
       paintUnpublished();
@@ -30583,7 +30612,7 @@
     // is repainted where it stands and new transactions are added to the top of the list
     // that is already there, the same quiet path a zap landing takes. The icon spins while
     // the wallet is asked, and only a refresh that reaches neither says so.
-    refresh.addEventListener('click', async () => {
+    refresh.addEventListener('click', reportsFailure(async () => {
       if (refresh.classList.contains('spinning')) return;
       forgetBalancePaint('wallet');
       refresh.classList.add('spinning');
@@ -30593,7 +30622,7 @@
       ]);
       refresh.classList.remove('spinning');
       if (!balanceOk && !listOk) toast(t('Couldn’t reach your wallet'), 'error');
-    });
+    }));
     // Privacy toggle on the balance card (masks balance, history, budgets).
     const eye = h('button', { className: 'wallet-eye', title: hideBalances ? t('Show balances') : t('Hide balances') });
     eye.appendChild(icon(hideBalances ? 'eye-off' : 'eye'));
@@ -30654,7 +30683,7 @@
       remeasureAfterToggle();
     }
 
-    chartBtn.addEventListener('click', async (e) => {
+    chartBtn.addEventListener('click', reportsFailure(async (e) => {
       e.stopPropagation(); // don't trigger the card's scroll-to-top handler
       if (fiatOff) { showBtcJoke(card); return; } // priced in bitcoin: see showBtcJoke
       const open = card.classList.toggle('chart-open');
@@ -30666,7 +30695,7 @@
         return;
       }
       await paintChart();
-    });
+    }));
     card.append(eye, refresh, h('div', { className: 'wallet-bal-label', textContent: t('Balance') }), bal, unit, chartSlot, chartBtn, units);
     view.append(card);
 
@@ -30865,12 +30894,12 @@
         // reconnecting, and offering a button that cannot help is its own small lie.
         if (e && (e.localSocketFailure || e.relayDown || e.staleSocket)) {
           const again = h('button', { className: 'secondary wallet-reset', textContent: t('Reset connections') });
-          again.addEventListener('click', async () => {
+          again.addEventListener('click', reportsFailure(async () => {
             again.disabled = true;
             again.textContent = t('Reconnecting…');
             await resetConnections();
             renderWallet(); // rebuilds the card against fresh sockets
-          });
+          }));
           if (bal.parentNode) bal.parentNode.appendChild(again);
         }
       }
@@ -33677,9 +33706,9 @@
     if (!$('view-payanywhere').classList.contains('hidden')) closeRider();
   }).observe($('view-payanywhere'), { attributes: true, attributeFilter: ['class'] });
 
-  $('autolock-select').addEventListener('change', async (e) => {
+  $('autolock-select').addEventListener('change', savesSetting(async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { autoLockMinutes: Number(e.target.value) } });
-  });
+  }));
 
   // Writes THIS ACCOUNT's choice, never the global. An empty value clears the entry
   // and the account goes back to following the global default.
@@ -33688,56 +33717,56 @@
   // merges shallowly: sending the whole map from the panel would clobber whatever
   // another account had chosen, and two panels racing would lose one. Same reasoning
   // as SIDECAR_SET_NIP65_ONLY, which this is modelled on.
-  $('client-select').addEventListener('change', async (e) => {
+  $('client-select').addEventListener('change', savesSetting(async (e) => {
     if (!state.activePubkey) return;
     await call({ type: 'SIDECAR_SET_CLIENT_FOR', pubkey: state.activePubkey, client: e.target.value || '' });
-  });
+  }));
 
-  $('reuse-tab-toggle').addEventListener('change', async (e) => {
+  $('reuse-tab-toggle').addEventListener('change', savesSetting(async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { reuseClientTab: e.target.checked } });
-  });
+  }));
 
-  $('paybutton-toggle').addEventListener('change', async (e) => {
+  $('paybutton-toggle').addEventListener('change', savesSetting(async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { showPayButton: e.target.checked } });
-  });
+  }));
 
-  $('paypill-anywhere-toggle').addEventListener('change', async (e) => {
+  $('paypill-anywhere-toggle').addEventListener('change', savesSetting(async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { payPillAnywhere: e.target.checked } });
-  });
+  }));
 
-  $('btc-sweep-toggle').addEventListener('change', async (e) => {
+  $('btc-sweep-toggle').addEventListener('change', savesSetting(async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { btcSweep: e.target.checked } });
     // The card lives on the Wallet tab; render it (or take it away) right away.
     btcSweepOn = e.target.checked;
     const active = document.querySelector('.tab.active');
     if (active && active.dataset.tab === 'wallet') renderWallet();
-  });
+  }));
 
-  $('webln-takeover-toggle').addEventListener('change', async (e) => {
+  $('webln-takeover-toggle').addEventListener('change', savesSetting(async (e) => {
     // Rides the live settings push (pushPageSettings) to every open page, so taking
     // over — or handing the slot back — needs no reload.
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { weblnTakeover: e.target.checked } });
-  });
+  }));
 
-  $('clienttag-toggle').addEventListener('change', async (e) => {
+  $('clienttag-toggle').addEventListener('change', savesSetting(async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { showClientTag: e.target.checked } });
-  });
+  }));
 
-  $('videoimeta-toggle').addEventListener('change', async (e) => {
+  $('videoimeta-toggle').addEventListener('change', savesSetting(async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { videoImeta: e.target.checked } });
-  });
+  }));
 
-  $('blurhash-toggle').addEventListener('change', async (e) => {
+  $('blurhash-toggle').addEventListener('change', savesSetting(async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { imageBlurhash: e.target.checked } });
-  });
+  }));
 
-  $('datasync-toggle').addEventListener('change', async (e) => {
+  $('datasync-toggle').addEventListener('change', savesSetting(async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { confirmDataSync: e.target.checked } });
-  });
+  }));
 
-  $('relax-per-account-toggle').addEventListener('change', async (e) => {
+  $('relax-per-account-toggle').addEventListener('change', savesSetting(async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { relaxPerAccount: e.target.checked } });
-  });
+  }));
 
   // Global name search: whose relay answers a name that is not among your follows. Their own
   // search relays are selected on their own, for an account that has published some: it named
@@ -33766,7 +33795,7 @@
     paintSearchModeIcon(); // the scope chip shows the same answer
     paintNameSearchSetting(await naSettings());
   }
-  $('na-source').addEventListener('change', async (e) => {
+  $('na-source').addEventListener('change', savesSetting(async (e) => {
     const value = e.target.value;
     if (value !== 'custom') { await saveNameSearch({ [NS.KEY]: value }); return; }
     // A relay of one's own is used once there is a valid address for it.
@@ -33775,18 +33804,18 @@
     if (saved) { await saveNameSearch({ [NS.KEY]: 'custom' }); return; }
     $('na-hint').textContent = t('Enter a wss:// address.');
     $('na-custom').focus();
-  });
-  $('na-custom').addEventListener('change', async (e) => {
+  }));
+  $('na-custom').addEventListener('change', savesSetting(async (e) => {
     const relay = NS.cleanRelay(e.target.value);
     if (!relay) { $('na-hint').textContent = t('Enter a wss:// address.'); return; }
     await saveNameSearch({ [NS.KEY]: 'custom', [NS.CUSTOM_KEY]: relay });
-  });
+  }));
 
-  $('hidebalance-toggle').addEventListener('change', async (e) => {
+  $('hidebalance-toggle').addEventListener('change', savesSetting(async (e) => {
     await setHideBalancesPref(e.target.checked);
-  });
+  }));
 
-  $('balancepeek-toggle').addEventListener('change', async (e) => {
+  $('balancepeek-toggle').addEventListener('change', savesSetting(async (e) => {
     autoHideBalances = e.target.checked;
     // Switched off mid-peek, the reveal simply stops expiring. The preference is left
     // alone deliberately: promoting the peek to a real reveal would silently uncheck
@@ -33797,25 +33826,25 @@
       _balancePeekTimer = null;
     }
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { autoHideBalances: e.target.checked } });
-  });
+  }));
 
-  $('livevideo-toggle').addEventListener('change', async (e) => {
+  $('livevideo-toggle').addEventListener('change', savesSetting(async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { liveVideoEnabled: e.target.checked } });
-  });
-  $('musicstatus-toggle').addEventListener('change', async (e) => {
+  }));
+  $('musicstatus-toggle').addEventListener('change', savesSetting(async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { musicStatusEnabled: e.target.checked } });
-  });
+  }));
 
-  $('walletcard-toggle').addEventListener('change', async (e) => {
+  $('walletcard-toggle').addEventListener('change', savesSetting(async (e) => {
     walletCard = e.target.checked;
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { walletCard } });
     accountWallet.check();
-  });
-  $('zappictures-toggle').addEventListener('change', async (e) => {
+  }));
+  $('zappictures-toggle').addEventListener('change', savesSetting(async (e) => {
     zapPictures = e.target.checked;
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { zapPictures } });
     repaintZapFaces();
-  });
+  }));
 
   $('wot-rebuild').addEventListener('click', async (e) => {
     const btn = e.target;
@@ -33823,12 +33852,12 @@
     try { await rebuildWot(); } finally { btn.disabled = false; }
   });
 
-  $('mute-reason-toggle').addEventListener('change', async (e) => {
+  $('mute-reason-toggle').addEventListener('change', savesSetting(async (e) => {
     askMuteReason = e.target.checked;
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { muteReasonPrompt: e.target.checked } });
-  });
+  }));
 
-  $('wotfilter-toggle').addEventListener('change', async (e) => {
+  $('wotfilter-toggle').addEventListener('change', savesSetting(async (e) => {
     notifWotFilter = e.target.checked;
     renderWotStatus();
     const statusBlock = $('wot-status-block');
@@ -33841,9 +33870,9 @@
     // exactly when the bell is resolving names, which is how those names became npubs. It
     // runs once a day; it does not need to win a race against what you are reading.
     if (notifWotFilter) setTimeout(() => { getWotSet().catch(() => {}); warmNspam(); }, 4000);
-  });
+  }));
 
-  $('reducemotion-toggle').addEventListener('change', async (e) => {
+  $('reducemotion-toggle').addEventListener('change', savesSetting(async (e) => {
     reduceBalanceMotion = e.target.checked;
     document.documentElement.classList.toggle('reduce-balance-motion', reduceBalanceMotion);
     // The theme previews are separate documents, so the class above does not reach them.
@@ -33855,26 +33884,26 @@
     // next arrival its animation. restrikeBalances clears the paint record, which is
     // what lets an unchanged number be re-rendered at all.
     restrikeBalances();
-  });
+  }));
 
-  $('seasonal-offers-toggle').addEventListener('change', async (e) => {
+  $('seasonal-offers-toggle').addEventListener('change', savesSetting(async (e) => {
     // Off also takes down a card already showing; the gallery still offers the editions.
     if (!e.target.checked && $('season-card')) $('season-card').remove();
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { seasonalOffers: e.target.checked } });
-  });
+  }));
 
-  $('otd-toggle').addEventListener('change', async (e) => {
+  $('otd-toggle').addEventListener('change', savesSetting(async (e) => {
     showOnThisDay = e.target.checked;
     renderOnThisDay();
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { onThisDay: e.target.checked } });
-  });
+  }));
 
   // Takes effect the next time a list draws; nothing on screen behind Settings has one
   // worth redrawing for.
-  $('quotes-toggle').addEventListener('change', async (e) => {
+  $('quotes-toggle').addEventListener('change', savesSetting(async (e) => {
     showQuotes = e.target.checked;
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { literaryQuotes: e.target.checked } });
-  });
+  }));
 
   $('fiat-select').addEventListener('change', (e) => setFiatCurrency(e.target.value));
   $('fiat-off-toggle').addEventListener('change', (e) => setFiatOff(e.target.checked));
@@ -33882,18 +33911,18 @@
   // One switch covers both bolts: the in-panel one (payments started here) and the
   // page one (a zap from a client) — the background reads the same flag before
   // notifying the tab. Stored as an explicit false so the default stays on.
-  $('zapflash-toggle').addEventListener('change', async (e) => {
+  $('zapflash-toggle').addEventListener('change', savesSetting(async (e) => {
     zapFlash = e.target.checked;
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { zapFlash: e.target.checked } });
     // Show the thing you just switched on, so the setting explains itself.
     if (zapFlash) lightningStrike();
-  });
+  }));
 
   // Use bootstrap relays — OFF is NIP-65 only: exclude Sidecar's configured relays
   // from reads and publishes once the account has a declared relay list. The
   // configured set still seeds the initial NIP-65 fetch; this toggle governs
   // everything after that. The switch reads the inverse of what is stored.
-  $('bootstrap-toggle').addEventListener('change', async (e) => {
+  $('bootstrap-toggle').addEventListener('change', savesSetting(async (e) => {
     const nip65Only = !e.target.checked;
     await call({ type: 'SIDECAR_SET_NIP65_ONLY', pubkey: state.activePubkey, on: nip65Only });
     $('relay-section-body')?.classList.toggle('hidden', nip65Only);
@@ -33902,13 +33931,13 @@
     // Either switch can change where the bell reads, so it re-reads now rather than at
     // the next refresh. refetch picks up the new inbox and reopens the live subscription.
     _notifCache.get(state.activePubkey)?.refetch?.();
-  });
+  }));
 
   // Use for notifications only: shown under Use bootstrap relays while it is off.
-  $('notif-bootstrap-toggle').addEventListener('change', async (e) => {
+  $('notif-bootstrap-toggle').addEventListener('change', savesSetting(async (e) => {
     await call({ type: 'SIDECAR_SET_NOTIF_BOOTSTRAP', pubkey: state.activePubkey, on: e.target.checked });
     _notifCache.get(state.activePubkey)?.refetch?.();
-  });
+  }));
 
   // Settings → Relays → Edit relay list. The editor is the Relays block on the
   // Profile tab; land on it rather than at the top of the profile, where it is a
@@ -33935,7 +33964,7 @@
     line.textContent = lvl.cost();
   }
 
-  $('pow-toggle').addEventListener('change', async (e) => {
+  $('pow-toggle').addEventListener('change', savesSetting(async (e) => {
     const on = e.target.checked;
     $('pow-presets').classList.toggle('hidden', !on);
     const active = $('pow-presets').querySelector('.preset-chip.active');
@@ -33948,21 +33977,21 @@
     // 0 is how "off for this account" is spelled: the background deletes the entry for
     // anything that is not one of the four rungs.
     await call({ type: 'SIDECAR_SET_POW', pubkey: state.activePubkey, bits: on ? bits : 0 });
-  });
+  }));
 
-  $('pow-presets').addEventListener('click', async (e) => {
+  $('pow-presets').addEventListener('click', savesSetting(async (e) => {
     const btn = e.target.closest('.preset-chip');
     if (!btn) return;
     const bits = Number(btn.dataset.bits);
     $('pow-presets').querySelectorAll('.preset-chip').forEach((c) => c.classList.toggle('active', c === btn));
     paintPowDetail(true, bits);
     await call({ type: 'SIDECAR_SET_POW', pubkey: state.activePubkey, bits });
-  });
+  }));
 
-  $('reply-mode-select').addEventListener('change', async (e) => {
+  $('reply-mode-select').addEventListener('change', savesSetting(async (e) => {
     const mode = e.target.value;
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { replyMode: mode, replyInOverlay: mode === 'overlay' } });
-  });
+  }));
   // Settings sync can change it from another browser, so it follows storage too.
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || !changes.sidecar_settings) return;
@@ -33970,19 +33999,19 @@
     $('reply-mode-select').value = resolveReplyMode(nv);
   });
 
-  $('countdown-toggle').addEventListener('change', async (e) => {
+  $('countdown-toggle').addEventListener('change', savesSetting(async (e) => {
     const on = e.target.checked;
     $('countdown-presets').classList.toggle('hidden', !on);
     await savePostCountdownSetting({ on });
-  });
+  }));
 
-  $('countdown-presets').addEventListener('click', async (e) => {
+  $('countdown-presets').addEventListener('click', savesSetting(async (e) => {
     const btn = e.target.closest('.preset-chip');
     if (!btn) return;
     const secs = Number(btn.dataset.secs);
     $('countdown-presets').querySelectorAll('.preset-chip').forEach((c) => c.classList.toggle('active', c === btn));
     await savePostCountdownSetting({ secs });
-  });
+  }));
 
   // ---- the theme gallery ----------------------------------------------------------
   // Each card previews its theme in an iframe. theme-tile.html says why a document and
@@ -34130,7 +34159,7 @@
   });
 
   document.querySelectorAll('.theme-card').forEach(card => {
-    card.addEventListener('click', async (e) => {
+    card.addEventListener('click', savesSetting(async (e) => {
       const selectedTheme = card.dataset.theme;
       // THIS ACCOUNT'S theme. The gallery dresses the account you are in, which is the
       // whole point of #266 — with several accounts the panel looks identical whether you
@@ -34163,7 +34192,7 @@
         // new account inherits — which is also what the pay card falls back to.
         await call({ type: 'SIDECAR_SET_SETTINGS', settings: { theme: selectedTheme } });
       }
-    });
+    }));
   });
 
   // THIS ACCOUNT's Auto Zaps. Its own message, since SIDECAR_SET_SETTINGS merges shallowly
@@ -34177,7 +34206,7 @@
     });
   }
 
-  $('autozap-toggle').addEventListener('change', async (e) => {
+  $('autozap-toggle').addEventListener('change', savesSetting(async (e) => {
     const on = e.target.checked;
     $('autozap-max-row').classList.toggle('hidden', !on);
     $('autozap-daily-row').classList.toggle('hidden', !on);
@@ -34186,19 +34215,19 @@
     const daily = Math.min(AUTOZAP_ABS_DAILY_MAX, Math.max(max, parseInt($('autozap-daily-max').value, 10) || max * AUTOZAP_DAILY_MULT));
     $('autozap-daily-max').value = String(daily);
     await saveAutoZap({ on, perZap: max, daily });
-  });
+  }));
 
-  $('large-send-sats').addEventListener('change', async (e) => {
+  $('large-send-sats').addEventListener('change', savesSetting(async (e) => {
     const sats = clampLargeSendSats(e.target.value);
     e.target.value = String(sats);
     largeSendSats = sats;
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { largeSendSats: sats } });
     toast(t('Double-confirm threshold set to {{amount}} sats', { amount: fmtSats(sats) }), 'success');
-  });
+  }));
 
   // Clamped on the way in and written back into the field, the same as the autozap caps
   // below: a value the app silently refused would otherwise sit on screen looking saved.
-  $('default-zap').addEventListener('change', async (e) => {
+  $('default-zap').addEventListener('change', savesSetting(async (e) => {
     const sats = clampZapDefault(e.target.value);
     e.target.value = String(sats);
     defaultZapSats = sats; // the zap rows read this, and are built without a round trip
@@ -34212,32 +34241,32 @@
     if (!state.activePubkey) return;
     await call({ type: 'SIDECAR_SET_ZAP_DEFAULT_FOR', pubkey: state.activePubkey, sats });
     toast(t('Default zap set to {{amount}} sats', { amount: fmtSats(sats) }), 'success');
-  });
+  }));
 
-  $('default-zap-message').addEventListener('change', async (e) => {
+  $('default-zap-message').addEventListener('change', savesSetting(async (e) => {
     const clean = sanitizeZapMessage(e.target.value);
     e.target.value = clean;
     defaultZapMessage = clean;
     if (!state.activePubkey) return;
     await call({ type: 'SIDECAR_SET_ZAP_MESSAGE_FOR', pubkey: state.activePubkey, message: clean });
     toast(clean ? t('Default zap message saved') : t('Default zap message cleared'), 'success');
-  });
+  }));
 
-  $('autozap-max').addEventListener('change', async (e) => {
+  $('autozap-max').addEventListener('change', savesSetting(async (e) => {
     const max = Math.min(AUTOZAP_ABS_MAX, Math.max(1, parseInt(e.target.value, 10) || AUTOZAP_DEFAULT_MAX));
     e.target.value = String(max);
     // Keep the daily total at or above the per-zap cap.
     const daily = Math.min(AUTOZAP_ABS_DAILY_MAX, Math.max(max, parseInt($('autozap-daily-max').value, 10) || max * AUTOZAP_DAILY_MULT));
     $('autozap-daily-max').value = String(daily);
     await saveAutoZap({ perZap: max, daily });
-  });
+  }));
 
-  $('autozap-daily-max').addEventListener('change', async (e) => {
+  $('autozap-daily-max').addEventListener('change', savesSetting(async (e) => {
     const perZap = Math.min(AUTOZAP_ABS_MAX, Math.max(1, parseInt($('autozap-max').value, 10) || AUTOZAP_DEFAULT_MAX));
     const daily = Math.min(AUTOZAP_ABS_DAILY_MAX, Math.max(perZap, parseInt(e.target.value, 10) || perZap * AUTOZAP_DAILY_MULT));
     e.target.value = String(daily);
     await saveAutoZap({ perZap, daily });
-  });
+  }));
 
   // Adding a relay to the Settings list: normalize what was typed, then ask the relay
   // itself before saving it. The same shape as the Profile tab's NIP-65 editor — the
@@ -34329,13 +34358,13 @@
     else hideRelayAddConfirm();
   });
   $('relay-add-cancel').addEventListener('click', hideRelayAddConfirm);
-  $('relay-reset-btn')?.addEventListener('click', async () => {
+  $('relay-reset-btn')?.addEventListener('click', reportsFailure(async () => {
     await call({ type: 'SIDECAR_SET_RELAYS', relays: null });
     hideRelayAddConfirm();
     refreshAuthRelays().catch(() => {});
     renderSettings();
     toast(t('Bootstrap relays reset to defaults'), 'success');
-  });
+  }));
 
   if (typeof chrome.runtime.requestUpdateCheck === 'function') {
     $('check-update-btn').addEventListener('click', () => {
@@ -35967,11 +35996,11 @@
   $('approval-reject').addEventListener('click', () => decideApproval('reject'));
   $('approval-pay-disable-btn').addEventListener('click', () => decideApproval('disable_invoices'));
   // Escape hatch: reject the whole backlog at once (this request + all waiting).
-  $('approval-reject-all').addEventListener('click', async () => {
+  $('approval-reject-all').addEventListener('click', reportsFailure(async () => {
     pendingApproval = null;
     await bg({ type: 'SIDECAR_REJECT_ALL_PENDING' });
     await refreshApproval();
-  });
+  }));
   // A WHEEL THE CARD CANNOT USE MUST NOT REACH WHAT IS BEHIND IT. The overlay is a fixed
   // layer over the panel, and a wheel over any part of it that has nothing to scroll (a
   // short card, the pinned buttons, the dimmed edge) was handed on as a scroll of the
@@ -36234,7 +36263,7 @@
       '{{count}} signing request was interrupted when Sidecar restarted. The site will ask again.',
       '{{count}} signing requests were interrupted when Sidecar restarted. The sites will ask again.', list.length) });
     const dismiss = h('button', { className: 'interrupted-dismiss', textContent: t('Dismiss') });
-    dismiss.addEventListener('click', async () => { await bg({ type: 'SIDECAR_DISMISS_INTERRUPTED' }); refreshApproval(); });
+    dismiss.addEventListener('click', reportsFailure(async () => { await bg({ type: 'SIDECAR_DISMISS_INTERRUPTED' }); refreshApproval(); }));
     banner.append(msg, dismiss);
     show(banner);
   }
@@ -36306,10 +36335,10 @@
     const settings = await call({ type: 'SIDECAR_GET_SETTINGS' });
     $('dev-indicator-toggle').checked = settings.devIndicator !== false;
     applyDevBadge(settings.devIndicator !== false);
-    $('dev-indicator-toggle').addEventListener('change', async (e) => {
+    $('dev-indicator-toggle').addEventListener('change', savesSetting(async (e) => {
       await call({ type: 'SIDECAR_SET_SETTINGS', settings: { devIndicator: e.target.checked } });
       applyDevBadge(e.target.checked);
-    });
+    }));
   }
 
   // ---- language ----
@@ -36461,10 +36490,10 @@
       // The pretend date for the special editions (seasons.js). Clearing the card's record
       // with it means the card is offered again on the reload, so it can be looked at.
       const dateInput = h('input', { type: 'date', value: devSettings.devDate || '' });
-      dateInput.addEventListener('change', async () => {
+      dateInput.addEventListener('change', reportsFailure(async () => {
         await call({ type: 'SIDECAR_SET_SETTINGS', settings: { devDate: dateInput.value || null } });
         chrome.storage.local.remove(SEASON_CARD_SEEN, () => location.reload());
-      });
+      }));
 
       // ONE SCROLLER UNDER THE TITLE. The sheet is a fixed height with overflow hidden, and
       // the groups alone are taller than the panel, so they and the log scroll together.
