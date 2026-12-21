@@ -15134,6 +15134,20 @@
       modal.removeAttribute('aria-labelledby');
     }
   }
+  // Escape dismisses the sheet, as a click beside it does. Whatever inside it handles Escape
+  // first (a picker, a menu, an autocomplete) stops or claims the key, and keeps the sheet.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
+    const modal = $('modal');
+    if ($('modal-overlay').classList.contains('hidden') || modal.classList.contains('is-closing')) return;
+    if (!$('view-approval').classList.contains('hidden')) return;
+    const at = document.activeElement;
+    const other = at && at !== document.body && at.closest
+      && at.closest('[role="dialog"], [aria-modal="true"], .approval-overlay, .rider-overlay, #toasts');
+    if (other && other !== modal) return;
+    e.preventDefault();
+    dismissModal();
+  });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Tab' || e.defaultPrevented) return;
     const modal = $('modal');
@@ -15238,16 +15252,22 @@
   }
   $('modal-overlay').addEventListener('click', (e) => {
     if (e.target !== $('modal-overlay')) return;
-    // Clicking the blank space beside a composer used to close it and take whatever you
-    // had typed with it. It is the easiest gesture in the panel to make by accident and
-    // the most expensive one to get wrong, so a composer holding something does not
-    // answer it. Cancel is still there, and closes.
-    //
-    // It does NOT discard, which is what this used to say. Both composers that arm this
-    // guard keep what you wrote: the note composer autosaves to the encrypted draft store
-    // and offers it back, and a web comment is held in memory against its page. Telling
-    // someone a button discards their work, when the work survives, is the kind of wrong
-    // that makes people retype things.
+    dismissModal();
+  });
+  // A DISMISS: a click on the space around the sheet, or Escape. Not the sheet's own X or
+  // Cancel, which close without asking.
+  //
+  // Clicking the blank space beside a composer used to close it and take whatever you
+  // had typed with it. It is the easiest gesture in the panel to make by accident and
+  // the most expensive one to get wrong, so a composer holding something does not
+  // answer it. Cancel is still there, and closes.
+  //
+  // It does NOT discard, which is what this used to say. Both composers that arm this
+  // guard keep what you wrote: the note composer autosaves to the encrypted draft store
+  // and offers it back, and a web comment is held in memory against its page. Telling
+  // someone a button discards their work, when the work survives, is the kind of wrong
+  // that makes people retype things.
+  function dismissModal() {
     if (_modalDismissGuard) {
       let hold = false;
       try { hold = _modalDismissGuard(); } catch (_) { hold = false; }
@@ -15255,7 +15275,7 @@
       if (hold) return toast(typeof hold === 'string' ? hold : t('Use Cancel to close. Your draft is kept.'), 'info');
     }
     closeModal();
-  });
+  }
 
 
   // A VALUE THAT IS WAITING ON THE NETWORK: a bar pulses over its "…" for as long as it is

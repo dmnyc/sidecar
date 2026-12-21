@@ -14,7 +14,7 @@ const { startExtension, CHROME, sleep } = require('./helpers/real-extension');
 
 const opts = { skip: CHROME ? false : 'no Chrome found', timeout: 120000 };
 
-const KEYS = { Tab: ['Tab', 9], Enter: ['Enter', 13, '\r'] };
+const KEYS = { Tab: ['Tab', 9], Enter: ['Enter', 13, '\r'], Escape: ['Escape', 27] };
 async function press(page, k, shift = false) {
   const [code, vk, text] = KEYS[k];
   const mods = shift ? 8 : 0;
@@ -114,9 +114,66 @@ test('an approval that closes a sheet leaves focus neither on the sheet nor behi
     let up = false;
     for (let i = 0; i < 60 && !up; i++) { await sleep(150); up = await p.evaluate(`!document.getElementById('view-approval').classList.contains('hidden')`); }
     assert.ok(up, 'the approval came up in the panel');
-    await sleep(600); // the sheet's close runs on a timer
-    const where = await p.evaluate(`(() => { const a = document.activeElement;
-      return { onSheet: !!a && (a.id === 'modal' || !!a.closest('#modal')), behind: !!a && a.id === 'bookmarks-btn' }; })()`);
-    assert.deepEqual(where, { onSheet: false, behind: false });
+    // The sheet's close runs on a timer, which a panel in the background runs late.
+    const probe = `(() => { const a = document.activeElement;
+      return { onSheet: !!a && (a.id === 'modal' || !!a.closest('#modal')), behind: !!a && a.id === 'bookmarks-btn' }; })()`;
+    for (let i = 0; i < 30 && (await p.evaluate(`!document.getElementById('modal-overlay').classList.contains('hidden')`)); i++) await sleep(100);
+    await sleep(100);
+    assert.deepEqual(await p.evaluate(probe), { onSheet: false, behind: false });
   } finally { x.close(); site.close(); }
+});
+
+// ESCAPE IS A DISMISS, the same as a click beside the sheet: it closes a sheet, a composer
+// holding words holds (with the same word the click gets), and Escape inside a picker in the
+// sheet closes the picker and leaves the sheet up.
+test('Escape dismisses a sheet as a click beside it does, and a picker inside keeps it', opts, async (t) => {
+  let x;
+  try { x = await startExtension(); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+  try {
+    const p = await panelPage(x);
+    const up = () => p.evaluate(`!document.getElementById('modal-overlay').classList.contains('hidden') && !document.getElementById('modal').classList.contains('is-closing')`);
+
+    await p.evaluate(`document.getElementById('bookmarks-btn').focus()`);
+    await press(p, 'Enter');
+    await sleep(500);
+    assert.equal(await up(), true);
+    await press(p, 'Escape');
+    await sleep(500);
+    assert.equal(await up(), false, 'Escape closed the library');
+    assert.equal(await p.evaluate(`document.activeElement === document.getElementById('bookmarks-btn')`), true, 'focus came back');
+
+    // An empty composer closes. (A new account's first one opens with a greeting in it.)
+    await p.evaluate(`document.getElementById('compose-fab').click()`); await sleep(400);
+    await p.evaluate(`document.getElementById('compose-note-btn').click()`); await sleep(900);
+    assert.equal(await up(), true);
+    await p.evaluate(`(() => { const ed = document.querySelector('#modal .compose-editor'); ed.focus(); document.execCommand('selectAll'); document.execCommand('delete'); document.getElementById('modal').focus(); })()`);
+    await sleep(600);
+    await press(p, 'Escape');
+    await sleep(500);
+    assert.equal(await up(), false, 'Escape closed an empty composer');
+
+    // One with words in it holds, and says how to close it.
+    await p.evaluate(`document.getElementById('compose-fab').click()`); await sleep(400);
+    await p.evaluate(`document.getElementById('compose-note-btn').click()`); await sleep(900);
+    await p.evaluate(`(() => { const ed = document.querySelector('#modal .compose-editor'); ed.focus(); document.execCommand('insertText', false, 'Half a thought'); })()`);
+    await sleep(600);
+    await press(p, 'Escape');
+    await sleep(500);
+    assert.equal(await up(), true, 'a composer holding words stays up');
+    assert.match(await p.evaluate(`document.getElementById('toasts').textContent`), /Use Cancel to close/);
+
+    // Escape in the emoji picker closes the picker, not the composer.
+    const opened = await p.evaluate(`(() => { const b = document.querySelector('#modal .compose-add-icon[aria-label="Emoji"]'); if (!b || b.classList.contains('hidden')) return false; b.click(); return true; })()`);
+    if (opened) {
+      await sleep(400);
+      await p.evaluate(`(document.querySelector('#modal .emoji-picker:not(.hidden) .emoji-picker-search') || document.querySelector('#modal .emoji-picker:not(.hidden)')).focus()`);
+      await press(p, 'Escape');
+      await sleep(500);
+      assert.equal(await p.evaluate(`!!document.querySelector('#modal .emoji-picker:not(.hidden)')`), false, 'the picker closed');
+      assert.equal(await up(), true, 'the composer stayed');
+    } else {
+      t.diagnostic('no emoji button in this composer; picker case not run');
+    }
+    assert.deepEqual(x.errors, []);
+  } finally { x.close(); }
 });
