@@ -15079,6 +15079,60 @@
   const modalCloseMs = () =>
     parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--modal-close-dur')) || 150;
 
+  // A SHEET IS A DIALOG, to the keyboard and to assistive technology. Focus goes into it when
+  // it opens and back to what opened it when it closes; Tab and Shift+Tab wrap at its ends;
+  // and the panel behind it is inert while it is up. Only the panel's own views go inert:
+  // a signing approval, the rider and the toasts sit outside them, because an approval has
+  // to be answerable over an open composer.
+  const MODAL_BEHIND = ['view-onboarding', 'view-main', 'view-profile-edit', 'view-settings', 'stream-dock', 'dev-badge'];
+  let modalReturnFocus = null;
+  function focusableIn(root) {
+    const sel = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
+    return [...root.querySelectorAll(sel)].filter((el) => {
+      if (el.disabled || el.closest('[hidden], [aria-hidden="true"], .hidden')) return false;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === 'hidden' || cs.display === 'none') return false;
+      return el.getClientRects().length > 0;
+    });
+  }
+  // Except the status bars at the panel's foot. They stay in sight under a sheet on purpose
+  // (a zap going out, the auto-sign timer, a mine, the network), and are answered there:
+  // the +N list, Restart and End all have to work with the composer up.
+  const MODAL_STAYS_LIVE = new Set(['mining-status', 'payment-status', 'network-status', 'relax-status']);
+  function setPanelBehindInert(on) {
+    for (const id of MODAL_BEHIND) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      if (id !== 'view-main') { el.inert = on; continue; }
+      for (const child of el.children) child.inert = on && !MODAL_STAYS_LIVE.has(child.id);
+    }
+  }
+  // Named by its own heading, when it has one.
+  function labelModal(modal) {
+    const heading = modal.querySelector('h1, h2, h3');
+    if (heading) {
+      if (!heading.id) heading.id = 'modal-title';
+      modal.setAttribute('aria-labelledby', heading.id);
+    } else {
+      modal.removeAttribute('aria-labelledby');
+    }
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab' || e.defaultPrevented) return;
+    const modal = $('modal');
+    if ($('modal-overlay').classList.contains('hidden') || modal.classList.contains('is-closing')) return;
+    // A layer over the sheet (Memeify, More options, an approval) keeps its own Tab.
+    const at = document.activeElement;
+    const other = at && at !== document.body && at.closest
+      && at.closest('[role="dialog"], [aria-modal="true"], .approval-overlay, .rider-overlay, #toasts');
+    if (other && other !== modal) return;
+    const items = focusableIn(modal);
+    if (!items.length) { e.preventDefault(); modal.focus({ preventScroll: true }); return; }
+    const first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && (at === first || at === modal || !modal.contains(at))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (at === last || !modal.contains(at))) { e.preventDefault(); first.focus(); }
+  });
+
   function openModal(buildContent, onClose) {
     const modal = $('modal');
     modal.innerHTML = '';
@@ -15092,9 +15146,17 @@
     // What a zap sheet records about itself goes with it, so no other dialog is taken for it.
     delete modal.dataset.zapHost; delete modal.dataset.zapScope;
     setStreamZapBolt(false);
+    // What to give focus back to: the control that opened this, unless one sheet is
+    // replacing another, when it stays whatever opened the first.
+    const from = document.activeElement;
+    if (from && from !== document.body && !modal.contains(from)) modalReturnFocus = from;
     buildContent(modal);
+    labelModal(modal);
     show($('modal-overlay'));
     document.documentElement.classList.add('modal-open');
+    setPanelBehindInert(true);
+    // Into the sheet, as a whole; what builds it may then put focus on its own field.
+    if (!modal.contains(document.activeElement)) modal.focus({ preventScroll: true });
     // Every open is a new generation. closeModal's delayed teardown checks the number it
     // captured against this one, so a close immediately followed by an open (About to
     // Donate, the confirm sheets, the About mark) cannot have its successor's contents
@@ -15134,7 +15196,22 @@
       if (gen !== modalGeneration) return;
       modal.classList.remove('is-closing');
       modal.innerHTML = '';
+      modal.removeAttribute('aria-labelledby');
       hide($('modal-overlay'));
+      setPanelBehindInert(false);
+      // Back where it was, unless something has taken focus since (the sheet's own last
+      // action may have opened a tab or focused a field).
+      const back = modalReturnFocus;
+      modalReturnFocus = null;
+      const at = document.activeElement;
+      // Not behind an approval: one that arrives closes the sheet, and the button that
+      // opened it is under the card now. Focus only leaves the emptied sheet.
+      const covered = !$('view-approval').classList.contains('hidden');
+      if (covered) {
+        if (at && (at === modal || modal.contains(at))) { try { at.blur(); } catch (_) {} }
+      } else if (back && back.isConnected && (!at || at === document.body || at === modal)) {
+        try { back.focus({ preventScroll: true }); } catch (_) {}
+      }
       // Order preserved from before: the class comes off first, or panelIsCovered() still
       // reports true and the flush below leaves stale account names on screen.
       document.documentElement.classList.remove('modal-open');

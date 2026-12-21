@@ -107,8 +107,16 @@ test('the panel: a toast and an error are announced, and fields, pickers and the
     let ax = await axTree(tab);
     const live = ax.all.filter((n) => ax.prop(n.n, 'live') === 'polite' && /Account created/.test(ax.text(n.n)));
     assert.ok(live.length, 'the toast is not in a live region');
-    await tab.evaluate(`document.getElementById('modal-overlay') && document.querySelectorAll('.modal .modal-x, .modal [data-close]').forEach((b) => b.click())`);
-    await sleep(500);
+    // Out of the new account's sheets the way a person leaves them: the key is saved, the
+    // profile setup closed, the printed sheet declined. Until then the panel behind is inert.
+    const tapIn = (text) => tab.evaluate(`(() => { const b = [...document.querySelectorAll('#modal button')].find((b) => b.textContent.trim() === ${JSON.stringify(text)}); if (b) b.click(); return !!b; })()`);
+    assert.ok(await tapIn("I've saved it"), 'no way out of the backup sheet');
+    await sleep(800);
+    await tab.evaluate(`document.querySelectorAll('.modal .modal-x').forEach((b) => b.click())`);
+    await sleep(800);
+    assert.ok(await tapIn('Not now'), 'no way past the printed sheet');
+    assert.ok(await waitFor(tab, `document.getElementById('modal-overlay').classList.contains('hidden') && !document.getElementById('view-main').inert`), 'the sheets did not close');
+    await sleep(300);
 
     // The footer logo is the way to About: a named button the keyboard reaches.
     ax = await axTree(tab);

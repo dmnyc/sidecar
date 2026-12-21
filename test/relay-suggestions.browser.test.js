@@ -24,7 +24,11 @@ test('the suggestions list the pool minus the list, and + adds through the probe
     await x.waitFor(`!!document.querySelector('#modal .setup-modal')`, 10000);
     const pk = (await x.message({ type: 'SIDECAR_GET_STATE' })).result.activePubkey;
     const pool = await x.evaluate(`self.SidecarRelayPolicy.STARTER_RELAYS`);
-        await x.evaluate(`document.querySelector('#modal .modal-x').click()`);
+    await x.evaluate(`document.querySelector('#modal .modal-x').click()`);
+    // Then the printed backup sheet is offered; declined, the panel behind is live again.
+    await x.waitFor(`[...document.querySelectorAll('#modal button')].some((b) => b.textContent.trim() === 'Not now')`, 10000);
+    await x.evaluate(`[...document.querySelectorAll('#modal button')].find((b) => b.textContent.trim() === 'Not now').click()`);
+    await x.waitFor(`document.getElementById('modal-overlay').classList.contains('hidden')`, 10000);
     // Nothing is published, so the editor shows no relays: the card, and the suggestions open.
     await x.waitFor(`!!document.querySelector('.nip65-starter-card:not([hidden])')`, 30000);
     assert.equal(await x.evaluate(`document.querySelectorAll('.nip65-row').length`), 0, 'rows shown for a list that does not exist');
