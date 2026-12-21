@@ -1,0 +1,294 @@
+/* The player in a tab (watch.html, watch.js): the expanded composer's bar and card
+   (styles.css, .compose-page), wider, holding a video. */
+/* Wider than the composer's 720px: a video wants the room a line of prose does not. */
+/* A THIN FRAME, AND THE PICTURE AS BIG AS THE WINDOW ALLOWS. The card is as wide as a 16:9
+   picture that fills the window's height (less the bar, the frame and the head, 108px), so
+   on a wide screen the video grows to the window instead of stopping at a column width. */
+.watch-page { --watch-chrome-h: 108px; --watch-fit-h: calc(calc(100vh / var(--panel-zoom, 1)) - var(--compose-topbar-h) - var(--watch-chrome-h)); }
+.watch-page .compose-body { padding: 16px 16px 20px; }
+.compose-sheet.watch-sheet { max-width: max(640px, calc(var(--watch-fit-h) * 16 / 9 + 32px)); padding: 12px 16px 16px; gap: 12px; border-radius: 16px; }
+/* NO SIGN OVER THE PLAYER. Departures' board name and Turnstile's enamel sign hang above the
+   composer's card, in the room its centering leaves. This card fills the window's height, so
+   there is never room above it and the sign would only be cut off under the bar. */
+html[data-theme] body.watch-page .compose-sheet.watch-sheet::before { content: none; }
+/* ONE LINE: the title, its host beside it, then at the head's end the stats and the chat
+   and close pair. The lamp and its word are up in the page's bar (.compose-topbar). Below
+   640px it is two: the title with the pair, then the host with the stats. A grid, so the pair
+   is one cell that nothing in the other row can widen. */
+.watch-head {
+  display: grid; align-items: center; column-gap: 14px; row-gap: 4px; min-width: 0;
+  grid-template-columns: minmax(0, max-content) auto 1fr auto auto;
+  grid-template-areas: "title host . stats actions";
+}
+.watch-heading { display: contents; }
+.watch-title { grid-area: title; min-width: 0; }
+.watch-host { grid-area: host; }
+.watch-stats { grid-area: stats; }
+.watch-actions { grid-area: actions; justify-self: end; display: inline-flex; align-items: center; gap: 2px; }
+.watch-head #watch-x { position: static; flex-shrink: 0; width: 32px; height: 32px; margin: 0; }
+/* The bar's end: the lamp and its word, across from the logo. */
+.watch-page .compose-topbar .watch-cue { margin-inline-start: auto; height: 24px; }
+.watch-title {
+  margin: 0; font-size: 18px; font-weight: 600; line-height: 24px; color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* The page's side, not the title's own: a Latin title on an Arabic page sits with its host. */
+html[dir="rtl"] .watch-title { text-align: right; }
+.watch-host {
+  display: inline-flex; align-items: center; gap: 8px; min-width: 0; justify-self: start;
+  font-size: 13px; color: var(--muted); text-decoration: none;
+}
+.watch-host:hover { color: var(--text); }
+.watch-host span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.watch-host-image { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+.watch-host[hidden], .watch-host-image[hidden], .watch-cue[hidden], .watch-video[hidden], .watch-message[hidden] { display: none; }
+/* THE STREAM'S STATS, at the head's end before the chat button: the zap total against its
+   bolt, then the reported viewers with the panel's eye, a dot between them when both show.
+   They keep their size; the title is what gives way (it ellipsizes). */
+.watch-stats { display: inline-flex; align-items: center; gap: 0; flex-shrink: 0; align-self: center; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.watch-stats:not(:has(> :not([hidden]))) { display: none; }
+.watch-zap {
+  display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 8px; margin: 0;
+  border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer;
+}
+.watch-zap:hover { color: var(--text); background: var(--hover-medium, transparent); }
+.watch-zap:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.watch-zap svg { width: 10px; height: 17px; flex-shrink: 0; }
+.watch-zap[hidden], .watch-zap-total[hidden], .watch-viewers[hidden] { display: none; }
+.watch-zap-total.stream-zap-counting { animation: stream-zap-count 1.2s ease-in-out infinite; }
+html.reduce-balance-motion .watch-zap-total.stream-zap-counting, html.reduce-motion .watch-zap-total.stream-zap-counting { animation: none; }
+@media (prefers-reduced-motion: reduce) { .watch-zap-total.stream-zap-counting { animation: none; } }
+.watch-zap:not([hidden]) + .watch-viewers:not([hidden])::before { content: '·'; margin-inline-end: 8px; }
+.watch-viewers::after {
+  content: ''; display: inline-block; width: 14px; height: 14px; vertical-align: -2px; margin-inline-start: 5px; background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+/* LIVE, as the panel's player says it, with its pilot lamp. */
+.watch-cue {
+  display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0;
+  font-size: 11px; font-weight: 700; line-height: 1; letter-spacing: 0.13em; text-transform: uppercase;
+  color: var(--text-2, var(--text));
+}
+/* The panel's ruby lens (streams.css, #stream-dock .stream-pilot), which this page does not load. */
+.watch-cue .stream-pilot {
+  position: relative; display: block; box-sizing: border-box;
+  width: 11px; height: 11px; flex: 0 0 11px; border-radius: 50%; overflow: hidden;
+  border: 1px solid #55585d;
+  background: radial-gradient(ellipse at 50% 80%, #fb6545 0%, transparent 52%),
+    radial-gradient(circle at 42% 35%, #eb5540 0%, #bd231e 42%, #710e13 72%, #280b12 100%);
+  box-shadow: 0 0 0 1px #c8cbd04d, inset 0 1px 1px #e4e6e88c,
+    inset 0 -1px 2px #26040cc9, 0 0 5px #e7443959, 0 0 11px #bf2c292e;
+}
+.watch-cue .stream-pilot::after {
+  content: ''; position: absolute; top: 1px; left: 1px; width: 6px; height: 4px;
+  border-radius: 50%; transform: rotate(-25deg);
+  background: linear-gradient(180deg, #fff3e6e6, #ffd1b34d 65%, transparent);
+}
+/* A replay or a plain video is not on air, so no lamp; the fire glows gold. */
+.watch-cue[data-kind="replay"] .stream-pilot, .watch-cue[data-kind="video"] .stream-pilot { display: none; }
+.watch-cue[data-kind="yule"] .stream-pilot { background: var(--gold); box-shadow: 0 0 6px var(--gold); }
+.watch-cue[data-kind="yule"] .stream-pilot::after { display: none; }
+/* 16:9 at the card's width, and never taller than the window leaves room for. */
+.watch-video {
+  display: block; width: 100%; aspect-ratio: 16 / 9;
+  max-height: var(--watch-fit-h);
+  background: #000; border-radius: 10px; object-fit: contain;
+}
+.watch-message { margin: 0; font-size: 13px; color: var(--muted); }
+
+/* THE STREAM'S CHAT (watch-chat.js, stream-chat.js). streams.css pads the panel's body for
+   its player bar, which this page does not have. */
+body.watch-page { padding-top: 0; }
+.watch-stage { position: relative; container: watch-stage / inline-size; }
+.watch-chat[hidden], .watch-chat #stream-chat-panel[hidden] { display: none; }
+.watch-chat .stream-chat-hide { display: none; } /* the head's button shows and hides it */
+.watch-chat #stream-chat-panel {
+  position: relative; inset: auto; z-index: auto; height: 100%; padding: 0; background: transparent;
+}
+.watch-chat-host { height: 100%; }
+.watch-chat-slot { display: inline-flex; flex-shrink: 0; }
+.watch-chat-slot:empty { display: none; }
+.watch-chat-slot #stream-chat-toggle { width: 32px; height: 32px; display: grid; place-items: center; padding: 0; }
+.watch-chat-slot #stream-chat-toggle svg { width: 18px; height: 18px; display: block; }
+.watch-chat-slot #stream-chat-toggle[hidden] { display: none; }
+
+/* THE BOX TO WRITE IN, in every layout: one line at rest, as wide as the tab gives it, and
+   growing to two as a longer message is written, then scrolling. Send is as tall as the
+   box beside it. (The panel's grows to three, for its narrow column.) */
+.watch-chat .stream-chat-form { grid-template-columns: minmax(0, 1fr) 40px; }
+.watch-chat #stream-chat-panel .stream-chat-editor .compose-editor {
+  height: auto; min-height: 40px; max-height: 60px; padding: 9px 12px; font-size: 14px; line-height: 20px;
+}
+.watch-chat #stream-chat-panel .stream-chat-form > .primary { width: 40px; height: auto; min-height: 40px; align-self: stretch; }
+
+/* IN AND OUT: the chat slides in from its edge and back out to it (watch-chat.js holds it
+   on screen until the slide is done; its pane, already hidden by then, stays drawn). Under
+   the picture it rises a little instead. Settings → Reduce motion and the system's setting
+   both make it simply appear and go. */
+.watch-chat { transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.22s ease; }
+.watch-chat.is-out { transform: translateY(12px); opacity: 0; pointer-events: none; }
+.watch-chat.is-out #stream-chat-panel[hidden] { display: flex; }
+@media (prefers-reduced-motion: reduce) { html .watch-chat { transition: none; } }
+html.reduce-balance-motion .watch-chat { transition: none; }
+
+/* STACKED: under the picture, in the card, wherever the picture is too narrow to share
+   (under 900px) or the window is taller than it is wide, with room below for it anyway.
+   The video then gives up the chat's height, so the box to write in stays on screen. */
+.watch-page { --watch-chat-h: clamp(260px, 38vh, 420px); }
+.watch-chat { margin-top: 12px; height: var(--watch-chat-h); border-top: 1px solid var(--border); padding-top: 8px; }
+.watch-stage:has(> .watch-chat:not([hidden])) .watch-video { max-height: max(180px, calc(var(--watch-fit-h) - var(--watch-chat-h) - 12px)); }
+/* A phone, or a narrow window: no frame at all, the picture edge to edge, and the chat
+   takes whatever height is left under it (never less than 240px; the page scrolls then). */
+@media (max-width: 640px) {
+  .watch-page .compose-body { padding: 0; }
+  .compose-sheet.watch-sheet { max-width: none; min-height: calc(calc(100vh / var(--panel-zoom, 1)) - var(--compose-topbar-h)); margin: 0; padding: 10px 0 0; gap: 10px; border: 0; border-radius: 0; box-shadow: none; }
+  .watch-sheet .watch-head { padding-inline: 14px 8px; }
+  /* No room for all of it on one line: the title keeps the pair, and the host and the stats
+     share the second row, rather than the title being squeezed to nothing. */
+  .watch-head { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title actions" "host stats"; row-gap: 0; }
+  .watch-head .watch-stats { justify-self: end; }
+  .watch-head .watch-zap { height: 26px; }
+  .watch-video { border-radius: 0; max-height: none; }
+  .watch-chat { margin-top: 0; padding: 8px 6px 6px; height: max(240px, calc(calc(100svh / var(--panel-zoom, 1)) - var(--compose-topbar-h) - 100vw * 9 / 16 - 70px)); }
+}
+
+/* OVER THE PICTURE, wherever the picture is wide enough to share (560px) and the window is
+   not a tall one with room below it (nor too short to hold a few lines over the picture): the video keeps its full size and the chat is drawn on
+   it, messages in white on a dark wash the picture still reads through. Older messages fade
+   away at the top instead of ending on a hard edge, and the chat stops above the browser's
+   controls. The theme's colors are set aside in here: whatever the theme, this is on video.
+
+   A BAND by default: across the foot of the picture, the wash darkest at the bottom and
+   gone by the top, the messages in a reading-width column at the start. */
+@container watch-stage (min-width: 560px) {
+@media (min-aspect-ratio: 9/10) and (min-height: 560px) {
+  .watch-stage:has(> .watch-chat:not([hidden])) .watch-video { max-height: var(--watch-fit-h); }
+  .watch-chat {
+    position: absolute; z-index: 2; isolation: isolate; margin: 0; padding: 0 16px 10px; border: 0;
+    inset-inline: 0; bottom: 52px; height: min(48%, 340px); box-sizing: border-box;
+    --text: #fff; --text-2: #fff; --muted: rgba(255, 255, 255, 0.72); --border: rgba(255, 255, 255, 0.22);
+    --velvet-1: rgba(12, 10, 16, 0.88); --hover-soft: rgba(255, 255, 255, 0.14);
+    color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  }
+  .watch-chat-host { max-width: 560px; }
+  /* The wash runs on down behind the controls, which draw their own shade. */
+  .watch-chat::before {
+    content: ''; position: absolute; z-index: -1; pointer-events: none;
+    inset-block: 0 -52px; inset-inline: 0; border-end-start-radius: 10px; border-end-end-radius: 10px;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.68), rgba(0, 0, 0, 0.42) 45%, rgba(0, 0, 0, 0));
+  }
+  .watch-chat.is-out { transform: translateY(24px); }
+  .watch-chat .stream-chat-log {
+    padding-inline: 2px; scrollbar-width: none; /* a pixel or two for the first letters, which the clip took */
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22%);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 22%);
+  }
+  .watch-chat .stream-chat-log::-webkit-scrollbar { display: none; }
+  /* Newest at the foot, by the box to write in, and the column filling upward from there. */
+  .watch-chat .stream-chat-log { display: flex; flex-direction: column; }
+  .watch-chat .stream-chat-log > :first-child { margin-top: auto; }
+  /* One line per message where it fits: the name, bold, then what they said. */
+  .watch-chat .stream-chat-message { padding: 3px 0; font-size: 13px; line-height: 1.4; }
+  .watch-chat .stream-chat-head { display: inline; min-height: 0; margin-inline-end: 6px; }
+  .watch-chat .stream-chat-author { display: inline; }
+  .watch-chat .stream-chat-author { max-width: none; font-weight: 700; color: #fff; }
+  .watch-chat .stream-chat-author > .stream-chat-avatar, .watch-chat .stream-chat-author img { display: none; }
+  .watch-chat .stream-chat-time, .watch-chat .stream-chat-more { display: none; }
+  /* A zap reads as a message does: who, then how much, then what they said, wrapping. */
+  .watch-chat .stream-chat-zap .stream-chat-author { max-width: none; font-size: inherit; }
+  .watch-chat .stream-chat-zap-amount { margin-inline-start: 6px; }
+  .watch-chat .stream-chat-zap .stream-chat-body { white-space: normal; font-size: inherit; }
+  /* The top zappers, a row over the messages with no rule under it. */
+  .watch-chat .stream-top-zappers { padding: 0 0 6px; border-bottom: 0; }
+  .watch-chat .stream-top-zapper { text-shadow: none; }
+  .watch-chat .stream-chat-body { display: inline; margin: 0; -webkit-line-clamp: none; }
+  .watch-chat .stream-chat-parent { display: block; font-size: 12px; color: var(--muted); }
+  .watch-chat .stream-chat-reactions:not(:empty) { margin-top: 3px; }
+  .watch-chat .stream-chat-media { margin-top: 3px; }
+  .watch-chat .stream-chat-image img { height: 120px; }
+  .watch-chat .stream-chat-image-hidden { text-shadow: none; background: rgba(12, 10, 16, 0.5); }
+  .watch-chat .stream-chat-reaction { text-shadow: none; }
+  /* The buttons float over the row's top edge, clear of the words: a row here is one line of
+     name and text, so sitting on it would cover what was said. A row too near the top of the
+     list has them under it instead (watch-chat.js), where the fade would swallow them. */
+  .watch-chat .stream-chat-actions {
+    top: auto; bottom: calc(100% - 6px); z-index: 3; padding: 2px; border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 8px; background: rgba(12, 10, 16, 0.94); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5); text-shadow: none;
+  }
+  .watch-chat .stream-chat-message.actions-below .stream-chat-actions { bottom: auto; top: calc(100% - 6px); }
+  .watch-chat .stream-chat-message:hover, .watch-chat .stream-chat-message:focus-within { z-index: 3; }
+  /* The log has next to no side padding here, so the spam band keeps to its width rather than
+     reaching past it into the clip. */
+  .watch-chat .stream-chat-spam-row { margin-inline: 0; padding-inline: 0; }
+  .watch-chat .stream-chat-history, .watch-chat .stream-chat-log > .ghost { color: var(--muted); }
+  /* The box to write in, glass over the picture: who is posting in small type above it. */
+  .watch-chat .stream-chat-form { margin-inline: 0; padding-top: 6px; border-top: 0; gap: 4px 0; } /* rows apart, the box and Send joined */
+  .watch-chat .stream-chat-identity-row { min-height: 0; }
+  .watch-chat .stream-chat-identity { font-size: 11px; color: var(--muted); }
+  .watch-chat #stream-chat-panel .stream-chat-emoji {
+    width: 28px; height: 28px; background: transparent; border: 1px solid rgba(255, 255, 255, 0.26);
+    color: #fff; box-shadow: none; filter: none; text-shadow: none;
+  }
+  .watch-chat #stream-chat-panel .stream-chat-emoji:hover { background: rgba(255, 255, 255, 0.16); }
+  /* Faint until it is used: an outline over the picture, the picture seen through it. Clicked
+     into, it turns solid, blurred glass to write on. */
+  .watch-chat #stream-chat-panel .stream-chat-editor .compose-editor {
+    font-size: 13px;
+    background: rgba(0, 0, 0, 0.12); border-color: rgba(255, 255, 255, 0.26); color: #fff;
+    transition: background-color 0.18s ease, border-color 0.18s ease;
+  }
+  /* Focused, the pair fills in and brightens together; the theme's ring around the box alone
+     would draw a seam through the middle of them. */
+  .watch-chat #stream-chat-panel .stream-chat-form:focus-within .stream-chat-editor .compose-editor {
+    background: rgba(10, 10, 14, 0.72); border-color: rgba(255, 255, 255, 0.5); box-shadow: none; outline: none;
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  }
+  /* Send, in the same glass rather than the theme's own button: on video, every theme's
+     Send is the same quiet one, white on the picture, filling in when the box does. */
+  .watch-chat #stream-chat-panel .stream-chat-form > button.primary {
+    text-shadow: none;
+    background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.26); border-inline-start: 0;
+    color: #fff; box-shadow: none; filter: none;
+    transition: background-color 0.18s ease, border-color 0.18s ease;
+  }
+  .watch-chat #stream-chat-panel .stream-chat-form > button.primary::before,
+  .watch-chat #stream-chat-panel .stream-chat-form > button.primary::after { display: none; }
+  .watch-chat #stream-chat-panel .stream-chat-form:focus-within > button.primary { background: rgba(255, 255, 255, 0.2); border-color: rgba(255, 255, 255, 0.5); }
+  .watch-chat #stream-chat-panel .stream-chat-form > button.primary:hover:not(:disabled) { background: rgba(255, 255, 255, 0.3); }
+  .watch-chat #stream-chat-panel .stream-chat-form > button.primary:disabled { opacity: 0.6; }
+}
+}
+
+/* A COLUMN instead, where the picture is wide (900px) and the window wider than tall: at
+   the end edge, the wash dark at that edge and gone toward the middle, soft at the top. */
+@container watch-stage (min-width: 900px) {
+@media (min-aspect-ratio: 5/4) and (min-height: 560px) {
+  .watch-chat {
+    padding: 12px 12px 10px; inset-block: 0 52px; inset-inline: auto 0;
+    width: clamp(260px, 32%, 380px); height: auto;
+  }
+  .watch-chat-host { max-width: none; }
+  .watch-chat::before {
+    inset-block: 0 -52px; inset-inline: -24px 0; border-radius: 0; border-start-end-radius: 10px; border-end-end-radius: 10px;
+    background: linear-gradient(to left, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.42) 65%, rgba(0, 0, 0, 0));
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 120px);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 120px);
+  }
+  /* Sliding, it is cut off at the picture's edge, not drawn on past it over the frame: the
+     clip moves back by as much as the slide moves out, so its edge stays on the picture's. */
+  .watch-chat { clip-path: inset(-200px 0 -200px -200px); transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.22s ease, clip-path 0.28s cubic-bezier(0.2, 0.9, 0.3, 1); }
+  .watch-chat:dir(rtl) { clip-path: inset(-200px -200px -200px 0); }
+  .watch-chat.is-out { transform: translateX(40px); clip-path: inset(-200px 40px -200px -200px); }
+  .watch-chat.is-out:dir(rtl) { transform: translateX(-40px); clip-path: inset(-200px -200px -200px 40px); }
+  .watch-chat:dir(rtl)::before { background: linear-gradient(to right, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.42) 65%, rgba(0, 0, 0, 0)); border-radius: 0; border-start-start-radius: 10px; border-end-start-radius: 10px; }
+}
+}
+/* Quick reactions, over the chat where the message was. */
+.watch-react {
+  position: absolute; inset-inline: 8px; bottom: 64px; z-index: 5;
+  display: flex; flex-wrap: wrap; gap: 4px; padding: 8px;
+  background: var(--velvet-2); border: 1px solid var(--border); border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.watch-react .emoji-cell { width: 36px; height: 36px; font-size: 20px; background: none; border: 0; border-radius: 8px; cursor: pointer; }
+.watch-react .emoji-cell:hover, .watch-react .emoji-cell:focus-visible { background: var(--hover-soft); }

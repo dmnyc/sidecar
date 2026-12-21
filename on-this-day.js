@@ -41,6 +41,8 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '01-02': [
     { year: 1900, text: "John Hay announced the Open Door Policy to promote equal trade access in China." }, // US diplomatic note
+    // 1.21.0. The R.U.R. article ("world premiere on 2 January 1921 in Hradec Králové"; it "introduced the word robot").
+    { year: 1921, text: "Karel Čapek’s play R.U.R. premiered in Hradec Králové, and gave the world the word robot." }, // Wikipedia, R.U.R.
   ],
   '01-03': [
     { year: 1925, text: "Benito Mussolini dissolved the Italian parliament and declared himself dictator." }, // speech to Chamber of Deputies
@@ -48,6 +50,8 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '01-04': [
     { year: 1847, text: "Samuel Colt sold his first revolver pistols to the United States government." }, // Walker Colt contract
+    // 1.21.0. Wikipedia's January 4 page ("Utah is admitted as the 45th U.S. state"), citing Morris, The Greater Republic (1899).
+    { year: 1896, text: "Utah was admitted to the Union as the 45th state." }, // Wikipedia, January 4
   ],
   '01-05': [
     { year: 1914, text: "Henry Ford introduced a five dollar daily wage for an eight hour day." }, // Ford Motor Company

@@ -51,6 +51,8 @@ function page({ live = many(55), savedStreams = [], savedOnly = false, category 
     canLoadHistory: () => ctx.canLoad === true, canLoad: false,
     loadMoreHistory: (kind) => calls.history.push(kind),
     drawDirectoryDetails: () => { calls.details++; list.append(node()); },   // the details are drawn into the list
+    paintYuleCard: () => {},   // the Yule log card stands above the list, not in it (test/yule-log.browser.test.js)
+    paintStreamFilter: () => {}, streamFilter: 'all', streamQuery: '', profileImages: new Map(),   // the search row stands above the tabs (test/stream-directory-filter.browser.test.js)
     requestAnimationFrame: (f) => { calls.raf.push(f); return calls.raf.length; },
     JSON, Set, Map,
     SidecarStreams: require('../stream-core.js'),
@@ -377,7 +379,7 @@ test('the end of each list is watched from inside the scroller, with a scroll fa
 });
 
 test('every view change starts the list at the top', () => {
-  assert.match(source, /directoryError\(''\);category=value;detailItem=null;savedOnly=false;moreOpen=false;paintMoreToggle\(\);resetReveal\(\);/, 'a category tab, with the More button put back to More');
+  assert.match(source, /directoryError\(''\);category=\(value==='radio'\?'music':value\);detailItem=null;savedOnly=false;moreOpen=false;paintMoreToggle\(\);resetReveal\(\);/, 'a category tab, with the More button put back to More');
   assert.match(source, /savedOnly=!savedOnly;detailItem=null;updateBackup\(\);moreOpen=false;paintMoreToggle\(\);resetReveal\(\);/, 'the saved toggle, with the More button put back to More');
   assert.match(source, /'stream-refresh'\)\.addEventListener\('click',\(\)=>\{resetReveal\(\);discover\(true\);\}\);/, 'refresh');
   assert.match(source, /if\(reset\)\{historyCursors\.clear\(\);historyLoaded=false;historyStalled=false;\}/, 'a history reset forgets that it stalled');
@@ -405,4 +407,29 @@ test('a reused row is asked to refresh its avatar; a row just built is not asked
   assert.deepEqual(asked, [], 'a built row loads its own avatar');
   p.paint();
   assert.deepEqual(asked, ['k0', 'k1', 'k2'], 'a reused row tries again until a profile has answered');
+});
+
+// Music and Radio end on what they hold, not on "streams": a long list of tracks that has been
+// revealed to its end says No more tracks, releases say No more releases, stations No more stations.
+test('the end of a Music or Radio list names tracks, releases or stations', () => {
+  const tracks = Array.from({ length: 30 }, (_, i) => ({ key: 't' + i, title: 'Track ' + i }));
+  const p = page({ category: 'music' });
+  Object.assign(p.ctx, {
+    musicCore: {}, radioCore: null, musicControls: null,
+    musicModel: { listTracks: () => tracks, listReleases: () => tracks }, musicGenres: [], musicMinDuration: 0,
+  });
+  p.run(`
+    syncMusicControlsMode = () => {}; paintGenrePicker = () => {}; syncJukeboxUi = () => {};
+    buildMusicTrackRow = buildReleaseRow = () => document.createElement('div');
+    musicFavoritesOnly = false; musicReleaseDetail = null; musicSearch = ''; musicSubFilter = 'recent';
+    musicLoading = false; musicGenreLoading = false; reveal.main = 40;
+  `);
+  p.paint();
+  assert.equal(p.foot.main.textContent, 'No more tracks.');
+  p.run("musicSubFilter = 'releases'"); p.paint();
+  assert.equal(p.foot.main.textContent, 'No more releases.');
+  // Streams keep their own line.
+  const live = page({ live: many(30) });
+  live.run('reveal.main = 40'); live.paint();
+  assert.equal(live.foot.main.textContent, 'No more streams available.');
 });

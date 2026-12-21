@@ -370,6 +370,10 @@
     // 1.20.5. Checked against the Project Gutenberg text of Common Sense (1776), from its
     // appendix. A writer the list did not already have.
     { text: 'We have it in our power to begin the world over again.', who: 'Thomas Paine, 1776' },
+    // 1.21.0. Checked against the Project Gutenberg text of A Visit from St. Nicholas (eBook
+    // 17135), first printed in the Troy Sentinel on December 23, 1823. A writer the list did
+    // not already have, for the release that shipped the Yule log.
+    { text: 'Happy Christmas to all, and to all a good-night.', who: 'Clement Clarke Moore, 1823' },
   ];
 
   // NEVER THE SAME ONE TWICE RUNNING. Independent draws from a short list collide often
@@ -2108,6 +2112,9 @@
       maybeShowAutoLockNotice(settings);
       maybeSayFarewell(settings);
       maybeShowSeasonCard(settings);
+      maybeShowYuleCard(settings);
+      takeZapRequest(); // a zap asked for in the watch tab, waiting for the panel
+      takeMuteRequest(); // and a mute
       if (state.activePubkey && typeof scheduleSettingsSyncPull === 'function') {
         scheduleSettingsSyncPull(state.activePubkey);
       }
@@ -3102,6 +3109,20 @@
     return row;
   }
 
+  // What the panel knows, for the chat's spam check (spam-check.js, judgeChat): the account
+  // on screen, the bell's switch, its follow list and its network, and notes by id.
+  function chatSpamIo() {
+    return {
+      me: () => window.SidecarStreamChatAccount.identity()?.pubkey || null,
+      enabled: () => notifWotFilter,
+      follows: (me) => (followListCache && followListPubkey === me ? followListCache : null),
+      loadFollows: () => getFollowList(),
+      network: (me) => (_wotPubkey === me ? _wotSet : null),
+      fetchNote: (id) => fetchNoteById(id),
+      NT,
+    };
+  }
+
   // Chat keeps no signing keys; every send pins the account reviewed in its composer.
   window.SidecarStreamChatAccount = {
     // Reading chat needs no account, only a panel that is showing its own content: not locked,
@@ -3116,51 +3137,30 @@
     },
     prepare: async function () {
       const pubkey = this.identity()?.pubkey;
-      if (pubkey) await loadMuteList(pubkey, await relayUrls(false));
+      if (!pubkey) return;
+      // Whose images show on sight (trusted): a list that arrives after the messages draws them again.
+      if (!(followListCache && followListPubkey === pubkey)) getFollowList().then(() => { if (followListCache && followListPubkey === pubkey) window.dispatchEvent(new CustomEvent('sidecar-chat-trust')); }).catch(() => {});
+      await loadMuteList(pubkey, await relayUrls(false));
     },
     muted(event) { return isMutedNotif(_muteLists.get(state?.activePubkey), event); },
-    // THE BELL'S SPAM CHECK, FOR THE CHAT. Strangers only: you, the people you follow and
-    // your network show as they are. A stranger's message is read by the same model the bell
-    // uses, shaped as the reply it was trained on, and one it is sure of (NSPAM_LABEL) comes
-    // back to be folded, not hidden. A message that is only a link to a note says nothing on
-    // its own and is the usual shape of chat spam, so the note it points to is read with it.
-    // Fails open: no model, no account or the sort switched off, and nothing comes back.
+    // THE BELL'S SPAM CHECK, FOR THE CHAT: a stranger's message the model is sure of comes
+    // back to be folded, and a message that is only a link to a note is read with the note.
+    // The rules are spam-check.js's, shared with the watch tab's chat; this hands in what the
+    // panel knows. Fails open: no model, no account or the sort switched off, and nothing
+    // comes back.
     judge: async function(events) {
-      const me = this.identity()?.pubkey;
-      if (!me || !notifWotFilter || !self.SidecarNspam || !Array.isArray(events) || !events.length) return [];
-      await (warmNspam() || Promise.resolve());
-      if (!_nspamModel) return [];
-      const net = _wotPubkey === me && _wotSet && _wotSet.size && self.SidecarWot ? _wotSet : null;
-      // WHO YOU FOLLOW, KNOWN FIRST. With no network yet, your follows are told apart by your
-      // follow list alone, and before it had loaded they were all strangers: the chat folded
-      // the people you follow. So it is waited for, briefly; still unknown, nothing is folded.
-      const knownFollows = () => followListCache && followListPubkey === me;
-      if (!net && !knownFollows()) await Promise.race([getFollowList().catch(() => []), new Promise((r) => setTimeout(r, 3000))]);
-      if (!net && !knownFollows()) return [];
-      if (this.identity()?.pubkey !== me) return [];
-      const follows = new Set(knownFollows() ? followListCache.map((f) => f.pubkey || f) : []);
-      const shims = [];
-      for (const ev of events) {
-        if (!ev || ev.pubkey === me || follows.has(ev.pubkey) || (net && self.SidecarWot.inNetwork(net, ev.pubkey))) continue;
-        let content = String(ev.content || '');
-        const ref = noteLinkOnly(content);
-        if (ref) {
-          const note = await fetchNoteById(ref).catch(() => null);
-          if (note && note.content) content = note.content + '\n' + content;
-        }
-        shims.push({ id: ev.id, pubkey: ev.pubkey, created_at: ev.created_at, kind: 1, tags: [['e', ev.id]], content });
-      }
-      const { scores } = judgeStrangers(shims);
-      return [...scores].filter(([, score]) => score >= NSPAM_LABEL).map(([id]) => id);
+      if (!self.SidecarSpamCheck) return [];
+      return self.SidecarSpamCheck.judgeChat(events, chatSpamIo());
     },
     // Whether a message from this person needs no check: you, someone you follow, someone in
     // your network, or the check is not running. The chat shows these at once and holds the
     // rest until judge() answers. Only what is already loaded; nothing is fetched.
     vouched(pubkey) {
-      const me = this.identity()?.pubkey;
-      if (!me || !notifWotFilter || !self.SidecarNspam || pubkey === me) return true;
-      if (followListCache && followListPubkey === me && followListCache.some((f) => (f.pubkey || f) === pubkey)) return true;
-      return !!(_wotPubkey === me && _wotSet && self.SidecarWot && self.SidecarWot.inNetwork(_wotSet, pubkey));
+      return !self.SidecarSpamCheck || self.SidecarSpamCheck.vouchedInChat(pubkey, chatSpamIo());
+    },
+    // Whose images load on sight: you, your follows, your network. The rest wait for a tap.
+    trusted(pubkey) {
+      return !!self.SidecarSpamCheck && self.SidecarSpamCheck.trustedInChat(pubkey, chatSpamIo());
     },
     // Mute from the chat: the bell's writer, for the account on screen.
     // `noteId` is the chat message it was muted over, kept with the mute so the list can say
@@ -3183,6 +3183,15 @@
         if(signal?.aborted)return;cacheProfile(key,p.content);onProfile?.(key,p);
       }});
     },
+    follows: async function() {
+      const me = this.identity()?.pubkey;
+      if (!me) return [];
+      if (!followListCache || followListPubkey !== me) {
+        await Promise.race([getFollowList().catch(() => []), new Promise((r) => setTimeout(r, 3000))]);
+      }
+      if (this.identity()?.pubkey !== me || !followListCache || followListPubkey !== me) return [];
+      return [...new Set(followListCache.map((f) => f.pubkey || f).filter((pk) => /^[a-f0-9]{64}$/.test(pk)))];
+    },
     hashtagUrl: async function(tag) {
       const client=await preferredClient();
       return (client.hashtag || VIEW_CLIENTS.primal.hashtag)(tag);
@@ -3191,9 +3200,27 @@
     profile(pubkey) { if (this.identity()) openProfileSheet(pubkey); },
     zapRecipient(pubkey) { if (this.identity() && /^[a-f0-9]{64}$/.test(pubkey)) openProfileSheet(pubkey, {zap:true}); },
     zap(event) {
-      if (this.identity() && event.kind === 1311 && NT.verifyEvent(event)) openProfileSheet(event.pubkey, {zap:true, chatEvent:event});
+      if (this.identity() && (event.kind === 1311 || event.kind === 1111) && NT.verifyEvent(event)) openProfileSheet(event.pubkey, {zap:true, chatEvent:event});
     },
     pickReaction(host,onPick) { return emojiPickerOver(host,onPick); },
+    // Share from the player: the composer, prefilled and editable, never a silent publish.
+    compose(text) {
+      if (!this.identity() || typeof text !== 'string' || !text.trim()) return false;
+      openComposer(text.slice(0, 2000), { fresh: true });
+      return true;
+    },
+    // The Radio player's NIP-38 music status, for the account it was started under. The
+    // event is rebuilt from the fields (musicStatusEvent); nothing else is signed here.
+    musicStatus: async function(fields, expectedPubkey) {
+      const check=()=>{if(this.identity()?.pubkey!==expectedPubkey)throw new Error('Account changed');};
+      check();
+      const event=musicStatusEvent(fields || {});
+      const targets=await postRelays();check();
+      const signed=await call({type:'SIDECAR_OWNER_SIGN',event,expectedPubkey});check();
+      if(signed.pubkey!==expectedPubkey)throw new Error('Account changed');
+      await publishToRelays(targets,signed);
+      return signed;
+    },
     react: async function(target,content,hints,expectedPubkey) {
       const check=()=>{if(this.identity()?.pubkey!==expectedPubkey)throw new Error('Account changed');};
       check();if(!NT.verifyEvent(target))throw new Error('Invalid chat message');
@@ -3205,14 +3232,19 @@
       await publishToRelays(targets,signed);return signed;
     },
     send: async function (event, hints, expectedPubkey) {
-      if (this.identity()?.pubkey !== expectedPubkey || event.kind !== 1311) throw new Error('Account changed');
-      const address = event.tags.find(tag => tag[0] === 'a')?.[1];
+      if (this.identity()?.pubkey !== expectedPubkey || (event.kind !== 1311 && event.kind !== 1111)) throw new Error('Account changed');
+      const address = event.kind === 1111
+        ? (event.tags.find(tag => tag[0] === 'A')?.[1] || event.tags.find(tag => tag[0] === 'a')?.[1])
+        : event.tags.find(tag => tag[0] === 'a')?.[1];
       // Rebuild rather than forwarding arbitrary kinds or tags to the signer.
       const replyId = event.tags.find(tag => tag[0] === 'e')?.[1];
       const replyAuthor = event.tags.find(tag => tag[0] === 'p')?.[1];
+      const tsTag = event.kind === 1111 ? event.tags.find(tag => tag[0] === 'timestamp')?.[1] : null;
+      const timestamp = tsTag != null && /^\d+$/.test(String(tsTag)) ? Number(tsTag) : undefined;
       // The stream's first relay is where its chat is read, so it is the hint for both.
       const hint = hints.find(url => typeof url === 'string' && url.startsWith('wss://')) || '';
-      const message = window.SidecarStreamChat.template(address, event.content, replyId ? {id:replyId,pubkey:replyAuthor} : null, undefined, hint);
+      const message = window.SidecarStreamChat.template(address, event.content, replyId ? {id:replyId,pubkey:replyAuthor} : null, undefined, hint, timestamp != null ? {timestamp} : undefined);
+      if (message.kind !== event.kind) throw new Error('Invalid chat message');
       const targets = [...new Set([...(await postRelays()), ...hints.filter(url => typeof url === 'string' && url.startsWith('wss://')).slice(0,6)])];
       if (this.identity()?.pubkey !== expectedPubkey) throw new Error('Account changed');
       const signed = await call({type:'SIDECAR_OWNER_SIGN', event:message, expectedPubkey});
@@ -3247,6 +3279,34 @@
     },
   };
 
+  // Explicit NIP-44 self-encrypted NIP-78 save/restore for favorite songs and radio stations.
+  window.SidecarAudioFavorites = {
+    identity: () => window.SidecarStreamChatAccount.identity(),
+    async save(bundle, pubkey) {
+      const check=()=>{if(this.identity()?.pubkey!==pubkey)throw new Error('Account changed');};
+      check();const targets=await postRelays();check();
+      const dtag=window.SidecarMusic.FAVORITES_BACKUP_DTAG;
+      const plaintext=window.SidecarMusic.encodeFavoritesBackup(bundle,{normalizeStation:window.SidecarRadio?.normalizeSavedStation});
+      const content=await call({type:'SIDECAR_OWNER_ENCRYPT',nip:44,peer:pubkey,expectedPubkey:pubkey,plaintext});check();
+      const event={kind:30078,created_at:Math.floor(Date.now()/1000),tags:[['d',dtag],['encryption','nip44']],content};
+      const signed=await call({type:'SIDECAR_OWNER_SIGN',event,expectedPubkey:pubkey});check();
+      if(signed.pubkey!==pubkey)throw new Error('Account changed');
+      await publishToRelays(targets,signed);check();
+    },
+    async restore(pubkey) {
+      const check=()=>{if(this.identity()?.pubkey!==pubkey)throw new Error('Account changed');};
+      check();const targets=await backupReadRelays();check();
+      const dtag=window.SidecarMusic.FAVORITES_BACKUP_DTAG;
+      const event=await poolGet(targets,{kinds:[30078],authors:[pubkey],'#d':[dtag]});check();
+      if(!event)return null;
+      if(event.kind!==30078 || event.pubkey!==pubkey || !NT.verifyEvent(event) || event.created_at>Math.floor(Date.now()/1000)+60 ||
+        event.tags.filter(x=>x[0]==='d').length!==1 || !event.tags.some(x=>x[0]==='d' && x[1]===dtag) ||
+        !event.tags.some(x=>x[0]==='encryption' && x[1]==='nip44') || event.content.length>100000)throw new Error('Invalid favorites backup');
+      const plaintext=await call({type:'SIDECAR_OWNER_DECRYPT',nip:44,peer:pubkey,expectedPubkey:pubkey,ciphertext:event.content});check();
+      return window.SidecarMusic.decodeFavoritesBackup(plaintext,{normalizeStation:window.SidecarRadio?.normalizeSavedStation});
+    },
+  };
+
   // THE BOLT TOGGLES ITS SHEET. The sheet's overlay starts below the player, so the bolt that
   // opened it stays in reach, and pressing it again used to rebuild the same sheet. It now
   // closes it, but only when what is open is the stream's own zap sheet for this host: a
@@ -3260,6 +3320,88 @@
     if (streamZapSheetOpenFor(pubkey)) { closeModal(); return; }
     openProfileSheet(pubkey, { zap: true, streamEvent: event.detail?.event });
   });
+
+  // A ZAP ASKED FOR IN THE WATCH TAB. The tab has no wallet: its Zap opens this panel and
+  // leaves the message (or, for a zap row, the person; for the bolt in its head, the host
+  // and the stream) in session storage, and the panel opens the same zap sheet its own chat
+  // or its player's bolt does. Locked, or behind an approval, it waits for
+  // the panel to be ready (refresh() asks again); one left longer than two minutes is
+  // dropped, so a zap is never offered long after it was asked for. Each window's panel
+  // takes only its own window's request.
+  // (Function-scoped, not consts beside it: refresh() may ask before this line has run.)
+  var zapRequestBusy = false;
+  async function takeZapRequest() {
+    const ZAP_REQUEST_KEY = 'sidecar_zap_request', ZAP_REQUEST_TTL = 2 * 60 * 1000;
+    if (zapRequestBusy || !chrome.storage || !chrome.storage.session) return;
+    zapRequestBusy = true;
+    try {
+      const got = await chrome.storage.session.get(ZAP_REQUEST_KEY).catch(() => ({}));
+      const req = got && got[ZAP_REQUEST_KEY];
+      if (!req || typeof req !== 'object') return;
+      const win = await panelWindowId();
+      if (req.windowId != null && win != null && req.windowId !== win) return;
+      if (!(Date.now() - (req.at || 0) < ZAP_REQUEST_TTL)) {
+        await chrome.storage.session.remove(ZAP_REQUEST_KEY).catch(() => {});
+        return;
+      }
+      const chat = window.SidecarStreamChatAccount;
+      if (!chat.identity()) return; // locked, an approval up, or no account yet: it waits
+      await chrome.storage.session.remove(ZAP_REQUEST_KEY).catch(() => {});
+      const event = req.event, stream = req.stream;
+      if (event && typeof event === 'object' && event.pubkey === req.pubkey) chat.zap(event);
+      // The tab's bolt: the host, for the stream, in the same sheet the player's bolt opens.
+      else if (!event && stream && typeof stream === 'object' && /^[a-f0-9]{64}$/.test(req.pubkey || '')
+        && typeof stream.address === 'string' && /^30311:[a-f0-9]{64}:[^\n]{1,200}$/.test(stream.address)) {
+        openProfileSheet(req.pubkey, { zap: true, streamEvent: { address: stream.address, ...(/^[a-f0-9]{64}$/.test(stream.id || '') ? { id: stream.id } : {}) } });
+      }
+      else if (!event) chat.zapRecipient(req.pubkey);
+    } finally {
+      zapRequestBusy = false;
+    }
+  }
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'session' && changes.sidecar_zap_request && changes.sidecar_zap_request.newValue) takeZapRequest();
+    if (area === 'session' && changes.sidecar_mute_request && changes.sidecar_mute_request.newValue) takeMuteRequest();
+  });
+
+  // A MUTE ASKED FOR IN THE WATCH TAB, taken as a zap is: this window's, under two minutes old,
+  // and only for the account the tab was showing, so a mute is never written to another
+  // account's list. It goes through the chat's own Mute (the bell's writer, then the reason
+  // question), and the answer goes back to the tab, which brings the message back if it failed.
+  var muteRequestBusy = false;
+  async function takeMuteRequest() {
+    const REQ = 'sidecar_mute_request', RES = 'sidecar_mute_result', TTL = 2 * 60 * 1000;
+    if (muteRequestBusy || !chrome.storage || !chrome.storage.session) return;
+    muteRequestBusy = true;
+    let req = null;
+    const answer = (result) => chrome.storage.session.set({ [RES]: { id: req.id, ...result } }).catch(() => {});
+    try {
+      const got = await chrome.storage.session.get(REQ).catch(() => ({}));
+      req = got && got[REQ];
+      if (!req || typeof req !== 'object' || typeof req.id !== 'string') return;
+      const win = await panelWindowId();
+      if (req.windowId != null && win != null && req.windowId !== win) return;
+      if (!(Date.now() - (req.at || 0) < TTL)) { await chrome.storage.session.remove(REQ).catch(() => {}); return; }
+      const chat = window.SidecarStreamChatAccount;
+      const me = chat.identity() && chat.identity().pubkey;
+      if (!me) return; // locked, an approval up, or no account yet: it waits
+      await chrome.storage.session.remove(REQ).catch(() => {});
+      if (req.account !== me) { answer({ ok: false, error: t('Switched accounts. Not muted.') }); return; }
+      const hex = /^[a-f0-9]{64}$/;
+      if (!hex.test(req.pubkey || '') || req.pubkey === me) { answer({ ok: false }); return; }
+      try {
+        const added = await chat.mute(req.pubkey, hex.test(req.noteId || '') ? req.noteId : '',
+          typeof req.name === 'string' ? req.name.slice(0, 100) : '',
+          typeof req.relay === 'string' && /^wss:\/\//.test(req.relay) ? req.relay : undefined);
+        if (added === false) toast(t('Already muted'), 'success');
+        answer({ ok: true, added: added !== false });
+      } catch (e) {
+        answer({ ok: false, error: (e && e.message) || t('Could not mute') });
+      }
+    } finally {
+      muteRequestBusy = false;
+    }
+  }
 
   function streamZapSheetOpenFor(pubkey) {
     const modal = $('modal');
@@ -3699,15 +3841,12 @@
           // commits it to the invoice and settles it with a 9735 receipt on Nostr, where
           // every other zap lands. Without it the spec says the request is treated as a
           // spontaneous payment — sats arrive and nothing is ever published.
-          const relays = [offerData.relay].concat(await readRelayUrls(pubkey))
-            .filter((r, i, all) => all.indexOf(r) === i).slice(0, 6);
+          const relays = mergeStreamZapRelays([offerData.relay].concat(await readRelayUrls(pubkey)), options?.streamEvent);
           const zapTemplate = options?.chatEvent
             ? NT.nip57.makeZapRequest({ event: options.chatEvent, amount: paying * 1000, relays })
             : NT.nip57.makeZapRequest({ pubkey, amount: paying * 1000, relays });
-          // Keep the payment recipient as the host, even when a provider published the stream.
-          if (options?.streamEvent && /^30311:[a-f0-9]{64}:/.test(options.streamEvent.address || '') && /^[a-f0-9]{64}$/.test(options.streamEvent.id || '')) {
-            zapTemplate.tags.push(['a', options.streamEvent.address], ['e', options.streamEvent.id], ['k', '30311']);
-          }
+          // Keep the payment recipient as the host/artist, even when a provider published the event.
+          attachStreamZapTags(zapTemplate, options?.streamEvent);
           const signed = await call({ type: 'SIDECAR_OWNER_SIGN', event: zapTemplate, expectedPubkey: state.activePubkey });
           const { bolt11 } = await clink.requestInvoice(offerData, {
             amountSats: needsAmount ? sats : offerData.price,
@@ -4561,6 +4700,50 @@
     });
   }
 
+  // THE YULE LOG CARD (yule-core.js). For the week up to Christmas, a card on the home tab that
+  // lights the fire in the stream player, as the update card offers the notes. It stays up as
+  // the way back to the fire all week; the X puts it away until next year. Only when live video
+  // is on, since the fire plays in that player.
+  const YULE_CARD_SEEN = 'yuleCardSeen';
+  function maybeShowYuleCard(settings) {
+    const Y = window.SidecarYule;
+    // Special editions' "Tell me when one arrives" covers this card too: it is the season's
+    // card, and someone who switched those off asked not to be told what the calendar brings.
+    if (!Y || $('yule-card') || (settings && (settings.liveVideoEnabled === false || settings.seasonalOffers === false))) return;
+    const now = SEASONS ? SEASONS.now(settings) : new Date();
+    if (!Y.inYuleWeek(now)) return;
+    const season = Y.yuleSeason(now);
+    chrome.storage.local.get(YULE_CARD_SEEN, (got) => {
+      if ($('yule-card') || got[YULE_CARD_SEEN] === season) return;
+      const x = h('button', { className: 'switch-tip-x', title: t('Dismiss') });
+      x.append(icon('x'));
+      // Turning Live video off takes the card with it, since the fire plays in that player, and
+      // so does switching off Special editions' cards.
+      const onSettings = (changes, area) => {
+        const nv = area === 'local' && changes.sidecar_settings && (changes.sidecar_settings.newValue || {});
+        if (nv && (nv.liveVideoEnabled === false || nv.seasonalOffers === false)) {
+          card.remove(); chrome.storage.onChanged?.removeListener(onSettings);
+        }
+      };
+      chrome.storage.onChanged?.addListener(onSettings);
+      x.addEventListener('click', () => {
+        chrome.storage.local.set({ [YULE_CARD_SEEN]: season });
+        card.remove(); chrome.storage.onChanged?.removeListener(onSettings);
+      });
+      const light = h('button', { className: 'primary', textContent: t('Light the fire') });
+      light.addEventListener('click', () => window.dispatchEvent(new CustomEvent('sidecar-play-yule')));
+      const card = h('div', { id: 'yule-card', className: 'switch-tip season-card yule-card' }, [
+        h('div', { className: 'switch-tip-title' }, [h('span', { className: 'yule-card-glyph', textContent: Y.cardGlyph(), 'aria-hidden': 'true' }), h('span', { textContent: t('Yule log') })]),
+        h('p', { className: 'switch-tip-body', textContent: t('A crackling fire in the player, here through Christmas Day.') }),
+        h('div', { className: 'season-card-actions' }, [light]),
+        x,
+      ]);
+      const after = $('season-card') || $('version-card');
+      if (after) after.insertAdjacentElement('afterend', card);
+      else document.querySelector('#view-main .content').insertAdjacentElement('afterbegin', card);
+    });
+  }
+
   // THE CALENDAR TOOK IT OFF. The edition stopped resolving at midnight on its last day
   // and the panel is already wearing the account's own theme; this says why, once, and
   // clears the stored choice so next year's card offers it fresh. Only for an edition
@@ -4632,16 +4815,15 @@
   // which is public, so this is not the class of secret that payMeta and drafts are
   // encrypted for, but it is still a social graph, which is why it expires rather than
   // living there forever, and goes when its account is removed.
-  const WOT_TTL_MS = 24 * 60 * 60 * 1000;
+  // The store's key, its day, and the version of the algorithm that filled it are wot.js's,
+  // where the watch tab reads them too (SidecarWot.STORE, TTL_MS, ALGO).
+  const WOT_TTL_MS = (self.SidecarWot && self.SidecarWot.TTL_MS) || 24 * 60 * 60 * 1000;
   const WOT_BUDGET = 3 * 1024 * 1024; // bytes of kept networks, the most recently used first
   const WOT_RETRY_MS = 10 * 60 * 1000;
   let _wotFailed = null; // { pubkey, at } of the last build that could not read the whole network
-  const WOT_STORE = 'sidecar_wot';
-  // BUMP THIS WHENEVER THE SET IS COMPUTED DIFFERENTLY. A stored set outlives the code
-  // that made it: after the vote-counting fix the panel kept serving a day-old set built
-  // the wrong way and reported identical numbers, which looked exactly like the fix not
-  // working. A cache that cannot tell you which algorithm filled it is a trap.
-  const WOT_ALGO = 2;
+  const WOT_STORE = (self.SidecarWot && self.SidecarWot.STORE) || 'sidecar_wot';
+  // Bumped in wot.js whenever the set is computed differently, so a kept set from before misses.
+  const WOT_ALGO = self.SidecarWot && self.SidecarWot.ALGO;
   let _wotSet = null;        // Set of truncated keys for _wotPubkey
   let _wotPubkey = null;
   let _wotInflight = null;
@@ -4666,17 +4848,12 @@
   const WOT_STALL_MS = 20 * 1000;
   let _wotStallTimer = null;
 
-  // The store is { sets: { [pubkey]: { pubkey, algo, keys, seen, qualified, ts, used } } }.
-  // Up to 1.19.1 it held one set, { pubkey, algo, keys, ... }; that shape is read as a
-  // store of one, so nobody rebuilds for the update.
+  // The store's shapes, old and new, are read by wot.js (keptSets).
   function wotStoreRead() {
     return new Promise((resolve) =>
       chrome.storage.local.get(WOT_STORE, (got) => {
         void chrome.runtime.lastError;
-        const raw = got && got[WOT_STORE];
-        if (raw && raw.sets && typeof raw.sets === 'object') return resolve({ sets: Object.assign({}, raw.sets) });
-        if (raw && raw.pubkey) return resolve({ sets: { [raw.pubkey]: raw } });
-        resolve({ sets: {} });
+        resolve({ sets: self.SidecarWot ? self.SidecarWot.keptSets(got && got[WOT_STORE]) : {} });
       })
     );
   }
@@ -4707,66 +4884,18 @@
   }
 
   // ---- nspam: a second opinion on strangers' replies (nspam.js) ----
-  // THE WEB OF TRUST KNOWS YOUR CIRCLE AND NOTHING ABOUT A STRANGER; nspam knows nothing about
-  // your circle and something about the stranger, from how their replies read. So it only ever
-  // re-sorts the out-of-network group: a reply it clearly takes for a person's (NSPAM_LIFT or
-  // under) joins your list, and one it takes for a bot's (NSPAM_LABEL or over) stays in the group
-  // marked "Likely spam". Its calibration is nearly a step, so almost every score is 0 or 1 and
-  // the two lines are far apart. Nothing is hidden, and with no model loaded the bell sorts as it
-  // always did: fail open, like the trust set.
-  const NSPAM_LIFT = 0.05;
-  const NSPAM_LABEL = 0.9;
-  let _nspamModel = null;
-  let _nspamLoading = null;
-  function warmNspam() {
-    if (_nspamModel || _nspamLoading || !self.SidecarNspam) return _nspamLoading;
-    _nspamLoading = fetch(chrome.runtime.getURL('models/nspam.bin'))
-      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('nspam model: ' + r.status))))
-      .then((buf) => { _nspamModel = self.SidecarNspam.load(buf); })
-      .catch(() => { /* no model: the bell sorts by the trust set alone */ })
-      .finally(() => { _nspamLoading = null; });
-    return _nspamLoading;
-  }
-  // A LINK IS NEVER LIFTED. The model reads a stranger's one short reply pushing a domain
-  // ("👀 LOok At tHis: one.example.cc") as a person's, sure of it, and lifting it put spam at the
-  // top of the bell. A reply with a link or a bare domain stays in the group, as every
-  // stranger's did before; the model lifts conversation only. nostr: references are not links.
-  // A picture or a video is not that kind of link: people answer with GIFs and photos all the
-  // time, and bait points at a page. One is known by its file ending or its Blossom hash.
-  // A domain ends in a lowercase name, which "point.Agreed" with its space left out does not.
-  const NSPAM_URL = /https?:\/\/|www\./i;
-  const NSPAM_DOMAIN = /(^|[^\w@.\/-])[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[a-z]{2,}(?![\w-])/;
-  const NSPAM_MEDIA = /https?:\/\/\S+?(\.(png|jpe?g|gif|webp|avif|heic|svg|mp4|webm|mov|m4v)|\/[0-9a-f]{64}(\.\w{2,5})?)(\?\S*)?(?=\s|$)/gi;
-  const carriesLink = (ev) => {
-    const text = String((ev && ev.content) || '').replace(/nostr:[a-z0-9]+/gi, '').replace(NSPAM_MEDIA, ' ');
-    return NSPAM_URL.test(text) || NSPAM_DOMAIN.test(text);
-  };
-
-  // Out-of-network events in; each scored reply's score by id, and the ids to lift. An author's
-  // replies are scored together, newest first, up to ten: that is how the model reads them.
+  // The model, its two lines and the scoring are spam-check.js's, shared with the watch tab's
+  // chat; why they are what they are is written there. A reply it clearly takes for a
+  // person's (its LIFT or under) joins your list, and one it takes for a bot's (NSPAM_LABEL
+  // or over) stays in the out-of-network group marked "Likely spam". Nothing is hidden, and
+  // with no model loaded the bell sorts as it always did.
+  const NSPAM_LABEL = (self.SidecarSpamCheck && self.SidecarSpamCheck.LABEL) || 0.9;
+  const spamCheck = () => self.SidecarSpamCheck || null;
+  const nspamModel = () => (spamCheck() ? spamCheck().model() : null);
+  function warmNspam() { return spamCheck() ? spamCheck().warm() : null; }
+  // Out-of-network events in; each scored reply's score by id, and the ids to lift.
   function judgeStrangers(events) {
-    const N = self.SidecarNspam;
-    const scores = new Map();
-    const lift = new Set();
-    if (!_nspamModel || !N) return { scores, lift };
-    const byAuthor = new Map();
-    for (const ev of events) {
-      if (!N.scorable(ev)) continue;
-      const mine = byAuthor.get(ev.pubkey) || [];
-      if (!mine.some((x) => x.id === ev.id)) mine.push(ev);
-      byAuthor.set(ev.pubkey, mine);
-    }
-    for (const mine of byAuthor.values()) {
-      mine.sort((x, y) => y.created_at - x.created_at);
-      let r = null;
-      try { r = N.score(_nspamModel, mine); } catch (_) { /* unscored, so unmoved */ }
-      if (!r) continue;
-      for (const ev of mine) {
-        scores.set(ev.id, r.score);
-        if (r.score <= NSPAM_LIFT && !carriesLink(ev)) lift.add(ev.id);
-      }
-    }
-    return { scores, lift };
+    return spamCheck() ? spamCheck().judgeStrangers(events) : { scores: new Map(), lift: new Set() };
   }
 
   // NO NETWORK TO SORT BY, AND THE SPAM CHECK STILL RUNS. The model needs nothing from the
@@ -4839,8 +4968,7 @@
   // "building" state, so the bar at the foot does not flash up for a network only read back.
   async function adoptKeptWot(pubkey) {
     const saved = await wotRead(pubkey);
-    if (!(saved && saved.pubkey === pubkey && saved.algo === WOT_ALGO && Array.isArray(saved.keys) &&
-        Date.now() - (saved.ts || 0) < WOT_TTL_MS)) return null;
+    if (!(self.SidecarWot && self.SidecarWot.isKept(saved, pubkey))) return null;
     if (state.activePubkey !== pubkey) return null;
     wotWrite(pubkey, Object.assign({}, saved, { used: Date.now() })).catch(() => {});
     _wotPubkey = pubkey;
@@ -5508,8 +5636,25 @@
       if (!target || !target.offsetWidth) return;
       // Inset to match what the per-item rule drew: left:16%/right:16% of the item.
       const inset = target.offsetWidth * 0.16;
-      const x = target.offsetLeft + inset;
-      const w = target.offsetWidth - inset * 2;
+      let x = target.offsetLeft + inset;
+      let w = target.offsetWidth - inset * 2;
+      // A worded item: the mark spans the label itself rather than a fixed share of the
+      // item, so it matches the word in every language (a long Japanese label overhung a
+      // mark sized as a share of the item). An icon-only item keeps the inset.
+      if (target.textContent.trim()) {
+        // The label's own box, from a Range over the item's contents. Rects are in
+        // viewport pixels and offsets are in layout pixels, which differ under the
+        // panel's zoom, so the rect is scaled back by the item's own ratio.
+        const range = document.createRange();
+        range.selectNodeContents(target);
+        const label = range.getBoundingClientRect();
+        const box = target.getBoundingClientRect();
+        if (label.width && box.width) {
+          const scale = target.offsetWidth / box.width;
+          x = target.offsetLeft + (label.left - box.left) * scale;
+          w = label.width * scale;
+        }
+      }
       // Rows wrap at panel-narrow widths: the mark follows the active item's own row
       // rather than the bottom of the bar. For a one-row bar this is the same pixel
       // the bottom: -1px rule drew (the item stretches the full bar height), so the
@@ -6089,10 +6234,10 @@
   // chose follows the switch as it was when it was one setting for everyone, so nothing
   // changes on the update; off only when turned off.
   function wotFilterFor(settings, pubkey) {
-    const by = settings && settings.notifWotFilterBy;
-    if (by && pubkey && typeof by[pubkey] === 'boolean') return by[pubkey];
+    if (self.SidecarSpamCheck) return self.SidecarSpamCheck.wotFilterFor(settings, pubkey);
     return !(settings && settings.notifWotFilter === false);
   }
+
 
   async function notifBootstrapFor(pubkey) {
     if (!pubkey) return true;
@@ -7961,12 +8106,13 @@
   //
   // An addressable event whose `d` tag names the KIND of status, not an id, so
   // one per type per account and each new one replaces the last. The spec defines
-  // two: `general` ("Working", "Hiking") and `music`. Sidecar only writes
-  // `general` — `music` is meant to be written automatically by whatever is
-  // playing the track, with an expiry matching when it stops, and a signer has no
-  // media player to read.
+  // two: `general` ("Working", "Hiking") and `music`. The status sheet writes
+  // `general`. `music` is written by the Radio player, and only when "Share what I'm
+  // playing" is on: it is meant to be written automatically by whatever plays the
+  // track, with an expiry matching when it stops (musicStatusEvent).
   const STATUS_KIND = 30315;
   const STATUS_D = 'general';
+  const MUSIC_STATUS_D = 'music';
 
   // EMPTY CONTENT IS THE CLEAR. Per the spec, "if the content is an empty string
   // then the client should clear the status" — so clearing is a publish, not a
@@ -7996,6 +8142,25 @@
     const content = (text || '').trim();
     if (content && ttl > 0) tags.push(['expiration', String(at + ttl)]);
     return { kind: STATUS_KIND, created_at: at, tags, content };
+  }
+
+  // THE MUSIC STATUS, rebuilt here from plain fields rather than signed as handed in.
+  // Content is what is playing; `r` the page to hear it; `a` the track's own address when
+  // it is a Nostr track. Always expires, so a status nobody clears (a panel closed or
+  // locked mid-song) still goes away when the song would have ended. Empty content is
+  // the clear, with no expiry for the reason statusEvent gives.
+  function musicStatusEvent({ content, url, address, seconds }, now) {
+    const at = now || Math.floor(Date.now() / 1000);
+    const tags = [['d', MUSIC_STATUS_D]];
+    const text = [...String(content || '').replace(/\s+/g, ' ').trim()].slice(0, 280).join('');
+    if (text) {
+      const link = typeof url === 'string' && /^https:\/\/[^\s]+$/i.test(url.trim()) ? url.trim() : '';
+      if (link) tags.push(['r', link]);
+      if (typeof address === 'string' && /^36787:[0-9a-f]{64}:[^\s]{1,200}$/.test(address)) tags.push(['a', address]);
+      const ttl = Math.max(60, Math.min(6 * 3600, Math.round(Number(seconds) || 0) || 600));
+      tags.push(['expiration', String(at + ttl)]);
+    }
+    return { kind: STATUS_KIND, created_at: at, tags, content: text };
   }
 
   // A status is live only if it has content AND has not expired. Relays are asked
@@ -8894,7 +9059,7 @@
     }
     try {
       await new Promise((res) => chrome.storage.local.set({ [reactionUseKey(pubkey)]: use }, () => { void chrome.runtime.lastError; res(); }));
-      call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', markAccountDirty: true, pubkey }).catch(() => {});
+      call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', markAccountDirty: true, changedKeys: ['reactionUse'], pubkey }).catch(() => {});
     } catch (_) { /* the row just does not learn this one */ }
     return prev;
   }
@@ -8911,6 +9076,8 @@
     else use[ch] = { n, at: prev && Number.isFinite(prev.at) ? prev.at : cur.at };
     try {
       await new Promise((res) => chrome.storage.local.set({ [reactionUseKey(pubkey)]: use }, () => { void chrome.runtime.lastError; res(); }));
+      // The count went down, so the copy on the relays is no longer this browser's.
+      call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', markAccountDirty: true, changedKeys: ['reactionUse'], pubkey }).catch(() => {});
     } catch (_) {}
   }
 
@@ -9387,15 +9554,9 @@
   // or nevent1…, or a client's address for one (njump.to/nevent1…, …/e/note1…). Its id, or
   // null for anything that says something of its own.
   function noteLinkOnly(text) {
-    const m = String(text || '').trim().match(/^(?:nostr:|https?:\/\/\S*?\/)?((?:note|nevent)1[02-9ac-hj-np-z]+)\/?$/i);
-    if (!m) return null;
-    try {
-      const d = NT.nip19.decode(m[1].toLowerCase());
-      if (d.type === 'note') return d.data;
-      if (d.type === 'nevent') return d.data.id;
-    } catch (_) {}
-    return null;
+    return self.SidecarSpamCheck ? self.SidecarSpamCheck.noteLinkOnly(text, NT) : null;
   }
+
 
   async function fetchNoteById(id) {
     if (!id) return null;
@@ -11786,7 +11947,7 @@
     const offNetLabel = (n) => (spamOnly
       ? tn('{{count}} likely spam', '{{count}} likely spam', n)
       : tn('{{count}} from outside your network', '{{count}} from outside your network', n));
-    if (notifWotFilter && !_nspamModel) warmNspam();
+    if (notifWotFilter && !nspamModel()) warmNspam();
     const PAGE = NOTIF_SCREEN;
 
     function buildItem(ev) {
@@ -13500,11 +13661,11 @@
       // until the next open, which is when spam sat at the top. Once either lands, the sheet is
       // rebuilt in place, as Refresh does, unless you are partway through something in it (a
       // zap's amount, a repost's choice), which a rebuild would throw away.
-      if (notifWotFilter && (!sortingSet || !_nspamModel)) {
-        const hadModel = !!_nspamModel;
+      if (notifWotFilter && (!sortingSet || !nspamModel())) {
+        const hadModel = !!nspamModel();
         Promise.all([sortingSet ? null : getWotSet().catch(() => null), hadModel ? null : warmNspam()]).then(() => {
           const set = _wotPubkey === a.pubkey ? _wotSet : null;
-          const gained = (!sortingSet && set && set.size) || (!hadModel && _nspamModel);
+          const gained = (!sortingSet && set && set.size) || (!hadModel && nspamModel());
           if (!gained || !_openNotifBell || _openNotifBell.list !== list || !list.isConnected) return;
           if (!notifSheetBusy(modal)) showNotifModal(a, notifPlace(), list);
         });
@@ -13695,7 +13856,10 @@
   function renderOnThisDay() {
     const host = $('otd');
     if (!host) return;
-    const entry = showOnThisDay ? pickOnThisDay(null, state.activePubkey) : null;
+    // Not before the first account: its Post this opens a composer with no one to post as,
+    // and on the welcome screen it sat where the "Keystore created" toast lands.
+    const hasAccount = !!(state.accounts && state.accounts.length);
+    const entry = showOnThisDay && hasAccount ? pickOnThisDay(null, state.activePubkey) : null;
     if (!entry) { host.textContent = ''; hide(host); return; }
 
     const share = h('button', { className: 'otd-share', type: 'button', title: t('Post this') }, [icon('share')]);
@@ -16529,6 +16693,7 @@
     });
     paintNameSearchSetting(settings);
     $('livevideo-toggle').checked = settings.liveVideoEnabled !== false;
+    $('musicstatus-toggle').checked = settings.musicStatusEnabled === true;
     $('pinbalance-toggle').checked = settings.pinBalanceBar === true; // default off
     $('btc-sweep-toggle').checked = settings.btcSweep === true; // default off — nothing is looked up until it is on
     $('large-send-sats').value = String(resolveLargeSendSats(settings));
@@ -18308,17 +18473,12 @@
   // on the next keystroke. Asks the kind 0 aggregator, which every profile lookup here
   // already asks, and no one else. Never blocks the initial dropdown.
   async function enrichFollowNames(list, missingPubkeys) {
-    const ids = [...new Set((missingPubkeys || []).filter(isHex64).map((p) => p.toLowerCase()))].slice(0, 500);
+    const ids = [...new Set((missingPubkeys || []).filter(isHex64).map((p) => p.toLowerCase()))];
     if (!ids.length) return;
-    let events = [];
     const indexers = (typeof self !== 'undefined' && self.SidecarRelayPolicy && self.SidecarRelayPolicy.INDEXER_RELAYS) || ['wss://purplepag.es'];
-    try { events = (await poolQuerySync(indexers, { kinds: [0], authors: ids }, { maxWait: 8000 })) || []; } catch (_) { return; }
-    const newest = new Map();
-    for (const ev of events) {
-      if (!ev || ev.kind !== 0 || !isHex64(ev.pubkey)) continue;
-      const had = newest.get(ev.pubkey);
-      if (!had || ev.created_at > had.created_at) newest.set(ev.pubkey, ev);
-    }
+    // In batches, and all of them: this once asked for the first 500 only, so the follows
+    // past that (the newest, since a follow list grows at its end) were never named.
+    const newest = await window.SidecarCore.queryProfilesBatched(poolQuerySync, indexers, ids, { maxWait: 8000 });
     const byPk = new Map(list.map((c) => [c.pubkey, c]));
     newest.forEach((ev, pk) => {
       const c = byPk.get(pk);
@@ -18362,11 +18522,8 @@
         .map((t) => t[1])
         .filter((pk) => pk && pk.length === 64);
       if (!pubkeys.length) return keep([]);
-      const profiles = await poolQuerySync(relays, { kinds: [0], authors: pubkeys }, { maxWait: 10000 });
-      const byPk = {};
-      (profiles || []).forEach((p) => {
-        if (!byPk[p.pubkey] || p.created_at > byPk[p.pubkey].created_at) byPk[p.pubkey] = p;
-      });
+      // In batches: one filter naming every follow is cut short by the relay's cap.
+      const byPk = Object.fromEntries(await window.SidecarCore.queryProfilesBatched(poolQuerySync, relays, pubkeys, { maxWait: 10000 }));
       const list = pubkeys.map((pk) => {
         let name = null, picture = null, aka = [];
         const prof = byPk[pk];
@@ -20526,6 +20683,8 @@
       let panelPasteText = () => false;
       const mentionEditor = createMentionEditor({
         placeholder: replyTo ? t('Write your reply…') : t('What’s on your mind?'),
+        // Whom the reply answers, so they and the people it tags come first in @ suggestions.
+        replyTarget: () => replyTo,
         onFiles: (files, how) => panelFiles(files, how),
         onPasteText: (plain) => panelPasteText(plain),
         onNotice: (msg) => toast(msg, 'error'),
@@ -24816,12 +24975,26 @@
   // top-40 quick reactions). Keys, PINs, wallets, Auto Zaps, permissions, panelZoom, and
   // dev flags are structurally excluded in settings-sync.js.
   const SETTINGS_SYNC = window.SidecarSettingsSync;
-  const SETTINGS_SYNC_DEBOUNCE_MS = 3000;
+  // A change goes to the relays only once the settings have been left alone this long.
+  // Each change restarts the wait, so trying themes one after another sends one copy,
+  // of the one you settled on, rather than a copy per theme. The change is saved on this
+  // device at once; only the upload waits, and a panel closed before then sends it the
+  // next time it opens.
+  const SETTINGS_SYNC_DEBOUNCE_MS = 15000;
   const SETTINGS_SYNC_FIRST_GRACE_MS = 6000;
-  const SETTINGS_SYNC_PULL_COOLDOWN_MS = 15 * 60 * 1000;
+  // A few minutes, not fifteen: two browsers open side by side should meet before their
+  // edits collide, and a pull is one small query.
+  const SETTINGS_SYNC_PULL_COOLDOWN_MS = 3 * 60 * 1000;
+  // How long a push waits on the relays' current copy before deciding none answered.
+  const SETTINGS_SYNC_HEAD_CAP_MS = 3000;
+  const SETTINGS_SYNC_RETRY_MS = 60 * 1000;
+  const SETTINGS_SYNC_SETTLED_MS = 2500;
   let _settingsSyncPushTimer = null;
   let _settingsSyncPullTimer = null;
+  let _settingsSyncRetryTimer = null;
+  let _settingsSyncIndicatorTimer = null;
   let _settingsSyncNotice = null;
+  let _settingsSyncPubkey = null;
   const _settingsSyncPushInFlight = new Set();
   const _settingsSyncPullInFlight = new Set();
 
@@ -24847,7 +25020,7 @@
         if (idx <= 0) return false;
         const slug = s.slice(0, idx);
         const yr = s.slice(idx + 1);
-        return /^\d{4}$/.test(yr) && typeof SidecarSeasons !== 'undefined' && SidecarSeasons.isSeasonal(slug);
+        return /^\d{4}$/.test(yr) && !!SEASONS && SEASONS.isSeasonal(slug);
       },
     };
   }
@@ -24862,7 +25035,9 @@
   function cancelPendingSettingsSync() {
     if (_settingsSyncPushTimer) { clearTimeout(_settingsSyncPushTimer); _settingsSyncPushTimer = null; }
     if (_settingsSyncPullTimer) { clearTimeout(_settingsSyncPullTimer); _settingsSyncPullTimer = null; }
+    if (_settingsSyncRetryTimer) { clearTimeout(_settingsSyncRetryTimer); _settingsSyncRetryTimer = null; }
     dismissSettingsSyncNotice();
+    if (typeof setSettingsSyncIndicator === 'function') setSettingsSyncIndicator('idle');
   }
 
   function applySyncedSettingsToPanel(settings, pubkey) {
@@ -24889,7 +25064,14 @@
     applyResolvedTheme(settings);
     applyHideBalances();
     if (settings.language && I18N && I18N.CACHE_KEY && typeof I18N.resolveSetting === 'function') {
-      try { localStorage.setItem(I18N.CACHE_KEY, I18N.resolveSetting(settings.language)); } catch (_) {}
+      const nextLang = I18N.resolveSetting(settings.language);
+      try { localStorage.setItem(I18N.CACHE_KEY, nextLang); } catch (_) {}
+      // A language that came from another browser takes effect now, the way picking one
+      // in Settings does, instead of on the next open.
+      if (nextLang && I18N.lang && nextLang !== I18N.lang) {
+        location.reload();
+        return;
+      }
     }
     if (!$('view-settings').classList.contains('hidden')) {
       renderSettings();
@@ -24921,90 +25103,307 @@
     }
   }
 
+  // The newest sidecar:settings event the relays hold for this account. answered says
+  // whether any relay replied at all: an empty answer from a relay is "there is none",
+  // silence from every relay is "we cannot tell", and a push must not go out blind on that.
+  async function fetchSettingsSyncHead(pubkey, capMs) {
+    const relays = await backupReadRelays();
+    if (!relays.length) return { answered: false, newest: null };
+    const { events, answered } = await poolQueryAnswered(
+      relays,
+      { kinds: [30078], authors: [pubkey], '#d': [SETTINGS_SYNC.SETTINGS_SYNC_DTAG] },
+      { capMs: capMs || BACKUP_READ_CAP_MS },
+    );
+    const valid = [];
+    for (const ev of events || []) {
+      const v = SETTINGS_SYNC.validateEventEnvelope(ev, pubkey, NT.verifyEvent, Math.floor(Date.now() / 1000));
+      if (v.ok) valid.push({ ev, empty: v.empty });
+    }
+    valid.sort((a, b) => (b.ev.created_at - a.ev.created_at) || String(b.ev.id || '').localeCompare(String(a.ev.id || '')));
+    return { answered: !!answered || valid.length > 0, newest: valid[0] || null };
+  }
+
+  // Another browser removed this account's synced settings. Stop syncing here rather than
+  // upload them again, and say so once.
+  async function stopSyncAfterForeignRemoval(pubkey, ev) {
+    cancelPendingSettingsSync();
+    await call({
+      type: 'SIDECAR_UPDATE_SETTINGS_SYNC',
+      pubkey,
+      enabled: false,
+      noticeShown: true,
+      dirty: false,
+      lastSyncedAt: null,
+      lastRemote: null,
+      lastPullAt: Math.floor(Date.now() / 1000),
+    }).catch(() => {});
+    setSettingsSyncIndicator('idle');
+    renderSettingsSyncStatus().catch(() => {});
+    toast(t('Settings sync was removed on another browser, so it is off here too'), 'success');
+    return { ok: true, found: false, deleted: true, stopped: true, eventId: ev && ev.id };
+  }
+
+  // Brings the newest relay event into this browser, one setting at a time (see
+  // mergeSettings in settings-sync.js). Returns what happened, including localAhead: this
+  // browser holds something the relay does not, so a push is owed.
+  async function mergeSettingsSyncHead(pubkey, head, sync, opts) {
+    const nowSec = Math.floor(Date.now() / 1000);
+    const lastRemote = sync.lastRemote && sync.lastRemote[pubkey];
+    const newest = head.newest;
+    if (!newest) {
+      if (head.answered) await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey, lastPullAt: nowSec });
+      return { ok: true, found: false, localAhead: true };
+    }
+    if (newest.empty) {
+      if (SETTINGS_SYNC.isForeignTombstone({ event: newest.ev, lastRemote })) {
+        return stopSyncAfterForeignRemoval(pubkey, newest.ev);
+      }
+      await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey, lastPullAt: nowSec, lastRemote: null });
+      return { ok: true, found: false, deleted: true, localAhead: true };
+    }
+    let parsed = null;
+    try {
+      const plain = await call({
+        type: 'SIDECAR_OWNER_DECRYPT',
+        nip: 44,
+        peer: pubkey,
+        expectedPubkey: pubkey,
+        ciphertext: newest.ev.content,
+      });
+      parsed = JSON.parse(plain);
+    } catch (_) {
+      await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey, lastPullAt: nowSec });
+      return { ok: false, error: 'Decrypt failed' };
+    }
+    const sanitized = SETTINGS_SYNC.sanitizePayload(parsed, settingsSyncCaps());
+    if (!sanitized) {
+      await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey, lastPullAt: nowSec });
+      return { ok: false, error: 'Invalid payload' };
+    }
+    if (state.locked || state.activePubkey !== pubkey) return { ok: false, skipped: true };
+    const { isNew, isForeign } = SETTINGS_SYNC.classifyRemote({
+      eventId: newest.ev.id,
+      remote: sanitized,
+      lastRemote,
+      writerId: sync.writerId,
+    });
+    const isFreshInstall = !sync.appUpdatedAt
+      && !Object.keys(sync.lastSyncedAt || {}).length
+      && !Object.keys(sync.lastPullAt || {}).length;
+    const settings = await call({ type: 'SIDECAR_GET_SETTINGS' });
+    const reactionUse = await loadReactionUse(pubkey);
+    const local = SETTINGS_SYNC.extractLocalSnapshot(settings, reactionUse, pubkey, settingsSyncCaps());
+    const merge = SETTINGS_SYNC.mergeSettings({
+      remote: sanitized,
+      local,
+      localMeta: {
+        appFieldAt: sync.appFieldAt,
+        accountFieldAt: sync.accountFieldAt && sync.accountFieldAt[pubkey],
+        legacyAppAt: sync.legacyAppAt,
+        legacyAccountAt: sync.legacyAccountAt && sync.legacyAccountAt[pubkey],
+      },
+      writerId: sync.writerId,
+    });
+    const applied = !!(merge.appPatch || merge.accountPatch || merge.reactionUse);
+    const res = await call({
+      type: 'SIDECAR_APPLY_SYNCED_SETTINGS',
+      pubkey,
+      appPatch: merge.appPatch,
+      accountPatch: merge.accountPatch,
+      reactionUse: merge.reactionUse,
+      appFieldAt: merge.appFieldAt,
+      accountFieldAt: merge.accountFieldAt,
+      nextAppUpdatedAt: sanitized.appUpdatedAt,
+      nextAccountUpdatedAt: sanitized.accountUpdatedAt,
+      lastPullAt: nowSec,
+      lastSyncedAt: applied || !merge.localAhead ? newest.ev.created_at : undefined,
+      clearDirty: !merge.localAhead && !(sync.dirty && sync.dirty[pubkey]),
+      noticeShown: applied ? true : undefined,
+      lastRemote: {
+        eventId: newest.ev.id,
+        createdAt: newest.ev.created_at,
+        writerId: sanitized.writerId,
+        appUpdatedAt: sanitized.appUpdatedAt,
+        accountUpdatedAt: sanitized.accountUpdatedAt,
+        unknownApp: sanitized.unknownApp,
+        unknownAccount: sanitized.unknownAccount,
+      },
+    });
+    if (applied && res && res.ok) {
+      applySyncedSettingsToPanel(res.settings, pubkey);
+      if (isFreshInstall || opts?.announce) {
+        toast(t('Settings restored from your relays'), 'success');
+      } else if (isForeign && merge.remoteWon.length) {
+        setSettingsSyncIndicator('merged');
+        // In Settings the chip says it; elsewhere a short note, since a setting just
+        // changed under the person's hand.
+        if ($('view-settings').classList.contains('hidden')) {
+          toast(t('Merged settings from another browser'), 'success');
+        }
+      }
+    }
+    return {
+      ok: true,
+      found: true,
+      applied,
+      isNew,
+      isForeign,
+      localAhead: merge.localAhead,
+      eventId: newest.ev.id,
+      createdAt: newest.ev.created_at,
+      sanitized,
+    };
+  }
+
+  // Read, merge, then write: the relay's newest copy is fetched and merged in before this
+  // browser's copy goes out, so a push never replaces an edit another browser made since.
   async function pushSettingsSync(pubkey, opts) {
     if (!SETTINGS_SYNC || !pubkey || state.locked || state.activePubkey !== pubkey) {
       return { ok: false, skipped: true };
     }
+    // A second call while one is in flight leaves its change marked owed; the running
+    // push sends it when it finishes (see finally).
     if (_settingsSyncPushInFlight.has(pubkey)) return { ok: false, skipped: true };
     _settingsSyncPushInFlight.add(pubkey);
+    setSettingsSyncIndicator('syncing');
+    let outcome = 'idle';
     try {
-      const sync = await call({ type: 'SIDECAR_GET_SETTINGS_SYNC' });
+      let sync = await call({ type: 'SIDECAR_GET_SETTINGS_SYNC' });
       if (!opts?.force && sync.enabled === false) return { ok: false, skipped: true };
+      const startSeq = Number(sync.writeSeq && sync.writeSeq[pubkey]) || 0;
+
+      const head = await fetchSettingsSyncHead(pubkey, SETTINGS_SYNC_HEAD_CAP_MS);
+      if (state.locked || state.activePubkey !== pubkey) return { ok: false, skipped: true };
+      if (!head.answered) {
+        // No relay replied, so there is no telling what is there. Keep the change and try
+        // again later rather than overwrite something unseen.
+        outcome = 'pending';
+        scheduleSettingsSyncRetry(pubkey);
+        if (opts?.force) throw new Error(t('Could not reach your relays.'));
+        return { ok: false, error: 'No relay answered' };
+      }
+      const merged = await mergeSettingsSyncHead(pubkey, head, sync, opts);
+      if (merged.stopped) return { ok: false, stopped: true };
+      if (!merged.ok) {
+        // An event this browser cannot read (another key's encryption, a newer format):
+        // replacing it would lose whatever it holds.
+        outcome = 'pending';
+        if (opts?.force) throw new Error(t('Could not read the settings on your relays.'));
+        return merged;
+      }
+      if (merged.isForeign && merged.applied) outcome = 'merged';
+      sync = await call({ type: 'SIDECAR_GET_SETTINGS_SYNC' });
+      if (!merged.localAhead && merged.found) {
+        // The relay already holds everything this browser has.
+        await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey, clearDirtyIfSeq: startSeq, noticeShown: true });
+        if (outcome !== 'merged') outcome = 'synced';
+        return { ok: true, upToDate: true };
+      }
+
       const settings = await call({ type: 'SIDECAR_GET_SETTINGS' });
       const reactionUse = await loadReactionUse(pubkey);
       const snapshot = SETTINGS_SYNC.extractLocalSnapshot(settings, reactionUse, pubkey, settingsSyncCaps());
       const nowSec = Math.floor(Date.now() / 1000);
-      const appUpdatedAt = sync.appUpdatedAt || nowSec;
-      const accountUpdatedAt = (sync.accountUpdatedAt && sync.accountUpdatedAt[pubkey]) || nowSec;
-      const prevRemote = sync.lastRemote && sync.lastRemote[pubkey];
+      const legacyApp = Number(sync.legacyAppAt) || 0;
+      const legacyAcct = Number(sync.legacyAccountAt && sync.legacyAccountAt[pubkey]) || 0;
+      const acctAt = (sync.accountFieldAt && sync.accountFieldAt[pubkey]) || {};
+      const appFieldAt = {};
+      for (const k of Object.keys(snapshot.app)) appFieldAt[k] = Number(sync.appFieldAt && sync.appFieldAt[k]) || legacyApp;
+      const accountFieldAt = {};
+      for (const k of Object.keys(snapshot.account)) accountFieldAt[k] = Number(acctAt[k]) || legacyAcct;
+      const prevRemote = (sync.lastRemote && sync.lastRemote[pubkey]) || null;
       const payload = SETTINGS_SYNC.buildOutboundPayload({
         localApp: snapshot.app,
         localAccount: snapshot.account,
-        appUpdatedAt,
-        accountUpdatedAt,
+        appUpdatedAt: sync.appUpdatedAt || nowSec,
+        accountUpdatedAt: (sync.accountUpdatedAt && sync.accountUpdatedAt[pubkey]) || nowSec,
         lastRemote: prevRemote,
+        writerId: sync.writerId,
+        sessionId: sync.sessionId,
+        baseEventId: merged.eventId || (prevRemote && prevRemote.eventId) || null,
+        appFieldAt,
+        accountFieldAt,
       });
-      const plaintext = JSON.stringify(payload);
       const ciphertext = await call({
         type: 'SIDECAR_OWNER_ENCRYPT',
         nip: 44,
         peer: pubkey,
         expectedPubkey: pubkey,
-        plaintext,
+        plaintext: JSON.stringify(payload),
       });
       if (state.locked || state.activePubkey !== pubkey) return { ok: false, skipped: true };
       // Check once more in case the user opted out while encrypting.
       const checkBeforeSign = await call({ type: 'SIDECAR_GET_SETTINGS_SYNC' });
       if (!opts?.force && checkBeforeSign.enabled === false) return { ok: false, skipped: true };
-      const prevAt = prevRemote && Number(prevRemote.createdAt);
-      const createdAt = prevAt && prevAt >= nowSec ? prevAt + 1 : nowSec;
-      const event = {
-        kind: 30078,
-        created_at: createdAt,
-        tags: [['d', SETTINGS_SYNC.SETTINGS_SYNC_DTAG], ['encryption', 'nip44']],
-        content: ciphertext,
-      };
+      // Strictly newer than anything seen on the relays, so this event replaces theirs.
+      const floor = Math.max(Number(merged.createdAt) || 0, Number(prevRemote && prevRemote.createdAt) || 0);
+      const createdAt = floor >= nowSec ? floor + 1 : nowSec;
       const signed = await call({
         type: 'SIDECAR_OWNER_SIGN',
-        event,
+        event: {
+          kind: 30078,
+          created_at: createdAt,
+          tags: [['d', SETTINGS_SYNC.SETTINGS_SYNC_DTAG], ['encryption', 'nip44']],
+          content: ciphertext,
+        },
         expectedPubkey: pubkey,
         silentActivity: opts?.silentActivity !== false,
       });
       const relays = await postRelays(pubkey);
       if (!relays.length) {
+        outcome = 'pending';
         if (opts?.force) throw new Error(t('No relays configured.'));
         return { ok: false, error: 'No relays' };
       }
-      await publishToRelays(relays, signed);
+      try {
+        await publishToRelays(relays, signed);
+      } catch (e) {
+        outcome = 'pending';
+        scheduleSettingsSyncRetry(pubkey);
+        throw e;
+      }
       // If the user clicked "Don't sync" while publish was in flight, clean up the event.
       const checkAfter = await call({ type: 'SIDECAR_GET_SETTINGS_SYNC' });
       if (!opts?.force && checkAfter.enabled === false) {
+        outcome = 'idle';
         deleteSettingsSync(pubkey, { silent: true }).catch(() => {});
         return { ok: false, skipped: true };
       }
       await call({
         type: 'SIDECAR_UPDATE_SETTINGS_SYNC',
         pubkey,
-        dirty: false,
+        clearDirtyIfSeq: startSeq,
         noticeShown: true,
         lastSyncedAt: signed.created_at,
         lastPullAt: Math.floor(Date.now() / 1000),
         lastRemote: {
           eventId: signed.id,
           createdAt: signed.created_at,
-          appUpdatedAt,
-          accountUpdatedAt,
-          unknownApp: (prevRemote && prevRemote.unknownApp) || {},
-          unknownAccount: (prevRemote && prevRemote.unknownAccount) || {},
+          writerId: payload.writerId || null,
+          appUpdatedAt: payload.appUpdatedAt,
+          accountUpdatedAt: payload.accountUpdatedAt,
+          unknownApp: (merged.sanitized && merged.sanitized.unknownApp) || (prevRemote && prevRemote.unknownApp) || {},
+          unknownAccount: (merged.sanitized && merged.sanitized.unknownAccount) || (prevRemote && prevRemote.unknownAccount) || {},
         },
       });
-      renderSettingsSyncStatus().catch(() => {});
+      if (outcome !== 'merged') outcome = 'synced';
       return { ok: true, event: signed };
     } catch (e) {
+      outcome = 'pending';
       if (opts?.force) throw e;
       return { ok: false, error: (e && e.message) || 'Sync failed' };
     } finally {
       _settingsSyncPushInFlight.delete(pubkey);
+      setSettingsSyncIndicator(outcome);
+      renderSettingsSyncStatus().catch(() => {});
+      // An edit that landed while this push was in flight is still owed: send it too.
+      if (outcome !== 'pending' && !state.locked && state.activePubkey === pubkey) {
+        call({ type: 'SIDECAR_GET_SETTINGS_SYNC' }).then((st) => {
+          if (st && st.enabled !== false && st.dirty && st.dirty[pubkey]) {
+            queueSettingsSyncPush(pubkey, st);
+          }
+        }).catch(() => {});
+      }
     }
   }
 
@@ -25022,96 +25421,68 @@
       if (!opts?.force && lastPull && (nowSec - lastPull) * 1000 < SETTINGS_SYNC_PULL_COOLDOWN_MS) {
         return { ok: true, skipped: true };
       }
-      const relays = await backupReadRelays();
-      if (!relays.length) return { ok: false, skipped: true };
-      const { events, answered } = await poolQueryAnswered(
-        relays,
-        { kinds: [30078], authors: [pubkey], '#d': [SETTINGS_SYNC.SETTINGS_SYNC_DTAG] },
-        { capMs: BACKUP_READ_CAP_MS },
-      );
+      const head = await fetchSettingsSyncHead(pubkey, BACKUP_READ_CAP_MS);
       if (state.locked || state.activePubkey !== pubkey) return { ok: false, skipped: true };
-      const valid = [];
-      for (const ev of events || []) {
-        const v = SETTINGS_SYNC.validateEventEnvelope(ev, pubkey, NT.verifyEvent, Math.floor(Date.now() / 1000));
-        if (v.ok) valid.push({ ev, empty: v.empty });
-      }
-      valid.sort((a, b) => (b.ev.created_at - a.ev.created_at) || String(b.ev.id || '').localeCompare(String(a.ev.id || '')));
-      const newest = valid[0] || null;
-      if (!newest) {
-        if (answered) {
-          await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey, lastPullAt: nowSec });
-        }
-        return { ok: true, found: false };
-      }
-      if (newest.empty) {
-        await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey, lastPullAt: nowSec, lastRemote: null });
-        return { ok: true, found: false, deleted: true };
-      }
-      let parsed = null;
-      try {
-        const plain = await call({
-          type: 'SIDECAR_OWNER_DECRYPT',
-          nip: 44,
-          peer: pubkey,
-          expectedPubkey: pubkey,
-          ciphertext: newest.ev.content,
-        });
-        parsed = JSON.parse(plain);
-      } catch (_) {
-        await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey, lastPullAt: nowSec });
-        return { ok: false, error: 'Decrypt failed' };
-      }
-      const sanitized = SETTINGS_SYNC.sanitizePayload(parsed, settingsSyncCaps());
-      if (!sanitized) {
-        await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey, lastPullAt: nowSec });
-        return { ok: false, error: 'Invalid payload' };
-      }
-      const isFreshInstall = !sync.appUpdatedAt
-        && !Object.keys(sync.lastSyncedAt || {}).length
-        && !Object.keys(sync.lastPullAt || {}).length;
-      const patch = SETTINGS_SYNC.computeRestorePatch({
-        remote: sanitized,
-        localMeta: {
-          appUpdatedAt: sync.appUpdatedAt,
-          accountUpdatedAt: (sync.accountUpdatedAt && sync.accountUpdatedAt[pubkey]) || 0,
-        },
-        isFreshInstall,
-      });
-      const applied = patch.applyApp || patch.applyAccount;
-      const res = await call({
-        type: 'SIDECAR_APPLY_SYNCED_SETTINGS',
-        pubkey,
-        appPatch: patch.appPatch,
-        accountPatch: patch.accountPatch,
-        reactionUse: patch.reactionUse,
-        nextAppUpdatedAt: patch.nextAppUpdatedAt,
-        nextAccountUpdatedAt: patch.nextAccountUpdatedAt,
-        lastPullAt: nowSec,
-        lastSyncedAt: applied ? newest.ev.created_at : undefined,
-        clearDirty: applied && !(sync.dirty && sync.dirty[pubkey]),
-        noticeShown: applied ? true : undefined,
-        lastRemote: {
-          eventId: newest.ev.id,
-          createdAt: newest.ev.created_at,
-          appUpdatedAt: sanitized.appUpdatedAt,
-          accountUpdatedAt: sanitized.accountUpdatedAt,
-          unknownApp: sanitized.unknownApp,
-          unknownAccount: sanitized.unknownAccount,
-        },
-      });
-      if (applied && res && res.ok) {
-        applySyncedSettingsToPanel(res.settings, pubkey);
-        if (isFreshInstall || opts?.announce) {
-          toast(t('Settings restored from your relays'), 'success');
-        }
+      if (!head.answered) return { ok: false, skipped: true };
+      const res = await mergeSettingsSyncHead(pubkey, head, sync, opts);
+      // This browser has settings the relay lacks (changed here while another account was
+      // active, or never sent): mark them owed, which queues a push.
+      if (res.ok && res.found && res.localAhead && sync.enabled !== false) {
+        await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey, dirty: true });
       }
       renderSettingsSyncStatus().catch(() => {});
-      return { ok: true, found: true, applied };
+      return res;
     } catch (e) {
       if (opts?.force) throw e;
       return { ok: false, error: (e && e.message) || 'Pull failed' };
     } finally {
       _settingsSyncPullInFlight.delete(pubkey);
+    }
+  }
+
+  // A push that reached no relay tries again on its own after a minute, and the pending
+  // chip in Settings retries at once when tapped.
+  function scheduleSettingsSyncRetry(pubkey) {
+    if (_settingsSyncRetryTimer) clearTimeout(_settingsSyncRetryTimer);
+    _settingsSyncRetryTimer = setTimeout(async () => {
+      _settingsSyncRetryTimer = null;
+      if (state.locked || state.activePubkey !== pubkey) return;
+      const st = await call({ type: 'SIDECAR_GET_SETTINGS_SYNC' }).catch(() => null);
+      if (st && st.enabled !== false && st.dirty && st.dirty[pubkey]) pushSettingsSync(pubkey).catch(() => {});
+    }, SETTINGS_SYNC_RETRY_MS);
+  }
+
+  // One quiet signal for settings writes: a line in the Settings bar and a dot on the gear.
+  // 'syncing' while a change is sent, 'synced' and 'merged' for a moment after,
+  // 'pending' while a push that reached no relay waits to retry. Everyday writes made
+  // outside Settings (a reaction, a zap amount) show only on the gear.
+  function setSettingsSyncIndicator(next) {
+    if (_settingsSyncIndicatorTimer) { clearTimeout(_settingsSyncIndicatorTimer); _settingsSyncIndicatorTimer = null; }
+    const chip = $('settings-sync-chip');
+    const gear = $('settings-btn');
+    const labels = {
+      syncing: t('Syncing…'),
+      synced: t('Synced'),
+      merged: t('Merged from relays'),
+      pending: t('Sync pending'),
+    };
+    if (chip) {
+      chip.dataset.state = next;
+      chip.hidden = !labels[next];
+      chip.disabled = next !== 'pending';
+      const label = chip.querySelector('.settings-sync-chip-label');
+      if (label) label.textContent = labels[next] || '';
+      chip.title = next === 'pending' ? t('Could not reach your relays. Tap to try again.') : '';
+    }
+    if (gear) {
+      if (next === 'syncing' || next === 'pending') gear.dataset.syncState = next;
+      else delete gear.dataset.syncState;
+    }
+    if (next === 'synced' || next === 'merged') {
+      _settingsSyncIndicatorTimer = setTimeout(() => {
+        _settingsSyncIndicatorTimer = null;
+        setSettingsSyncIndicator('idle');
+      }, SETTINGS_SYNC_SETTLED_MS);
     }
   }
 
@@ -25220,6 +25591,7 @@
     if (!sync || sync.enabled === false) return;
     const isFirstSync = !sync.noticeShown && !(sync.lastSyncedAt && sync.lastSyncedAt[pubkey]);
     if (_settingsSyncPushTimer) clearTimeout(_settingsSyncPushTimer);
+    // No "Syncing…" during the wait: the push shows it when it actually starts.
     if (isFirstSync) {
       showSettingsSyncOptOutNotice(pubkey);
       _settingsSyncPushTimer = setTimeout(() => {
@@ -25237,6 +25609,10 @@
 
   function scheduleSettingsSyncPull(pubkey) {
     if (!SETTINGS_SYNC || !pubkey || state.locked) return;
+    // A push or opt-out notice queued for the previous account stays with it: its change
+    // is still marked owed and goes out when that account is active again.
+    if (_settingsSyncPubkey && _settingsSyncPubkey !== pubkey) cancelPendingSettingsSync();
+    _settingsSyncPubkey = pubkey;
     if (_settingsSyncPullTimer) clearTimeout(_settingsSyncPullTimer);
     _settingsSyncPullTimer = setTimeout(async () => {
       _settingsSyncPullTimer = null;
@@ -25248,6 +25624,20 @@
         queueSettingsSyncPush(pubkey, st);
       }
     }, 250);
+  }
+
+  // Coming back to the panel is when another browser's edits are most likely waiting.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && !state.locked && state.activePubkey) {
+      scheduleSettingsSyncPull(state.activePubkey);
+    }
+  });
+
+  if ($('settings-sync-chip')) {
+    $('settings-sync-chip').addEventListener('click', () => {
+      const pk = state.activePubkey;
+      if (pk && !state.locked) pushSettingsSync(pk).catch(() => {});
+    });
   }
 
   chrome.storage.onChanged.addListener((changes, area) => {
@@ -25297,12 +25687,10 @@
       btn.disabled = true;
       btn.textContent = t('Syncing…');
       try {
-        const pulled = await pullSettingsSync(pk, { force: true, announce: false });
-        if (!pulled.applied) {
-          await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', pubkey: pk, bumpTimestamps: true });
-          await pushSettingsSync(pk, { force: true });
-        }
-        toast(pulled.applied ? t('Settings restored from your relays') : t('Settings synced'), 'success');
+        // A push reads and merges the relays' copy first, so one step covers both ways.
+        const pushed = await pushSettingsSync(pk, { force: true });
+        if (pushed && pushed.stopped) return;
+        toast(t('Settings synced'), 'success');
       } catch (e) {
         toast((e && e.message) || t('Could not sync settings.'), 'error');
       } finally {
@@ -32491,6 +32879,31 @@
   // NOTE (which is how a client shows it under the note, and how the recipient can tell
   // what was zapped). Without it the zap is of the person, which is what the profile
   // sheet sends.
+  function mergeStreamZapRelays(baseRelays, streamEvent) {
+    const hints = Array.isArray(streamEvent?.relays)
+      ? streamEvent.relays.filter((r) => typeof r === 'string' && r.startsWith('wss://'))
+      : [];
+    const merged = [...hints, ...(Array.isArray(baseRelays) ? baseRelays : [])]
+      .filter((r) => typeof r === 'string' && r.startsWith('wss://'));
+    return [...new Set(merged)].slice(0, 6);
+  }
+
+  function attachStreamZapTags(template, streamEvent) {
+    if (!template || !Array.isArray(template.tags) || !streamEvent) return;
+    const addr = typeof streamEvent.address === 'string' ? streamEvent.address : '';
+    const match = /^(30311|36787|34139):[a-f0-9]{64}:.+$/.exec(addr);
+    if (!match || !/^[a-f0-9]{64}$/.test(streamEvent.id || '')) return;
+    const kind = match[1];
+    template.tags.push(['a', addr]);
+    if (kind === '36787' && typeof streamEvent.releaseAddress === 'string' && /^34139:[a-f0-9]{64}:.+$/.test(streamEvent.releaseAddress)) {
+      template.tags.push(['a', streamEvent.releaseAddress]);
+    }
+    template.tags.push(['e', streamEvent.id], ['k', kind]);
+    if ((kind === '36787' || kind === '34139') && Number.isFinite(streamEvent.timestamp) && streamEvent.timestamp >= 0 && streamEvent.timestamp <= 86400) {
+      template.tags.push(['timestamp', String(Math.floor(streamEvent.timestamp))]);
+    }
+  }
+
   async function zapInvoice({ addr, msats, comment, recipientPubkey, event, streamEvent }) {
     const { meta } = await lnAddressParams(addr);
     if (!(meta.allowsNostr && meta.nostrPubkey)) {
@@ -32501,17 +32914,33 @@
     }
 
     // The relays the recipient's provider should publish the receipt to. Theirs, not
-    // ours: a receipt on relays they never read is a receipt they never see.
-    const relays = (await readRelayUrls(recipientPubkey)).slice(0, 6);
+    // ours: a receipt on relays they never read is a receipt they never see. For
+    // Wavlake/music events, streamEvent.relays prepends the track's relay (e.g.
+    // wss://relay.wavlake.com) so receipts land where the track's listener sees them.
+    const baseRelays = await readRelayUrls(recipientPubkey);
+    const streamRelays = Array.isArray(streamEvent?.relays)
+      ? streamEvent.relays.filter((r) => typeof r === 'string' && r.startsWith('wss://'))
+      : [];
+    const relays = [...new Set([...streamRelays, ...(Array.isArray(baseRelays) ? baseRelays : [])].filter((r) => typeof r === 'string' && r.startsWith('wss://')))].slice(0, 6);
     // makeZapRequest reads the recipient off `event.pubkey` when an event is given, so
     // the two forms are exclusive rather than additive.
     const template = event
       ? NT.nip57.makeZapRequest({ event, amount: msats, relays, comment: comment || '' })
       : NT.nip57.makeZapRequest({ pubkey: recipientPubkey, amount: msats, relays, comment: comment || '' });
 
-    // Keep the payment recipient as the host, even when a provider published the stream.
-    if (streamEvent && /^30311:[a-f0-9]{64}:/.test(streamEvent.address || '') && /^[a-f0-9]{64}$/.test(streamEvent.id || '')) {
-      template.tags.push(['a', streamEvent.address], ['e', streamEvent.id], ['k', '30311']);
+    // Keep the payment recipient as the host/artist, even when a provider published the event.
+    const streamAddr = typeof streamEvent?.address === 'string' ? streamEvent.address : '';
+    const streamMatch = /^(30311|36787|34139):[a-f0-9]{64}:.+$/.exec(streamAddr);
+    if (streamMatch && /^[a-f0-9]{64}$/.test(streamEvent.id || '')) {
+      const streamKind = streamMatch[1];
+      template.tags.push(['a', streamAddr]);
+      if (streamKind === '36787' && typeof streamEvent.releaseAddress === 'string' && /^34139:[a-f0-9]{64}:.+$/.test(streamEvent.releaseAddress)) {
+        template.tags.push(['a', streamEvent.releaseAddress]);
+      }
+      template.tags.push(['e', streamEvent.id], ['k', streamKind]);
+      if ((streamKind === '36787' || streamKind === '34139') && Number.isFinite(streamEvent.timestamp) && streamEvent.timestamp >= 0 && streamEvent.timestamp <= 86400) {
+        template.tags.push(['timestamp', String(Math.floor(streamEvent.timestamp))]);
+      }
     }
 
     // PUBLIC ONLY, for now. Anonymous (an ephemeral signing key) and private (the
@@ -33027,6 +33456,9 @@
 
   $('livevideo-toggle').addEventListener('change', async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { liveVideoEnabled: e.target.checked } });
+  });
+  $('musicstatus-toggle').addEventListener('change', async (e) => {
+    await call({ type: 'SIDECAR_SET_SETTINGS', settings: { musicStatusEnabled: e.target.checked } });
   });
 
   $('pinbalance-toggle').addEventListener('change', async (e) => {
@@ -35798,19 +36230,19 @@
   // THE ⬧ THAT KEEPS THE TOPBAR TO ONE LINE. Three stay visible, and each for a
   // reason: the bell carries the notification badge; settings and lock are the way
   // OUT — if a zoom or a theme goes wrong, the exit must never live inside the thing
-  // that broke. The other four MOVE into #topbar-more-menu, only as many as the width
+  // that broke. The other three MOVE into #topbar-more-menu, only as many as the width
   // makes necessary and the least-used first, so a panel a little under 340px keeps
   // most of its icons instead of folding all of them. Moved, not rebuilt:
   // appendChild keeps every listener wired by id, so folding is invisible to the rest
   // of the panel. The recorded parent and next sibling put each icon back exactly
   // where the inline row had it when the width comes back.
-  const TOPBAR_FOLD = ['stream-entry', 'bookmarks-btn', 'help-btn', 'search-btn']; // the tray's order
-  const TOPBAR_FOLD_FIRST = ['help-btn', 'bookmarks-btn', 'stream-entry', 'search-btn']; // who leaves first
+  const TOPBAR_FOLD = ['stream-entry', 'bookmarks-btn', 'help-btn']; // the tray's order
+  const TOPBAR_FOLD_FIRST = ['help-btn', 'bookmarks-btn', 'stream-entry']; // who leaves first
   const TOPBAR_FIXED = 3; // bell, settings, lock
   let topbarFolded = 0; // how many are in the tray
   const topbarRestore = new Map(); // id -> [parent, nextSibling] as the inline row had it
 
-  // How many to fold at this width: none while all seven icons fit beside the account chip,
+  // How many to fold at this width: none while all six icons fit beside the account chip,
   // then the fewest that make room. One icon is never enough, because the ⬧ takes the
   // place of the one it replaces.
   function topbarFoldCount(narrow) {

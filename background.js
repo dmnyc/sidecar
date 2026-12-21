@@ -390,10 +390,66 @@ const SYNCED_APP_SETTING_KEYS = new Set([
   'payPillAnywhere', 'weblnTakeover', 'composeInTab', 'replyMode', 'replyInOverlay',
   'noteCountdown', 'noteCountdownSecs', 'showClientTag', 'videoImeta', 'imageBlurhash',
   'muteReasonPrompt', 'liveVideoEnabled', 'autoLockMinutes', 'confirmDataSync', 'relaxPerAccount',
+  'nameSearch', 'nameSearchRelay',
   'theme', 'defaultClient',
 ]);
+// The settings a sidecar_settings key stands for in the synced event. Most are themselves;
+// replyInOverlay is the older spelling of replyMode, and theme / defaultClient written
+// through SIDECAR_SET_SETTINGS (onboarding, before an account has its own) are account
+// settings of the active account.
+const SYNC_APP_FIELD_FOR = { replyInOverlay: 'replyMode' };
+const SYNC_ACCOUNT_FIELDS_FROM_SETTINGS = new Set(['theme', 'defaultClient']);
+const SETTINGS_SYNC_SESSION_KEY = 'sidecar_settings_sync_session';
+function randomHex(bytes) {
+  return [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+// This browser session's id: kept in session storage, so it outlives the service worker
+// going idle but not a browser restart. Two windows of one profile share it; a copied
+// profile, which shares the writer id, does not.
+async function getSettingsSyncSessionId() {
+  try {
+    const got = await chrome.storage.session.get(SETTINGS_SYNC_SESSION_KEY);
+    if (got && typeof got[SETTINGS_SYNC_SESSION_KEY] === 'string') return got[SETTINGS_SYNC_SESSION_KEY];
+    const id = randomHex(8);
+    await chrome.storage.session.set({ [SETTINGS_SYNC_SESSION_KEY]: id });
+    return id;
+  } catch (_) {
+    return null;
+  }
+}
+// Per-setting stamps arrived after the bucket stamps. A browser upgrading has no record of
+// when each setting changed, so every setting it has not touched since reads as one legacy
+// stamp: the bucket's own when an edit was still waiting to be pushed (that edit must not
+// be lost), otherwise 1, older than any real edit, so the relay's copy of anything changed
+// elsewhere wins. Worked out once and stored, since dirty changes afterwards.
+function migrateSettingsSyncState(raw) {
+  if (raw.fieldAtV === 1) return null;
+  const dirty = raw.dirty || {};
+  const anyDirty = Object.values(dirty).some(Boolean);
+  const appAt = Number(raw.appUpdatedAt) || 0;
+  const legacyAccountAt = {};
+  for (const [pk, at] of Object.entries(raw.accountUpdatedAt || {})) {
+    const n = Number(at) || 0;
+    legacyAccountAt[pk] = n ? (dirty[pk] ? n : 1) : 0;
+  }
+  return {
+    ...raw,
+    fieldAtV: 1,
+    writerId: typeof raw.writerId === 'string' && /^[0-9a-f]{32}$/.test(raw.writerId) ? raw.writerId : randomHex(16),
+    legacyAppAt: appAt ? (anyDirty ? appAt : 1) : 0,
+    legacyAccountAt,
+    appFieldAt: {},
+    accountFieldAt: {},
+    writeSeq: {},
+  };
+}
 async function getSettingsSyncState() {
-  const raw = (await sget(SETTINGS_SYNC_KEY))[SETTINGS_SYNC_KEY] || {};
+  let raw = (await sget(SETTINGS_SYNC_KEY))[SETTINGS_SYNC_KEY] || {};
+  const migrated = migrateSettingsSyncState(raw);
+  if (migrated) {
+    raw = migrated;
+    await sset({ [SETTINGS_SYNC_KEY]: raw });
+  }
   return {
     enabled: raw.enabled !== false,
     noticeShown: raw.noticeShown === true,
@@ -403,20 +459,58 @@ async function getSettingsSyncState() {
     lastSyncedAt: { ...(raw.lastSyncedAt || {}) },
     lastPullAt: { ...(raw.lastPullAt || {}) },
     lastRemote: { ...(raw.lastRemote || {}) },
+    fieldAtV: 1,
+    writerId: raw.writerId,
+    legacyAppAt: Number(raw.legacyAppAt) || 0,
+    legacyAccountAt: { ...(raw.legacyAccountAt || {}) },
+    appFieldAt: { ...(raw.appFieldAt || {}) },
+    accountFieldAt: Object.fromEntries(Object.entries(raw.accountFieldAt || {}).map(([pk, m]) => [pk, { ...(m || {}) }])),
+    writeSeq: { ...(raw.writeSeq || {}) },
   };
 }
-async function markSettingsSyncDirty(scope, pubkey) {
+async function markSettingsSyncDirty(scope, pubkey, changedKeys) {
   try {
     const st = await getSettingsSyncState();
     const now = Math.floor(Date.now() / 1000);
     const targetPk = pubkey || (await KS.getActivePubkey());
-    if (scope === 'app' || scope === 'both') st.appUpdatedAt = Math.max(now, (st.appUpdatedAt || 0) + 1);
+    const keys = Array.isArray(changedKeys) ? changedKeys : [];
+    if (scope === 'app' || scope === 'both') {
+      st.appUpdatedAt = Math.max(now, (st.appUpdatedAt || 0) + 1);
+      for (const k of keys) {
+        if (scope === 'both' && SYNC_ACCOUNT_FIELDS_FROM_SETTINGS.has(k)) continue;
+        if (!SYNCED_APP_SETTING_KEYS.has(k) && k !== 'customClients') continue;
+        st.appFieldAt[SYNC_APP_FIELD_FOR[k] || k] = st.appUpdatedAt;
+      }
+    }
     if ((scope === 'account' || scope === 'both') && targetPk) {
       st.accountUpdatedAt[targetPk] = Math.max(now, (Number(st.accountUpdatedAt[targetPk]) || 0) + 1);
+      const m = st.accountFieldAt[targetPk] || (st.accountFieldAt[targetPk] = {});
+      for (const k of keys) {
+        if (scope === 'both' && !SYNC_ACCOUNT_FIELDS_FROM_SETTINGS.has(k)) continue;
+        m[k] = st.accountUpdatedAt[targetPk];
+      }
     }
-    if (targetPk) st.dirty[targetPk] = true;
+    if (targetPk) {
+      st.dirty[targetPk] = true;
+      // Counts edits, so a push that started before this one cannot mark it as sent.
+      st.writeSeq[targetPk] = (Number(st.writeSeq[targetPk]) || 0) + 1;
+    }
     await sset({ [SETTINGS_SYNC_KEY]: st });
   } catch (_) {}
+}
+// Records stamps taken from the relay's copy: never moves a stamp backwards.
+function adoptSettingsSyncStamps(st, pk, appFieldAt, accountFieldAt) {
+  for (const [k, v] of Object.entries(appFieldAt || {})) {
+    const n = Number(v) || 0;
+    if (n > (Number(st.appFieldAt[k]) || 0)) st.appFieldAt[k] = n;
+  }
+  if (pk && accountFieldAt && typeof accountFieldAt === 'object') {
+    const m = st.accountFieldAt[pk] || (st.accountFieldAt[pk] = {});
+    for (const [k, v] of Object.entries(accountFieldAt)) {
+      const n = Number(v) || 0;
+      if (n > (Number(m[k]) || 0)) m[k] = n;
+    }
+  }
 }
 async function clearSettingsSyncForPubkey(pubkey) {
   if (!pubkey) return;
@@ -427,14 +521,29 @@ async function clearSettingsSyncForPubkey(pubkey) {
     delete st.lastSyncedAt[pubkey];
     delete st.lastPullAt[pubkey];
     delete st.lastRemote[pubkey];
+    delete st.accountFieldAt[pubkey];
+    delete st.legacyAccountAt[pubkey];
+    delete st.writeSeq[pubkey];
     await sset({ [SETTINGS_SYNC_KEY]: st });
   } catch (_) {}
 }
+// A Sidecar-made write that belongs to settings sync, signed in the background: the
+// kind 30078 settings event itself, and the kind 5 that asks relays to delete it. Neither
+// is something the person did on a page, so neither goes in Recent activity.
 function isSilentSettingsSyncEvent(ev, message) {
   if (!message || message.silentActivity !== true) return false;
-  if (!ev || ev.kind !== 30078 || !Array.isArray(ev.tags)) return false;
-  const dTags = ev.tags.filter((t) => Array.isArray(t) && t[0] === 'd');
-  return dTags.length === 1 && dTags[0][1] === 'sidecar:settings';
+  if (!ev || !Array.isArray(ev.tags)) return false;
+  if (ev.kind === 30078) {
+    const dTags = ev.tags.filter((t) => Array.isArray(t) && t[0] === 'd');
+    return dTags.length === 1 && dTags[0][1] === 'sidecar:settings';
+  }
+  if (ev.kind === 5) {
+    const coord = '30078:' + ev.pubkey + ':sidecar:settings';
+    const aTags = ev.tags.filter((t) => Array.isArray(t) && t[0] === 'a');
+    const eTags = ev.tags.filter((t) => Array.isArray(t) && t[0] === 'e');
+    return aTags.length === 1 && aTags[0][1] === coord && !eTags.length;
+  }
+  return false;
 }
 
 // ---- encrypted local stores (drafts, payment metadata) — audit M5/S1 ----
@@ -4613,7 +4722,9 @@ function hasReplyOverlayWar() {
     if (!chrome.runtime || typeof chrome.runtime.getManifest !== 'function') return true;
     const m = chrome.runtime.getManifest();
     const war = m && Array.isArray(m.web_accessible_resources) ? m.web_accessible_resources : [];
-    return war.some((e) => e && Array.isArray(e.resources) && e.resources.includes('reply-overlay.html'));
+    // Firefox hands the manifest back with each resource as an absolute path ("/reply-overlay.html"),
+    // Chrome as written, so a leading slash is not a different file.
+    return war.some((e) => e && Array.isArray(e.resources) && e.resources.some((r) => String(r).replace(/^\/+/, '') === 'reply-overlay.html'));
   } catch (_) {
     return true;
   }
@@ -5594,7 +5705,10 @@ async function handleControl(message, sender, sendResponse) {
         { // its Auto Zaps, zap defaults, and what they spent today
           const prev = (await sget('sidecar_settings')).sidecar_settings || {};
           let next = null;
-          for (const key of ['autoZapBy', 'zapDefaultBy', 'zapMessageBy']) {
+          for (const key of [
+            'autoZapBy', 'zapDefaultBy', 'zapMessageBy', 'themeBy', 'seasonalBy', 'defaultClientBy',
+            'powBy', 'notifWotFilterBy', 'notifBootstrapOffBy', 'nip65OnlyBy',
+          ]) {
             if (prev[key] && Object.prototype.hasOwnProperty.call(prev[key], message.pubkey)) {
               const by = { ...prev[key] };
               delete by[message.pubkey];
@@ -5703,10 +5817,7 @@ async function handleControl(message, sender, sendResponse) {
         // Log intentional Sidecar-authored signatures in Recent activity alongside
         // NIP-07 signatures (skipping background auth / encrypted-draft plumbing and
         // silent background NIP-78 settings syncs).
-        const isSilentSettingsSync = message.silentActivity === true && result && result.kind === 30078
-          && Array.isArray(result.tags)
-          && result.tags.filter((t) => Array.isArray(t) && t[0] === 'd').length === 1
-          && result.tags.some((t) => Array.isArray(t) && t[0] === 'd' && t[1] === 'sidecar:settings');
+        const isSilentSettingsSync = isSilentSettingsSyncEvent(result, message);
         if (result && !OWNER_ACTIVITY_SKIP_KINDS.has(result.kind) && !isSilentSettingsSync) {
           try {
             await logActivity({
@@ -5807,7 +5918,7 @@ async function handleControl(message, sender, sendResponse) {
         if (message.on) map[message.pubkey] = true;
         else delete map[message.pubkey];
         await sset({ sidecar_settings: { ...prev, nip65OnlyBy: map } });
-        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('account', message.pubkey);
+        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('account', message.pubkey, ['nip65Only']);
         result = { ok: true };
         break;
       }
@@ -5827,7 +5938,7 @@ async function handleControl(message, sender, sendResponse) {
         const map = { ...(prev.notifWotFilterBy || {}) };
         map[message.pubkey] = message.on === true;
         await sset({ sidecar_settings: { ...prev, notifWotFilterBy: map } });
-        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('account', message.pubkey);
+        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('account', message.pubkey, ['notifWotFilter']);
         result = { ok: true };
         break;
       }
@@ -5837,7 +5948,7 @@ async function handleControl(message, sender, sendResponse) {
         if (message.on) delete map[message.pubkey];
         else map[message.pubkey] = true;
         await sset({ sidecar_settings: { ...prev, notifBootstrapOffBy: map } });
-        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('account', message.pubkey);
+        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('account', message.pubkey, ['notifBootstrapOff']);
         result = { ok: true };
         break;
       }
@@ -5867,7 +5978,7 @@ async function handleControl(message, sender, sendResponse) {
         if (POW_BITS.includes(bits)) map[message.pubkey] = bits;
         else delete map[message.pubkey];
         await sset({ sidecar_settings: { ...prev, powBy: map } });
-        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('account', message.pubkey);
+        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('account', message.pubkey, ['powBits']);
         result = { ok: true };
         break;
       }
@@ -5877,7 +5988,7 @@ async function handleControl(message, sender, sendResponse) {
         if (message.theme) map[message.pubkey] = message.theme;
         else delete map[message.pubkey];
         await sset({ sidecar_settings: { ...prev, themeBy: map } });
-        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('account', message.pubkey);
+        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('account', message.pubkey, ['theme']);
         result = { ok: true };
         break;
       }
@@ -5895,7 +6006,7 @@ async function handleControl(message, sender, sendResponse) {
         if (message.theme) map[message.pubkey] = season;
         else delete map[message.pubkey];
         await sset({ sidecar_settings: { ...prev, seasonalBy: map } });
-        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('account', message.pubkey);
+        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('account', message.pubkey, ['seasonal']);
         result = { ok: true };
         break;
       }
@@ -5907,7 +6018,7 @@ async function handleControl(message, sender, sendResponse) {
         if (message.client) map[message.pubkey] = message.client;
         else delete map[message.pubkey]; // back to following the global
         await sset({ sidecar_settings: { ...prev, defaultClientBy: map } });
-        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('account', message.pubkey);
+        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('account', message.pubkey, ['defaultClient']);
         result = { ok: true };
         break;
       }
@@ -5936,7 +6047,7 @@ async function handleControl(message, sender, sendResponse) {
         if (moved) scrubClientChoice(next, message.replaceKey);
         await sset({ sidecar_settings: next });
         refreshReplyPageMenu();
-        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('app');
+        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('app', null, ['customClients']);
         result = { ok: true, key };
         break;
       }
@@ -5948,7 +6059,7 @@ async function handleControl(message, sender, sendResponse) {
         scrubClientChoice(next, message.key);
         await sset({ sidecar_settings: next });
         refreshReplyPageMenu();
-        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('app');
+        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('app', null, ['customClients']);
         result = { ok: true };
         break;
       }
@@ -6016,7 +6127,7 @@ async function handleControl(message, sender, sendResponse) {
           delete map[message.pubkey];
           await sset({ sidecar_settings: { ...prev, zapDefaultBy: map } });
         }
-        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('account', message.pubkey);
+        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('account', message.pubkey, ['defaultZapSats']);
         result = { ok: true };
         break;
       }
@@ -6031,7 +6142,7 @@ async function handleControl(message, sender, sendResponse) {
         if (clean) map[message.pubkey] = clean;
         else delete map[message.pubkey];
         await sset({ sidecar_settings: { ...prev, zapMessageBy: map } });
-        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('account', message.pubkey);
+        if (typeof markSettingsSyncDirty === 'function') await markSettingsSyncDirty('account', message.pubkey, ['defaultZapMessage']);
         result = { ok: true, message: clean };
         break;
       }
@@ -6085,7 +6196,7 @@ async function handleControl(message, sender, sendResponse) {
           const changedKeys = Object.keys(message.settings);
           if (changedKeys.some((k) => SYNCED_APP_SETTING_KEYS.has(k))) {
             const hasAcct = changedKeys.includes('theme') || changedKeys.includes('defaultClient');
-            await markSettingsSyncDirty(hasAcct ? 'both' : 'app');
+            await markSettingsSyncDirty(hasAcct ? 'both' : 'app', null, changedKeys);
           }
         }
         result = merged;
@@ -6093,11 +6204,13 @@ async function handleControl(message, sender, sendResponse) {
       }
       case 'SIDECAR_GET_SETTINGS_SYNC': {
         result = await getSettingsSyncState();
+        result.sessionId = await getSettingsSyncSessionId();
         break;
       }
       case 'SIDECAR_UPDATE_SETTINGS_SYNC': {
         if (message.markAccountDirty && message.pubkey && /^[0-9a-f]{64}$/.test(message.pubkey)) {
-          await markSettingsSyncDirty('account', message.pubkey);
+          const keys = Array.isArray(message.changedKeys) ? message.changedKeys : ['reactionUse'];
+          await markSettingsSyncDirty('account', message.pubkey, keys);
           result = await getSettingsSyncState();
           break;
         }
@@ -6107,6 +6220,11 @@ async function handleControl(message, sender, sendResponse) {
         const pk = message.pubkey && /^[0-9a-f]{64}$/.test(message.pubkey) ? message.pubkey : null;
         if (pk) {
           if (typeof message.dirty === 'boolean') st.dirty[pk] = message.dirty;
+          // A push clears dirty only if nothing was edited while it was in flight.
+          if (Number.isFinite(message.clearDirtyIfSeq) && (Number(st.writeSeq[pk]) || 0) === message.clearDirtyIfSeq) {
+            st.dirty[pk] = false;
+          }
+          adoptSettingsSyncStamps(st, pk, message.appFieldAt, message.accountFieldAt);
           if ('lastSyncedAt' in message) {
             if (message.lastSyncedAt) st.lastSyncedAt[pk] = Number(message.lastSyncedAt) || 0;
             else delete st.lastSyncedAt[pk];
@@ -6224,6 +6342,7 @@ async function handleControl(message, sender, sendResponse) {
           if (message.lastRemote) st.lastRemote[pk] = message.lastRemote;
           else delete st.lastRemote[pk];
         }
+        adoptSettingsSyncStamps(st, pk, message.appFieldAt, message.accountFieldAt);
         if (message.lastPullAt) st.lastPullAt[pk] = Number(message.lastPullAt) || 0;
         if (message.lastSyncedAt) st.lastSyncedAt[pk] = Number(message.lastSyncedAt) || 0;
         if (message.clearDirty) st.dirty[pk] = false;

@@ -15,12 +15,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
-const PAGES = ['sidepanel', 'prompt', 'compose', 'highlight'];
+const PAGES = ['sidepanel', 'prompt', 'compose', 'highlight', 'watch'];
+// compose.js also runs in reply-overlay.html, the Reply with Sidecar overlay, which holds the
+// overlay's own controls (its Open in a tab button); an id either page provides is found.
+const ALSO_LOADED_BY = { compose: ['reply-overlay'] };
 
 for (const page of PAGES) {
   test(`every $('id') in ${page}.js names an element ${page}.html (or the script) provides`, () => {
     const js = fs.readFileSync(path.join(ROOT, page + '.js'), 'utf8');
-    const html = fs.readFileSync(path.join(ROOT, page + '.html'), 'utf8');
+    const html = [page, ...(ALSO_LOADED_BY[page] || [])].map((p) => fs.readFileSync(path.join(ROOT, p + '.html'), 'utf8')).join('\n');
     const inHtml = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
     const made = new Set([
       ...[...js.matchAll(/\bid:\s*'([^']+)'/g)].map((m) => m[1]),

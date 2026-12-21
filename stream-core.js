@@ -56,9 +56,13 @@
     const timestamp = key => /^\d+$/.test(tag(key) || '') && Number.isSafeInteger(Number(tag(key))) && Number(tag(key)) > 0 && Number(tag(key)) <= 8640000000000 ? Number(tag(key)) : null;
     const d = tag('d');
     if (typeof d !== 'string') return null;
+    // AN AUDIO ROOM, NOT A VIDEO. Some apps announce their talk rooms as live activities and label
+    // them so (`l` "audiospace"): their streaming address is the room's web page, which the
+    // player cannot play. The room keeps its page as its url, marked, so it opens in a tab.
+    const room = event.tags.some(t => Array.isArray(t) && t[0] === 'l' && t[1] === 'audiospace');
     return { key: `30311:${event.pubkey}:${d}`, id: event.id, updated: event.created_at,
       title: String(tag('title') || 'Untitled livestream').slice(0, 240),
-      url: httpsUrl(tag('streaming')), recording: httpsUrl(tag('recording')), status: tag('status'), image: httpsUrl(tag('image')), thumb: httpsUrl(tag('thumb')),
+      url: room ? httpsUrl(tag('service')) || httpsUrl(tag('streaming')) : httpsUrl(tag('streaming')), room, recording: httpsUrl(tag('recording')), status: tag('status'), image: httpsUrl(tag('image')), thumb: httpsUrl(tag('thumb')),
       summary: String(tag('summary') || '').slice(0,12000),
       starts: timestamp('starts'), ends: timestamp('ends') && timestamp('ends') <= now ? timestamp('ends') : null,
       categories: event.tags.filter(t=>Array.isArray(t) && t[0]==='t' && typeof t[1]==='string').slice(0,12).map(t=>t[1].slice(0,80)),
@@ -81,12 +85,13 @@
       return [...this.events.values()].filter(e => e.status === 'planned' && (!e.starts || e.starts >= now))
         .sort((a,b) => (a.starts || Infinity) - (b.starts || Infinity) || b.updated - a.updated);
     }
+    // An ended room without a recording has nothing to open: its page is an empty room.
     past() {
-      return [...this.events.values()].filter(e => e.status === 'ended')
+      return [...this.events.values()].filter(e => e.status === 'ended' && !(e.room && !e.recording))
         .sort((a,b) => (b.ends || b.updated) - (a.ends || a.updated));
     }
     isLive(item, now = Date.now()/1000) {
-      return item?.status==='live' && !!item.url && (now-item.updated<3600 || this.verified.has(item.url) && now-this.verified.get(item.url)<180);
+      return item?.status==='live' && !!item.url && (now-item.updated<3600 || !item.room && this.verified.has(item.url) && now-this.verified.get(item.url)<180);
     }
     live(now = Date.now()/1000) {
       const seen=new Set();
@@ -132,7 +137,7 @@
   }
   function bookmark(item) {
     const url = httpsUrl(item?.url);
-    const address = /^30311:[a-f0-9]{64}:/.test(item?.key || '') ? item.key : null;
+    const address = /^(?:30311|36787):[a-f0-9]{64}:/.test(item?.key || '') ? item.key : null;
     if (!url && !address) return null;
     const key = address || 'url:' + url;
     return { key, url, title:String(item.title || (url ? new URL(url).hostname : 'Untitled livestream')).slice(0,240),
@@ -349,10 +354,19 @@
     async accept(receipt, {address, recipient, provider, verify, digest}) {
       try {
         const one=(event,key)=>{const tags=event.tags.filter(t=>Array.isArray(t)&&t[0]===key);return tags.length===1?tags[0][1]:null;};
+        const matchesAddress=(event)=>{
+          const tags=event.tags.filter(t=>Array.isArray(t)&&t[0]==='a').map(t=>t[1]);
+          if(!address.startsWith('36787:'))return tags.length===1 && tags[0]===address;
+          const trackTags=tags.filter(v=>typeof v==='string' && v.startsWith('36787:'));
+          const releaseTags=tags.filter(v=>typeof v==='string' && /^34139:[a-f0-9]{64}:.+$/.test(v));
+          return trackTags.length===1 && trackTags[0]===address && releaseTags.length<=1 && tags.length===trackTags.length+releaseTags.length;
+        };
+        const releaseOf=(event)=>event.tags.filter(t=>Array.isArray(t)&&t[0]==='a'&&typeof t[1]==='string'&&/^34139:[a-f0-9]{64}:.+$/.test(t[1])).map(t=>t[1])[0]||null;
         if(receipt.kind!==9735 || receipt.pubkey!==provider || !verify(receipt))return false;
-        if(one(receipt,'a')!==address || one(receipt,'p')!==recipient)return false;
+        if(!matchesAddress(receipt) || one(receipt,'p')!==recipient)return false;
         const description=one(receipt,'description'), request=JSON.parse(description);
-        if(request.kind!==9734 || !verify(request) || one(request,'a')!==address || one(request,'p')!==recipient)return false;
+        if(request.kind!==9734 || !verify(request) || !matchesAddress(request) || one(request,'p')!==recipient)return false;
+        if(address.startsWith('36787:')){const recRel=releaseOf(receipt);if(recRel && recRel!==releaseOf(request))return false;}
         const invoice=invoiceDetails(one(receipt,'bolt11'));
         if(!invoice || this.payments.has(invoice.paymentHash))return false;
         const requested=one(request,'amount');
@@ -384,6 +398,101 @@
     if(data.streams.some(item=>!bookmark(item)))throw new Error('Invalid stream bookmark');
     return mergeBookmarks(data.streams,[]);
   }
+  // ONE STREAM'S ZAPS, read the same way wherever its chat is shown: the panel's player and
+  // the watch tab. The provider's lightning address first, then the receipts, kind 9735, live
+  // from now and back through the history, then a second scan of more relays once the first
+  // has answered. Every receipt `session.totals` accepts becomes a row in `session.rows`,
+  // which the chat draws beside the messages, and its sender counts toward the top zappers.
+  // `onState` is told how far it has got (for the panel's total), `onReceipts` that rows came
+  // in, at most every 100ms. A failure to find the provider throws, for the caller to retry.
+  // `streams` is this module, replaceable in a test.
+  const ZAP_EXTRA_DEADLINE=30000, ZAP_EXTRA_BATCH=5;
+  const STREAM_RELAYS=['wss://relay.damus.io','wss://relay.primal.net','wss://relay.ditto.pub'];
+  function zapSources(item,relays=STREAM_RELAYS){
+    // Receipt archives are separate from the small live-discovery relay set.
+    const indexers=(typeof globalThis!=='undefined' && globalThis.SidecarRelayPolicy && globalThis.SidecarRelayPolicy.INDEXER_RELAYS) || ['wss://purplepag.es'];
+    return [...new Set([...item.relays || [],...relays,...indexers,'wss://nostr.wine','wss://relay.snort.social'])];
+  }
+  function zapSession(){ return {totals:new ZapTotals(),provider:null,rows:new Map()}; }
+  async function watchZaps({item,session,pool,signal,sources=zapSources(item),verify,request=fetch,current=()=>!signal.aborted,onState=()=>{},onReceipts=()=>{},
+    schedule=(fn,ms)=>{const id=setTimeout(fn,ms);signal.addEventListener('abort',()=>clearTimeout(id),{once:true});},
+    digest=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,'0')).join(''),
+    streams=api}) {
+    const S=streams;
+    const state={loading:true,extending:!session.extended,partial:true,answered:0,truncated:false};
+    let receiptPaintTimer=null, receiptAnimate=false;
+    const hints=new Map();
+    signal.addEventListener('abort',()=>clearTimeout(receiptPaintTimer),{once:true});
+    const paint=(animate=false)=>{ if(current())onState(state,animate); };
+    const scheduleReceiptPaint=animate=>{
+      receiptAnimate ||= animate;
+      if(receiptPaintTimer!==null)return;
+      receiptPaintTimer=setTimeout(()=>{
+        receiptPaintTimer=null;if(!current())return;
+        onReceipts(state,receiptAnimate);receiptAnimate=false;
+      },100);
+    };
+    paint();
+    try {
+      const meta=await S.zapProvider(pool,sources,item.host,signal,request);
+      if(!current())return;
+      if(session.provider && session.provider!==meta.nostrPubkey){session.totals=new S.ZapTotals();session.rows=new Map();}
+      session.provider=meta.nostrPubkey;
+      const started=Math.floor(Date.now()/1000);
+      const accept=async(receipt,animate=false)=>{
+        if(!current())return;
+        const accepted=await session.totals.accept(receipt,{address:item.key,recipient:item.host,provider:meta.nostrPubkey,verify,digest});
+        if(accepted){
+          const request=JSON.parse(receipt.tags.find(t=>t[0]==='description')[1]);
+          const invoice=S.invoiceDetails(receipt.tags.find(t=>t[0]==='bolt11')[1]);
+          for(const url of S.relayHints(request))hints.set(url,(hints.get(url)||0)+1);
+          const reqTs=(request.tags||[]).find(tag=>tag[0]==='timestamp' && /^\d+$/.test(String(tag[1]||'')));
+          const rowTags=reqTs && !receipt.tags.some(tag=>tag[0]==='timestamp') ? [...receipt.tags, reqTs] : receipt.tags;
+          session.rows.set(receipt.id,{id:receipt.id,kind:9735,pubkey:request.pubkey,content:request.content || '',created_at:receipt.created_at,tags:rowTags,sats:invoice.msats/1000});
+          if(session.rows.size>1000){const oldest=[...session.rows.values()].sort((a,b)=>a.created_at-b.created_at || a.id.localeCompare(b.id))[0];session.rows.delete(oldest.id);}
+          if(current())scheduleReceiptPaint(animate);
+        }
+      };
+      const filter={kinds:[9735],'#a':[item.key],'#p':[item.host]};
+      const query=(relay,request)=>S.relayPage(pool,relay,request,signal);
+      const subscribe=()=>pool.subscribeMany(sources,{...filter,since:started},{abort:signal,onevent:receipt=>{accept(receipt,!state.loading&&receipt.created_at>=started).catch(()=>{});}});
+      let live=subscribe();
+      let watermark=started;
+      const recover=async()=>{
+        const before=Math.floor(Date.now()/1000);
+        const result=await S.zapHistory({sources,query,accept,filter:state.partial?filter:{...filter,since:Math.max(0,watermark-2)},signal});
+        if(!current())return;
+        state.loading=false;state.partial=!result.complete;state.answered=result.answered;state.truncated=!!result.truncated;if(!state.partial)watermark=before;paint();
+        schedule(()=>{if(!current())return;live.close();live=subscribe();recover().catch(()=>{});},60000);
+      };
+      // The second scan reads more relays once the first has answered, so the player is never kept
+      // waiting on it. It pulses the total until it is done or its deadline passes.
+      const extend=async()=>{
+        if(!current())return;
+        const more=session.extended ? [] : S.extraZapRelays({known:sources,hints});
+        if(!more.length){state.extending=false;paint();return;}
+        const stop=new AbortController(),abort=()=>stop.abort();
+        signal.addEventListener('abort',abort,{once:true});
+        const cap=setTimeout(abort,ZAP_EXTRA_DEADLINE);
+        try {
+          for(let i=0;i<more.length && !stop.signal.aborted;i+=ZAP_EXTRA_BATCH) {
+            const result=await S.zapHistory({sources:more.slice(i,i+ZAP_EXTRA_BATCH),query:(relay,request)=>S.relayPage(pool,relay,request,stop.signal),accept,filter,signal:stop.signal});
+            if(!current())return;
+            state.answered+=result.answered;state.truncated=state.truncated || !!result.truncated;paint();
+          }
+          if(!stop.signal.aborted)session.extended=true;
+        } finally {
+          clearTimeout(cap);signal.removeEventListener('abort',abort);
+          if(current()){state.extending=false;paint();}
+        }
+      };
+      await recover();
+      await extend();
+    } catch (error) {
+      state.loading=false;state.extending=false;state.partial=true;paint();
+      throw error;
+    }
+  }
   function topZappers(totals,limit=10) {
     return [...(totals?.authors || [])].map(([pubkey,msats])=>({pubkey,sats:msats/1000}))
       .sort((a,b)=>b.sats-a.sats || a.pubkey.localeCompare(b.pubkey)).slice(0,limit);
@@ -406,7 +515,23 @@
   }
   // What the directory keeps behind its More button rather than in the list.
   const behindMore = item => !!item && (item.title === 'Untitled livestream' || looksLikeTest(item));
-  const api = { looksLikeTest, behindMore, parseStreamAddress, streamAddress, advancingPlaylist, mergeBookmarks, encodeBookmarks, decodeBookmarks, topZappers, runtime, cocktailName, httpsUrl, parse, bookmark, zapProvider, relayPage, profileBatch, zapHistory, zapTotalMark, zapTotalUncertain, ZAP_QUORUM, zapRelayUrl, relayHints, extraZapRelays, ZAP_ARCHIVE_RELAYS, Directory, invoiceDetails, ZapTotals };
+  // THE DIRECTORY'S FILTER AND SEARCH. `type` keeps every stream ('all'), only video ('video')
+  // or only audio rooms ('rooms'); `isRoom` says which an item is, since a saved bookmark does not
+  // carry the mark itself. `query` keeps the items whose title, summary, categories or host's
+  // name hold every word of it, in any case; `hostName` gives the name when it is known.
+  function filterItems(items, { type = 'all', query = '', isRoom = item => !!item?.room, hostName = () => '' } = {}) {
+    const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+    return (Array.isArray(items) ? items : []).filter(item => {
+      if (!item) return false;
+      if (type === 'rooms' && !isRoom(item)) return false;
+      if (type === 'video' && isRoom(item)) return false;
+      if (!words.length) return true;
+      const text = [item.title, item.summary, ...(Array.isArray(item.categories) ? item.categories : []), hostName(item)]
+        .filter(v => typeof v === 'string').join('\n').toLowerCase();
+      return words.every(word => text.includes(word));
+    });
+  }
+  const api = { filterItems, looksLikeTest, behindMore, parseStreamAddress, streamAddress, advancingPlaylist, mergeBookmarks, encodeBookmarks, decodeBookmarks, topZappers, runtime, cocktailName, httpsUrl, parse, bookmark, zapProvider, relayPage, profileBatch, zapHistory, zapTotalMark, zapTotalUncertain, ZAP_QUORUM, zapRelayUrl, relayHints, extraZapRelays, ZAP_ARCHIVE_RELAYS, Directory, invoiceDetails, ZapTotals, watchZaps, zapSession, zapSources, STREAM_RELAYS, ZAP_EXTRA_DEADLINE, ZAP_EXTRA_BATCH };
   if (typeof module !== 'undefined') module.exports = api;
   root.SidecarStreams = api;
 })(globalThis);

@@ -817,3 +817,134 @@ async function quoteCard(t, cached) {
 
 test('a note quoting a note: header labels, timestamp and action bar reply to the quoting note, the quoted card to the quoted one', opts, async (t) => quoteCard(t, false));
 test('a note quoting a note drawn from the page\'s cache: the quote\'s picture match does not take the quoting card', opts, async (t) => quoteCard(t, true));
+
+// A single-note page drawn the way Jumble draws /notes/<nevent>: the main note has no
+// permalink and no attribute, and a mention in its opening keeps its text from matching
+// what the page received. Its component holds the note the address names, and that
+// settles every spot inside it: the text block, the link-preview card, the action bar. A
+// reply in the list below, which is matched by its picture and text, still resolves to
+// itself.
+test('a single-note page: the main note\'s text block, link card and action bar reply to the note the address names, a reply in the list to the reply', opts, async (t) => {
+  let x;
+  let site;
+  try {
+    x = await startExtension({ settings: { replyInOverlay: false } });
+    const now = Math.floor(Date.now() / 1000);
+    x.put({ kind: 0, created_at: now - 900, tags: [], content: JSON.stringify({ name: 'Calvin' }) }, 'cal');
+    const calNpub = NT.nip19.npubEncode(x.cal);
+    const main = x.put({ kind: 1, created_at: now - 1400, tags: [['p', x.cal], ['client', 'example.xyz']], content: `I’m nominating nostr:${calNpub} for a builder grant.\n\nTwo projects worth funding\n\nNominate a builder: https://example.xyz/#nominate` }, 'bea');
+    const reply = x.put({ kind: 1, created_at: now - 600, tags: [['e', main.id, '', 'root'], ['p', x.bea]], content: 'Make sure it has no rules attached!\nhttps://cdn.example/no-rules.gif' }, 'cal');
+    const mainRef = NT.nip19.neventEncode({ id: main.id, author: x.bea, relays: [] });
+
+    site = await httpSite((req, res) => {
+      res.setHeader('content-type', 'text/html; charset=utf-8');
+      res.end(`<!doctype html><title>Note</title><div id="app"></div><script>
+        const owner = (props, parent) => ({ memoizedProps: props, return: parent || null });
+        // Every element in a component's subtree gets a fiber whose chain reaches that
+        // component; a nested component's elements are claimed first and keep their own.
+        const claim = (root, fib) => { for (const el of [root, ...root.querySelectorAll('*')]) if (!Object.keys(el).some((k) => k.startsWith('__reactFiber$'))) el['__reactFiber$notepage'] = { memoizedProps: {}, return: fib }; };
+        const ws = new WebSocket(${JSON.stringify(x.relay.url)});
+        ws.onopen = () => ws.send(JSON.stringify(['REQ', 'note', { ids: ${JSON.stringify([main.id, reply.id])} }]));
+        const seen = new Map();
+        ws.onmessage = (m) => {
+          const msg = JSON.parse(m.data);
+          if (msg[0] === 'EVENT') seen.set(msg[2].id, msg[2]);
+          if (msg[0] !== 'EOSE') return;
+          const a = seen.get(${JSON.stringify(main.id)}), b = seen.get(${JSON.stringify(reply.id)});
+          document.getElementById('app').innerHTML = \`
+            <div class="titlebar"><button id="back">Note</button></div>
+            <div>
+              <div class="relative px-4">
+                <div class="select-text" id="m-note">
+                  <div class="flex hdr">
+                    <div class="flex">
+                      <a href="/users/${NT.nip19.npubEncode(x.bea)}"><img id="m-avatar" src="https://cdn.example/bea.png" width="40" height="40"></a>
+                      <div class="w-0 flex-1">
+                        <div class="flex"><div><a id="m-name" href="/users/${NT.nip19.npubEncode(x.bea)}"><span>Beatrix</span></a></div><span id="m-via">via example.xyz</span></div>
+                        <div class="muted"><span>@beatrix</span><span id="m-time">23 minutes ago</span></div>
+                      </div>
+                    </div>
+                    <div><button id="m-more"><svg width="20" height="20"><circle cx="10" cy="10" r="2"></circle></svg></button></div>
+                  </div>
+                  <div class="text-wrap" id="m-body">
+                    <div class="whitespace-pre-wrap" id="m-content"><span id="m-text">I’m nominating </span><div class="inline"><a href="/users/${calNpub}">@<span>Calvin</span></a></div><span> for a builder grant.</span><span>
+
+Two projects worth funding
+
+Nominate a builder: </span><span id="m-link">example.xyz...</span></div>
+                    <div class="container">
+                      <a id="m-preview" href="https://example.xyz/#nominate" target="_blank" style="display:flex;height:112px">
+                        <div class="flex-col" id="m-preview-body">
+                          <div><span>example.xyz</span></div>
+                          <div class="title">Example builders fund</div>
+                          <div class="desc">Grants for people building freedom tech on Nostr and beyond it.</div>
+                        </div>
+                      </a>
+                    </div>
+                  </div>
+                </div>
+                <div class="select-none" id="m-stats"><div class="flex"><div class="grid"><button id="m-reply-btn" title="Reply"><svg width="16" height="16"><path d="M2 2h12v12H2z"></path></svg><div>1</div></button><button id="m-zap">33</button></div></div></div>
+              </div>
+            </div>
+            <div id="interactions">
+              <div class="tabs"><div id="tab-replies">Replies<span>1</span></div></div>
+              <div class="list">
+                <div class="relative border-b">
+                  <div class="clickable" id="r-row">
+                    <div class="flex">
+                      <a href="/users/${calNpub}"><img id="r-avatar" src="https://cdn.example/cal.png" width="40" height="40"></a>
+                      <div class="min-w-0 flex-1">
+                        <div class="hdr"><a id="r-name" href="/users/${calNpub}"><span>Calvin</span></a><span id="r-via">via Example Vault</span><span id="r-time">10 minutes ago</span></div>
+                        <div class="text-wrap"><div class="whitespace-pre-wrap"><span id="r-text">Make sure it has no rules attached!</span></div><div class="w-full"><div role="button"><img id="r-img" src="https://cdn.example/no-rules.gif" width="400" height="200"></div></div></div>
+                      </div>
+                    </div>
+                    <div class="select-none" id="r-stats"><div class="flex"><div class="grid"><button id="r-reply-btn" title="Reply"><svg width="16" height="16"><path d="M2 2h12v12H2z"></path></svg></button></div></div></div>
+                  </div>
+                </div>
+              </div>
+            </div>\`;
+          const page = owner({ index: 1 });
+          const note = owner({ event: a }, page), stats = owner({ stuff: a }, page), inter = owner({ event: a }, page);
+          const row = owner({ event: b }, inter), rowStats = owner({ stuff: b }, row);
+          claim(document.getElementById('r-stats'), rowStats);
+          claim(document.getElementById('r-row'), row);
+          claim(document.getElementById('interactions'), inter);
+          claim(document.getElementById('m-stats'), stats);
+          claim(document.getElementById('m-note'), note);
+          claim(document.getElementById('app'), page);
+          window.__ready = true;
+        };
+      </script>`);
+    });
+
+    await x.reload();
+    const pageUrl = `http://127.0.0.1:${site.address().port}/notes/${mainRef}`;
+    const page = await x.openPage(pageUrl);
+    for (let i = 0; i < 40 && !(await page.evaluate('!!window.__ready')); i++) await sleep(100);
+    assert.equal(await page.evaluate('!!window.__ready'), true, 'the note page never drew');
+
+    const at = async (sel) => {
+      await rightClickEl(page, sel);
+      const resp = await resolveFromTab(x, pageUrl);
+      const r = resp && resp.result;
+      return r ? (r.id || (r.event && r.event.id) || null) : null;
+    };
+    for (const sel of ['#m-note', '#m-body', '#m-content', '#m-text', '#m-link', '#m-preview', '#m-preview-body', '#m-name', '#m-via', '#m-time', '#m-more', '#m-reply-btn', '#m-zap']) {
+      assert.equal(await at(sel), main.id, sel + ' did not resolve to the note the page shows');
+    }
+    for (const sel of ['#r-row', '#r-name', '#r-via', '#r-text', '#r-img', '#r-reply-btn']) {
+      assert.equal(await at(sel), reply.id, sel + ' did not resolve to the reply');
+    }
+
+    // And the whole path: the link card's right-click opens a reply to the page's note.
+    await rightClickEl(page, '#m-preview');
+    await triggerPageReply(x, pageUrl);
+    await x.waitFor(`!!document.querySelector('#modal .compose-editor')`, 8000);
+    await write(x, 'Replying from the link card.');
+    for (let i = 0; i < 60 && !mine(x, 1).length; i++) await sleep(200);
+    const [sent] = mine(x, 1);
+    assert.ok(sent, 'the reply was not published');
+    assert.ok(sent.tags.some((g) => g[0] === 'e' && g[1] === main.id), 'the reply does not answer the page\'s note');
+    assert.deepEqual(x.errors, []);
+  } finally { if (site) site.close(); if (x) x.close(); }
+});

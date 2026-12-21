@@ -74,7 +74,8 @@ function apps() {
     url: 'https://snort.social',
     domain: 'snort.social',
     cat: 'social',
-    // Their apple-touch-icon, an opaque full-bleed square, so it takes the flush treatment.
+    // Their apple-touch-icon (two dots in a white circle on an orange tile),
+    // a full-bleed tile with its own rounded corners, so it takes the flush treatment.
     // Bundled like Circl's: snort.social sits behind a bot check that answers a browser's
     // image request with a challenge page, so the hotlinked copy never loaded.
     icon: 'icons/apps/snort.png',

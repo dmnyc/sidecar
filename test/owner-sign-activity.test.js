@@ -31,6 +31,11 @@ function extractOwnerSignHarness({
   assert.ok(caseEnd !== -1, 'end of SIDECAR_OWNER_SIGN handler not found');
   const caseSrc = bg.slice(caseStart, caseEnd);
 
+  // The handler asks this helper whether a write is settings-sync plumbing.
+  const silentStart = bg.indexOf('function isSilentSettingsSyncEvent(');
+  assert.ok(silentStart !== -1, 'isSilentSettingsSyncEvent not found in background.js');
+  const silentDecl = bg.slice(silentStart, bg.indexOf('\n}\n', silentStart) + 3);
+
   const logged = [];
   const recordedBaselines = [];
   const rememberedRelays = [];
@@ -73,6 +78,7 @@ function extractOwnerSignHarness({
 
   const wrapped = `
     ${skipDecl}
+    ${silentDecl}
     this.OWNER_ACTIVITY_SKIP_KINDS = OWNER_ACTIVITY_SKIP_KINDS;
     this.runOwnerSign = async function (message) {
       let result;

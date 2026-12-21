@@ -212,4 +212,6 @@ test('markup, previews and stylesheet agree: two buttons, LIVE over the left col
  const quiet=css.match(/\.stream-toolbar #stream-browse,\n\.stream-toolbar #stream-browse:hover,\n\.stream-toolbar #stream-browse:active,\n\.stream-toolbar #stream-browse\[aria-expanded="true"\],\n\.stream-toolbar #stream-title-button,\n\.stream-toolbar #stream-title-button:hover,\n\.stream-toolbar #stream-title-button:active,\n\.stream-toolbar #stream-title-button\[aria-expanded="true"\] \{\s*background:none; border-color:transparent; box-shadow:none; border-radius:0;/);
  assert.ok(quiet,'both buttons are drawn as quiet text, not as buttons, in every state');
  assert.doesNotMatch(css,/\.stream-approving #stream-browse \{ display:grid; \}/,'the old combined-button rule is back');
+ assert.doesNotMatch(css,/\.stream-approving \.stream-toolbar button:not\(#stream-stop\)/,'higher-specificity :not(#stream-stop) would beat #stream-browse and #stream-title-button during approval/unlock prompts');
+ assert.match(css,/\.stream-approving #stream-expand \{ display:none; \}/,'expand still hides during approval');
 });

@@ -208,6 +208,7 @@
 [data-theme="turnstile"] .meme-box-x:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .meme-box-scale:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .meme-ink-btn:not(.theme-card):not(.theme-card *),
+[data-theme="turnstile"] .meme-tone-swatch:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .meme-guide-dot:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .relay-icon:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .reply-target-av:not(.theme-card):not(.theme-card *),
@@ -313,12 +314,20 @@
 /* The account caret beside the avatar is cream like the tabs, not the muted ink the white
    plates use, which on the tablet measured 1.8:1 (9.3:1 now). */
 [data-theme="turnstile"] .topbar .chip-chev { color: #C9C0A8; }
+/* Settings sync status on the tablet: the theme's muted, success and warning inks measured
+   1.8 to 2.2:1 on it, so it takes the caret's cream and a light green and amber (9.3–10.4:1). */
+[data-theme="turnstile"] .topbar .settings-sync-chip { color: #C9C0A8; }
+[data-theme="turnstile"] .topbar .settings-sync-chip:is([data-state="synced"], [data-state="merged"]) { color: #8FD19E; }
+[data-theme="turnstile"] .topbar .settings-sync-chip[data-state="pending"] { color: #F2C46B; }
 /* The focus ring on the dark tablet: the bar's brass band, not the green ink (1.9:1 here). */
 [data-theme="turnstile"] .topbar,
 [data-theme="turnstile"] .compose-topbar { --focus: #D8C690; }
 /* On the dark tablet a hovered icon brightens; the shared hover's cobalt would sink into it. */
 [data-theme="turnstile"] .topbar .icon-btn:hover,
 [data-theme="turnstile"] .compose-topbar .icon-btn:hover { color: #FFFFFF; background: rgba(241, 235, 218, 0.14); }
+/* The Yule log's flame (streams.css) takes the light themes' deeper red-orange through
+   light-dark(); the tablet is dark, so the flame is told so and keeps the warm orange. */
+[data-theme="turnstile"] .topbar .stream-entry-flame { color-scheme: dark; }
 /* Settings' close box is a small white enamel sign with its ink X, at rest and hovered:
    cream on its white field, it vanished until hovered. The composer tab closes with the
    same box, on its own bar. */
@@ -378,9 +387,14 @@
   padding-bottom: 5px;
   box-shadow: 0 2px 0 rgba(21, 26, 30, 0.25);
 }
-[data-theme="turnstile"] .tabs .tab { color: #C9C0A8; }
+[data-theme="turnstile"] .tabs .tab,
+[data-theme="turnstile"] .tabs .tab-search-btn { color: #C9C0A8; }
 [data-theme="turnstile"] .tabs .tab.active,
-[data-theme="turnstile"] .tabs .tab:hover { color: #F1EBDA; }
+[data-theme="turnstile"] .tabs .tab:hover,
+[data-theme="turnstile"] .tabs .tab-search-btn:hover,
+[data-theme="turnstile"] .tabs .tab-search-btn[aria-expanded="true"] { color: #F1EBDA; }
+[data-theme="turnstile"] .tabs .tab-search-btn:hover,
+[data-theme="turnstile"] .tabs .tab-search-btn[aria-expanded="true"] { background: rgba(241, 235, 218, 0.14); }
 /* The active tab's marker is a row of yellow tile laid on the slate just above the green
    course, in the same joint, so it reads as tilework rather than a line drawn over it. */
 [data-theme="turnstile"] .tabs .tab-slider {

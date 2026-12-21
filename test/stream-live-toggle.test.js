@@ -31,7 +31,7 @@ function page({ locked = false, details = true } = {}) {
     setAttribute() {}, offsetHeight: 0,
   };
   const ctx = {
-    enabled: true, locked, browse: button(), titleButton: button(), feedToggle: button(), entry: button(),
+    t: (s) => s, enabled: true, locked, browse: button(), titleButton: button(), feedToggle: button(), entry: button(),
     directory, feedCloseTimer: null, root: { hidden: false },
     isLocked: () => ctx.locked, disconnect() {}, updateBackup() {}, positionDirectory() {}, chat: { sync() {} },
     discover() { calls.discover++; },
@@ -129,5 +129,15 @@ test('the list\'s state belongs to LIVE and the chevron, and About\'s to the tit
   assert.match(src, /trigger:titleButton,/, 'About is mounted on the title button');
   assert.match(src, /feedToggle\.setAttribute\('aria-expanded', String\(on\)\);\s*browse\.setAttribute\('aria-expanded', String\(on\)\);/);
   assert.match(src, /browse\.disabled = titleButton\.disabled = /, 'locking disables both');
-  assert.match(src, /!\[directory, entry, browse, titleButton, feedToggle\]\.some\(/, 'neither is an outside click');
+  assert.match(src, /!\[directory, entry, browse, titleButton, feedToggle, musicDeck, musicVolumeBox\]\.some\(/, 'neither is an outside click');
+});
+
+test('the chevron says what a tap will do: Show list when closed, Hide list when open', () => {
+  const p = page();
+  p.feedToggle.click();
+  assert.equal(p.feedToggle.getAttribute('aria-label'), 'Hide list');
+  assert.equal(p.feedToggle.title, 'Hide list');
+  p.feedToggle.click();
+  assert.equal(p.feedToggle.getAttribute('aria-label'), 'Show list');
+  assert.equal(p.feedToggle.title, 'Show list');
 });

@@ -748,6 +748,13 @@ html[data-theme="cast-iron"] .lf-chips .lf-chip-input,
 html[data-theme="cast-iron"] .lf-chips .lf-chip-input:focus { box-shadow: none; background: none; }
 /* A switch: its track is the proud part, so the glint falls on the plate beneath it. */
 html[data-theme="cast-iron"] .switch input:focus-visible ~ .switch-track { outline: none; box-shadow: 0 3px 0 -1px var(--focus-glint); }
+/* The lock screen's field and Unlock button share one row, which takes the faint halo
+   (styles.css); the field stays a well, its glint on the floor, and no ring is drawn. */
+html[data-theme="cast-iron"] #unlock-form .unlock-row > input:focus {
+  box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.95), inset 0 -2px 0 var(--focus-glint);
+}
+html[data-theme="cast-iron"] .unlock-row:has(> input:focus) { box-shadow: 0 0 0 3px rgba(216, 209, 196, 0.1); }
+html[data-theme="cast-iron"] .unlock-row:has(> input:focus-visible) { outline: none; }
 
 /* Checkboxes are punched into the plate like every field: a small well, dark toward its
    ceiling, with its floor edge caught in light. The browser's own dark box measured

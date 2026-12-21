@@ -69,6 +69,7 @@
         <a href="#wallet">Wallet</a>
         <a href="#boosts">Boosts</a>
         <a href="#live-video">Live video</a>
+        <a href="#music-radio">Music and radio</a>
         <a href="#themes">Themes</a>
         <a href="#whats-new">What's new</a>
       </div>
@@ -254,6 +255,16 @@
       per browser session even with <em>When browser closes</em> selected, because the key is held in memory and
       never written to disk unencrypted — locking sooner only shortens the window in which
       an unlocked panel is sitting on an unattended machine.</p>
+
+      <h3>Your settings on another browser</h3>
+      <p>Preferences that are yours rather than the browser&rsquo;s, such as your theme, zap
+      amount, quick reactions, default client, language and auto-lock, follow you: Sidecar
+      keeps a copy on your relays, encrypted to your key, and another browser signed in as
+      you picks it up. Change a setting on two browsers and each setting keeps its newest
+      edit. The top of Settings says when it is syncing, synced or merged from your relays,
+      and <strong>Sync pending</strong> retries when tapped. Keys, wallet connections, site
+      permissions, budgets and relays are never in it. Turn it off, or remove the copy from
+      your relays, under <strong>Settings &rarr; Security &amp; backup</strong>.</p>
 
       <p class="fine-note">A backup you have never restored is a hypothesis. Once you've
       made one, import it into a second browser profile and confirm the accounts arrive.
@@ -831,8 +842,10 @@
       alignment and magnetic snap guides across 17 bundled local fonts, or switch to the
       <strong>Size</strong> tab to downscale dimensions, pick format and quality (or GIF palette
       size and Half FPS) with a live file-size estimate and 1&times;&ndash;8&times; full-artboard
-      zoom to inspect detail. Images under 200&nbsp;&times;&nbsp;200&nbsp;px cannot be edited, presets that
-      would fall below that size grey out automatically, and very wide or tall images (past 3:1
+      zoom to inspect detail. The <strong>Color</strong> tab turns the saturation down (B&amp;W
+      and Muted are one tap each) and tones the picture with a sepia curve, Classic, Amber,
+      Faded or Espresso, beneath the captions so the text keeps its color. Images under 200&nbsp;&times;&nbsp;200&nbsp;px cannot be edited, presets that
+      would fall below that size gray out automatically, and very wide or tall images (past 3:1
       or 1:3) open in crop mode so you can frame them first. Edits stay reversible while the file
       waits in your browser, and every export leaves clean with no watermark.</p>
       <p>A video uploads as soon as you add it. Videos can be large, so waiting would hold up
@@ -1001,11 +1014,13 @@
       instead is a request they're free to ignore, and anyone who already had it would
       keep showing it.</p>
 
-      <p class="fine-note">Sidecar only writes the general status. The spec also defines
-      a music status, meant to be published automatically by whatever is playing your
-      music, with an expiry matching the end of the track. A signer has no way to see
-      what you're listening to, and typing it by hand is a worse version of what a music
-      client does for free.</p>
+      <h3>What you're listening to</h3>
+      <p>The spec also defines a music status, published by whatever is playing and
+      expiring when the track ends. Sidecar writes one only for what you play in its own
+      <a href="#music-radio">Music and Radio</a>, and only if you turn on <strong>Share
+      what I&rsquo;m playing</strong> in Settings. It sits beside your general status
+      rather than replacing it, and stopping clears it. If the panel closes first, it
+      expires on its own.</p>
     </section>
 
     <!-- ===== Wallet ===== -->
@@ -1165,6 +1180,41 @@
       <p>Browsing reads public stream announcements from relays, without signing in. Playing a stream loads its video from the address in the announcement, so that host sees your IP address and which stream you are watching, as with any video link. <strong>Enable live video</strong> in Settings turns the whole feature off. The <a href="https://sidecar.top/privacy" target="_blank" rel="noopener">privacy policy</a> lists the relays and hosts involved.</p>
     </section>
 
+    <section class="guide-section" id="music-radio">
+      <h2>Music and radio</h2>
+      <p>The same player plays music and radio. Open the list and pick <strong>Music</strong> or <strong>Radio</strong> beside the stream tabs. Playback carries on while you use the rest of Sidecar and while it is locked, and the player&rsquo;s volume sets how loud it is.</p>
+
+      <h3>Music</h3>
+      <p>Music plays tracks published on Nostr, from the catalog of <a href="https://wavlake.com" target="_blank" rel="noopener">Wavlake</a>, where independent artists publish their music and are paid in sats. <strong>Recent</strong> shows the newest tracks, <strong>Following</strong> the tracks of people you follow, and <strong>Releases</strong> whole albums, which play through in order. Search, or narrow the list by genre and length. The jukebox keeps choosing tracks from the genres you pick, and one pill under the player sums them up.</p>
+      <figure class="shot">
+        <div class="shot-frame">
+          <img src="screenshots/music-player.webp" width="720" height="1520" alt="The player playing The Saint Louis Blues by W. C. Handy, its 1914 sheet-music cover as the artwork, play controls, volume and progress, and Wavlake and Jukebox pills beneath, above the Music tab's search, its Recent, Following and Releases filters, genre and length menus, a Jukebox button and the list of tracks">
+        </div>
+        <figcaption>A track from Wavlake playing, with the Music list below it.</figcaption>
+      </figure>
+
+      <p>Comments on a track are tied to the moment you wrote them, and the bolt zaps the artist from your own wallet. It dims when the artist has given no way to be paid.</p>
+
+      <h3>Radio</h3>
+      <p>Radio plays internet stations listed in the <a href="https://www.radio-browser.info" target="_blank" rel="noopener">Radio Browser</a> directory. Search by name, or browse by genre and country, and the stations you played lately are kept for next time. When a station says what is on air, the player shows the song.</p>
+
+      <figure class="shot">
+        <div class="shot-frame">
+          <img src="screenshots/radio-player.webp" width="720" height="1520" alt="The player playing Velvet Lounge FM, a live MP3 station from the US tagged lounge and jazz, with a 1920s photograph of a woman tuning a radio as its icon, above the Radio tab's station search, genre and country menus, a box for pasting a stream or playlist link, the station in Recently played, and Popular stations">
+        </div>
+        <figcaption>A station from Radio Browser, with the ones you played lately.</figcaption>
+      </figure>
+
+      <h3>Favorites, sharing and your status</h3>
+      <p>The heart keeps a track or a station in Favorites. They stay in this browser unless you choose <strong>Save to account</strong>, which keeps a copy on your relays, encrypted to your key, for <strong>Restore from account</strong> to bring back elsewhere. <strong>Share as note</strong>, in the sheet the player&rsquo;s title opens, starts a note with what is playing. If you turn on <strong>Share what I&rsquo;m playing</strong> in Settings, what you play becomes your <a href="#status">music status</a>.</p>
+
+      <h3>The Yule log</h3>
+      <p>From December 18 through Christmas Day, a card on the home screen lights a fire in the player: a hearth on a loop, with a crackle Sidecar makes as it plays. The player&rsquo;s own mute and volume quiet it, and the stream icon at the top becomes a flame while it burns.</p>
+
+      <h3>What it contacts</h3>
+      <p>Nothing is asked for until you open Music or Radio. Music reads tracks from Wavlake&rsquo;s relay and searches through Wavlake&rsquo;s search service, and Radio asks the Radio Browser directory. Playing loads the audio from the track&rsquo;s or station&rsquo;s own host, which sees your IP address and what you are listening to. <strong>Enable live video</strong> turns Music and Radio off along with streams. The <a href="https://sidecar.top/privacy" target="_blank" rel="noopener">privacy policy</a> names every host.</p>
+    </section>
+
     <section class="guide-section" id="themes">
       <h2>Themes</h2>
       <p>Sidecar ships twenty themes, in <strong>Settings &rarr; Appearance</strong>. They
@@ -1208,6 +1258,20 @@
          linked below. -->
     <section class="guide-section" id="whats-new">
       <h2>What's new</h2>
+      <p class="whatsnew-version">Version 1.21.0</p>
+      <ul class="whatsnew-list">
+        <li><strong>Music and Radio in the player.</strong> Music plays Nostr tracks and releases from Wavlake, with a jukebox, track comments tied to a moment, and zaps to the artist. Radio plays stations from the Radio Browser directory and shows the song on air. Favorites, sharing a note of what is playing, and playback behind the lock come with both. <a href="#music-radio">More in the guide</a>.</li>
+        <li><strong>A Yule log for Christmas week.</strong> Through Christmas Day, a card on the home screen lights a crackling fire in the player.</li>
+        <li><strong>Share what I&rsquo;m playing,</strong> an opt-in setting that makes what you play your music status, cleared when you stop.</li>
+        <li><strong>Settings that follow you to another browser,</strong> encrypted to your key on your relays, with each setting keeping its newest edit when two browsers change it.</li>
+        <li><strong>Reply with Sidecar on the page.</strong> The reply composer opens over the client tab you are reading, or in the side panel if you prefer.</li>
+        <li><strong>A key from dice or coins,</strong> turned into 24 recovery words you can check in SeedSigner. <a href="#dice">How it works</a>.</li>
+        <li><strong>Memeify&rsquo;s Color tab:</strong> B&amp;W, Muted and four sepia tones, under the captions.</li>
+        <li><strong>A default zap message</strong> for each account, and optional picture previews (BlurHash) on the pictures you post.</li>
+        <li><strong>An HTTP-auth approval shows where it is going,</strong> and warns when that is not the site asking.</li>
+        <li><strong>Fewer toasts:</strong> copy and share confirm on the button, and the rest are small pills.</li>
+        <li><strong>Also:</strong> View in client on your own Profile tab, what Sidecar signs for you in Recent activity, the full-size composer opening in the window you pressed in, times that keep counting, the stream tabs staying put as you scroll, and Snort&rsquo;s new icon.</li>
+      </ul>
       <p class="whatsnew-version">Version 1.20.5</p>
       <ul class="whatsnew-list">
         <li><strong>Edit a published article from Reads.</strong> Edit article in an article&rsquo;s &#8942; opens it in the full-size composer, filled from what was published, with the date it first went out and its address to copy. Publishing replaces it at the same address and keeps that first date.</li>

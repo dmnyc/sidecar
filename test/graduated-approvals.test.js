@@ -584,7 +584,8 @@ test('the cards that keep Trust keep it: decrypt, payments, pure unlock and shar
   // Payments: no Trust, the budget box.
   assert.match(panel, /paintApprovalPay\(pendingApproval && pendingApproval\.id, data\);\s*hide\(trust\);\s*show\(remember\);/);
   // A pure unlock: relabeled, no Trust.
-  assert.match(panel, /allow\.textContent = t\('Unlock & continue'\);\s*hide\(trust\);/);
+  // (A reply's unlock also calls its reject button Cancel, between the two.)
+  assert.match(panel, /allow\.textContent = t\('Unlock & continue'\);\s*(?:if \(data\.method === 'reply'\) \$\('approval-reject'\)\.textContent = t\('Cancel'\);\s*)?hide\(trust\);/);
   // Shared identity and batches hide it after everything else.
   assert.match(panel, /if \(data\.sharedIdentity\) hide\(trust\);/);
   assert.match(panel, /allow\.textContent = tSec\('Allow all \(\{\{count\}\}\)', \{ count: I18N\.fmtNum\(groupN\) \}\);\s*hide\(trust\);/);

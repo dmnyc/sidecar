@@ -56,6 +56,40 @@
   const MAX_SIZE_ZOOM = 8;
   const SIZE_ZOOM_STEPS = [1, 1.5, 2, 3, 4, 6, 8];
 
+  const DEFAULT_SATURATION = 100;
+  const MIN_SATURATION = 0;
+  const MAX_SATURATION = 100;
+
+  // Colorizer tone presets: None (original/desaturated) plus 4 darkroom sepia grades
+  // defined as monotonic shadow -> midtone -> highlight quadratic Bezier tonal curves.
+  const COLOR_TONES = [
+    { id: 'none', label: 'None', swatch: null },
+    { id: 'classic', label: 'Classic', swatch: '#8e6c4a', shadow: [24, 15, 8], mid: [142, 108, 74], highlight: [250, 240, 222] },
+    { id: 'warm', label: 'Amber', swatch: '#a67236', shadow: [30, 14, 5], mid: [166, 114, 54], highlight: [255, 238, 198] },
+    { id: 'faded', label: 'Faded', swatch: '#988670', shadow: [54, 44, 36], mid: [152, 134, 112], highlight: [244, 234, 214] },
+    { id: 'deep', label: 'Espresso', swatch: '#76563e', shadow: [12, 7, 4], mid: [118, 86, 62], highlight: [246, 236, 220] },
+  ];
+  const COLOR_TONE_SET = new Set(COLOR_TONES.map((tone) => tone.id));
+  const COLOR_TONE_LUTS = new Map();
+  for (const tone of COLOR_TONES) {
+    if (!tone.shadow || !tone.mid || !tone.highlight) continue;
+    const lut = new Uint8Array(256 * 3);
+    const [sr, sg, sb] = tone.shadow;
+    const [mr, mg, mb] = tone.mid;
+    const [hr, hg, hb] = tone.highlight;
+    for (let i = 0; i < 256; i++) {
+      const u = i / 255;
+      const inv = 1 - u;
+      const w0 = inv * inv;
+      const w1 = 2 * inv * u;
+      const w2 = u * u;
+      lut[i * 3] = Math.min(255, Math.max(0, Math.round(w0 * sr + w1 * mr + w2 * hr)));
+      lut[i * 3 + 1] = Math.min(255, Math.max(0, Math.round(w0 * sg + w1 * mg + w2 * hg)));
+      lut[i * 3 + 2] = Math.min(255, Math.max(0, Math.round(w0 * sb + w1 * mb + w2 * hb)));
+    }
+    COLOR_TONE_LUTS.set(tone.id, lut);
+  }
+
   const CROP_PRESETS = [
     { id: 'free', ratio: null },
     { id: '1:1', ratio: 1 },
@@ -550,6 +584,79 @@
     return { x, y, guideX, guideY };
   }
 
+  // ---- Colorizer (saturation + sepia tones) ----
+
+  function normalizeColor(color) {
+    if (!color || typeof color !== 'object') return null;
+    const out = {};
+    if (color.saturation != null && color.saturation !== '') {
+      const rawSat = Number(color.saturation);
+      if (Number.isFinite(rawSat)) {
+        const sat = Math.round(clamp(rawSat, MIN_SATURATION, MAX_SATURATION));
+        if (sat !== DEFAULT_SATURATION) out.saturation = sat;
+      }
+    }
+    if (typeof color.tone === 'string' && COLOR_TONE_SET.has(color.tone) && color.tone !== 'none') {
+      out.tone = color.tone;
+    }
+    return Object.keys(out).length ? out : null;
+  }
+
+  function hasColorEdits(color) {
+    return normalizeColor(color) !== null;
+  }
+
+  // Applies optional sepia tonal grading followed by saturation scaling in-place on an RGBA
+  // pixel buffer. Alpha is always preserved; captions are drawn afterwards so text stays crisp.
+  function applyColorFilter(rgba, color) {
+    const norm = normalizeColor(color);
+    if (!norm || !rgba || !rgba.length) return rgba;
+    const lut = norm.tone ? COLOR_TONE_LUTS.get(norm.tone) : null;
+    const sat = norm.saturation != null ? norm.saturation / 100 : 1;
+    const desat = sat < 1;
+
+    for (let i = 0; i < rgba.length; i += 4) {
+      if (rgba[i + 3] === 0) continue;
+      let r = rgba[i];
+      let g = rgba[i + 1];
+      let b = rgba[i + 2];
+
+      if (lut) {
+        const yIdx = Math.min(255, Math.max(0, Math.round(0.2126 * r + 0.7152 * g + 0.0722 * b))) * 3;
+        r = lut[yIdx];
+        g = lut[yIdx + 1];
+        b = lut[yIdx + 2];
+      }
+
+      if (desat) {
+        const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        if (sat === 0) {
+          const gray = Math.min(255, Math.max(0, Math.round(lum)));
+          r = gray;
+          g = gray;
+          b = gray;
+        } else {
+          r = Math.min(255, Math.max(0, Math.round(lum + (r - lum) * sat)));
+          g = Math.min(255, Math.max(0, Math.round(lum + (g - lum) * sat)));
+          b = Math.min(255, Math.max(0, Math.round(lum + (b - lum) * sat)));
+        }
+      }
+
+      rgba[i] = r;
+      rgba[i + 1] = g;
+      rgba[i + 2] = b;
+    }
+    return rgba;
+  }
+
+  function applyColorFilterToCanvas(ctx, w, h, color) {
+    const norm = normalizeColor(color);
+    if (!norm || !ctx || !(w > 0 && h > 0)) return;
+    const img = ctx.getImageData(0, 0, w, h);
+    applyColorFilter(img.data, norm);
+    ctx.putImageData(img, 0, 0);
+  }
+
   function hasCaptionText(boxes) {
     return Array.isArray(boxes) && boxes.some((b) => b && typeof b.text === 'string' && b.text.trim().length > 0);
   }
@@ -559,14 +666,16 @@
     return hasCaptionText(state.boxes)
       || hasCrop(state.crop)
       || normalizeRotate(state.rotate) !== 0
+      || hasColorEdits(state.color)
       || hasOutputEdits(state.output);
   }
 
-  function serializeMemeState(boxes, { rotate = 0, crop = null, output = null } = {}) {
+  function serializeMemeState(boxes, { rotate = 0, crop = null, color = null, output = null } = {}) {
     return {
       version: 1,
       rotate: normalizeRotate(rotate),
       crop: normalizeCrop(crop),
+      color: normalizeColor(color),
       output: normalizeOutput(output),
       boxes: (boxes || []).slice(0, MAX_BOXES).map(clampBox),
     };
@@ -594,6 +703,7 @@
     const b = serializeMemeState(baseline && baseline.boxes, baseline || {});
     if (a.rotate !== b.rotate) return true;
     if (JSON.stringify(a.crop) !== JSON.stringify(b.crop)) return true;
+    if (JSON.stringify(a.color) !== JSON.stringify(b.color)) return true;
     if (JSON.stringify(a.output) !== JSON.stringify(b.output)) return true;
     return JSON.stringify(stripBoxIds(a.boxes)) !== JSON.stringify(stripBoxIds(b.boxes));
   }
@@ -605,12 +715,13 @@
 
   function deserializeState(meme) {
     if (!meme || typeof meme !== 'object') {
-      return { version: 1, rotate: 0, crop: null, output: null, boxes: [] };
+      return { version: 1, rotate: 0, crop: null, color: null, output: null, boxes: [] };
     }
     return {
       version: 1,
       rotate: normalizeRotate(meme.rotate),
       crop: normalizeCrop(meme.crop),
+      color: normalizeColor(meme.color),
       output: normalizeOutput(meme.output),
       boxes: Array.isArray(meme.boxes) ? meme.boxes.slice(0, MAX_BOXES).map(clampBox) : [],
     };
@@ -1616,10 +1727,10 @@
     return seeds;
   }
 
-  // Bakes rotation, crop, optional resize/compression, and meme text overlays onto a fresh
-  // EXIF-free canvas capped at MAX_EXPORT_EDGE (or an animated GIF89a capped at
+  // Bakes rotation, crop, optional color grading, resize/compression, and meme text overlays
+  // onto a fresh EXIF-free canvas capped at MAX_EXPORT_EDGE (or an animated GIF89a capped at
   // MAX_GIF_EXPORT_EDGE / MAX_GIF_FRAMES). Accepts either
-  // (sourceBlob, boxes, { mimeHint, rotate, crop, output, decodedGif, decodedBitmap })
+  // (sourceBlob, boxes, { mimeHint, rotate, crop, color, output, decodedGif, decodedBitmap })
   // or (sourceBlob, state, { mimeHint, decodedGif, decodedBitmap }).
   async function renderMemeBlob(sourceBlob, boxesOrState, opts) {
     if (!sourceBlob) throw new Error(t('Could not read the image.'));
@@ -1630,6 +1741,9 @@
     );
     const crop = normalizeCrop(
       options.crop !== undefined ? options.crop : (boxesOrState && !Array.isArray(boxesOrState) ? boxesOrState.crop : null)
+    );
+    const color = normalizeColor(
+      options.color !== undefined ? options.color : (boxesOrState && !Array.isArray(boxesOrState) ? boxesOrState.color : null)
     );
     const rawOutput = options.output !== undefined
       ? options.output
@@ -1687,6 +1801,7 @@
         }
         outCtx.clearRect(0, 0, out.width, out.height);
         outCtx.drawImage(frameSurf, cropRect.sx, cropRect.sy, cropRect.sw, cropRect.sh, 0, 0, out.width, out.height);
+        if (color) applyColorFilterToCanvas(outCtx, out.width, out.height, color);
         if (overlayCanvas) outCtx.drawImage(overlayCanvas, 0, 0);
         renderedFrames.push({
           rgba: outCtx.getImageData(0, 0, out.width, out.height).data,
@@ -1738,6 +1853,7 @@
       const canvas = makeSurface(out.width, out.height, true);
       const ctx = canvas.getContext('2d', { colorSpace: 'display-p3' }) || canvas.getContext('2d');
       ctx.drawImage(rotated, cropRect.sx, cropRect.sy, cropRect.sw, cropRect.sh, 0, 0, out.width, out.height);
+      if (color) applyColorFilterToCanvas(ctx, out.width, out.height, color);
 
       const sourceType = mimeHint || sourceBlob.type || 'image/jpeg';
       const keepAlpha = sourceType !== 'image/jpeg' && hasAlphaPixels(ctx, out.width, out.height);
@@ -1845,6 +1961,7 @@
 
       let rotate = initial.rotate;
       let crop = initial.crop;
+      let color = initial.color;
       let output = normalizeOutput(initial.output, { isGif: isAnimatedGif });
       let boxes = initial.boxes;
       let activeId = boxes.length ? boxes[0].id : null;
@@ -1869,8 +1986,9 @@
       // 1) If the uncropped image exceeds 3:1 / 1:3 and has no saved crop, pre-fit a centered
       //    valid crop and open straight into Crop & rotate with a clear notice.
       // 2) If reopening an existing crop/rotate-only edit (no text), open in Crop & rotate.
-      // 3) If reopening an existing size/compression-only edit (no text/crop/rotate), open in Size.
-      // 4) Otherwise open in Text mode with 1 default caption box ready for typing.
+      // 3) If reopening an existing color-only edit (no text/crop/rotate), open in Color.
+      // 4) If reopening an existing size/compression-only edit (no text/crop/rotate/color), open in Size.
+      // 5) Otherwise open in Text mode with 1 default caption box ready for typing.
       const initRot = rotatedDimensions(baseW, baseH, rotate);
       let mode = 'text';
       if (!crop && !validateDimensions(initRot.width, initRot.height).ok) {
@@ -1879,6 +1997,8 @@
         autoCropNotice = true;
       } else if (!hasCaptionText(boxes) && (hasCrop(crop) || rotate !== 0)) {
         mode = 'crop';
+      } else if (!hasCaptionText(boxes) && hasColorEdits(color)) {
+        mode = 'color';
       } else if (!hasCaptionText(boxes) && hasOutputEdits(output, { isGif: isAnimatedGif })) {
         mode = 'size';
       } else if (!boxes.length) {
@@ -1886,8 +2006,8 @@
         activeId = boxes[0].id;
       }
       // Snapshot the opened state so an accidental click outside the modal never
-      // discards unapplied text, box placement/styling, crop, rotation, or size/compression edits.
-      const baselineState = serializeMemeState(boxes, { rotate, crop, output });
+      // discards unapplied text, box placement/styling, crop, rotation, color, or size/compression edits.
+      const baselineState = serializeMemeState(boxes, { rotate, crop, color, output });
       let dismissGuardNotice = false;
       let dismissGuardTimer = null;
       let estimateTimer = null;
@@ -1990,24 +2110,40 @@
       const heading = h('h3', { className: 'meme-title', textContent: t('Memeify') });
       const head = h('div', { className: 'meme-head' }, [heading]);
 
-      // Mode switch: Text | Crop & rotate | Size
+      // Mode switch: Text | Crop & rotate | Color | Size
       const textTabBtn = h('button', {
         className: 'meme-mode-btn',
         type: 'button',
+        title: t('Text'),
+        'aria-label': t('Text'),
         'aria-pressed': 'true',
       }, [icon('type'), h('span', { textContent: t('Text') })]);
+      textTabBtn.dataset.mode = 'text';
       const cropTabBtn = h('button', {
         className: 'meme-mode-btn',
         type: 'button',
+        title: t('Crop & rotate'),
+        'aria-label': t('Crop & rotate'),
         'aria-pressed': 'false',
       }, [icon('crop'), h('span', { textContent: t('Crop & rotate') })]);
+      cropTabBtn.dataset.mode = 'crop';
+      const colorTabBtn = h('button', {
+        className: 'meme-mode-btn',
+        type: 'button',
+        title: t('Color'),
+        'aria-label': t('Color'),
+        'aria-pressed': 'false',
+      }, [icon('palette'), h('span', { textContent: t('Color') })]);
+      colorTabBtn.dataset.mode = 'color';
       const sizeTabBtn = h('button', {
         className: 'meme-mode-btn',
         type: 'button',
+        title: t('Size'),
+        'aria-label': t('Size'),
         'aria-pressed': 'false',
       }, [icon('minimize-2'), h('span', { textContent: t('Size') })]);
       sizeTabBtn.dataset.mode = 'size';
-      const modeSwitch = h('div', { className: 'meme-mode-switch', role: 'group', 'aria-label': t('Memeify') }, [textTabBtn, cropTabBtn, sizeTabBtn]);
+      const modeSwitch = h('div', { className: 'meme-mode-switch', role: 'group', 'aria-label': t('Memeify') }, [textTabBtn, cropTabBtn, colorTabBtn, sizeTabBtn]);
 
       // Canvas stage + interactive box/crop overlays
       const stageOuter = h('div', { className: 'meme-stage-outer' });
@@ -2283,6 +2419,66 @@
       const cropActions = h('div', { className: 'meme-crop-actions' }, [rotLeftBtn, rotRightBtn, resetCropBtn, dimReadout]);
       const cropTools = h('div', { className: 'meme-tool-pane hidden' }, [presetGroup, morePresetGroup, cropActions]);
 
+      // ---- Colorizer panel controls (saturation + sepia tone options) ----
+      const satInput = document.createElement('input');
+      satInput.type = 'range';
+      satInput.className = 'meme-sat-slider';
+      satInput.min = String(MIN_SATURATION);
+      satInput.max = String(MAX_SATURATION);
+      satInput.step = '5';
+      satInput.value = String(DEFAULT_SATURATION);
+      satInput.setAttribute('aria-label', t('Saturation'));
+      const satValEl = h('span', { className: 'meme-sat-val', textContent: DEFAULT_SATURATION + '%' });
+      const satRow = h('div', { className: 'meme-sat-row' }, [
+        h('span', { className: 'meme-size-label', textContent: t('Saturation') }),
+        satInput,
+        satValEl,
+      ]);
+
+      // The tone names as literal t() calls, so the key extractor (scripts/i18n-keys.mjs) and
+      // translators see them; a variable key never reaches a locale file.
+      const TONE_LABELS = { none: t('None'), classic: t('Classic'), warm: t('Amber'), faded: t('Faded'), deep: t('Espresso') };
+      const toneLabel = (tone) => TONE_LABELS[tone.id] || tone.label;
+      const toneBtns = COLOR_TONES.map((tone) => {
+        const kids = [];
+        if (tone.swatch) {
+          const dot = h('span', { className: 'meme-tone-swatch', 'aria-hidden': 'true' });
+          dot.style.background = tone.swatch;
+          kids.push(dot);
+        }
+        kids.push(h('span', { textContent: toneLabel(tone) }));
+        const b = h('button', {
+          className: 'secondary meme-preset-btn meme-tone-btn',
+          type: 'button',
+          'aria-pressed': tone.id === 'none' ? 'true' : 'false',
+        }, kids);
+        b.dataset.tone = tone.id;
+        return b;
+      });
+      const toneGroup = h('div', { className: 'meme-tone-group', role: 'group', 'aria-label': t('Sepia tone') }, toneBtns);
+
+      const bwQuickBtn = h('button', {
+        className: 'secondary meme-preset-btn meme-color-quick-btn',
+        type: 'button',
+        'aria-pressed': 'false',
+        textContent: t('B&W'),
+      });
+      bwQuickBtn.dataset.colorQuick = 'bw';
+      const mutedQuickBtn = h('button', {
+        className: 'secondary meme-preset-btn meme-color-quick-btn',
+        type: 'button',
+        'aria-pressed': 'false',
+        textContent: t('Muted'),
+      });
+      mutedQuickBtn.dataset.colorQuick = 'muted';
+      const resetColorBtn = h('button', {
+        className: 'ghost meme-crop-reset meme-color-reset hidden',
+        type: 'button',
+        textContent: t('Reset color'),
+      });
+      const colorActions = h('div', { className: 'meme-color-actions' }, [bwQuickBtn, mutedQuickBtn, resetColorBtn]);
+      const colorTools = h('div', { className: 'meme-tool-pane meme-color-pane hidden' }, [satRow, toneGroup, colorActions]);
+
       // ---- Size & compression panel controls ----
       const activeSizePresets = isAnimatedGif ? GIF_SIZE_PRESETS : SIZE_PRESETS;
       const sizePresetBtns = activeSizePresets.map((edge) => {
@@ -2436,7 +2632,7 @@
       const footRight = h('div', { className: 'meme-foot-right' }, [cancelBtn, applyBtn]);
       const foot = h('div', { className: 'meme-foot' }, [footLeft, footRight]);
 
-      card.append(closeBtn, head, modeSwitch, stageOuter, textTools, cropTools, sizeTools, hintEl, errEl, foot);
+      card.append(closeBtn, head, modeSwitch, stageOuter, textTools, cropTools, colorTools, sizeTools, hintEl, errEl, foot);
       backdrop.append(card);
       document.body.append(backdrop);
 
@@ -2462,7 +2658,7 @@
       }
 
       function currentEstimateKey() {
-        return JSON.stringify(serializeMemeState(boxes, { rotate, crop, output }));
+        return JSON.stringify(serializeMemeState(boxes, { rotate, crop, color, output }));
       }
 
       function renderSizeSummary() {
@@ -2548,7 +2744,7 @@
           estimateTimer = null;
           if (closed || seq !== estimateSeq || !currentCropValidation().ok) return;
           try {
-            const state = serializeMemeState(boxes, { rotate, crop, output });
+            const state = serializeMemeState(boxes, { rotate, crop, color, output });
             const res = await renderMemeBlob(sourceBlob, state, {
               mimeHint: sourceMime,
               decodedGif: isAnimatedGif ? decodedGif : null,
@@ -2591,6 +2787,7 @@
         const cropCheck = currentCropValidation();
         const isText = mode === 'text';
         const isCrop = mode === 'crop';
+        const isColor = mode === 'color';
         const isSize = mode === 'size';
 
         textTabBtn.classList.toggle('is-active', isText);
@@ -2601,12 +2798,17 @@
         cropTabBtn.setAttribute('aria-pressed', isCrop ? 'true' : 'false');
         cropTabBtn.disabled = busy;
 
+        colorTabBtn.classList.toggle('is-active', isColor);
+        colorTabBtn.setAttribute('aria-pressed', isColor ? 'true' : 'false');
+        colorTabBtn.disabled = busy || (!isColor && !cropCheck.ok);
+
         sizeTabBtn.classList.toggle('is-active', isSize);
         sizeTabBtn.setAttribute('aria-pressed', isSize ? 'true' : 'false');
         sizeTabBtn.disabled = busy || (!isSize && !cropCheck.ok);
 
         textTools.classList.toggle('hidden', !isText);
         cropTools.classList.toggle('hidden', !isCrop);
+        colorTools.classList.toggle('hidden', !isColor);
         sizeTools.classList.toggle('hidden', !isSize);
         overlayBoxes.classList.toggle('hidden', !isText);
         overlayCrop.classList.toggle('hidden', !isCrop);
@@ -2763,6 +2965,30 @@
           }
         }
 
+        // Colorizer controls
+        const curSat = (color && color.saturation != null) ? color.saturation : DEFAULT_SATURATION;
+        const curTone = (color && color.tone) || 'none';
+        satInput.disabled = busy;
+        if (Number(satInput.value) !== curSat) satInput.value = String(curSat);
+        satValEl.textContent = `${curSat}%`;
+        for (const b of toneBtns) {
+          const on = b.dataset.tone === curTone;
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+          b.disabled = busy;
+        }
+        const isBwActive = curSat === 0 && curTone === 'none';
+        const isMutedActive = curSat === 40 && curTone === 'none';
+        bwQuickBtn.classList.toggle('is-active', isBwActive);
+        bwQuickBtn.setAttribute('aria-pressed', isBwActive ? 'true' : 'false');
+        bwQuickBtn.disabled = busy;
+        mutedQuickBtn.classList.toggle('is-active', isMutedActive);
+        mutedQuickBtn.setAttribute('aria-pressed', isMutedActive ? 'true' : 'false');
+        mutedQuickBtn.disabled = busy;
+        const hasColEdits = hasColorEdits(color);
+        resetColorBtn.classList.toggle('hidden', !hasColEdits);
+        resetColorBtn.disabled = busy || !hasColEdits;
+
         if (isSize) renderSizeSummary();
 
         if (!cropCheck.ok) {
@@ -2779,7 +3005,7 @@
           }
         }
 
-        const hasEdits = hasMemeEdits({ boxes, rotate, crop, output });
+        const hasEdits = hasMemeEdits({ boxes, rotate, crop, color, output });
         const canApply = cropCheck.ok && (hasEdits || hadExistingMeme);
         applyBtn.disabled = busy || !canApply;
         downloadBtn.disabled = busy || !cropCheck.ok;
@@ -2873,7 +3099,7 @@
       function setMode(next) {
         if (next === mode) return;
         hideGuides();
-        if (next === 'text' || next === 'size') {
+        if (next === 'text' || next === 'color' || next === 'size') {
           if (!currentCropValidation().ok) return;
           autoCropNotice = false;
         }
@@ -3186,6 +3412,7 @@
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, cw, ch);
         ctx.drawImage(surf, 0, 0, cw, ch);
+        if (color) applyColorFilterToCanvas(ctx, cw, ch, color);
 
         const c = currentCropNorm();
         const fx = Math.round(c.x * cw);
@@ -3225,6 +3452,7 @@
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, cw, ch);
         ctx.drawImage(surf, cropRect.sx, cropRect.sy, cropRect.sw, cropRect.sh, 0, 0, cw, ch);
+        if (color) applyColorFilterToCanvas(ctx, cw, ch, color);
 
         // Draw captions in true export coordinates (out.width x out.height) scaled
         // onto the preview canvas so line breaks and stroke weight match export 1:1.
@@ -3279,16 +3507,20 @@
           // output dimensions so downscale sharpness is immediately visible when zoomed.
           if (!sizeFallbackCanvas || sizeFallbackCanvas.width !== out.width || sizeFallbackCanvas.height !== out.height) {
             sizeFallbackCanvas = makeSurface(out.width, out.height, false);
-            sizeFallbackCtx = sizeFallbackCanvas.getContext('2d');
+            sizeFallbackCtx = sizeFallbackCanvas.getContext('2d', { willReadFrequently: true }) || sizeFallbackCanvas.getContext('2d');
           }
           const surf = getRotatedSurface();
           sizeFallbackCtx.setTransform(1, 0, 0, 1, 0, 0);
           sizeFallbackCtx.clearRect(0, 0, out.width, out.height);
+          sizeFallbackCtx.drawImage(surf, cropRect.sx, cropRect.sy, cropRect.sw, cropRect.sh, 0, 0, out.width, out.height);
+          if (color) applyColorFilterToCanvas(sizeFallbackCtx, out.width, out.height, color);
           if (!isAnimatedGif && currentEffectiveFormat() === 'image/jpeg' && sourceHasAlpha) {
+            sizeFallbackCtx.save();
+            sizeFallbackCtx.globalCompositeOperation = 'destination-over';
             sizeFallbackCtx.fillStyle = '#ffffff';
             sizeFallbackCtx.fillRect(0, 0, out.width, out.height);
+            sizeFallbackCtx.restore();
           }
-          sizeFallbackCtx.drawImage(surf, cropRect.sx, cropRect.sy, cropRect.sw, cropRect.sh, 0, 0, out.width, out.height);
           drawMeme(sizeFallbackCtx, null, out.width, out.height, boxes, {
             showPlaceholders: false,
             skipClear: true,
@@ -3346,7 +3578,7 @@
 
       function drawNow() {
         if (closed) return;
-        const ctx = canvas.getContext('2d');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true }) || canvas.getContext('2d');
         if (!ctx) return;
         if (mode === 'crop') drawCropStage(ctx);
         else if (mode === 'size') drawSizeStage(ctx);
@@ -3527,7 +3759,69 @@
 
       textTabBtn.addEventListener('click', () => setMode('text'));
       cropTabBtn.addEventListener('click', () => setMode('crop'));
+      colorTabBtn.addEventListener('click', () => setMode('color'));
       sizeTabBtn.addEventListener('click', () => setMode('size'));
+
+      // ---- Colorizer event wiring ----
+      function applyColorPatch(patch, immediate) {
+        const merged = Object.assign({}, color || {}, patch || {});
+        color = normalizeColor(merged);
+        syncControls();
+        if (immediate) drawNow();
+        else scheduleDraw();
+      }
+
+      satInput.addEventListener('input', () => {
+        if (busy) return;
+        const sat = Math.round(clamp(Number(satInput.value), MIN_SATURATION, MAX_SATURATION));
+        applyColorPatch({ saturation: sat }, false);
+      });
+      satInput.addEventListener('change', () => {
+        if (busy) return;
+        const sat = Math.round(clamp(Number(satInput.value), MIN_SATURATION, MAX_SATURATION));
+        applyColorPatch({ saturation: sat }, true);
+      });
+
+      for (const b of toneBtns) {
+        b.addEventListener('click', () => {
+          if (b.disabled) return;
+          const toneId = b.dataset.tone;
+          applyColorPatch({ tone: toneId === 'none' ? null : toneId }, true);
+        });
+      }
+
+      bwQuickBtn.addEventListener('click', () => {
+        if (bwQuickBtn.disabled) return;
+        const curSat = (color && color.saturation != null) ? color.saturation : DEFAULT_SATURATION;
+        const curTone = (color && color.tone) || 'none';
+        if (curSat === 0 && curTone === 'none') {
+          color = null;
+        } else {
+          color = normalizeColor({ saturation: 0, tone: 'none' });
+        }
+        syncControls();
+        drawNow();
+      });
+
+      mutedQuickBtn.addEventListener('click', () => {
+        if (mutedQuickBtn.disabled) return;
+        const curSat = (color && color.saturation != null) ? color.saturation : DEFAULT_SATURATION;
+        const curTone = (color && color.tone) || 'none';
+        if (curSat === 40 && curTone === 'none') {
+          color = null;
+        } else {
+          color = normalizeColor({ saturation: 40, tone: 'none' });
+        }
+        syncControls();
+        drawNow();
+      });
+
+      resetColorBtn.addEventListener('click', () => {
+        if (busy) return;
+        color = null;
+        syncControls();
+        drawNow();
+      });
 
       // ---- Size & compression event wiring ----
       zoomBar.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -3758,7 +4052,7 @@
         busy = true;
         syncControls();
         try {
-          const state = serializeMemeState(boxes, { rotate, crop, output });
+          const state = serializeMemeState(boxes, { rotate, crop, color, output });
           const rendered = await renderMemeBlob(sourceBlob, state, {
             mimeHint: sourceMime,
             decodedGif: isAnimatedGif ? decodedGif : null,
@@ -3798,7 +4092,7 @@
       applyBtn.addEventListener('click', async () => {
         if (busy || !currentCropValidation().ok) return;
         errEl.textContent = '';
-        const state = serializeMemeState(boxes, { rotate, crop, output });
+        const state = serializeMemeState(boxes, { rotate, crop, color, output });
         if (!hasMemeEdits(state)) {
           if (hadExistingMeme) {
             busy = true;
@@ -3962,8 +4256,8 @@
         pointerDownInsideCard = false;
         if (e.target !== backdrop || busy || dragJustEnded || startedInside) return;
         // Clicking the dim space beside Memeify must never wipe out unapplied text,
-        // box edits, crop, rotation, or size/compression — keep the user's place and point at Apply/Cancel.
-        if (hasUnsavedChanges({ boxes, rotate, crop, output }, baselineState)) {
+        // box edits, crop, rotation, color, or size/compression — keep the user's place and point at Apply/Cancel.
+        if (hasUnsavedChanges({ boxes, rotate, crop, color, output }, baselineState)) {
           showDismissGuardNotice();
           return;
         }
@@ -4019,6 +4313,10 @@
     MIN_SIZE_ZOOM,
     MAX_SIZE_ZOOM,
     SIZE_ZOOM_STEPS,
+    DEFAULT_SATURATION,
+    MIN_SATURATION,
+    MAX_SATURATION,
+    COLOR_TONES,
     isMemeable,
     isGifBytes,
     decodeGif,
@@ -4030,6 +4328,9 @@
     rotateCropRect,
     croppedPixelRect,
     exportDimensions,
+    normalizeColor,
+    hasColorEdits,
+    applyColorFilter,
     normalizeOutput,
     hasOutputEdits,
     minAllowedMaxEdge,
