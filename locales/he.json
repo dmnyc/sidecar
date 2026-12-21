@@ -3189,5 +3189,6 @@
   "No replays found.": "לא נמצאו שידורים חוזרים.",
   "{{count}} stream ended without a replay_one": "{{count}} שידור הסתיים ללא שידור חוזר",
   "{{count}} stream ended without a replay_two": "{{count}} שידורים הסתיימו ללא שידור חוזר",
-  "{{count}} stream ended without a replay_other": "{{count}} שידורים הסתיימו ללא שידור חוזר"
+  "{{count}} stream ended without a replay_other": "{{count}} שידורים הסתיימו ללא שידור חוזר",
+  "Watch in the panel": "צפייה בלוח הצד"
 }

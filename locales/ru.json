@@ -3296,5 +3296,6 @@
   "{{count}} stream ended without a replay_few": "{{count}} трансляции завершились без повтора",
   "{{count}} stream ended without a replay_many": "{{count}} трансляций завершились без повтора",
   "{{count}} stream ended without a replay_one": "{{count}} трансляция завершилась без повтора",
-  "{{count}} stream ended without a replay_other": "{{count}} трансляции завершились без повтора"
+  "{{count}} stream ended without a replay_other": "{{count}} трансляции завершились без повтора",
+  "Watch in the panel": "Смотреть в боковой панели"
 }

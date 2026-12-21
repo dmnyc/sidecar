@@ -3189,5 +3189,6 @@
   "No replays found.": "Aucun enregistrement trouvé.",
   "{{count}} stream ended without a replay_many": "{{count}} diffusions terminées sans enregistrement",
   "{{count}} stream ended without a replay_one": "{{count}} diffusion terminée sans enregistrement",
-  "{{count}} stream ended without a replay_other": "{{count}} diffusions terminées sans enregistrement"
+  "{{count}} stream ended without a replay_other": "{{count}} diffusions terminées sans enregistrement",
+  "Watch in the panel": "Regarder dans le panneau latéral"
 }

@@ -525,6 +525,56 @@
     } finally { watchHandoff = false; }
   }
   watchTab?.addEventListener('click', () => { watchInTab(); });
+  // BACK FROM THE TAB (watch.js, Watch in the panel). The tab opens this panel, leaves the
+  // video in session storage the way this panel left it for the tab, and closes. Taken once,
+  // by this window's panel, under a minute old, when the player is on and unlocked (setEnabled
+  // and the lock view ask again). A stream comes back as the stream, host, chat and zaps with
+  // it, when its announcement still names the same video; otherwise the address alone plays.
+  // A replay or a video picks up where the tab was; a live stream joins at the live edge.
+  const WATCH_RETURN_KEY = 'sidecar_watch_return', WATCH_RETURN_TTL = 60 * 1000;
+  let watchReturnBusy = false;
+  async function takeWatchReturn() {
+    if (watchReturnBusy || !enabled || isLocked() || root.classList.contains('stream-approving')) return;
+    if (typeof chrome === 'undefined' || !chrome.storage?.session) return;
+    watchReturnBusy = true;
+    try {
+      const got = await chrome.storage.session.get(WATCH_RETURN_KEY).catch(() => ({}));
+      const req = got && got[WATCH_RETURN_KEY];
+      if (!req || typeof req !== 'object') return;
+      const win = await new Promise((resolve) => {
+        try { chrome.windows.getCurrent((w) => { void chrome.runtime.lastError; resolve(w ? w.id : null); }); } catch (_) { resolve(null); }
+      });
+      if (req.windowId != null && win != null && req.windowId !== win) return;
+      await chrome.storage.session.remove(WATCH_RETURN_KEY).catch(() => {});
+      if (!(Date.now() - (req.at || 0) < WATCH_RETURN_TTL)) return;
+      const position = req.kind !== 'live' && Number.isFinite(req.position) && req.position > 1 ? req.position : 0;
+      if (req.kind === 'yule') { playYule(); return; }
+      const url = SidecarStreams.httpsUrl(req.url);
+      if (!url) return;
+      const name = typeof req.title === 'string' ? req.title.slice(0, 300) : '';
+      const m = typeof req.address === 'string' ? /^30311:([a-f0-9]{64}):([^\n]{1,200})$/.exec(req.address) : null;
+      let item = null;
+      if (m) {
+        item = model.events.get(req.address) || null;
+        if (!item) {
+          const hints = (Array.isArray(req.relays) ? req.relays : []).filter((u) => typeof u === 'string' && /^wss:\/\/[^\s"'<>\\]{1,200}$/i.test(u)).slice(0, 6);
+          try { item = await findStream({ pubkey: m[1], identifier: m[2], relays: hints }); } catch (_) { item = null; }
+        }
+      }
+      if (!enabled || isLocked()) return;
+      if (item && (item.url === url || item.recording === url)) play(url, item.title || name, item.host, item);
+      else play(url, name);
+      if (position && selected && playingUrl === url) {
+        const run = generation;
+        video.addEventListener('loadedmetadata', () => { if (run === generation) { try { video.currentTime = position; } catch (_) {} } }, { once: true });
+      }
+    } finally { watchReturnBusy = false; }
+  }
+  if (typeof chrome !== 'undefined' && chrome.storage?.session && chrome.storage.onChanged) {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === 'session' && changes[WATCH_RETURN_KEY] && changes[WATCH_RETURN_KEY].newValue) takeWatchReturn();
+    });
+  }
   // Trusted only while the tab it names is there: a tab that crashed never cleared its flag,
   // and that flag must not light the icon until the browser restarts.
   const WATCH_PLAYING_KEY = 'sidecar_watch_playing';
@@ -4328,6 +4378,7 @@
     }
   }).observe(approval,{attributes:true,attributeFilter:['class']});
   if (lockView) new MutationObserver(() => {
+    if (!isLocked()) takeWatchReturn();
     if (isLocked()) {
       directory.hidden = true; disconnect();
       setFeedExpanded(false);
@@ -4390,7 +4441,7 @@
     }
     syncVisibility();
     if (toggle) toggle.checked = on;
-    layout();
+    layout();    if (on) takeWatchReturn();
   }
   // Listen before the initial read so a newer preference always wins.
   let preferenceRevision = 0;

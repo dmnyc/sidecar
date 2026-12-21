@@ -3296,5 +3296,6 @@
   "{{count}} stream ended without a replay_few": "{{count}} transmisje zakończone bez powtórki",
   "{{count}} stream ended without a replay_many": "{{count}} transmisji zakończonych bez powtórki",
   "{{count}} stream ended without a replay_one": "{{count}} transmisja zakończona bez powtórki",
-  "{{count}} stream ended without a replay_other": "{{count}} transmisji zakończonej bez powtórki"
+  "{{count}} stream ended without a replay_other": "{{count}} transmisji zakończonej bez powtórki",
+  "Watch in the panel": "Oglądaj w panelu bocznym"
 }

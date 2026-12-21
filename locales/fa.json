@@ -3082,5 +3082,6 @@
   "Ended without a replay": "پایان‌یافته بدون پخش مجدد",
   "No replays found.": "پخش مجددی پیدا نشد.",
   "{{count}} stream ended without a replay_one": "{{count}} پخش بدون امکان پخش مجدد پایان یافت",
-  "{{count}} stream ended without a replay_other": "{{count}} پخش بدون امکان پخش مجدد پایان یافت"
+  "{{count}} stream ended without a replay_other": "{{count}} پخش بدون امکان پخش مجدد پایان یافت",
+  "Watch in the panel": "تماشا در پنل کناری"
 }

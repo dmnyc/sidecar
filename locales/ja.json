@@ -2975,5 +2975,6 @@
   "Replays": "リプレイ",
   "Ended without a replay": "リプレイなしで終了",
   "No replays found.": "リプレイはありません。",
-  "{{count}} stream ended without a replay_other": "リプレイなしで終了したストリーム{{count}}件"
+  "{{count}} stream ended without a replay_other": "リプレイなしで終了したストリーム{{count}}件",
+  "Watch in the panel": "サイドパネルで視聴"
 }

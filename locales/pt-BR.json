@@ -3189,5 +3189,6 @@
   "No replays found.": "Nenhuma gravação encontrada.",
   "{{count}} stream ended without a replay_many": "{{count}} transmissões encerradas sem gravação",
   "{{count}} stream ended without a replay_one": "{{count}} transmissão encerrada sem gravação",
-  "{{count}} stream ended without a replay_other": "{{count}} transmissões encerradas sem gravação"
+  "{{count}} stream ended without a replay_other": "{{count}} transmissões encerradas sem gravação",
+  "Watch in the panel": "Assistir no painel lateral"
 }

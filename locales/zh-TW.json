@@ -2975,5 +2975,6 @@
   "Replays": "重播",
   "Ended without a replay": "已結束，無重播",
   "No replays found.": "找不到重播。",
-  "{{count}} stream ended without a replay_other": "{{count}} 個串流已結束且無重播"
+  "{{count}} stream ended without a replay_other": "{{count}} 個串流已結束且無重播",
+  "Watch in the panel": "在側邊面板中觀看"
 }
