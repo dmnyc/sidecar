@@ -5034,7 +5034,6 @@
   // Both halves, because one number hides the work. "48.9k seen, 9.3k in your network"
   // says what the threshold is actually doing; "9.3k" alone could be anything.
   let _wotSeen = 0;
-  let _wotQualified = 0;
   let _wotDone = 0;   // follows expanded so far
   let _wotTotal = 0;  // follows to expand
   // Which build is the live one. Cancel and Retry move it on, and a build that is no longer
@@ -5174,7 +5173,6 @@
     _wotState = 'ready';
     _wotCount = _wotSet.size;
     _wotSeen = saved.seen || 0;
-    _wotQualified = saved.qualified || 0;
     renderWotStatus();
     wotLog('info', wotWho(pubkey) + ': kept network read back, ' + _wotSet.size + ' people, built ' + Math.round((Date.now() - saved.ts) / 60000) + ' min ago');
     return _wotSet;
@@ -5413,7 +5411,6 @@
         _wotState = res.set.size ? 'ready' : 'empty';
         _wotCount = res.set.size;
         _wotSeen = res.seen;
-        _wotQualified = res.qualified;
         renderWotStatus();
         return _wotSet;
       } catch (err) {
@@ -5515,7 +5512,6 @@
     _wotState = 'idle';
     _wotCount = 0;
     _wotSeen = 0;
-    _wotQualified = 0;
     _wotDone = 0;
     _wotTotal = 0;
   }
@@ -7731,8 +7727,8 @@
   // Polls moved to composer-core so the expanded tab can compose one too; the panel
   // takes them back off the same object it takes the rest of the write side from.
   const {
-    POLL_KIND, POLL_SINGLE, POLL_MULTIPLE, POLL_DEFAULT_SECS, POLL_DURATIONS,
-    pollOptionId, newPollDraft, pollEndsAtFor, pollDraftOptions, pollDraftIsPostable,
+    POLL_KIND, POLL_MULTIPLE,
+    pollEndsAtFor, pollDraftOptions, pollDraftIsPostable,
     buildPollTags, buildPollEditor,
   } = window.SidecarCore;
   const { buildGifPicker, buildEmojiPicker, composeToolBtn, buildMoreOptionsMenu } = window.SidecarCore;
@@ -9819,13 +9815,6 @@
   // Expanding the same row twice, or two reactions to the same note, must not each cost
   // a relay round trip — that is the common shape of a busy notification list.
   const _noteCache = new Map(); // id → event | null (null = asked, nothing came back)
-
-  // The note a message points to, when the message is nothing but a link to it: nostr:note1…
-  // or nevent1…, or a client's address for one (njump.to/nevent1…, …/e/note1…). Its id, or
-  // null for anything that says something of its own.
-  function noteLinkOnly(text) {
-    return self.SidecarSpamCheck ? self.SidecarSpamCheck.noteLinkOnly(text, NT) : null;
-  }
 
 
   async function fetchNoteById(id) {
@@ -17048,8 +17037,6 @@
 
   async function renderSettings() {
     // version + update check
-    const build = window.SIDECAR_BUILD || {};
-    const ver = build.version || (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || '';
     $('settings-version').textContent = buildVersionText(true);
     $('check-update-status').textContent = '';
 
@@ -18736,7 +18723,6 @@
     const secs = Math.min(3600, Math.max(30, Number(retryAfter) || 60));
     naCooldownUntil = Date.now() + secs * 1000;
   }
-  const naName = (p) => p.display_name || p.preferred_name || p.name || null;
 
   // Global username search → [{pubkey, name, picture}]. Returns [] on any failure, and
   // after one backs off for a short while rather than waiting out a timeout per keystroke.
@@ -19248,22 +19234,6 @@
     });
   }
 
-  // Resolve a kind:0 display name for an npub (best-effort, for the About credit).
-  async function fetchProfileName(npub) {
-    try {
-      const hex = NT.nip19.decode(npub).data;
-      const ev = await Promise.race([
-        poolGetProfile(await relayUrls(false), hex),
-        new Promise((r) => setTimeout(() => r(null), 5000)),
-      ]);
-      if (!ev) return null;
-      const c = JSON.parse(ev.content);
-      return c.display_name || c.name || null;
-    } catch (_) {
-      return null;
-    }
-  }
-
   // The hints are relays that ACCEPTED the note. They were the first two write relays, accepted
   // or not, so the banner's link could send a client first to a relay that had refused it.
   async function neventFor(signed, accepted) {
@@ -19486,12 +19456,12 @@
   // The editor itself lives in composer-core.js so the expanded composer page can build
   // one. Its collaborators do not: they are this panel's, so they are handed in here.
   const {
-    serializeEditor, hydrateEditorFromText, createMentionEditor,
+    createMentionEditor,
     renderNotePreview, uploadMedia, minePow, powCancel, resolveClient,
     showPostCountdown, splitGlyphs, ironDiceStyle,
-    resolveQuotePreviews, sha256Hex, glyphBeat, relTime, quoteSnippet, firstQuoteImage,
+    relTime, quoteSnippet,
     powSetting, postCountdownSetting, savePostCountdownSetting,
-    renderNoteText, renderLinkCard, resolveMentions, embedRef, tryBlossomFirst,
+    renderNoteText, renderLinkCard, resolveMentions, tryBlossomFirst,
     paintCountdownNum, buildQuoteBlock, checkPastedQuote,
     createAccountPicker, ownerSignMsg, stageMedia, finalizeMedia, uploadStagedNow,
   } = window.SidecarCore.installComposer({
@@ -24232,7 +24202,6 @@
     return out;
   }
   async function fillHighlights(pane, gone, tab) {
-    const pubkey = state.activePubkey;
     const setCount = (n) => setTabCount(tab, n);
     const quote = pickQuote();
     const paint = async (evs, quick) => {
@@ -24344,7 +24313,6 @@
     try { return new URL(scope[1]).host; } catch (_) { return ''; }
   }
   async function fillComments(pane, gone, tab) {
-    const pubkey = state.activePubkey;
     const setCount = (n) => setTabCount(tab, n);
     const quote = pickQuote();
     const paint = async (evs, quick) => {
@@ -24517,7 +24485,6 @@
     return page.evs;
   }
   async function fillReactions(pane, gone, tab) {
-    const pubkey = state.activePubkey;
     const setCount = (n) => setTabCount(tab, n);
     const quote = pickQuote();
     const client = await preferredClient();
@@ -31158,7 +31125,7 @@
 
     const feeRow = h('div', { className: 'btc-sweep-fees' });
     const feeChips = {};
-    for (const [key, label, rateKey] of FEE_TIERS) {
+    for (const [key, label] of FEE_TIERS) {
       const chip = h('button', { type: 'button', className: 'btc-sweep-fee-chip' + (key === feeChoice ? ' active' : '') }, [
         h('span', { textContent: label() }),
       ]);

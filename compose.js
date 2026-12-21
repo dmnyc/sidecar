@@ -728,7 +728,6 @@
     const secs = Math.min(3600, Math.max(30, Number(retryAfter) || 60));
     naCooldownUntil = Date.now() + secs * 1000;
   }
-  const naName = (p) => p.display_name || p.preferred_name || p.name || null;
 
   // Global username search → [{pubkey, name, picture}]. Returns [] on any failure, and
   // after one backs off for a short while rather than waiting out a timeout per keystroke.
@@ -2179,14 +2178,6 @@
     forgetRelay: (pubkey, removed) => relayDrafts.forget(pubkey, removed),
     mentionEditor: (opts) => composer.createMentionEditor(opts),
     neventFor: (signed, relays) => neventFor(signed, relays),
-    // The account's chosen reader for a note, as the note receipt links it: { href, label }.
-    readerLink: async (signed, accepted) => {
-      try {
-        const settings = await call({ type: 'SIDECAR_GET_SETTINGS' });
-        const client = composer.resolveClient(settings, signed.pubkey || activePostPubkey());
-        return { href: client.url(await neventFor(signed, accepted)), label: client.label };
-      } catch (_) { return null; }
-    },
     showPosted: (signed, report, extra) => showPosted(signed, report, 'longform', extra),
     findOwn: findOwnLongform,
     pubkey: () => activePostPubkey(),
