@@ -78,7 +78,7 @@ function harness({ own = null, siblings = SIBS, decryptTable = {} } = {}) {
   };
   vm.createContext(ctx);
   vm.runInContext(
-    lift(/async function backupReadRelays\(\)\s*\{[\s\S]*?\n  \}/, 'backupReadRelays') + '\n' +
+    lift(/async function backupReadRelays\([^)]*\)\s*\{[\s\S]*?\n  \}/, 'backupReadRelays') + '\n' +
     lift(/const BACKUP_READ_CAP_MS = \d+;/, 'BACKUP_READ_CAP_MS') + '\n' +
     lift(/const NWC_BACKUP_SIBLINGS = \[[\s\S]*?\];/, 'NWC_BACKUP_SIBLINGS') + '\n' +
     lift(/async function fetchSiblingBackups\(\)\s*\{[\s\S]*?\n  \}/, 'fetchSiblingBackups') + '\n' +

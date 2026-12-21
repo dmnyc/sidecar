@@ -6819,8 +6819,11 @@ window.SidecarCore = (function () {
   //   NT               nostr-tools
   //   query(relays, filter) -> { events, answered, complete }
   //   publish(relays, signed) -> resolves when at least one relay took it, else throws
-  //   readRelays()     where the account's 10013 is looked for
-  //   writeRelays()    where a new 10013 is published: the account's write relays
+  //   readRelays(pubkey)   where the account's 10013 is looked for
+  //   writeRelays(pubkey)  where a new 10013 is published: the account's write relays.
+  //                    Both are asked for the account the work started for, never the
+  //                    one active by the time they answer: a switch mid-way must not read
+  //                    or publish this account's drafts on another account's relays.
   //   setupRelays()    the relays offered as private ones when there are none
   //   knownRelayList(pubkey)  optional: the NIP-65 list the page already holds for the
   //                    account (even a stale one), or null. Counts as a list that exists.
@@ -6869,7 +6872,7 @@ window.SidecarCore = (function () {
     async function privateRelays(pubkey, fresh) {
       if (!fresh && known.has(pubkey)) { trust(known.get(pubkey)); return { status: 'ok', relays: known.get(pubkey) }; }
       let read;
-      try { read = await io.readRelays(); } catch (_) { return { status: 'unreachable' }; }
+      try { read = await io.readRelays(pubkey); } catch (_) { return { status: 'unreachable' }; }
       const { events, answered, complete } = await io.query(read, { kinds: [PRIVATE_RELAYS_KIND], authors: [pubkey] });
       const ev = (events || []).filter((e) => e && e.pubkey === pubkey && e.kind === PRIVATE_RELAYS_KIND)
         .sort((a, b) => (b.created_at - a.created_at) || (a.id < b.id ? 1 : -1))[0];
@@ -6891,7 +6894,7 @@ window.SidecarCore = (function () {
     async function draftRelays(pubkey, fresh) {
       const pr = await privateRelays(pubkey, fresh);
       let writes = [];
-      try { writes = (await io.writeRelays()) || []; } catch (_) { writes = []; }
+      try { writes = (await io.writeRelays(pubkey)) || []; } catch (_) { writes = []; }
       const seen = new Set();
       const relays = [];
       for (const u of [...(pr.status === 'ok' ? pr.relays : []), ...writes]) {
@@ -6910,7 +6913,7 @@ window.SidecarCore = (function () {
       if (!list.length) throw new Error(t('No relays configured (add some in Settings)'));
       const content = await encrypt(pubkey, JSON.stringify(list.map((u) => ['relay', u])));
       const signed = await sign({ kind: PRIVATE_RELAYS_KIND, created_at: nowSecs(), tags: [], content }, pubkey);
-      await io.publish(await io.writeRelays(), signed);
+      await io.publish(await io.writeRelays(pubkey), signed);
       known.set(pubkey, list);
       trust(list);
       return list;
@@ -6928,7 +6931,7 @@ window.SidecarCore = (function () {
         if (known) return { status: 'ok' };
       }
       let read;
-      try { read = await io.readRelays(); } catch (_) { return { status: 'unreachable' }; }
+      try { read = await io.readRelays(pubkey); } catch (_) { return { status: 'unreachable' }; }
       const { events, answered, complete } = await io.query(read, { kinds: [10002], authors: [pubkey] });
       const got = events || [];
       if (got.some((e) => e && e.pubkey === pubkey && e.kind === 10002)) return { status: 'ok' };
@@ -7005,6 +7008,11 @@ window.SidecarCore = (function () {
     // when the blank lands, hidden from the list while it is waiting, and tried again
     // whenever the list is read. Only the d and its time are kept, which the relays
     // already show; a copy saved again after it (by another app, later) is shown again.
+    //
+    // KEPT AFTER THE BLANK LANDS, marked sent, for as long as a relay keeps a draft. A blank
+    // lands when any one relay takes it; one that was offline just then still holds the old
+    // copy, and on a read where only it answers, the deleted draft was back. Kept, it is
+    // still the line nothing at or before it crosses, and it is not sent again.
     // Kept where the page says (io.goneStore, relayGoneStore over the extension's local
     // storage), so a tab that posts and closes leaves it for the panel to finish; in memory
     // for a page that gives none.
@@ -7017,6 +7025,14 @@ window.SidecarCore = (function () {
       list.push({ d: ptr.d, k: ptr.k || 1, at: ptr.at || 0, ...(ptr.wide ? { wide: true } : {}), gone: nowSecs() });
       // The oldest go first past the cap, and any older than a relay keeps a draft for.
       g[pubkey] = list.filter((x) => nowSecs() - (x.gone || 0) < RELAY_DRAFT_TTL_SECS).slice(-GONE_MAX);
+      await goneStore.set(g);
+    }
+    async function markSent(pubkey, d) {
+      const g = await goneStore.get();
+      if (!Array.isArray(g[pubkey])) return;
+      g[pubkey] = g[pubkey].map((x) => (x && x.d === d ? { ...x, sent: nowSecs() } : x))
+        .filter((x) => x && nowSecs() - (x.gone || 0) < RELAY_DRAFT_TTL_SECS);
+      if (!g[pubkey].length) delete g[pubkey];
       await goneStore.set(g);
     }
     async function unmarkGone(pubkey, d) {
@@ -7061,7 +7077,7 @@ window.SidecarCore = (function () {
       await markGone(pubkey, ptr);
       try {
         await blank(pubkey, ptr);
-        await unmarkGone(pubkey, ptr.d);
+        await markSent(pubkey, ptr.d);
         return true;
       } catch (_) {
         try { if (io.warn) io.warn(t('The copy on your relays could not be removed.')); } catch (_) {}
@@ -7086,6 +7102,7 @@ window.SidecarCore = (function () {
       let answered = false;
       await Promise.all(relays.map(async (url) => {
         let until = null;
+        const relaySeen = new Set();
         for (let page = 0; page < MAX_PAGES; page++) {
           const filter = { kinds: [RELAY_DRAFT_KIND], authors: [pubkey], limit: PAGE };
           if (until !== null) filter.until = until;
@@ -7094,12 +7111,17 @@ window.SidecarCore = (function () {
           if (!res || !res.answered) break;
           answered = true;
           const got = res.events || [];
+          // NEW TO THIS RELAY decides whether to page on; new to all of them decides what is
+          // kept. One count for both let a relay whose first page repeated another's stop
+          // there, and the older drafts and blanks only it held were never read.
           let fresh = 0;
           for (const ev of got) {
-            if (!ev || seen.has(ev.id)) continue;
+            if (!ev || relaySeen.has(ev.id)) continue;
+            relaySeen.add(ev.id);
+            fresh++;
+            if (seen.has(ev.id)) continue;
             seen.add(ev.id);
             events.push(ev);
-            fresh++;
           }
           // Short, or nothing new (a boundary second held by more events than a page): done.
           if (got.length < FULL || !fresh) break;
@@ -7165,10 +7187,11 @@ window.SidecarCore = (function () {
       const items = opened.items.map((it) => ({ ...it, wide: true })).filter((it) => !held(it));
       for (const w of gone) {
         const live = opened.items.find((it) => it.d === w.d);
-        // Still there as it was: blanked again. Gone already, or saved again since (a newer
-        // draft under the same d, shown above): nothing left to do, and it is struck off.
-        if (live && held(live)) blank(pubkey, w).then(() => unmarkGone(pubkey, w.d)).catch(() => {});
-        else unmarkGone(pubkey, w.d).catch(() => {});
+        // Saved again since (a newer draft under the same d, shown above): somebody's newer
+        // draft, and the line is struck off. Still there as it was and never blanked: blanked
+        // now. Otherwise it stays as it is, the line held until it expires.
+        if (live && !held(live)) unmarkGone(pubkey, w.d).catch(() => {});
+        else if (live && !w.sent) blank(pubkey, w).then(() => markSent(pubkey, w.d)).catch(() => {});
       }
       const unopenable = opened.unopenable;
       const out = { status: 'ok', relays, items, otherKinds, otherKindCounts, unopenable, reconciled };
@@ -7209,6 +7232,11 @@ window.SidecarCore = (function () {
       if (all[entry.key]) {
         all[entry.key] = { ...all[entry.key], relay: ptr };
         await writeStore(all);
+      } else {
+        // DELETED (or posted) WHILE IT WAS SAVING: the copy that just went out has nothing
+        // here pointing at it, so nothing would ever blank it, and it would turn up in "On
+        // your relays" as a draft still to post. It goes the way a deleted one does.
+        await forget(pubkey, { relay: ptr });
       }
       return ptr;
     }

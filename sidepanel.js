@@ -7529,8 +7529,9 @@
     call, NT,
     query: (relays, filter) => poolQueryAnswered(relays, filter, { capMs: 8000 }),
     publish: (relays, signed) => publishToRelays(relays, signed),
-    readRelays: () => backupReadRelays(),
-    writeRelays: () => postRelays(),
+    // For the account the work started for (the core names it), not whoever is active now.
+    readRelays: (pubkey) => backupReadRelays(pubkey),
+    writeRelays: (pubkey) => postRelays(pubkey),
     // A list the panel already holds for the account, even a stale one, is a list that exists.
     knownRelayList: async (pubkey) => (await getNip65Info(pubkey)).list || null,
     relayListChanged: (pubkey) => { nip65Cache.delete(pubkey); nip65FetchedAt.delete(pubkey); refreshAuthRelays(pubkey).catch(() => {}); },
@@ -24746,9 +24747,10 @@
   // off they are left out, since those are the relays the account asked to stop using.
   // An unresolved list in that mode throws (RelayListUnavailable), which callers read as
   // "couldn't check" rather than "no backup".
-  async function backupReadRelays() {
-    const urls = [...(await postRelays())];
-    if (!(await nip65OnlyFor(state.activePubkey))) urls.push(...(await relayUrls(false)));
+  async function backupReadRelays(forPubkey) {
+    const pk = forPubkey || state.activePubkey;
+    const urls = [...(await postRelays(pk))];
+    if (!(await nip65OnlyFor(pk))) urls.push(...(await relayUrls(false)));
     return [...new Set(urls.map(normalizeRelay))];
   }
 
