@@ -1193,6 +1193,14 @@
         const label = els.unlock.querySelector('label');
         if (label) label.textContent = t('Enter your PIN or passphrase: first unlock since your browser started');
       }
+      // Just updated: that is what locked it, so that is the reason given. The worker keeps
+      // the version until the first unlock (UPDATED_UNLOCK_KEY in background.js). Mirrors
+      // the panel's approval card.
+      chrome.storage.local.get('unlockAfterUpdate').then((o) => {
+        const v = o && o.unlockAfterUpdate;
+        const label = els.unlock.querySelector('label');
+        if (v && label) label.textContent = t('Sidecar updated to {{version}}. Enter your PIN or passphrase to continue.', { version: v });
+      }).catch(() => {});
       setTimeout(() => els.pin.focus(), 50);
     }
 
