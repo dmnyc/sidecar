@@ -1,9 +1,14 @@
 # Podcasts: plan
 
 Status: a plan. Nothing here is built yet. The decisions below were agreed with the
-maintainer. The open questions at the end are still open. Code references were
-checked against `main` at 1.20.5 (#836), and the NIP texts were read from
-`nostr-protocol/nips` on 18 December 2026.
+maintainer. The open questions at the end are still open.
+
+Last checked on 21 December 2026 against:
+
+- Sidecar `main` at 70a98d7 (#863): release 1.21.0, plus the work merged since;
+- `fountain-fm/fountain-skills` 1.38.0;
+- `nostr-protocol/nips` at 6de9d24;
+- `Podcastindex-org/podcast-namespace` at d4036dc.
 
 ## Why
 
@@ -16,70 +21,145 @@ Streaming sats means paying a show a few sats for every minute listened. Few app
 offer it, so it ships in the first release, even though that makes the release
 take longer.
 
-## Background: Fountain's GitHub
+1.21.0 makes this smaller than it was. The player now has an audio side (Music and
+Radio), timestamped comments, an encrypted favorites backup and a NIP-38 "now
+playing" status. Podcasts add feeds, a speed control, saved places and keysend
+payments on top of those.
+
+## Background: Fountain
 
 The [fountain-fm](https://github.com/fountain-fm) organization does not publish
-the Fountain app. It has four forks of Flutter plugins and one original repository,
-[`fountain-skills`](https://github.com/fountain-fm/fountain-skills) (MIT). That
-repository is an AI-agent plugin that helps podcasters cut episodes into social
-clips. Its API (`api.fountain.fm/v1`) needs a Fountain sign-in or a `fountain_` API
-key, so it cannot be a keyless source for Sidecar users.
+the Fountain app. On 21 December 2026 it had five public repositories, the same
+five as in October:
 
-One lesson carries over. Its `build-time-map.py` and `verify-content-alignment.py`
-exist because shows insert ads into the audio differently on each download, so the
-same second can hold different words each time. A saved position, chapter times and
-time-based payment splits can therefore land a few minutes off on those feeds.
-Nothing can fix that, so the player must not promise exact timing.
+- four forks of general-purpose Flutter plugins (passkeys, a downloader, keychain
+  storage and share intents);
+- one original repository, [`fountain-skills`](https://github.com/fountain-fm/fountain-skills)
+  (MIT, now 1.38.0, published by Fountain Labs Ltd).
+
+`fountain-skills` is an AI-agent plugin for podcasters. Since 1.32.0 (#122) it only
+sets up Fountain's own clip service. Fountain renders the clips on its servers, and
+the plugin's local clip producer was removed.
+
+- **Access:** the plugin reaches the Fountain API only through Fountain's MCP
+  server, with a Fountain sign-in (OAuth). The API-key route the skills described in
+  1.29.0 is gone from them.
+- **Tools:** every tool it names is for creators: projects, show connection, clip
+  search, and social posts and channels. It can also publish and edit episodes in
+  feeds that Fountain hosts.
+- **Nothing for a listener-side player.** Nothing in it, and nothing else in the
+  organization, helps Sidecar play podcasts or pay shows.
+- **Unread:** Fountain's API documentation (`fountain.fm/docs.md`) could not be read
+  from the session that wrote this plan, because its network did not allow
+  `fountain.fm`.
+
+One lesson carries over from the removed clip producer. At 1.29.0 (17e4e14), its
+`skills/fountain-clip-producer/modules/media/scripts/` held `build-time-map.py` and
+`verify-content-alignment.py`. They exist because shows insert ads into the audio
+differently on each download, so the same second can hold different words each
+time. A saved position, chapter times and time-based payment splits can therefore
+land a few minutes off on those feeds. Nothing can fix that, so the player must not
+promise exact timing.
 
 ## What Sidecar already has
 
-- **The player dock** (`streams.js`): one media element above the panel. Playback
-  continues while you move around Sidecar, lock it or approve a signature. Closing
-  the panel document stops playback (`docs/streaming/README.md`). hls.js loads on
-  the first HLS play.
-- **Keysend** (`background.js`, `payKeysendLocked`): builds its own preimage,
-  encodes the TLV records as hex for NIP-47, confirms the payment, books the
-  routing fee against the budget, and reserves the budget before spending, so a
-  multi-recipient split cannot overrun it.
-  - `boostagramFrom` reads the blip-0010 `action`.
-  - Stream ticks (`action: 'stream'`) already stay out of the payment captions.
-- **Wallet capability:** Sidecar offers keysend only when the wallet advertises
-  `pay_keysend`.
-- **Spending limits** (`wallet-budgets.js`): per account and per site, refilling
-  daily.
-- **Popup windows:** approvals open with `chrome.windows.create({ type: 'popup' })`.
-- **NIP-78 records:**
-  - Stream bookmarks are saved and restored explicitly
-    (`d=sidecar:stream-bookmarks`, merged by `mergeBookmarks` in `stream-core.js`).
-  - The unified settings sync (`settings-sync.js`, `d=sidecar:settings`) is
-    capped at 65,536 bytes. It syncs allowlisted preferences only, and by design
-    it never syncs WebLN budgets.
-- **NIP-38 status:** Sidecar writes only the `general` status. The comment above
-  `STATUS_KIND` in `sidepanel.js` says it skips `music` because "a signer has no
-  media player to read". With a podcast player, it has one.
+**The player** (`streams.js`)
+
+- One dock above the panel, with a video element and, since 1.21.0, an audio
+  element (`stream-audio`) for Music and Radio.
+- Playback continues while you move around Sidecar, lock it or approve a signature.
+  Closing the panel document stops it.
+- hls.js loads on the first HLS play. **Enable live video** in Settings turns off
+  Live, Music and Radio together.
+- The audio side has a queue, a seek bar, a volume saved on the device
+  (`sidecar_audio_volume`) and Media Session handlers: play, pause, previous, next,
+  and seek (except for radio). It has no speed control and no saved position.
+- **Music** (`music-core.js`) reads Nostr music tracks (kind 36787) and releases
+  (kind 34139), mostly from Wavlake.
+- **Radio** (`radio-core.js`) reads the Radio Browser directory and pasted `.pls` /
+  `.m3u` links. It plays HLS through hls.js and shows the song on air from ID3 tags
+  or the station's Icecast status page.
+
+**Safe fetching** (`radio-core.js`), which a feed reader should reuse:
+
+- https only, though a pasted or imported `http://` stream tries HTTPS first;
+- private and local network addresses refused (`SidecarPrivateHost`);
+- a playlist size cap (`MAX_PLAYLIST_BYTES`, 256 KiB);
+- requests with no cookies, no referrer and no cache.
+
+**Favorites.** Tracks and stations stay on the device unless the user chooses
+**Save to account**. That publishes one NIP-78 record, `d=sidecar:audio-favorites`
+(`music-core.js`):
+
+- the plaintext is `{ version: 1, songs, stations }`, capped at 60,000 bytes;
+- the decoder rejects any version but 1;
+- the encoder writes only `songs` and `stations`.
+
+**Track comments** (`stream-chat.js`) are NIP-22 kind 1111 events.
+
+- The root is scoped by `A`/`K`/`P` tags, the parent by `a`/`k`/`p`.
+- A `timestamp` tag (whole seconds, up to 86,400) ties each comment to the moment
+  it was written. Zaps on a track carry one too.
+
+**Share what I'm playing** (1.21.0) is an opt-in setting.
+
+- It publishes what Music or Radio is playing as the NIP-38 `music` status
+  (`musicStatusFields` in `streams.js`).
+- A track's status expires 30 seconds after the track would end. A station's
+  expires after 15 minutes and is renewed while it plays.
+- Stopping, or pausing for a minute, publishes the clear.
+
+**Watch in a tab** (#847, merged after 1.21.0) moves the video to a tab
+(`watch.html`), with fullscreen and picture-in-picture.
+
+- The panel hands over through `storage.session` and stops its own player.
+- A `BroadcastChannel` makes sure only one tab plays.
+- A replay or a file keeps its place.
+- It refuses Music and Radio: `watchInTab` returns early in either mode.
+- `watch.js` says plainly: "Nothing here pays."
+
+**Keysend** (`background.js`, `payKeysendLocked`):
+
+- builds its own preimage and encodes the TLV records as hex for NIP-47;
+- confirms the payment and books the routing fee against the budget;
+- reserves the budget before spending, so a multi-recipient split cannot overrun it;
+- `boostagramFrom` reads the blip-0010 `action`, and stream ticks
+  (`action: 'stream'`) already stay out of the payment captions;
+- keysend is offered only when the wallet advertises `pay_keysend`.
+
+None of this changed in 1.21.0.
+
+**Spending limits** (`wallet-budgets.js`) are per account and per site, and refill
+daily.
+
+**Settings sync** (`settings-sync.js`, `d=sidecar:settings`) shipped in 1.21.0.
+
+- Each setting keeps its newest edit across browsers (#839), and the record is
+  capped at 65,536 bytes.
+- It syncs allowlisted preferences only, `liveVideoEnabled` among them.
+- By design it never syncs budgets, Auto Zaps or wallet connections.
 
 ## Gaps
 
-- **Audio files take the HLS path.** The `isHls` test in `streams.js` treats any
-  URL that does not end in `.mp4`, `.webm` or `.ogv` as HLS. An `.mp3` or `.m4a`
-  enclosure is handed to hls.js as a playlist instead of being set as the
-  element's `src`.
 - **The panel cannot send a keysend payment.** The panel pays invoices with its
   own NWC client (`client.payInvoice`). Keysend exists only in `payKeysendLocked`,
   which assumes a website is asking: it checks `isInvoicesDisabled(host)` and
   reserves from that site's budget.
-- **Closing the panel stops playback.** That is fine for a livestream, but bad for
-  an hour-long episode.
+- **The audio player has no speed control and no saved position.**
+- **Closing the panel stops playback,** and Watch in a tab does not take audio yet.
 - **The wallet cannot pay while Sidecar is locked.** `getSwNwc` calls `KS.getNwc`,
   which requires the keystore to be unlocked. Playback continues while locked;
   payments cannot.
+- **A small, separate bug:** an audio file pasted into the Live address box still
+  goes to hls.js. The `isHls` test in `play()` treats anything that is not
+  `.mp4`, `.webm` or `.ogv` as HLS. Podcasts avoid it by playing through the audio
+  element, as Music and Radio do.
 
 ## Decisions
 
-1. **Playback.** Playback continues while Sidecar is locked, as it does today.
-   Closing the panel stops it, unless the user pops the player out into its own
-   window first. Sidecar saves each episode's place, so the user can resume after
-   closing.
+1. **Playback.** Playback continues while Sidecar is locked, as Music and Radio do
+   today. Closing the panel stops it, unless the user moves the player to a tab
+   first. Sidecar saves each episode's place, so the user can resume after closing.
 2. **Finding shows.**
    - Users paste a feed address, or import an OPML file. Sidecar can also export
      OPML.
@@ -97,22 +177,24 @@ Phases 1–4 are proposed as the first release.
 
 ### 1. Groundwork
 
-- **Audio routing.** Choose the player path from the enclosure's declared MIME
-  type, falling back to the file extension. Audio files are set as `src`
-  directly. Add a test that runs the routing code and fails on today's code.
-- **Audio layout.** Show the show or episode artwork instead of a black frame.
-  Add skip back, skip forward and a speed control.
+- **Play through the audio element** Music and Radio use, with the same seek bar,
+  volume and Media Session handlers. Add a speed control (`playbackRate`) and skip
+  back and forward.
+- **Saving the place.** Save the position every few seconds, on pause and when the
+  document closes (`pagehide`). Resume a few seconds back.
 - **One shared keysend function.** Both the web-page path and the panel call it,
   so the preimage, confirmation, fee and budget handling exist in one place, not
   two.
-- **Saving the place.** Save the position every few seconds, on pause and when the
-  document closes (`pagehide`). Resume a few seconds back.
+- **Fix the Live address box** separately (see Gaps), with a test that runs the
+  routing code and fails on today's code.
 
 ### 2. Feeds and playback
 
+- **A Podcasts tab** in the stream list beside Music and Radio, with the same
+  search and filter button (#856) and the same Favorites view.
 - **Adding shows.** Add a show by its feed address, and import and export OPML.
-- **A feed reader**, `podcast-core.js`, kept free of UI code like `stream-core.js`,
-  so tests can run it directly.
+- **A feed reader**, `podcast-core.js`, kept free of UI code like `music-core.js`
+  and `radio-core.js`, so tests can run it directly.
   - It reads:
     - the enclosure and its type;
     - `podcast:alternateEnclosure` (HLS goes to the bundled hls.js);
@@ -120,19 +202,18 @@ Phases 1–4 are proposed as the first release.
     - `podcast:chapters`, `podcast:transcript` and `podcast:person`;
     - `podcast:value`;
     - `podcast:valueTimeSplit`, parsed now and used later.
-  - Parsing uses `DOMParser`, so it runs in the panel or the pop-out window, not
-    in the service worker, which has no DOM. No new library is needed.
+  - Parsing uses `DOMParser`, so it runs in the panel or the tab, not in the
+    service worker, which has no DOM. No new library is needed.
+- **Fetching** reuses Radio's safe-fetch rules (see What Sidecar already has).
+  Feeds come straight from their own hosts (the extension already has
+  `https://*/*`), never through Podcast Index.
 - **Hostile feeds.** A feed is input written by someone else:
   - cap the size, the number of items and the fetch time;
   - show descriptions as text, never as HTML;
   - put `dir="auto"` on show and episode text, which is user-written content.
-- **Fetching.** Feeds come straight from their own hosts (the extension already has
-  `https://*/*`), never through Podcast Index.
-- **A Podcasts tab** in the radio-tower directory, playing in the same dock, so
-  lock, approvals and layout behave as they already do.
-- **Settings and privacy.** An **Enable podcasts** switch in Settings, and a
-  `PRIVACY.md` section. Feed and audio hosts see the user's address, and many
-  enclosures pass through tracking redirects.
+- **Privacy.** A `PRIVACY.md` section in the shape of the Music and Radio one. Feed
+  and audio hosts see the user's address, and many enclosures pass through tracking
+  redirects.
 - **The panel's rules apply.** All text goes through `t()` and `tn()`. Numbers,
   dates and durations go through `I18N`. Rows follow the narrow-panel rules in
   `CLAUDE.md`.
@@ -158,8 +239,8 @@ Phases 1–4 are proposed as the first release.
 
 - **Limits.** A sats-per-minute rate for each show, under a daily cap across all
   shows. The feed's `suggested` amount, a suggestion for each one-minute payment,
-  can prefill the rate. Rates and caps stay on the device and never sync: like
-  WebLN budgets, they are spend authorizations.
+  can prefill the rate. Rates and caps stay on the device and never sync: like the
+  budgets settings sync leaves out, they are spend authorizations.
 - **A budget key for the panel.** `wallet-budgets.js` is keyed by site host, so
   payments the panel makes need a key that cannot collide with a hostname.
 - **What counts as a minute.** The value spec calculates payments once per minute
@@ -184,14 +265,18 @@ Phases 1–4 are proposed as the first release.
 - **Wallets.** Offered only when the wallet advertises `pay_keysend`.
 - **Tests.** Run the accumulator and the split arithmetic with a fake clock.
 
-### 4. Pop-out player
+### 4. Podcasts in a tab
 
-- A popup window running a player page, opened the way approvals are.
-  `windows.create` also exists in Firefox, but this is untested there.
-- The panel hands over the episode and position, then shows "Playing in pop-out".
-- Only one window plays at a time. This coordination is new work:
-  `docs/streaming/README.md` says none exists.
-- Streaming sats run in whichever window is playing.
+This builds on Watch in a tab instead of a new popup window.
+
+- **Extend the hand-over to the audio element.** It refuses Music and Radio today,
+  so doing it for podcasts brings them along: one hand-over path for all audio.
+- **Carry the episode and its place** through `storage.session`, as a replay does.
+  The same `BroadcastChannel` keeps one player.
+- **Payments in the tab.** Streaming sats must keep running in the tab, but
+  `watch.js` is built on "Nothing here pays". The tab either pays, through the same
+  shared keysend function, or hands streaming back to a panel that is still open.
+  This is an open question.
 
 ### 5. Search
 
@@ -200,13 +285,15 @@ Phases 1–4 are proposed as the first release.
 
 ### 6. Nostr extras
 
-- An optional NIP-38 `music` status while playing. NIP-38 says its expiry should
-  be when the track will stop.
-- Episode comments as NIP-22 kind 1111 events, scoped with NIP-73 IDs
-  (`podcast:item:guid:<guid>`, `podcast:guid:<guid>`).
-- NIP-F4 shows as a second source alongside RSS. Their episodes are kind 54
+- **Share what I'm playing for podcasts.** Add episodes to `musicStatusFields`, as
+  "episode – show", with the same expiry rule as a track. The setting's text and
+  the `PRIVACY.md` section say Music and Radio today, so both change.
+- **Episode comments.** Reuse the track comments in `stream-chat.js`, keeping the
+  `timestamp` tag. The root scope becomes an external ID (`I`/`K` with the NIP-73
+  `podcast:item:guid:<guid>`) instead of an `A` address.
+- **NIP-F4 shows** as a second source alongside RSS. Their episodes are kind 54
   events with `audio` tags, and they carry no value split, so paying them would
-  mean zaps, not keysend.
+  mean zaps, as Music does, not keysend.
 
 ## Podcast Index: terms we work under
 
@@ -228,7 +315,7 @@ here.
 - **Registration (§4).** Use an address on a domain you control: free email
   providers are refused.
 - **User-Agent (§4).** Every request must identify the application honestly, such
-  as `Sidecar/1.20.5`. A generic library string or a browser string gets the
+  as `Sidecar/1.21.0`. A generic library string or a browser string gets the
   traffic rate-limited or blocked, and impersonating a browser is prohibited.
 - **Rate limits (§5)** are unpublished. Cache results.
 - **The dumps are free to use (§2).** Download, store and redistribute them, and
@@ -239,6 +326,9 @@ here.
 - **The maintainer's key is for development only.** Keep it in a local, untracked
   file and never commit it. Add an ignore rule when the dev tooling that reads it
   lands.
+- **Don't copy the GIF search pattern.** `composer-core.js` ships the
+  `gifs.nostr.build` key inside the extension, by that service's own arrangement.
+  Podcast Index §4 forbids doing the same with its key.
 - **The key never ships in the extension, and Sidecar never runs a pass-through
   server.** Shipping options that stay within the terms:
   1. **A static search file** built from the weekly dump, hosted as plain files and
@@ -251,13 +341,16 @@ here.
   3. **Users' own keys.** The key lives in the user's storage, not in the code.
      This suits power users only, because registration refuses free email
      addresses.
-- **The User-Agent has to be set with a browser rule.** In Chromium, `fetch`
-  silently drops a custom `User-Agent` header (see Verification). A
-  `declarativeNetRequest` session rule can set it. The rule must be scoped with
-  `initiatorDomains: [chrome.runtime.id]`, so web pages' requests to Podcast Index
-  never carry Sidecar's name. This needs a manifest permission:
-  `declarativeNetRequestWithHostAccess` is expected to add no install warning,
-  because Sidecar already has `https://*/*`, but that is unconfirmed.
+- **The User-Agent has to be set with a browser rule.**
+  - In Chromium, `fetch` silently drops a custom `User-Agent` header (see
+    Verification). That is what the comment in `composer-core.js` means by "an
+    extension cannot set its own User-Agent".
+  - A `declarativeNetRequest` session rule can set it, scoped with
+    `initiatorDomains: [chrome.runtime.id]` so web pages' requests to Podcast Index
+    never carry Sidecar's name.
+  - This needs a manifest permission. `declarativeNetRequestWithHostAccess` is
+    expected to add no install warning, because Sidecar already has `https://*/*`,
+    but that is unconfirmed.
 - **Lookups happen only when a user acts.** Results are cached, and checks for new
   episodes go to the feed hosts, never to Podcast Index.
 
@@ -290,23 +383,26 @@ Known OPML sources:
 
 **Nostr records.**
 
-- **Subscriptions: recommended in kind 10054 (open question).** NIP-51 now
-  defines kind 10054, "Favorite podcasts", with `url` tags for RSS feeds and `p`
-  tags for NIP-F4 shows. NIP-51 lets list entries be private, as NIP-44-encrypted
-  `.content`.
-  - Using it lets lists move between Nostr podcast apps, which also answers
-    "import from other apps" for those apps.
-  - This changes the earlier answer, which was to keep lists in NIP-78.
+- **Subscriptions: recommended in kind 10054 (open question).** NIP-51 defines kind
+  10054, "Favorite podcasts", with `url` tags for RSS feeds and `p` tags for
+  NIP-F4 shows. NIP-51 lets list entries be private, as NIP-44-encrypted
+  `.content`. Using it lets lists move between Nostr podcast apps.
+- **Why not add shows to `sidecar:audio-favorites`.** It would match Music and
+  Radio's Save to account, but the format traps it:
+  - a version 2 would make every older Sidecar's restore fail, because the decoder
+    rejects any version but 1;
+  - a `shows` field kept at version 1 would be erased the next time an older Sidecar
+    saves, because the encoder writes only `songs` and `stations`.
 - **Queue and progress** have no standard, so they go in NIP-78 records
   (`d=sidecar:podcast-queue`, `d=sidecar:podcast-progress`).
   - They are separate records because progress changes constantly while the queue
     rarely does, and each record is last-write-wins.
-  - Merge them the way `mergeBookmarks` does.
-  - Keep each record under the 65,536 bytes that settings sync caps at. NIP-44
-    now allows longer plaintexts, and the bundled nostr-tools 2.23.11 supports
-    them, but other clients may not, and relays limit event size.
-- **Preferences** (Enable podcasts, the search opt-in) join the unified settings
-  sync allowlist in `settings-sync.js`.
+  - Merge them the way `mergeFavoriteTracks` and `mergeBookmarks` do.
+  - Keep each record under 60,000 bytes of plaintext, the cap the favorites
+    backup uses. NIP-44 now allows longer plaintexts, and the bundled nostr-tools
+    2.23.11 supports them, but other clients may not, and relays limit event size.
+- **Preferences** (the search opt-in, and a podcasts switch if there is one) join
+  the settings sync allowlist in `settings-sync.js`.
 - **Streaming rates and caps never sync.**
 - **Publishing needs the key unlocked,** so progress syncs on unlock.
 - **Draft kinds.** NIP-F4 is `draft` `optional`. Its Authored Podcasts kind is
@@ -334,11 +430,15 @@ Known OPML sources:
    the only way found for Chrome to send an identifying `User-Agent`?
 4. **Subscriptions:** kind 10054 (recommended), or a Sidecar-only NIP-78 record?
 5. **Scope:** are phases 1–4 the first release?
+6. **The on/off switch:** do Podcasts join **Enable live video**, which already
+   covers Music and Radio (recommended), or get their own switch?
+7. **Paying from a tab:** may the tab send streaming payments, which changes Watch
+   in a tab's "Nothing here pays", or does moving to a tab pause streaming?
 
 ## Verification so far
 
-- **The User-Agent test** ran in Chromium 158.0.8127.88, headless under
-  Playwright, with a test MV3 extension whose page was open in a tab:
+- **The User-Agent test** ran on 18 December 2026 in Chromium 158.0.8127.88,
+  headless under Playwright, with a test MV3 extension whose page was open in a tab:
   - `fetch` with `User-Agent: Sidecar/1.20.5` arrived with the browser's own
     User-Agent, from the extension page and from a web page alike. A custom
     `X-Probe` header on the same request arrived intact.
@@ -346,13 +446,16 @@ Known OPML sources:
     [chrome.runtime.id]` set `Sidecar/1.20.5` on the extension page's request and
     left the web page's request unchanged.
   - Not tested: the side-panel document, Firefox, and real Podcast Index requests.
-- **Code references** were checked against `main` at 1.20.5 (#836).
-- **NIP-F4, NIP-51, NIP-73, NIP-22, NIP-38 and NIP-44** were read from
-  `nostr-protocol/nips` on 18 December 2026.
+- **Code references** were checked against `main` at 70a98d7 (#863).
+- **Fountain:** the organization's repository list was read from GitHub on
+  21 December 2026. `fountain-skills` was read at 1.38.0 (06ca98b), and its history
+  back to 1.29.0 (17e4e14).
+- **NIP-F4, NIP-51, NIP-73, NIP-22, NIP-38 and NIP-44** were read on 18 December
+  2026. None had changed by 6de9d24, the head on 21 December.
 - **The value-split rules** (shares, fees, the one-minute interval, playback
   speed, `lnaddress` recipients and `valueTimeSplit`) come from
-  `Podcastindex-org/podcast-namespace` at d4036dc (10 October 2026):
-  `docs/examples/value/value.md`, `docs/tags/value.md`,
+  `Podcastindex-org/podcast-namespace` at d4036dc (10 October 2026), still its head
+  on 21 December: `docs/examples/value/value.md`, `docs/tags/value.md`,
   `docs/tags/value-recipient.md` and `docs/tags/value-time-split.md`.
 - **The boostagram fields** (`action`, `app_name`) come from blip-0010 in
   `lightning/blips`.
