@@ -531,8 +531,9 @@ html.reduce-balance-motion[data-theme="departures"] .lock-clock .lc-sec { displa
    so it is drawn rather than written, and hidden from screen readers. It hangs off the
    card rather than taking a place beside it in the layout, so the card stays centered
    exactly where it is in every theme; on a tab too narrow or too short for room above
-   the card, the sign is left out. */
-[data-theme="departures"] body.compose-page .compose-sheet::before {
+   the card, the sign is left out. The reply overlay over a web page has no wall behind it, so it
+   leaves the sign out too. */
+html:not(.compose-overlay)[data-theme="departures"] body.compose-page .compose-sheet::before {
   content: 'DEPARTURES' / '';
   position: absolute;
   left: 50%;
@@ -556,7 +557,7 @@ html.reduce-balance-motion[data-theme="departures"] .lock-clock .lc-sec { displa
   pointer-events: none;
 }
 @media (max-width: 899px), (max-height: 760px) {
-  [data-theme="departures"] body.compose-page .compose-sheet::before { content: none; }
+  html:not(.compose-overlay)[data-theme="departures"] body.compose-page .compose-sheet::before { content: none; }
 }
 
 /* "Don't allow" on the destructive-event card (both approval UIs) is lettered white in
