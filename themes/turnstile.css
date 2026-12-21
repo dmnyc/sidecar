@@ -806,8 +806,9 @@
    from screen readers, as the gallery's theme names are not translated either. It hangs
    off the card rather than taking a place in the layout, so the card stays centered
    exactly where it is in every theme; on a tab too narrow or too short for room above the
-   card, it is left out. */
-[data-theme="turnstile"] body.compose-page .compose-sheet::before {
+   card, it is left out. The reply overlay over a web page has no wall behind it, so it leaves
+   the tablet out too. */
+html:not(.compose-overlay)[data-theme="turnstile"] body.compose-page .compose-sheet::before {
   content: 'NOTES & OTHER STUFF' / '';
   position: absolute;
   left: 50%;
@@ -832,7 +833,7 @@
   pointer-events: none;
 }
 @media (max-width: 899px), (max-height: 760px) {
-  [data-theme="turnstile"] body.compose-page .compose-sheet::before { content: none; }
+  html:not(.compose-overlay)[data-theme="turnstile"] body.compose-page .compose-sheet::before { content: none; }
 }
 
 /* ---- ITS CARD IN THE PICKER --------------------------------------------------------------
