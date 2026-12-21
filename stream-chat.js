@@ -400,7 +400,10 @@
       const release=ids=>{
         if(done || token!==run)return;done=true;clearTimeout(timer);
         if(Array.isArray(ids))for(const id of ids)spamIds.add(id);
-        held.forEach(e=>heldIds.delete(e.id));paint(true);
+        // Released at the foot of a list you were reading the end of, they show there: kept in
+        // place only for someone scrolled back, as a fold found later is.
+        const atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<40;
+        held.forEach(e=>heldIds.delete(e.id));paint(!atBottom);
       };
       const timer=held.length?setTimeout(()=>release(null),4000):null;
       Promise.resolve(bridge().judge(ask)).then(ids=>{
@@ -580,6 +583,11 @@
         const atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<40;paint();if(!atBottom)newer.hidden=false;hydrate([event],token);
       }});
     }
+    // Reading the newest message, you stay on it when the list's box changes size: the watch
+    // tab moving between its layouts, or the panel growing or shrinking. Scrolled back, you stay put.
+    let pinned=true;
+    log.addEventListener('scroll',()=>{pinned=log.scrollHeight-log.scrollTop-log.clientHeight<40;},{passive:true});
+    new ResizeObserver(()=>{if(pinned)log.scrollTop=log.scrollHeight;}).observe(log);
     log.addEventListener('scroll',()=>{clearTimeout(profileScrollTimer);profileScrollTimer=setTimeout(()=>{if(!pane.hidden)hydrate([],run);},120);},{passive:true});
     leaders.addEventListener('scroll',()=>{if(!pane.hidden)hydrate([],run);},{passive:true});
     leaders.addEventListener('keydown',event=>{if(event.target!==leaders)return;if(event.key==='ArrowRight' || event.key==='ArrowLeft'){event.preventDefault();leaders.scrollBy({left:(event.key==='ArrowRight'?1:-1)*120});}});
