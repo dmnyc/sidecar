@@ -2940,7 +2940,6 @@
   "No video streams match your search.": "検索に一致する動画ストリームはありません。",
   "No streams match your search.": "検索に一致するストリームはありません。",
   "No upcoming audio rooms found.": "予定されているオーディオルームはありません。",
-  "No past audio rooms found.": "過去のオーディオルームはありません。",
   "No audio rooms live right now.": "現在ライブ中のオーディオルームはありません。",
   "No upcoming video streams found.": "予定されている動画ストリームはありません。",
   "No past video streams found.": "過去の動画ストリームはありません。",
@@ -2971,5 +2970,10 @@
   "This favorite stream is not live or could not be reached.": "このお気に入りのストリームはライブ中ではないか、接続できませんでした。",
   "Could not load this stream. Try again.": "このストリームを読み込めませんでした。もう一度お試しください。",
   "No favorite songs yet. Tap the star on a song to save it here.": "お気に入りの曲はまだありません。曲の星をタップすると、ここに保存されます。",
-  "No favorite stations yet. Tap the star on a station to save it here.": "お気に入りの局はまだありません。局の星をタップすると、ここに保存されます。"
+  "No favorite stations yet. Tap the star on a station to save it here.": "お気に入りの局はまだありません。局の星をタップすると、ここに保存されます。",
+  "Now": "配信中",
+  "Replays": "リプレイ",
+  "Ended without a replay": "リプレイなしで終了",
+  "No replays found.": "リプレイはありません。",
+  "{{count}} stream ended without a replay_other": "リプレイなしで終了したストリーム{{count}}件"
 }

@@ -3152,7 +3152,6 @@
   "No video streams match your search.": "Nenhuma transmissão de vídeo corresponde à sua busca.",
   "No streams match your search.": "Nenhuma transmissão corresponde à sua busca.",
   "No upcoming audio rooms found.": "Nenhuma sala de áudio futura encontrada.",
-  "No past audio rooms found.": "Nenhuma sala de áudio passada encontrada.",
   "No audio rooms live right now.": "Nenhuma sala de áudio ao vivo agora.",
   "No upcoming video streams found.": "Nenhuma transmissão de vídeo futura encontrada.",
   "No past video streams found.": "Nenhuma transmissão de vídeo passada encontrada.",
@@ -3183,5 +3182,12 @@
   "This favorite stream is not live or could not be reached.": "Esta transmissão favorita não está ao vivo ou não pôde ser acessada.",
   "Could not load this stream. Try again.": "Não foi possível carregar esta transmissão. Tente novamente.",
   "No favorite songs yet. Tap the star on a song to save it here.": "Nenhuma música favorita ainda. Toque na estrela de uma música para salvá-la aqui.",
-  "No favorite stations yet. Tap the star on a station to save it here.": "Nenhuma estação favorita ainda. Toque na estrela de uma estação para salvá-la aqui."
+  "No favorite stations yet. Tap the star on a station to save it here.": "Nenhuma estação favorita ainda. Toque na estrela de uma estação para salvá-la aqui.",
+  "Now": "Agora",
+  "Replays": "Gravações",
+  "Ended without a replay": "Encerradas sem gravação",
+  "No replays found.": "Nenhuma gravação encontrada.",
+  "{{count}} stream ended without a replay_many": "{{count}} transmissões encerradas sem gravação",
+  "{{count}} stream ended without a replay_one": "{{count}} transmissão encerrada sem gravação",
+  "{{count}} stream ended without a replay_other": "{{count}} transmissões encerradas sem gravação"
 }

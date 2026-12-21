@@ -3046,7 +3046,6 @@
   "No video streams match your search.": "Aramanızla eşleşen video yayını yok.",
   "No streams match your search.": "Aramanızla eşleşen yayın yok.",
   "No upcoming audio rooms found.": "Yaklaşan sesli oda bulunamadı.",
-  "No past audio rooms found.": "Geçmiş sesli oda bulunamadı.",
   "No audio rooms live right now.": "Şu anda canlı sesli oda yok.",
   "No upcoming video streams found.": "Yaklaşan video yayını bulunamadı.",
   "No past video streams found.": "Geçmiş video yayını bulunamadı.",
@@ -3077,5 +3076,11 @@
   "This favorite stream is not live or could not be reached.": "Bu favori yayın canlı değil veya ulaşılamadı.",
   "Could not load this stream. Try again.": "Bu yayın yüklenemedi. Tekrar deneyin.",
   "No favorite songs yet. Tap the star on a song to save it here.": "Henüz favori şarkı yok. Buraya kaydetmek için bir şarkıdaki yıldıza dokunun.",
-  "No favorite stations yet. Tap the star on a station to save it here.": "Henüz favori istasyon yok. Buraya kaydetmek için bir istasyondaki yıldıza dokunun."
+  "No favorite stations yet. Tap the star on a station to save it here.": "Henüz favori istasyon yok. Buraya kaydetmek için bir istasyondaki yıldıza dokunun.",
+  "Now": "Şimdi",
+  "Replays": "Tekrarlar",
+  "Ended without a replay": "Tekrarı olmadan bitenler",
+  "No replays found.": "Tekrar bulunamadı.",
+  "{{count}} stream ended without a replay_one": "Tekrarı olmadan biten {{count}} yayın",
+  "{{count}} stream ended without a replay_other": "Tekrarı olmadan biten {{count}} yayın"
 }

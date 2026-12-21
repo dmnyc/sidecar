@@ -3258,7 +3258,6 @@
   "No video streams match your search.": "Żadne transmisje wideo nie pasują do wyszukiwania.",
   "No streams match your search.": "Żadne transmisje nie pasują do wyszukiwania.",
   "No upcoming audio rooms found.": "Nie znaleziono nadchodzących pokojów audio.",
-  "No past audio rooms found.": "Nie znaleziono minionych pokojów audio.",
   "No audio rooms live right now.": "Żaden pokój audio nie nadaje teraz na żywo.",
   "No upcoming video streams found.": "Nie znaleziono nadchodzących transmisji wideo.",
   "No past video streams found.": "Nie znaleziono minionych transmisji wideo.",
@@ -3289,5 +3288,13 @@
   "This favorite stream is not live or could not be reached.": "Ta ulubiona transmisja nie jest na żywo lub nie można się z nią połączyć.",
   "Could not load this stream. Try again.": "Nie udało się wczytać tej transmisji. Spróbuj ponownie.",
   "No favorite songs yet. Tap the star on a song to save it here.": "Nie masz jeszcze ulubionych utworów. Kliknij gwiazdkę przy utworze, aby go tu zapisać.",
-  "No favorite stations yet. Tap the star on a station to save it here.": "Nie masz jeszcze ulubionych stacji. Kliknij gwiazdkę przy stacji, aby ją tu zapisać."
+  "No favorite stations yet. Tap the star on a station to save it here.": "Nie masz jeszcze ulubionych stacji. Kliknij gwiazdkę przy stacji, aby ją tu zapisać.",
+  "Now": "Teraz",
+  "Replays": "Powtórki",
+  "Ended without a replay": "Zakończone bez powtórki",
+  "No replays found.": "Nie znaleziono powtórek.",
+  "{{count}} stream ended without a replay_few": "{{count}} transmisje zakończone bez powtórki",
+  "{{count}} stream ended without a replay_many": "{{count}} transmisji zakończonych bez powtórki",
+  "{{count}} stream ended without a replay_one": "{{count}} transmisja zakończona bez powtórki",
+  "{{count}} stream ended without a replay_other": "{{count}} transmisji zakończonej bez powtórki"
 }

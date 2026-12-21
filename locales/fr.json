@@ -3152,7 +3152,6 @@
   "No video streams match your search.": "Aucune diffusion vidéo ne correspond à votre recherche.",
   "No streams match your search.": "Aucune diffusion ne correspond à votre recherche.",
   "No upcoming audio rooms found.": "Aucun salon audio à venir trouvé.",
-  "No past audio rooms found.": "Aucun salon audio passé trouvé.",
   "No audio rooms live right now.": "Aucun salon audio en direct pour le moment.",
   "No upcoming video streams found.": "Aucune diffusion vidéo à venir trouvée.",
   "No past video streams found.": "Aucune diffusion vidéo passée trouvée.",
@@ -3183,5 +3182,12 @@
   "This favorite stream is not live or could not be reached.": "Cette diffusion favorite n’est pas en direct ou est inaccessible.",
   "Could not load this stream. Try again.": "Impossible de charger cette diffusion. Réessayez.",
   "No favorite songs yet. Tap the star on a song to save it here.": "Aucun titre favori pour le moment. Appuyez sur l’étoile d’un titre pour l’enregistrer ici.",
-  "No favorite stations yet. Tap the star on a station to save it here.": "Aucune station favorite pour le moment. Appuyez sur l’étoile d’une station pour l’enregistrer ici."
+  "No favorite stations yet. Tap the star on a station to save it here.": "Aucune station favorite pour le moment. Appuyez sur l’étoile d’une station pour l’enregistrer ici.",
+  "Now": "En ce moment",
+  "Replays": "Enregistrements",
+  "Ended without a replay": "Terminées sans enregistrement",
+  "No replays found.": "Aucun enregistrement trouvé.",
+  "{{count}} stream ended without a replay_many": "{{count}} diffusions terminées sans enregistrement",
+  "{{count}} stream ended without a replay_one": "{{count}} diffusion terminée sans enregistrement",
+  "{{count}} stream ended without a replay_other": "{{count}} diffusions terminées sans enregistrement"
 }

@@ -3470,7 +3470,6 @@
   "No video streams match your search.": "لا توجد بثوث فيديو تطابق بحثك.",
   "No streams match your search.": "لا توجد بثوث تطابق بحثك.",
   "No upcoming audio rooms found.": "لم يُعثر على غرف صوتية قادمة.",
-  "No past audio rooms found.": "لم يُعثر على غرف صوتية سابقة.",
   "No audio rooms live right now.": "لا توجد غرف صوتية مباشرة الآن.",
   "No upcoming video streams found.": "لم يُعثر على بثوث فيديو قادمة.",
   "No past video streams found.": "لم يُعثر على بثوث فيديو سابقة.",
@@ -3501,5 +3500,15 @@
   "This favorite stream is not live or could not be reached.": "هذا البث المفضل غير مباشر أو تعذّر الوصول إليه.",
   "Could not load this stream. Try again.": "تعذّر تحميل هذا البث. أعد المحاولة.",
   "No favorite songs yet. Tap the star on a song to save it here.": "لا توجد أغانٍ مفضلة بعد. اضغط على النجمة في أغنية لحفظها هنا.",
-  "No favorite stations yet. Tap the star on a station to save it here.": "لا توجد محطات مفضلة بعد. اضغط على النجمة في محطة لحفظها هنا."
+  "No favorite stations yet. Tap the star on a station to save it here.": "لا توجد محطات مفضلة بعد. اضغط على النجمة في محطة لحفظها هنا.",
+  "Now": "الآن",
+  "Replays": "الإعادات",
+  "Ended without a replay": "انتهت دون إعادة",
+  "No replays found.": "لم يُعثر على إعادات.",
+  "{{count}} stream ended without a replay_few": "{{count}} بثوث انتهت دون إعادة",
+  "{{count}} stream ended without a replay_many": "{{count}} بثًا انتهى دون إعادة",
+  "{{count}} stream ended without a replay_one": "بث واحد انتهى دون إعادة",
+  "{{count}} stream ended without a replay_two": "بثّان انتهيا دون إعادة",
+  "{{count}} stream ended without a replay_zero": "لا بثوث انتهت دون إعادة",
+  "{{count}} stream ended without a replay_other": "{{count}} بث انتهى دون إعادة"
 }

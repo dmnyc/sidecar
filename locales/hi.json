@@ -3046,7 +3046,6 @@
   "No video streams match your search.": "आपकी खोज से कोई वीडियो स्ट्रीम मेल नहीं खाती।",
   "No streams match your search.": "आपकी खोज से कोई स्ट्रीम मेल नहीं खाती।",
   "No upcoming audio rooms found.": "कोई आगामी ऑडियो रूम नहीं मिला।",
-  "No past audio rooms found.": "कोई पिछला ऑडियो रूम नहीं मिला।",
   "No audio rooms live right now.": "अभी कोई ऑडियो रूम लाइव नहीं है।",
   "No upcoming video streams found.": "कोई आगामी वीडियो स्ट्रीम नहीं मिली।",
   "No past video streams found.": "कोई पिछली वीडियो स्ट्रीम नहीं मिली।",
@@ -3077,5 +3076,11 @@
   "This favorite stream is not live or could not be reached.": "यह पसंदीदा स्ट्रीम लाइव नहीं है या उस तक पहुँचा नहीं जा सका।",
   "Could not load this stream. Try again.": "यह स्ट्रीम लोड नहीं हो सकी। फिर कोशिश करें।",
   "No favorite songs yet. Tap the star on a song to save it here.": "अभी तक कोई पसंदीदा गाना नहीं। किसी गाने को यहाँ सहेजने के लिए उस पर स्टार टैप करें।",
-  "No favorite stations yet. Tap the star on a station to save it here.": "अभी तक कोई पसंदीदा स्टेशन नहीं। किसी स्टेशन को यहाँ सहेजने के लिए उस पर स्टार टैप करें।"
+  "No favorite stations yet. Tap the star on a station to save it here.": "अभी तक कोई पसंदीदा स्टेशन नहीं। किसी स्टेशन को यहाँ सहेजने के लिए उस पर स्टार टैप करें।",
+  "Now": "अभी",
+  "Replays": "रीप्ले",
+  "Ended without a replay": "बिना रीप्ले के समाप्त",
+  "No replays found.": "कोई रीप्ले नहीं मिला।",
+  "{{count}} stream ended without a replay_one": "{{count}} स्ट्रीम बिना रीप्ले के समाप्त हुई",
+  "{{count}} stream ended without a replay_other": "{{count}} स्ट्रीम बिना रीप्ले के समाप्त हुईं"
 }

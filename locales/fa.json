@@ -3046,7 +3046,6 @@
   "No video streams match your search.": "هیچ پخش ویدیویی با جستجوی شما جور نیست.",
   "No streams match your search.": "هیچ پخشی با جستجوی شما جور نیست.",
   "No upcoming audio rooms found.": "اتاق صوتی آینده‌ای پیدا نشد.",
-  "No past audio rooms found.": "اتاق صوتی گذشته‌ای پیدا نشد.",
   "No audio rooms live right now.": "اکنون هیچ اتاق صوتی زنده‌ای نیست.",
   "No upcoming video streams found.": "پخش ویدیویی آینده‌ای پیدا نشد.",
   "No past video streams found.": "پخش ویدیویی گذشته‌ای پیدا نشد.",
@@ -3077,5 +3076,11 @@
   "This favorite stream is not live or could not be reached.": "این پخش دلخواه زنده نیست یا در دسترس نبود.",
   "Could not load this stream. Try again.": "این پخش بارگیری نشد. دوباره تلاش کنید.",
   "No favorite songs yet. Tap the star on a song to save it here.": "هنوز آهنگ دلخواهی نیست. برای ذخیرهٔ یک آهنگ در اینجا، ستارهٔ آن را بزنید.",
-  "No favorite stations yet. Tap the star on a station to save it here.": "هنوز ایستگاه دلخواهی نیست. برای ذخیرهٔ یک ایستگاه در اینجا، ستارهٔ آن را بزنید."
+  "No favorite stations yet. Tap the star on a station to save it here.": "هنوز ایستگاه دلخواهی نیست. برای ذخیرهٔ یک ایستگاه در اینجا، ستارهٔ آن را بزنید.",
+  "Now": "اکنون",
+  "Replays": "پخش‌های مجدد",
+  "Ended without a replay": "پایان‌یافته بدون پخش مجدد",
+  "No replays found.": "پخش مجددی پیدا نشد.",
+  "{{count}} stream ended without a replay_one": "{{count}} پخش بدون امکان پخش مجدد پایان یافت",
+  "{{count}} stream ended without a replay_other": "{{count}} پخش بدون امکان پخش مجدد پایان یافت"
 }
