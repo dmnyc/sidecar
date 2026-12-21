@@ -3680,8 +3680,6 @@
   const streamFilterNote=streamFilterControl.note;
   streamSearchBlock.append(streamSearchRow,streamFilterPills,streamFilterNote);
   directory.insertBefore(streamSearchBlock,liveViews);
-  // The search stays pinned above the pinned tabs as the list scrolls. Its height changes with the
-  // pills and the note, so the tabs' offset follows it.
   streamFilterBuilt=true;
   let streamSearchTimer=null;
   streamSearchInput.addEventListener('input',()=>{

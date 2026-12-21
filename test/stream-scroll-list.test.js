@@ -55,7 +55,7 @@ function page({ live = many(55), savedStreams = [], savedOnly = false, category 
     loadMoreHistory: (kind) => calls.history.push(kind),
     drawDirectoryDetails: () => { calls.details++; list.append(node()); },   // the details are drawn into the list
     paintYuleCard: () => {},   // the Yule log card stands above the list, not in it (test/yule-log.browser.test.js)
-    paintStreamFilter: () => {}, streamFilter: 'all', streamQuery: '', profileImages: new Map(),   // the search row stands above the tabs (test/stream-directory-filter.browser.test.js)
+    paintStreamFilter: () => {}, streamFilter: 'all', shownStreamFilter: () => ctx.streamFilter, streamQuery: '', profileImages: new Map(),   // the search row stands under the tabs (test/stream-directory-filter.browser.test.js)
     requestAnimationFrame: (f) => { calls.raf.push(f); return calls.raf.length; },
     JSON, Set, Map,
     SidecarStreams: require('../stream-core.js'),
