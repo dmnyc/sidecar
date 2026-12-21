@@ -231,6 +231,35 @@ test('fetchFeed refuses what is too large, a redirect to a private host, a faile
   assert.equal((await pending).error, 'aborted');
 });
 
+test('fetchShowFeed follows a move only when the new address answers, and only once', async () => {
+  const MOVED = 'https://feeds.workbench.example/hour.xml';
+  const moveTo = (xml, to) => xml.replace(/<itunes:new-feed-url>[^<]*<\/itunes:new-feed-url>/, `<itunes:new-feed-url>${to}</itunes:new-feed-url>`);
+  // The new address answers: the show is kept there, and the episodes are the new feed's.
+  const newer = moveTo(VALUE_SHOW, FEED).replace('<title>The Workbench Hour</title>', '<title>The Workbench Hour (new home)</title>');
+  let calls = [];
+  let res = await P.fetchShowFeed(FEED, { fetchImpl: async url => { calls.push(url); return url === MOVED ? fakeResponse(newer, { url }) : fakeResponse(VALUE_SHOW, { url }); } });
+  assert.deepEqual(calls, [FEED, MOVED], 'it names the old address back, and that is not followed again');
+  assert.equal(res.show.feedUrl, MOVED);
+  assert.equal(res.show.title, 'The Workbench Hour (new home)');
+  assert.equal(res.show.newFeedUrl, '');
+  assert.equal(res.movedFrom, FEED);
+  // The new address is dead, or not a feed: the show stays where it was.
+  for (const dead of [fakeResponse('nope', { status: 404 }), fakeResponse('<html><body>Parked</body></html>')]) {
+    res = await P.fetchShowFeed(FEED, { fetchImpl: async url => (url === MOVED ? dead : fakeResponse(VALUE_SHOW, { url })) });
+    assert.equal(res.error, undefined);
+    assert.equal(res.show.feedUrl, FEED);
+    assert.equal(res.show.newFeedUrl, '');
+    assert.equal(res.movedFrom, undefined);
+  }
+  // A move to the address it already has, or to a private one, is no move.
+  for (const to of [FEED, 'https://192.168.1.4/feed.xml']) {
+    calls = [];
+    res = await P.fetchShowFeed(FEED, { fetchImpl: async url => { calls.push(url); return fakeResponse(moveTo(VALUE_SHOW, to), { url }); } });
+    assert.deepEqual(calls, [FEED]);
+    assert.equal(res.show.feedUrl, FEED);
+  }
+});
+
 test('OPML from other apps: nested folders, episode outlines and duplicates', () => {
   const opml = `<?xml version="1.0" encoding="utf-8"?>
 <opml version="1.0"><head><title>Exported</title></head><body>
@@ -287,7 +316,13 @@ test('subscriptions: one entry per show, matched by guid or by feed address, new
   assert.deepEqual(P.normalizeShows([null, 5, { feedUrl: 'javascript:x' }, { feedUrl: 'https://ok.example/rss', image: 'javascript:x' }]),
     [{ feedUrl: 'https://ok.example/rss', guid: '', title: '', author: '', image: '', link: '', addedAt: 0, key: 'feed:ok.example/rss' }]);
   const many = Array.from({ length: P.MAX_SHOWS + 5 }, (_, i) => ({ feedUrl: `https://s${i}.example/rss` }));
-  assert.equal(P.normalizeShows(many).length, P.MAX_SHOWS);
+  const full = P.normalizeShows(many);
+  assert.equal(full.length, P.MAX_SHOWS);
+  const after = P.upsertShow(full, { feedUrl: 'https://one-more.example/rss' });
+  assert.equal(after.length, P.MAX_SHOWS);
+  assert.ok(!P.findShow(after, { feedUrl: 'https://one-more.example/rss' }), 'a full list takes no new show');
+  assert.ok(P.findShow(after, { feedUrl: 'https://s199.example/rss' }), 'and drops none of the ones there');
+  assert.equal(P.upsertShow(full, { feedUrl: 'https://s0.example/rss', title: 'Renamed' })[0].title, 'Renamed', 'a show already there is still updated');
 });
 
 test('the episode cache keeps a trimmed newest few per subscribed show', () => {
@@ -302,7 +337,7 @@ test('the episode cache keeps a trimmed newest few per subscribed show', () => {
   const latest = P.latestEpisodes(cache, shows, { limit: 2 });
   assert.deepEqual(latest.map(ep => [ep.guid, ep.showTitle]), [['wb-0002', 'The Workbench Hour'], ['wb-bonus', 'The Workbench Hour']]);
   const long = P.slimEpisode({ ...episodes[0], description: 'x'.repeat(5000) });
-  assert.ok(long.description.length <= 600);
+  assert.ok(long.description.length <= 400);
   assert.equal(P.slimEpisode({ ...episodes[0], url: 'javascript:alert(1)' }), null);
 });
 
@@ -328,6 +363,31 @@ test('saved places: resume a little before, finished near the end, oldest droppe
   assert.equal(Object.keys(many).length, P.MAX_POSITIONS);
   assert.ok(!('k0' in many) && 'k' + (P.MAX_POSITIONS + 2) in many);
   assert.deepEqual(P.normalizePositions({ a: { t: -1 }, b: 'x', c: { t: 5, d: 10, at: 1, done: 'yes' } }), { c: { t: 5, d: 10, at: 1, done: false } });
+});
+
+test('two panels saving places: the newer entry for each episode wins', () => {
+  const mine = { a: { t: 100, d: 600, at: 50, done: false }, b: { t: 10, d: 600, at: 10, done: false } };
+  const theirs = { a: { t: 20, d: 600, at: 40, done: false }, b: { t: 300, d: 600, at: 60, done: false }, c: { t: 5, d: 600, at: 5, done: false } };
+  assert.deepEqual(P.mergePositions(mine, theirs), {
+    b: { t: 300, d: 600, at: 60, done: false },
+    a: { t: 100, d: 600, at: 50, done: false },
+    c: { t: 5, d: 600, at: 5, done: false },
+  });
+});
+
+test('a show that gains a guid takes its saved places with it', () => {
+  const positions = {
+    'feed:workbench.example/feed.xml#wb-0001': { t: 600, d: 1834, at: 1, done: false },
+    'feed:workbench.example/feed.xml#wb-0002': { t: 30, d: 3723, at: 2, done: false },
+    'guid:abc#wb-0002': { t: 90, d: 3723, at: 3, done: false },
+    'feed:other.example/rss#x': { t: 5, d: 60, at: 4, done: false },
+  };
+  const moved = P.moveShowPositions(positions, 'feed:workbench.example/feed.xml', 'guid:abc');
+  assert.deepEqual(Object.keys(moved).sort(), ['feed:other.example/rss#x', 'guid:abc#wb-0001', 'guid:abc#wb-0002']);
+  assert.equal(moved['guid:abc#wb-0001'].t, 600);
+  assert.equal(moved['guid:abc#wb-0002'].t, 90, 'a place already under the new key is kept');
+  assert.equal(P.moveShowPositions(positions, 'guid:none', 'guid:abc'), positions, 'nothing to move returns the same map');
+  assert.equal(P.moveShowPositions(positions, 'guid:abc', 'guid:abc'), positions);
 });
 
 test('playback speed steps through the offered rates and wraps', () => {

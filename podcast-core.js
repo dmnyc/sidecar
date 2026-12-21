@@ -23,9 +23,10 @@
   const MAX_ITEMS_SCANNED = 5000;
   const MAX_EPISODES = 1000;
   // The episode cache keeps each show's newest few, trimmed, so the tab opens on something and a
-  // full list waits for the feed. 200 shows x 20 episodes stays well inside storage.local.
-  const CACHE_PER_SHOW = 20;
-  const CACHE_DESCRIPTION = 600;
+  // full list waits for the feed. At the cap, 200 shows x 12 episodes is about 2 MB of the 10 MB
+  // storage.local shares with everything else Sidecar keeps.
+  const CACHE_PER_SHOW = 12;
+  const CACHE_DESCRIPTION = 400;
   const MAX_DESCRIPTION = 8000;
   const MAX_POSITIONS = 1000;
   const FETCH_TIMEOUT_MS = 20000;
@@ -741,13 +742,27 @@
 
   // A feed straight from its own host. The show keeps the address it was added by, so its
   // identity does not wander with a redirect; a move announced by itunes:new-feed-url comes back
-  // as show.newFeedUrl for the caller to adopt.
+  // as show.newFeedUrl; fetchShowFeed follows it.
   async function fetchFeed(rawUrl, { fetchImpl = root.fetch && root.fetch.bind(root), signal, timeoutMs = FETCH_TIMEOUT_MS, maxBytes = MAX_FEED_BYTES, maxItems = MAX_EPISODES } = {}) {
     const got = await fetchText(rawUrl, { fetchImpl, signal, timeoutMs, maxBytes });
     if (got.error) return got;
     const parsed = parseFeed(got.text, { feedUrl: got.url, maxItems });
     if (parsed.error) return parsed;
     return { ...parsed, finalUrl: got.finalUrl };
+  }
+
+  // A show's feed, following a move announced by itunes:new-feed-url, but only once the new
+  // address answers with a feed: a mistyped or dead address would otherwise lose the show. One
+  // hop only, so two feeds naming each other cannot loop. show.feedUrl is the address to keep.
+  async function fetchShowFeed(rawUrl, opts = {}) {
+    const res = await fetchFeed(rawUrl, opts);
+    if (res.error) return res;
+    const moved = res.show.newFeedUrl;
+    if (!moved || feedKey(moved) === feedKey(res.show.feedUrl)) return { ...res, show: { ...res.show, newFeedUrl: '' } };
+    const next = await fetchFeed(moved, opts);
+    if (next.error === 'aborted') return next;
+    if (next.error) return { ...res, show: { ...res.show, newFeedUrl: '' } };
+    return { ...next, show: { ...next.show, newFeedUrl: '' }, movedFrom: res.show.feedUrl };
   }
 
   // ---------------------------------------------------------------------------------------
@@ -849,13 +864,14 @@
   }
 
   // Adds a show, or refreshes the one already there with what the feed now says. A new show goes
-  // first. The feed address follows a move the feed announced.
+  // first. The feed address follows a move the feed announced. A full list takes no new show:
+  // the caller says so, rather than one the listener chose quietly falling off the end.
   function upsertShow(list, raw, { now = Date.now() } = {}) {
     const current = normalizeShows(list);
     const incoming = normalizeShow({ addedAt: now, ...raw });
     if (!incoming) return current;
     const idx = current.findIndex(s => sameShow(s, incoming));
-    if (idx < 0) return [incoming, ...current].slice(0, MAX_SHOWS);
+    if (idx < 0) return current.length >= MAX_SHOWS ? current : [incoming, ...current];
     const prev = current[idx];
     const merged = normalizeShow({
       ...prev,
@@ -971,10 +987,38 @@
     return normalizePositions(next);
   }
 
+  // Two open panels each write the whole map. Reading another panel's write, the newer entry
+  // for each episode wins, so neither erases what the other just saved.
+  function mergePositions(mine, theirs) {
+    const a = normalizePositions(mine), b = normalizePositions(theirs);
+    const out = { ...b };
+    for (const key of Object.keys(a)) if (!out[key] || a[key].at > out[key].at) out[key] = a[key];
+    return normalizePositions(out);
+  }
+
   function clearPosition(positions, key) {
     if (!positions || !key || !Object.prototype.hasOwnProperty.call(positions, key)) return positions || {};
     const next = { ...positions };
     delete next[key];
+    return next;
+  }
+
+  // A show's key changes when its feed first names a podcast:guid. Its episodes' saved places
+  // are keyed under the show, so they move with it; an entry already under the new key wins.
+  function moveShowPositions(positions, fromKey, toKey) {
+    const map = positions || {};
+    if (!fromKey || !toKey || fromKey === toKey) return map;
+    const prefix = fromKey + '#';
+    let moved = false;
+    const next = {};
+    for (const key of Object.keys(map)) {
+      if (!key.startsWith(prefix)) continue;
+      moved = true;
+      const to = toKey + '#' + key.slice(prefix.length);
+      if (!Object.prototype.hasOwnProperty.call(map, to)) next[to] = map[key];
+    }
+    if (!moved) return map;
+    for (const key of Object.keys(map)) if (!key.startsWith(prefix) && !(key in next)) next[key] = map[key];
     return next;
   }
 
@@ -1036,6 +1080,7 @@
     readLimitedBytes,
     decodeFeedBytes,
     fetchFeed,
+    fetchShowFeed,
     parseOpml,
     buildOpml,
     normalizeShow,
@@ -1050,7 +1095,9 @@
     latestEpisodes,
     normalizePositions,
     recordPosition,
+    mergePositions,
     clearPosition,
+    moveShowPositions,
     resumePoint,
     progressOf,
     normalizeRate,
