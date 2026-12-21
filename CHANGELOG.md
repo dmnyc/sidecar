@@ -9,6 +9,36 @@ Update that section alongside this file as part of every release. The newest hea
 always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
 has entries, and that heading becomes the version heading when the release is cut.
 
+## [1.21.1] — 2026-12-21
+
+### Added
+- **Watch in a tab.** A button in the player moves the video to a Sidecar tab, in the full-size composer’s card, where the browser’s own controls can go fullscreen and picture-in-picture, which the side panel cannot. A replay or a video picks up where it was, a live stream joins live, and a second hand-over plays in the same tab. In Firefox the sidebar player’s fullscreen button opens the tab instead. Music and Radio don’t show the button.
+- **The stream’s chat comes along.** A live stream or replay in the tab brings its chat, drawn over the video in white on a dark wash: a column at the edge of a wide window, a band across the bottom of a squarer one, and under the video in a tall or narrow one. Reading, sending, replies, reactions and mentions work as in the panel, likely spam folds away as it does there, and Zap and Mute hand over to the panel. The head shows the stream’s zap total and viewers, its LIVE badge sits in the top bar, and the panel’s broadcast icon keeps glowing while the tab plays.
+- **Zaps and pictures in stream chat.** Zaps show in a stream’s chat as rows, with the top zappers, in the panel and the tab. Zap is offered only on people whose profile names a lightning address, and a zap row offers to zap its sender back. Pictures show in both chats, at once from you, your follows and your network, and from anyone else after Show image; a picture opens in the lightbox.
+- **Search and filters in the stream list.** Live, Upcoming, Past and Saved have a search box above the tabs. Music keeps its search and Recent / Following / Releases in view, with genre and length behind a filter button and the jukebox at the end of the row; Radio puts genre and country behind the button and gains + for adding a station. A line says what a filter is showing, with Show all beside it.
+- **The lock screen says when Sidecar has updated.** Until the first unlock after an update, the lock screen and the PIN field on approvals say “Sidecar updated to 1.21.1”.
+
+### Changed
+- **The Unlock button joins the PIN field** as an open-lock button at its end, like the stream chat’s Send, and no theme frames that row in a second card.
+- **The player’s viewer count leads its buttons,** and Watch in a tab sits beside Stop.
+- **The search button sits at the end of the tab bar,** and the tabs share their spare width evenly, so the gaps between labels match in every language.
+- **@ suggestions find more of the people you follow,** reading their profiles in batches rather than one capped request, and suggest the people in the thread you are replying to.
+- **Settings sync waits for you to stop changing things,** 15 seconds without a change, so trying themes in a row sends one copy instead of one per theme.
+- **The composer’s quote tile mark is larger and centered** in the full-size composer’s attachment strip and floating bar.
+- **The 1.21 strings are translated** into all 21 languages, with Watch in a tab and this release’s new strings.
+- **Scruplex leaves the app directory.**
+
+### Fixed
+- **The first sign-in after an update waits for your PIN.** An update cuts every open tab off from Sidecar, and the tab told the site “Sidecar was updated — reload this page” two seconds into the PIN card, so the sign-in you then approved went nowhere. A tab now waits for the answer, however long the unlock takes. The update onto 1.21.1 can still show the old message once in a tab that was open before it: reload that tab once. Thanks to `@il_lost_` for reporting it.
+- **A draft posted or deleted elsewhere no longer comes back** when an untouched composer closes, hides or unlocks; only an edit not yet saved is written.
+- **Deleted relay drafts stay deleted,** and older drafts held by only one relay are read, each relay paging on until it has nothing new.
+- **Memeify closes when Sidecar locks,** where it stayed open over the lock screen, and Tab keeps focus inside it.
+- **Reply with Sidecar finds the note on a single-note page,** where a right-click on the main note found nothing or the reply below it.
+- **The Departures and Turnstile signs stay off the reply overlay** and the watch tab, where there is no background art behind them.
+- **YouTube’s newer `?is=` share tracking** is offered for removal like `?si=`.
+- **The post type selector hides while Saved drafts is open.**
+- **Translated labels fit:** the Music filter row’s length menu shrinks instead of pushing the jukebox off the edge, and the Departures lock-screen board’s Track column grows to its word.
+
 ## [1.21.0] — 2026-12-18
 
 ### Added

@@ -608,15 +608,6 @@ function apps() {
     desc: t('Complete social tasks and earn sats, or boost your own Nostr events.'),
   },
   {
-    name: 'Scruplex',
-    url: 'https://scruple.xyz',
-    domain: 'scruple.xyz',
-    cat: 'commerce',
-    // Their own scruple.svg, a green circle on transparency, so it takes the framed treatment.
-    icon: 'icons/apps/scruplex.svg', // a copy of https://scruple.xyz/assets/scruple.svg
-    desc: t('Trade Scruple (XSL) for Bitcoin sats with limit orders, Lightning transfers, and Nostr sign-in.'),
-  },
-  {
     name: 'Inkan',
     url: 'https://www.inkan.cc',
     domain: 'inkan.cc',

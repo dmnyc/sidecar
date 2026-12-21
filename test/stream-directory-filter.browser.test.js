@@ -8,13 +8,19 @@
 //
 //     node --test test/stream-directory-filter.browser.test.js
 
+const fs = require('node:fs');
+const path = require('node:path');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { startExtension, CHROME } = require('./helpers/real-extension');
 
 const opts = { skip: CHROME ? false : 'no Chrome found', timeout: 120000 };
 
-test('the directory filter shows only audio rooms, says so, and search narrows the list', { ...opts, skip: opts.skip || (process.env.SIDECAR_BROWSER === 'firefox' && 'Chrome only') }, async (t) => {
+// The video / audio room filter is off in this build (STREAM_KIND_FILTER in streams.js). Its test
+// stays, and runs again on its own once the switch is turned back on.
+const KIND_FILTER = /const STREAM_KIND_FILTER = true;/.test(fs.readFileSync(path.join(process.env.EXTENSION_ROOT || path.join(__dirname, '..'), 'streams.js'), 'utf8'));
+
+test('the directory filter shows only audio rooms, says so, and search narrows the list', { ...opts, skip: opts.skip || (process.env.SIDECAR_BROWSER === 'firefox' && 'Chrome only') || (!KIND_FILTER && 'the video and audio room filter is off in this build') }, async (t) => {
   let x;
   try { x = await startExtension({ settings: { liveVideoEnabled: true } }); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
   try {
@@ -93,6 +99,37 @@ test('the directory filter shows only audio rooms, says so, and search narrows t
       const hidden = await x.evaluate(`(() => { const r = document.querySelector('.stream-directory-search'); return !r || r.hidden || !r.getClientRects().length; })()`);
       assert.equal(hidden, true, 'the stream search shows on the Music tab');
     }
+  } finally {
+    if (x) x.close();
+  }
+});
+
+// With the filter off: no filter button beside the search, every stream listed, and the search
+// still narrows the list by title.
+test('with the filter off, the search row is the field alone and still narrows the list', { ...opts, skip: opts.skip || (process.env.SIDECAR_BROWSER === 'firefox' && 'Chrome only') || (KIND_FILTER && 'the filter is on in this build') }, async (t) => {
+  let x;
+  try { x = await startExtension({ settings: { liveVideoEnabled: true } }); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+  try {
+    const now = Math.floor(Date.now() / 1000);
+    const announce = (template) => x.indexer.events.push(x.sign(template, 'bea'));
+    announce({ kind: 30311, created_at: now - 60, content: '', tags: [['d', 'pier'], ['title', 'Morning talk at the pier'],
+      ['service', 'https://rooms.example/pier'], ['streaming', 'https://rooms.example/pier'], ['status', 'live'],
+      ['L', 'com.example'], ['l', 'audiospace', 'com.example']] });
+    announce({ kind: 30311, created_at: now - 50, content: '', tags: [['d', 'harbor'], ['title', 'Harbor cam at dusk'],
+      ['streaming', 'https://video.example/harbor.m3u8'], ['status', 'live']] });
+    await x.evaluate(`(() => { const q = (s) => document.querySelector(s); if (q('#stream-entry').getAttribute('aria-expanded') !== 'true') q('#stream-entry').click(); return true; })()`);
+    const titles = () => x.evaluate(`JSON.stringify([...document.querySelectorAll('#stream-list .stream-result-title')].map((el) => el.textContent))`).then(JSON.parse);
+    await x.waitFor(`document.querySelectorAll('#stream-list .stream-result-title').length === 2`, 20000);
+    const vis = (sel) => x.evaluate(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); return !!el && !el.hidden && el.getClientRects().length > 0; })()`);
+    assert.equal(await vis('.stream-directory-search .stream-music-search'), true, 'no search field');
+    assert.equal(await vis('.stream-directory-search .stream-directory-filter-toggle'), false, 'the filter button shows with the filter off');
+    assert.equal(await vis('.stream-directory-filters'), false);
+    assert.equal(await vis('.stream-directory-search .stream-directory-filter-note'), false);
+    assert.deepEqual((await titles()).sort(), ['Harbor cam at dusk', 'Morning talk at the pier']);
+    await x.evaluate(`(() => { const i = document.querySelector('.stream-directory-search .stream-music-search'); i.value = 'pier'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await x.waitFor(`document.querySelectorAll('#stream-list .stream-result-title').length === 1`, 5000);
+    assert.deepEqual(await titles(), ['Morning talk at the pier']);
+    assert.deepEqual(x.errors, []);
   } finally {
     if (x) x.close();
   }

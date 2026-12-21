@@ -586,6 +586,9 @@ html.stream-chat-active #compose-menu { display:none; }
 #stream-zap + #stream-chat-toggle { margin-inline-start:-8px; }
 
 .stream-controls #stream-viewers { padding-inline:4px 0; margin-inline-end:-4px; flex-shrink:0; }
+/* The viewer count leads the controls; stop sits close to the icon button beside it, as zap and chat do. */
+.stream-toolbar #stream-watch-tab:not([hidden]) + #stream-expand[hidden] + #stream-stop,
+.stream-toolbar #stream-expand:not([hidden]) + #stream-stop { margin-inline-start:-8px; }
 
 /* Player actions highlight their glyphs, preserving keyboard focus outlines. */
 #stream-dock :is(#stream-zap, #stream-chat-toggle, #stream-stop):hover {
