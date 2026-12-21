@@ -8861,9 +8861,8 @@
   function zapAmountText(msats) {
     if (!(msats > 0)) return '';
     const sats = msats / 1000;
-    if (sats < 1) return '<1 sat';
-    const n = Math.round(sats);
-    return fmtSats(n) + (n === 1 ? ' sat' : ' sats');
+    if (sats < 1) return t('<1 sat');
+    return tn('{{count}} sat', '{{count}} sats', Math.round(sats));
   }
 
   // WHOSE THREAD A COMMENT IS IN. NIP-22 puts the ROOT scope in uppercase tags and the
