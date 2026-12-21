@@ -1255,7 +1255,7 @@
 
   <!-- ===== Signing approval (inline, replaces the popup when the panel is open) ===== -->
   <div id="view-approval" class="approval-overlay hidden">
-    <div class="approval-card">
+    <div class="approval-card" role="dialog" aria-modal="true" aria-labelledby="approval-host approval-ask" tabindex="-1">
       <!-- The card is a scroll region plus a pinned footer, the same split prompt.html
            uses, and for the same reason: an approval can grow tall (a heads-up card, a
            long preview, the switch menu, the unlock field) and the buttons must never be

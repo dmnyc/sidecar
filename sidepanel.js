@@ -35608,6 +35608,42 @@
     hint.onclick = () => decideApproval('relax', { relaxMs: 30 * 60000 });
   }
 
+  // AN APPROVAL TAKES THE KEYBOARD. It covers the whole panel, so focus goes into the card
+  // when one appears, Tab stays inside it, and focus goes back where it was once it is
+  // answered. Into the card itself, never onto Allow: an Enter meant for something else must
+  // not be able to approve a request.
+  let approvalReturnFocus = null;
+  function focusApprovalCard() {
+    const view = $('view-approval');
+    const at = document.activeElement;
+    if (at && view.contains(at)) return; // re-shown, or its own field already has it
+    if (!approvalReturnFocus && at && at !== document.body) approvalReturnFocus = at;
+    const card = view.querySelector('.approval-card');
+    if (card) { try { card.focus({ preventScroll: true }); } catch (_) {} }
+  }
+  function releaseApprovalFocus() {
+    const back = approvalReturnFocus;
+    approvalReturnFocus = null;
+    const at = document.activeElement;
+    if (at && at !== document.body && !$('view-approval').contains(at)) return; // moved on already
+    if (at && $('view-approval').contains(at)) { try { at.blur(); } catch (_) {} }
+    if (back && back.isConnected && back.getClientRects().length && !back.closest('[inert], .hidden')) {
+      try { back.focus({ preventScroll: true }); } catch (_) {}
+    }
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab' || e.defaultPrevented) return;
+    const view = $('view-approval');
+    if (view.classList.contains('hidden')) return;
+    const items = [...view.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+      .filter((el) => !el.disabled && !el.closest('.hidden, [hidden]') && el.getClientRects().length > 0);
+    const at = document.activeElement;
+    if (!items.length) { e.preventDefault(); return; }
+    const first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && (at === first || !view.contains(at) || !items.includes(at))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (at === last || !view.contains(at))) { e.preventDefault(); first.focus(); }
+  }, true);
+
   function showApproval() {
     if (!pendingApproval) return;
     // Tell the worker this is actually on screen. It hands an approval to the panel and
@@ -35638,6 +35674,7 @@
     // uncovered between the two calls, which lets a deferred renderMain() (see
     // panelIsCovered) fire in the gap and delays the approval by a frame.
     show($('view-approval'));
+    focusApprovalCard();
     if (document.documentElement.classList.contains('modal-open')) closeModal('approval');
 
     const payment = isPaymentApproval(data);
@@ -36076,6 +36113,7 @@
         // (e.g. on a panel reload while a request is pending): showApproval only
         // runs on a head change, so without this the overlay could stay hidden.
         show($('view-approval'));
+        focusApprovalCard();
       }
       renderBacklog(view.waiting || []);
       return true;
@@ -36083,6 +36121,7 @@
     pendingApproval = null;
     renderBacklog([]);
     hide($('view-approval'));
+    releaseApprovalFocus();
     flushDeferredMainRender(); // the approval card is gone — draw anything skipped behind it
     return false;
   }
@@ -36290,6 +36329,7 @@
       // on reconnect restores the true state.
       pendingApproval = null;
       hide($('view-approval'));
+      releaseApprovalFocus();
       flushDeferredMainRender(); // the approval card is gone — draw anything skipped behind it
       setTimeout(connectApprovalPort, 250);
     });

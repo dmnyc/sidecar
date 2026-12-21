@@ -7563,6 +7563,8 @@ html:has(#view-approval:not(.hidden)) .toasts {
 }
 /* everything in the approval card is centered (except the data preview) */
 .approval-card { text-align: center; }
+/* Focused as a whole when it appears (it is the dialog), so no ring: the controls in it show theirs. */
+.approval-card:focus { outline: none; }
 .approval-card .card { text-align: start; }
 .approval-card .brand { margin-bottom: 16px; justify-content: center; }
 .approval-host {
