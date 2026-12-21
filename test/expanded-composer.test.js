@@ -712,7 +712,7 @@ test('THE WAY OUT IS A CLOSE BOX IN THE CARD, AND THE WAY TO PUBLISH IS NOT', ()
   assert.match(css, /\.compose-sheet #compose-x \{ top: 24px; inset-inline-end: 26px; \}/);
   assert.match(css, /\.compose-sheet \.compose-drafts-btn \{ top: 24px; inset-inline-end: 62px; \}/);
   assert.match(bare, /x\.addEventListener\('click', leave\)/);
-  assert.match(bare, /const leave = \(\) => \{ flushDraft\(\)\.then\(\(\) => window\.close\(\)\); \};/);
+  assert.match(bare, /const leave = \(\) => \{ flushUnsaved\(\)\.then\(\(\) => window\.close\(\)\); \};/);
 
   // NO CANCEL BESIDE POST. It did what the × does, and its name said the draft would be
   // thrown away, which nothing here does. The way out is the × in the card's corner.
@@ -856,9 +856,13 @@ test('CLOSING THE TAB KEEPS WHAT WAS TYPED, AND BEFOREUNLOAD IS NOT HOW', () => 
   // completes, and switching tabs saves too.
   assert.match(bare, /document\.addEventListener\('visibilitychange'/);
   const fn = bare.slice(bare.indexOf("document.addEventListener('visibilitychange'"));
-  assert.match(fn.slice(0, fn.indexOf('});')), /document\.visibilityState === 'hidden'\) flushDraft\(\)/);
+  // Only what is not yet written: an untouched tab writes nothing (flushUnsaved, and
+  // test/compose-untouched-draft.browser.test.js for what that keeps from coming back).
+  assert.match(fn.slice(0, fn.indexOf('});')), /document\.visibilityState === 'hidden'\) flushUnsaved\(\)/);
   // Kept as a backstop, not as the mechanism.
-  assert.match(bare, /window\.addEventListener\('beforeunload', flushDraft\)/);
+  assert.match(bare, /window\.addEventListener\('beforeunload', flushUnsaved\)/);
+  const unsaved = bare.slice(bare.indexOf('function flushUnsaved()'));
+  assert.match(unsaved.slice(0, unsaved.indexOf('\n  }')), /return flushDraft\(\);/);
   // And the flush drops the pending debounce, so the two cannot race to put different
   // text in the same slot.
   const flush = bare.slice(bare.indexOf('function flushDraft()'));

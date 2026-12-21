@@ -19854,6 +19854,10 @@
     // written on Monday and posted on Thursday should still run its full duration instead
     // of arriving three days spent. See pollEndsAtFor.
     let draft = { ...seedFrom(initialText), replyTo, poll: null };
+    // EDITS COUNTED, WRITES COUNTED (see scheduleSave). Text handed in to start with (a share,
+    // a quote) is not in the store yet, so it counts as an edit; a draft resumed from the
+    // store does not.
+    let editSeq = window.SidecarCore.draftHasContent(draft) ? 1 : 0, savedSeq = 0;
     const modal = $('modal');
     let countdown = null; // active review countdown, if any (see showPostCountdown)
     let saveTimer = null;
@@ -19984,10 +19988,19 @@
       savedState = next;
       window.SidecarCore.paintSavedState(savedEl, next, false);
     }
-    function persistDraft() { return saveComposeDraft(dkey, draft); }
+    function persistDraft() {
+      const seq = editSeq;
+      return Promise.resolve(saveComposeDraft(dkey, draft)).then((r) => { savedSeq = Math.max(savedSeq, seq); return r; });
+    }
+    // Closing writes only an edit not yet written. It used to write the draft whenever the
+    // editor had been open, so one posted or deleted in the full-size composer meanwhile came
+    // back as soon as this one was closed untouched, one tap from going out twice.
+    function unsaved() { return !!saveTimer || editSeq !== savedSeq; }
     function scheduleSave() {
+      editSeq++;
       if (saveTimer) clearTimeout(saveTimer);
       saveTimer = setTimeout(() => {
+        saveTimer = null;
         const has = window.SidecarCore.draftHasContent(draft);
         persistDraft().then(() => paintSaved(has ? 'saved' : ''), () => paintSaved('failed'));
       }, 400);
@@ -21636,6 +21649,7 @@
         replyTo,
         poll: saved.poll || null,
       };
+      savedSeq = editSeq; // as the store holds it: nothing unsaved
       const savedPostAs = saved.postAs && state.accounts.some((a) => a.pubkey === saved.postAs) ? saved.postAs : null;
       postPubkey = savedPostAs || pubkey;
       if (savedPostAs && savedPostAs !== pubkey) draft.postAs = savedPostAs;
@@ -21698,6 +21712,7 @@
         postPubkey = pubkey;
         replyTo = (opts && opts.replyTo) || null;
         draft = { ...seedFrom(initialText), replyTo, poll: null };
+        if (window.SidecarCore.draftHasContent(draft)) editSeq++; // handed in, not yet stored
         showEditor();
       });
 
@@ -21804,11 +21819,15 @@
         try { chrome.storage.session.remove('sidecar_panel_compose').catch(() => {}); } catch (_) {}
         // The staged pictures' object URLs: the blobs stay in the store with the draft.
         window.SidecarCore.revokeAllStagedSrc();
+        const dirty = unsaved();
         if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
         // Persist on close only once the user has actually edited — closing the
-        // chooser without choosing must not overwrite the saved draft.
+        // chooser without choosing must not overwrite the saved draft, and closing an
+        // untouched one must not write back a draft posted or deleted elsewhere.
+        // Untouched, it is in the store as it is: nothing is written, and an approval that
+        // closed it still says so.
         if (!published && !handedToTab && !switchingDraft && enteredEditor) {
-          persistDraft().then((saved) => {
+          (dirty ? persistDraft() : Promise.resolve(window.SidecarCore.draftHasContent(draft))).then((saved) => {
             if (reason === 'approval' && saved) toast(t('Draft saved'), 'success');
           });
         }
