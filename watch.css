@@ -88,6 +88,12 @@ html.reduce-balance-motion .watch-zap-total.stream-zap-counting, html.reduce-mot
 .watch-cue[data-kind="replay"] .stream-pilot, .watch-cue[data-kind="video"] .stream-pilot { display: none; }
 .watch-cue[data-kind="yule"] .stream-pilot { background: var(--gold); box-shadow: 0 0 6px var(--gold); }
 .watch-cue[data-kind="yule"] .stream-pilot::after { display: none; }
+/* A live stream that has ended (end-reel.js): the same lamp, unlit, as the panel's. */
+.watch-cue[data-kind="ended"] .stream-pilot {
+  background: radial-gradient(circle at 42% 35%, #5c2b2b 0%, #3b1517 45%, #1b0a0c 100%);
+  box-shadow: 0 0 0 1px #c8cbd04d, inset 0 1px 1px #e4e6e840, inset 0 -1px 2px #26040cc9;
+}
+.watch-cue[data-kind="ended"] .stream-pilot::after { opacity: .35; }
 /* 16:9 at the card's width, and never taller than the window leaves room for. */
 .watch-video {
   display: block; width: 100%; aspect-ratio: 16 / 9;

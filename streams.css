@@ -1078,3 +1078,16 @@ html.reduce-balance-motion #stream-entry.is-streaming :is(.stream-entry-wave-inn
 }
 html.reduce-motion #stream-entry.is-fireside .stream-entry-flame, html.reduce-balance-motion #stream-entry.is-fireside .stream-entry-flame { animation:none; }
 @media (prefers-reduced-motion: reduce) { #stream-entry.is-fireside .stream-entry-flame { animation:none; } }
+
+/* THE END REEL (end-reel.js): a film loop over the video once a stream has nothing more to
+   show. The script gives it the video's box and corners, in the panel and the watch tab alike. */
+.end-reel { position:absolute; overflow:hidden; background:#030303; }
+.end-reel[hidden] { display:none; }
+.end-reel canvas { display:block; width:100%; height:100%; }
+/* LIVE says Ended, and its lamp goes out: the same ruby glass, unlit. A stream that failed
+   keeps its label and lamp; the message says what happened. */
+#stream-dock.stream-ended .stream-pilot {
+  background:radial-gradient(circle at 42% 35%, #5c2b2b 0%, #3b1517 45%, #1b0a0c 100%);
+  box-shadow:0 0 0 1px #c8cbd04d, inset 0 1px 1px #e4e6e840, inset 0 -1px 2px #26040cc9;
+}
+#stream-dock.stream-ended .stream-pilot::after { opacity:.35; }
