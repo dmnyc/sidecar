@@ -26,6 +26,10 @@ html[data-theme] body.watch-page .compose-sheet.watch-sheet::before { content: n
 .watch-stats { grid-area: stats; }
 .watch-actions { grid-area: actions; justify-self: end; display: inline-flex; align-items: center; gap: 2px; }
 .watch-head #watch-x { position: static; flex-shrink: 0; width: 32px; height: 32px; margin: 0; }
+/* Back to the panel: the inverse of the panel's Watch in a tab, its icon turned around. */
+.watch-head #watch-to-panel { flex-shrink: 0; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; }
+.watch-head #watch-to-panel svg { width: 18px; height: 18px; display: block; }
+.watch-head #watch-to-panel[hidden] { display: none; }
 /* The bar's end: the lamp and its word, across from the logo. */
 .watch-page .compose-topbar .watch-cue { margin-inline-start: auto; height: 24px; }
 .watch-title {

@@ -3189,5 +3189,6 @@
   "No replays found.": "Nenhuma repetição encontrada.",
   "{{count}} stream ended without a replay_many": "{{count}} de transmissões terminadas sem repetição",
   "{{count}} stream ended without a replay_one": "{{count}} transmissão terminada sem repetição",
-  "{{count}} stream ended without a replay_other": "{{count}} transmissões terminadas sem repetição"
+  "{{count}} stream ended without a replay_other": "{{count}} transmissões terminadas sem repetição",
+  "Watch in the panel": "Ver no painel lateral"
 }

@@ -2975,5 +2975,6 @@
   "Replays": "ดูย้อนหลัง",
   "Ended without a replay": "จบแล้วโดยไม่มีการดูย้อนหลัง",
   "No replays found.": "ไม่พบการดูย้อนหลัง",
-  "{{count}} stream ended without a replay_other": "{{count}} สตรีมที่จบโดยไม่มีการดูย้อนหลัง"
+  "{{count}} stream ended without a replay_other": "{{count}} สตรีมที่จบโดยไม่มีการดูย้อนหลัง",
+  "Watch in the panel": "ดูในแผงด้านข้าง"
 }

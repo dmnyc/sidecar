@@ -47,12 +47,15 @@ body { padding-top: var(--stream-height); }
   background:linear-gradient(180deg,#fff3e6e6,#ffd1b34d 65%,transparent);
 }
 /* Watch in a tab (watch.html): the same icon-button metrics as Expand. */
-.stream-toolbar #stream-watch-tab { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; padding:7px; flex-shrink:0; background:transparent; border-color:transparent; }
-#stream-watch-tab svg { width:16px; height:16px; display:block; }
+/* 18px, as stop is: the filled glyph then stands as tall as stop's ring. */
+.stream-toolbar #stream-watch-tab { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; padding:6px; flex-shrink:0; background:transparent; border-color:transparent; }
+#stream-watch-tab svg { width:18px; height:18px; display:block; }
 .stream-toolbar #stream-watch-tab:hover { background:var(--hover-soft); border-color:var(--border); }
 .stream-toolbar #stream-watch-tab[hidden], .stream-approving #stream-watch-tab, #stream-dock.stream-pip #stream-watch-tab { display:none; }
-.stream-toolbar #stream-expand { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; padding:7px; flex-shrink:0; background:transparent; border-color:transparent; }
-#stream-expand svg { width:16px; height:16px; display:block; }
+/* One size and one line across the row: Watch in a tab, Expand and Stop are 24-unit outline
+   icons drawn at 18px with the 1.7 stroke the zap and chat buttons use. */
+.stream-toolbar #stream-expand { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; padding:6px; flex-shrink:0; background:transparent; border-color:transparent; }
+#stream-expand svg { width:18px; height:18px; display:block; }
 #stream-expand .stream-collapse-icon, #stream-expand[aria-expanded="true"] .stream-expand-icon { display:none; }
 #stream-expand[aria-expanded="true"] .stream-collapse-icon { display:block; }
 .stream-toolbar #stream-browse:hover, .stream-toolbar #stream-expand:hover { background:var(--hover-soft); border-color:var(--border); }
@@ -587,6 +590,8 @@ html.stream-chat-active #compose-menu { display:none; }
 
 .stream-controls #stream-viewers { padding-inline:4px 0; margin-inline-end:-4px; flex-shrink:0; }
 /* The viewer count leads the controls; stop sits close to the icon button beside it, as zap and chat do. */
+/* The same 28px from icon to icon, whichever of Watch in a tab and Expand are there. */
+.stream-toolbar #stream-watch-tab:not([hidden]) + #stream-expand:not([hidden]),
 .stream-toolbar #stream-watch-tab:not([hidden]) + #stream-expand[hidden] + #stream-stop,
 .stream-toolbar #stream-expand:not([hidden]) + #stream-stop { margin-inline-start:-8px; }
 

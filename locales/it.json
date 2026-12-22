@@ -3189,5 +3189,6 @@
   "No replays found.": "Nessun replay trovato.",
   "{{count}} stream ended without a replay_many": "{{count}} di stream terminati senza replay",
   "{{count}} stream ended without a replay_one": "{{count}} stream terminato senza replay",
-  "{{count}} stream ended without a replay_other": "{{count}} stream terminati senza replay"
+  "{{count}} stream ended without a replay_other": "{{count}} stream terminati senza replay",
+  "Watch in the panel": "Guarda nel pannello laterale"
 }

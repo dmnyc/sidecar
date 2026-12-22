@@ -2975,5 +2975,6 @@
   "Replays": "回放",
   "Ended without a replay": "已结束，无回放",
   "No replays found.": "未找到回放。",
-  "{{count}} stream ended without a replay_other": "{{count}} 场直播已结束且无回放"
+  "{{count}} stream ended without a replay_other": "{{count}} 场直播已结束且无回放",
+  "Watch in the panel": "在侧边栏中观看"
 }

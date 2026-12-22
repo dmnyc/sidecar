@@ -3082,5 +3082,6 @@
   "Ended without a replay": "Ολοκληρώθηκαν χωρίς επανάληψη",
   "No replays found.": "Δεν βρέθηκαν επαναλήψεις.",
   "{{count}} stream ended without a replay_one": "{{count}} ροή ολοκληρώθηκε χωρίς επανάληψη",
-  "{{count}} stream ended without a replay_other": "{{count}} ροές ολοκληρώθηκαν χωρίς επανάληψη"
+  "{{count}} stream ended without a replay_other": "{{count}} ροές ολοκληρώθηκαν χωρίς επανάληψη",
+  "Watch in the panel": "Παρακολούθηση στο πλαϊνό πλαίσιο"
 }
