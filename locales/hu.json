@@ -3083,5 +3083,7 @@
   "No replays found.": "Nincs visszajátszás.",
   "{{count}} stream ended without a replay_one": "{{count}} stream visszajátszás nélkül ért véget",
   "{{count}} stream ended without a replay_other": "{{count}} stream visszajátszás nélkül ért véget",
-  "Watch in the panel": "Megtekintés az oldalpanelen"
+  "Watch in the panel": "Megtekintés az oldalpanelen",
+  "Write in the panel": "Írás az oldalpanelen",
+  "Reply in the panel": "Válasz az oldalpanelen"
 }

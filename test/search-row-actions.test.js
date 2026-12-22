@@ -547,7 +547,7 @@ test('the bolt and the link are on every card; follow and mute only for other pe
 test('both are icons with names for assistive tech, and no words on the card for them', () => {
   assert.match(source, /const zapBtn = h\('button', \{ className: 'icon-btn sm peek-bolt pending', type: 'button', title: zapLabel, disabled: true \}\);/);
   assert.match(source, /zapBtn\.setAttribute\('aria-label', zapLabel\)/);
-  assert.match(source, /const open = h\('button', \{ className: 'icon-btn sm', type: 'button', title: t\('View in client'\) \}\);\s*open\.setAttribute\('aria-label', t\('View in client'\)\);\s*open\.append\(icon\('external'\)\);/);
+  assert.match(source, /const open = h\('button', \{ className: 'icon-btn sm', type: 'button', title: t\('View in client'\) \}\);\s*open\.setAttribute\('aria-label', t\('View in client'\)\);\s*open\.append\(icon\('popout'\)\);/);
   assert.match(source, /open\.title = label;\s*open\.setAttribute\('aria-label', label\);/, 'the client is named in the tooltip once known');
   assert.doesNotMatch(source.slice(source.indexOf('async function openProfileSheet('), source.indexOf('async function openProfileFor(')), /actions\.append\(/, 'nothing is left in a foot container: the card ends at its panels');
 });

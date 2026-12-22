@@ -226,6 +226,6 @@ test('activityRow renders a Sidecar-authored kind 1 note with Sidecar subtitle a
   const sub = main.children[1];
   assert.equal(sub.children[0].textContent, 'Sidecar');
   assert.equal(buttons.length, 1);
-  assert.equal(buttons[0].name, 'external');
+  assert.equal(buttons[0].name, 'popout');
   assert.equal(buttons[0].title, 'View this event');
 });

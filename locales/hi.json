@@ -3083,5 +3083,7 @@
   "No replays found.": "कोई रीप्ले नहीं मिला।",
   "{{count}} stream ended without a replay_one": "{{count}} स्ट्रीम बिना रीप्ले के समाप्त हुई",
   "{{count}} stream ended without a replay_other": "{{count}} स्ट्रीम बिना रीप्ले के समाप्त हुईं",
-  "Watch in the panel": "साइड पैनल में देखें"
+  "Watch in the panel": "साइड पैनल में देखें",
+  "Write in the panel": "साइड पैनल में लिखें",
+  "Reply in the panel": "साइड पैनल में जवाब दें"
 }

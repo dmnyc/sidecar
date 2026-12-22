@@ -2132,6 +2132,7 @@
       maybeShowSeasonCard(settings);
       maybeShowYuleCard(settings);
       takeZapRequest(); // a zap asked for in the watch tab, waiting for the panel
+      takeComposeReturn(); // a note the full-size composer handed back
       takeMuteRequest(); // and a mute
       if (state.activePubkey && typeof scheduleSettingsSyncPull === 'function') {
         scheduleSettingsSyncPull(state.activePubkey);
@@ -3377,6 +3378,54 @@
       zapRequestBusy = false;
     }
   }
+  // A NOTE BROUGHT BACK FROM THE FULL-SIZE COMPOSER (compose.js, its pop-in). The tab saves
+  // the draft, opens this panel, leaves word here and closes; the panel opens its own composer
+  // on the same slot, which already holds the text, as Expand hands it the other way. A note
+  // or a reply only: the tab offers it for nothing else. This window's panel takes it, under
+  // two minutes old, unlocked, with no post going out, and only once the tab has gone, since
+  // a tab still on the slot would have the composer refuse with "already open in a tab".
+  // (Function-scoped, as the zap's is: refresh() may ask before this line has run.)
+  var composeReturnBusy = false;
+  async function takeComposeReturn() {
+    const KEY = 'sidecar_compose_return', TTL = 2 * 60 * 1000;
+    if (composeReturnBusy || !chrome.storage || !chrome.storage.session) return;
+    if (!$('view-lock').classList.contains('hidden')) return; // unlocking calls this again
+    composeReturnBusy = true;
+    try {
+      const got = await chrome.storage.session.get(KEY).catch(() => ({}));
+      const req = got && got[KEY];
+      if (!req || typeof req !== 'object') return;
+      const win = await panelWindowId();
+      if (req.windowId != null && win != null && req.windowId !== win) return;
+      if (!(Date.now() - (req.at || 0) < TTL)) { await chrome.storage.session.remove(KEY).catch(() => {}); return; }
+      if (!(state && state.activePubkey) || postInProgress()) return;
+      // Another account's draft is that account's: it waits for a switch back rather than
+      // opening this one's slot in its place.
+      if (req.pubkey && req.pubkey !== state.activePubkey) return;
+      const replyId = typeof req.replyId === 'string' && /^[0-9a-f]{64}$/.test(req.replyId) ? req.replyId : null;
+      for (let i = 0; i < 30; i++) {
+        const open = await liveComposeTab();
+        if (!composeTabHoldsDraft(open, replyId)) break;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      await chrome.storage.session.remove(KEY).catch(() => {});
+      let replyTo = null;
+      if (replyId) {
+        const all = (await call({ type: 'SIDECAR_SECRET_GET', store: 'drafts' })) || {};
+        const slot = all[draftKey(state.activePubkey, { id: replyId })];
+        replyTo = slot && slot.replyTo && slot.replyTo.id === replyId ? slot.replyTo : null;
+        if (!replyTo) return; // a reply with nothing to answer would go out as a note
+      }
+      // Resumed directly, as a draft chosen from Saved drafts is: it was sent here on purpose,
+      // so "Resume your draft?" would be asking twice.
+      await openComposer(undefined, { replyTo, inPanel: true, resumeSaved: true });
+    } finally {
+      composeReturnBusy = false;
+    }
+  }
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'session' && changes.sidecar_compose_return && changes.sidecar_compose_return.newValue) takeComposeReturn();
+  });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'session' && changes.sidecar_zap_request && changes.sidecar_zap_request.newValue) takeZapRequest();
     if (area === 'session' && changes.sidecar_mute_request && changes.sidecar_mute_request.newValue) takeMuteRequest();
@@ -4081,7 +4130,7 @@
 
       const open = h('button', { className: 'icon-btn sm', type: 'button', title: t('View in client') });
       open.setAttribute('aria-label', t('View in client'));
-      open.append(icon('external'));
+      open.append(icon('popout'));
       // Opens the profile in a tab and leaves this card where it is: the way out is to
       // look something up, and coming back to a card that closed itself loses the place.
       open.addEventListener('click', async () => {
@@ -11726,7 +11775,7 @@
           who ? [t('Copy npub'), 'user-check', () => NT.nip19.npubEncode(who)] : null,
           targetId ? [opts && opts.sourceNote ? t('Copy source note ID') : t('Copy parent note ID'), 'copy',
             () => NT.nip19.neventEncode({ id: targetId, relays: [] })] : null,
-          linkTarget ? [t('Copy link'), 'external', linkOf] : null,
+          linkTarget ? [t('Copy link'), 'copy', linkOf] : null,
           [t('Copy event JSON'), 'file-text', () => notifEventJson(ev)],
         ].filter(Boolean);
         // An addressable piece (an article, a recipe) leads with its link and its address: the address
@@ -11753,7 +11802,7 @@
         for (const [label, glyph, value] of shown) addCopy(label, glyph, value);
       } else if (linkTarget) {
         // No event behind the row (a bookmarked web page or hashtag): where it opens is all there is to copy.
-        addCopy(t('Copy link'), 'external', linkOf);
+        addCopy(t('Copy link'), 'copy', linkOf);
       }
 
       // A remove item, for a row that can be taken out of the list it is in. It takes two taps like the
@@ -16948,7 +16997,7 @@
       // field reads cleanly: only a link that passed the https check is ever opened.
       const tryLabel = t('Try this link');
       const tryButton = (input) => {
-        const b = iconButton(tryLabel, 'external', () => { if (!b.disabled) openInClient(input.value.trim()); });
+        const b = iconButton(tryLabel, 'popout', () => { if (!b.disabled) openInClient(input.value.trim()); });
         b.type = 'button';
         b.setAttribute('aria-label', tryLabel);
         b.disabled = true;
@@ -17481,7 +17530,7 @@
       row.title = e.id;
       const nevent = () => NT.nip19.neventEncode({ id: e.id, author: e.pubkey || undefined, kind: e.kind != null ? e.kind : undefined });
       const action = e.method === 'signEvent' && ACTIVITY_VIEWABLE_KINDS.has(e.kind)
-        ? iconButton(t('View this event'), 'external', async () => {
+        ? iconButton(t('View this event'), 'popout', async () => {
           try {
             const client = await preferredClient();
             window.open(client.url(nevent()), '_blank', 'noopener');
@@ -18088,7 +18137,7 @@
     // And the way out to your own profile in your client, the link everyone else's card
     // already has (the external icon on the profile sheet), named for the client this
     // account opens things in.
-    const openBtn = iconButton(t('View in client'), 'external', async () => {
+    const openBtn = iconButton(t('View in client'), 'popout', async () => {
       const client = await preferredClient(active.pubkey);
       openInClient(client.profile(active.npub));
     });
@@ -19783,7 +19832,8 @@
       let inTab = false;
       try { inTab = (await call({ type: 'SIDECAR_GET_SETTINGS' }))?.composeInTab === true; }
       catch (_) {} // A settings read that fails leaves the panel composer, which always works.
-      if (inTab) {
+      // Not for a draft the tab just handed back (takeComposeReturn): that one came here on purpose.
+      if (inTab && !(opts && opts.inPanel)) {
         const dk = draftKey(state.activePubkey, (opts && opts.replyTo) || null);
         // The Saved drafts shortcut goes to the tab's own list, with nothing seeded or set aside.
         if (opts && opts.showDrafts) { await handOffToTab(dk, null, { showDrafts: true }); return; }
@@ -20122,7 +20172,7 @@
       // the draft on screen was already saved when this list was built.
       const inTab = h('button', { className: 'modal-x compose-drafts-btn drafts-in-tab', type: 'button', title: t('Open in a tab') });
       inTab.setAttribute('aria-label', t('Open in a tab'));
-      inTab.append(icon('maximize'));
+      inTab.append(icon('popout'));
       inTab.addEventListener('click', async () => {
         inTab.disabled = true;
         try {
@@ -21461,9 +21511,10 @@
       // IN THE CORNER, beside the folder: the same place the Saved drafts sheet keeps it, so the
       // control that grows the frame is in one spot wherever you are. It used to sit on the
       // Write / Preview row, back when the corner held only the close box and a second button
-      // there landed on top of it; the folder's slot made room. And corner BRACKETS, not an
-      // arrow: the outward arrow that reads as "expand" in most apps reads here as leaving the
-      // browser entirely. Named by its title and its accessible name.
+      // there landed on top of it; the folder's slot made room. Its mark is the pop-out the
+      // player's Watch in a tab uses, a box with an arrow leaving it (it was corner brackets),
+      // and the tab answers with the pop-in, back to this panel. Named by its title and its
+      // accessible name.
       // REPLIES EXPAND NOW TOO. This was null for a reply because the tab could not
       // build threading tags and would have published a top-level note detached from the
       // thread. compose.js takes replyTags from composer-core and reads the target off
@@ -21474,7 +21525,7 @@
                        : t('Write in a tab, with room to read it back'),
       });
       expand.setAttribute('aria-label', t('Expand'));
-      expand.append(icon('maximize'));
+      expand.append(icon('popout'));
       if (expand) {
         expand.addEventListener('click', async () => {
           expand.disabled = true;

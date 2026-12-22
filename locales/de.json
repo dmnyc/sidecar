@@ -3083,5 +3083,7 @@
   "No replays found.": "Keine Aufzeichnungen gefunden.",
   "{{count}} stream ended without a replay_one": "{{count}} Stream ohne Aufzeichnung beendet",
   "{{count}} stream ended without a replay_other": "{{count}} Streams ohne Aufzeichnung beendet",
-  "Watch in the panel": "Im Seitenpanel ansehen"
+  "Watch in the panel": "Im Seitenpanel ansehen",
+  "Write in the panel": "Im Seitenpanel schreiben",
+  "Reply in the panel": "Im Seitenpanel antworten"
 }

@@ -2976,5 +2976,7 @@
   "Ended without a replay": "다시 보기 없이 종료됨",
   "No replays found.": "다시 보기가 없어요.",
   "{{count}} stream ended without a replay_other": "다시 보기 없이 종료된 스트림 {{count}}개",
-  "Watch in the panel": "사이드 패널에서 시청"
+  "Watch in the panel": "사이드 패널에서 시청",
+  "Write in the panel": "사이드 패널에서 쓰기",
+  "Reply in the panel": "사이드 패널에서 답글"
 }

@@ -3511,5 +3511,7 @@
   "{{count}} stream ended without a replay_two": "بثّان انتهيا دون إعادة",
   "{{count}} stream ended without a replay_zero": "لا بثوث انتهت دون إعادة",
   "{{count}} stream ended without a replay_other": "{{count}} بث انتهى دون إعادة",
-  "Watch in the panel": "مشاهدة في الشريط الجانبي"
+  "Watch in the panel": "مشاهدة في الشريط الجانبي",
+  "Write in the panel": "الكتابة في الشريط الجانبي",
+  "Reply in the panel": "الرد في الشريط الجانبي"
 }
