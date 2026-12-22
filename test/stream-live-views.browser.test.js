@@ -12,7 +12,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { startExtension, CHROME } = require('./helpers/real-extension');
+const { startExtension, CHROME, sleep } = require('./helpers/real-extension');
 
 const opts = { skip: CHROME ? false : 'no Chrome found', timeout: 120000 };
 // The video / audio room filter is off in this build (STREAM_KIND_FILTER in streams.js); its part
@@ -51,7 +51,7 @@ test('Live holds Now, Replays and Upcoming; Replays folds the streams without a 
         views: vis(views) ? [...views.children].map((b) => b.textContent) : null,
         pressedView: views ? [...views.children].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent) : [],
         viewsBeforeList: !!views && !!(views.compareDocumentPosition(q('#stream-list')) & Node.DOCUMENT_POSITION_FOLLOWING),
-        viewsAfterSearch: !!views && !!(q('.stream-directory-search').compareDocumentPosition(views) & Node.DOCUMENT_POSITION_FOLLOWING),
+        searchEndsRow: !!views && (() => { const v = [...views.children].pop().getBoundingClientRect(), b = q('.stream-search-toggle').getBoundingClientRect(); return b.left >= v.right && b.top < v.bottom && b.bottom > v.top; })(),
         // Views are words: nothing drawn around a choice, the chosen one in the gold the tab wears.
         viewLook: views ? [...views.children].map((b) => { const cs = getComputedStyle(b); return { border: cs.borderTopWidth, bg: cs.backgroundColor, color: cs.color }; }) : [],
         gold: getComputedStyle(tabs.find((b) => b.getAttribute('aria-pressed') === 'true')).color,
@@ -61,7 +61,7 @@ test('Live holds Now, Replays and Upcoming; Replays folds the streams without a 
         ended: vis(ended) ? { label: ended.querySelector('.stream-ended-label').textContent, count: ended.querySelector('.stream-ended-count').textContent, name: ended.getAttribute('aria-label'), expanded: ended.getAttribute('aria-expanded') } : null,
         more: vis(q('#stream-more-toggle')),
         fold: vis(q('#stream-more-list')) ? [...q('#stream-more-list').querySelectorAll('.stream-result-title')].map((el) => el.textContent) : null,
-        search: vis(q('.stream-directory-search')),
+        search: vis(q('.stream-search-toggle')),
       };
     })())`).then(JSON.parse);
     const pick = (label) => x.evaluate(`[...document.querySelectorAll('.stream-live-views button')].find((b) => b.textContent === ${JSON.stringify(label)}).click()`);
@@ -74,7 +74,7 @@ test('Live holds Now, Replays and Upcoming; Replays folds the streams without a 
     assert.deepEqual(s.views, ['Now', 'Replays', 'Upcoming'], 'no Now / Replays / Upcoming pills under Live');
     assert.deepEqual(s.pressedView, ['Now']);
     assert.equal(s.viewsBeforeList, true);
-    assert.equal(s.viewsAfterSearch, true, 'the views are not under the search row');
+    assert.equal(s.searchEndsRow, true, 'the magnifier is not at the end of the views\' row');
     for (const look of s.viewLook) {
       assert.equal(look.border, '0px', 'a view is drawn as a pill');
       assert.match(look.bg, /rgba\(0, 0, 0, 0\)|transparent/, 'a view has a background');
@@ -165,4 +165,38 @@ test('Live holds Now, Replays and Upcoming; Replays folds the streams without a 
   } finally {
     if (x) x.close();
   }
+});
+
+// EVERY control in the list, in every tab, with its own ring: the list scrolls, and its clip
+// used to cut a ring drawn outside a control at its edge, the views' most of all.
+test('no control in the stream list has its focus ring cut off', { ...opts, skip: opts.skip || (process.env.SIDECAR_BROWSER === 'firefox' && 'Chrome only') }, async (t) => {
+  let x;
+  try { x = await startExtension({ settings: { liveVideoEnabled: true } }); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+  try {
+    const p = await x.openPage(`chrome-extension://${x.extId}/sidepanel.html`);
+    await p.viewport({ width: 360, height: 640, scale: 1 }); await sleep(1500);
+    await p.evaluate(`document.querySelector('#stream-entry').click()`); await sleep(1200);
+    const audit = () => p.evaluate(`JSON.stringify((() => {
+      const box = document.querySelector('.stream-directory-content'), cut = []; let n = 0;
+      for (const el of box.querySelectorAll('button, input, select, a[href]')) {
+        if (!el.getClientRects().length || el.disabled) continue;
+        el.focus({ focusVisible: true });
+        const cs = getComputedStyle(el);
+        const ring = cs.outlineStyle === 'none' ? 0 : Math.max(0, parseFloat(cs.outlineWidth) + parseFloat(cs.outlineOffset));
+        if (!ring) continue;
+        n++;
+        const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+        const room = Math.min(r.left - ring - b.left, b.left + box.clientWidth - r.right - ring);
+        if (room < -0.1) cut.push((el.textContent || el.className).trim() + ' ' + room.toFixed(1));
+      }
+      return { n, cut };
+    })())`).then(JSON.parse);
+    for (const tab of ['live', 'music', 'radio']) {
+      await p.evaluate(`document.querySelector('.stream-category-tabs [data-category="${tab}"]').click()`); await sleep(400);
+      const got = await audit();
+      assert.ok(got.n > 0, `${tab}: the check found no rings to measure`);
+      assert.deepEqual(got.cut, [], `${tab}: focus rings cut off by the list`);
+    }
+    assert.deepEqual(x.errors, []);
+  } finally { x.close(); }
 });

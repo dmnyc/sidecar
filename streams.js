@@ -2143,6 +2143,14 @@
     showAll.addEventListener('click', () => onReset());
     return control;
   }
+  function searchIcon() {
+    const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+    for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2.2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(k, v);
+    const lens = document.createElementNS(NS, 'circle'); lens.setAttribute('cx', '11'); lens.setAttribute('cy', '11'); lens.setAttribute('r', '8');
+    const handle = document.createElementNS(NS, 'path'); handle.setAttribute('d', 'M21 21l-4.35-4.35');
+    svg.append(lens, handle);
+    return svg;
+  }
   function micIcon() {
     const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
     for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(k, v);
@@ -3615,7 +3623,7 @@
       if (value === 'radio') { if (musicSubFilter !== 'stations') lastTrackSubFilter = musicSubFilter; musicSubFilter = 'stations'; }
       else if (value === 'music' && musicSubFilter === 'stations') musicSubFilter = lastTrackSubFilter;
       // Live goes back to the view it was left on.
-      directoryError('');category=(value==='radio'?'music':value==='live'?liveView:value);detailItem=null;savedOnly=false;moreOpen=false;paintMoreToggle();resetReveal();musicFavoritesOnly=false;musicReleaseDetail=null;
+      directoryError('');category=(value==='radio'?'music':value==='live'?liveView:value);detailItem=null;savedOnly=false;moreOpen=false;paintMoreToggle();resetReveal();restStreamSearch();musicFavoritesOnly=false;musicReleaseDetail=null;
       syncDirectorySaveButtons();updateBackup();
       paintCategoryTabs();
       if (value === 'music' || value === 'radio') {
@@ -3632,7 +3640,8 @@
     filters.append(button);
   }
   directory.insertBefore(filters,list);
-  // LIVE'S VIEWS, as words under the search row, the way Music has Recent, Following and Releases.
+  // LIVE'S VIEWS, as words under the tabs, the way Music has Recent, Following and Releases. They
+  // share their row with the magnifier (and the filter button), at its inline end.
   const liveViews=document.createElement('div');liveViews.className='stream-music-subfilters stream-views stream-live-views';
   liveViews.setAttribute('role','group');liveViews.setAttribute('aria-label',t('Live streams'));
   for(const [value,label] of [['live',t('Now')],['past',t('Replays')],['upcoming',t('Upcoming')]]) {
@@ -3640,21 +3649,26 @@
     pill.addEventListener('click',()=>{
       if(category===value)return;
       category=liveView=value;
-      directoryError('');detailItem=null;savedOnly=false;moreOpen=false;paintMoreToggle();resetReveal();
+      directoryError('');detailItem=null;savedOnly=false;moreOpen=false;paintMoreToggle();resetReveal();restStreamSearch();
       syncDirectorySaveButtons();updateBackup();paintCategoryTabs();
       if(!pool)discover();
       else { paint(); if(value!=='live' && !historyLoaded) loadHistory(); }
     });
     liveViews.append(pill);
   }
-  directory.insertBefore(liveViews,list);
+  const liveHead=document.createElement('div');liveHead.className='stream-live-head';
+  liveHead.append(liveViews);
+  directory.insertBefore(liveHead,list);
   function paintLiveViews() {
     // Saved lists every saved stream whatever its state, so the views step aside there.
     liveViews.hidden=!LIVE_VIEWS.includes(category) || savedOnly || !!detailItem;
     for(const pill of liveViews.children)pill.setAttribute('aria-pressed',String(pill.getAttribute('data-view')===category));
   }
-  // SEARCH AND FILTER FOR LIVE (NOW, REPLAYS, UPCOMING) AND SAVED, under the tabs as in Music. Music and Radio have
-  // their own search, so the row hides there. The filter button opens a row of pills (the Music
+  // SEARCH AND FILTER FOR LIVE (NOW, REPLAYS, UPCOMING) AND SAVED. The field is folded away until
+  // the magnifier at the end of the views' row asks for it, and opens under that row, so the
+  // magnifier stays where it was tapped. It stays open while it holds words; pressing the
+  // magnifier again, or Escape, clears it and folds it. Music and Radio have their own search,
+  // so all of this hides there. The filter button opens a row of pills (the Music
   // tab's parts); a filter that is on colors the icon and fills its knobs, and while the pills are
   // closed a line says what is showing, with a way back to everything.
   const streamSearchBlock=document.createElement('div');streamSearchBlock.className='stream-directory-search';
@@ -3664,10 +3678,16 @@
   streamSearchInput.autocomplete='off';streamSearchInput.spellcheck=false;
   const streamFilterControl=filterToggle({id:'stream-directory-filters',isActive:()=>shownStreamFilter()!=='all',
     note:()=>shownStreamFilter()==='rooms' ? t('Showing audio rooms') : t('Showing video only'),
-    onReset:()=>{setStreamFilter('all');streamSearchInput.focus();},onToggle:()=>paintStreamFilter()});
+    onReset:()=>{setStreamFilter('all');streamFilterButton.focus();},onToggle:()=>paintStreamFilter()});
   const streamFilterButton=streamFilterControl.button;
   streamFilterButton.hidden=!STREAM_KIND_FILTER;
-  streamSearchRow.append(streamSearchInput,streamFilterButton);
+  streamSearchRow.id='stream-directory-search-row';streamSearchRow.append(streamSearchInput);
+  let streamSearchOpen=false;
+  const streamSearchButton=document.createElement('button');streamSearchButton.type='button';streamSearchButton.className='stream-search-toggle';
+  streamSearchButton.setAttribute('aria-controls',streamSearchRow.id);
+  streamSearchButton.append(searchIcon());
+  streamSearchButton.addEventListener('click',()=>setStreamSearchOpen(!streamSearchOpen));
+  liveHead.append(streamFilterButton,streamSearchButton);
   const streamFilterPills=document.createElement('div');streamFilterPills.id='stream-directory-filters';
   streamFilterPills.className='stream-music-subfilters stream-directory-filters stream-segmented';streamFilterPills.setAttribute('role','group');
   streamFilterPills.setAttribute('aria-label',t('Filters'));streamFilterPills.hidden=true;
@@ -3679,13 +3699,29 @@
   });
   const streamFilterNote=streamFilterControl.note;
   streamSearchBlock.append(streamSearchRow,streamFilterPills,streamFilterNote);
-  directory.insertBefore(streamSearchBlock,liveViews);
+  directory.insertBefore(streamSearchBlock,list);
   streamFilterBuilt=true;
   let streamSearchTimer=null;
   streamSearchInput.addEventListener('input',()=>{
     clearTimeout(streamSearchTimer);
     streamSearchTimer=setTimeout(()=>{streamSearchTimer=null;if(streamQuery===streamSearchInput.value)return;streamQuery=streamSearchInput.value;restartStreamList();paint();},150);
   });
+  streamSearchInput.addEventListener('keydown',event=>{
+    if(event.key!=='Escape' || event.isComposing)return;
+    event.preventDefault();event.stopPropagation(); // the field, not the list around it
+    setStreamSearchOpen(false);
+  });
+  function setStreamSearchOpen(open){
+    streamSearchOpen=open;
+    if(!open){
+      clearTimeout(streamSearchTimer);streamSearchTimer=null;streamSearchInput.value='';
+      if(streamQuery){streamQuery='';restartStreamList();paint();}
+    }
+    paintStreamFilter();
+    (open ? streamSearchInput : streamSearchButton).focus();
+  }
+  // Leaving the view it was opened in folds an empty field; one with words in it goes along.
+  function restStreamSearch(){if(!streamSearchInput.value.trim() && !streamQuery){streamSearchOpen=false;streamSearchInput.value='';paintStreamFilter();}}
   function setStreamFilter(value){
     if(streamFilter===value){paintStreamFilter();return;}
     streamFilter=value;restartStreamList();paint();
@@ -3694,9 +3730,16 @@
   function restartStreamList(){reveal.main=reveal.more=REVEAL_BATCH;historyStalled=false;directoryContent.scrollTop=0;}
   function paintStreamFilter(){
     if(!streamFilterBuilt)return;
-    streamSearchBlock.hidden=!!detailItem || (category==='music' && !savedOnly && !!musicCore);
+    const away=!!detailItem || (category==='music' && !savedOnly && !!musicCore);
+    // Favorites with nothing in it has nothing to search.
+    liveHead.hidden=away || (savedOnly && !savedStreams.length && !streamSearchOpen && !STREAM_KIND_FILTER);
     streamFilterControl.paint();
     streamFilterPills.hidden=!streamFilterControl.open;
+    streamSearchRow.hidden=!streamSearchOpen;
+    const searchLabel=streamSearchOpen ? t('Close search') : t('Search streams');
+    streamSearchButton.setAttribute('aria-expanded',String(streamSearchOpen));
+    streamSearchButton.setAttribute('aria-label',searchLabel);streamSearchButton.title=searchLabel;
+    streamSearchBlock.hidden=away || (streamSearchRow.hidden && streamFilterPills.hidden && streamFilterNote.hidden);
     paintLiveViews();
     // Replays offers no Audio rooms: rooms are not recorded, so it would only ever be empty.
     for(const pill of streamFilterPillList){
@@ -4023,6 +4066,7 @@
     document.body.append(directory); directory.classList.add('stream-idle-directory','t-dropdown');
     directory.setAttribute('data-origin','top-center');
 
+    restStreamSearch();
     directory.hidden=false;directory.classList.remove('is-closing');
     void directory.offsetHeight;directory.classList.add('is-open');setFeedExpanded(true);positionDirectory();discover();chat?.sync();
   }
@@ -4055,7 +4099,7 @@
     closeFeed();
     entry?.focus();
   });
-  document.getElementById('stream-saved-toggle').addEventListener('click',()=>{savedOnly=!savedOnly;detailItem=null;updateBackup();moreOpen=false;paintMoreToggle();resetReveal();musicReleaseDetail=null;syncDirectorySaveButtons();paint();});
+  document.getElementById('stream-saved-toggle').addEventListener('click',()=>{savedOnly=!savedOnly;detailItem=null;updateBackup();moreOpen=false;paintMoreToggle();resetReveal();musicReleaseDetail=null;syncDirectorySaveButtons();restStreamSearch();paint();});
   document.getElementById('stream-favorites-toggle')?.addEventListener('click', () => {
     if (!musicCore) return;
     musicFavoritesOnly = !musicFavoritesOnly;

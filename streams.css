@@ -623,7 +623,10 @@ html.stream-directory-active #view-main > :not(#relax-status):not(#payment-statu
 html.stream-directory-active #view-main { justify-content:flex-end; }
 html.stream-directory-active :is(#compose-fab,#compose-menu) { display:none; }
 #stream-directory { overflow:hidden; }
-.stream-directory-content { display:flex; flex-direction:column; flex:1 1 auto; min-width:0; min-height:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; padding-bottom:12px; }
+/* Its scroll clips at its edges, and a control there draws its focus ring outside itself: up to
+   5px for the views, a 2px ring 3px out. 5px of padding each side holds the widest, and the
+   margin gives the width back, so nothing inside moves. */
+.stream-directory-content { display:flex; flex-direction:column; flex:1 1 auto; min-width:0; min-height:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; padding:0 5px 12px; margin-inline:-5px; }
 .stream-directory-content > * { flex-shrink:0; }
 #stream-directory .stream-directory-hide { display:flex; justify-content:center; align-items:center; align-self:stretch; flex:0 0 auto; min-height:44px; margin:0; padding:10px 16px; border:0; border-top:1px solid var(--border); border-radius:0; background:var(--velvet-1); color:var(--text); font:inherit; font-weight:600; text-align:center; box-shadow:none; }
 #stream-directory .stream-directory-hide { gap:6px; }
@@ -856,7 +859,15 @@ html[dir="rtl"] .stream-history-back svg { transform:rotate(180deg); }
 .stream-views .stream-music-subfilter:hover { color:var(--text); background:none; }
 .stream-views .stream-music-subfilter[aria-pressed="true"] { color:var(--gold); background:none; font-weight:600; }
 .stream-views .stream-music-subfilter:focus-visible { outline:2px solid var(--gold); outline-offset:3px; border-radius:4px; }
-.stream-live-views { margin-bottom:10px; }
+/* The views, with the magnifier (and the filter button) at the row's inline end. */
+.stream-live-head { display:flex; align-items:center; gap:6px; min-height:32px; margin-bottom:8px; }
+.stream-live-head[hidden] { display:none; }
+.stream-live-views { flex:1 1 auto; min-width:0; }
+.stream-search-toggle { display:grid; place-items:center; flex:0 0 32px; width:32px; height:32px; margin-inline-start:auto; padding:0; border:0; border-radius:8px; background:none; box-shadow:none; color:var(--muted); cursor:pointer; }
+.stream-search-toggle svg { width:18px; height:18px; display:block; }
+.stream-search-toggle:hover { color:var(--text); background:var(--hover-soft); }
+.stream-search-toggle[aria-expanded="true"] { color:var(--gold); }
+.stream-search-toggle:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
 /* The row that ends Replays and opens the streams that ended without one: a list row's box, the
    label truncating at the start and the count and chevron kept at the end. */
 .stream-ended-toggle { display:flex; align-items:center; gap:8px; width:100%; box-sizing:border-box; min-height:44px; margin-top:10px; padding:10px 14px; border:1px solid var(--border); border-radius:8px; background:var(--velvet-2); color:var(--muted); font:inherit; font-size:13px; text-align:start; box-shadow:none; cursor:pointer; }
@@ -875,6 +886,7 @@ html .stream-ended-toggle[aria-expanded="true"] .stream-ended-chevron { transfor
 .stream-directory-search { display:flex; flex-direction:column; gap:8px; padding-bottom:8px; }
 .stream-directory-search[hidden], .stream-directory-filter-note[hidden] { display:none; }
 .stream-directory-search-row { display:flex; align-items:stretch; gap:6px; }
+.stream-directory-search-row[hidden] { display:none; }
 .stream-directory-search-row .stream-music-search { flex:1 1 auto; width:auto; min-height:38px; }
 /* A FILTER IS ONE SEGMENTED CONTROL, not a row of pills, so it reads apart from the views (words)
    below it: one outlined bar, the chosen segment filled. Segments share the width equally, and a label longer
