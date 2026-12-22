@@ -24,7 +24,7 @@ has entries, and that heading becomes the version heading when the release is cu
 - **The Unlock button joins the PIN field** as an open-lock button at its end, like the stream chat’s Send, and no theme frames that row in a second card.
 - **Upcoming and Past fold into Live** as Now, Replays and Upcoming, so the stream list’s tabs are Live, Music and Radio, and Live goes back to the view it was left on. Replays lists only streams with a replay; the ones that ended without one sit behind a row at the end of the list, with a count.
 - **A star marks your favorites** on streams, songs and stations alike, where streams had a bookmark and Music and Radio a heart. They are still private lists synced to your account, never your bookmarks or a public like, and streams’ wording follows Music’s: Add to favorites, Favorite streams.
-- **The composer’s Expand wears the player’s pop-out mark,** a box with an arrow leaving it, where it had corner brackets, and so do Open in a tab in Saved drafts and on the reply card.
+- **One pop-out mark everywhere,** a box with an arrow leaving it. The composer’s Expand, which had corner brackets, wears the player’s, and so do Open in a tab, View in client, View this event and the music player’s link out.
 - **The player’s viewer count leads its buttons,** and Watch in a tab sits beside Stop.
 - **The search button sits at the end of the tab bar,** and the tabs share their spare width evenly, so the gaps between labels match in every language.
 - **@ suggestions find more of the people you follow,** reading their profiles in batches rather than one capped request, and suggest the people in the thread you are replying to.

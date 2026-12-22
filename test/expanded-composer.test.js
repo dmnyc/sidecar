@@ -195,6 +195,11 @@ test('the way in is an icon in the corner, in the slot Saved drafts uses, not on
   const player = fs.readFileSync(path.join(ROOT, 'sidepanel.html'), 'utf8').match(/id="stream-watch-tab"[^>]*><svg[^>]*>([\s\S]*?)<\/svg>/);
   assert.ok(player, 'the player has no Watch in a tab icon');
   assert.equal(glyph[1].replace(/><\/path>/g, '/>'), player[1]);
+  // And the music player's link out, so there is one pop-out mark, not two.
+  const music = fs.readFileSync(path.join(ROOT, 'sidepanel.html'), 'utf8').match(/id="stream-music-open"[^>]*><svg[^>]*>([\s\S]*?)<\/svg>/);
+  assert.ok(music, 'the music player has no link out');
+  assert.equal(music[1], player[1]);
+  assert.ok(!/^\s+external: '/m.test(core), 'the second pop-out glyph is back in ICONS');
   // 48px from the edge, as on Saved drafts; the folder moves in to 84px beside it.
   assert.match(css, /\.compose-expand \{ inset-inline-end: 48px; \}/);
   assert.match(css, /\.modal:has\(> \.compose-expand\) > \.compose-drafts-btn \{ inset-inline-end: 84px; \}/);

@@ -4130,7 +4130,7 @@
 
       const open = h('button', { className: 'icon-btn sm', type: 'button', title: t('View in client') });
       open.setAttribute('aria-label', t('View in client'));
-      open.append(icon('external'));
+      open.append(icon('popout'));
       // Opens the profile in a tab and leaves this card where it is: the way out is to
       // look something up, and coming back to a card that closed itself loses the place.
       open.addEventListener('click', async () => {
@@ -11775,7 +11775,7 @@
           who ? [t('Copy npub'), 'user-check', () => NT.nip19.npubEncode(who)] : null,
           targetId ? [opts && opts.sourceNote ? t('Copy source note ID') : t('Copy parent note ID'), 'copy',
             () => NT.nip19.neventEncode({ id: targetId, relays: [] })] : null,
-          linkTarget ? [t('Copy link'), 'external', linkOf] : null,
+          linkTarget ? [t('Copy link'), 'copy', linkOf] : null,
           [t('Copy event JSON'), 'file-text', () => notifEventJson(ev)],
         ].filter(Boolean);
         // An addressable piece (an article, a recipe) leads with its link and its address: the address
@@ -11802,7 +11802,7 @@
         for (const [label, glyph, value] of shown) addCopy(label, glyph, value);
       } else if (linkTarget) {
         // No event behind the row (a bookmarked web page or hashtag): where it opens is all there is to copy.
-        addCopy(t('Copy link'), 'external', linkOf);
+        addCopy(t('Copy link'), 'copy', linkOf);
       }
 
       // A remove item, for a row that can be taken out of the list it is in. It takes two taps like the
@@ -16997,7 +16997,7 @@
       // field reads cleanly: only a link that passed the https check is ever opened.
       const tryLabel = t('Try this link');
       const tryButton = (input) => {
-        const b = iconButton(tryLabel, 'external', () => { if (!b.disabled) openInClient(input.value.trim()); });
+        const b = iconButton(tryLabel, 'popout', () => { if (!b.disabled) openInClient(input.value.trim()); });
         b.type = 'button';
         b.setAttribute('aria-label', tryLabel);
         b.disabled = true;
@@ -17530,7 +17530,7 @@
       row.title = e.id;
       const nevent = () => NT.nip19.neventEncode({ id: e.id, author: e.pubkey || undefined, kind: e.kind != null ? e.kind : undefined });
       const action = e.method === 'signEvent' && ACTIVITY_VIEWABLE_KINDS.has(e.kind)
-        ? iconButton(t('View this event'), 'external', async () => {
+        ? iconButton(t('View this event'), 'popout', async () => {
           try {
             const client = await preferredClient();
             window.open(client.url(nevent()), '_blank', 'noopener');
@@ -18137,7 +18137,7 @@
     // And the way out to your own profile in your client, the link everyone else's card
     // already has (the external icon on the profile sheet), named for the client this
     // account opens things in.
-    const openBtn = iconButton(t('View in client'), 'external', async () => {
+    const openBtn = iconButton(t('View in client'), 'popout', async () => {
       const client = await preferredClient(active.pubkey);
       openInClient(client.profile(active.npub));
     });
