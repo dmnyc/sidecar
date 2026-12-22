@@ -9,7 +9,7 @@ Update that section alongside this file as part of every release. The newest hea
 always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
 has entries, and that heading becomes the version heading when the release is cut.
 
-## [1.21.1] — 2026-12-21
+## [1.21.1] — 2026-12-22
 
 ### Added
 - **Watch in a tab.** A button in the player moves the video to a Sidecar tab, in the full-size composer’s card, where the browser’s own controls can go fullscreen and picture-in-picture, which the side panel cannot. A replay or a video picks up where it was, a live stream joins live, a second hand-over plays in the same tab, and Watch in the panel, beside Close, brings the video back to the panel where it was. In Firefox the sidebar player’s fullscreen button opens the tab instead. Music and Radio don’t show the button.

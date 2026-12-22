@@ -43,6 +43,8 @@ Established at Bitcoin block [954179](https://mempool.space/block/954179).
 >
 > — [Fundamentals](https://jumble.social/users/npub12eml5kmtrjmdt0h8shgg32gye5yqsf2jha6a70jrqt82q9d960sspky99g), creator of [Magic Internet Math](https://magicinternetmath.com)
 
+More kind words, from developers and everyday users across Nostr.
+
 <details>
 <summary><strong>More from people who use it</strong></summary>
 
@@ -145,6 +147,8 @@ Sidecar is a signer, a Lightning wallet, a composer and a player for livestreams
 
 The easiest way is the **[Chrome Web Store](https://chromewebstore.google.com/detail/sidecar-a-classy-nostr-si/moimlikilhheabdafocpmneehpblhiln)** — open the link and click **Add to Chrome**. Works in Chrome, Brave, and Edge. On Firefox, install it from **[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/sidecar-a-classy-nostr-signer/)**. Both update automatically.
 
+Prefer not to use the Chrome Web Store? Each release is also a zip you can load yourself, though it won’t update on its own.
+
 <details>
 <summary><strong>Advanced: install from this release zip</strong></summary>
 
@@ -167,6 +171,8 @@ For advanced users who'd rather not use the Chrome Web Store: every tagged versi
 **Updating:** release zips don't auto-update — watch the **[releases page](https://github.com/dmnyc/sidecar/releases)** for a new version, download it, and repeat steps 1 and 4 (removing the old unpacked folder first, or pointing "Load unpacked" at the new one, is fine either way). If you'd rather updates happen automatically, use the Chrome Web Store install instead.
 
 </details>
+
+To read the code, change it or run the latest version, load Sidecar straight from the repository. There’s nothing to build.
 
 <details>
 <summary><strong>From source (unpacked / developer build)</strong></summary>
@@ -195,6 +201,8 @@ Sidecar has **no build step** — it's plain JavaScript loaded directly. To run 
 
 </details>
 
+Sidecar runs in the Firefox sidebar, with the same signer and wallet. Here’s how to install and open it, and two settings to know about.
+
 <details>
 <summary><strong>Firefox</strong></summary>
 
@@ -212,6 +220,8 @@ Two Firefox specifics: extensions stay off in private windows unless you allow t
 
 </details>
 
+Sidecar isn’t available for Safari. Here’s what stands in the way.
+
 <details>
 <summary><strong>Safari</strong></summary>
 
@@ -223,6 +233,8 @@ itself would work fine. Reasoning, compatibility table and what would change the
 answer: [BROWSER_PARITY.md](BROWSER_PARITY.md#safari--asked-for-often-blocked-on-one-thing).
 
 </details>
+
+For developers: show the exact commit you’re running in the About dialog.
 
 <details>
 <summary><strong>Build version stamp (optional)</strong></summary>
@@ -329,6 +341,8 @@ Sidecar signs whatever event a connected site asks for via NIP-07, so in princip
 - A key from dice or coins follows the design in [Nostr WoT](https://github.com/nostr-wot), the Nostr signer and wallet extension by [Leon Acosta](https://github.com/leonacostaok), and derives its words the way [SeedSigner](https://seedsigner.com) does for dice, so they can be checked there. Sidecar’s version is written from that design, not from its code
 - The spam check in the notification bell and in a stream's chat is [nspam](https://huggingface.co/barrydeen/nspam) by [Barry Deen](https://github.com/barrydeen), an open model trained on Nostr reply spam (MIT). Sidecar runs it on your own computer, and only on messages from people outside your network
 
+Most of the themes honor a place, a craft or a moment in design history. Here are the stories behind them.
+
 <details>
 <summary><strong>The themes, and what each is a tribute to</strong></summary>
 
@@ -350,6 +364,8 @@ Sidecar signs whatever event a connected site asks for via NIP-07, so in princip
 - The Aurora Borealis theme, a special edition worn from December 7 through January 17, pairs diffuse green and violet aurora curtains with snow-covered terrain and a reflective fjord. The original scene is rendered procedurally by `scripts/gen-borealis.py` into two AVIF compositions; no photograph is embedded. Reading views keep a darker still backdrop; the brighter lock screen adds a slow aurora shimmer through emission masks with corresponding rippled light on the water while mountains stay fixed. Wallet and pinned mini-wallet digits blend mint into violet above softly blurred, broken water reflections. On balance updates, the ripples ease to rest after 3.2 seconds. The theme uses the already-bundled Josefin Sans display face with Manrope interface text, adding no font files. Both system and app reduced-motion settings stop the motion.
 
 </details>
+
+Sidecar also relies on open data, open-source software, public-domain music and the people who share them. Here are the credits and licenses.
 
 <details>
 <summary><strong>Emoji, star data, music, translations, video and fonts</strong></summary>
