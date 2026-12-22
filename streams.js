@@ -138,6 +138,10 @@
   }
   const model = new SidecarStreams.Directory(2000);
   let hls = null, pool = null, subscription = null, timer = null, selected = false, generation = 0, discoveryGeneration = 0, discoveryAbort = null;
+  // The end reel over the video (end-reel.js, set up beside the video's other listeners below),
+  // whether what is playing has shown itself to be live, and the label LIVE had before it said
+  // Ended.
+  let endReel = null, streamEnd = null, liveCast = false, labelBeforeEnd = null;
   let musicMode = false, musicQueue = [], musicQueueIndex = -1, musicSeeking = false;
   let radioMode = false, radioStation = null, radioQueue = [], radioQueueIndex = -1, radioCandidateIndex = 0, radioHls = null;
   let radioNowPlaying = '', radioNowTimer = null, radioNowAbort = null, radioRecordedRun = -1;
@@ -184,7 +188,7 @@
   let tabPlaying = null;
   function syncEntryStreaming() {
     if (!entry) return;
-    const videoLive = selected && !musicMode && video && !video.paused && !video.ended;
+    const videoLive = selected && !musicMode && video && !video.paused && !video.ended && !root.classList.contains('stream-reel');
     const audioLive = selected && musicMode && audio && !audio.paused && !audio.ended;
     entry.classList.toggle('is-streaming', Boolean(enabled && (videoLive || audioLive || tabPlaying)));
     // The fire burning in the tab turns the mast to its flame, as it does here.
@@ -207,7 +211,7 @@
   function layout() {
     const wide = root.getBoundingClientRect().width >= 480;
     expand.hidden = !selected || !wide || musicMode;
-    if (watchTab) watchTab.hidden = !selected || musicMode || radioMode || !playingUrl;
+    if (watchTab) watchTab.hidden = !selected || musicMode || radioMode || !playingUrl || root.classList.contains('stream-ended');
     if ((!wide || musicMode) && root.classList.contains('stream-expanded')) {
       root.classList.remove('stream-expanded'); setExpanded(false);
     }
@@ -267,8 +271,9 @@
     document.getElementById('stream-zap-total').hidden = true;
     document.getElementById('stream-info').hidden = true;
     document.getElementById('stream-viewers').hidden = true;
-    root.classList.remove('stream-pip', 'stream-music', 'stream-radio', 'stream-audio-playing', 'stream-yule');
+    root.classList.remove('stream-pip', 'stream-music', 'stream-radio', 'stream-audio-playing', 'stream-yule', 'stream-reel', 'stream-ended');
     yuleCrackle?.stop(); video.loop = false;
+    endReel?.hide(); streamEnd?.reset(); liveCast = false; labelBeforeEnd = null;
     generation++;
     if (hls) { hls.destroy(); hls = null; }
     if (radioHls) { radioHls.destroy(); radioHls = null; }
@@ -407,13 +412,17 @@
       if (run !== generation) return;
       if (loaded && Hls.isSupported()) {
         hls = new Hls({ enableWorker: false, backBufferLength: 15, maxBufferLength: 20 });
-        hls.on(Hls.Events.ERROR, (_, data) => { if (run === generation && data.fatal) message(t('Stream unavailable. Choose another stream or try again.')); });
+        hls.on(Hls.Events.ERROR, (_, data) => { if (run === generation && data.fatal) { message(t('Stream unavailable. Choose another stream or try again.')); streamEnd?.fail(); } });
+        // A live playlist, once seen, makes this a live stream until another plays, so the
+        // playlist closing at its end (no longer live) still counts as a live stream ending.
+        hls.on(Hls.Events.LEVEL_LOADED, (_, data) => { if (run === generation && data?.details?.live) liveCast = true; });
         hls.on(Hls.Events.MANIFEST_PARSED, begin);
         hls.loadSource(url); hls.attachMedia(video);
       } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
         video.src = url; begin();
       } else {
         message(loaded ? t('This browser cannot play this stream.') : t('Stream unavailable. Choose another stream or try again.'));
+        streamEnd?.fail();
       }
     });
   }
@@ -467,7 +476,7 @@
   }
   let watchHandoff = false;
   async function watchInTab() {
-    if (watchHandoff || !selected || musicMode || radioMode || !playingUrl || !enabled || isLocked()) return;
+    if (watchHandoff || !selected || musicMode || radioMode || !playingUrl || !enabled || isLocked() || root.classList.contains('stream-ended')) return;
     watchHandoff = true;
     try {
       const kind = root.classList.contains('stream-yule') ? 'yule'
@@ -593,8 +602,50 @@
   video.addEventListener('playing', () => { message(''); syncEntryStreaming(); });
   video.addEventListener('pause', syncEntryStreaming);
   video.addEventListener('ended', syncEntryStreaming);
-  video.addEventListener('waiting', () => { if (selected) message(t('Buffering…')); });
-  video.addEventListener('error', () => { syncEntryStreaming(); if (selected && !musicMode) message(t('Stream unavailable. Choose another stream or try again.')); });
+  video.addEventListener('waiting', () => { if (selected && !root.classList.contains('stream-reel')) message(t('Buffering…')); });
+  video.addEventListener('error', () => {
+    syncEntryStreaming();
+    if (selected && !musicMode) { message(t('Stream unavailable. Choose another stream or try again.')); if (video.error) streamEnd?.fail(); }
+  });
+  // The browser's own HLS reports a live stream as having no end.
+  video.addEventListener('durationchange', () => { if (selected && !musicMode && video.duration === Infinity) liveCast = true; });
+
+  // THE END REEL (end-reel.js). A live stream that stops would leave the browser's spinner
+  // turning over a black box for as long as the panel is open. The reel runs there instead,
+  // LIVE says Ended and its lamp goes out, until the stream comes back or another is chosen.
+  // A stream that fails gets the reel too, under the message that says so, but it has not
+  // ended: its label stays, and Watch in a tab stays to try it there.
+  if (typeof SidecarEndReel !== 'undefined') {
+    endReel = SidecarEndReel.mount(video);
+    streamEnd = SidecarEndReel.watchEnd(video, {
+      live: () => selected && !musicMode && liveCast,
+      onEnd: rollReel,
+      onBack: unrollReel,
+    });
+  }
+  function rollReel(why) {
+    if (!selected || musicMode || !endReel) return;
+    // Picture-in-picture would keep the spinner in its own window, where the reel cannot go.
+    if (document.pictureInPictureElement === video) document.exitPictureInPicture().catch(() => {});
+    if (why !== 'failed') {
+      const label = root.querySelector('.stream-live-label');
+      labelBeforeEnd = label.textContent;
+      label.textContent = t('Ended');
+      message('');
+      root.classList.add('stream-ended');
+    }
+    root.classList.add('stream-reel');
+    endReel.show();
+    syncVisibility();
+  }
+  function unrollReel() {
+    if (!root.classList.contains('stream-reel')) return;
+    root.classList.remove('stream-reel', 'stream-ended');
+    endReel?.hide();
+    if (labelBeforeEnd !== null) root.querySelector('.stream-live-label').textContent = labelBeforeEnd;
+    labelBeforeEnd = null;
+    syncVisibility();
+  }
 
   const musicArt = document.getElementById('stream-music-art');
   const musicPrevBtn = document.getElementById('stream-music-prev');
