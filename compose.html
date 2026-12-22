@@ -59,6 +59,10 @@
       <button type="button" class="modal-x compose-x" id="compose-x" title="Close" data-i18n-title="Close">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
       </button>
+      <!-- Back to the panel (wirePopin, in the page script): a note or a reply, the two things the
+           panel's composer writes too, go back to it on the same draft. Hidden for a poll, an
+           article or a recipe, while a post is going out, and on the receipt. -->
+      <button type="button" class="modal-x compose-popin hidden" id="compose-popin" title="Write in the panel" aria-label="Write in the panel" data-i18n-title="Write in the panel" data-i18n-aria-label="Write in the panel"></button>
       <!-- This account's other drafts, in the card's corner, where the panel's composer
            keeps them beside its close box: both leave the draft on screen, which the
            Write / Preview row never does. Hidden while there is nothing else saved. -->

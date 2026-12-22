@@ -3190,5 +3190,7 @@
   "{{count}} stream ended without a replay_many": "{{count}} diffusions terminées sans enregistrement",
   "{{count}} stream ended without a replay_one": "{{count}} diffusion terminée sans enregistrement",
   "{{count}} stream ended without a replay_other": "{{count}} diffusions terminées sans enregistrement",
-  "Watch in the panel": "Regarder dans le panneau latéral"
+  "Watch in the panel": "Regarder dans le panneau latéral",
+  "Write in the panel": "Écrire dans le panneau latéral",
+  "Reply in the panel": "Répondre dans le panneau latéral"
 }

@@ -1219,6 +1219,8 @@
   // reply is a reply, and a new note starts from the panel's button.
   const draftHasContent = SC.draftHasContent;
   function busy() { return posting || mining || !!countdown; }
+  // Repaints the corner's way back to the panel (wirePopin); a no-op until it is wired.
+  let syncPopin = () => {};
 
   async function readAllDrafts() {
     try { return (await call({ type: 'SIDECAR_SECRET_GET', store: 'drafts' })) || {}; }
@@ -2104,6 +2106,7 @@
   // before the signer refused and a toast said the store was locked. A note vanishing for
   // a minute into no feedback at all is worse than any of the things that could follow.
   function paintPostButton() {
+    syncPopin();
     const post = $('compose-post');
     // Primary or secondary, and nothing else touched. This assigned className outright, which
     // also wiped the `hidden` that Saved drafts puts on the button, so opening the list in a
@@ -3423,15 +3426,59 @@
         flushUnsaved();
       }
     });
+    // BACK TO THE PANEL: the pop-in, the way back from Expand. Only for a note or a reply,
+    // kind 1, which the panel's composer writes too; a poll, an article or a recipe stays
+    // here, where its form is. The panel is asked to open in the click itself, before
+    // anything is awaited, since the browser allows that only in the click. Then the draft
+    // is written, the panel is told which slot (sidepanel.js, takeComposeReturn) and this tab
+    // closes, so the slot has one writer, as it does after Expand.
+    function wirePopin() {
+      const popin = $('compose-popin');
+      const sheet = document.querySelector('.compose-sheet');
+      if (!popin || !sheet) return;
+      popin.append(icon('popin'));
+      let me = null;
+      try { chrome.tabs.getCurrent((tab) => { void chrome.runtime.lastError; me = tab || null; }); } catch (_) {}
+      syncPopin = () => {
+        const pane = $('compose-drafts-pane');
+        const mode = sheet.dataset.mode || 'note';
+        const off = receiptShown || busy() || pollSlot || !!draft.poll || !!(state && state.locked) || mode !== 'note'
+          || sheet.classList.contains('is-reviewing') || !!(pane && !pane.classList.contains('hidden'));
+        popin.classList.toggle('hidden', off);
+        const label = replyTo ? t('Reply in the panel') : t('Write in the panel');
+        popin.title = label;
+        popin.setAttribute('aria-label', label);
+      };
+      new MutationObserver(() => syncPopin()).observe(sheet, { attributes: true, attributeFilter: ['class', 'data-mode'] });
+      const pane = $('compose-drafts-pane');
+      if (pane) new MutationObserver(() => syncPopin()).observe(pane, { attributes: true, attributeFilter: ['class'] });
+      syncPopin();
+      popin.addEventListener('click', () => {
+        if (popin.disabled || popin.classList.contains('hidden') || busy()) return;
+        try {
+          if (chrome.sidePanel && chrome.sidePanel.open && me && me.windowId != null) chrome.sidePanel.open({ windowId: me.windowId }).catch(() => {});
+          else if (typeof browser !== 'undefined' && browser.sidebarAction) browser.sidebarAction.open().catch(() => {});
+        } catch (_) {}
+        popin.disabled = true;
+        const back = {
+          id: (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()) + Math.random(),
+          replyId: replyId || null, pubkey: state && state.activePubkey, windowId: me ? me.windowId : null, at: Date.now(),
+        };
+        flushDraft()
+          .then(() => chrome.storage.session.set({ sidecar_compose_return: back }))
+          .then(() => window.close(), () => { popin.disabled = false; });
+      });
+    }
     // Two ways out, the same way out. In overlay mode, xBtn and backdrop/Escape were
     // already wired before target resolution so a slow lookup can be cancelled immediately.
     const leave = () => { flushUnsaved().then(() => window.close()); };
     if (!isOverlay) {
       x.addEventListener('click', leave);
+      wirePopin();
     } else {
       const popout = $('compose-popout');
       if (popout && replyTo) {
-        popout.append(icon('external'));
+        popout.append(icon('popout'));
         popout.classList.remove('hidden');
         popout.addEventListener('click', async () => {
           if (busy()) return;

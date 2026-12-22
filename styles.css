@@ -5040,6 +5040,12 @@ html.compose-booting .compose-brand { visibility: hidden; }
 .compose-sheet #compose-x { top: 24px; inset-inline-end: 26px; }
 .compose-sheet .compose-drafts-btn { top: 24px; inset-inline-end: 62px; }
 .compose-sheet .compose-popout { top: 24px; inset-inline-end: 62px; }
+/* The way back to the panel takes the slot beside Close, as Expand does in the panel, and the
+   folder moves one slot in; the head's reserve grows to clear all three. */
+.compose-sheet .compose-popin { top: 24px; inset-inline-end: 62px; }
+.compose-sheet .compose-popin svg { width: 17px; height: 17px; display: block; }
+.compose-sheet:has(> .compose-popin:not(.hidden)) > .compose-drafts-btn { inset-inline-end: 98px; }
+.compose-sheet:has(> .compose-popin:not(.hidden)) > .compose-head { padding-inline-end: 106px; }
 .compose-sheet .compose-popout svg { width: 17px; height: 17px; display: block; }
 .compose-sheet.is-reviewing .compose-popout { display: none; }
 

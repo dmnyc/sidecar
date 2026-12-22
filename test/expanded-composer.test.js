@@ -179,17 +179,22 @@ test('ONE TAB, AND IT IS THE RIGHT DRAFT', () => {
 
 test('the way in is an icon in the corner, in the slot Saved drafts uses, not on the tab bar', () => {
   // In the corner, in the slot the Saved drafts sheet keeps it in, with the folder one slot further in.
-  // The glyph is four corner brackets rather than an arrow, which reads as leaving the browser.
+  // The glyph is the pop-out, the box with an arrow leaving it that the player's Watch in a
+  // tab uses (it was four corner brackets until the two were made one), and the tab answers
+  // with the pop-in.
   assert.match(panelBare, /expand\.setAttribute\('aria-label', t\('Expand'\)\);/);
-  assert.match(panelBare, /expand\.append\(icon\('maximize'\)\);/);
+  assert.match(panelBare, /expand\.append\(icon\('popout'\)\);/);
   assert.match(panelBare, /className: 'modal-x compose-expand'/);
   assert.match(panelBare, /if \(expand\) modal\.append\(expand\);/);
   assert.ok(!/tabBar\.append\(expand\)/.test(panelBare), 'the expand control left the Write / Preview row');
-  // No arrow: four corner brackets, which are paths with no diagonal and no arrowhead.
-  const glyph = fs.readFileSync(path.join(ROOT, 'composer-core.js'), 'utf8').match(/^\s+maximize: '([^']*)'/m);
-  assert.ok(glyph, 'the maximize glyph is missing from ICONS');
-  assert.equal((glyph[1].match(/<path /g) || []).length, 4, 'four corners');
-  assert.ok(!/<line|<polyline|<polygon/.test(glyph[1]), 'an arrow has a shaft or a head; brackets are only corners');
+  const core = fs.readFileSync(path.join(ROOT, 'composer-core.js'), 'utf8');
+  const glyph = core.match(/^\s+popout: '([^']*)'/m);
+  assert.ok(glyph, 'the pop-out glyph is missing from ICONS');
+  assert.ok(/^\s+popin: '[^']*'/m.test(core), 'the pop-in glyph is missing from ICONS');
+  // The same drawing as the player's Watch in a tab, so the two read as one control.
+  const player = fs.readFileSync(path.join(ROOT, 'sidepanel.html'), 'utf8').match(/id="stream-watch-tab"[^>]*><svg[^>]*>([\s\S]*?)<\/svg>/);
+  assert.ok(player, 'the player has no Watch in a tab icon');
+  assert.equal(glyph[1].replace(/><\/path>/g, '/>'), player[1]);
   // 48px from the edge, as on Saved drafts; the folder moves in to 84px beside it.
   assert.match(css, /\.compose-expand \{ inset-inline-end: 48px; \}/);
   assert.match(css, /\.modal:has\(> \.compose-expand\) > \.compose-drafts-btn \{ inset-inline-end: 84px; \}/);
@@ -614,11 +619,17 @@ test('A LOCKED STORE IS SAID ONCE, AND NOTHING PRETENDS TO FIX IT', () => {
   assert.ok(!/compose-locked/.test(css));
   assert.match(bare, /status\.textContent = \(state && state\.locked\) \? t\('Sidecar is locked\.'\) : '';/);
 
-  // NOTHING PRETENDS. chrome.sidePanel.open was the obvious way to offer the unlock from
-  // here and it does not work: the API wants a user gesture and declines the click on an
-  // extension tab page, so the button did nothing at all when pressed. A control that
-  // lies about being a control is worse than the sentence it replaced.
-  assert.ok(!/sidePanel/.test(strip(page)), 'that API does not work from this page');
+  // NOTHING PRETENDS. A button here that opened the panel to unlock did nothing when
+  // pressed: chrome.sidePanel.open wants the click's user gesture, and an await before it
+  // spends that. The one caller allowed is Write in the panel (wirePopin), which asks in the
+  // click itself, before anything is awaited, as the watch tab's Watch in the panel does.
+  const noPopin = strip(page).replace(/function wirePopin\(\) \{[\s\S]*?\n    \}\n/, '');
+  assert.ok(!/sidePanel/.test(noPopin), 'only Write in the panel opens the panel from this page');
+  const popin = (strip(page).match(/function wirePopin\(\) \{[\s\S]*?\n    \}\n/) || [''])[0];
+  const click = popin.slice(popin.lastIndexOf('addEventListener('));
+  const opensAt = click.indexOf('sidePanel.open'), awaitAt = click.search(/\bawait\b|\.then\(/);
+  assert.ok(opensAt > -1, 'Write in the panel opens the panel');
+  assert.ok(awaitAt < 0 || opensAt < awaitAt, 'Write in the panel asks for the panel before anything is awaited');
   // And no PIN field either. SIDECAR_UNLOCK enumerates its callers because the throttle
   // and the 21st-strike wipe sit behind it; a fourth surface taking a PIN deserves a
   // security look, not a paragraph in a layout commit.

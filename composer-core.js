@@ -66,6 +66,10 @@ window.SidecarCore = (function () {
     help: '<circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line>',
     // Fine dots (r=1): beside a line of text, heavier ones read as a smudge.
     grip: '<circle cx="9" cy="7" r="1" fill="currentColor"></circle><circle cx="15" cy="7" r="1" fill="currentColor"></circle><circle cx="9" cy="12" r="1" fill="currentColor"></circle><circle cx="15" cy="12" r="1" fill="currentColor"></circle><circle cx="9" cy="17" r="1" fill="currentColor"></circle><circle cx="15" cy="17" r="1" fill="currentColor"></circle>',
+    // Moving what is on screen between the panel and a tab: out to the tab, and back in.
+    // The same marks the player's Watch in a tab and Watch in the panel use.
+    popout: '<path d="M8.34 3.0H4.84a1.84 1.84 0 0 0-1.84 1.84V19.26a1.84 1.84 0 0 0 1.84 1.84H19.16a1.84 1.84 0 0 0 1.84-1.84V15.72"></path><path d="M14.22 3.0H21.0V9.64"></path><path d="M21.0 3.0L13.28 10.72"></path>',
+    popin: '<path d="M8.34 3.0H4.84a1.84 1.84 0 0 0-1.84 1.84V19.26a1.84 1.84 0 0 0 1.84 1.84H19.16a1.84 1.84 0 0 0 1.84-1.84V15.72"></path><path d="M13.28 4.07V10.72H20.06"></path><path d="M13.28 10.72L21.0 3.0"></path>',
     external: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line>',
     x: '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>',
     'arrow-down': '<line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline>',
