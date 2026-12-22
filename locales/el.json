@@ -1639,7 +1639,6 @@
   "Could not sync streams. Check your connection and try again.": "Δεν ήταν δυνατός ο συγχρονισμός των ροών. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.",
   "Stream categories": "Κατηγορίες ροών",
   "Upcoming": "Επερχόμενες",
-  "Past": "Παλαιότερες",
   "That address is not a stream.": "Αυτή η διεύθυνση δεν είναι ροή.",
   "Enter a video link or a stream naddr.": "Εισαγάγετε σύνδεσμο βίντεο ή naddr ροής.",
   "Looking…": "Αναζήτηση…",
@@ -3047,7 +3046,6 @@
   "No video streams match your search.": "Καμία ροή βίντεο δεν ταιριάζει με την αναζήτησή σας.",
   "No streams match your search.": "Καμία ροή δεν ταιριάζει με την αναζήτησή σας.",
   "No upcoming audio rooms found.": "Δεν βρέθηκαν επερχόμενες αίθουσες ήχου.",
-  "No past audio rooms found.": "Δεν βρέθηκαν παλαιότερες αίθουσες ήχου.",
   "No audio rooms live right now.": "Δεν υπάρχουν ζωντανές αίθουσες ήχου αυτή τη στιγμή.",
   "No upcoming video streams found.": "Δεν βρέθηκαν επερχόμενες ροές βίντεο.",
   "No past video streams found.": "Δεν βρέθηκαν παλαιότερες ροές βίντεο.",
@@ -3078,5 +3076,11 @@
   "This favorite stream is not live or could not be reached.": "Αυτή η αγαπημένη ροή δεν είναι ζωντανή ή δεν ήταν δυνατή η πρόσβαση σε αυτήν.",
   "Could not load this stream. Try again.": "Δεν ήταν δυνατή η φόρτωση αυτής της ροής. Δοκιμάστε ξανά.",
   "No favorite songs yet. Tap the star on a song to save it here.": "Δεν υπάρχουν ακόμη αγαπημένα τραγούδια. Πατήστε το αστέρι σε ένα τραγούδι για να το αποθηκεύσετε εδώ.",
-  "No favorite stations yet. Tap the star on a station to save it here.": "Δεν υπάρχουν ακόμη αγαπημένοι σταθμοί. Πατήστε το αστέρι σε έναν σταθμό για να τον αποθηκεύσετε εδώ."
+  "No favorite stations yet. Tap the star on a station to save it here.": "Δεν υπάρχουν ακόμη αγαπημένοι σταθμοί. Πατήστε το αστέρι σε έναν σταθμό για να τον αποθηκεύσετε εδώ.",
+  "Now": "Τώρα",
+  "Replays": "Επαναλήψεις",
+  "Ended without a replay": "Ολοκληρώθηκαν χωρίς επανάληψη",
+  "No replays found.": "Δεν βρέθηκαν επαναλήψεις.",
+  "{{count}} stream ended without a replay_one": "{{count}} ροή ολοκληρώθηκε χωρίς επανάληψη",
+  "{{count}} stream ended without a replay_other": "{{count}} ροές ολοκληρώθηκαν χωρίς επανάληψη"
 }

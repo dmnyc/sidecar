@@ -1639,7 +1639,6 @@
   "Could not sync streams. Check your connection and try again.": "اسٹریمز سنک نہیں ہو سکیں۔ اپنا کنکشن جانچیں اور دوبارہ کوشش کریں۔",
   "Stream categories": "اسٹریم کے زمرے",
   "Upcoming": "آئندہ",
-  "Past": "گزشتہ",
   "That address is not a stream.": "یہ ایڈریس اسٹریم نہیں ہے۔",
   "Enter a video link or a stream naddr.": "ویڈیو لنک یا اسٹریم naddr درج کریں۔",
   "Looking…": "تلاش ہو رہی ہے…",
@@ -3047,7 +3046,6 @@
   "No video streams match your search.": "آپ کی تلاش سے کوئی ویڈیو اسٹریم میل نہیں کھاتی۔",
   "No streams match your search.": "آپ کی تلاش سے کوئی اسٹریم میل نہیں کھاتی۔",
   "No upcoming audio rooms found.": "کوئی آئندہ آڈیو روم نہیں ملا۔",
-  "No past audio rooms found.": "کوئی گزشتہ آڈیو روم نہیں ملا۔",
   "No audio rooms live right now.": "اس وقت کوئی آڈیو روم لائیو نہیں۔",
   "No upcoming video streams found.": "کوئی آئندہ ویڈیو اسٹریم نہیں ملی۔",
   "No past video streams found.": "کوئی گزشتہ ویڈیو اسٹریم نہیں ملی۔",
@@ -3078,5 +3076,11 @@
   "This favorite stream is not live or could not be reached.": "یہ پسندیدہ اسٹریم لائیو نہیں ہے یا اس تک رسائی نہیں ہو سکی۔",
   "Could not load this stream. Try again.": "یہ اسٹریم لوڈ نہیں ہو سکی۔ دوبارہ کوشش کریں۔",
   "No favorite songs yet. Tap the star on a song to save it here.": "ابھی کوئی پسندیدہ گانا نہیں۔ کسی گانے کو یہاں محفوظ کرنے کے لیے اس کے ستارے کو تھپتھپائیں۔",
-  "No favorite stations yet. Tap the star on a station to save it here.": "ابھی کوئی پسندیدہ اسٹیشن نہیں۔ کسی اسٹیشن کو یہاں محفوظ کرنے کے لیے اس کے ستارے کو تھپتھپائیں۔"
+  "No favorite stations yet. Tap the star on a station to save it here.": "ابھی کوئی پسندیدہ اسٹیشن نہیں۔ کسی اسٹیشن کو یہاں محفوظ کرنے کے لیے اس کے ستارے کو تھپتھپائیں۔",
+  "Now": "ابھی",
+  "Replays": "ری پلے",
+  "Ended without a replay": "ری پلے کے بغیر ختم",
+  "No replays found.": "کوئی ری پلے نہیں ملا۔",
+  "{{count}} stream ended without a replay_one": "{{count}} اسٹریم ری پلے کے بغیر ختم ہوئی",
+  "{{count}} stream ended without a replay_other": "{{count}} اسٹریمز ری پلے کے بغیر ختم ہوئیں"
 }

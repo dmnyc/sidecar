@@ -1697,7 +1697,6 @@
   "Could not sync streams. Check your connection and try again.": "לא ניתן היה לסנכרן שידורים. בדקו את החיבור ונסו שוב.",
   "Stream categories": "קטגוריות שידורים",
   "Upcoming": "קרובים",
-  "Past": "קודמים",
   "That address is not a stream.": "הכתובת הזו אינה שידור.",
   "Enter a video link or a stream naddr.": "הזינו קישור לסרטון או naddr של שידור.",
   "Looking…": "מחפש…",
@@ -3153,7 +3152,6 @@
   "No video streams match your search.": "אין שידורי וידאו שתואמים לחיפוש.",
   "No streams match your search.": "אין שידורים שתואמים לחיפוש.",
   "No upcoming audio rooms found.": "לא נמצאו חדרי אודיו קרובים.",
-  "No past audio rooms found.": "לא נמצאו חדרי אודיו קודמים.",
   "No audio rooms live right now.": "אין כרגע חדרי אודיו בשידור חי.",
   "No upcoming video streams found.": "לא נמצאו שידורי וידאו קרובים.",
   "No past video streams found.": "לא נמצאו שידורי וידאו קודמים.",
@@ -3184,5 +3182,12 @@
   "This favorite stream is not live or could not be reached.": "השידור המועדף הזה אינו חי או שלא ניתן היה להגיע אליו.",
   "Could not load this stream. Try again.": "לא ניתן היה לטעון את השידור הזה. נסו שוב.",
   "No favorite songs yet. Tap the star on a song to save it here.": "עדיין אין שירים מועדפים. הקישו על הכוכב שליד שיר כדי לשמור אותו כאן.",
-  "No favorite stations yet. Tap the star on a station to save it here.": "עדיין אין תחנות מועדפות. הקישו על הכוכב שליד תחנה כדי לשמור אותה כאן."
+  "No favorite stations yet. Tap the star on a station to save it here.": "עדיין אין תחנות מועדפות. הקישו על הכוכב שליד תחנה כדי לשמור אותה כאן.",
+  "Now": "עכשיו",
+  "Replays": "שידורים חוזרים",
+  "Ended without a replay": "הסתיימו ללא שידור חוזר",
+  "No replays found.": "לא נמצאו שידורים חוזרים.",
+  "{{count}} stream ended without a replay_one": "{{count}} שידור הסתיים ללא שידור חוזר",
+  "{{count}} stream ended without a replay_two": "{{count}} שידורים הסתיימו ללא שידור חוזר",
+  "{{count}} stream ended without a replay_other": "{{count}} שידורים הסתיימו ללא שידור חוזר"
 }

@@ -1697,7 +1697,6 @@
   "Could not sync streams. Check your connection and try again.": "Não foi possível sincronizar as transmissões. Verifica a ligação e tenta novamente.",
   "Stream categories": "Categorias de transmissões",
   "Upcoming": "Futuras",
-  "Past": "Passadas",
   "That address is not a stream.": "Esse endereço não é uma transmissão.",
   "Enter a video link or a stream naddr.": "Introduz uma ligação de vídeo ou um naddr de transmissão.",
   "Looking…": "A procurar…",
@@ -3153,7 +3152,6 @@
   "No video streams match your search.": "Nenhuma transmissão de vídeo corresponde à tua pesquisa.",
   "No streams match your search.": "Nenhuma transmissão corresponde à tua pesquisa.",
   "No upcoming audio rooms found.": "Nenhuma sala de áudio futura encontrada.",
-  "No past audio rooms found.": "Nenhuma sala de áudio passada encontrada.",
   "No audio rooms live right now.": "Nenhuma sala de áudio em direto neste momento.",
   "No upcoming video streams found.": "Nenhuma transmissão de vídeo futura encontrada.",
   "No past video streams found.": "Nenhuma transmissão de vídeo passada encontrada.",
@@ -3184,5 +3182,12 @@
   "This favorite stream is not live or could not be reached.": "Esta transmissão favorita não está em direto ou não foi possível contactá-la.",
   "Could not load this stream. Try again.": "Não foi possível carregar esta transmissão. Tenta novamente.",
   "No favorite songs yet. Tap the star on a song to save it here.": "Ainda não há canções favoritas. Toca na estrela de uma canção para a guardar aqui.",
-  "No favorite stations yet. Tap the star on a station to save it here.": "Ainda não há estações favoritas. Toca na estrela de uma estação para a guardar aqui."
+  "No favorite stations yet. Tap the star on a station to save it here.": "Ainda não há estações favoritas. Toca na estrela de uma estação para a guardar aqui.",
+  "Now": "Agora",
+  "Replays": "Repetições",
+  "Ended without a replay": "Terminadas sem repetição",
+  "No replays found.": "Nenhuma repetição encontrada.",
+  "{{count}} stream ended without a replay_many": "{{count}} de transmissões terminadas sem repetição",
+  "{{count}} stream ended without a replay_one": "{{count}} transmissão terminada sem repetição",
+  "{{count}} stream ended without a replay_other": "{{count}} transmissões terminadas sem repetição"
 }

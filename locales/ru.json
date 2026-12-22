@@ -1755,7 +1755,6 @@
   "Could not sync streams. Check your connection and try again.": "Не удалось синхронизировать трансляции. Проверьте подключение и повторите попытку.",
   "Stream categories": "Категории трансляций",
   "Upcoming": "Предстоящие",
-  "Past": "Прошедшие",
   "That address is not a stream.": "Этот адрес не является трансляцией.",
   "Enter a video link or a stream naddr.": "Введите ссылку на видео или naddr трансляции.",
   "Looking…": "Поиск…",
@@ -3259,7 +3258,6 @@
   "No video streams match your search.": "Нет видеотрансляций, подходящих под запрос.",
   "No streams match your search.": "Нет трансляций, подходящих под запрос.",
   "No upcoming audio rooms found.": "Предстоящих аудиокомнат не найдено.",
-  "No past audio rooms found.": "Прошедших аудиокомнат не найдено.",
   "No audio rooms live right now.": "Сейчас нет аудиокомнат в эфире.",
   "No upcoming video streams found.": "Предстоящих видеотрансляций не найдено.",
   "No past video streams found.": "Прошедших видеотрансляций не найдено.",
@@ -3290,5 +3288,13 @@
   "This favorite stream is not live or could not be reached.": "Эта избранная трансляция не в эфире или недоступна.",
   "Could not load this stream. Try again.": "Не удалось загрузить эту трансляцию. Повторите попытку.",
   "No favorite songs yet. Tap the star on a song to save it here.": "Избранных песен пока нет. Нажмите на звёздочку у песни, чтобы сохранить её здесь.",
-  "No favorite stations yet. Tap the star on a station to save it here.": "Избранных станций пока нет. Нажмите на звёздочку у станции, чтобы сохранить её здесь."
+  "No favorite stations yet. Tap the star on a station to save it here.": "Избранных станций пока нет. Нажмите на звёздочку у станции, чтобы сохранить её здесь.",
+  "Now": "Сейчас",
+  "Replays": "Повторы",
+  "Ended without a replay": "Завершились без повтора",
+  "No replays found.": "Повторов не найдено.",
+  "{{count}} stream ended without a replay_few": "{{count}} трансляции завершились без повтора",
+  "{{count}} stream ended without a replay_many": "{{count}} трансляций завершились без повтора",
+  "{{count}} stream ended without a replay_one": "{{count}} трансляция завершилась без повтора",
+  "{{count}} stream ended without a replay_other": "{{count}} трансляции завершились без повтора"
 }

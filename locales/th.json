@@ -1581,7 +1581,6 @@
   "Could not sync streams. Check your connection and try again.": "ซิงค์สตรีมไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
   "Stream categories": "หมวดหมู่สตรีม",
   "Upcoming": "กำลังจะมาถึง",
-  "Past": "ที่ผ่านมา",
   "That address is not a stream.": "address นั้นไม่ใช่สตรีม",
   "Enter a video link or a stream naddr.": "ใส่ลิงก์วิดีโอหรือ naddr ของสตรีม",
   "Looking…": "กำลังค้นหา…",
@@ -2941,7 +2940,6 @@
   "No video streams match your search.": "ไม่มีสตรีมวิดีโอที่ตรงกับการค้นหา",
   "No streams match your search.": "ไม่มีสตรีมที่ตรงกับการค้นหา",
   "No upcoming audio rooms found.": "ไม่พบห้องเสียงที่กำลังจะมาถึง",
-  "No past audio rooms found.": "ไม่พบห้องเสียงที่ผ่านมา",
   "No audio rooms live right now.": "ไม่มีห้องเสียงที่สดอยู่ตอนนี้",
   "No upcoming video streams found.": "ไม่พบสตรีมวิดีโอที่กำลังจะมาถึง",
   "No past video streams found.": "ไม่พบสตรีมวิดีโอที่ผ่านมา",
@@ -2972,5 +2970,10 @@
   "This favorite stream is not live or could not be reached.": "สตรีมโปรดนี้ไม่ได้สดอยู่ หรือเชื่อมต่อไม่ได้",
   "Could not load this stream. Try again.": "โหลดสตรีมนี้ไม่ได้ ลองอีกครั้ง",
   "No favorite songs yet. Tap the star on a song to save it here.": "ยังไม่มีเพลงโปรด แตะดาวบนเพลงเพื่อบันทึกไว้ที่นี่",
-  "No favorite stations yet. Tap the star on a station to save it here.": "ยังไม่มีสถานีโปรด แตะดาวบนสถานีเพื่อบันทึกไว้ที่นี่"
+  "No favorite stations yet. Tap the star on a station to save it here.": "ยังไม่มีสถานีโปรด แตะดาวบนสถานีเพื่อบันทึกไว้ที่นี่",
+  "Now": "ตอนนี้",
+  "Replays": "ดูย้อนหลัง",
+  "Ended without a replay": "จบแล้วโดยไม่มีการดูย้อนหลัง",
+  "No replays found.": "ไม่พบการดูย้อนหลัง",
+  "{{count}} stream ended without a replay_other": "{{count}} สตรีมที่จบโดยไม่มีการดูย้อนหลัง"
 }

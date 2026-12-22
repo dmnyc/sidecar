@@ -1581,7 +1581,6 @@
   "Could not sync streams. Check your connection and try again.": "無法同步串流。請檢查網路連線後再試一次。",
   "Stream categories": "串流分類",
   "Upcoming": "即將開始",
-  "Past": "過去",
   "That address is not a stream.": "該位址不是串流。",
   "Enter a video link or a stream naddr.": "請輸入影片連結或串流 naddr。",
   "Looking…": "尋找中…",
@@ -2941,7 +2940,6 @@
   "No video streams match your search.": "沒有符合搜尋條件的影片串流。",
   "No streams match your search.": "沒有符合搜尋條件的串流。",
   "No upcoming audio rooms found.": "找不到即將開始的語音聊天室。",
-  "No past audio rooms found.": "找不到過去的語音聊天室。",
   "No audio rooms live right now.": "目前沒有直播中的語音聊天室。",
   "No upcoming video streams found.": "找不到即將開始的影片串流。",
   "No past video streams found.": "找不到過去的影片串流。",
@@ -2972,5 +2970,10 @@
   "This favorite stream is not live or could not be reached.": "此最愛的直播沒有在直播中，或無法連線。",
   "Could not load this stream. Try again.": "無法載入此直播。請再試一次。",
   "No favorite songs yet. Tap the star on a song to save it here.": "還沒有最愛的歌曲。點一下歌曲上的星號，即可儲存到這裡。",
-  "No favorite stations yet. Tap the star on a station to save it here.": "還沒有最愛的電台。點一下電台上的星號，即可儲存到這裡。"
+  "No favorite stations yet. Tap the star on a station to save it here.": "還沒有最愛的電台。點一下電台上的星號，即可儲存到這裡。",
+  "Now": "現正直播",
+  "Replays": "重播",
+  "Ended without a replay": "已結束，無重播",
+  "No replays found.": "找不到重播。",
+  "{{count}} stream ended without a replay_other": "{{count}} 個串流已結束且無重播"
 }

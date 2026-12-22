@@ -1727,7 +1727,6 @@
   "Replay available": "Aufzeichnung verfügbar",
   "Stream categories": "Streamkategorien",
   "Upcoming": "Bevorstehend",
-  "Past": "Vergangen",
   "No more streams available.": "Keine weiteren Streams verfügbar.",
   "Encrypted backup": "Verschlüsselte Sicherung",
   "After 8 hours": "Nach 8 Stunden",
@@ -3047,7 +3046,6 @@
   "No video streams match your search.": "Keine Videostreams entsprechen deiner Suche.",
   "No streams match your search.": "Keine Streams entsprechen deiner Suche.",
   "No upcoming audio rooms found.": "Keine bevorstehenden Audioräume gefunden.",
-  "No past audio rooms found.": "Keine vergangenen Audioräume gefunden.",
   "No audio rooms live right now.": "Gerade sind keine Audioräume live.",
   "No upcoming video streams found.": "Keine bevorstehenden Videostreams gefunden.",
   "No past video streams found.": "Keine vergangenen Videostreams gefunden.",
@@ -3078,5 +3076,11 @@
   "This favorite stream is not live or could not be reached.": "Dieser Lieblingsstream ist nicht live oder konnte nicht erreicht werden.",
   "Could not load this stream. Try again.": "Dieser Stream konnte nicht geladen werden. Versuche es erneut.",
   "No favorite songs yet. Tap the star on a song to save it here.": "Noch keine Lieblingssongs. Tippe bei einem Song auf den Stern, um ihn hier zu speichern.",
-  "No favorite stations yet. Tap the star on a station to save it here.": "Noch keine Lieblingssender. Tippe bei einem Sender auf den Stern, um ihn hier zu speichern."
+  "No favorite stations yet. Tap the star on a station to save it here.": "Noch keine Lieblingssender. Tippe bei einem Sender auf den Stern, um ihn hier zu speichern.",
+  "Now": "Jetzt",
+  "Replays": "Aufzeichnungen",
+  "Ended without a replay": "Ohne Aufzeichnung beendet",
+  "No replays found.": "Keine Aufzeichnungen gefunden.",
+  "{{count}} stream ended without a replay_one": "{{count}} Stream ohne Aufzeichnung beendet",
+  "{{count}} stream ended without a replay_other": "{{count}} Streams ohne Aufzeichnung beendet"
 }

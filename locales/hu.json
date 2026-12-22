@@ -1639,7 +1639,6 @@
   "Could not sync streams. Check your connection and try again.": "A streamek szinkronizálása nem sikerült. Ellenőrizze a kapcsolatot, és próbálja újra.",
   "Stream categories": "Streamkategóriák",
   "Upcoming": "Közelgő",
-  "Past": "Korábbi",
   "That address is not a stream.": "Ez a cím nem stream.",
   "Enter a video link or a stream naddr.": "Adjon meg videóhivatkozást vagy stream-naddr-t.",
   "Looking…": "Keresés…",
@@ -3047,7 +3046,6 @@
   "No video streams match your search.": "Egy videostream sem felel meg a keresésnek.",
   "No streams match your search.": "Egy stream sem felel meg a keresésnek.",
   "No upcoming audio rooms found.": "Nincs közelgő hangszoba.",
-  "No past audio rooms found.": "Nincs korábbi hangszoba.",
   "No audio rooms live right now.": "Jelenleg nincs élő hangszoba.",
   "No upcoming video streams found.": "Nincs közelgő videostream.",
   "No past video streams found.": "Nincs korábbi videostream.",
@@ -3078,5 +3076,11 @@
   "This favorite stream is not live or could not be reached.": "Ez a kedvenc stream nem él, vagy nem érhető el.",
   "Could not load this stream. Try again.": "Ez a stream nem tölthető be. Próbálja újra.",
   "No favorite songs yet. Tap the star on a song to save it here.": "Még nincsenek kedvenc dalok. Koppintson egy dal csillagára, hogy ide mentse.",
-  "No favorite stations yet. Tap the star on a station to save it here.": "Még nincsenek kedvenc állomások. Koppintson egy állomás csillagára, hogy ide mentse."
+  "No favorite stations yet. Tap the star on a station to save it here.": "Még nincsenek kedvenc állomások. Koppintson egy állomás csillagára, hogy ide mentse.",
+  "Now": "Most",
+  "Replays": "Visszajátszások",
+  "Ended without a replay": "Visszajátszás nélkül véget ért",
+  "No replays found.": "Nincs visszajátszás.",
+  "{{count}} stream ended without a replay_one": "{{count}} stream visszajátszás nélkül ért véget",
+  "{{count}} stream ended without a replay_other": "{{count}} stream visszajátszás nélkül ért véget"
 }

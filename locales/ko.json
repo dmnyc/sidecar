@@ -1581,7 +1581,6 @@
   "Could not sync streams. Check your connection and try again.": "스트림을 동기화하지 못했어요. 연결을 확인하고 다시 시도하세요.",
   "Stream categories": "스트림 카테고리",
   "Upcoming": "예정",
-  "Past": "지난 스트림",
   "That address is not a stream.": "스트림 주소가 아니에요.",
   "Enter a video link or a stream naddr.": "동영상 링크 또는 스트림 naddr를 입력하세요.",
   "Looking…": "찾는 중…",
@@ -2941,7 +2940,6 @@
   "No video streams match your search.": "검색과 일치하는 동영상 스트림이 없어요.",
   "No streams match your search.": "검색과 일치하는 스트림이 없어요.",
   "No upcoming audio rooms found.": "예정된 오디오 룸이 없어요.",
-  "No past audio rooms found.": "지난 오디오 룸이 없어요.",
   "No audio rooms live right now.": "지금 라이브 중인 오디오 룸이 없어요.",
   "No upcoming video streams found.": "예정된 동영상 스트림이 없어요.",
   "No past video streams found.": "지난 동영상 스트림이 없어요.",
@@ -2972,5 +2970,10 @@
   "This favorite stream is not live or could not be reached.": "즐겨찾는 이 스트림은 라이브 중이 아니거나 연결할 수 없어요.",
   "Could not load this stream. Try again.": "이 스트림을 불러오지 못했어요. 다시 시도하세요.",
   "No favorite songs yet. Tap the star on a song to save it here.": "아직 즐겨찾는 곡이 없어요. 곡의 별을 탭하면 여기에 저장돼요.",
-  "No favorite stations yet. Tap the star on a station to save it here.": "아직 즐겨찾는 방송국이 없어요. 방송국의 별을 탭하면 여기에 저장돼요."
+  "No favorite stations yet. Tap the star on a station to save it here.": "아직 즐겨찾는 방송국이 없어요. 방송국의 별을 탭하면 여기에 저장돼요.",
+  "Now": "지금",
+  "Replays": "다시 보기",
+  "Ended without a replay": "다시 보기 없이 종료됨",
+  "No replays found.": "다시 보기가 없어요.",
+  "{{count}} stream ended without a replay_other": "다시 보기 없이 종료된 스트림 {{count}}개"
 }
