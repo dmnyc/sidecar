@@ -37,6 +37,11 @@
   // The directory's filter ('all', 'video' or 'rooms') and search, shared by Live, Upcoming, Past
   // and Saved for as long as the panel is open. Not stored.
   let streamFilter = 'all', streamQuery = '', streamFilterBuilt = false;
+  // THE VIDEO / AUDIO ROOM FILTER IS OFF for now. The only audio rooms announced on Nostr are
+  // Corny Chat's, and few are worth finding, so a filter for them is a control with nothing behind
+  // it. Everything it needs is kept: set this to true and the filter button, its pills and the
+  // tests that cover them come back, for real audio spaces or a stream product of our own.
+  const STREAM_KIND_FILTER = false;
   let savedRadioStations = [], radioSavedRevision = 0;
   let favoriteTracks = [], favoriteTracksRevision = 0;
   const savedStorage = typeof chrome !== 'undefined' && chrome.storage?.local;
@@ -3613,6 +3618,7 @@
     note:()=>streamFilter==='rooms' ? t('Showing audio rooms') : t('Showing video only'),
     onReset:()=>{setStreamFilter('all');streamSearchInput.focus();},onToggle:()=>paintStreamFilter()});
   const streamFilterButton=streamFilterControl.button;
+  streamFilterButton.hidden=!STREAM_KIND_FILTER;
   streamSearchRow.append(streamSearchInput,streamFilterButton);
   const streamFilterPills=document.createElement('div');streamFilterPills.id='stream-directory-filters';
   streamFilterPills.className='stream-music-subfilters stream-directory-filters';streamFilterPills.setAttribute('role','group');

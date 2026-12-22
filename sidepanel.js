@@ -374,6 +374,10 @@
     // 17135), first printed in the Troy Sentinel on December 23, 1823. A writer the list did
     // not already have, for the release that shipped the Yule log.
     { text: 'Happy Christmas to all, and to all a good-night.', who: 'Clement Clarke Moore, 1823' },
+    // 1.21.1. Checked against the Project Gutenberg text of As You Like It (eBook 1523),
+    // Amiens' song in Act II, scene 7; the play was first printed in the First Folio (1623).
+    // Three lines of verse run together as one sentence. A writer the list did not already have.
+    { text: 'Blow, blow, thou winter wind, thou art not so unkind as man’s ingratitude.', who: 'William Shakespeare, 1623' },
   ];
 
   // NEVER THE SAME ONE TWICE RUNNING. Independent draws from a short list collide often
