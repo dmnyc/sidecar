@@ -129,8 +129,8 @@
       if(run!==discoveryGeneration || isLocked() || !enabled)return;
       const current=latest.events.get(item.key);
       if(current){for(const event of events)if(SidecarStreams.parse(event)?.key===item.key)model.accept(event);openDirectoryItem(current);}
-      else directoryError(t('This saved stream is not live or could not be reached.'));
-    } catch (_) { if(run===discoveryGeneration)directoryError(t('Could not load the saved stream. Try again.')); }
+      else directoryError(t('This favorite stream is not live or could not be reached.'));
+    } catch (_) { if(run===discoveryGeneration)directoryError(t('Could not load this stream. Try again.')); }
     finally { lookup.destroy(); }
   }
   const model = new SidecarStreams.Directory(2000);
@@ -631,7 +631,9 @@
     musicArtWell.classList.add('has-monogram');
   }
 
-  function favoriteHeartIcon(filled) {
+  // The star marks a favorite everywhere in the player: a stream, a song, a station. Not a
+  // bookmark, which would read as Library's NIP-51 list, nor a heart, which reads as a like.
+  function favoriteStarIcon(filled) {
     const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     icon.setAttribute('viewBox', '0 0 24 24');
     icon.setAttribute('fill', filled ? 'currentColor' : 'none');
@@ -641,7 +643,7 @@
     icon.setAttribute('stroke-linejoin', 'round');
     icon.setAttribute('aria-hidden', 'true');
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', 'M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z');
+    path.setAttribute('d', 'M12 2.5l2.94 5.96 6.56.95-4.75 4.63 1.12 6.54L12 17.49l-5.87 3.09 1.12-6.54L2.5 9.41l6.56-.95z');
     icon.append(path);
     return icon;
   }
@@ -1888,9 +1890,8 @@
     else content.append(state);
     const save=document.createElement('button');save.type='button';save.className='stream-bookmark icon-btn';
     const isSaved=savedStreams.some(row=>row.key===item.key);
-    save.setAttribute('aria-pressed',String(isSaved));save.title=isSaved?t('Remove saved stream'):t('Save stream');save.setAttribute('aria-label',save.title);
-    const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('fill',isSaved?'currentColor':'none');icon.setAttribute('stroke','currentColor');icon.setAttribute('stroke-width','2');icon.setAttribute('aria-hidden','true');
-    const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d','M6 3h12v18l-6-4-6 4V3z');icon.append(path);save.append(icon);
+    save.setAttribute('aria-pressed',String(isSaved));save.title=isSaved?t('Remove from favorites'):t('Add to favorites');save.setAttribute('aria-label',save.title);
+    save.append(favoriteStarIcon(isSaved));
     save.onclick=async()=>{const entry=SidecarStreams.bookmark(item);if(entry && await saveBookmarks(isSaved?savedStreams.filter(row=>row.key!==item.key):[...savedStreams,entry]))list.querySelector('.stream-directory-detail-header .stream-bookmark')?.focus({preventScroll:true});};
     const copyAddress=copyAddressButton(item);if(copyAddress)header.append(copyAddress);
     header.append(save);list.append(content);
@@ -2084,8 +2085,8 @@
   // What an empty list says when there are streams, but the filter or search keeps them all out.
   function filteredEmptyText() {
     if (streamQuery.trim()) return streamFilter === 'rooms' ? t('No audio rooms match your search.') : streamFilter === 'video' ? t('No video streams match your search.') : t('No streams match your search.');
-    if (streamFilter === 'rooms') return savedOnly ? t('No saved audio rooms.') : category === 'upcoming' ? t('No upcoming audio rooms found.') : category === 'past' ? t('No past audio rooms found.') : t('No audio rooms live right now.');
-    if (streamFilter === 'video') return savedOnly ? t('No saved video streams.') : category === 'upcoming' ? t('No upcoming video streams found.') : category === 'past' ? t('No past video streams found.') : t('No video streams live right now.');
+    if (streamFilter === 'rooms') return savedOnly ? t('No favorite audio rooms.') : category === 'upcoming' ? t('No upcoming audio rooms found.') : category === 'past' ? t('No past audio rooms found.') : t('No audio rooms live right now.');
+    if (streamFilter === 'video') return savedOnly ? t('No favorite video streams.') : category === 'upcoming' ? t('No upcoming video streams found.') : category === 'past' ? t('No past video streams found.') : t('No video streams live right now.');
     return t('No streams match your search.');
   }
   // THE FILTER BUTTON, shared by the stream list, Music and Radio. A 38px square at the end of a
@@ -2187,9 +2188,8 @@
       button.addEventListener('click',()=>savedOnly ? openSaved(item) : openDirectoryItem(item));
       const save=document.createElement('button');save.type='button';save.className='stream-bookmark icon-btn';
       const isSaved=savedStreams.some(e=>e.key===item.key);
-      save.setAttribute('aria-pressed',String(isSaved));save.title=(isSaved?t('Remove saved stream'):t('Save stream'));save.setAttribute('aria-label',save.title);
-      const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('fill',isSaved?'currentColor':'none');icon.setAttribute('stroke','currentColor');icon.setAttribute('stroke-width','2');icon.setAttribute('aria-hidden','true');
-      const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d','M6 3h12v18l-6-4-6 4V3z');icon.append(path);save.append(icon);
+      save.setAttribute('aria-pressed',String(isSaved));save.title=(isSaved?t('Remove from favorites'):t('Add to favorites'));save.setAttribute('aria-label',save.title);
+      save.append(favoriteStarIcon(isSaved));
       save.addEventListener('click',event=>{event.stopPropagation();const entry=SidecarStreams.bookmark(item);if(entry)saveBookmarks(isSaved?savedStreams.filter(e=>e.key!==item.key):[...savedStreams,entry]);});row.append(save);
       const copyAddress=copyAddressButton(item);if(copyAddress)row.append(copyAddress);
       const profile=document.createElement('a');profile.className='stream-avatar';
@@ -2675,7 +2675,7 @@
     save.setAttribute('aria-pressed', String(isFav));
     save.title = isFav ? t('Remove from favorites') : t('Add to favorites');
     save.setAttribute('aria-label', save.title);
-    save.append(favoriteHeartIcon(isFav));
+    save.append(favoriteStarIcon(isFav));
     save.addEventListener('click', event => {
       event.stopPropagation();
       const next = isFav
@@ -3034,7 +3034,7 @@
     save.setAttribute('aria-pressed', String(isSaved));
     save.title = isSaved ? t('Remove from favorites') : t('Add to favorites');
     save.setAttribute('aria-label', save.title);
-    save.append(favoriteHeartIcon(isSaved));
+    save.append(favoriteStarIcon(isSaved));
     save.addEventListener('click', event => {
       event.stopPropagation();
       const next = isSaved
@@ -3184,8 +3184,8 @@
       p.textContent = hasAnyFavorites && trimmed
         ? t('No matching favorites.')
         : scope === 'songs'
-          ? t('No favorite songs yet. Tap the heart on a song to save it here.')
-          : t('No favorite stations yet. Tap the heart on a station to save it here.');
+          ? t('No favorite songs yet. Tap the star on a song to save it here.')
+          : t('No favorite stations yet. Tap the star on a station to save it here.');
       nodes.push(p);
     }
     list.replaceChildren(...nodes);
@@ -3356,7 +3356,7 @@
     const named = items.filter(item => !behindMore(item));
     const untitled = items.filter(behindMore);
     listTotals.main=named.length;listTotals.more=untitled.length;
-    if (!items.length) { const p=document.createElement('p');p.className='stream-empty';p.setAttribute('role','status');p.textContent=all.length ? filteredEmptyText() : savedOnly ? t('No saved streams yet.') : (lookingForStreams || historyBusy) ? t('Looking for streams…') : category==='upcoming' ? t('No upcoming streams found.') : category==='past' ? t('No past streams found.') : t('No live streams found. Try refreshing.');list.replaceChildren(p); }
+    if (!items.length) { const p=document.createElement('p');p.className='stream-empty';p.setAttribute('role','status');p.textContent=all.length ? filteredEmptyText() : savedOnly ? t('No favorite streams yet. Tap the star on a stream to save it here.') : (lookingForStreams || historyBusy) ? t('Looking for streams…') : category==='upcoming' ? t('No upcoming streams found.') : category==='past' ? t('No past streams found.') : t('No live streams found. Try refreshing.');list.replaceChildren(p); }
     else syncRows(list,named.slice(0,reveal.main));
     syncRows(more,untitled.slice(0,reveal.more));
     // Rows that left the lists are forgotten, so a long session does not hold every stream it saw.

@@ -21,8 +21,6 @@
   "Favorite stations": "Favourite stations",
   "Favorite songs": "Favourite songs",
   "No matching favorites.": "No matching favourites.",
-  "No favorite songs yet. Tap the heart on a song to save it here.": "No favourite songs yet. Tap the heart on a song to save it here.",
-  "No favorite stations yet. Tap the heart on a station to save it here.": "No favourite stations yet. Tap the heart on a station to save it here.",
   "Filter favorites…": "Filter favourites…",
   "Filter favorites": "Filter favourites",
   "No saved favorites found for this account.": "No saved favourites found for this account.",
@@ -30,5 +28,12 @@
   "Favorites saved to your account.": "Favourites saved to your account.",
   "Could not sync favorites. Check your connection and try again.": "Could not sync favourites. Check your connection and try again.",
   "Color": "Colour",
-  "Reset color": "Reset colour"
+  "Reset color": "Reset colour",
+  "Favorite streams": "Favourite streams",
+  "No favorite streams yet. Tap the star on a stream to save it here.": "No favourite streams yet. Tap the star on a stream to save it here.",
+  "No favorite audio rooms.": "No favourite audio rooms.",
+  "No favorite video streams.": "No favourite video streams.",
+  "This favorite stream is not live or could not be reached.": "This favourite stream is not live or could not be reached.",
+  "No favorite songs yet. Tap the star on a song to save it here.": "No favourite songs yet. Tap the star on a song to save it here.",
+  "No favorite stations yet. Tap the star on a station to save it here.": "No favourite stations yet. Tap the star on a station to save it here."
 }
