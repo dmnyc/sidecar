@@ -2552,7 +2552,6 @@
   "{{count}} likely spam_many": "{{count}} probable spam",
   "Your network isn’t loaded yet, so a spam check set these aside. Nothing is hidden.": "Tu red aún no se ha cargado, así que una comprobación de spam apartó estos. No se oculta nada.",
   "Find a profile, note or hashtag": "Buscar un perfil, una nota o un hashtag",
-  "npub, note, nevent, naddr, username, or #hashtag": "npub, note, nevent, naddr, nombre de usuario o #hashtag",
   "No match. Try a name, an npub, a note, a name@domain address or a #hashtag.": "Sin resultados. Prueba con un nombre, un npub, una nota, una dirección nombre@dominio o un #hashtag.",
   "Use https": "Usar https",
   "This link uses http, not https. Press {{action}} again to send it as is._one": "Este enlace usa http, no https. Toca «{{action}}» de nuevo para enviarlo tal cual.",
@@ -3210,5 +3209,6 @@
   "Zap pictures": "Fotos en los zaps",
   "Who zapped you, or who you zapped, in the wallet's history.": "Quién te envió un zap, o a quién se lo enviaste, en el historial de la billetera.",
   "Show profile pictures on zaps": "Mostrar fotos de perfil en los zaps",
-  "Open wallet": "Abrir billetera"
+  "Open wallet": "Abrir billetera",
+  "Name, npub, note, or #hashtag": "Nombre, npub, note o #hashtag"
 }

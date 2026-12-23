@@ -2380,7 +2380,6 @@
   "{{count}} likely spam_other": "น่าจะเป็นสแปม {{count}} รายการ",
   "Your network isn’t loaded yet, so a spam check set these aside. Nothing is hidden.": "เครือข่ายของคุณยังโหลดไม่เสร็จ การตรวจสแปมจึงแยกรายการเหล่านี้ไว้ ไม่มีอะไรถูกซ่อน",
   "Find a profile, note or hashtag": "ค้นหาโปรไฟล์ โน้ต หรือแฮชแท็ก",
-  "npub, note, nevent, naddr, username, or #hashtag": "npub, note, nevent, naddr, ชื่อผู้ใช้ หรือ #แฮชแท็ก",
   "No match. Try a name, an npub, a note, a name@domain address or a #hashtag.": "ไม่พบผลลัพธ์ ลองใช้ชื่อ npub โน้ต ที่อยู่แบบ name@domain หรือ #แฮชแท็ก",
   "Use https": "ใช้ https",
   "This link uses http, not https. Press {{action}} again to send it as is._other": "ลิงก์ {{count}} รายการใช้ http ไม่ใช่ https แตะ “{{action}}” อีกครั้งเพื่อส่งตามเดิม",
@@ -2996,5 +2995,6 @@
   "Zap pictures": "รูปใน Zap",
   "Who zapped you, or who you zapped, in the wallet's history.": "ใคร Zap ให้คุณ หรือคุณ Zap ให้ใคร ในประวัติกระเป๋าเงิน",
   "Show profile pictures on zaps": "แสดงรูปโปรไฟล์ใน Zap",
-  "Open wallet": "เปิดกระเป๋าเงิน"
+  "Open wallet": "เปิดกระเป๋าเงิน",
+  "Name, npub, note, or #hashtag": "ชื่อ, npub, note หรือ #แฮชแท็ก"
 }

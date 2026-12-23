@@ -2466,7 +2466,6 @@
   "{{count}} likely spam_other": "{{count}} valószínű spam",
   "Your network isn’t loaded yet, so a spam check set these aside. Nothing is hidden.": "A hálózatod még nem töltődött be, ezért egy spamellenőrzés félretette ezeket. Semmi sincs elrejtve.",
   "Find a profile, note or hashtag": "Profil, bejegyzés vagy hashtag keresése",
-  "npub, note, nevent, naddr, username, or #hashtag": "npub, note, nevent, naddr, felhasználónév vagy #hashtag",
   "No match. Try a name, an npub, a note, a name@domain address or a #hashtag.": "Nincs találat. Próbálj egy nevet, npubot, bejegyzést, név@domain címet vagy #hashtaget.",
   "Use https": "https használata",
   "This link uses http, not https. Press {{action}} again to send it as is._one": "Ez a link http-t használ, nem https-t. Koppintson újra erre: „{{action}}”, és így küldi el.",
@@ -3103,5 +3102,6 @@
   "Zap pictures": "Képek a zapoknál",
   "Who zapped you, or who you zapped, in the wallet's history.": "Ki zapelt Önnek, vagy kinek zapelt Ön, a tárca előzményeiben.",
   "Show profile pictures on zaps": "Profilképek megjelenítése a zapoknál",
-  "Open wallet": "Tárca megnyitása"
+  "Open wallet": "Tárca megnyitása",
+  "Name, npub, note, or #hashtag": "Név, npub, note vagy #hashtag"
 }

@@ -2466,7 +2466,6 @@
   "{{count}} likely spam_other": "{{count}} olası spam",
   "Your network isn’t loaded yet, so a spam check set these aside. Nothing is hidden.": "Ağın henüz yüklenmedi, bu yüzden bir spam denetimi bunları ayırdı. Hiçbir şey gizlenmedi.",
   "Find a profile, note or hashtag": "Profil, not veya etiket bul",
-  "npub, note, nevent, naddr, username, or #hashtag": "npub, note, nevent, naddr, kullanıcı adı veya #etiket",
   "No match. Try a name, an npub, a note, a name@domain address or a #hashtag.": "Eşleşme yok. Bir ad, npub, not, ad@alanadı adresi veya #etiket deneyin.",
   "Use https": "https kullan",
   "This link uses http, not https. Press {{action}} again to send it as is._one": "Bu bağlantı https değil, http kullanıyor. Olduğu gibi göndermek için “{{action}}” düğmesine tekrar dokunun.",
@@ -3103,5 +3102,6 @@
   "Zap pictures": "Zap resimleri",
   "Who zapped you, or who you zapped, in the wallet's history.": "Cüzdan geçmişinde size zap gönderen ya da sizin zap gönderdiğiniz kişi.",
   "Show profile pictures on zaps": "Zap’lerde profil resimlerini göster",
-  "Open wallet": "Cüzdanı aç"
+  "Open wallet": "Cüzdanı aç",
+  "Name, npub, note, or #hashtag": "Ad, npub, note veya #etiket"
 }
