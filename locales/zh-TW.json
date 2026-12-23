@@ -2996,5 +2996,6 @@
   "Who zapped you, or who you zapped, in the wallet's history.": "在錢包紀錄中顯示誰向您 Zap，或您向誰 Zap。",
   "Show profile pictures on zaps": "在 Zap 上顯示個人檔案圖片",
   "Open wallet": "開啟錢包",
-  "Name, npub, note, or #hashtag": "名稱、npub、note 或 #主題標籤"
+  "Name, npub, note, or #hashtag": "名稱、npub、note 或 #主題標籤",
+  "Balance: {{amount}} sats": "餘額：{{amount}} sats"
 }

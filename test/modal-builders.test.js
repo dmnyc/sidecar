@@ -106,6 +106,8 @@ test('THE WALLET SEND SHEET BUILDS, WHICH IT DID NOT IN 1.13.0', () => {
   const src =
     lift(/  const LARGE_SEND_SATS = \d+;\n  const LARGE_SEND_WINDOW_MS = \d+;\n  function largeSendGate\([\s\S]*?\n  \}\n/, 'largeSendGate') + '\n' +
     lift(/  function satsInput\([\s\S]*?\n  \}\n/, 'satsInput') + '\n' +
+    "const pinnedNeedsFetch = () => false; const state = { activePubkey: 'pk' }; const balanceCache = { pubkey: 'pk', sats: 21 }; const hideBalances = false;\n" +
+    lift(/  let paintSendBalance = [\s\S]*?\n  \}\n/, 'sendBalanceLine') + '\n' +
     lift(/  function sendModal\(\) \{[\s\S]*?\n  \}\n/, 'sendModal');
   const { threw, built } = runBuilder(src, 'sendModal');
   assert.equal(threw, null, threw && 'the Send sheet throws while building: ' + threw.message);

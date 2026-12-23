@@ -3103,5 +3103,6 @@
   "Who zapped you, or who you zapped, in the wallet's history.": "Ki zapelt Önnek, vagy kinek zapelt Ön, a tárca előzményeiben.",
   "Show profile pictures on zaps": "Profilképek megjelenítése a zapoknál",
   "Open wallet": "Tárca megnyitása",
-  "Name, npub, note, or #hashtag": "Név, npub, note vagy #hashtag"
+  "Name, npub, note, or #hashtag": "Név, npub, note vagy #hashtag",
+  "Balance: {{amount}} sats": "Egyenleg: {{amount}} sat"
 }
