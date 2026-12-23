@@ -2389,6 +2389,9 @@ window.SidecarCore = (function () {
   }
 
   function renderNoteText(container, text, maxLen) {
+    // The line and paragraph separators some apps write in place of a newline: Chrome draws
+    // nothing for them, so the words either side ran together. For drawing only.
+    text = String(text || '').replace(/[\u2028\u2029]/g, '\n');
     const mentions = [];
     const quotes = [];
     let last = 0;
@@ -8396,6 +8399,7 @@ window.SidecarCore = (function () {
   // code boxes without the images, videos and quote cards renderNoteText also draws: a
   // row there is a snippet beside two dozen others, not a note.
   function renderTextWithCode(container, text) {
+    text = String(text || '').replace(/[\u2028\u2029]/g, '\n'); // as renderNoteText
     const RE = /(```[\s\S]*?```)|(`[^`\n]+`)/g;
     let last = 0;
     let m;
@@ -8432,6 +8436,7 @@ window.SidecarCore = (function () {
   }
 
   function renderNotePreview(container, text) {
+    text = String(text || '').replace(/[\u2028\u2029]/g, '\n'); // as renderNoteText
     const mentions = [];
     const embeds = [];
     let last = 0;
