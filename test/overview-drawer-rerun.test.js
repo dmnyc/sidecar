@@ -144,7 +144,7 @@ function drawerHarness(over = {}) {
     paintNip05Favicon: () => {},
     call: async () => s.nwc,
     nwcBackupState: () => s.backup(),
-    NWC_BACKUP_LABEL: { unknown: 'Couldn’t check' },
+    NWC_BACKUP_LABEL: { unknown: () => 'Couldn’t check' },
     openExtensionPage: () => {},
     accountStatsSync: null,
     overviewOnline: null,
