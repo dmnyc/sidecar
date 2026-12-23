@@ -167,7 +167,7 @@ async function watch({ count = 0 } = {}) {
   const context = {
     zapSessions: new Map(), setZapDigits(el, text) { log.push({ text }); }, SidecarI18n: { fmtNum: String }, t: (x) => x,
     document: { getElementById: () => out }, AbortController, fetch: () => {}, relays: [], generation: 1, zapAbort: null, zapPool: null, zapRetryTimer: null,
-    NostrTools: { SimplePool: class { destroy() {} } },
+    relayPool: () => ({ destroy() {} }), NostrTools: {},
     SidecarStreams: (() => { const s = { ...core, ZapTotals: class { constructor() { this.count = count; this.msats = count * 1000; } }, zapProvider: async () => { throw Error('offline'); } };
       s.watchZaps = (o) => core.watchZaps({ ...o, streams: s }); return s; })(),
     setTimeout: () => 0, clearTimeout() {}, shineZap() {}, window: { dispatchEvent() {} }, CustomEvent: class {},

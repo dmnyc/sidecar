@@ -3440,6 +3440,7 @@ a.notif-clickable:hover .notif-link { color: var(--lav); }
 .nip65-health.checking { opacity: 0.7; }
 .nip65-check-row { margin-top: 12px; }
 .nip65-check-row .secondary { width: 100%; }
+.nip65-check-note { margin: 8px 0 0; }
 /* Full-width on its own row rather than beside the status line: it carries words, and
    the panel is too narrow to seat a label and a button together (see CLAUDE.md). */
 .nip65-retry-row { margin-top: 10px; }

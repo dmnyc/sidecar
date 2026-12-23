@@ -31,6 +31,15 @@
   const expand = document.getElementById('stream-expand');
   const watchTab = document.getElementById('stream-watch-tab');
   let playingUrl = null;
+  // A pool of relay connections that all close when the pool does (ws-guard.js).
+  function relayPool() {
+    const guard = globalThis.SidecarWsGuard;
+    const pool = new NostrTools.SimplePool({
+      websocketImplementation: guard?.impl(),
+      allowConnectingToRelay: (url) => (typeof globalThis.SidecarAllowRelay === 'function' ? globalThis.SidecarAllowRelay(url) : true),
+    });
+    return guard ? guard.tend(pool) : pool;
+  }
   const relays = ['wss://relay.damus.io', 'wss://relay.primal.net', 'wss://relay.ditto.pub'];
   const profileImages = new Map();
   let savedStreams = [], savedOnly = false, savedRevision = 0;
@@ -98,7 +107,7 @@
       const coord = musicCore.parseCoordinate(item.key);
       if (!coord) { directoryError(t('Could not load the saved track. Try again.')); return; }
       const run = discoveryGeneration;
-      const lookup = new NostrTools.SimplePool({allowConnectingToRelay:(url)=>(typeof globalThis.SidecarAllowRelay==='function'?globalThis.SidecarAllowRelay(url):true)});
+      const lookup = relayPool();
       try {
         const sources = [...new Set([...musicCore.MUSIC_RELAYS, ...(item.relays || [])])];
         const events = await lookup.querySync(sources, {kinds:[36787], authors:[coord.pubkey], '#d':[coord.identifier]}, {maxWait:5000});
@@ -123,7 +132,7 @@
     // Each pool asks the panel's check before it connects (sidepanel.js, allowRelay): not to a
     // private, local, onion or unencrypted address a streamer's event names, unless it is one
     // of your own relays. With no panel, as in a test page, it connects as before.
-    const lookup=new NostrTools.SimplePool({allowConnectingToRelay:(url)=>(typeof globalThis.SidecarAllowRelay==='function'?globalThis.SidecarAllowRelay(url):true)});
+    const lookup=relayPool();
     try {
       const [,author,...identifier]=item.key.split(':');
       const events=await lookup.querySync([...new Set([...relays,...item.relays])],{kinds:[30311],authors:[author],'#d':[identifier.join(':')]},{maxWait:5000});
@@ -329,7 +338,7 @@
     if(!session){session={totals:new SidecarStreams.ZapTotals(),provider:null,rows:new Map()};zapSessions.set(cacheKey,session);}
     if(zapSessions.size>20)zapSessions.delete(zapSessions.keys().next().value);
     const controller=zapAbort=new AbortController();
-    const active=zapPool=new NostrTools.SimplePool({allowConnectingToRelay:(url)=>(typeof globalThis.SidecarAllowRelay==='function'?globalThis.SidecarAllowRelay(url):true)});
+    const active=zapPool=relayPool();
     const current=()=>run===generation && !controller.signal.aborted;
     const paint=({loading,extending,answered,truncated},animate=false)=>{
       if(!current())return;
@@ -1905,7 +1914,7 @@
       if (first) resolve(picture);
     };
     // Selecting a stream closes discovery; profile resolution must finish independently.
-    const pool = new NostrTools.SimplePool({allowConnectingToRelay:(url)=>(typeof globalThis.SidecarAllowRelay==='function'?globalThis.SidecarAllowRelay(url):true)});
+    const pool = relayPool();
     try {
       const hints = [...new Set(entries.flatMap(([, entry]) => entry.hints || []).filter(url => typeof url === 'string' && url.startsWith('wss://')))].slice(0, 6);
       const indexers = (typeof self !== 'undefined' && self.SidecarRelayPolicy && self.SidecarRelayPolicy.INDEXER_RELAYS) || ['wss://purplepag.es'];
@@ -2424,7 +2433,7 @@
     const run = musicGeneration;
     musicAbort = new AbortController();
     const signal = musicAbort.signal;
-    const activePool = musicPool = new NostrTools.SimplePool({allowConnectingToRelay:(url)=>(typeof globalThis.SidecarAllowRelay==='function'?globalThis.SidecarAllowRelay(url):true)});
+    const activePool = musicPool = relayPool();
     const acceptEvent = event => {
       if (acceptMusicEvent(event, run)) {
         queueDirectoryPaint();
@@ -2470,7 +2479,7 @@
     if (!trimmed) { musicSearchResults = null; musicSearchBusy = false; paint(); return; }
     musicSearchBusy = true; paint();
     const controller = musicSearchAbort = new AbortController();
-    const searchPool = new NostrTools.SimplePool({allowConnectingToRelay:(url)=>(typeof globalThis.SidecarAllowRelay==='function'?globalThis.SidecarAllowRelay(url):true)});
+    const searchPool = relayPool();
     try {
       const found = new musicCore.MusicDirectory(200);
       await SidecarStreams.relayPage(searchPool, musicCore.WAVLAKE_SEARCH_RELAY, { kinds: [36787], search: trimmed, limit: 60 }, controller.signal, 5000, event => {
@@ -2498,7 +2507,7 @@
       if (!byAuthor.has(c.pubkey)) byAuthor.set(c.pubkey, new Set());
       byAuthor.get(c.pubkey).add(c.identifier);
     }
-    const lookup = new NostrTools.SimplePool({allowConnectingToRelay:(url)=>(typeof globalThis.SidecarAllowRelay==='function'?globalThis.SidecarAllowRelay(url):true)});
+    const lookup = relayPool();
     try {
       await Promise.all([...byAuthor.entries()].map(([author, ids]) =>
         lookup.querySync(musicCore.MUSIC_RELAYS, { kinds: [36787], authors: [author], '#d': [...ids] }, { maxWait: 5000 }).then(events => {
@@ -3564,7 +3573,7 @@
     disconnect(); lookingForStreams = true; paint();
     const run=discoveryGeneration; discoveryAbort=new AbortController();
     // Public, read-only discovery; never authenticate or keep the keystore awake.
-    pool = new NostrTools.SimplePool({allowConnectingToRelay:(url)=>(typeof globalThis.SidecarAllowRelay==='function'?globalThis.SidecarAllowRelay(url):true)});
+    pool = relayPool();
     subscription = pool.subscribeMany(relays,
       { kinds:[30311], since:Math.floor(Date.now()/1000)-7*86400, limit:1000 },
       { abort:discoveryAbort.signal, onevent:event=>{if(run===discoveryGeneration && model.accept(event)){queueDirectoryPaint();scheduleLiveChecks();}}, oneose:()=>{if(run===discoveryGeneration){lookingForStreams=false;paint();}} });
@@ -4261,7 +4270,7 @@
   // another relay may hold a newer version of the announcement, so the others get a moment more.
   const STREAM_LOOKUP_GRACE_MS = 700, STREAM_LOOKUP_MAX_MS = 5000;
   async function findStream(address) {
-    const pool = new NostrTools.SimplePool({allowConnectingToRelay:(url)=>(typeof globalThis.SidecarAllowRelay==='function'?globalThis.SidecarAllowRelay(url):true)});
+    const pool = relayPool();
     const controller = new AbortController(), events = [];
     let grace = null;
     try {
@@ -4281,7 +4290,7 @@
   }
   async function findMusic(address) {
     if (typeof SidecarMusic === 'undefined') return null;
-    const pool = new NostrTools.SimplePool({allowConnectingToRelay:(url)=>(typeof globalThis.SidecarAllowRelay==='function'?globalThis.SidecarAllowRelay(url):true)});
+    const pool = relayPool();
     const controller = new AbortController(), events = [];
     let grace = null;
     try {

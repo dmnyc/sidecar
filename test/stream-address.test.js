@@ -100,6 +100,7 @@ function page({ events = [event()], saveOk = true, locked = false, enabled = tru
     URL, t: (x) => x, directoryError: (m) => calls.error.push(m), openDirectoryItem: (i) => calls.open.push(i), play: (u, n) => calls.play.push({ u, n }),
     saveBookmarks: async (list) => { calls.save.push(list); return saveOk; },
   };
+  ctx.relayPool = () => new ctx.NostrTools.SimplePool();
   vm.createContext(ctx);
   vm.runInContext(slice, ctx);
   return { ctx, calls, els, el, setQuery: (f) => { query = f; },

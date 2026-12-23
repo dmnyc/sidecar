@@ -29,7 +29,7 @@ test('zap bootstrap retries twice and ignores a retry after switching streams',a
  const src=fs.readFileSync(require('node:path').join(__dirname,'../streams.js'),'utf8');
  const fn=src.slice(src.indexOf('  async function watchZaps('),src.indexOf('  function play('));
  let attempts=0;const scheduled=[];const out={replaceChildren(){},removeAttribute(){},setAttribute(){},classList:{toggle(){}}};
- const context={zapSessions:new Map(),setZapDigits(){},SidecarI18n:{fmtNum:String},t:x=>x,document:{getElementById:()=>out},AbortController,fetch:()=>{},relays:[],generation:1,zapAbort:null,zapPool:null,zapRetryTimer:null,NostrTools:{SimplePool:class{destroy(){}}},SidecarStreams:(()=>{const core=require('../stream-core'),s={...core,ZapTotals:class{constructor(){this.count=0;this.msats=0;}},zapProvider:async()=>{attempts++;throw Error('offline');}};s.watchZaps=o=>core.watchZaps({...o,streams:s});return s;})(),setTimeout:(fn,ms)=>{scheduled.push({fn,ms});return scheduled.length;}};
+ const context={zapSessions:new Map(),setZapDigits(){},SidecarI18n:{fmtNum:String},t:x=>x,document:{getElementById:()=>out},AbortController,fetch:()=>{},relays:[],generation:1,zapAbort:null,zapPool:null,zapRetryTimer:null,relayPool:()=>({destroy(){}}),NostrTools:{},SidecarStreams:(()=>{const core=require('../stream-core'),s={...core,ZapTotals:class{constructor(){this.count=0;this.msats=0;}},zapProvider:async()=>{attempts++;throw Error('offline');}};s.watchZaps=o=>core.watchZaps({...o,streams:s});return s;})(),setTimeout:(fn,ms)=>{scheduled.push({fn,ms});return scheduled.length;}};
  vm.createContext(context);vm.runInContext(fn,context);
  await context.watchZaps({host,relays:[]},1);
  assert.equal(scheduled[0].ms,2000);scheduled.shift().fn();await new Promise(setImmediate);

@@ -3197,5 +3197,6 @@
   "Items to delete": "Elementos por eliminar",
   "All relays": "Todos los relays",
   "This can’t be undone.": "Esto no se puede deshacer.",
-  "This site is deleting a lot. If you sign, it can delete {{max}} more before Sidecar asks again.": "Este sitio está eliminando muchas cosas. Si firmas, podrá eliminar {{max}} más antes de que Sidecar vuelva a preguntar."
+  "This site is deleting a lot. If you sign, it can delete {{max}} more before Sidecar asks again.": "Este sitio está eliminando muchas cosas. Si firmas, podrá eliminar {{max}} más antes de que Sidecar vuelva a preguntar.",
+  "None of your relays answered. Your connection may be down, or your browser may have too many connections open. Close some Nostr tabs and try again.": "Ninguno de tus relays respondió. Puede que no tengas conexión o que tu navegador tenga demasiadas conexiones abiertas. Cierra algunas pestañas de Nostr e inténtalo de nuevo."
 }
