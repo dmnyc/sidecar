@@ -307,7 +307,6 @@
   "Hide QR code": "QR कोड छिपाएँ",
   "Show QR code": "QR कोड दिखाएँ",
   "Copy {{what}}": "{{what}} कॉपी करें",
-  "{{what}} copied. The clipboard clears in {{seconds}}s.": "{{what}} कॉपी हो गया। क्लिपबोर्ड {{seconds}} सेकंड में साफ़ हो जाएगा।",
   "Anyone with this key fully controls the account. Store it somewhere safe and never share it.": "इस कुंजी वाले किसी भी व्यक्ति का अकाउंट पर पूरा नियंत्रण होता है। इसे सुरक्षित जगह रखें और कभी किसी से साझा न करें।",
   "Saved — store it safely, never by email": "सहेज लिया — इसे सुरक्षित रखें, ईमेल से कभी नहीं",
   "Couldn't create the backup sheet": "बैकअप शीट नहीं बन सकी",
@@ -3108,5 +3107,9 @@
   "wants to read your wallet’s recovery phrase": "आपके वॉलेट का रिकवरी फ़्रेज़ पढ़ना चाहता है",
   "a recovery phrase": "रिकवरी फ़्रेज़",
   "A recovery phrase": "एक रिकवरी फ़्रेज़",
-  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "जिसके पास यह फ़्रेज़ है, वह वॉलेट का सब कुछ ले सकता है। अनुमति तभी दें जब आप इस साइट पर वह वॉलेट इस्तेमाल करते हों या उसे यहाँ पुनर्स्थापित कर रहे हों। यह साइट इसी फ़्रेज़ के लिए फिर से नहीं पूछेगी।"
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "जिसके पास यह फ़्रेज़ है, वह वॉलेट का सब कुछ ले सकता है। अनुमति तभी दें जब आप इस साइट पर वह वॉलेट इस्तेमाल करते हों या उसे यहाँ पुनर्स्थापित कर रहे हों। यह साइट इसी फ़्रेज़ के लिए फिर से नहीं पूछेगी।",
+  "{{what}} copied. Clear your clipboard after pasting.": "{{what}} कॉपी हो गया। पेस्ट करने के बाद क्लिपबोर्ड साफ़ करें।",
+  "Clear clipboard": "क्लिपबोर्ड साफ़ करें",
+  "Clipboard cleared": "क्लिपबोर्ड साफ़ हो गया",
+  "Couldn’t clear the clipboard. Try again.": "क्लिपबोर्ड साफ़ नहीं हो सका। फिर से कोशिश करें।"
 }

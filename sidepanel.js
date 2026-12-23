@@ -1245,48 +1245,64 @@
     true
   );
 
-  // ---- timed clipboard clear for copied secrets ----
-  // The reveal UI auto-hides a secret after 30s, but a COPY of it outlives the
-  // modal: OS clipboard history and cross-device clipboard sync (Windows
-  // clipboard history, Universal Clipboard) can hold an nsec or wallet
-  // connection string indefinitely. So a secret copy schedules a clear of the
-  // clipboard CLIPBOARD_CLEAR_S later. Best-effort on two counts: reading the
-  // clipboard first (to avoid wiping something the user copied elsewhere in
-  // the meantime) needs the clipboardRead permission, which Sidecar
-  // deliberately doesn't request — so when the read fails the clear happens
-  // blind. That blind clear is why every OTHER copy the panel makes goes
-  // through copyPlain(), which cancels a pending clear: the public value has
-  // replaced the secret on the clipboard, so there is nothing left to protect
-  // and the timer would only destroy the user's copy. And writing needs a
-  // focused document, so the clear can no-op if the panel has lost focus or
-  // closed — same "reduce the window, don't promise to close it" stance as
-  // wipe() in the keystore. The copy toast announces the countdown so a
-  // clipboard entry vanishing a minute later is expected, not spooky.
-  const CLIPBOARD_CLEAR_S = 60;
-  let clipClearTimer = null;
-  function cancelClipboardClear() {
-    if (clipClearTimer) { clearTimeout(clipClearTimer); clipClearTimer = null; }
+  // ---- clearing a copied secret off the clipboard ----
+  // A reveal hides itself after 30s, but a COPY of the secret stays on the clipboard until
+  // something replaces it. Clearing it is the person's own press, on a card that stays up until
+  // they do: a page may only write the clipboard while it has the focus, so a timer that
+  // promised to clear it failed for anyone who had gone to paste it in another app, and one that
+  // worked could wipe something copied since. Another copy made in the panel has already
+  // replaced the secret, so it takes the card away.
+  let clipCard = null;
+  function closeClipboardCard() {
+    const card = clipCard;
+    clipCard = null;
+    if (!card || !card.isConnected) return;
+    card.classList.add('is-closing');
+    setTimeout(() => card.remove(), 200);
+  }
+  function showClipboardCard(what) {
+    closeClipboardCard();
+    const clear = h('button', { type: 'button', className: 'secondary', id: 'clipboard-clear-btn', textContent: t('Clear clipboard') });
+    const keep = h('button', { type: 'button', className: 'ghost', textContent: t('Dismiss') });
+    const card = h('div', { className: 'toast settings-sync-notice clipboard-card', role: 'status' }, [
+      h('div', { className: 'settings-sync-notice-head' }, [
+        icon('copy'),
+        h('span', { className: 'settings-sync-notice-title', textContent: t('{{what}} copied. Clear your clipboard after pasting.', { what }) }),
+      ]),
+      h('div', { className: 'settings-sync-notice-actions' }, [keep, clear]),
+    ]);
+    keep.addEventListener('click', closeClipboardCard);
+    clear.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText('');
+      } catch (_) {
+        toast(t('Couldn’t clear the clipboard. Try again.'), 'error'); // the card stays: the secret does too
+        return;
+      }
+      closeClipboardCard();
+      toast(t('Clipboard cleared'), 'success');
+    });
+    document.getElementById('toasts').appendChild(card);
+    requestAnimationFrame(() => card.classList.add('show'));
+    clipCard = card;
   }
   async function copyPlain(text) {
-    cancelClipboardClear();
     await navigator.clipboard.writeText(text);
+    closeClipboardCard();
   }
-  async function copySecret(secret) {
+  async function copySecret(secret, what) {
     await navigator.clipboard.writeText(secret);
-    cancelClipboardClear();
-    clipClearTimer = setTimeout(async () => {
-      clipClearTimer = null;
-      try {
-        // If the clipboard is readable and no longer holds the secret, leave it.
-        if ((await navigator.clipboard.readText()) !== secret) return;
-      } catch (_) { /* no clipboardRead — proceed with the blind clear */ }
-      try { await navigator.clipboard.writeText(''); } catch (_) { /* unfocused/closed */ }
-    }, CLIPBOARD_CLEAR_S * 1000);
+    showClipboardCard(what);
   }
-  // A manual selection-copy (Ctrl+C) inside the panel also replaces the
-  // clipboard; writeText() never fires this event, so a secret copy can't
-  // cancel its own timer.
-  document.addEventListener('copy', cancelClipboardClear, true);
+  // A manual selection-copy (Ctrl+C) inside the panel replaces the clipboard too; writeText()
+  // never fires this event. Selecting the revealed secret itself is still the secret.
+  document.addEventListener('copy', () => {
+    const at = document.activeElement;
+    const from = window.getSelection().anchorNode;
+    const el = from && (from.nodeType === 1 ? from : from.parentElement);
+    if (el && el.closest('.secret-box') && !(at && /^(INPUT|TEXTAREA)$/.test(at.tagName))) return;
+    closeClipboardCard();
+  }, true);
 
   let state = null;
   // The LIVE mask state and the STORED preference are two different things, and they
@@ -15994,8 +16010,7 @@
     const copy = h('button', { className: 'secondary', textContent: t('Copy {{what}}', { what: noun }) });
     copy.addEventListener('click', async () => {
       try {
-        await copySecret(secret);
-        toast(t('{{what}} copied. The clipboard clears in {{seconds}}s.', { what: noun, seconds: I18N.fmtNum(CLIPBOARD_CLEAR_S) }), 'success');
+        await copySecret(secret, noun);
       } catch (_) {}
     });
 

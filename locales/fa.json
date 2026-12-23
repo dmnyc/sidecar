@@ -307,7 +307,6 @@
   "Hide QR code": "پنهان کردن کد QR",
   "Show QR code": "نمایش کد QR",
   "Copy {{what}}": "کپی {{what}}",
-  "{{what}} copied. The clipboard clears in {{seconds}}s.": "{{what}} کپی شد. کلیپ‌بورد تا {{seconds}} ثانیهٔ دیگر پاک می‌شود.",
   "Anyone with this key fully controls the account. Store it somewhere safe and never share it.": "هر کسی که این کلید را داشته باشد کنترل کامل حساب را در دست دارد. آن را در جای امن نگه دارید و هرگز با کسی به اشتراک نگذارید.",
   "Saved — store it safely, never by email": "ذخیره شد — آن را در جای امن نگه دارید، هرگز با ایمیل نفرستید",
   "Couldn't create the backup sheet": "برگهٔ پشتیبان ساخته نشد",
@@ -3108,5 +3107,9 @@
   "wants to read your wallet’s recovery phrase": "می‌خواهد عبارت بازیابی کیف‌پول شما را بخواند",
   "a recovery phrase": "یک عبارت بازیابی",
   "A recovery phrase": "یک عبارت بازیابی",
-  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "هر کس این عبارت را داشته باشد می‌تواند همهٔ موجودی کیف‌پول را بردارد. فقط اگر از آن کیف‌پول در این سایت استفاده می‌کنید یا اینجا بازیابی‌اش می‌کنید اجازه دهید. این سایت برای همین عبارت دوباره نمی‌پرسد."
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "هر کس این عبارت را داشته باشد می‌تواند همهٔ موجودی کیف‌پول را بردارد. فقط اگر از آن کیف‌پول در این سایت استفاده می‌کنید یا اینجا بازیابی‌اش می‌کنید اجازه دهید. این سایت برای همین عبارت دوباره نمی‌پرسد.",
+  "{{what}} copied. Clear your clipboard after pasting.": "{{what}} کپی شد. پس از چسباندن، کلیپ‌بورد را پاک کنید.",
+  "Clear clipboard": "پاک کردن کلیپ‌بورد",
+  "Clipboard cleared": "کلیپ‌بورد پاک شد",
+  "Couldn’t clear the clipboard. Try again.": "کلیپ‌بورد پاک نشد. دوباره امتحان کنید."
 }

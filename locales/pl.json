@@ -309,7 +309,6 @@
   "Hide QR code": "Ukryj kod QR",
   "Show QR code": "Pokaż kod QR",
   "Copy {{what}}": "Kopiuj: {{what}}",
-  "{{what}} copied. The clipboard clears in {{seconds}}s.": "Skopiowano: {{what}}. Schowek zostanie wyczyszczony za {{seconds}} s.",
   "Anyone with this key fully controls the account. Store it somewhere safe and never share it.": "Każdy, kto ma ten klucz, w pełni kontroluje konto. Przechowuj go w bezpiecznym miejscu i nigdy go nie udostępniaj.",
   "Saved — store it safely, never by email": "Zapisano — przechowuj w bezpiecznym miejscu, nigdy nie wysyłaj e-mailem",
   "Couldn't create the backup sheet": "Nie udało się utworzyć arkusza kopii zapasowej",
@@ -3322,5 +3321,9 @@
   "wants to read your wallet’s recovery phrase": "chce odczytać frazę odzyskiwania Twojego portfela",
   "a recovery phrase": "frazę odzyskiwania",
   "A recovery phrase": "Fraza odzyskiwania",
-  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "Kto ma tę frazę, może zabrać wszystko z portfela. Zezwól tylko wtedy, gdy używasz tego portfela na tej stronie lub właśnie go tu przywracasz. Ta strona nie zapyta ponownie o tę samą frazę."
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "Kto ma tę frazę, może zabrać wszystko z portfela. Zezwól tylko wtedy, gdy używasz tego portfela na tej stronie lub właśnie go tu przywracasz. Ta strona nie zapyta ponownie o tę samą frazę.",
+  "{{what}} copied. Clear your clipboard after pasting.": "Skopiowano: {{what}}. Po wklejeniu wyczyść schowek.",
+  "Clear clipboard": "Wyczyść schowek",
+  "Clipboard cleared": "Schowek wyczyszczony",
+  "Couldn’t clear the clipboard. Try again.": "Nie udało się wyczyścić schowka. Spróbuj ponownie."
 }

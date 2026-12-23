@@ -274,7 +274,6 @@
   "Hide QR code": "Masquer le code QR",
   "Show QR code": "Afficher le code QR",
   "Copy {{what}}": "Copier {{what}}",
-  "{{what}} copied. The clipboard clears in {{seconds}}s.": "{{what}} copié. Le presse-papiers sera vidé dans {{seconds}} s.",
   "Anyone with this key fully controls the account. Store it somewhere safe and never share it.": "Toute personne possédant cette clé contrôle entièrement le compte. Conservez-la en lieu sûr et ne la partagez jamais.",
   "Saved — store it safely, never by email": "Enregistré — à conserver en lieu sûr, jamais par e-mail",
   "Couldn't create the backup sheet": "Impossible de créer la fiche de sauvegarde",
@@ -3215,5 +3214,9 @@
   "wants to read your wallet’s recovery phrase": "veut lire la phrase de récupération de votre portefeuille",
   "a recovery phrase": "une phrase de récupération",
   "A recovery phrase": "Une phrase de récupération",
-  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "Quiconque possède cette phrase peut prendre tout ce que contient le portefeuille. Autorisez-le seulement si vous utilisez ce portefeuille sur ce site ou si vous le restaurez ici. Ce site ne vous redemandera pas la même phrase."
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "Quiconque possède cette phrase peut prendre tout ce que contient le portefeuille. Autorisez-le seulement si vous utilisez ce portefeuille sur ce site ou si vous le restaurez ici. Ce site ne vous redemandera pas la même phrase.",
+  "{{what}} copied. Clear your clipboard after pasting.": "{{what}} copié. Videz le presse-papiers après avoir collé.",
+  "Clear clipboard": "Vider le presse-papiers",
+  "Clipboard cleared": "Presse-papiers vidé",
+  "Couldn’t clear the clipboard. Try again.": "Impossible de vider le presse-papiers. Réessayez."
 }

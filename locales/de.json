@@ -274,7 +274,6 @@
   "Hide QR code": "QR-Code ausblenden",
   "Show QR code": "QR-Code anzeigen",
   "Copy {{what}}": "{{what}} kopieren",
-  "{{what}} copied. The clipboard clears in {{seconds}}s.": "{{what}} kopiert. Die Zwischenablage wird in {{seconds}} s geleert.",
   "Anyone with this key fully controls the account. Store it somewhere safe and never share it.": "Wer diesen Schlüssel besitzt, hat volle Kontrolle über das Konto. Bewahre ihn sicher auf und teile ihn niemals.",
   "Saved — store it safely, never by email": "Gespeichert — sicher aufbewahren, niemals per E-Mail",
   "Couldn't create the backup sheet": "Das Sicherungsblatt konnte nicht erstellt werden",
@@ -3108,5 +3107,9 @@
   "wants to read your wallet’s recovery phrase": "möchte die Wiederherstellungsphrase deiner Wallet lesen",
   "a recovery phrase": "eine Wiederherstellungsphrase",
   "A recovery phrase": "Eine Wiederherstellungsphrase",
-  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "Wer diese Phrase hat, kann alles aus der Wallet nehmen. Erlaube es nur, wenn du diese Wallet auf dieser Seite nutzt oder sie hier wiederherstellst. Nach derselben Phrase fragt diese Seite nicht mehr."
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "Wer diese Phrase hat, kann alles aus der Wallet nehmen. Erlaube es nur, wenn du diese Wallet auf dieser Seite nutzt oder sie hier wiederherstellst. Nach derselben Phrase fragt diese Seite nicht mehr.",
+  "{{what}} copied. Clear your clipboard after pasting.": "{{what}} kopiert. Leere die Zwischenablage nach dem Einfügen.",
+  "Clear clipboard": "Zwischenablage leeren",
+  "Clipboard cleared": "Zwischenablage geleert",
+  "Couldn’t clear the clipboard. Try again.": "Die Zwischenablage konnte nicht geleert werden. Versuche es erneut."
 }

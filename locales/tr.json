@@ -307,7 +307,6 @@
   "Hide QR code": "QR kodunu gizle",
   "Show QR code": "QR kodunu göster",
   "Copy {{what}}": "{{what}} kopyala",
-  "{{what}} copied. The clipboard clears in {{seconds}}s.": "{{what}} kopyalandı. Pano {{seconds}} sn içinde temizlenir.",
   "Anyone with this key fully controls the account. Store it somewhere safe and never share it.": "Bu anahtara sahip olan herkes hesabı tamamen kontrol eder. Güvenli bir yerde saklayın ve asla paylaşmayın.",
   "Saved — store it safely, never by email": "Kaydedildi — güvenle saklayın, asla e-postayla göndermeyin",
   "Couldn't create the backup sheet": "Yedek sayfası oluşturulamadı",
@@ -3108,5 +3107,9 @@
   "wants to read your wallet’s recovery phrase": "cüzdanınızın kurtarma ifadesini okumak istiyor",
   "a recovery phrase": "bir kurtarma ifadesi",
   "A recovery phrase": "Bir kurtarma ifadesi",
-  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "Bu ifadeye sahip olan herkes cüzdandaki her şeyi alabilir. Yalnızca o cüzdanı bu sitede kullanıyorsanız veya burada geri yüklüyorsanız izin verin. Bu site aynı ifade için bir daha sormayacak."
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "Bu ifadeye sahip olan herkes cüzdandaki her şeyi alabilir. Yalnızca o cüzdanı bu sitede kullanıyorsanız veya burada geri yüklüyorsanız izin verin. Bu site aynı ifade için bir daha sormayacak.",
+  "{{what}} copied. Clear your clipboard after pasting.": "{{what}} kopyalandı. Yapıştırdıktan sonra panoyu temizle.",
+  "Clear clipboard": "Panoyu temizle",
+  "Clipboard cleared": "Pano temizlendi",
+  "Couldn’t clear the clipboard. Try again.": "Pano temizlenemedi. Tekrar dene."
 }

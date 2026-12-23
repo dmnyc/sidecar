@@ -306,7 +306,6 @@
   "Hide QR code": "隐藏二维码",
   "Show QR code": "显示二维码",
   "Copy {{what}}": "复制 {{what}}",
-  "{{what}} copied. The clipboard clears in {{seconds}}s.": "{{what}} 已复制。剪贴板将在 {{seconds}} 秒后清空。",
   "Anyone with this key fully controls the account. Store it somewhere safe and never share it.": "持有此密钥的任何人都能完全控制该账户。请妥善保管，切勿分享。",
   "Saved — store it safely, never by email": "已保存，请妥善保管，切勿通过电子邮件发送",
   "Couldn't create the backup sheet": "无法创建备份页",
@@ -3001,5 +3000,9 @@
   "wants to read your wallet’s recovery phrase": "想要读取您钱包的恢复短语",
   "a recovery phrase": "恢复短语",
   "A recovery phrase": "恢复短语",
-  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "任何人只要有这组短语，就能拿走钱包里的一切。只有在您于此网站使用该钱包，或正在这里恢复它时才允许。对于同一组短语，此网站不会再询问。"
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "任何人只要有这组短语，就能拿走钱包里的一切。只有在您于此网站使用该钱包，或正在这里恢复它时才允许。对于同一组短语，此网站不会再询问。",
+  "{{what}} copied. Clear your clipboard after pasting.": "{{what}} 已复制。粘贴后请清空剪贴板。",
+  "Clear clipboard": "清空剪贴板",
+  "Clipboard cleared": "剪贴板已清空",
+  "Couldn’t clear the clipboard. Try again.": "无法清空剪贴板。请重试。"
 }

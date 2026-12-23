@@ -306,7 +306,6 @@
   "Hide QR code": "ซ่อน QR code",
   "Show QR code": "แสดง QR code",
   "Copy {{what}}": "คัดลอก {{what}}",
-  "{{what}} copied. The clipboard clears in {{seconds}}s.": "คัดลอก {{what}} แล้ว คลิปบอร์ดจะถูกล้างใน {{seconds}} วินาที",
   "Anyone with this key fully controls the account. Store it somewhere safe and never share it.": "ผู้ที่มีคีย์นี้ควบคุมบัญชีได้อย่างสมบูรณ์ เก็บไว้ในที่ปลอดภัยและอย่าแชร์ให้ใคร",
   "Saved — store it safely, never by email": "บันทึกแล้ว — เก็บให้ปลอดภัย ห้ามส่งทางอีเมล",
   "Couldn't create the backup sheet": "สร้างแผ่นสำรองไม่ได้",
@@ -3001,5 +3000,9 @@
   "wants to read your wallet’s recovery phrase": "ต้องการอ่านวลีกู้คืนกระเป๋าเงินของคุณ",
   "a recovery phrase": "วลีกู้คืน",
   "A recovery phrase": "วลีกู้คืน",
-  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "ใครก็ตามที่มีวลีนี้สามารถเอาทุกอย่างในกระเป๋าเงินไปได้ อนุญาตเฉพาะเมื่อคุณใช้กระเป๋าเงินนั้นบนเว็บไซต์นี้ หรือกำลังกู้คืนที่นี่ เว็บไซต์นี้จะไม่ถามอีกสำหรับวลีเดิม"
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "ใครก็ตามที่มีวลีนี้สามารถเอาทุกอย่างในกระเป๋าเงินไปได้ อนุญาตเฉพาะเมื่อคุณใช้กระเป๋าเงินนั้นบนเว็บไซต์นี้ หรือกำลังกู้คืนที่นี่ เว็บไซต์นี้จะไม่ถามอีกสำหรับวลีเดิม",
+  "{{what}} copied. Clear your clipboard after pasting.": "คัดลอก {{what}} แล้ว ล้างคลิปบอร์ดหลังจากวาง",
+  "Clear clipboard": "ล้างคลิปบอร์ด",
+  "Clipboard cleared": "ล้างคลิปบอร์ดแล้ว",
+  "Couldn’t clear the clipboard. Try again.": "ล้างคลิปบอร์ดไม่สำเร็จ ลองอีกครั้ง"
 }

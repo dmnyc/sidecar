@@ -306,7 +306,6 @@
   "Hide QR code": "QR 코드 숨기기",
   "Show QR code": "QR 코드 표시",
   "Copy {{what}}": "{{what}} 복사",
-  "{{what}} copied. The clipboard clears in {{seconds}}s.": "복사됨: {{what}}. 클립보드는 {{seconds}}초 후에 지워져요.",
   "Anyone with this key fully controls the account. Store it somewhere safe and never share it.": "이 키를 가진 사람은 계정을 완전히 제어할 수 있어요. 안전한 곳에 보관하고 절대 공유하지 마세요.",
   "Saved — store it safely, never by email": "저장됨 — 안전하게 보관하고, 이메일로는 절대 보내지 마세요",
   "Couldn't create the backup sheet": "백업 시트를 만들지 못했어요",
@@ -3001,5 +3000,9 @@
   "wants to read your wallet’s recovery phrase": "지갑의 복구 문구를 읽으려고 합니다",
   "a recovery phrase": "복구 문구",
   "A recovery phrase": "복구 문구",
-  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "이 문구를 가진 사람은 지갑에 있는 모든 것을 가져갈 수 있습니다. 이 사이트에서 그 지갑을 사용하거나 여기서 복원하는 중일 때만 허용하세요. 이 사이트는 같은 문구에 대해 다시 묻지 않습니다."
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "이 문구를 가진 사람은 지갑에 있는 모든 것을 가져갈 수 있습니다. 이 사이트에서 그 지갑을 사용하거나 여기서 복원하는 중일 때만 허용하세요. 이 사이트는 같은 문구에 대해 다시 묻지 않습니다.",
+  "{{what}} copied. Clear your clipboard after pasting.": "복사됨: {{what}}. 붙여넣은 후 클립보드를 지우세요.",
+  "Clear clipboard": "클립보드 지우기",
+  "Clipboard cleared": "클립보드를 지웠어요",
+  "Couldn’t clear the clipboard. Try again.": "클립보드를 지우지 못했어요. 다시 시도하세요."
 }

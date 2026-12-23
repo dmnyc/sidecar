@@ -307,7 +307,6 @@
   "Hide QR code": "Απόκρυψη κωδικού QR",
   "Show QR code": "Εμφάνιση κωδικού QR",
   "Copy {{what}}": "Αντιγραφή: {{what}}",
-  "{{what}} copied. The clipboard clears in {{seconds}}s.": "Αντιγράφηκε: {{what}}. Το πρόχειρο καθαρίζει σε {{seconds}} δ.",
   "Anyone with this key fully controls the account. Store it somewhere safe and never share it.": "Όποιος έχει αυτό το κλειδί ελέγχει πλήρως τον λογαριασμό. Φυλάξτε το σε ασφαλές μέρος και μην το μοιραστείτε ποτέ.",
   "Saved — store it safely, never by email": "Αποθηκεύτηκε — φυλάξτε το με ασφάλεια, ποτέ μέσω email",
   "Couldn't create the backup sheet": "Δεν ήταν δυνατή η δημιουργία του φύλλου αντιγράφου ασφαλείας",
@@ -3108,5 +3107,9 @@
   "wants to read your wallet’s recovery phrase": "θέλει να διαβάσει τη φράση ανάκτησης του πορτοφολιού σας",
   "a recovery phrase": "μια φράση ανάκτησης",
   "A recovery phrase": "Μια φράση ανάκτησης",
-  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "Όποιος έχει αυτή τη φράση μπορεί να πάρει τα πάντα από το πορτοφόλι. Επιτρέψτε το μόνο αν χρησιμοποιείτε αυτό το πορτοφόλι σε αυτόν τον ιστότοπο ή το επαναφέρετε εδώ. Αυτός ο ιστότοπος δεν θα ρωτήσει ξανά για την ίδια φράση."
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "Όποιος έχει αυτή τη φράση μπορεί να πάρει τα πάντα από το πορτοφόλι. Επιτρέψτε το μόνο αν χρησιμοποιείτε αυτό το πορτοφόλι σε αυτόν τον ιστότοπο ή το επαναφέρετε εδώ. Αυτός ο ιστότοπος δεν θα ρωτήσει ξανά για την ίδια φράση.",
+  "{{what}} copied. Clear your clipboard after pasting.": "Αντιγράφηκε: {{what}}. Καθάρισε το πρόχειρο μετά την επικόλληση.",
+  "Clear clipboard": "Εκκαθάριση προχείρου",
+  "Clipboard cleared": "Το πρόχειρο καθαρίστηκε",
+  "Couldn’t clear the clipboard. Try again.": "Δεν ήταν δυνατή η εκκαθάριση του προχείρου. Δοκίμασε ξανά."
 }

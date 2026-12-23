@@ -309,7 +309,6 @@
   "Hide QR code": "Скрыть QR-код",
   "Show QR code": "Показать QR-код",
   "Copy {{what}}": "Копировать {{what}}",
-  "{{what}} copied. The clipboard clears in {{seconds}}s.": "{{what}} скопирован. Буфер обмена очистится через {{seconds}} с.",
   "Anyone with this key fully controls the account. Store it somewhere safe and never share it.": "Любой, у кого есть этот ключ, полностью управляет аккаунтом. Храните его в надёжном месте и никому не передавайте.",
   "Saved — store it safely, never by email": "Сохранено — храните в надёжном месте, никогда не отправляйте по электронной почте",
   "Couldn't create the backup sheet": "Не удалось создать резервный лист",
@@ -3322,5 +3321,9 @@
   "wants to read your wallet’s recovery phrase": "хочет прочитать фразу восстановления вашего кошелька",
   "a recovery phrase": "фразу восстановления",
   "A recovery phrase": "Фраза восстановления",
-  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "Любой, у кого есть эта фраза, может забрать всё из кошелька. Разрешайте, только если вы пользуетесь этим кошельком на этом сайте или восстанавливаете его здесь. Об этой же фразе сайт больше не спросит."
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "Любой, у кого есть эта фраза, может забрать всё из кошелька. Разрешайте, только если вы пользуетесь этим кошельком на этом сайте или восстанавливаете его здесь. Об этой же фразе сайт больше не спросит.",
+  "{{what}} copied. Clear your clipboard after pasting.": "{{what}} скопирован. Очистите буфер обмена после вставки.",
+  "Clear clipboard": "Очистить буфер обмена",
+  "Clipboard cleared": "Буфер обмена очищен",
+  "Couldn’t clear the clipboard. Try again.": "Не удалось очистить буфер обмена. Попробуйте ещё раз."
 }
