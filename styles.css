@@ -9709,6 +9709,11 @@ a.thread-anc:hover { background: var(--hover-soft); color: var(--text); }
     transform var(--modal-close-dur) var(--modal-ease),
     opacity var(--modal-close-dur) var(--modal-ease);
 }
+/* The clipboard card stays until it is answered, so it must not sit on the buttons of the sheet
+   the secret was copied from: the card drops to the floor and that sheet ends above it. */
+html.modal-open:has(.modal .secret-box):has(.clipboard-card:not(.is-closing)) .toasts { bottom: 14px; }
+html.modal-open:has(.modal .secret-box):has(.clipboard-card:not(.is-closing)) .modal-overlay { padding-bottom: 150px; }
+html.modal-open:has(.modal .secret-box):has(.clipboard-card:not(.is-closing)) .modal { max-height: 100%; }
 .settings-sync-notice-head { display: flex; align-items: center; gap: 8px; }
 .settings-sync-notice-head > svg { width: 16px; height: 16px; color: var(--lav); flex-shrink: 0; }
 .settings-sync-notice-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; }

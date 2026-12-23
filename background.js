@@ -5494,8 +5494,11 @@ function bumpAutoLock() {
     if (minutes > 0 && !KS.isLocked()) {
       chrome.alarms.create(AUTO_LOCK_ALARM, { delayInMinutes: minutes });
       setIdleDetection(minutes);
-      // Using Sidecar means you are here: any away time recorded before now is over.
-      chrome.storage.session.remove(AWAY_SINCE_KEY, () => void chrome.runtime.lastError);
+      // Using Sidecar means you are here: any away time recorded before now is over. Unless it
+      // was already the whole setting, which is left for the check about to run to lock on.
+      awayTooLong(minutes).then((over) => {
+        if (!over) chrome.storage.session.remove(AWAY_SINCE_KEY, () => void chrome.runtime.lastError);
+      }).catch(() => {});
     }
   });
 }
@@ -5538,9 +5541,17 @@ function systemIdleState(minutes) {
     } catch (_) { resolve(null); }
   });
 }
+// Whether the away time on record is already the whole setting. A computer that slept through
+// the lock time says “active” on the key press that wakes it, before any timer has run, so
+// coming back is not by itself a reason to forget how long you were gone.
+async function awayTooLong(minutes, now = Date.now()) {
+  const since = (await sgetSession(AWAY_SINCE_KEY))[AWAY_SINCE_KEY];
+  return typeof since === 'number' && now - since >= minutes * 60000;
+}
 // state: 'active' | 'idle' | 'locked', or null when chrome.idle could not say.
 async function checkAutoLock(minutes, state, now = Date.now()) {
   if (state === 'active') {
+    if (await awayTooLong(minutes, now)) { lockKeystore(true); return; }
     await chrome.storage.session.remove(AWAY_SINCE_KEY);
     chrome.alarms.create(AUTO_LOCK_ALARM, { delayInMinutes: IDLE_RECHECK_MINUTES });
     setIdleDetection(minutes);
@@ -5558,12 +5569,15 @@ async function checkAutoLock(minutes, state, now = Date.now()) {
   await ssetSession({ [AWAY_SINCE_KEY]: away });
   chrome.alarms.create(AUTO_LOCK_ALARM, { delayInMinutes: Math.max(IDLE_RECHECK_MINUTES, left / 60000) });
 }
-async function onAutoLockAlarm() {
+async function onAutoLockAlarm(alarm) {
   // Re-check the live setting at fire time: an alarm armed under an older
   // choice (before the user switched to Never) must not lock.
   const { sidecar_settings } = await sget('sidecar_settings');
   const minutes = resolveSettings(sidecar_settings).autoLockMinutes;
   if (!(minutes > 0)) return;
+  // An alarm this late means the computer was asleep. With no screen lock first there is no away
+  // time on record, but it was away for at least as long as the alarm is late.
+  if (alarm && Date.now() - alarm.scheduledTime >= minutes * 60000) { lockKeystore(true); return; }
   await checkAutoLock(minutes, await systemIdleState(minutes));
 }
 // 'idle' arrives once the computer has had no input for the detection interval, which
@@ -5576,7 +5590,11 @@ async function onSystemIdleState(state) {
   const { sidecar_settings } = await sget('sidecar_settings');
   const minutes = resolveSettings(sidecar_settings).autoLockMinutes;
   if (!(minutes > 0)) return;
-  if (state === 'active') { await chrome.storage.session.remove(AWAY_SINCE_KEY); return; }
+  if (state === 'active') {
+    if (await awayTooLong(minutes)) { lockKeystore(true); return; }
+    await chrome.storage.session.remove(AWAY_SINCE_KEY);
+    return;
+  }
   await checkAutoLock(minutes, state);
 }
 if (chrome.idle && chrome.idle.onStateChanged) {
@@ -5615,7 +5633,7 @@ function syncRelaxBadge() {
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === AUTO_LOCK_ALARM) {
-    onAutoLockAlarm().catch(() => {});
+    onAutoLockAlarm(alarm).catch(() => {});
   }
   // A relax window expired — RELAX.onAlarm drops the grant and returns true.
   // Alarms persist across a service-worker restart, so this fires even if the
@@ -5701,6 +5719,7 @@ async function stepUpPin(pin) {
   await guardPinAttempt(async () => {
     if (KS.isLocked()) {
       await KS.unlock(pin); // throws 'Incorrect PIN' on a bad one
+      await chrome.storage.session.remove(AWAY_SINCE_KEY); // you are here: nothing older counts
       bumpAutoLock();
     } else if (!(await KS.verifyPin(pin))) {
       throw new Error('Incorrect PIN');
@@ -5787,6 +5806,7 @@ async function handleControl(message, sender, sendResponse) {
         }
         try {
           const state = await KS.unlock(message.pin);
+          await chrome.storage.session.remove(AWAY_SINCE_KEY); // you are here: nothing older counts
           await clearUnlockGuard();
           bumpAutoLock();
           chrome.storage.local.remove(UPDATED_UNLOCK_KEY).catch(() => {});

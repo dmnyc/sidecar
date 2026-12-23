@@ -274,7 +274,6 @@
   "Hide QR code": "Ocultar código QR",
   "Show QR code": "Mostrar código QR",
   "Copy {{what}}": "Copiar {{what}}",
-  "{{what}} copied. The clipboard clears in {{seconds}}s.": "{{what}} copiado. A área de transferência será limpa em {{seconds}} s.",
   "Anyone with this key fully controls the account. Store it somewhere safe and never share it.": "Qualquer pessoa com esta chave controla totalmente a conta. Guarde-a em um lugar seguro e nunca a compartilhe.",
   "Saved — store it safely, never by email": "Salvo — guarde com segurança, nunca por e-mail",
   "Couldn't create the backup sheet": "Não foi possível criar a folha de backup",
@@ -3215,5 +3214,9 @@
   "wants to read your wallet’s recovery phrase": "quer ler a frase de recuperação da sua carteira",
   "a recovery phrase": "uma frase de recuperação",
   "A recovery phrase": "Uma frase de recuperação",
-  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "Quem tem esta frase pode levar tudo o que está na carteira. Permita apenas se você usa essa carteira neste site ou a está restaurando aqui. Este site não vai perguntar de novo sobre a mesma frase."
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "Quem tem esta frase pode levar tudo o que está na carteira. Permita apenas se você usa essa carteira neste site ou a está restaurando aqui. Este site não vai perguntar de novo sobre a mesma frase.",
+  "{{what}} copied. Clear your clipboard after pasting.": "{{what}} copiado. Limpe a área de transferência depois de colar.",
+  "Clear clipboard": "Limpar área de transferência",
+  "Clipboard cleared": "Área de transferência limpa",
+  "Couldn’t clear the clipboard. Try again.": "Não foi possível limpar a área de transferência. Tente novamente."
 }

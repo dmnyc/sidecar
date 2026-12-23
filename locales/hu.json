@@ -307,7 +307,6 @@
   "Hide QR code": "QR-kód elrejtése",
   "Show QR code": "QR-kód megjelenítése",
   "Copy {{what}}": "{{what}} másolása",
-  "{{what}} copied. The clipboard clears in {{seconds}}s.": "{{what}} másolva. A vágólap {{seconds}} mp múlva törlődik.",
   "Anyone with this key fully controls the account. Store it somewhere safe and never share it.": "Aki ezt a kulcsot birtokolja, teljes mértékben irányítja a fiókot. Tárolja biztonságos helyen, és soha ne ossza meg.",
   "Saved — store it safely, never by email": "Elmentve – tárolja biztonságosan, soha ne e-mailben",
   "Couldn't create the backup sheet": "A mentési lap nem hozható létre",
@@ -3108,5 +3107,9 @@
   "wants to read your wallet’s recovery phrase": "szeretné elolvasni a tárcád helyreállítási kifejezését",
   "a recovery phrase": "egy helyreállítási kifejezés",
   "A recovery phrase": "Helyreállítási kifejezés",
-  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "Akié ez a kifejezés, az mindent elvihet a tárcából. Csak akkor engedélyezd, ha azt a tárcát ezen az oldalon használod, vagy itt állítod vissza. Ez az oldal ugyanerre a kifejezésre nem kérdez rá többet."
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "Akié ez a kifejezés, az mindent elvihet a tárcából. Csak akkor engedélyezd, ha azt a tárcát ezen az oldalon használod, vagy itt állítod vissza. Ez az oldal ugyanerre a kifejezésre nem kérdez rá többet.",
+  "{{what}} copied. Clear your clipboard after pasting.": "{{what}} másolva. Beillesztés után töröld a vágólapot.",
+  "Clear clipboard": "Vágólap törlése",
+  "Clipboard cleared": "Vágólap törölve",
+  "Couldn’t clear the clipboard. Try again.": "Nem sikerült törölni a vágólapot. Próbáld újra."
 }

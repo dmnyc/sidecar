@@ -307,7 +307,6 @@
   "Hide QR code": "QR کوڈ چھپائیں",
   "Show QR code": "QR کوڈ دکھائیں",
   "Copy {{what}}": "{{what}} کاپی کریں",
-  "{{what}} copied. The clipboard clears in {{seconds}}s.": "{{what}} کاپی ہو گیا۔ کلپ بورڈ {{seconds}} سیکنڈ میں صاف ہو جائے گا۔",
   "Anyone with this key fully controls the account. Store it somewhere safe and never share it.": "اس کلید کا حامل کوئی بھی شخص اکاؤنٹ پر مکمل اختیار حاصل کر لیتا ہے۔ اسے کسی محفوظ جگہ رکھیں اور کبھی شیئر نہ کریں۔",
   "Saved — store it safely, never by email": "محفوظ ہو گیا — اسے احتیاط سے رکھیں، ای میل کے ذریعے کبھی نہ بھیجیں",
   "Couldn't create the backup sheet": "بیک اپ شیٹ نہیں بن سکی",
@@ -3108,5 +3107,9 @@
   "wants to read your wallet’s recovery phrase": "آپ کے والٹ کا ریکوری فقرہ پڑھنا چاہتی ہے",
   "a recovery phrase": "ریکوری فقرہ",
   "A recovery phrase": "ایک ریکوری فقرہ",
-  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "جس کے پاس یہ فقرہ ہو وہ والٹ کا سب کچھ لے سکتا ہے۔ اجازت صرف تب دیں جب آپ وہ والٹ اس سائٹ پر استعمال کرتے ہوں یا اسے یہاں بحال کر رہے ہوں۔ یہ سائٹ اسی فقرے کے لیے دوبارہ نہیں پوچھے گی۔"
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "جس کے پاس یہ فقرہ ہو وہ والٹ کا سب کچھ لے سکتا ہے۔ اجازت صرف تب دیں جب آپ وہ والٹ اس سائٹ پر استعمال کرتے ہوں یا اسے یہاں بحال کر رہے ہوں۔ یہ سائٹ اسی فقرے کے لیے دوبارہ نہیں پوچھے گی۔",
+  "{{what}} copied. Clear your clipboard after pasting.": "{{what}} کاپی ہو گیا۔ پیسٹ کرنے کے بعد کلپ بورڈ صاف کریں۔",
+  "Clear clipboard": "کلپ بورڈ صاف کریں",
+  "Clipboard cleared": "کلپ بورڈ صاف ہو گیا",
+  "Couldn’t clear the clipboard. Try again.": "کلپ بورڈ صاف نہیں ہو سکا۔ دوبارہ کوشش کریں۔"
 }

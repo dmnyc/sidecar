@@ -308,7 +308,6 @@
   "Hide QR code": "הסתרת קוד QR",
   "Show QR code": "הצגת קוד QR",
   "Copy {{what}}": "העתקת {{what}}",
-  "{{what}} copied. The clipboard clears in {{seconds}}s.": "{{what}} הועתק. הלוח יתרוקן בעוד {{seconds}} שנ׳.",
   "Anyone with this key fully controls the account. Store it somewhere safe and never share it.": "כל מי שמחזיק במפתח הזה שולט בחשבון באופן מלא. שמרו אותו במקום בטוח ולעולם אל תשתפו אותו.",
   "Saved — store it safely, never by email": "נשמר — שמרו אותו במקום בטוח, ולעולם לא בדוא״ל",
   "Couldn't create the backup sheet": "לא ניתן היה ליצור את דף הגיבוי",
@@ -3215,5 +3214,9 @@
   "wants to read your wallet’s recovery phrase": "רוצה לקרוא את משפט השחזור של הארנק שלך",
   "a recovery phrase": "משפט שחזור",
   "A recovery phrase": "משפט שחזור",
-  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "מי שמחזיק במשפט הזה יכול לקחת את כל מה שבארנק. יש לאשר רק אם הארנק הזה בשימוש באתר הזה או משוחזר כאן. האתר הזה לא ישאל שוב על אותו משפט."
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "מי שמחזיק במשפט הזה יכול לקחת את כל מה שבארנק. יש לאשר רק אם הארנק הזה בשימוש באתר הזה או משוחזר כאן. האתר הזה לא ישאל שוב על אותו משפט.",
+  "{{what}} copied. Clear your clipboard after pasting.": "{{what}} הועתק. יש לנקות את הלוח אחרי ההדבקה.",
+  "Clear clipboard": "ניקוי הלוח",
+  "Clipboard cleared": "הלוח נוקה",
+  "Couldn’t clear the clipboard. Try again.": "לא ניתן היה לנקות את הלוח. נסו שוב."
 }

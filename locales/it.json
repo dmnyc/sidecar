@@ -308,7 +308,6 @@
   "Hide QR code": "Nascondi codice QR",
   "Show QR code": "Mostra codice QR",
   "Copy {{what}}": "Copia {{what}}",
-  "{{what}} copied. The clipboard clears in {{seconds}}s.": "{{what}} copiato. Gli appunti vengono svuotati tra {{seconds}} s.",
   "Anyone with this key fully controls the account. Store it somewhere safe and never share it.": "Chiunque abbia questa chiave controlla completamente l’account. Conservala in un posto sicuro e non condividerla mai.",
   "Saved — store it safely, never by email": "Salvato: conservalo al sicuro, mai via email",
   "Couldn't create the backup sheet": "Impossibile creare il foglio di backup",
@@ -3215,5 +3214,9 @@
   "wants to read your wallet’s recovery phrase": "vuole leggere la frase di recupero del tuo wallet",
   "a recovery phrase": "una frase di recupero",
   "A recovery phrase": "Una frase di recupero",
-  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "Chi ha questa frase può prendere tutto ciò che c’è nel wallet. Consentilo solo se usi quel wallet su questo sito o lo stai ripristinando qui. Questo sito non chiederà più la stessa frase."
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "Chi ha questa frase può prendere tutto ciò che c’è nel wallet. Consentilo solo se usi quel wallet su questo sito o lo stai ripristinando qui. Questo sito non chiederà più la stessa frase.",
+  "{{what}} copied. Clear your clipboard after pasting.": "{{what}} copiato. Svuota gli appunti dopo aver incollato.",
+  "Clear clipboard": "Svuota appunti",
+  "Clipboard cleared": "Appunti svuotati",
+  "Couldn’t clear the clipboard. Try again.": "Impossibile svuotare gli appunti. Riprova."
 }

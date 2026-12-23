@@ -306,7 +306,6 @@
   "Hide QR code": "QRコードを非表示",
   "Show QR code": "QRコードを表示",
   "Copy {{what}}": "{{what}}をコピー",
-  "{{what}} copied. The clipboard clears in {{seconds}}s.": "{{what}}をコピーしました。クリップボードは{{seconds}}秒後にクリアされます。",
   "Anyone with this key fully controls the account. Store it somewhere safe and never share it.": "この鍵を持つ人は、アカウントを完全に操作できます。安全な場所に保管し、絶対に共有しないでください。",
   "Saved — store it safely, never by email": "保存しました — 安全に保管し、メールでは送らないでください",
   "Couldn't create the backup sheet": "バックアップシートを作成できませんでした",
@@ -3001,5 +3000,9 @@
   "wants to read your wallet’s recovery phrase": "ウォレットのリカバリーフレーズを読み取ろうとしています",
   "a recovery phrase": "リカバリーフレーズ",
   "A recovery phrase": "リカバリーフレーズ",
-  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "このフレーズを知っている人は、ウォレットの中身をすべて持ち出せます。このサイトでそのウォレットを使っている場合、またはここで復元している場合のみ許可してください。同じフレーズについて、このサイトは今後確認しません。"
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "このフレーズを知っている人は、ウォレットの中身をすべて持ち出せます。このサイトでそのウォレットを使っている場合、またはここで復元している場合のみ許可してください。同じフレーズについて、このサイトは今後確認しません。",
+  "{{what}} copied. Clear your clipboard after pasting.": "{{what}}をコピーしました。貼り付けたらクリップボードをクリアしてください。",
+  "Clear clipboard": "クリップボードをクリア",
+  "Clipboard cleared": "クリップボードをクリアしました",
+  "Couldn’t clear the clipboard. Try again.": "クリップボードをクリアできませんでした。もう一度お試しください。"
 }

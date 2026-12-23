@@ -311,7 +311,6 @@
   "Hide QR code": "إخفاء رمز QR",
   "Show QR code": "عرض رمز QR",
   "Copy {{what}}": "نسخ {{what}}",
-  "{{what}} copied. The clipboard clears in {{seconds}}s.": "تم نسخ {{what}}. تُمسح الحافظة بعد {{seconds}} ث.",
   "Anyone with this key fully controls the account. Store it somewhere safe and never share it.": "أي شخص يملك هذا المفتاح يتحكم في الحساب بالكامل. احفظه في مكان آمن ولا تشاركه أبدًا.",
   "Saved — store it safely, never by email": "تم الحفظ — احتفظ به في مكان آمن، وليس عبر البريد الإلكتروني أبدًا",
   "Couldn't create the backup sheet": "تعذّر إنشاء ورقة النسخ الاحتياطي",
@@ -3536,5 +3535,9 @@
   "wants to read your wallet’s recovery phrase": "يريد قراءة عبارة استرداد محفظتك",
   "a recovery phrase": "عبارة استرداد",
   "A recovery phrase": "عبارة استرداد",
-  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "من يملك هذه العبارة يمكنه أخذ كل ما في المحفظة. اسمح به فقط إذا كنت تستخدم تلك المحفظة في هذا الموقع أو تستعيدها هنا. لن يسألك هذا الموقع مرة أخرى عن العبارة نفسها."
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "من يملك هذه العبارة يمكنه أخذ كل ما في المحفظة. اسمح به فقط إذا كنت تستخدم تلك المحفظة في هذا الموقع أو تستعيدها هنا. لن يسألك هذا الموقع مرة أخرى عن العبارة نفسها.",
+  "{{what}} copied. Clear your clipboard after pasting.": "تم نسخ {{what}}. امسح الحافظة بعد اللصق.",
+  "Clear clipboard": "مسح الحافظة",
+  "Clipboard cleared": "تم مسح الحافظة",
+  "Couldn’t clear the clipboard. Try again.": "تعذّر مسح الحافظة. حاول مرة أخرى."
 }
