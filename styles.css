@@ -7684,7 +7684,7 @@ html:has(#view-approval:not(.hidden)) .toasts {
 .check-group .remember .check { justify-content: flex-start; }
 .check-group .budget-row { justify-content: flex-start; }
 .check-group .budget-unit { text-align: start; }
-.remember input[type=text], .remember input[type=number] {
+.remember input[type=text] {
   width: 110px; flex-shrink: 0; padding: 9px 11px; font-size: 14px; font-family: var(--font-mono);
 }
 .remember input:disabled { opacity: 0.4; cursor: not-allowed; }

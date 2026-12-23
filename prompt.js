@@ -51,6 +51,14 @@
     payDisableBtn: $('pay-disable-btn'),
   };
 
+  // A typed or pasted number as whole digits: the same rule as wholeNumber in sidepanel.js.
+  const DIGIT_ZEROS = [0x660, 0x6f0, 0x966, 0xe50];
+  const wholeNumber = (text) => text.replace(/\p{Nd}/gu, (d) => {
+    const c = d.charCodeAt(0);
+    const zero = DIGIT_ZEROS.find((z) => c >= z && c < z + 10);
+    return zero ? String(c - zero) : d;
+  }).trim().replace(/[.,\u066b]\d{1,2}$/, '').replace(/[^0-9]/g, '');
+
   // Same transport, same reason as sidepanel.js — see the long note on bg() there (#224).
   // A promise with no reject path plus an MV3 worker that dies at ~30s idle means a
   // request caught by the teardown never settles.
@@ -1265,6 +1273,12 @@
       const suggested = data.amountSats != null ? Math.max(data.amountSats * 5, 5000) : 5000;
       els.budgetAmount.value = String(suggested);
       els.budgetAmount.disabled = true;
+      // Whole sats only, capped, as in the panel (see wholeNumber in sidepanel.js).
+      els.budgetAmount.addEventListener('input', () => {
+        const v = wholeNumber(els.budgetAmount.value);
+        const capped = v && String(Math.min(parseInt(v, 10), 100000000));
+        if (capped !== els.budgetAmount.value) els.budgetAmount.value = capped;
+      });
       els.rememberBudget.addEventListener('change', () => {
         els.budgetAmount.disabled = !els.rememberBudget.checked;
         if (els.rememberBudget.checked) els.budgetAmount.focus();
