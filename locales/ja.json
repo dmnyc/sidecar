@@ -2380,7 +2380,6 @@
   "{{count}} likely spam_other": "迷惑投稿の可能性 {{count}} 件",
   "Your network isn’t loaded yet, so a spam check set these aside. Nothing is hidden.": "ネットワークがまだ読み込まれていないため、迷惑投稿チェックでこれらを分けました。何も隠していません。",
   "Find a profile, note or hashtag": "プロフィール、ノート、ハッシュタグを探す",
-  "npub, note, nevent, naddr, username, or #hashtag": "npub、note、nevent、naddr、ユーザー名、または #ハッシュタグ",
   "No match. Try a name, an npub, a note, a name@domain address or a #hashtag.": "見つかりません。名前、npub、ノート、name@domain 形式のアドレス、または #ハッシュタグを試してください。",
   "Use https": "httpsを使う",
   "This link uses http, not https. Press {{action}} again to send it as is._other": "{{count}}件のリンクがhttpsではなくhttpを使っています。このまま送るには、もう一度「{{action}}」をタップしてください。",
@@ -2996,5 +2995,6 @@
   "Zap pictures": "Zapの画像",
   "Who zapped you, or who you zapped, in the wallet's history.": "ウォレットの履歴に、Zapの送り主や送り先の画像を表示します。",
   "Show profile pictures on zaps": "Zapにプロフィール画像を表示",
-  "Open wallet": "ウォレットを開く"
+  "Open wallet": "ウォレットを開く",
+  "Name, npub, note, or #hashtag": "名前、npub、note、#ハッシュタグ"
 }

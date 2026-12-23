@@ -2380,7 +2380,6 @@
   "{{count}} likely spam_other": "스팸 의심 {{count}}건",
   "Your network isn’t loaded yet, so a spam check set these aside. Nothing is hidden.": "네트워크를 아직 불러오지 못해 스팸 검사로 이것들을 따로 모았습니다. 숨긴 것은 없습니다.",
   "Find a profile, note or hashtag": "프로필, 노트 또는 해시태그 찾기",
-  "npub, note, nevent, naddr, username, or #hashtag": "npub, note, nevent, naddr, 사용자 이름 또는 #해시태그",
   "No match. Try a name, an npub, a note, a name@domain address or a #hashtag.": "일치하는 항목이 없습니다. 이름, npub, 노트, name@domain 주소 또는 #해시태그를 입력해 보세요.",
   "Use https": "https 사용",
   "This link uses http, not https. Press {{action}} again to send it as is._other": "링크 {{count}}개가 https가 아닌 http를 사용합니다. 이대로 보내려면 ‘{{action}}’을(를) 한 번 더 탭하세요.",
@@ -2996,5 +2995,6 @@
   "Zap pictures": "Zap 사진",
   "Who zapped you, or who you zapped, in the wallet's history.": "지갑 기록에서 Zap을 보낸 사람이나 받은 사람을 보여 줘요.",
   "Show profile pictures on zaps": "Zap에 프로필 사진 표시",
-  "Open wallet": "지갑 열기"
+  "Open wallet": "지갑 열기",
+  "Name, npub, note, or #hashtag": "이름, npub, note 또는 #해시태그"
 }

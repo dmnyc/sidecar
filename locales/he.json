@@ -2552,7 +2552,6 @@
   "{{count}} likely spam_other": "{{count}} כנראה ספאם",
   "Your network isn’t loaded yet, so a spam check set these aside. Nothing is hidden.": "הרשת שלך עדיין לא נטענה, אז בדיקת ספאם הניחה את אלה בצד. שום דבר לא מוסתר.",
   "Find a profile, note or hashtag": "חיפוש פרופיל, פוסט או האשטאג",
-  "npub, note, nevent, naddr, username, or #hashtag": "npub, note, nevent, naddr, שם משתמש או #האשטאג",
   "No match. Try a name, an npub, a note, a name@domain address or a #hashtag.": "אין התאמה. נסו שם, npub, פוסט, כתובת name@domain או #האשטאג.",
   "Use https": "שימוש ב-https",
   "This link uses http, not https. Press {{action}} again to send it as is._one": "הקישור הזה משתמש ב-http ולא ב-https. הקישו שוב על „{{action}}” כדי לשלוח אותו כמו שהוא.",
@@ -3210,5 +3209,6 @@
   "Zap pictures": "תמונות ב-Zaps",
   "Who zapped you, or who you zapped, in the wallet's history.": "מי שלח לכם Zap, או למי שלחתם, בהיסטוריית הארנק.",
   "Show profile pictures on zaps": "הצגת תמונות פרופיל ב-Zaps",
-  "Open wallet": "פתיחת הארנק"
+  "Open wallet": "פתיחת הארנק",
+  "Name, npub, note, or #hashtag": "שם, npub, note או #האשטאג"
 }

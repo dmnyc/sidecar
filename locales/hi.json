@@ -2466,7 +2466,6 @@
   "{{count}} likely spam_other": "{{count}} संभावित स्पैम",
   "Your network isn’t loaded yet, so a spam check set these aside. Nothing is hidden.": "आपका नेटवर्क अभी लोड नहीं हुआ है, इसलिए स्पैम जाँच ने इन्हें अलग रखा है। कुछ भी छिपाया नहीं गया है।",
   "Find a profile, note or hashtag": "प्रोफ़ाइल, नोट या हैशटैग खोजें",
-  "npub, note, nevent, naddr, username, or #hashtag": "npub, note, nevent, naddr, यूज़रनेम या #हैशटैग",
   "No match. Try a name, an npub, a note, a name@domain address or a #hashtag.": "कोई मेल नहीं मिला। कोई नाम, npub, नोट, name@domain पता या #हैशटैग आज़माएँ।",
   "Use https": "https इस्तेमाल करें",
   "This link uses http, not https. Press {{action}} again to send it as is._one": "यह लिंक https नहीं, http इस्तेमाल करता है। इसे ऐसे ही भेजने के लिए “{{action}}” पर फिर टैप करें।",
@@ -3103,5 +3102,6 @@
   "Zap pictures": "ज़ैप की तस्वीरें",
   "Who zapped you, or who you zapped, in the wallet's history.": "वॉलेट के इतिहास में, किसने आपको ज़ैप किया या आपने किसे ज़ैप किया।",
   "Show profile pictures on zaps": "ज़ैप पर प्रोफ़ाइल तस्वीरें दिखाएँ",
-  "Open wallet": "वॉलेट खोलें"
+  "Open wallet": "वॉलेट खोलें",
+  "Name, npub, note, or #hashtag": "नाम, npub, note या #हैशटैग"
 }

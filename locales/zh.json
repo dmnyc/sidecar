@@ -2380,7 +2380,6 @@
   "{{count}} likely spam_other": "{{count}} 条可能是垃圾信息",
   "Your network isn’t loaded yet, so a spam check set these aside. Nothing is hidden.": "你的网络尚未加载，因此垃圾信息检查先把这些放在一边。没有任何内容被隐藏。",
   "Find a profile, note or hashtag": "查找个人资料、帖子或话题标签",
-  "npub, note, nevent, naddr, username, or #hashtag": "npub、note、nevent、naddr、用户名或 #话题标签",
   "No match. Try a name, an npub, a note, a name@domain address or a #hashtag.": "没有匹配项。请尝试名称、npub、帖子、name@domain 地址或 #话题标签。",
   "Use https": "使用 https",
   "This link uses http, not https. Press {{action}} again to send it as is._other": "{{count}} 个链接使用的是 http，而不是 https。再次点按“{{action}}”即可按原样发送。",
@@ -2996,5 +2995,6 @@
   "Zap pictures": "Zap 头像",
   "Who zapped you, or who you zapped, in the wallet's history.": "在钱包记录中显示谁向你 zap，或你向谁 zap。",
   "Show profile pictures on zaps": "在 zap 上显示个人资料图片",
-  "Open wallet": "打开钱包"
+  "Open wallet": "打开钱包",
+  "Name, npub, note, or #hashtag": "名称、npub、note 或 #话题标签"
 }

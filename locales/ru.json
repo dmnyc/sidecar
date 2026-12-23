@@ -2638,7 +2638,6 @@
   "{{count}} likely spam_other": "{{count}} вероятный спам",
   "Your network isn’t loaded yet, so a spam check set these aside. Nothing is hidden.": "Ваша сеть ещё не загружена, поэтому проверка на спам отложила эти уведомления. Ничего не скрыто.",
   "Find a profile, note or hashtag": "Найти профиль, заметку или хештег",
-  "npub, note, nevent, naddr, username, or #hashtag": "npub, note, nevent, naddr, имя пользователя или #хештег",
   "No match. Try a name, an npub, a note, a name@domain address or a #hashtag.": "Ничего не найдено. Попробуйте имя, npub, заметку, адрес вида name@domain или #хештег.",
   "Use https": "Использовать https",
   "This link uses http, not https. Press {{action}} again to send it as is._one": "{{count}} ссылка использует http, а не https. Нажмите «{{action}}» ещё раз, чтобы отправить её как есть.",
@@ -3317,5 +3316,6 @@
   "Zap pictures": "Фото у запов",
   "Who zapped you, or who you zapped, in the wallet's history.": "Кто отправил вам зап или кому отправили вы, в истории кошелька.",
   "Show profile pictures on zaps": "Показывать фото профиля у запов",
-  "Open wallet": "Открыть кошелёк"
+  "Open wallet": "Открыть кошелёк",
+  "Name, npub, note, or #hashtag": "Имя, npub, note или #хештег"
 }
