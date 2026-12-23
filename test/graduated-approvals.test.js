@@ -341,9 +341,9 @@ test('siblings swept by a fresh grant settle as the one approval they are', () =
 test('a batch card counts once: its first member carries the decision, the rest are uncounted', async () => {
   const handler = liftBg("if (message.type === 'SIDECAR_PROMPT_RESULT_BATCH') {");
   const settled = [];
-  const run = new Function('message', 'sendResponse', 'settlePrompt', handler + '\nreturn undefined;');
+  const run = new Function('message', 'sendResponse', 'settlePrompt', 'bumpAutoLock', handler + '\nreturn undefined;');
   run({ type: 'SIDECAR_PROMPT_RESULT_BATCH', ids: ['a', 'b', 'c'], action: 'once', extra: { switchToPubkey: PK2 } },
-    () => {}, (id, action, extra) => settled.push({ id, action, extra }));
+    () => {}, (id, action, extra) => settled.push({ id, action, extra }), () => {});
   assert.deepEqual(settled.map((s) => s.id), ['a', 'b', 'c']);
   assert.ok(settled.every((s) => s.action === 'once' && s.extra.switchToPubkey === PK2), 'every member keeps the decision');
   assert.equal(settled[0].extra.uncounted, undefined);
