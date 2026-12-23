@@ -1285,6 +1285,9 @@ async function driveOnce() {
   // panel before falling back to a popup positioned over the origin window.
   const origin = head.originWindowId;
   if (!panelPort) await waitForPanelPort(600);
+  // Answered while we waited: one card can settle the ones behind it (settleDeletionCard).
+  // Opening a window for it would flash up a request that has gone.
+  if (!callbacks.has(head.id) || callbacks.get(head.id).settled) { driveAgain = true; return; }
   if (panelServesWindow(origin) && !head.panelFailed) {
     head.state = 'showing'; head.display = 'panel';
     dlog('info', 'queue', 'showing on panel', { host: head.host, method: head.method, kind: head.kind, depth: queue.length });

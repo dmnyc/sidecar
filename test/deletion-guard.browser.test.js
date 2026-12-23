@@ -75,3 +75,29 @@ test('deletions and Request to Vanish on a trusted site', { timeout: 120000 }, a
     assert.deepEqual(x.errors, []);
   } finally { x.close(); }
 });
+
+// The popup, where the next card is picked while the ones waiting are still being answered.
+test('a card that settles the ones behind it opens no window for them', { timeout: 60000 }, async (t) => {
+  let x;
+  try { x = await startWithSites(); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+  try {
+    await x.evaluate(`location.href = chrome.runtime.getURL('help.html')`); // no panel
+    await sleep(1000);
+    await x.worker(`self.__shown = []; for (const f of ['createPopup', 'navigatePopup']) { const was = self[f]; self[f] = (url, ...a) => { __shown.push(url.split('id=')[1]); return was(url, ...a); }; } 0`);
+    const shown = () => x.worker('__shown.slice()');
+    const next = async (n) => { for (let i = 0; i < 160; i++) { const s = await shown(); if (s.length >= n) return s[n - 1]; await sleep(50); } throw new Error('no window ' + n); };
+    const say = (cardId, action) => x.message({ type: 'SIDECAR_PROMPT_RESULT', id: cardId, action, extra: {} });
+    const one = await x.openPage('https://one.test/');
+    const signedIn = await x.ask(one, 'window.nostr.getPublicKey()');
+    await say(await next(1), 'once');
+    await signedIn();
+    await x.ok({ type: 'SIDECAR_SET_LEVEL', host: 'one.test', level: 'trusted' });
+    // Ten go through, and twenty wait.
+    await one.evaluate(`window.__done = 0; for (let i = 0; i < 30; i++) window.nostr.signEvent({ kind: 5, content: '', tags: [['e', (1000 + i).toString(16).padStart(64, '0')]], created_at: Math.floor(Date.now() / 1000) }).catch(() => {}).then(() => { __done++; }); 0`);
+    await say(await next(2), 'once'); // itself and the next ten
+    await say(await next(3), 'reject'); // everything still waiting
+    await sleep(1800);
+    assert.equal(await one.evaluate('window.__done'), 30);
+    assert.equal((await shown()).length, 3, 'a window opened for a request already answered');
+  } finally { x.close(); }
+});
