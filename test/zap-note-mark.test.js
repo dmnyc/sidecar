@@ -110,6 +110,7 @@ function harness(profile) {
     lift('function zapFromTx('),
     lift('function normalizeDescription('),
     lift('function zapLabel('),
+    lift('function zapPartyName('),
     lift('function txDetailRow('),
     lift('function txRow('),
   ].join('\n\n'), ctx);

@@ -14684,7 +14684,7 @@
         // Connected gets a green check.
         const connIc = icon('check');
         connIc.classList.add('stat-mini-ok');
-        walletVal.appendChild(h('span', { className: 'wallet-badge' }, [connIc, document.createTextNode('Connected')]));
+        walletVal.appendChild(h('span', { className: 'wallet-badge' }, [connIc, document.createTextNode(t('Connected'))]));
         // Backup status — green check if current, orange X if missing/stale, and a
         // plain "Couldn't check" when it could not tell. That last used to fall in with
         // the X, so a slow read at startup told you a backed-up wallet was not, while
@@ -14700,15 +14700,15 @@
         }
         const backupOk = backupState === 'current' ? true : backupState === 'unknown' ? null : false;
         if (backupOk === null) {
-          walletVal.appendChild(h('span', { className: 'wallet-badge account-stat-dim', textContent: NWC_BACKUP_LABEL.unknown }));
+          walletVal.appendChild(h('span', { className: 'wallet-badge account-stat-dim', textContent: NWC_BACKUP_LABEL.unknown() }));
         } else if (backupOk === true) {
           const ic = icon('check');
           ic.classList.add('stat-mini-ok');
-          walletVal.appendChild(h('span', { className: 'wallet-badge' }, [ic, document.createTextNode('Backed up')]));
+          walletVal.appendChild(h('span', { className: 'wallet-badge' }, [ic, document.createTextNode(t('Backed up'))]));
         } else if (backupOk === false) {
           const ic = icon('x');
           ic.classList.add('stat-mini-no');
-          walletVal.appendChild(h('span', { className: 'wallet-badge' }, [ic, document.createTextNode('Not backed up')]));
+          walletVal.appendChild(h('span', { className: 'wallet-badge' }, [ic, document.createTextNode(t('Not backed up'))]));
         }
       }).catch(() => {
         if (run !== walletRun) return;
@@ -24931,10 +24931,10 @@
   // old, since the pill sits beside a "Wallet connection" label. What separates the
   // two is the warn color and the line underneath — don't "fix" the duplication.
   const NWC_BACKUP_LABEL = {
-    current: 'Backed up ✓',
-    stale: 'Not backed up',
-    none: 'Not backed up',
-    unknown: "Couldn't check",
+    current: () => t('Backed up ✓'),
+    stale: () => t('Not backed up'),
+    none: () => t('Not backed up'),
+    unknown: () => t("Couldn't check"),
   };
 
   async function backupNwcToRelays() {
@@ -31439,11 +31439,18 @@
   // characters of noise in a 328px row.
   function zapLabel(incoming, pubkey, rec) {
     const label = (name) => (incoming ? t('Zap from {{name}}', { name }) : t('Zap to {{name}}', { name }));
-    if (rec && rec.name) return label(rec.name);
-    if (!pubkey) return t('Zap');
-    let npub = '';
-    try { npub = NT.nip19.npubEncode(pubkey); } catch (_) { return t('Zap'); }
-    return label(npub.slice(0, 10) + '…' + npub.slice(-4));
+    const name = zapPartyName(pubkey, rec);
+    return name ? label(name) : t('Zap');
+  }
+  // The name inside that label on its own, for the details' From and To rows: cut out of the
+  // finished sentence, it only worked in English.
+  function zapPartyName(pubkey, rec) {
+    if (rec && rec.name) return rec.name;
+    if (!pubkey) return '';
+    try {
+      const npub = NT.nip19.npubEncode(pubkey);
+      return npub.slice(0, 10) + '…' + npub.slice(-4);
+    } catch (_) { return ''; }
   }
 
   // Swap the direction arrow for the zapper's face, keeping the arrow as a corner badge.
@@ -31577,7 +31584,7 @@
       const when = tx.settled_at || tx.created_at;
       // For a zap the counterparty is in the event rather than in the invoice, so the
       // From/To row above would otherwise be blank on every one of them.
-      const zapWho = isZap ? zapLabel(incoming, zapParty, cachedProfile(zapParty)).replace(/^Zap (from|to) /, '') : '';
+      const zapWho = isZap ? zapPartyName(zapParty, cachedProfile(zapParty)) : '';
       const rows = [
         txDetailRow(incoming ? t('From') : t('To'), counterparty || zapWho),
         // "Message", not "Note": a note is the Nostr post, which the row below links to.
@@ -31830,7 +31837,7 @@
     hide(deleteBtn);
     const showBackupState = (st) => {
       backupState = st;
-      status.textContent = NWC_BACKUP_LABEL[st] || NWC_BACKUP_LABEL.unknown;
+      status.textContent = (NWC_BACKUP_LABEL[st] || NWC_BACKUP_LABEL.unknown)();
       status.classList.toggle('done', st === 'current');
       status.classList.toggle('warn', st === 'stale');
       staleNote.classList.toggle('hidden', st !== 'stale');
