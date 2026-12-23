@@ -29910,6 +29910,23 @@
     return null;
   }
 
+  // EVERY NUMBER FIELD KEEPS WHOLE NUMBERS ONLY, as they are typed or pasted: "5,000" is 5000 and
+  // not 5, "12.50" is 12 and not 1250, and Arabic, Persian, Hindi and Thai digits count. They are
+  // text fields with a number keypad, because the scroll wheel changes a real number field.
+  // Same rule in prompt.js. Runs first, so a field's own listener sees the clean number.
+  const DIGIT_ZEROS = [0x660, 0x6f0, 0x966, 0xe50];
+  const wholeNumber = (text) => text.replace(/\p{Nd}/gu, (d) => {
+    const c = d.charCodeAt(0);
+    const zero = DIGIT_ZEROS.find((z) => c >= z && c < z + 10);
+    return zero ? String(c - zero) : d;
+  }).trim().replace(/[.,\u066b]\d{1,2}$/, '').replace(/[^0-9]/g, '');
+  document.addEventListener('input', (e) => {
+    const el = e.target;
+    if (!el || el.tagName !== 'INPUT' || el.inputMode !== 'numeric') return;
+    const v = wholeNumber(el.value);
+    if (v !== el.value) el.value = v;
+  }, true);
+
   // Shared sats cap + a numeric-only, capped amount input used by send/receive/zap.
   const MAX_SATS = 100000000; // 100M
   function satsInput(placeholder) {
