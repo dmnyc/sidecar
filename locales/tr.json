@@ -3085,5 +3085,6 @@
   "{{count}} stream ended without a replay_other": "Tekrarı olmadan biten {{count}} yayın",
   "Watch in the panel": "Yan panelde izle",
   "Write in the panel": "Yan panelde yaz",
-  "Reply in the panel": "Yan panelde yanıtla"
+  "Reply in the panel": "Yan panelde yanıtla",
+  "The payment wasn’t approved in time": "Ödeme zamanında onaylanmadı"
 }

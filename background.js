@@ -697,6 +697,7 @@ chrome.runtime.onInstalled.addListener((details) => {
   // it; until then it survives restarts, which is what makes the card reliable rather
   // than something you had to be watching to catch.
   if (details.reason === 'update') {
+    clearForgottenBudgets().catch(() => {});
     const to = chrome.runtime.getManifest().version;
     // A downgrade is not news. It happens when a build is rolled back or sideloaded over
     // a newer one, and "what's new" pointing backwards would be a lie.
@@ -1052,7 +1053,9 @@ function queueSnapshot() {
 }
 
 // ---- T1: accept a request. Synchronous registration; never blocks. ----
-function openPrompt(data, originWindowId) {
+// `askedAt` is when the page asked, for a payment that waited behind another before it got here:
+// the page's own clock has been running since then.
+function openPrompt(data, originWindowId, askedAt) {
   // Security-flagged prompts and sensitive app-data (kind:30078 wallet/NWC) never
   // offer standing grants, relax shortcuts, or Trust nudges.
   if (data && (data.suspicious || data.secretWarning || data.sensitiveAppData)) {
@@ -1070,10 +1073,11 @@ function openPrompt(data, originWindowId) {
   return new Promise((resolve) => {
     const id = 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2);
     const now = Date.now();
+    const deadline = (askedAt || now) + REQUEST_TTL;
     const ev = data.method === 'signEvent' ? (data.params && (data.params.event || data.params)) : null;
     queue.push({
       id, host: data.host, method: data.method, scope: data.scope || 'nostr',
-      kind: ev ? ev.kind : null, data, ts: now, deadline: now + REQUEST_TTL,
+      kind: ev ? ev.kind : null, data, ts: now, deadline,
       state: 'queued', display: 'none',
       // The window the requesting page lives in, so the approval surfaces on the
       // window the user is actually looking at (see driveOnce). undefined ⇒ unknown.
@@ -1081,6 +1085,9 @@ function openPrompt(data, originWindowId) {
     });
     callbacks.set(id, { resolve, settled: false });
     dlog('info', 'queue', 'request queued', { host: data.host, method: data.method, kind: ev ? ev.kind : null, depth: queue.length, queue: queueSnapshot() });
+    // Take the card away the moment its time is up. The keepalive alarm, up to 30 seconds
+    // late, is the fallback.
+    setTimeout(driveDisplay, Math.max(0, deadline - now) + 50);
     ensureKeepalive();
     qPersist();
     broadcastQueue();
@@ -1313,6 +1320,16 @@ function settlePrompt(id, action, extra) {
   const cb = callbacks.get(id);
   if (!cb || cb.settled) return; // the `settled` guard makes any double-result a no-op → can't double-sign
   const entry = queue.find((e) => e.id === id); // capture before splicing, for decrypt coalescing
+  // TOO LATE TO SAY YES. The page has been told, or is about to be, that this timed out, and
+  // will ask again if it still wants it: acting on both pays or posts twice.
+  if (entry && Date.now() > entry.deadline && action !== 'reject' && action !== 'disable_invoices') {
+    expireEntry(id, 'timeout');
+    qPersist();
+    broadcastQueue();
+    stopKeepaliveIfIdle();
+    driveDisplay();
+    return;
+  }
   cb.settled = true;
   callbacks.delete(id);
   const i = queue.findIndex((e) => e.id === id);
@@ -1525,11 +1542,46 @@ function grantContent(host, pubkey, kind) {
 // the login-burst window above and the decrypt-burst window below. Forgetting a site ends them,
 // along with its saved tier, grants and binding. Left running, one more sign inside the window
 // went through with no card and quietly bound the forgotten site again.
-function forgetStandingApprovals(host) {
-  const prefix = host + '|';
-  for (const k of [...contentGrants.keys()]) if (k.startsWith(prefix)) contentGrants.delete(k);
-  for (const k of [...decryptGrants.keys()]) if (k.startsWith(prefix)) decryptGrants.delete(k);
-  for (const k of [...pubkeyGrants.keys()]) if (k.startsWith(prefix)) pubkeyGrants.delete(k);
+//
+// With `pubkey`, that account's alone. The keys are host|pubkey, and host|pubkey|kind for content.
+function forgetStandingApprovals(host, pubkey) {
+  const pair = host + '|' + (pubkey || '');
+  for (const grants of [contentGrants, decryptGrants, pubkeyGrants]) {
+    for (const k of [...grants.keys()]) if (k.startsWith(pair)) grants.delete(k);
+  }
+}
+
+// EVERYTHING ONE ACCOUNT HAS ALLOWED ONE SITE, taken back in one place, for "Forget this site"
+// (every account) and "Remove from this site" (one). Each used to keep its own list, and each
+// list was short: a forgotten site went on spending its budget and reading the balance, and a
+// removed account stayed trusted. Anything new a site can be granted belongs here.
+async function revokeSiteForAccount(host, pubkey) {
+  await PERMS.removeHost(pubkey, host);
+  await KINDS.revokeForHost(pubkey, host);
+  await BUDGETS.revoke(pubkey, host);
+  await revokeWeblnRead(host, pubkey);
+  await RELAX.revoke(host, pubkey);
+  await forgetSecretReleases(host, pubkey);
+  await clearApproveCount(host, pubkey);
+  forgetStandingApprovals(host, pubkey);
+}
+
+// Once, after the update that made "Forget this site" take the budget too: budgets left behind
+// by sites already forgotten. A site with no account bound, none signed in and no tier is one
+// Sidecar lists nowhere, so nobody could find its budget to revoke it. At worst a site that was
+// never signed in to asks once more.
+const BUDGET_SWEEP_KEY = 'sidecar_forgotten_budgets_cleared';
+async function clearForgottenBudgets() {
+  if ((await sget(BUDGET_SWEEP_KEY))[BUDGET_SWEEP_KEY]) return;
+  const bound = await getAllSiteAccounts();
+  const signedIn = await getAllAuthorized();
+  for (const { pubkey } of (await KS.getState()).accounts) {
+    const tiers = await PERMS.getAll(pubkey);
+    for (const host of Object.keys(await BUDGETS.getAll(pubkey))) {
+      if (!bound[host] && !(signedIn[host] || []).length && !(tiers && tiers[host])) await BUDGETS.revoke(pubkey, host);
+    }
+  }
+  await sset({ [BUDGET_SWEEP_KEY]: true });
 }
 
 // ---- decrypt-burst coalescing ----
@@ -2912,6 +2964,11 @@ async function grantWeblnRead(host, pubkey) {
   m[host + '|' + pubkey] = 1;
   await ssetSession({ [WEBLN_READ_GRANT_KEY]: m });
 }
+async function revokeWeblnRead(host, pubkey) {
+  const m = (await sgetSession(WEBLN_READ_GRANT_KEY))[WEBLN_READ_GRANT_KEY] || {};
+  delete m[host + '|' + pubkey];
+  await ssetSession({ [WEBLN_READ_GRANT_KEY]: m });
+}
 function hiddenTabIdFrom(origin) {
   return origin && origin.inView === false && origin.tabId != null ? origin.tabId : null;
 }
@@ -3803,12 +3860,19 @@ function payFromChoice(decision, offered) {
   return Array.isArray(offered) && offered.some((a) => a && a.pubkey === want) ? want : '';
 }
 
+// A payment that waited its turn past the page's own timeout is not made, not even from a
+// budget: the page has been told it failed, and may have asked again.
+function assertStillWaiting(askedAt) {
+  if (Date.now() > askedAt + REQUEST_TTL) throw rejectionError({ reason: 'timeout' });
+}
 function payInvoiceCore(invoiceRaw, host, pubkey, memo, originWindowId, offerAutoZap, opts) {
+  const askedAt = Date.now(); // before the lock, which can hold this behind another payment's card
   return withPayInFlight(() =>
-    withPayLock(pubkey, () => payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, offerAutoZap, opts))
+    withPayLock(pubkey, () => payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, offerAutoZap, opts, askedAt))
   );
 }
-async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, offerAutoZap, opts) {
+async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, offerAutoZap, opts, askedAt) {
+  assertStillWaiting(askedAt);
   const origin = opts && opts.origin;
   if (await isInvoicesDisabled(host)) throw new Error('Invoices are disabled for this site in Sidecar');
   const invoice = String(invoiceRaw || '').replace(/^lightning:/i, '').trim();
@@ -3960,12 +4024,14 @@ async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, 
       // one a website can flip, even by arranging a click. Unticked by default, because
       // nobody asked for it yet: the card only said Sidecar could pay.
       offerPayAnywhere: !!(opts && opts.offerPayAnywhere) && settings.payPillAnywhere !== true,
-    }, originWindowId);
+    }, originWindowId, askedAt);
     if (decision.action === 'disable_invoices') {
       await setInvoicesDisabled(host, true);
       throw new Error('Invoices are disabled for this site in Sidecar');
     }
-    if (decision.action === 'reject') throw new Error('You rejected this payment');
+    if (decision.action === 'reject') {
+      throw decision.reason === 'timeout' ? rejectionError(decision) : new Error('You rejected this payment');
+    }
     if (KS.isLocked()) throw new Error('Keystore is locked');
     // Paying from another account. Chosen on Sidecar's own card, so a page cannot ask for it,
     // and only from the accounts the card offered. Every later line, the budget below
@@ -4133,7 +4199,8 @@ function tellPanelPayment(event, fields) {
 // put that rule behind a boolean; keeping the paths apart makes it structural, because the
 // identifiers simply are not in scope here.
 function payKeysendCore(ks, host, pubkey, originWindowId, origin) {
-  return withPayInFlight(() => withPayLock(pubkey, () => payKeysendLocked(ks, host, pubkey, originWindowId, origin)));
+  const askedAt = Date.now();
+  return withPayInFlight(() => withPayLock(pubkey, () => payKeysendLocked(ks, host, pubkey, originWindowId, origin, askedAt)));
 }
 
 // WHY THERE IS NO AUTO-ZAP PATH HERE.
@@ -4150,7 +4217,8 @@ function payKeysendCore(ks, host, pubkey, originWindowId, origin) {
 // amount-only too, so a boost of 21 or 100 or 1000 sats near a same-sized zap request would
 // be recorded as "Zap to alice" for money that went elsewhere — a false entry in someone's
 // financial record. Keysend is budget-or-prompt, and that is all.
-async function payKeysendLocked(ks, host, pubkey, originWindowId, origin) {
+async function payKeysendLocked(ks, host, pubkey, originWindowId, origin, askedAt) {
+  assertStillWaiting(askedAt);
   if (await isInvoicesDisabled(host)) throw new Error('Invoices are disabled for this site in Sidecar');
   const boost = boostagramFrom(ks.records);
 
@@ -4185,12 +4253,14 @@ async function payKeysendLocked(ks, host, pubkey, originWindowId, origin) {
       boost: boost || null,
       needUnlock: KS.isLocked(),
       needApproval: true,
-    }, originWindowId);
+    }, originWindowId, askedAt);
     if (decision.action === 'disable_invoices') {
       await setInvoicesDisabled(host, true);
       throw new Error('Invoices are disabled for this site in Sidecar');
     }
-    if (decision.action === 'reject') throw new Error('You rejected this payment');
+    if (decision.action === 'reject') {
+      throw decision.reason === 'timeout' ? rejectionError(decision) : new Error('You rejected this payment');
+    }
     if (KS.isLocked()) throw new Error('Keystore is locked');
     if (decision.action === 'budget' && decision.budgetSats) {
       await BUDGETS.setBudget(pubkey, host, {
@@ -4336,6 +4406,7 @@ async function notifyPaymentFailure(error) {
     case 'This site is blocked in Sidecar': message = tSec('This site is blocked in Sidecar'); break;
     case 'No wallet connected in Sidecar': message = tSec('No wallet connected in Sidecar'); break;
     case 'You rejected this payment': message = tSec('You rejected this payment'); break;
+    case 'The request timed out waiting for approval in Sidecar': message = tSec('The payment wasn’t approved in time'); break;
     case 'Keystore is locked': message = tSec('Keystore is locked'); break;
     case 'No invoice provided': message = tSec('No invoice provided'); break;
     case 'Not a BOLT11 Lightning invoice': message = tSec('Not a BOLT11 Lightning invoice'); break;
@@ -6398,8 +6469,9 @@ async function handleControl(message, sender, sendResponse) {
         break;
       }
       case 'SIDECAR_REMOVE_HOST':
-        result = await PERMS.removeHost(await KS.getActivePubkey(), message.host);
-        await KINDS.revokeForHost(await KS.getActivePubkey(), message.host); // and its per-kind grants
+        // Every account's, not only the active one's: the site is what is being forgotten.
+        for (const { pubkey } of (await KS.getState()).accounts) await revokeSiteForAccount(message.host, pubkey);
+        result = await PERMS.getAll(await KS.getActivePubkey());
         await clearSiteAccount(message.host); // forget the binding so a re-login can pick a new account
         await clearAuthorizedForHost(message.host); // and the shared-identity history
         await clearAlwaysActiveHost(message.host); // and any standing instruction to skip the check
@@ -6438,6 +6510,8 @@ async function handleControl(message, sender, sendResponse) {
         // account here anymore"). Collapsing back to one account stops the
         // shared-identity confirms. If it was the current binding, forget that too
         // so the next login re-pairs cleanly.
+        await revokeSiteForAccount(message.host, message.pubkey);
+        syncRelaxBadge();
         await removeAuthorizedAccount(message.host, message.pubkey);
         if ((await getSiteAccount(message.host)) === message.pubkey) {
           await clearSiteAccount(message.host);
@@ -6461,6 +6535,8 @@ async function handleControl(message, sender, sendResponse) {
         // history button, because every row in it is a site record.
         await PERMS.clearAll();
         await KINDS.clearAll();
+        await BUDGETS.clearAll();
+        await ssetSession({ [WEBLN_READ_GRANT_KEY]: {} });
         await sset({ [SITE_ACCTS_KEY]: {}, [SITE_AUTHZ_KEY]: {}, [SITE_ALWAYS_ACTIVE_KEY]: {}, [SITE_INVOICES_DISABLED_KEY]: {}, [SECRET_RELEASE_KEY]: {}, [ACTIVITY_KEY]: [] });
         // The short approve windows end with everything else: the in-memory app-data,
         // decrypt and login-burst windows, and any timed Auto-sign window.

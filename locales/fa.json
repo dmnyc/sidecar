@@ -3085,5 +3085,6 @@
   "{{count}} stream ended without a replay_other": "{{count}} پخش بدون امکان پخش مجدد پایان یافت",
   "Watch in the panel": "تماشا در پنل کناری",
   "Write in the panel": "نوشتن در پنل کناری",
-  "Reply in the panel": "پاسخ در پنل کناری"
+  "Reply in the panel": "پاسخ در پنل کناری",
+  "The payment wasn’t approved in time": "پرداخت به‌موقع تأیید نشد"
 }

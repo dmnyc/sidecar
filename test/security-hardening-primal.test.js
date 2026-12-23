@@ -1039,6 +1039,9 @@ function makePayHarness(overrides = {}) {
     extractFn(bgSrc, 'reserveAutoZap'),
     extractFn(bgSrc, 'refundAutoZap'),
     extractFn(bgSrc, 'payFromChoice'),
+    'const REQUEST_TTL = 175000;',
+    extractFn(bgSrc, 'rejectionError'),
+    extractFn(bgSrc, 'assertStillWaiting'),
     extractFn(bgSrc, 'payInvoiceCore'),
     extractFn(bgSrc, 'payInvoiceLocked'),
   ].join('\n'), ctx);

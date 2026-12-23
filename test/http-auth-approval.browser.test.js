@@ -56,6 +56,7 @@ test('HTTP auth approval shows destination, calm cross-origin line, and missing-
     await page.evaluate('new Promise((r) => { const t = setInterval(() => { if (window.nostr) { clearInterval(t); r(true); } }, 50); })');
     const cardUp = () => x.waitFor(`(() => { const v = document.getElementById('view-approval'); return !!v && !v.classList.contains('hidden'); })()`, 10000);
     const settle = async (btnId = 'approval-reject') => {
+      await new Promise((r) => setTimeout(r, 700)); // a card takes no yes for its first 0.6 s
       await x.evaluate(`document.getElementById(${JSON.stringify(btnId)}).click()`);
       await x.waitFor(`document.getElementById('view-approval').classList.contains('hidden')`, 8000);
     };

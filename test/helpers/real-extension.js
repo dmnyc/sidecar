@@ -313,6 +313,7 @@ async function startExtension({ relayDelayMs = 0, settings = {}, bare = false, c
         const { sessionId } = await chrome.send('Target.attachToTarget', { targetId, flatten: true });
         await chrome.send('Runtime.enable', {}, sessionId);
         return {
+          cdp: (method, params = {}) => chrome.send(method, params, sessionId),
           targetId,
           sessionId,
           evaluate: async (expression, { wait = true } = {}) => {

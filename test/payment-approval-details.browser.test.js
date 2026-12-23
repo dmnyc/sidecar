@@ -122,6 +122,7 @@ async function waitForPaymentCard(x) {
   for (let i = 0; i < 5; i++) {
     await x.waitFor(`(() => { const v = document.getElementById('view-approval'); return !!v && !v.classList.contains('hidden'); })()`, 10000);
     if (await x.evaluate(`!!document.querySelector('#approval-preview .pay-amount')`)) return;
+    await new Promise((r) => setTimeout(r, 700)); // a card takes no yes for its first 0.6 s
     await x.evaluate(`document.getElementById('approval-allow').click()`);
     await new Promise((r) => setTimeout(r, 500));
   }
@@ -237,6 +238,7 @@ test('matched NIP-57 zap shows To recipient on both surfaces without redundant m
         content: ''
       })`, { wait: true });
       await x.waitFor(`(() => { const v = document.getElementById('view-approval'); return !!v && !v.classList.contains('hidden'); })()`, 10000);
+      await new Promise((r) => setTimeout(r, 700)); // a card takes no yes for its first 0.6 s
       await x.evaluate(`document.getElementById('approval-allow').click()`);
       await signPromise;
 
@@ -297,6 +299,7 @@ test('Disable invoices on this site silences WebLN, keeps Nostr signing working,
       const signPromise = page.evaluate(`window.nostr.signEvent({ kind: 1, created_at: Math.floor(Date.now() / 1000), tags: [], content: 'still signing' })`, { wait: true });
       await x.waitFor(`(() => { const v = document.getElementById('view-approval'); return !!v && !v.classList.contains('hidden'); })()`, 10000);
       const payDisableOnSign = await x.evaluate(`!document.getElementById('approval-pay-disable').classList.contains('hidden')`);
+      await new Promise((r) => setTimeout(r, 700)); // a card takes no yes for its first 0.6 s
       await x.evaluate(`document.getElementById('approval-allow').click()`);
       const signed = await signPromise;
       await until(() => x.evaluate(`document.getElementById('view-approval').classList.contains('hidden')`));

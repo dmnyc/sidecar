@@ -3192,5 +3192,6 @@
   "{{count}} stream ended without a replay_other": "{{count}} שידורים הסתיימו ללא שידור חוזר",
   "Watch in the panel": "צפייה בלוח הצד",
   "Write in the panel": "כתיבה בלוח הצד",
-  "Reply in the panel": "תגובה בלוח הצד"
+  "Reply in the panel": "תגובה בלוח הצד",
+  "The payment wasn’t approved in time": "התשלום לא אושר בזמן"
 }

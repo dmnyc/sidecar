@@ -2978,5 +2978,6 @@
   "{{count}} stream ended without a replay_other": "リプレイなしで終了したストリーム{{count}}件",
   "Watch in the panel": "サイドパネルで視聴",
   "Write in the panel": "サイドパネルで書く",
-  "Reply in the panel": "サイドパネルで返信"
+  "Reply in the panel": "サイドパネルで返信",
+  "The payment wasn’t approved in time": "支払いが時間内に承認されませんでした"
 }

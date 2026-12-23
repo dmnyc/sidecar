@@ -3085,5 +3085,6 @@
   "{{count}} stream ended without a replay_other": "{{count}} स्ट्रीम बिना रीप्ले के समाप्त हुईं",
   "Watch in the panel": "साइड पैनल में देखें",
   "Write in the panel": "साइड पैनल में लिखें",
-  "Reply in the panel": "साइड पैनल में जवाब दें"
+  "Reply in the panel": "साइड पैनल में जवाब दें",
+  "The payment wasn’t approved in time": "भुगतान को समय पर मंज़ूरी नहीं मिली"
 }

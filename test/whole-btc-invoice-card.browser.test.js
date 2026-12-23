@@ -29,6 +29,7 @@ async function card(inv) {
     for (let i = 0; i < 4; i++) {
       await x.waitFor(`!document.getElementById('view-approval').classList.contains('hidden')`, 10000);
       if (await x.evaluate(`/Lightning payment|can’t make/.test(document.getElementById('view-approval').innerText)`)) break;
+      await new Promise((r) => setTimeout(r, 700)); // a card takes no yes for its first 0.6 s
       await x.evaluate(`document.getElementById('approval-allow').click()`);
       await new Promise((r) => setTimeout(r, 600));
     }

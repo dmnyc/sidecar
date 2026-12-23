@@ -102,6 +102,7 @@ test('queue arrival preserves the approval reason through modal cleanup', async 
     return elements.get(id);
   };
   Object.assign(f.ctx, {
+    approvalSettledFor: '', settleApproval() {},
     pendingApproval: null, modalCleanup: f.ctx.closeComposer, modalGeneration: 1,
     document: { documentElement: { classList: { contains: () => true, remove() {} } } },
     $: element, modalCloseMs: () => 150, setTimeout() {},

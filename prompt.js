@@ -150,6 +150,22 @@
   const LARGE_SEND_WINDOW_MS = 15000;
   let largeArmed = false;
   let largeTimer = null;
+  // NOTHING BUT "NO" WORKS FOR A MOMENT after a card appears or changes. The next card puts its
+  // button where the last one's was, so the second half of a double-click used to answer a
+  // question nobody had read: 10 sats approved, then 4,999 with it. The same after the first
+  // press on a large payment and after "I understand", which are two decisions, not one
+  // double-click. A press during the wait starts a shorter one, so a held-down Enter never gets
+  // through. The buttons keep their look: graying them for 0.6 s on every card reads as a fault.
+  // Twin of the one in sidepanel.js.
+  const SETTLE_MS = 600;
+  let readyAt = Infinity; // set once this window has drawn its card
+  function settle() { readyAt = Date.now() + SETTLE_MS; }
+  function pressTooSoon() {
+    const now = Date.now();
+    if (now >= readyAt) return false;
+    if (readyAt !== Infinity) readyAt = Math.max(readyAt, now + SETTLE_MS / 2);
+    return true;
+  }
   const largeSendLimit = () => (data && Number.isFinite(data.largeSendSats) && data.largeSendSats >= 1 ? data.largeSendSats : LARGE_SEND_SATS);
   const isLargePayment = () => isPayment && data.amountSats != null && data.amountSats >= largeSendLimit();
   function paintPay() {
@@ -574,6 +590,8 @@
     ackBtn.className = 'destructive-warn-ack';
     ackBtn.textContent = tSec('I understand');
     ackBtn.addEventListener('click', () => {
+      if (pressTooSoon()) return;
+      settle();
       ackBtn.remove();
       const note = document.createElement('p');
       note.className = 'destructive-warn-unlocked';
@@ -797,6 +815,8 @@
         ackBtn.className = 'destructive-warn-ack';
         ackBtn.textContent = tSec('I understand');
         ackBtn.addEventListener('click', () => {
+          if (pressTooSoon()) return;
+          settle();
           ackBtn.remove();
           const note = document.createElement('p');
           note.className = 'destructive-warn-unlocked';
@@ -1522,6 +1542,7 @@
   }
 
   async function decide(action, opts) {
+    if (action !== 'reject' && action !== 'disable_invoices' && pressTooSoon()) return;
     els.error.textContent = '';
     els.pinError.textContent = '';
     // The first press on a large payment only confirms. Before the unlock, so it cannot
@@ -1531,6 +1552,7 @@
       clearTimeout(largeTimer);
       largeTimer = setTimeout(() => { largeArmed = false; paintPay(); }, LARGE_SEND_WINDOW_MS);
       paintPay();
+      settle();
       return;
     }
     // Unlock first if needed. 'detach' is included even though it never signs — see
@@ -1677,6 +1699,7 @@
     }
     if (!resp || !resp.ok || !resp.data || !resp.data.needUnlock || data.needUnlock) return;
     data.needUnlock = true;
+    settle();
     els.unlock.classList.remove('hidden');
     setTimeout(() => els.pin.focus(), 50);
   }
@@ -1691,7 +1714,7 @@
       if (e.key === 'Enter' && !els.allow.disabled) els.allow.click();
     });
 
-  init().catch((e) => {
+  init().then(settle).catch((e) => {
     // A blank approval window is indistinguishable from a hung one. Say what happened and
     // leave a way out — the site's request is unaffected either way; it stays pending
     // until this window answers or closes.

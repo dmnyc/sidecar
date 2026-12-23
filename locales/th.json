@@ -2978,5 +2978,6 @@
   "{{count}} stream ended without a replay_other": "{{count}} สตรีมที่จบโดยไม่มีการดูย้อนหลัง",
   "Watch in the panel": "ดูในแผงด้านข้าง",
   "Write in the panel": "เขียนในแผงด้านข้าง",
-  "Reply in the panel": "ตอบกลับในแผงด้านข้าง"
+  "Reply in the panel": "ตอบกลับในแผงด้านข้าง",
+  "The payment wasn’t approved in time": "การชำระเงินไม่ได้รับการอนุมัติทันเวลา"
 }
