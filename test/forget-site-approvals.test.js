@@ -93,17 +93,18 @@ test('the Forget all sites handler clears every window and the Auto-sign windows
   let relaxAll = 0;
   let countsCleared = 0;
   let wrote = null;
+  let activity = null;
   const body = caseBody('SIDECAR_FORGET_ALL_SITES');
   // KINDS is a stand-in the handler only touches once the standing per-kind grants (#482) exist.
   const handler = new Function('PERMS', 'KINDS', 'BUDGETS', 'ssetSession', 'WEBLN_READ_GRANT_KEY', 'sset', 'contentGrants', 'decryptGrants', 'pubkeyGrants', 'clearAllApproveCounts', 'RELAX', 'syncRelaxBadge',
-    'SITE_ACCTS_KEY', 'SITE_AUTHZ_KEY', 'SITE_ALWAYS_ACTIVE_KEY', 'SITE_INVOICES_DISABLED_KEY', 'SECRET_RELEASE_KEY', 'ACTIVITY_KEY',
+    'SITE_ACCTS_KEY', 'SITE_AUTHZ_KEY', 'SITE_ALWAYS_ACTIVE_KEY', 'SITE_INVOICES_DISABLED_KEY', 'SECRET_RELEASE_KEY', 'changeActivity',
     'return (async () => { let result; ' + body + '\n return result; })()');
   ctx.api.grantContent('a.example', 'pk1', 30078); ctx.api.grantDecrypt('b.example', 'pk1');
   ctx.api.grantPubkey('c.example', 'pk1');
   const noop = async () => {};
   let budgetsCleared = 0; let session = null;
   await handler({ clearAll: noop }, { clearAll: noop }, { clearAll: async () => { budgetsCleared++; } }, async (o) => { session = o; }, 'reads', async (o) => { wrote = o; }, ctx.contentGrants, ctx.decryptGrants, ctx.pubkeyGrants,
-    async () => { countsCleared++; }, { revokeAll: async () => { relaxAll++; } }, () => {}, 'a', 'b', 'c', 'inv', 'rel', 'd');
+    async () => { countsCleared++; }, { revokeAll: async () => { relaxAll++; } }, () => {}, 'a', 'b', 'c', 'inv', 'rel', async (fn) => { activity = fn([{ host: 'a.example' }]); });
   assert.equal(ctx.api.hasContentGrant('a.example', 'pk1', 30078), false);
   assert.equal(ctx.api.hasDecryptGrant('b.example', 'pk1'), false);
   assert.equal(ctx.api.hasPubkeyGrant('c.example', 'pk1'), false, 'the login-burst window survived Forget all sites');
@@ -113,6 +114,7 @@ test('the Forget all sites handler clears every window and the Auto-sign windows
   assert.equal(countsCleared, 1, 'the approval tallies survived Forget all sites');
   assert.deepEqual(wrote && wrote.inv, {}, 'the invoices-disabled map survived Forget all sites');
   assert.deepEqual(wrote && wrote.rel, {}, 'the secrets sites may read back survived Forget all sites');
+  assert.equal(activity && activity.length, 0, 'Activity survived Forget all sites');
 });
 
 // The real helpers, against a stand-in for session storage: a forgotten host loses every

@@ -34294,6 +34294,7 @@
           await call({ type: 'SIDECAR_CHANGE_PIN', oldPin: oldP.value, newPin: newP.value });
           closeModal();
           toast(t('PIN changed'), 'success');
+          refresh(); // it may have locked while the form was open, and this unlocked it
         } catch (e) {
           err.textContent = e.message;
           toast(e.message, 'error');
