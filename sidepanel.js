@@ -19202,7 +19202,7 @@
     } catch (_) { return false; }
     if (!tab || tab.id == null || !tab.url) return false;
     let host;
-    try { host = new URL(tab.url).host; } catch (_) { return false; }
+    host = self.SidecarPrivateHost.siteKey(tab.url);
     if (!host) return false;
     // Only offer for a site we're actually connected to (has a per-host binding);
     // a plain browsing tab or a not-yet-logged-in site has nothing to re-auth.
@@ -35784,6 +35784,19 @@
   // background.js); here each gets a row with its own content. textContent throughout —
   // member content is page-supplied. Scrollable: a 20-event burst must not push the
   // buttons off the card, and the head's full preview above stays as the deep look.
+  // One event of a batch as it will be signed, tags included, behind Show details. The text above
+  // it is cut short and says nothing of who is tagged or what is replied to.
+  function batchEventDetails(ev) {
+    const raw = h('span', { className: 'sealed-raw hidden', textContent: clampApprovalText(JSON.stringify(ev, null, 2), 20000) });
+    const link = h('button', { type: 'button', className: 'details-link', textContent: tSec('Show details') });
+    link.setAttribute('aria-expanded', 'false');
+    link.addEventListener('click', () => {
+      const open = raw.classList.toggle('hidden') === false;
+      link.textContent = open ? tSec('Hide details') : tSec('Show details');
+      link.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    return h('div', { className: 'batch-member-text' }, [link, raw]);
+  }
   function renderBatchList(members) {
     const list = $('approval-batch-list');
     const note = $('approval-batch-note');
@@ -35817,7 +35830,8 @@
       list.append(h('div', { className: 'batch-member' }, [
         h('div', { className: 'batch-member-what', textContent: what }),
         h('div', { className: 'batch-member-text' }, [sealedValue(text, 160)]),
-      ]));
+        m.event ? batchEventDetails(m.event) : null,
+      ].filter(Boolean)));
     }
     show(list);
     if (note) { note.textContent = t('One tap signs every event listed. A batch never mixes event kinds.'); show(note); }

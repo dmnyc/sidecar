@@ -113,7 +113,7 @@ test('the tab is found without a seventh argument, and released either way', () 
   // function has in hand when the decision clears.
   assert.match(bgCode, /const payTabs = new Map\(\)/);
   const at = bgCode.indexOf("message.type === 'SIDECAR_PAY_PAGE_INVOICE'");
-  const handler = bgCode.slice(at, bgCode.indexOf('return false;', at));
+  const handler = bgCode.slice(at, bgCode.indexOf('sendResponse({ ok: true });', at));
   assert.match(handler, /payTabs\.set\(key, \{ tabId, invoice: message\.invoice \}\)/);
   // Both arms, or a payment that fails leaves the tab registered for the next one.
   assert.equal((handler.match(/payTabs\.delete\(key\)/g) || []).length, 2,

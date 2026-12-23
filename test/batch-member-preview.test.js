@@ -97,9 +97,10 @@ test('a batch of three signs three described events, not one described twice', (
   assert.equal(view.head.members[1].content, 'a DIFFERENT note the card never mentioned',
     'the second event is still invisible to the user');
   assert.equal(view.head.members[2].content, 'a third note');
-  // Members describe, they do not hand over: no params blob, no full event.
+  // Members carry their event, tags included, for the row's Show details: a tag decides
+  // what a reaction, a list or a reply does. Nothing else rides along.
   for (const m of view.head.members) {
-    assert.deepEqual(Object.keys(m).sort(), ['content', 'id', 'kind', 'method', 'unreadable'],
+    assert.deepEqual(Object.keys(m).sort(), ['content', 'event', 'id', 'kind', 'method', 'unreadable'],
       'memberViewOf started leaking more than a description');
   }
 });

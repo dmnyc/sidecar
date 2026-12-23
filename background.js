@@ -24,6 +24,10 @@ const SIGNER = self.SidecarSigner;
 const BUDGETS = self.SidecarBudgets;
 const NWC = self.SidecarNWC;
 const POLICY = self.SidecarSigningPolicy;
+const { siteKey } = self.SidecarPrivateHost;
+// The site a page's message comes from. A page served sandboxed keeps the address of whoever
+// serves it but is not that site (its origin is 'null'), so it is nobody.
+const senderSite = (sender) => (!sender || sender.origin === 'null' ? '' : siteKey(sender.url));
 const RELAX = self.SidecarRelax;
 const KINDS = self.SidecarKindGrants;
 const BASELINE = self.SidecarBaseline;
@@ -288,12 +292,12 @@ async function setInvoicesDisabled(host, disabled) {
     chrome.tabs.query({}, (tabs) => {
       for (const t of tabs || []) {
         if (t.id == null) continue;
-        let th = '';
-        try { th = new URL(t.url || '').host; } catch (_) {}
+        const th = siteKey(t.url);
         if (th === host) {
           chrome.tabs.sendMessage(
             t.id,
-            { type: 'SIDECAR_EVENT', event: 'invoices-disabled-changed', host, disabled: !!disabled },
+            // The page compares its own location.host, which has no scheme.
+            { type: 'SIDECAR_EVENT', event: 'invoices-disabled-changed', host: new URL(t.url).host, disabled: !!disabled },
             () => void chrome.runtime.lastError
           );
         }
@@ -884,6 +888,10 @@ function isBatchableEntry(e) {
     if (isNip42AuthEvent(ev)) return false;
     if (globalThis.SidecarBaseline.isTracked(e.kind)) return false;
     if (policy ? !policy.isBatchableKind(e.kind) : e.kind === 9734) return false;
+    // A login (NIP-98, Blossom) or a deletion says what it does in its tags, and so does any
+    // event with no text: each gets its own card, which spells it out.
+    if (e.kind === 27235 || e.kind === 24242 || (policy && policy.isDeletionKind(e.kind))) return false;
+    if (!ev || typeof ev.content !== 'string' || !ev.content.trim()) return false;
     if (policy && policy.isSensitiveAppDataEvent && policy.isSensitiveAppDataEvent(ev)) return false;
     if (policy && policy.checkSuspiciousSignEvent &&
         policy.checkSuspiciousSignEvent(ev, { activePubkey: e.data.activePubkey })) return false;
@@ -917,6 +925,7 @@ function memberViewOf(e) {
     const ev = p && (p.event || p);
     m.content = ev && typeof ev.content === 'string' ? ev.content : '';
     m.unreadable = !ev || ev.content == null;
+    m.event = ev; // its tags too, for the row's Show details
   } else {
     m.plaintext = p && typeof p.plaintext === 'string' ? p.plaintext : '';
     m.peer = p && p.pubkey;
@@ -2564,8 +2573,6 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
       // 'once' | 'trust' | 'relax' → proceed (after a successful unlock, if one was needed)
     }
 
-    bumpAutoLock();
-
     let result;
     if (method === 'getRelays') {
       result = await relaysForAccount(activePubkey);
@@ -4020,7 +4027,6 @@ async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, 
   // page down. A no-op for every payment that did not come from one.
   notifyTabAuthorized(invoice);
 
-  bumpAutoLock();
   let c;
   try {
     c = await getSwNwc(pubkey);
@@ -4204,7 +4210,6 @@ async function payKeysendLocked(ks, host, pubkey, originWindowId, origin) {
     }
   }
 
-  bumpAutoLock();
   const c = await getSwNwc(pubkey);
   if (!c) throw new Error('No wallet connected in Sidecar');
   tellPanelPayment('paymentStarted', { sats: ks.sats, host, zap: false });
@@ -4388,8 +4393,7 @@ async function notifyTabsPaidByHost(host) {
     chrome.tabs.query({}, (tabs) => {
       void chrome.runtime.lastError;
       for (const t of tabs || []) {
-        let h = '';
-        try { h = new URL(t.url || '').host; } catch (_) { continue; }
+        const h = siteKey(t.url);
         if (h !== host || t.id == null) continue;
         chrome.tabs.sendMessage(t.id, { type: 'SIDECAR_EVENT', event: 'paidflash' }, () => void chrome.runtime.lastError);
       }
@@ -4467,8 +4471,7 @@ function notifyTabPayFailed(tabId, invoice, error) {
 // pays from, as SIDECAR_GET_SETTINGS answers it. null when the tab's host is unknown,
 // and the card then keeps the value it has.
 async function pageAutoZapOffer(settings, url) {
-  let host = '';
-  try { host = new URL(url || '').host; } catch (_) {}
+  const host = siteKey(url);
   if (!host) return null;
   let who = null;
   try { who = await resolveSiteAccount(host); } catch (_) {}
@@ -4605,7 +4608,7 @@ async function replyPagePatterns() {
     for (const byHost of Object.values(perms)) {
       if (!byHost || typeof byHost !== 'object') continue;
       for (const h of Object.keys(byHost)) {
-        const p = hostToMatchPattern(h);
+        const p = hostToMatchPattern(h.replace(/^http:\/\//, '')); // a plain-http site's key (siteKey)
         if (p) set.add(p);
       }
     }
@@ -5209,8 +5212,7 @@ if (chrome.storage && chrome.storage.onChanged) {
 
 chrome.contextMenus &&
   chrome.contextMenus.onClicked.addListener((info, tab) => {
-    let host = '';
-    try { host = new URL(info.pageUrl || (tab && tab.url) || '').host; } catch (_) {}
+    const host = siteKey(info.pageUrl || (tab && tab.url));
     const originWindowId = tab && tab.windowId != null ? tab.windowId : undefined;
     const pay = (getInvoice) =>
       Promise.resolve(getInvoice)
@@ -6976,8 +6978,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     // and nothing else. The full object would tell it the auto-lock timing (how
     // long an unattended unlocked keystore stays warm) plus budget/autozap
     // config it has no business fingerprinting.
-    let cardHost = '';
-    try { cardHost = new URL((sender && sender.url) || '').host; } catch (_) {}
+    const cardHost = senderSite(sender);
     Promise.all([sget('sidecar_settings'), getSiteAccount(cardHost)]).then(async ([{ sidecar_settings }, bound]) => {
       // Plus whether the auto-zap offer is worth showing on the payment card. This
       // reveals nothing the card doesn't already imply — if auto-zap were on and
@@ -7048,11 +7049,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // body here would let a page act under another host's trust tier, relax
   // window, or decrypt grant. Derive it; ignore the body field.
   if (message.type === 'SIDECAR_NOSTR_RPC' || message.type === 'SIDECAR_WEBLN_RPC') {
-    let rpcHost = '';
+    if (sender && sender.origin === 'null') {
+      sendResponse({ ok: false, error: 'Sidecar does not work in a sandboxed page' });
+      return false;
+    }
+    const rpcHost = senderSite(sender);
     let rpcOrigin = '';
     try {
       const u = new URL((sender && sender.url) || '');
-      rpcHost = u.host;
       rpcOrigin = u.origin && u.origin !== 'null' ? u.origin : '';
     } catch (_) {}
     const fn = message.type === 'SIDECAR_NOSTR_RPC' ? handleNostrRpc : handleWeblnRpc;
@@ -7074,8 +7078,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // script uses this to scope the "Pay with Sidecar" card to nostr clients the
   // user is actually signed into — a live invoice elsewhere is almost always noise.
   if (message.type === 'SIDECAR_IS_CONNECTED') {
-    let h = '';
-    try { h = new URL((sender && sender.url) || '').host; } catch (_) {}
+    const h = senderSite(sender);
     Promise.all([getSiteAccount(h), isInvoicesDisabled(h)])
       .then(([pk, disabled]) => sendResponse({ ok: true, connected: !!pk, invoicesDisabled: disabled }))
       .catch(() => sendResponse({ ok: true, connected: false, invoicesDisabled: false }));
@@ -7110,8 +7113,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === 'SIDECAR_WEBLN_OTHER_PRESENT') {
-    let h = '';
-    try { h = new URL((sender && sender.url) || '').host; } catch (_) {}
+    const h = senderSite(sender);
     sget('sidecar_settings').then(async ({ sidecar_settings }) => {
       const prev = sidecar_settings || {};
       if (weblnOfferHost(prev, h)) {
@@ -7151,8 +7153,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // the browser lets us (the click that brought us here is a user gesture); if not, the
   // question waits there until it is opened.
   if (message.type === 'SIDECAR_PAY_ANYWHERE_ASK') {
-    let h = '';
-    try { h = new URL((sender && sender.url) || '').host; } catch (_) {}
+    const h = senderSite(sender);
     const tabId = sender && sender.tab && sender.tab.id;
     sget('sidecar_settings').then(async ({ sidecar_settings }) => {
       const prev = sidecar_settings || {};
@@ -7200,8 +7201,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // around it — a content script must not be able to name a different site and spend
   // against its zap approvals.
   if (message.type === 'SIDECAR_TRY_ZAP_AUTOPAY') {
-    let h = '';
-    try { h = new URL((sender && sender.url) || '').host; } catch (_) {}
+    const h = senderSite(sender);
     tryZapAutopay(message.invoice, h, originWindowId, sender && sender.tab && sender.tab.id)
       .then((r) => sendResponse({ ok: true, result: r }))
       .catch((e) => sendResponse({ ok: false, error: e.message }));
@@ -7210,8 +7210,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message.type === 'SIDECAR_PAY_PAGE_INVOICE') {
     const tabId = sender && sender.tab && sender.tab.id;
-    let host = '';
-    try { host = new URL((sender && sender.url) || '').host; } catch (_) {}
+    const host = senderSite(sender);
+    if (!host) { sendResponse({ ok: false, error: 'Missing host' }); return false; }
     // Registered for the length of this payment so notifyTabAuthorized can find the tab.
     // Keyed by the invoice rather than the tab, because that is what payInvoiceLocked has
     // in hand when the decision clears.
@@ -7241,7 +7241,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       : { ok: false, error: 'Prompt expired' });
     return false;
   }
+  // Answering a card is what counts as being here, for auto-lock. A request a site makes on its
+  // own, which nobody sees, does not: a page that signs every minute kept Sidecar unlocked.
   if (message.type === 'SIDECAR_PROMPT_RESULT') {
+    bumpAutoLock();
     const entry = message.action === 'disable_invoices' ? queue.find((x) => x.id === message.id) : null;
     settlePrompt(message.id, message.action, message.extra);
     if (entry && entry.host && entry.scope === 'webln') {
@@ -7256,6 +7259,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // Batch decision: apply the same action (+ account choice) to a group of
   // same-site/same-account/same-kind content signs the user approved together.
   if (message.type === 'SIDECAR_PROMPT_RESULT_BATCH') {
+    bumpAutoLock();
     // One card, one decision: only the first member counts toward the approval tally.
     (message.ids || []).forEach((id, i) => {
       settlePrompt(id, message.action, i === 0 ? message.extra : Object.assign({}, message.extra, { uncounted: true }));

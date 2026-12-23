@@ -137,7 +137,7 @@ test('ON A BOUND SITE THE PAY CARD WEARS THE BOUND ACCOUNT\'S THEME, NEVER THE A
   // A special edition the same account is wearing comes first, resolved for that
   // account too (seasons.js), never for the active one.
   assert.match(h, /cardTheme: SidecarSeasons\.resolve\(st, cardAccount\) \|\| \(cardAccount && by\[cardAccount\]\) \|\| st\.theme/, 'the card no longer resolves per site');
-  assert.match(h, /new URL\((?:sender && sender\.url|\(sender && sender\.url\))/,
+  assert.match(h, /const cardHost = senderSite\(sender\);/,
     'the host comes from the message body, which a page could influence');
   assert.doesNotMatch(h, /activePubkey/, 'the clamped read now hands a page the active identity');
 });

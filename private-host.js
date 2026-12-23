@@ -40,5 +40,19 @@
     return false;
   }
 
-  root.SidecarPrivateHost = { isPrivateHostname };
+  // THE NAME A SITE'S PERMISSIONS ARE KEPT UNDER: its host, or '' for anything that is not a web
+  // page. Everything that works out a site from an address goes through here.
+  //
+  // Plain http is a site of its own ("http://host"), because anyone on the same network can answer
+  // for it, and it used to get whatever the https site with that name had been allowed. A page on
+  // this computer is the exception: nothing travels.
+  function siteKey(address) {
+    let u;
+    try { u = new URL(address); } catch (_) { return ''; }
+    if (u.protocol === 'https:') return u.host;
+    if (u.protocol !== 'http:') return '';
+    return /^(localhost|127\.0\.0\.1|\[::1\])$|\.localhost$/.test(u.hostname) ? u.host : 'http://' + u.host;
+  }
+
+  root.SidecarPrivateHost = { isPrivateHostname, siteKey };
 })(typeof self !== 'undefined' ? self : this);
