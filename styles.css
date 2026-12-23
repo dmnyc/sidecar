@@ -2491,9 +2491,14 @@ html[dir="rtl"] .zap-activity-title { letter-spacing: 0; }
    took this block to 305px — most of a 360px panel, pushing the editor off screen
    before a word is typed. Clipping visually rather than stripping the media keeps the
    picture as context, since sometimes the image IS the note being answered. Same
-   approach .draft-preview already takes. */
+   approach .draft-preview already takes.
+
+   pre-wrap, as the preview's body and its note card have: renderNoteText leaves an
+   author's line breaks in the text, and without it every paragraph runs into the next. */
 .reply-target-body {
   font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   color: var(--muted);
   line-height: 1.45;
   max-height: 108px;
