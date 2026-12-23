@@ -3086,5 +3086,9 @@
   "Watch in the panel": "साइड पैनल में देखें",
   "Write in the panel": "साइड पैनल में लिखें",
   "Reply in the panel": "साइड पैनल में जवाब दें",
-  "The payment wasn’t approved in time": "भुगतान को समय पर मंज़ूरी नहीं मिली"
+  "The payment wasn’t approved in time": "भुगतान को समय पर मंज़ूरी नहीं मिली",
+  "Items to delete": "हटाए जाने वाले आइटम",
+  "All relays": "सभी रिले",
+  "This can’t be undone.": "इसे वापस नहीं लिया जा सकता।",
+  "This site is deleting a lot. If you sign, it can delete {{max}} more before Sidecar asks again.": "यह साइट बहुत कुछ हटा रही है। अगर आप साइन करते हैं, तो Sidecar के दोबारा पूछने से पहले यह {{max}} और आइटम हटा सकती है।"
 }

@@ -2979,5 +2979,9 @@
   "Watch in the panel": "在側邊面板中觀看",
   "Write in the panel": "在側邊面板中撰寫",
   "Reply in the panel": "在側邊面板中回覆",
-  "The payment wasn’t approved in time": "付款未在時限內獲得核准"
+  "The payment wasn’t approved in time": "付款未在時限內獲得核准",
+  "Items to delete": "要刪除的項目",
+  "All relays": "所有中繼站",
+  "This can’t be undone.": "此操作無法復原。",
+  "This site is deleting a lot. If you sign, it can delete {{max}} more before Sidecar asks again.": "此網站正在刪除大量項目。如果您簽署，在 Sidecar 再次詢問之前，它還能再刪除 {{max}} 個項目。"
 }

@@ -2979,5 +2979,9 @@
   "Watch in the panel": "ดูในแผงด้านข้าง",
   "Write in the panel": "เขียนในแผงด้านข้าง",
   "Reply in the panel": "ตอบกลับในแผงด้านข้าง",
-  "The payment wasn’t approved in time": "การชำระเงินไม่ได้รับการอนุมัติทันเวลา"
+  "The payment wasn’t approved in time": "การชำระเงินไม่ได้รับการอนุมัติทันเวลา",
+  "Items to delete": "รายการที่จะลบ",
+  "All relays": "รีเลย์ทั้งหมด",
+  "This can’t be undone.": "การดำเนินการนี้ย้อนกลับไม่ได้",
+  "This site is deleting a lot. If you sign, it can delete {{max}} more before Sidecar asks again.": "เว็บไซต์นี้กำลังลบรายการจำนวนมาก หากคุณลงนาม เว็บไซต์จะลบได้อีก {{max}} รายการก่อนที่ Sidecar จะถามอีกครั้ง"
 }

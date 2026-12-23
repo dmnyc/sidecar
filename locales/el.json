@@ -3086,5 +3086,9 @@
   "Watch in the panel": "Παρακολούθηση στο πλαϊνό πλαίσιο",
   "Write in the panel": "Γράψιμο στο πλαϊνό πλαίσιο",
   "Reply in the panel": "Απάντηση στο πλαϊνό πλαίσιο",
-  "The payment wasn’t approved in time": "Η πληρωμή δεν εγκρίθηκε εγκαίρως"
+  "The payment wasn’t approved in time": "Η πληρωμή δεν εγκρίθηκε εγκαίρως",
+  "Items to delete": "Στοιχεία προς διαγραφή",
+  "All relays": "Όλα τα relay",
+  "This can’t be undone.": "Αυτό δεν μπορεί να αναιρεθεί.",
+  "This site is deleting a lot. If you sign, it can delete {{max}} more before Sidecar asks again.": "Αυτός ο ιστότοπος διαγράφει πολλά. Αν υπογράψετε, μπορεί να διαγράψει άλλα {{max}} στοιχεία προτού το Sidecar ρωτήσει ξανά."
 }

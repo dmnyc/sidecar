@@ -3086,5 +3086,9 @@
   "Watch in the panel": "سائیڈ پینل میں دیکھیں",
   "Write in the panel": "سائیڈ پینل میں لکھیں",
   "Reply in the panel": "سائیڈ پینل میں جواب دیں",
-  "The payment wasn’t approved in time": "ادائیگی بروقت منظور نہیں ہوئی"
+  "The payment wasn’t approved in time": "ادائیگی بروقت منظور نہیں ہوئی",
+  "Items to delete": "حذف کیے جانے والے آئٹمز",
+  "All relays": "تمام ریلے",
+  "This can’t be undone.": "اسے واپس نہیں کیا جا سکتا۔",
+  "This site is deleting a lot. If you sign, it can delete {{max}} more before Sidecar asks again.": "یہ سائٹ بہت کچھ حذف کر رہی ہے۔ اگر آپ دستخط کریں تو Sidecar کے دوبارہ پوچھنے سے پہلے یہ مزید {{max}} آئٹمز حذف کر سکتی ہے۔"
 }

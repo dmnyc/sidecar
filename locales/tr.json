@@ -3086,5 +3086,9 @@
   "Watch in the panel": "Yan panelde izle",
   "Write in the panel": "Yan panelde yaz",
   "Reply in the panel": "Yan panelde yanıtla",
-  "The payment wasn’t approved in time": "Ödeme zamanında onaylanmadı"
+  "The payment wasn’t approved in time": "Ödeme zamanında onaylanmadı",
+  "Items to delete": "Silinecek öğeler",
+  "All relays": "Tüm relay’ler",
+  "This can’t be undone.": "Bu işlem geri alınamaz.",
+  "This site is deleting a lot. If you sign, it can delete {{max}} more before Sidecar asks again.": "Bu site çok fazla öğe siliyor. İmzalarsanız, Sidecar yeniden sormadan önce {{max}} öğe daha silebilir."
 }

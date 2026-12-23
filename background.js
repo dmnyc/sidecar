@@ -1285,6 +1285,9 @@ async function driveOnce() {
   // panel before falling back to a popup positioned over the origin window.
   const origin = head.originWindowId;
   if (!panelPort) await waitForPanelPort(600);
+  // Answered while we waited: one card can settle the ones behind it (settleDeletionCard).
+  // Opening a window for it would flash up a request that has gone.
+  if (!callbacks.has(head.id) || callbacks.get(head.id).settled) { driveAgain = true; return; }
   if (panelServesWindow(origin) && !head.panelFailed) {
     head.state = 'showing'; head.display = 'panel';
     dlog('info', 'queue', 'showing on panel', { host: head.host, method: head.method, kind: head.kind, depth: queue.length });
@@ -1412,6 +1415,46 @@ async function reconcileQueue() {
   if (added) { qPersist(); broadcastQueue(); }
 }
 reconcileQueue();
+
+// ---- deletions on a trusted site (signing-policy.js, chargeDeletions) ----
+// In session storage, so the count outlives this worker's naps.
+const DELETE_LOG_KEY = 'sidecar_deletion_log'; // `host|pubkey` -> [{ t, n }]
+// One at a time: a page firing fifty at once must not have each one read the same count.
+let deletionTurn = Promise.resolve();
+function withDeletionLog(fn) {
+  const run = deletionTurn.then(async () => {
+    const all = (await sgetSession(DELETE_LOG_KEY))[DELETE_LOG_KEY] || {};
+    const out = fn(all);
+    await ssetSession({ [DELETE_LOG_KEY]: all });
+    return out;
+  });
+  deletionTurn = run.catch(() => {});
+  return run;
+}
+// True when these deletions need a card. Counted here when they do not.
+function deletionsNeedCard(host, pubkey, count) {
+  return withDeletionLog((all) => {
+    const key = host + '|' + pubkey;
+    const r = globalThis.SidecarSigningPolicy.chargeDeletions(all[key], count, Date.now());
+    all[key] = r.log;
+    return r.ask;
+  });
+}
+// The card was answered. A yes starts the count over, and the ones waiting behind it go
+// through until it runs out again, as the card said. A no covers everything waiting.
+async function settleDeletionCard(action, host, pubkey) {
+  const waiting = () => queue.filter((e) => e.state !== 'interrupted' && e.data &&
+    e.data.manyDeletions && e.host === host && e.data.activePubkey === pubkey);
+  if (action === 'reject') {
+    for (const e of waiting()) settlePrompt(e.id, 'reject', { swept: true });
+    return;
+  }
+  await withDeletionLog((all) => { delete all[host + '|' + pubkey]; });
+  for (const e of waiting()) {
+    if (await deletionsNeedCard(host, pubkey, e.data.manyDeletions.count)) continue;
+    settlePrompt(e.id, 'once', { uncounted: true, swept: true });
+  }
+}
 
 // ---- app-data burst coalescing ----
 // Clients like Primal fire a SERIES of app-data (NIP-78, kind:30078) signs on
@@ -2267,7 +2310,18 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
     const kindGrantHas = kindGrantEligible && !destructive && !sensitiveAppData && !hasSecurityWarning &&
       (await KINDS.has(host, activePubkey, signKind, signDTag));
 
+    // A trusted site deletes without a card, up to a limit: past it, one card for the run. A
+    // Request to Vanish always gets one, since nothing brings the account's events back.
+    const vanish = method === 'signEvent' && signKind === 62;
+    let manyDeletions = null;
+    const deletionCount = method === 'signEvent' && signKind === 5 ? POLICY.deletionCount(signEvent) : null;
+    if (deletionCount && status === 'allow' && !sharedIdentity &&
+        await deletionsNeedCard(host, activePubkey, deletionCount)) {
+      manyDeletions = { count: deletionCount, max: POLICY.DELETE_LIMIT };
+    }
+
     const autoPolicy = POLICY.evaluateAutoAllow({
+      alwaysAsk: vanish || !!manyDeletions,
       hostAuthorized,
       destructive,
       suspicious: hasSecurityWarning,
@@ -2486,6 +2540,8 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
         // than an idle timeout. The UI says so — otherwise "Never" looks broken to
         // someone who set it and is then asked for a PIN the next morning.
         autoLockNever: resolveSettings(promptSettings).autoLockMinutes === 0,
+        manyDeletions, // null, or { count, max }
+        deletionCount, // how many things a kind 5 names, for the card's row
         destructive, // null, or { kind, type, from, to, lost, fields, message }
         suspicious, // null, or { type: 'script-injection' | 'secret-leak', secretKind? }
         secretWarning, // null, or { direction: 'encrypt' | 'decrypt', kind }
@@ -2493,6 +2549,10 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
         level: await PERMS.getLevel(activePubkey, host),
         otherAccounts: otherAccounts && otherAccounts.length ? otherAccounts : null,
       }, originWindowId);
+      if (manyDeletions && !decision.swept && !decision.reason &&
+          (decision.action === 'reject' || decision.action === 'once')) {
+        await settleDeletionCard(decision.action, host, activePubkey);
+      }
       if (decision.action === 'reject') {
         // A rejection counts for nothing, but "Not now" then Reject still turned the
         // offer down, so recordApprovalTally starts that kind's count over.

@@ -2979,5 +2979,9 @@
   "Watch in the panel": "サイドパネルで視聴",
   "Write in the panel": "サイドパネルで書く",
   "Reply in the panel": "サイドパネルで返信",
-  "The payment wasn’t approved in time": "支払いが時間内に承認されませんでした"
+  "The payment wasn’t approved in time": "支払いが時間内に承認されませんでした",
+  "Items to delete": "削除する項目",
+  "All relays": "すべてのリレー",
+  "This can’t be undone.": "この操作は取り消せません。",
+  "This site is deleting a lot. If you sign, it can delete {{max}} more before Sidecar asks again.": "このサイトは多くの項目を削除しています。署名すると、Sidecarが次に確認するまでに、さらに{{max}}件を削除できます。"
 }

@@ -3514,5 +3514,9 @@
   "Watch in the panel": "مشاهدة في الشريط الجانبي",
   "Write in the panel": "الكتابة في الشريط الجانبي",
   "Reply in the panel": "الرد في الشريط الجانبي",
-  "The payment wasn’t approved in time": "لم تتم الموافقة على الدفعة في الوقت المحدد"
+  "The payment wasn’t approved in time": "لم تتم الموافقة على الدفعة في الوقت المحدد",
+  "Items to delete": "العناصر المطلوب حذفها",
+  "All relays": "جميع المرحّلات",
+  "This can’t be undone.": "لا يمكن التراجع عن هذا.",
+  "This site is deleting a lot. If you sign, it can delete {{max}} more before Sidecar asks again.": "يحذف هذا الموقع الكثير. إذا وقّعت، فسيمكنه حذف {{max}} عناصر أخرى قبل أن يسأل Sidecar مجددًا."
 }

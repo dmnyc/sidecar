@@ -3086,5 +3086,9 @@
   "Watch in the panel": "Im Seitenpanel ansehen",
   "Write in the panel": "Im Seitenpanel schreiben",
   "Reply in the panel": "Im Seitenpanel antworten",
-  "The payment wasn’t approved in time": "Die Zahlung wurde nicht rechtzeitig genehmigt"
+  "The payment wasn’t approved in time": "Die Zahlung wurde nicht rechtzeitig genehmigt",
+  "Items to delete": "Zu löschende Elemente",
+  "All relays": "Alle Relays",
+  "This can’t be undone.": "Das kann nicht rückgängig gemacht werden.",
+  "This site is deleting a lot. If you sign, it can delete {{max}} more before Sidecar asks again.": "Diese Website löscht gerade viel. Wenn du signierst, kann sie {{max}} weitere Elemente löschen, bevor Sidecar erneut fragt."
 }
