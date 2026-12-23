@@ -95,8 +95,9 @@ async function withBrowser(fn, { login = true } = {}) {
     // Sign the page in, so the cards below are signing cards on a connected site.
     if (login) {
       const done = await h.call('window.nostr.getPublicKey()');
+      const card = await h.popup();
       await new Promise((r) => setTimeout(r, 700)); // a card takes no yes for its first 0.6 s
-      await (await h.popup()).click('#allow');
+      await card.click('#allow');
       assert.equal((await done()).state, 'ok', 'login');
       await h.popupGone();
     }
