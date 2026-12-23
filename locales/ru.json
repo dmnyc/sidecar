@@ -3310,5 +3310,12 @@
   "Backed up": "Копия создана",
   "Not backed up": "Нет резервной копии",
   "Couldn't check": "Не удалось проверить",
-  "Backed up ✓": "Копия создана ✓"
+  "Backed up ✓": "Копия создана ✓",
+  "Balance in Overview": "Баланс в Обзоре",
+  "Your balance in the account's Overview, when it is not pinned.": "Ваш баланс в Обзоре аккаунта, когда он не закреплён.",
+  "Show balance in Overview": "Показывать баланс в Обзоре",
+  "Zap pictures": "Фото у запов",
+  "Who zapped you, or who you zapped, in the wallet's history.": "Кто отправил вам зап или кому отправили вы, в истории кошелька.",
+  "Show profile pictures on zaps": "Показывать фото профиля у запов",
+  "Open wallet": "Открыть кошелёк"
 }

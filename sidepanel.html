@@ -972,6 +972,12 @@
           </div>
 
           <div class="setting">
+            <h4 data-i18n="Balance in Overview">Balance in Overview</h4>
+            <p class="hint" data-i18n="Your balance in the account's Overview, when it is not pinned.">Your balance in the account's Overview, when it is not pinned.</p>
+            <label class="toggle-row"><input type="checkbox" id="overviewbalance-toggle" /> <span data-i18n="Show balance in Overview">Show balance in Overview</span></label>
+          </div>
+
+          <div class="setting">
             <h4 data-i18n="Hide balances">Hide balances</h4>
             <p class="hint" data-i18n="Mask every amount in the wallet. Tap the eye on the balance to reveal them.">Mask every amount in the wallet. Tap the eye on the balance to reveal them.</p>
             <label class="toggle-row"><input type="checkbox" id="hidebalance-toggle" /> <span data-i18n="Hide balances by default">Hide balances by default</span></label>
@@ -1002,6 +1008,14 @@
               <input type="text" inputmode="numeric" id="large-send-sats" class="autozap-max-input" />
               <span data-i18n="sats" data-i18n-review>sats</span>
             </label>
+          </div>
+
+          <!-- Its own block, not a row under Zaps: that heading names one account, and this is
+               the same for all of them. -->
+          <div class="setting">
+            <h4 data-i18n="Zap pictures">Zap pictures</h4>
+            <p class="hint" data-i18n="Who zapped you, or who you zapped, in the wallet's history.">Who zapped you, or who you zapped, in the wallet's history.</p>
+            <label class="toggle-row"><input type="checkbox" id="zappictures-toggle" /> <span data-i18n="Show profile pictures on zaps">Show profile pictures on zaps</span></label>
           </div>
 
           <!-- ZAPS, FOR THE ACCOUNT ON SCREEN: the preset and Auto Zaps both belong to it, so they

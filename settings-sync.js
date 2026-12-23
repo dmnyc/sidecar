@@ -59,6 +59,8 @@
     'hideBalances',
     'autoHideBalances',
     'pinBalanceBar',
+    'overviewBalance',
+    'zapPictures',
     'largeSendSats',
     'btcSweep',
     'customClients',
@@ -256,6 +258,7 @@
     for (const bKey of [
       'seasonalOffers', 'reduceBalanceMotion', 'onThisDay', 'literaryQuotes', 'zapFlash',
       'fiatDisabled', 'hideBalances', 'autoHideBalances', 'pinBalanceBar', 'btcSweep',
+      'overviewBalance', 'zapPictures',
       'reuseClientTab', 'showPayButton', 'payPillAnywhere', 'weblnTakeover',
       'composeInTab', 'noteCountdown', 'showClientTag', 'videoImeta', 'imageBlurhash',
       'muteReasonPrompt', 'liveVideoEnabled', 'confirmDataSync', 'relaxPerAccount',

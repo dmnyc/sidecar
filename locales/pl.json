@@ -3310,5 +3310,12 @@
   "Backed up": "Kopia zapasowa jest",
   "Not backed up": "Brak kopii zapasowej",
   "Couldn't check": "Nie udało się sprawdzić",
-  "Backed up ✓": "Kopia zapasowa jest ✓"
+  "Backed up ✓": "Kopia zapasowa jest ✓",
+  "Balance in Overview": "Saldo w Przeglądzie",
+  "Your balance in the account's Overview, when it is not pinned.": "Twoje saldo w Przeglądzie konta, gdy nie jest przypięte.",
+  "Show balance in Overview": "Pokaż saldo w Przeglądzie",
+  "Zap pictures": "Zdjęcia przy zapach",
+  "Who zapped you, or who you zapped, in the wallet's history.": "Kto wysłał ci zapa albo komu go wysłano, w historii portfela.",
+  "Show profile pictures on zaps": "Pokaż zdjęcia profilowe przy zapach",
+  "Open wallet": "Otwórz portfel"
 }
