@@ -3086,5 +3086,9 @@
   "Watch in the panel": "تماشا در پنل کناری",
   "Write in the panel": "نوشتن در پنل کناری",
   "Reply in the panel": "پاسخ در پنل کناری",
-  "The payment wasn’t approved in time": "پرداخت به‌موقع تأیید نشد"
+  "The payment wasn’t approved in time": "پرداخت به‌موقع تأیید نشد",
+  "Items to delete": "موارد برای حذف",
+  "All relays": "همهٔ ریلی‌ها",
+  "This can’t be undone.": "این کار قابل بازگشت نیست.",
+  "This site is deleting a lot. If you sign, it can delete {{max}} more before Sidecar asks again.": "این سایت در حال حذف موارد زیادی است. اگر امضا کنید، می‌تواند {{max}} مورد دیگر را پیش از پرسش دوبارهٔ Sidecar حذف کند."
 }

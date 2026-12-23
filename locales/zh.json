@@ -2979,5 +2979,9 @@
   "Watch in the panel": "在侧边栏中观看",
   "Write in the panel": "在侧边栏中撰写",
   "Reply in the panel": "在侧边栏中回复",
-  "The payment wasn’t approved in time": "付款未在规定时间内获得批准"
+  "The payment wasn’t approved in time": "付款未在规定时间内获得批准",
+  "Items to delete": "要删除的项目",
+  "All relays": "所有 relay",
+  "This can’t be undone.": "此操作无法撤销。",
+  "This site is deleting a lot. If you sign, it can delete {{max}} more before Sidecar asks again.": "此网站正在删除大量内容。如果你签名，在 Sidecar 再次询问之前，它还能再删除 {{max}} 项。"
 }

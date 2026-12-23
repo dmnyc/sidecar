@@ -3193,5 +3193,9 @@
   "Watch in the panel": "Ver no painel lateral",
   "Write in the panel": "Escrever no painel lateral",
   "Reply in the panel": "Responder no painel lateral",
-  "The payment wasn’t approved in time": "O pagamento não foi aprovado a tempo"
+  "The payment wasn’t approved in time": "O pagamento não foi aprovado a tempo",
+  "Items to delete": "Itens a eliminar",
+  "All relays": "Todos os relays",
+  "This can’t be undone.": "Isto não pode ser anulado.",
+  "This site is deleting a lot. If you sign, it can delete {{max}} more before Sidecar asks again.": "Este site está a eliminar muitos itens. Se assinares, poderá eliminar mais {{max}} antes de o Sidecar voltar a perguntar."
 }

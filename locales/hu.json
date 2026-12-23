@@ -3086,5 +3086,9 @@
   "Watch in the panel": "Megtekintés az oldalpanelen",
   "Write in the panel": "Írás az oldalpanelen",
   "Reply in the panel": "Válasz az oldalpanelen",
-  "The payment wasn’t approved in time": "A fizetést nem hagyták jóvá időben"
+  "The payment wasn’t approved in time": "A fizetést nem hagyták jóvá időben",
+  "Items to delete": "Törlendő elemek",
+  "All relays": "Minden relé",
+  "This can’t be undone.": "Ez nem vonható vissza.",
+  "This site is deleting a lot. If you sign, it can delete {{max}} more before Sidecar asks again.": "Ez a webhely sok mindent töröl. Ha aláírja, további {{max}} elemet törölhet, mielőtt a Sidecar újra kérdez."
 }

@@ -3193,5 +3193,9 @@
   "Watch in the panel": "צפייה בלוח הצד",
   "Write in the panel": "כתיבה בלוח הצד",
   "Reply in the panel": "תגובה בלוח הצד",
-  "The payment wasn’t approved in time": "התשלום לא אושר בזמן"
+  "The payment wasn’t approved in time": "התשלום לא אושר בזמן",
+  "Items to delete": "פריטים למחיקה",
+  "All relays": "כל הריליים",
+  "This can’t be undone.": "אי אפשר לבטל את הפעולה.",
+  "This site is deleting a lot. If you sign, it can delete {{max}} more before Sidecar asks again.": "האתר הזה מוחק הרבה. אם תחתמו, הוא יוכל למחוק עוד {{max}} פריטים לפני ש-Sidecar ישאל שוב."
 }

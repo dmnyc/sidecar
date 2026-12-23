@@ -34320,6 +34320,27 @@
       24133: tSec('This is a remote-signing handshake. Approving it could hand control of your account to another app or device.'),
     };
   }
+  // WHAT A DELETION REACHES, in rows: how many things a kind 5 names, and which relays a Request
+  // to Vanish is for. Duplicated in prompt.js — same rows on both approval surfaces.
+  function approvalDeletionRows(ev, data) {
+    if (ev.kind === 5) return data.deletionCount ? [[tSec('Items to delete'), I18N.fmtNum(data.deletionCount)]] : [];
+    if (ev.kind !== 62) return [];
+    const relays = (Array.isArray(ev.tags) ? ev.tags : [])
+      .filter((x) => Array.isArray(x) && x[0] === 'relay' && x[1]).map((x) => String(x[1]));
+    if (!relays.length) return [];
+    return [[tSec('Relays'), relays.includes('ALL_RELAYS') ? tSec('All relays')
+      : clampApprovalText([...new Set(relays.map((r) => r.replace(/^wss?:\/\//i, '').replace(/\/$/, '')))].join(', '), 120)]];
+  }
+  // A trusted site past its hourly limit (manyDeletions, background.js).
+  function approvalManyDeletionsWarning(data) {
+    if (!data.manyDeletions) return null;
+    return tSec('This site is deleting a lot. If you sign, it can delete {{max}} more before Sidecar asks again.',
+      { max: I18N.fmtNum(data.manyDeletions.max) });
+  }
+  function approvalIsVanish(data) {
+    const ev = data.method === 'signEvent' && data.params && (data.params.event || data.params);
+    return !!ev && ev.kind === 62;
+  }
   // A SIGN CARD SAYS WHAT IT SIGNS, in the line under the host. Every sign card used to read
   // "wants to sign an event with your key", so a run of them from one site (an app's
   // settings sync, a like, a post) looked like the same card refusing to go away, and the
@@ -34775,11 +34796,13 @@
       if (!unreadable && ev.kind === 10040) {
         approvalTrustProviderRows(ev).forEach(([k, v]) => box.append(row(k, v)));
       }
+      if (!unreadable) approvalDeletionRows(ev, data).forEach(([k, v]) => box.append(row(k, v)));
       const authBox = !unreadable ? renderApprovalHttpAuth(ev, data) : null;
       if (authBox) box.append(authBox);
       const warning = unreadable
         ? approvalUnreadableWarning()
-        : ((!data.destructive && approvalTrustEmptyWarning(ev)) || approvalKindWarning(ev.kind));
+        : ((!data.destructive && approvalTrustEmptyWarning(ev)) || approvalManyDeletionsWarning(data) ||
+          (ev.kind === 62 ? null : approvalKindWarning(ev.kind)));
       if (warning) box.append(h('div', { className: !unreadable && approvalKindIsNote(ev.kind) ? 'kind-warn kind-note' : 'kind-warn', textContent: warning }));
       appendApprovalSecurityWarnings(box, data);
       // Destructive replaceable overwrite (see replaceable-baseline.js) — louder than
@@ -34919,6 +34942,14 @@
   }
 
   function appendApprovalSecurityWarnings(box, data) {
+    if (approvalIsVanish(data)) {
+      box.append(buildApprovalDangerWarnBox(
+        box,
+        tSec('This action erases data'),
+        tSec('Asks relays to delete all of your events. Make sure you intended this.'),
+        tSec('This can’t be undone.')
+      ));
+    }
     if (data.suspicious) {
       if (data.suspicious.type === 'script-injection') {
         box.append(buildApprovalDangerWarnBox(
@@ -35386,7 +35417,7 @@
     // (queue advance, unlock) re-locks rather than leaving a previous acknowledgement
     // standing for a different event.
     // The calm wallet card (read-wallet) has no warning box to acknowledge, so nothing locks.
-    setApprovalLocked(!!((data.destructive && data.destructive.message) || data.suspicious ||
+    setApprovalLocked(!!((data.destructive && data.destructive.message) || data.suspicious || approvalIsVanish(data) ||
       (data.secretWarning && data.secretWarning.direction !== 'read-wallet')));
     const allow = $('approval-allow');
     const trust = $('approval-trust');

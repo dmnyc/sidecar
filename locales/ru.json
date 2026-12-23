@@ -3300,5 +3300,9 @@
   "Watch in the panel": "Смотреть в боковой панели",
   "Write in the panel": "Писать в боковой панели",
   "Reply in the panel": "Ответить в боковой панели",
-  "The payment wasn’t approved in time": "Платёж не был одобрен вовремя"
+  "The payment wasn’t approved in time": "Платёж не был одобрен вовремя",
+  "Items to delete": "Удаляемые элементы",
+  "All relays": "Все релеи",
+  "This can’t be undone.": "Это нельзя отменить.",
+  "This site is deleting a lot. If you sign, it can delete {{max}} more before Sidecar asks again.": "Этот сайт удаляет очень много. Если вы подпишете, он сможет удалить ещё {{max}} элементов, прежде чем Sidecar спросит снова."
 }

@@ -2979,5 +2979,9 @@
   "Watch in the panel": "사이드 패널에서 시청",
   "Write in the panel": "사이드 패널에서 쓰기",
   "Reply in the panel": "사이드 패널에서 답글",
-  "The payment wasn’t approved in time": "결제가 제시간에 승인되지 않았어요"
+  "The payment wasn’t approved in time": "결제가 제시간에 승인되지 않았어요",
+  "Items to delete": "삭제할 항목",
+  "All relays": "모든 릴레이",
+  "This can’t be undone.": "되돌릴 수 없어요.",
+  "This site is deleting a lot. If you sign, it can delete {{max}} more before Sidecar asks again.": "이 사이트가 많은 항목을 삭제하고 있어요. 서명하면 Sidecar가 다시 묻기 전까지 {{max}}개를 더 삭제할 수 있어요."
 }

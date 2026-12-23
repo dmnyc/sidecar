@@ -269,6 +269,27 @@
     if (range === 'addressable') return tSec('Replaces your earlier event with the same identifier. Review carefully before approving.');
     return tSec('Unrecognized event kind. Review carefully before approving.');
   }
+  // WHAT A DELETION REACHES, in rows: how many things a kind 5 names, and which relays a Request
+  // to Vanish is for. Duplicated in sidepanel.js — same rows on both approval surfaces.
+  function deletionRows(ev, data) {
+    if (ev.kind === 5) return data.deletionCount ? [[tSec('Items to delete'), I18N.fmtNum(data.deletionCount)]] : [];
+    if (ev.kind !== 62) return [];
+    const relays = (Array.isArray(ev.tags) ? ev.tags : [])
+      .filter((x) => Array.isArray(x) && x[0] === 'relay' && x[1]).map((x) => String(x[1]));
+    if (!relays.length) return [];
+    return [[tSec('Relays'), relays.includes('ALL_RELAYS') ? tSec('All relays')
+      : clampText([...new Set(relays.map((r) => r.replace(/^wss?:\/\//i, '').replace(/\/$/, '')))].join(', '), 120)]];
+  }
+  // A trusted site past its hourly limit (manyDeletions, background.js).
+  function manyDeletionsWarning(data) {
+    if (!data.manyDeletions) return null;
+    return tSec('This site is deleting a lot. If you sign, it can delete {{max}} more before Sidecar asks again.',
+      { max: I18N.fmtNum(data.manyDeletions.max) });
+  }
+  function isVanish(data) {
+    const ev = data.method === 'signEvent' && data.params && (data.params.event || data.params);
+    return !!ev && ev.kind === 62;
+  }
   // A kind 10040 says which web-of-trust services compute your scores. It is replaceable,
   // so the new list replaces every row of the old one: the card says what the new one
   // holds rather than leaving it to a tag count (nip85.js). Returned as [label, value]
@@ -646,6 +667,14 @@
         added = true;
       }
     }
+    if (isVanish(data)) {
+      container.appendChild(buildDangerWarnBox(
+        tSec('This action erases data'),
+        tSec('Asks relays to delete all of your events. Make sure you intended this.'),
+        tSec('This can’t be undone.')
+      ));
+      added = true;
+    }
     if (added) setLocked(true);
   }
 
@@ -754,10 +783,11 @@
       if (!unreadable && ev.kind === 10040) {
         trustProviderRows(ev).forEach(([k, v]) => rows.push(row(k, v)));
       }
+      if (!unreadable) deletionRows(ev, data).forEach(([k, v]) => rows.push(row(k, v)));
       els.preview.innerHTML = rows.join('');
       const authBox = !unreadable ? renderHttpAuthSummary(ev, data) : null;
       if (authBox) els.preview.appendChild(authBox);
-      const warning = unreadable ? unreadableWarning() : ((!data.destructive && trustEmptyWarning(ev)) || kindWarning(ev.kind));
+      const warning = unreadable ? unreadableWarning() : ((!data.destructive && trustEmptyWarning(ev)) || manyDeletionsWarning(data) || (ev.kind === 62 ? null : kindWarning(ev.kind)));
       if (warning) {
         const warn = document.createElement('div');
         warn.className = !unreadable && kindIsNote(ev.kind) ? 'kind-warn kind-note' : 'kind-warn';
