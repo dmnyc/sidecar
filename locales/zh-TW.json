@@ -2978,5 +2978,6 @@
   "{{count}} stream ended without a replay_other": "{{count}} 個串流已結束且無重播",
   "Watch in the panel": "在側邊面板中觀看",
   "Write in the panel": "在側邊面板中撰寫",
-  "Reply in the panel": "在側邊面板中回覆"
+  "Reply in the panel": "在側邊面板中回覆",
+  "The payment wasn’t approved in time": "付款未在時限內獲得核准"
 }

@@ -118,6 +118,7 @@ async function popupOnLock(data, fresh, msg = { type: 'SIDECAR_EVENT', event: 'l
   const asked = [];
   const ctx = vm.createContext({
     data,
+    settle() {},
     promptId: 'q0',
     els: { unlock: { classList: { remove: (c) => c === 'hidden' && hidden.delete('unlock') } }, pin: { focus() {} } },
     setTimeout: () => {},

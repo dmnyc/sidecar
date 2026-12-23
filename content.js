@@ -167,7 +167,11 @@
       }
     }
     const timer = setTimeout(
-      () => reply({ ok: false, error: 'Sidecar did not respond (timed out). Try again.' }),
+      // A payment approved in time can still be on its way when this runs out, and "try again"
+      // would pay it twice.
+      () => reply({ ok: false, error: d.method === 'sendPayment' || d.method === 'keysend'
+        ? 'Sidecar did not respond in time. The payment may have gone through: check your wallet before trying again.'
+        : 'Sidecar did not respond (timed out). Try again.' }),
       180000
     );
 

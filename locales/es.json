@@ -3192,5 +3192,6 @@
   "{{count}} stream ended without a replay_other": "{{count}} transmisiones terminaron sin grabación",
   "Watch in the panel": "Ver en el panel lateral",
   "Write in the panel": "Escribir en el panel lateral",
-  "Reply in the panel": "Responder en el panel lateral"
+  "Reply in the panel": "Responder en el panel lateral",
+  "The payment wasn’t approved in time": "El pago no se aprobó a tiempo"
 }

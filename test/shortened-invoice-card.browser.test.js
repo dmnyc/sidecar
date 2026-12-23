@@ -35,6 +35,7 @@ test('a copy beside a QR in a dialog opens the card; the same copy with no dialo
     await page.evaluate('new Promise((r) => { const t = setInterval(() => { if (window.nostr) { clearInterval(t); r(true); } }, 50); })');
     await page.evaluate(`document.getElementById('connect').click()`, { wait: false });
     await x.waitFor(`(() => { const v = document.getElementById('view-approval'); return !!v && !v.classList.contains('hidden'); })()`, 8000);
+    await new Promise((r) => setTimeout(r, 700)); // a card takes no yes for its first 0.6 s
     await x.evaluate(`document.getElementById('approval-allow').click()`);
     await sleep(1200);
 

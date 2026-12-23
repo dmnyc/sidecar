@@ -34237,6 +34237,23 @@
   // in the secondary style until pressed. Armed per approval id, because one Allow button
   // serves every card in turn and a confirmation must not carry over to the next.
   let approvalLargeArmed = null; // { id, timer }
+  // NOTHING BUT "NO" WORKS FOR A MOMENT after a card appears or changes. The next card puts its
+  // button where the last one's was, so the second half of a double-click used to answer a
+  // question nobody had read: 10 sats approved, then 4,999 with it. The same after the first
+  // press on a large payment and after "I understand", which are two decisions, not one
+  // double-click. A press during the wait starts a shorter one, so a held-down Enter never gets
+  // through. The buttons keep their look: graying them for 0.6 s on every card reads as a fault.
+  // Twin of the one in prompt.js.
+  const APPROVAL_SETTLE_MS = 600;
+  let approvalReadyAt = 0;
+  let approvalSettledFor = ''; // the card last held for, so a redraw of the same one is not a new wait
+  function settleApproval() { approvalReadyAt = Date.now() + APPROVAL_SETTLE_MS; }
+  function approvalPressTooSoon() {
+    const now = Date.now();
+    if (now >= approvalReadyAt) return false;
+    approvalReadyAt = Math.max(approvalReadyAt, now + APPROVAL_SETTLE_MS / 2);
+    return true;
+  }
   const isLargeApproval = (data) => {
     const limit = data && Number.isFinite(data.largeSendSats) && data.largeSendSats >= 1
       ? data.largeSendSats
@@ -34800,6 +34817,8 @@
           h('div', { className: 'destructive-warn-actions' }, [reject, ack]),
         ]);
         ack.addEventListener('click', () => {
+          if (approvalPressTooSoon()) return;
+          settleApproval();
           ack.remove();
           // Say what changed rather than just removing the button — otherwise the
           // buttons below silently become live and it isn't obvious why.
@@ -34888,6 +34907,8 @@
       h('div', { className: 'destructive-warn-actions' }, [reject, ack]),
     ]);
     ack.addEventListener('click', () => {
+      if (approvalPressTooSoon()) return;
+      settleApproval();
       ack.remove();
       warnEl.append(
         h('p', { className: 'destructive-warn-unlocked', textContent: tSec('Approval unlocked below.') })
@@ -35297,6 +35318,8 @@
     // instead of wedging. Best-effort — a failed ack costs a popup, not a signature.
     try { bg({ type: 'SIDECAR_APPROVAL_SHOWN', id: pendingApproval.id }).catch(() => {}); } catch (_) {}
     const data = pendingApproval.data;
+    const shownAs = [pendingApproval.id, ...(pendingApproval.groupIds || []), !!data.needUnlock].join('|');
+    if (shownAs !== approvalSettledFor) { approvalSettledFor = shownAs; settleApproval(); }
     // Only initialize once per prompt — an incidental refresh() re-render (the
     // panel treats a pending approval as modal and re-shows it) must not stomp
     // a switch the user already picked.
@@ -35520,6 +35543,7 @@
 
   async function decideApproval(action, opts) {
     if (!pendingApproval) return;
+    if (action !== 'reject' && action !== 'disable_invoices' && approvalPressTooSoon()) return;
     const { id, data } = pendingApproval;
     const err = $('approval-error');
     const pinErr = $('approval-pin-error');
@@ -35537,6 +35561,7 @@
         }, LARGE_SEND_WINDOW_MS),
       };
       paintApprovalPay(id, data);
+      settleApproval();
       return;
     }
     // Unlock first if needed. 'detach' is in here even though it never signs: it clears

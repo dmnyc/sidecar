@@ -54,6 +54,7 @@ test('a wallet connection to seal is described, and its string stays behind a li
 
     await page.evaluate('window.nostr.getPublicKey().then((k) => { window.__pk = k; }, () => 0)', { wait: false });
     await cardUp();
+    await new Promise((r) => setTimeout(r, 700)); // a card takes no yes for its first 0.6 s
     await x.evaluate(`document.getElementById('approval-allow').click()`);
     await x.waitFor(`document.getElementById('view-approval').classList.contains('hidden')`, 8000);
     await until(async () => page.evaluate('!!window.__pk'));
@@ -125,6 +126,7 @@ test('a batch of requests to seal is listed in words, with each string behind it
 
     await page.evaluate('window.nostr.getPublicKey().then((k) => { window.__pk = k; }, () => 0)', { wait: false });
     await cardUp();
+    await new Promise((r) => setTimeout(r, 700)); // a card takes no yes for its first 0.6 s
     await x.evaluate(`document.getElementById('approval-allow').click()`);
     await x.waitFor(`document.getElementById('view-approval').classList.contains('hidden')`, 8000);
     await until(async () => page.evaluate('!!window.__pk'));
@@ -159,7 +161,7 @@ test('a sign card says what ciphertext and encoded content is, and the batch lis
     const page = await x.openPage(`http://127.0.0.1:${site.address().port}/`);
     await page.evaluate('new Promise((r) => { const t = setInterval(() => { if (window.nostr) { clearInterval(t); r(true); } }, 50); })');
     const cardUp = () => x.waitFor(`(() => { const v = document.getElementById('view-approval'); return !!v && !v.classList.contains('hidden'); })()`, 10000);
-    const settle = async (id) => { await x.evaluate(`document.getElementById('${id}').click()`); await x.waitFor(`document.getElementById('view-approval').classList.contains('hidden')`, 8000); };
+    const settle = async (id) => { await new Promise((r) => setTimeout(r, 700)); await x.evaluate(`document.getElementById('${id}').click()`); await x.waitFor(`document.getElementById('view-approval').classList.contains('hidden')`, 8000); };
     await page.evaluate('window.nostr.getPublicKey().then(() => 0, () => 0)', { wait: false });
     await cardUp(); await settle('approval-allow');
 

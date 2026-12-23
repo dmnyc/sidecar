@@ -3299,5 +3299,6 @@
   "{{count}} stream ended without a replay_other": "{{count}} трансляции завершились без повтора",
   "Watch in the panel": "Смотреть в боковой панели",
   "Write in the panel": "Писать в боковой панели",
-  "Reply in the panel": "Ответить в боковой панели"
+  "Reply in the panel": "Ответить в боковой панели",
+  "The payment wasn’t approved in time": "Платёж не был одобрен вовремя"
 }

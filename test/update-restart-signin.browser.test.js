@@ -61,6 +61,7 @@ test('the first sign-in after an update waits for the unlock instead of telling 
     // Signed in before the update, as anyone using a client is.
     await call('login', 'window.nostr.getPublicKey()');
     for (let i = 0; i < 60 && !(await panel.evaluate(`!document.getElementById('view-approval').classList.contains('hidden')`)); i++) await sleep(150);
+    await new Promise((r) => setTimeout(r, 700)); // a card takes no yes for its first 0.6 s
     await panel.evaluate(`document.getElementById('approval-allow').click()`);
     for (let i = 0; i < 40 && (await result('login')).s === 'pending'; i++) await sleep(100);
     assert.equal((await result('login')).s, 'ok', 'signed in before the update');
@@ -114,6 +115,7 @@ test('the first sign-in after an update waits for the unlock instead of telling 
 
     await prompt.evaluate(`(() => { const p = document.getElementById('pin'); p.value = ${JSON.stringify(_internals.PIN)}; p.dispatchEvent(new Event('input', { bubbles: true })); })()`);
     await prompt.waitFor(`!document.getElementById('allow').disabled`);
+    await new Promise((r) => setTimeout(r, 700)); // a card takes no yes for its first 0.6 s
     await prompt.evaluate(`document.getElementById('allow').click()`);
 
     let r;

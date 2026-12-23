@@ -42,7 +42,7 @@ function harness(decide, wallet) {
     chrome: { runtime: { sendMessage: () => Promise.resolve() } },
     LARGE_SEND_SATS: 100000, largeSendLimit: () => 100000, AUTOZAP_DEFAULT_MAX: 1000, AUTOZAP_DAILY_MULTIPLE: 5,
     KEYSEND_MAX_SATS: 99999999, OVER_LIMIT_MESSAGE: 'over', refusePayment: () => {},
-    invoiceSats: () => 21,
+    invoiceSats: () => 21, assertStillWaiting() {},
     sget: async () => ({ sidecar_settings: {} }),
     sset: async () => {}, pushPageSettings() {},
     autoZapMigrated: Promise.resolve(), autoZapOn: () => false,

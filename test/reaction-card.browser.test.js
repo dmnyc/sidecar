@@ -43,6 +43,7 @@ test('a reaction is drawn with its emoji large on both surfaces, and Raw still s
 
     await page.evaluate('window.nostr.getPublicKey().then((k) => { window.__pk = k; }, () => 0)', { wait: false });
     await cardUp();
+    await new Promise((r) => setTimeout(r, 700)); // a card takes no yes for its first 0.6 s
     await x.evaluate(`document.getElementById('approval-allow').click()`);
     await x.waitFor(`document.getElementById('view-approval').classList.contains('hidden')`, 8000);
     await until(async () => page.evaluate('!!window.__pk'));

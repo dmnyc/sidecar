@@ -3085,5 +3085,6 @@
   "{{count}} stream ended without a replay_other": "{{count}} stream visszajátszás nélkül ért véget",
   "Watch in the panel": "Megtekintés az oldalpanelen",
   "Write in the panel": "Írás az oldalpanelen",
-  "Reply in the panel": "Válasz az oldalpanelen"
+  "Reply in the panel": "Válasz az oldalpanelen",
+  "The payment wasn’t approved in time": "A fizetést nem hagyták jóvá időben"
 }

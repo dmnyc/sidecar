@@ -2978,5 +2978,6 @@
   "{{count}} stream ended without a replay_other": "{{count}} 场直播已结束且无回放",
   "Watch in the panel": "在侧边栏中观看",
   "Write in the panel": "在侧边栏中撰写",
-  "Reply in the panel": "在侧边栏中回复"
+  "Reply in the panel": "在侧边栏中回复",
+  "The payment wasn’t approved in time": "付款未在规定时间内获得批准"
 }
