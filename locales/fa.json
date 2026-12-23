@@ -3103,5 +3103,6 @@
   "Who zapped you, or who you zapped, in the wallet's history.": "چه کسی به شما Zap فرستاده یا شما به چه کسی فرستاده‌اید، در تاریخچهٔ کیف پول.",
   "Show profile pictures on zaps": "نمایش تصویر نمایه روی Zapها",
   "Open wallet": "باز کردن کیف پول",
-  "Name, npub, note, or #hashtag": "نام، npub، note یا #هشتگ"
+  "Name, npub, note, or #hashtag": "نام، npub، note یا #هشتگ",
+  "Balance: {{amount}} sats": "موجودی: {{amount}} sats"
 }

@@ -2996,5 +2996,6 @@
   "Who zapped you, or who you zapped, in the wallet's history.": "지갑 기록에서 Zap을 보낸 사람이나 받은 사람을 보여 줘요.",
   "Show profile pictures on zaps": "Zap에 프로필 사진 표시",
   "Open wallet": "지갑 열기",
-  "Name, npub, note, or #hashtag": "이름, npub, note 또는 #해시태그"
+  "Name, npub, note, or #hashtag": "이름, npub, note 또는 #해시태그",
+  "Balance: {{amount}} sats": "잔액: {{amount}} sats"
 }

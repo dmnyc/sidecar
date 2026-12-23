@@ -3103,5 +3103,6 @@
   "Who zapped you, or who you zapped, in the wallet's history.": "Wer dich gezappt hat oder wen du gezappt hast, im Verlauf der Wallet.",
   "Show profile pictures on zaps": "Profilbilder bei Zaps anzeigen",
   "Open wallet": "Wallet öffnen",
-  "Name, npub, note, or #hashtag": "Name, npub, note oder #Hashtag"
+  "Name, npub, note, or #hashtag": "Name, npub, note oder #Hashtag",
+  "Balance: {{amount}} sats": "Guthaben: {{amount}} Sats"
 }

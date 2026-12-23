@@ -3531,5 +3531,6 @@
   "Who zapped you, or who you zapped, in the wallet's history.": "من أرسل إليك Zap، أو من أرسلت إليه، في سجل المحفظة.",
   "Show profile pictures on zaps": "إظهار صور الملفات الشخصية على Zaps",
   "Open wallet": "فتح المحفظة",
-  "Name, npub, note, or #hashtag": "اسم أو npub أو note أو #وسم"
+  "Name, npub, note, or #hashtag": "اسم أو npub أو note أو #وسم",
+  "Balance: {{amount}} sats": "الرصيد: {{amount}} sats"
 }

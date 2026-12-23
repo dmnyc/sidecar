@@ -3317,5 +3317,6 @@
   "Who zapped you, or who you zapped, in the wallet's history.": "Кто отправил вам зап или кому отправили вы, в истории кошелька.",
   "Show profile pictures on zaps": "Показывать фото профиля у запов",
   "Open wallet": "Открыть кошелёк",
-  "Name, npub, note, or #hashtag": "Имя, npub, note или #хештег"
+  "Name, npub, note, or #hashtag": "Имя, npub, note или #хештег",
+  "Balance: {{amount}} sats": "Баланс: {{amount}} sats"
 }

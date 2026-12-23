@@ -29696,6 +29696,7 @@
 
   // Repaint whichever balance surfaces are on screen, from the cached balance.
   function repaintBalances() {
+    paintSendBalance();
     const sats = balanceCache && balanceCache.pubkey === (state && state.activePubkey) ? balanceCache.sats : null;
     const parts = denomParts(sats);
     paintBalanceEl($('pinned-balance-amt'), parts, 'pinned-fiat-sym');
@@ -29955,6 +29956,7 @@
       balanceCache = { pubkey: state.activePubkey, sats: newSats, ts: Date.now() };
       clearBalanceError(newSats);
       paintOverviewBalance();
+      paintSendBalance();
       if (changed || force) {
         // Paint in the active denomination, so a live update doesn't silently snap
         // the display back to sats while the user is reading BTC or fiat.
@@ -32123,6 +32125,30 @@
     return clampLargeSendSats(settings && settings.largeSendSats);
   }
 
+  // What there is to send, under the Send sheet's title. In sats whatever unit the balance is
+  // shown in, because the amounts on the sheet are. Nothing while balances are hidden, or once
+  // the wallet has been asked and did not say. The open sheet registers its painter here, and
+  // everything that repaints a balance runs it.
+  let paintSendBalance = () => {};
+  function sendBalanceLine() {
+    const pubkey = state.activePubkey;
+    const line = h('p', { className: 'send-balance' });
+    const amt = h('strong');
+    const [before, after] = tSec('Balance: {{amount}} sats').split('{{amount}}');
+    line.append(before, amt, after);
+    const cached = () => (balanceCache && balanceCache.pubkey === pubkey ? balanceCache.sats : null);
+    let asking = pinnedNeedsFetch(cached() != null, balanceCache && balanceCache.ts);
+    const paint = () => {
+      const sats = cached();
+      line.classList.toggle('hidden', hideBalances || (sats == null && !asking));
+      amt.textContent = sats == null ? '···' : fmtSats(sats);
+    };
+    paint();
+    paintSendBalance = paint;
+    if (asking) refreshWalletBalance().finally(() => { asking = false; paint(); });
+    return line;
+  }
+
   function sendModal() {
     openModal((modal) => {
       const input = h('textarea', { className: 'compose-text', placeholder: tSec('Lightning invoice (lnbc…) or lightning address') });
@@ -32470,6 +32496,7 @@
       });
       modal.append(
         h('h3', { textContent: tSec('Send') }),
+        sendBalanceLine(),
         input,
         card,
         amountLabel,
@@ -32478,7 +32505,7 @@
         err,
         h('div', { className: 'actions' }, [pay, cancel])
       );
-    });
+    }, () => { paintSendBalance = () => {}; });
   }
 
   const RECEIVE_PRESETS = [100, 1000, 5000, 10000];
