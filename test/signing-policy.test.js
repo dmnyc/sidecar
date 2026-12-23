@@ -30,6 +30,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 function loadPolicy() {
   const ctx = {};
   vm.createContext(ctx);
+  vm.runInContext(read('seed-words.js'), ctx);
   vm.runInContext(read('signing-policy.js'), ctx);
   return ctx.SidecarSigningPolicy;
 }

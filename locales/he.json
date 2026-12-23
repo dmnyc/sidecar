@@ -3211,5 +3211,9 @@
   "Show profile pictures on zaps": "הצגת תמונות פרופיל ב-Zaps",
   "Open wallet": "פתיחת הארנק",
   "Name, npub, note, or #hashtag": "שם, npub, note או #האשטאג",
-  "Balance: {{amount}} sats": "יתרה: {{amount}} sats"
+  "Balance: {{amount}} sats": "יתרה: {{amount}} sats",
+  "wants to read your wallet’s recovery phrase": "רוצה לקרוא את משפט השחזור של הארנק שלך",
+  "a recovery phrase": "משפט שחזור",
+  "A recovery phrase": "משפט שחזור",
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "מי שמחזיק במשפט הזה יכול לקחת את כל מה שבארנק. יש לאשר רק אם הארנק הזה בשימוש באתר הזה או משוחזר כאן. האתר הזה לא ישאל שוב על אותו משפט."
 }

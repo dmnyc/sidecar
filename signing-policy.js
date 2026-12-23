@@ -140,6 +140,7 @@
   const SCRIPT_CHECK_KINDS = new Set([1, 9, 11, 1111, 1311, 30023, 30024, 30818]);
 
   // Embedded wallet/signer/key secrets anywhere in a string (including inside JSON/arrays).
+  // A recovery phrase is seed-words.js's to spot, which loads before this file.
   // Kept aligned with SidecarSealedSummary.findEmbeddedSecret; NEVER returns the raw secret.
   const EMBEDDED_PRIVKEY_RE = /(?:^|[^a-z0-9])(?:nsec1[02-9ac-hj-np-z]{50,}|ncryptsec1[02-9ac-hj-np-z]{40,})/i;
   // A connection URI is only a secret with its 64-hex pubkey after the scheme; the bare
@@ -151,6 +152,8 @@
     if (typeof text !== 'string' || !text) return null;
     if (EMBEDDED_PRIVKEY_RE.test(text)) return { kind: 'private-key' };
     if (EMBEDDED_SIGNER_RE.test(text)) return { kind: 'signer' };
+    // Before the wallet: an Allow for your wallet connections covers all of them, a phrase never.
+    if (globalThis.SidecarSeedWords.hasPhrase(text)) return { kind: 'seed' };
     if (EMBEDDED_WALLET_RE.test(text)) return { kind: 'wallet' };
     return null;
   }

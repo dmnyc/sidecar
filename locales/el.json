@@ -3104,5 +3104,9 @@
   "Show profile pictures on zaps": "Εμφάνιση εικόνων προφίλ στα Zaps",
   "Open wallet": "Άνοιγμα πορτοφολιού",
   "Name, npub, note, or #hashtag": "Όνομα, npub, note ή #hashtag",
-  "Balance: {{amount}} sats": "Υπόλοιπο: {{amount}} sats"
+  "Balance: {{amount}} sats": "Υπόλοιπο: {{amount}} sats",
+  "wants to read your wallet’s recovery phrase": "θέλει να διαβάσει τη φράση ανάκτησης του πορτοφολιού σας",
+  "a recovery phrase": "μια φράση ανάκτησης",
+  "A recovery phrase": "Μια φράση ανάκτησης",
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "Όποιος έχει αυτή τη φράση μπορεί να πάρει τα πάντα από το πορτοφόλι. Επιτρέψτε το μόνο αν χρησιμοποιείτε αυτό το πορτοφόλι σε αυτόν τον ιστότοπο ή το επαναφέρετε εδώ. Αυτός ο ιστότοπος δεν θα ρωτήσει ξανά για την ίδια φράση."
 }

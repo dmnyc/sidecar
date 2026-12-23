@@ -3104,5 +3104,9 @@
   "Show profile pictures on zaps": "نمایش تصویر نمایه روی Zapها",
   "Open wallet": "باز کردن کیف پول",
   "Name, npub, note, or #hashtag": "نام، npub، note یا #هشتگ",
-  "Balance: {{amount}} sats": "موجودی: {{amount}} sats"
+  "Balance: {{amount}} sats": "موجودی: {{amount}} sats",
+  "wants to read your wallet’s recovery phrase": "می‌خواهد عبارت بازیابی کیف‌پول شما را بخواند",
+  "a recovery phrase": "یک عبارت بازیابی",
+  "A recovery phrase": "یک عبارت بازیابی",
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "هر کس این عبارت را داشته باشد می‌تواند همهٔ موجودی کیف‌پول را بردارد. فقط اگر از آن کیف‌پول در این سایت استفاده می‌کنید یا اینجا بازیابی‌اش می‌کنید اجازه دهید. این سایت برای همین عبارت دوباره نمی‌پرسد."
 }

@@ -15,7 +15,7 @@
 // survive-restart machinery below applies equally to both.
 
 if (typeof importScripts === 'function') {
-  importScripts('i18n.js', 'private-host.js', 'nostr-tools.js', 'ws-guard.js', 'crypto.js', 'bitcoin.js', 'keystore.js', 'permissions.js', 'signer.js', 'wallet-budgets.js', 'nwc-client.js', 'signing-policy.js', 'relax-grants.js', 'kind-grants.js', 'replaceable-baseline.js', 'zap-requests.js', 'relay-policy.js', 'seasons.js');
+  importScripts('i18n.js', 'private-host.js', 'nostr-tools.js', 'ws-guard.js', 'crypto.js', 'bitcoin.js', 'keystore.js', 'permissions.js', 'signer.js', 'wallet-budgets.js', 'nwc-client.js', 'seed-words.js', 'signing-policy.js', 'relax-grants.js', 'kind-grants.js', 'replaceable-baseline.js', 'zap-requests.js', 'relay-policy.js', 'seasons.js');
 }
 
 const KS = self.SidecarKeystore;
@@ -2743,6 +2743,11 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
       // secret, for a private key or signer link, and for a secret someone else encrypted to you.
       const walletHere = !!decryptedSecret && decryptedSecret.kind === 'wallet' &&
         isSelfPeer && (hostAuthorized || needApproval || status === 'allow');
+      // YOUR OWN RECOVERY PHRASE GETS A CALM CARD TOO, in its own words: an app that made you a
+      // wallet reads it each time it opens that wallet. The Allow covers that phrase alone and
+      // never the next one, because a phrase that got out cannot be revoked.
+      const seedHere = !!decryptedSecret && decryptedSecret.kind === 'seed' &&
+        isSelfPeer && (hostAuthorized || needApproval || status === 'allow');
       const ownFp = decryptedSecret ? await secretFingerprint(host, activePubkey, result) : '';
       const releaseFp = walletHere ? SECRET_RELEASE_WALLET : ownFp;
       // This very text, held before, or covered by the Allow for the account's wallets.
@@ -2795,7 +2800,7 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
               autoLockNever: resolveSettings(releaseSettings).autoLockMinutes === 0,
               destructive: null,
               suspicious: null,
-              secretWarning: { direction: walletHere ? 'read-wallet' : 'decrypt', kind: decryptedSecret.kind },
+              secretWarning: { direction: walletHere ? 'read-wallet' : seedHere ? 'read-seed' : 'decrypt', kind: decryptedSecret.kind },
               level: await PERMS.getLevel(activePubkey, host),
               otherAccounts: null,
             }, originWindowId);

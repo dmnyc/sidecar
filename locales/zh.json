@@ -2997,5 +2997,9 @@
   "Show profile pictures on zaps": "在 zap 上显示个人资料图片",
   "Open wallet": "打开钱包",
   "Name, npub, note, or #hashtag": "名称、npub、note 或 #话题标签",
-  "Balance: {{amount}} sats": "余额：{{amount}} sats"
+  "Balance: {{amount}} sats": "余额：{{amount}} sats",
+  "wants to read your wallet’s recovery phrase": "想要读取您钱包的恢复短语",
+  "a recovery phrase": "恢复短语",
+  "A recovery phrase": "恢复短语",
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "任何人只要有这组短语，就能拿走钱包里的一切。只有在您于此网站使用该钱包，或正在这里恢复它时才允许。对于同一组短语，此网站不会再询问。"
 }

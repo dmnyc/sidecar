@@ -3211,5 +3211,9 @@
   "Show profile pictures on zaps": "Mostrar fotos de perfil en los zaps",
   "Open wallet": "Abrir billetera",
   "Name, npub, note, or #hashtag": "Nombre, npub, note o #hashtag",
-  "Balance: {{amount}} sats": "Saldo: {{amount}} sats"
+  "Balance: {{amount}} sats": "Saldo: {{amount}} sats",
+  "wants to read your wallet’s recovery phrase": "quiere leer la frase de recuperación de tu billetera",
+  "a recovery phrase": "una frase de recuperación",
+  "A recovery phrase": "Una frase de recuperación",
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "Quien tenga esta frase puede llevarse todo lo que hay en la billetera. Permítelo solo si usas esa billetera en este sitio o la estás restaurando aquí. Este sitio no volverá a preguntar por la misma frase."
 }

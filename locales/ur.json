@@ -3104,5 +3104,9 @@
   "Show profile pictures on zaps": "Zaps پر پروفائل تصاویر دکھائیں",
   "Open wallet": "بٹوہ کھولیں",
   "Name, npub, note, or #hashtag": "نام، npub، note یا #ہیش‌ٹیگ",
-  "Balance: {{amount}} sats": "بیلنس: {{amount}} sats"
+  "Balance: {{amount}} sats": "بیلنس: {{amount}} sats",
+  "wants to read your wallet’s recovery phrase": "آپ کے والٹ کا ریکوری فقرہ پڑھنا چاہتی ہے",
+  "a recovery phrase": "ریکوری فقرہ",
+  "A recovery phrase": "ایک ریکوری فقرہ",
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "جس کے پاس یہ فقرہ ہو وہ والٹ کا سب کچھ لے سکتا ہے۔ اجازت صرف تب دیں جب آپ وہ والٹ اس سائٹ پر استعمال کرتے ہوں یا اسے یہاں بحال کر رہے ہوں۔ یہ سائٹ اسی فقرے کے لیے دوبارہ نہیں پوچھے گی۔"
 }
