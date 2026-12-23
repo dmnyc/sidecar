@@ -355,7 +355,7 @@ function makeNostrRpcHarness(overrides = {}) {
     SECRET_RELEASE_KEY: 'sidecar_secret_releases',
     SECRET_RELEASE_PER_PAIR: 16,
     SECRET_RELEASE_PAIRS: 256,
-    SECRET_RELEASE_WALLET: 'wallet',
+    SECRET_RELEASE_WALLET: bgSrc.match(/const SECRET_RELEASE_WALLET = '([^']+)'/)[1],
     secretReleasesAsking: new Map(),
     POLICY: policy,
     COALESCE_KINDS: new Set([30078]),
@@ -435,6 +435,7 @@ function makeNostrRpcHarness(overrides = {}) {
     getSiteAccount: async () => (loggedIn ? ALICE : null),
     resolveSiteAccount: async () => ALICE,
     setSiteAccount: async () => {},
+    pairSiteIfUnpaired: async () => {},
     clearSiteAccount: async () => {},
     getAuthorizedAccounts: async () => authorizedAccounts,
     addAuthorizedAccount: async () => {},
@@ -642,14 +643,44 @@ test('1f. your own wallet on a site you logged into: one calm card per site; key
   assert.equal(refused.prompts.length, 2);
 });
 
-test('1f. a site that saved your wallet through Sidecar reads your wallets without the calm card', async () => {
-  const h = makeNostrRpcHarness({ permLevel: 'trusted' });
-  assert.equal((await h.rpc('nip44.encrypt', { pubkey: ALICE, plaintext: NWC_URI })).ok, true);
+test('1f. encrypting a wallet earns a site that text back, and no other wallet of yours', async () => {
   const other = 'nostr+walletconnect://' + 'f'.repeat(64) + '?secret=' + '9'.repeat(64);
-  h.ctx.SIGNER.perform = async () => other;
-  const read = await h.rpc('nip44.decrypt', { pubkey: ALICE, ciphertext: 'whatever' });
-  assert.equal(read.ok, true);
+  const h = makeNostrRpcHarness({
+    permLevel: 'trusted',
+    decryptResults: { mine: NWC_URI, other },
+    promptReplies: [{ action: 'reject' }, { action: 'once' }],
+  });
+  // A trusted site encrypts without a card, so what it encrypts must open nothing else.
+  assert.equal((await h.rpc('nip44.encrypt', { pubkey: ALICE, plaintext: NWC_URI })).ok, true);
   assert.equal(h.prompts.length, 0);
+  const refused = await h.rpc('nip44.decrypt', { pubkey: ALICE, ciphertext: 'other' });
+  assert.equal(h.prompts.length, 1, 'another wallet asks');
+  assert.equal(h.prompts[0].secretWarning.direction, 'read-wallet', 'on the calm card');
+  assert.equal(refused.ok, false);
+  assert.equal(JSON.stringify(refused).includes(other), false);
+  // Its own text comes back without one, and so does everything after an Allow.
+  assert.equal((await h.rpc('nip44.decrypt', { pubkey: ALICE, ciphertext: 'mine' })).result, NWC_URI);
+  assert.equal(h.prompts.length, 1);
+  assert.equal((await h.rpc('nip44.decrypt', { pubkey: ALICE, ciphertext: 'other' })).result, other);
+  assert.equal((await h.rpc('nip44.decrypt', { pubkey: ALICE, ciphertext: 'other' })).result, other);
+  assert.equal(h.prompts.length, 2, 'allowed once, for good');
+});
+
+test('1f. the mark older versions stored without asking no longer opens your wallets', async () => {
+  const h = makeNostrRpcHarness({ permLevel: 'trusted', decryptResults: { ct: NWC_URI }, promptReplies: [{ action: 'reject' }] });
+  h.store.sidecar_secret_releases = { ['primal.net|' + ALICE]: ['wallet'] };
+  const read = await h.rpc('nip44.decrypt', { pubkey: ALICE, ciphertext: 'ct' });
+  assert.equal(h.prompts.length, 1);
+  assert.equal(read.ok, false);
+});
+
+test('1f. saving many wallets does not push out the Allow', async () => {
+  const h = makeNostrRpcHarness({ permLevel: 'trusted', decryptResults: { ct: NWC_URI }, promptReplies: [{ action: 'once' }] });
+  await h.rpc('nip44.decrypt', { pubkey: ALICE, ciphertext: 'ct' });
+  for (let i = 0; i < 40; i++) await h.rpc('nip44.encrypt', { pubkey: ALICE, plaintext: NWC_URI + '&n=' + i });
+  assert.equal((await h.rpc('nip44.decrypt', { pubkey: ALICE, ciphertext: 'ct' })).ok, true);
+  assert.equal(h.prompts.length, 1, 'an app that saves often would ask again and again');
+  assert.equal(h.store.sidecar_secret_releases['primal.net|' + ALICE].length, 16);
 });
 
 test('1f. an allowed secret is read back again without a card; another secret, site or account still asks', async () => {
@@ -998,6 +1029,7 @@ function makePayHarness(overrides = {}) {
     settleTail: (fn) => { tails.push(fn); },
     savePayMetaEntry: async (inv, meta) => { payMeta.push({ inv, meta }); },
     setSiteAccount: async () => {},
+    pairSiteIfUnpaired: async () => {},
     getSiteAccount: async () => ALICE,
     RELAX: { revokeForHost: async () => {} },
     syncRelaxBadge() {},
