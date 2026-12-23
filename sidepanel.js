@@ -6036,6 +6036,7 @@
         // addresses on your own network. Skipped, it counts as a relay that never connected.
         allowConnectingToRelay: allowRelay,
       });
+      if (self.SidecarWsGuard) self.SidecarWsGuard.tend(_pool);
     }
     return _pool;
   }
@@ -26844,6 +26845,10 @@
     retryRow.hidden = true;
 
     const checkRow = h('div', { className: 'actions nip65-check-row' }, [checkBtn]);
+    // Every relay failing in one check is not about the relays: it says so here instead.
+    const checkNote = h('p', { className: 'hint compact nip65-check-note' });
+    checkNote.setAttribute('role', 'status');
+    checkNote.hidden = true;
     const publishRow = h('div', { className: 'actions nip65-publish' }, [publishBtn]);
     setting.append(
       status,
@@ -26859,6 +26864,7 @@
       suggestToggle,
       suggestPanel,
       checkRow,
+      checkNote,
       publishRow
     );
     view.append(setting);
@@ -27012,12 +27018,13 @@
       checkBtn.disabled = true;
       checkBtn.textContent = t('Checking…');
       urls.forEach((u) => health.set(u, 'checking'));
+      checkNote.hidden = true;
       renderRows();
       try {
         // The active account's key, so "no notes here" means THIS account rather than
         // "the relay is empty". Without one the probe still works, it just cannot answer
         // that question.
-        await RH.audit(urls, state.activePubkey || null, {
+        const results = await RH.audit(urls, state.activePubkey || null, {
           // Same allowlist the pool uses. A relay the panel will identify to is probed
           // as this account sees it; anything else stays anonymous.
           onauth: (template) => {
@@ -27034,6 +27041,14 @@
             renderRows(); // rows settle one at a time rather than after the slowest
           },
         });
+        // Several relays, all out of reach at once: far likelier the connection, or a browser
+        // out of WebSockets, than every one of them down together. No row takes the blame.
+        if (results.length > 1 && results.every((r) => r.verdict === 'down')) {
+          urls.forEach((u) => health.delete(u));
+          checkNote.textContent = t('None of your relays answered. Your connection may be down, or your browser may have too many connections open. Close some Nostr tabs and try again.');
+          checkNote.hidden = false;
+          renderRows();
+        }
       } catch (_) {
         // A probe that throws must not leave every row saying "Checking…" forever.
         urls.forEach((u) => { if (health.get(u) === 'checking') health.delete(u); });

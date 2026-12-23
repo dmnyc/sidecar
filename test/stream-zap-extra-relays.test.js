@@ -58,7 +58,7 @@ async function run({ extra, history, sessions = new Map() }) {
     zapSessions: sessions, ZAP_EXTRA_DEADLINE: 30000, ZAP_EXTRA_BATCH: 5, SidecarI18n: { fmtNum: String }, t: (x) => x,
     setZapDigits(el, text) { log.push({ text }); }, shineZap() {}, window: { dispatchEvent() {} }, CustomEvent: class {},
     document: { getElementById: () => out }, AbortController, fetch: () => {}, relays: [], generation: 1, zapAbort: null, zapPool: null, zapRetryTimer: null,
-    NostrTools: { SimplePool: class { subscribeMany() { return { close() {} }; } destroy() {} } },
+    relayPool: () => ({ subscribeMany() { return { close() {} }; }, destroy() {} }), NostrTools: {},
     SidecarStreams: stub({
       ZapTotals: class { constructor() { this.count = 4; this.msats = 4000; } },
       zapTotalMark: core.zapTotalMark, zapTotalUncertain: core.zapTotalUncertain, ZAP_QUORUM: core.ZAP_QUORUM, relayHints: core.relayHints,

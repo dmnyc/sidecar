@@ -145,6 +145,7 @@
       if (!relays.length) throw new Error(t('No relays configured (add some in Settings)'));
       const ws = (window.SidecarWsGuard && window.SidecarWsGuard.impl()) || undefined;
       const pool = new NT.SimplePool({ websocketImplementation: ws });
+      if (window.SidecarWsGuard) window.SidecarWsGuard.tend(pool);
       // Who TOOK it: an unreachable relay is not a success, and a relay that wants a signed
       // AUTH gets one, the way the composer tab does it.
       const report = await SC.publishToRelays({
@@ -216,6 +217,7 @@
     if (!relays.length) return null;
     const ws = (window.SidecarWsGuard && window.SidecarWsGuard.impl()) || undefined;
     const pool = new NT.SimplePool({ websocketImplementation: ws });
+    if (window.SidecarWsGuard) window.SidecarWsGuard.tend(pool);
     try {
       return await Promise.race([pool.get(relays, filter), new Promise((r) => setTimeout(() => r(null), ms))]);
     } catch (_) {

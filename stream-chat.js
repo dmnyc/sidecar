@@ -1,6 +1,15 @@
 /* NIP-53 stream chat (kind 1311) & NIP-22 music comments (kind 1111). The player owns visibility; the panel owns identity and signing. */
 (function (root) {
   'use strict';
+  // A pool of relay connections that all close when the pool does (ws-guard.js).
+  function relayPool() {
+    const guard = globalThis.SidecarWsGuard;
+    const pool = new NostrTools.SimplePool({
+      websocketImplementation: guard?.impl(),
+      allowConnectingToRelay: (url) => (typeof globalThis.SidecarAllowRelay === 'function' ? globalThis.SidecarAllowRelay(url) : true),
+    });
+    return guard ? guard.tend(pool) : pool;
+  }
   const isMusicAddress = value => /^(?:36787|34139):[a-f0-9]{64}:.+$/.test(value || '');
   const addressOK = value => /^30311:[a-f0-9]{64}:.*$/.test(value || '') || isMusicAddress(value);
   // A relay hint is kept only when it is a plain wss:// URL: it goes into a signed event.
@@ -573,7 +582,7 @@
       model=sessions.get(key) || new Messages(key);sessions.set(key,model);reactions=new Reactions();
       if(sessions.size>10)sessions.delete(sessions.keys().next().value);
       profilePending=new Set();profileQueue=new Set();profileWorkers=0;leaders.scrollLeft=0;log.replaceChildren();log.scrollTop=0;paint();historyNotice(model.isMusic?t('Looking for comments…'):t('Looking for messages…'),{stay:true});historyBusy=false;
-      pool=new NostrTools.SimplePool({allowConnectingToRelay:(url)=>(typeof globalThis.SidecarAllowRelay==='function'?globalThis.SidecarAllowRelay(url):true)});const token=run;
+      pool=relayPool();const token=run;
       syncAccount();try{await bridge()?.prepare();}catch(_){}if(token!==run)return;
       const since=Math.floor(Date.now()/1000)-10;
       await history(true);if(token!==run)return;

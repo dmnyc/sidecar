@@ -298,6 +298,7 @@
     if (!_pool) {
       const ws = (window.SidecarWsGuard && window.SidecarWsGuard.impl()) || undefined;
       _pool = new NT.SimplePool({ enableReconnect: true, websocketImplementation: ws, allowConnectingToRelay: allowRelay });
+      if (window.SidecarWsGuard) window.SidecarWsGuard.tend(_pool);
     }
     return _pool;
   }
