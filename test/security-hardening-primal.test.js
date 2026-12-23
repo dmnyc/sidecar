@@ -40,7 +40,8 @@ function loadModule(relPath, extraGlobals = {}) {
   ctx.self = ctx;
   ctx.globalThis = ctx;
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(path.join(ROOT, relPath), 'utf8'), ctx, { filename: relPath });
+  // Every page and the worker load seed-words.js first; both secret checks ask it.
+  for (const f of ['seed-words.js', relPath]) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
   return ctx;
 }
 
@@ -649,6 +650,70 @@ test('1f. your own wallet: one calm card per site, a site’s first request incl
   assert.equal(JSON.stringify(no).includes(NWC_URI), false);
   await refused.rpc('nip44.decrypt', { pubkey: ALICE, ciphertext: 'ct-wwz' });
   assert.equal(refused.prompts.length, 2);
+});
+
+test('1g. your own recovery phrase: a calm card of its own, whose Allow covers that phrase and nothing else', async () => {
+  const PHRASE = 'legal winner thank year wave sausage worth useful legal winner thank yellow';
+  const SECOND = 'letter advice cage absurd amount doctor acoustic avoid letter advice cage above';
+  const backups = { 'ct-seed': JSON.stringify({ mnemonic: PHRASE }), 'ct-second': SECOND, 'ct-both': JSON.stringify({ mnemonic: SECOND, nwc: NWC_URI }), 'ct-nwc': NWC_URI };
+  const read = (h, ciphertext, pubkey = ALICE) => h.rpc('nip44.decrypt', { pubkey, ciphertext });
+  const card = (h, i) => JSON.parse(JSON.stringify(h.prompts[i].secretWarning));
+
+  // Trust, a burst grant and a relaxed site all used to hand it over with no card.
+  const h = makeNostrRpcHarness({ permLevel: 'trusted', relaxActive: true, decryptResults: backups, promptReplies: [{ action: 'reject' }, { action: 'once' }, { action: 'reject' }] });
+  const no = await read(h, 'ct-seed');
+  assert.equal(no.ok, false);
+  assert.equal(JSON.stringify(no).includes('sausage'), false);
+  assert.deepEqual(card(h, 0), { direction: 'read-seed', kind: 'seed' });
+  assert.equal(h.prompts[0].nudgeTrust, false);
+  assert.equal(h.prompts[0].relaxEligible, false);
+  assert.equal(JSON.stringify(h.prompts[0]).includes('sausage'), false, 'the card never carries the phrase');
+
+  // Asked again after a refusal; allowed, it is read back from then on.
+  assert.equal((await read(h, 'ct-seed')).result, backups['ct-seed']);
+  assert.equal((await read(h, 'ct-seed')).ok, true);
+  assert.equal(h.prompts.length, 2);
+  assert.equal(JSON.stringify(h.store).includes('sausage'), false, 'only a fingerprint is stored');
+
+  // Not another phrase, and not your wallet connections.
+  assert.equal((await read(h, 'ct-second')).ok, false);
+  assert.deepEqual(card(h, 2), { direction: 'read-seed', kind: 'seed' });
+  assert.equal((await read(h, 'ct-nwc')).ok, false);
+  assert.deepEqual(card(h, 3), { direction: 'read-wallet', kind: 'wallet' });
+
+  // An Allow for your wallets does not open a phrase, even one stored beside a wallet.
+  const w = makeNostrRpcHarness({ permLevel: 'trusted', decryptResults: backups, promptReplies: [{ action: 'once' }, { action: 'reject' }] });
+  assert.equal((await read(w, 'ct-nwc')).ok, true);
+  assert.equal((await read(w, 'ct-both')).ok, false);
+  assert.deepEqual(card(w, 1), { direction: 'read-seed', kind: 'seed' });
+
+  // On Ask, the ordinary decrypt card is not enough: it does not say what the text is.
+  const ask = makeNostrRpcHarness({ permLevel: 'ask', decryptResults: backups, promptReplies: [{ action: 'once' }, { action: 'reject' }] });
+  assert.equal((await read(ask, 'ct-seed')).ok, false);
+  assert.equal(ask.prompts.length, 2);
+  assert.deepEqual(card(ask, 1), { direction: 'read-seed', kind: 'seed' });
+
+  // A phrase someone else encrypted to you is red.
+  const peer = makeNostrRpcHarness({ permLevel: 'trusted', decryptResults: backups, promptReplies: [{ action: 'reject' }] });
+  assert.equal((await read(peer, 'ct-seed', BOB)).ok, false);
+  assert.deepEqual(card(peer, 0), { direction: 'decrypt', kind: 'seed' });
+});
+
+test('1g. a site reads back the phrase it encrypted itself; sending one to someone else or publishing it warns', async () => {
+  const PHRASE = 'legal winner thank year wave sausage worth useful legal winner thank yellow';
+  const h = makeNostrRpcHarness({ permLevel: 'trusted', decryptResults: { mine: PHRASE }, promptReplies: [{ action: 'reject' }] });
+  assert.equal((await h.rpc('nip44.encrypt', { pubkey: ALICE, plaintext: PHRASE })).ok, true);
+  assert.equal((await h.rpc('nip44.decrypt', { pubkey: ALICE, ciphertext: 'mine' })).result, PHRASE);
+  assert.equal(h.prompts.length, 0, 'a wallet app saving its own backup is not interrupted');
+
+  assert.equal((await h.rpc('nip44.encrypt', { pubkey: BOB, plaintext: PHRASE })).ok, false);
+  assert.equal(h.prompts[0].secretWarning.kind, 'seed');
+  assert.equal((await h.rpc('signEvent', { event: { kind: 1, content: 'my wallet: ' + PHRASE, tags: [], created_at: 1 } })).ok, false);
+  assert.deepEqual(JSON.parse(JSON.stringify(h.prompts[1].suspicious)), { type: 'secret-leak', secretKind: 'seed', kind: 1 });
+
+  const policy = loadModule('signing-policy.js').SidecarSigningPolicy;
+  assert.equal(policy.checkSuspiciousSignEvent({ kind: 30078, content: 'ct', tags: [['d', 'wallet-backup']] },
+    { sealedPlaintext: PHRASE, sealedToSelf: true, activePubkey: ALICE }), null, 'the ordinary backup event');
 });
 
 test('1f. encrypting a wallet earns a site that text back, and no other wallet of yours', async () => {

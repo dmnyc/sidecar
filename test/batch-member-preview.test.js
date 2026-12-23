@@ -65,6 +65,7 @@ function pendingViewOf(queue) {
   vm.createContext(ctx);
   // Load the real policy and guard modules, so isBatchableEntry asks the exact same
   // high-risk and tracked-kinds sets the worker enforces.
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'seed-words.js'), 'utf8'), ctx);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'signing-policy.js'), 'utf8'), ctx);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'replaceable-baseline.js'), 'utf8'), ctx);
   vm.runInContext(

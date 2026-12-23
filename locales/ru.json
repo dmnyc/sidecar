@@ -3318,5 +3318,9 @@
   "Show profile pictures on zaps": "Показывать фото профиля у запов",
   "Open wallet": "Открыть кошелёк",
   "Name, npub, note, or #hashtag": "Имя, npub, note или #хештег",
-  "Balance: {{amount}} sats": "Баланс: {{amount}} sats"
+  "Balance: {{amount}} sats": "Баланс: {{amount}} sats",
+  "wants to read your wallet’s recovery phrase": "хочет прочитать фразу восстановления вашего кошелька",
+  "a recovery phrase": "фразу восстановления",
+  "A recovery phrase": "Фраза восстановления",
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "Любой, у кого есть эта фраза, может забрать всё из кошелька. Разрешайте, только если вы пользуетесь этим кошельком на этом сайте или восстанавливаете его здесь. Об этой же фразе сайт больше не спросит."
 }

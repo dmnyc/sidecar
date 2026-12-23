@@ -139,6 +139,9 @@
     if (d && d.secretWarning && d.secretWarning.direction === 'read-wallet') {
       return tSec('wants to read your wallet connection');
     }
+    if (d && d.secretWarning && d.secretWarning.direction === 'read-seed') {
+      return tSec('wants to read your wallet’s recovery phrase');
+    }
     if (d && d.method === 'signEvent') {
       const ev = d.params && (d.params.event || d.params);
       const label = ev && ev.kind != null ? kindLabels()[ev.kind] : null;
@@ -579,6 +582,7 @@
     if (kind === 'wallet') return tSec('a wallet connection');
     if (kind === 'signer') return tSec('a remote signer connection');
     if (kind === 'private-key') return tSec('a private key');
+    if (kind === 'seed') return tSec('a recovery phrase');
     return tSec('a secret');
   }
 
@@ -951,6 +955,7 @@
       case 'wallet': return hosts ? tSec('A wallet connection through {{hosts}}', { hosts }) : tSec('A wallet connection');
       case 'signer': return hosts ? tSec('A remote signer connection through {{hosts}}', { hosts }) : tSec('A remote signer connection');
       case 'private-key': return tSec('A private key');
+      case 'seed': return tSec('A recovery phrase');
       case 'sealed': return tSec('A sealed message');
       case 'link': return tSec('A link to {{host}}', { host: d.host });
       case 'list': return tn('A list of {{count}} item', 'A list of {{count}} items', d.count);
@@ -1177,6 +1182,11 @@
     if (data.secretWarning && data.secretWarning.direction === 'read-wallet') {
       els.decryptNote.textContent =
         tSec('Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.');
+      els.decryptNote.classList.remove('hidden');
+      els.allow.textContent = tSec('Allow');
+    } else if (data.secretWarning && data.secretWarning.direction === 'read-seed') {
+      els.decryptNote.textContent =
+        tSec('Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.');
       els.decryptNote.classList.remove('hidden');
       els.allow.textContent = tSec('Allow');
     }

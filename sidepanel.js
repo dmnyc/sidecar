@@ -34515,6 +34515,9 @@
     if (data && data.secretWarning && data.secretWarning.direction === 'read-wallet') {
       return tSec('wants to read your wallet connection');
     }
+    if (data && data.secretWarning && data.secretWarning.direction === 'read-seed') {
+      return tSec('wants to read your wallet’s recovery phrase');
+    }
     if (data && data.method === 'signEvent') {
       const ev = data.params && (data.params.event || data.params);
       const label = ev && ev.kind != null ? approvalKindLabels()[ev.kind] : null;
@@ -34782,6 +34785,7 @@
       case 'wallet': return hosts ? tSec('A wallet connection through {{hosts}}', { hosts }) : tSec('A wallet connection');
       case 'signer': return hosts ? tSec('A remote signer connection through {{hosts}}', { hosts }) : tSec('A remote signer connection');
       case 'private-key': return tSec('A private key');
+      case 'seed': return tSec('A recovery phrase');
       case 'sealed': return tSec('A sealed message');
       case 'link': return tSec('A link to {{host}}', { host: d.host });
       case 'list': return tn('A list of {{count}} item', 'A list of {{count}} items', d.count);
@@ -35068,6 +35072,7 @@
     if (kind === 'wallet') return tSec('a wallet connection');
     if (kind === 'signer') return tSec('a remote signer connection');
     if (kind === 'private-key') return tSec('a private key');
+    if (kind === 'seed') return tSec('a recovery phrase');
     return tSec('a secret');
   }
 
@@ -35219,6 +35224,9 @@
       // Same note as prompt.js.
       note.textContent =
         tSec('Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.');
+    } else if (data.secretWarning && data.secretWarning.direction === 'read-seed') {
+      note.textContent =
+        tSec('Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.');
     } else if ((data.method === 'nip04.decrypt' || data.method === 'nip44.decrypt') && !data.secretWarning && !isSelfDecrypt) {
       let text = tSec('Allowing lets {{host}} decrypt your messages for about a minute, enough to load a conversation or inbox without asking for each one.', { host: data.host });
       // Audit K4: decrypt is the sharpest edge of the Trust tier — a trusted site
@@ -35577,9 +35585,9 @@
     // Applied here, after renderApprovalPreview built the warning, so a re-render
     // (queue advance, unlock) re-locks rather than leaving a previous acknowledgement
     // standing for a different event.
-    // The calm wallet card (read-wallet) has no warning box to acknowledge, so nothing locks.
+    // The calm cards (read-wallet, read-seed) have no warning box to acknowledge, so nothing locks.
     setApprovalLocked(!!((data.destructive && data.destructive.message) || data.suspicious || approvalIsVanish(data) ||
-      (data.secretWarning && data.secretWarning.direction !== 'read-wallet')));
+      (data.secretWarning && !/^read-/.test(data.secretWarning.direction))));
     const allow = $('approval-allow');
     const trust = $('approval-trust');
     const pin = $('approval-pin');
@@ -35656,8 +35664,8 @@
           data.method === 'webln.getBalance' || data.method === 'webln.getInfo' || data.method === 'webln.makeInvoice'
             ? tSec('Allow this session')
             : data.method === 'signEvent' ? t('Sign') : tSec('Allow once');
-        // The calm wallet card's Allow covers the site from then on, so it is not "once".
-        if (data.secretWarning && data.secretWarning.direction === 'read-wallet') allow.textContent = tSec('Allow');
+        // The calm cards' Allow lasts, so it is not "once".
+        if (data.secretWarning && /^read-/.test(data.secretWarning.direction)) allow.textContent = tSec('Allow');
         // A sign card asks one question, "may this happen?": Sign or Reject, and the
         // button always says Sign. Whether it should stop asking is the graduated row's
         // to offer, once this site has asked for the same kind a few times. Trust stays

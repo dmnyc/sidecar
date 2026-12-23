@@ -2997,5 +2997,9 @@
   "Show profile pictures on zaps": "Zap에 프로필 사진 표시",
   "Open wallet": "지갑 열기",
   "Name, npub, note, or #hashtag": "이름, npub, note 또는 #해시태그",
-  "Balance: {{amount}} sats": "잔액: {{amount}} sats"
+  "Balance: {{amount}} sats": "잔액: {{amount}} sats",
+  "wants to read your wallet’s recovery phrase": "지갑의 복구 문구를 읽으려고 합니다",
+  "a recovery phrase": "복구 문구",
+  "A recovery phrase": "복구 문구",
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "이 문구를 가진 사람은 지갑에 있는 모든 것을 가져갈 수 있습니다. 이 사이트에서 그 지갑을 사용하거나 여기서 복원하는 중일 때만 허용하세요. 이 사이트는 같은 문구에 대해 다시 묻지 않습니다."
 }

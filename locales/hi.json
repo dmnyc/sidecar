@@ -3104,5 +3104,9 @@
   "Show profile pictures on zaps": "ज़ैप पर प्रोफ़ाइल तस्वीरें दिखाएँ",
   "Open wallet": "वॉलेट खोलें",
   "Name, npub, note, or #hashtag": "नाम, npub, note या #हैशटैग",
-  "Balance: {{amount}} sats": "बैलेंस: {{amount}} sats"
+  "Balance: {{amount}} sats": "बैलेंस: {{amount}} sats",
+  "wants to read your wallet’s recovery phrase": "आपके वॉलेट का रिकवरी फ़्रेज़ पढ़ना चाहता है",
+  "a recovery phrase": "रिकवरी फ़्रेज़",
+  "A recovery phrase": "एक रिकवरी फ़्रेज़",
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "जिसके पास यह फ़्रेज़ है, वह वॉलेट का सब कुछ ले सकता है। अनुमति तभी दें जब आप इस साइट पर वह वॉलेट इस्तेमाल करते हों या उसे यहाँ पुनर्स्थापित कर रहे हों। यह साइट इसी फ़्रेज़ के लिए फिर से नहीं पूछेगी।"
 }

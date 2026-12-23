@@ -3104,5 +3104,9 @@
   "Show profile pictures on zaps": "Profilképek megjelenítése a zapoknál",
   "Open wallet": "Tárca megnyitása",
   "Name, npub, note, or #hashtag": "Név, npub, note vagy #hashtag",
-  "Balance: {{amount}} sats": "Egyenleg: {{amount}} sat"
+  "Balance: {{amount}} sats": "Egyenleg: {{amount}} sat",
+  "wants to read your wallet’s recovery phrase": "szeretné elolvasni a tárcád helyreállítási kifejezését",
+  "a recovery phrase": "egy helyreállítási kifejezés",
+  "A recovery phrase": "Helyreállítási kifejezés",
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "Akié ez a kifejezés, az mindent elvihet a tárcából. Csak akkor engedélyezd, ha azt a tárcát ezen az oldalon használod, vagy itt állítod vissza. Ez az oldal ugyanerre a kifejezésre nem kérdez rá többet."
 }

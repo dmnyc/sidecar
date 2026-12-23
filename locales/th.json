@@ -2997,5 +2997,9 @@
   "Show profile pictures on zaps": "แสดงรูปโปรไฟล์ใน Zap",
   "Open wallet": "เปิดกระเป๋าเงิน",
   "Name, npub, note, or #hashtag": "ชื่อ, npub, note หรือ #แฮชแท็ก",
-  "Balance: {{amount}} sats": "ยอดคงเหลือ: {{amount}} sats"
+  "Balance: {{amount}} sats": "ยอดคงเหลือ: {{amount}} sats",
+  "wants to read your wallet’s recovery phrase": "ต้องการอ่านวลีกู้คืนกระเป๋าเงินของคุณ",
+  "a recovery phrase": "วลีกู้คืน",
+  "A recovery phrase": "วลีกู้คืน",
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "ใครก็ตามที่มีวลีนี้สามารถเอาทุกอย่างในกระเป๋าเงินไปได้ อนุญาตเฉพาะเมื่อคุณใช้กระเป๋าเงินนั้นบนเว็บไซต์นี้ หรือกำลังกู้คืนที่นี่ เว็บไซต์นี้จะไม่ถามอีกสำหรับวลีเดิม"
 }

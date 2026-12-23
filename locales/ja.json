@@ -2997,5 +2997,9 @@
   "Show profile pictures on zaps": "Zapにプロフィール画像を表示",
   "Open wallet": "ウォレットを開く",
   "Name, npub, note, or #hashtag": "名前、npub、note、#ハッシュタグ",
-  "Balance: {{amount}} sats": "残高：{{amount}} sats"
+  "Balance: {{amount}} sats": "残高：{{amount}} sats",
+  "wants to read your wallet’s recovery phrase": "ウォレットのリカバリーフレーズを読み取ろうとしています",
+  "a recovery phrase": "リカバリーフレーズ",
+  "A recovery phrase": "リカバリーフレーズ",
+  "Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.": "このフレーズを知っている人は、ウォレットの中身をすべて持ち出せます。このサイトでそのウォレットを使っている場合、またはここで復元している場合のみ許可してください。同じフレーズについて、このサイトは今後確認しません。"
 }
