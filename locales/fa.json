@@ -3096,5 +3096,12 @@
   "Backed up": "پشتیبان‌گیری شده",
   "Not backed up": "پشتیبان‌گیری نشده",
   "Couldn't check": "بررسی نشد",
-  "Backed up ✓": "پشتیبان‌گیری شده ✓"
+  "Backed up ✓": "پشتیبان‌گیری شده ✓",
+  "Balance in Overview": "موجودی در نمای کلی",
+  "Your balance in the account's Overview, when it is not pinned.": "موجودی شما در نمای کلی حساب، وقتی سنجاق نشده باشد.",
+  "Show balance in Overview": "نمایش موجودی در نمای کلی",
+  "Zap pictures": "تصویرهای Zap",
+  "Who zapped you, or who you zapped, in the wallet's history.": "چه کسی به شما Zap فرستاده یا شما به چه کسی فرستاده‌اید، در تاریخچهٔ کیف پول.",
+  "Show profile pictures on zaps": "نمایش تصویر نمایه روی Zapها",
+  "Open wallet": "باز کردن کیف پول"
 }

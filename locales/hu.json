@@ -3096,5 +3096,12 @@
   "Backed up": "Biztonsági mentés kész",
   "Not backed up": "Nincs biztonsági mentés",
   "Couldn't check": "Nem sikerült ellenőrizni",
-  "Backed up ✓": "Biztonsági mentés kész ✓"
+  "Backed up ✓": "Biztonsági mentés kész ✓",
+  "Balance in Overview": "Egyenleg az Áttekintésben",
+  "Your balance in the account's Overview, when it is not pinned.": "Az egyenleg a fiók Áttekintésében, ha nincs rögzítve.",
+  "Show balance in Overview": "Egyenleg megjelenítése az Áttekintésben",
+  "Zap pictures": "Képek a zapoknál",
+  "Who zapped you, or who you zapped, in the wallet's history.": "Ki zapelt Önnek, vagy kinek zapelt Ön, a tárca előzményeiben.",
+  "Show profile pictures on zaps": "Profilképek megjelenítése a zapoknál",
+  "Open wallet": "Tárca megnyitása"
 }

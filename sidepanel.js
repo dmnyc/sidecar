@@ -1302,6 +1302,12 @@
   let autoHideBalances = false;  // opt-in: does a reveal expire, or last until masked?
   let _balancePeekTimer = null;
   let pinBalanceBar = false;
+  // Settings → Wallet & payments → Balance in Overview. Off unless turned on. The open
+  // Overview registers its painter here, and every new balance or unit runs it.
+  let overviewBalance = false;
+  let paintOverviewBalance = () => {};
+  // Settings → Wallet & payments → Zap pictures. On unless turned off.
+  let zapPictures = true;
   // Off by default: the balance animations are part of what each theme IS, so they
   // ship on. This is the escape hatch for someone who wants them gone without
   // turning motion down system-wide (which the theme files already honor on their
@@ -1997,6 +2003,9 @@
     hideBalances = hideBalancesPref;
     autoHideBalances = !!(settings && settings.autoHideBalances);
     pinBalanceBar = !!(settings && settings.pinBalanceBar);
+    overviewBalance = !!(settings && settings.overviewBalance);
+    zapPictures = !(settings && settings.zapPictures === false);
+    repaintZapFaces();
     btcSweepOn = !!(settings && settings.btcSweep);
     reduceBalanceMotion = !!(settings && settings.reduceBalanceMotion);
     showOnThisDay = !(settings && settings.onThisDay === false);
@@ -14517,10 +14526,55 @@
     // Wallet row holds two mini status badges (connected / backed up).
     const walletVal = h('div', { className: 'account-stat-id-val wallet-status' });
 
+    // THE BALANCE, WHEN ASKED FOR. Hidden until the wallet is known to be connected, and while
+    // the pinned bar shows the same figure a few lines up. The figure is the one every other
+    // surface shows (balanceCache), in the unit they show, masked with them.
+    const balAmt = h('span', { className: 'overview-balance-amt', textContent: '···' });
+    const balUnit = h('span', { className: 'overview-balance-unit' });
+    const balBtn = h('button', { type: 'button', className: 'overview-balance', title: t('Open wallet') }, [balAmt, balUnit]);
+    balBtn.addEventListener('click', () => {
+      const tab = document.querySelector('.tab[data-tab="wallet"]');
+      if (tab) tab.click();
+    });
+    const balRow = idRow('coins', t('Balance'), h('div', { className: 'account-stat-id-val' }, [balBtn]));
+    balRow.hidden = true;
+    let walletConnected = false;
+    const cachedSats = () => (balanceCache && balanceCache.pubkey === pubkey ? balanceCache.sats : null);
+    // `asked`: a read has been tried, so a figure still missing is a dash and not on its way.
+    let balAsked = false;
+    const showBalance = () => {
+      const sats = cachedSats();
+      const parts = denomParts(sats);
+      balAmt.textContent = sats == null ? (balAsked ? '—' : '···') : parts.sym + parts.text;
+      balUnit.textContent = sats == null ? '' : parts.unit;
+    };
+    function paintBalance() {
+      balRow.hidden = !(overviewBalance && walletConnected && !pinBalanceBar);
+      if (balRow.hidden) return;
+      showBalance();
+    }
+    // Read under the pinned bar's rule: nothing in hand, or a minute old. A wallet that wakes
+    // a phone for every request is not asked from here at all; the Wallet tab asks it.
+    let balReading = false;
+    async function readBalance(force = false) {
+      if (balRow.hidden || balReading || drawer.classList.contains('collapsed')) return;
+      const have = cachedSats() != null;
+      if (have && !force && !pinnedNeedsFetch(true, balanceCache.ts)) return;
+      balReading = true;
+      try {
+        const { connection } = await call({ type: 'SIDECAR_GET_NWC' });
+        if (connection && !window.SidecarNWC.wakesByPush(connection)) await refreshWalletBalance();
+      } catch (_) {}
+      balReading = false;
+      balAsked = true;
+      paintBalance();
+    }
+
     const idSection = h('div', { className: 'account-stat-ids' }, [
       idRow('badge-check', 'NIP-05', nip05Val),
       idRow('zap', t('Lightning'), lud16Val),
       idRow('wallet', t('Wallet'), walletVal),
+      balRow,
     ]);
 
     // Profile link.
@@ -14672,6 +14726,10 @@
         // first, or badges and "Add wallet" links pile up one per refresh.
         walletVal.replaceChildren();
         walletVal.classList.remove('account-stat-dim');
+        walletConnected = !!has;
+        paintOverviewBalance = () => { if (drawer.isConnected) { paintBalance(); readBalance(); } };
+        paintBalance();
+        readBalance(force);
         if (!has) {
           const link = h('button', { className: 'account-stat-add-link', textContent: t('Add wallet →') });
           link.addEventListener('click', () => {
@@ -16764,6 +16822,8 @@
     $('livevideo-toggle').checked = settings.liveVideoEnabled !== false;
     $('musicstatus-toggle').checked = settings.musicStatusEnabled === true;
     $('pinbalance-toggle').checked = settings.pinBalanceBar === true; // default off
+    $('overviewbalance-toggle').checked = settings.overviewBalance === true; // default off
+    $('zappictures-toggle').checked = settings.zapPictures !== false; // default on
     $('btc-sweep-toggle').checked = settings.btcSweep === true; // default off — nothing is looked up until it is on
     $('large-send-sats').value = String(resolveLargeSendSats(settings));
     $('hidebalance-toggle').checked = settings.hideBalances === true; // default off
@@ -25137,6 +25197,9 @@
     hideBalances = hideBalancesPref;
     autoHideBalances = !!settings.autoHideBalances;
     pinBalanceBar = !!settings.pinBalanceBar;
+    overviewBalance = !!settings.overviewBalance;
+    zapPictures = settings.zapPictures !== false;
+    repaintZapFaces();
     btcSweepOn = !!settings.btcSweep;
     reduceBalanceMotion = !!settings.reduceBalanceMotion;
     showOnThisDay = settings.onThisDay !== false;
@@ -29636,6 +29699,7 @@
     const sats = balanceCache && balanceCache.pubkey === (state && state.activePubkey) ? balanceCache.sats : null;
     const parts = denomParts(sats);
     paintBalanceEl($('pinned-balance-amt'), parts, 'pinned-fiat-sym');
+    paintOverviewBalance();
     const cardBal = document.querySelector('.wallet-balance');
     if (btcJokeShowing(cardBal)) return; // the joke's own timer repaints the card
     paintBalanceEl(cardBal, parts, 'wallet-fiat-sym');
@@ -29694,6 +29758,7 @@
     const wt = $('tab-wallet');
     if (wt) wt.classList.toggle('wallet-pinned', pinBalanceBar); // hide/show the wallet's own balance card
     renderPinnedBalanceBar();
+    paintOverviewBalance();
   }
 
   // Keep the two hide-balances affordances (bar eye + wallet-card eye) in sync.
@@ -29889,6 +29954,7 @@
       const changed = !balanceCache || balanceCache.sats !== newSats;
       balanceCache = { pubkey: state.activePubkey, sats: newSats, ts: Date.now() };
       clearBalanceError(newSats);
+      paintOverviewBalance();
       if (changed || force) {
         // Paint in the active denomination, so a live update doesn't silently snap
         // the display back to sats while the user is reading BTC or fiat.
@@ -29923,14 +29989,16 @@
     if (nwcPollTimer) { clearInterval(nwcPollTimer); nwcPollTimer = null; }
   }
 
-  // Whether a balance is in front of the user: the panel is showing, and either the Wallet
-  // tab or the pinned bar is. A poll for a figure nobody can see is a request for nothing.
+  // Whether a balance is in front of the user: the panel is showing, and the Wallet tab, the
+  // pinned bar or the Overview's balance row is. A poll for a figure nobody can see is a request for nothing.
   function balanceOnScreen() {
     if (document.visibilityState !== 'visible') return false;
     const tab = document.querySelector('.tab.active');
     if (tab && tab.dataset.tab === 'wallet') return true;
     const bar = $('pinned-balance');
-    return !!bar && !bar.classList.contains('hidden');
+    if (bar && !bar.classList.contains('hidden')) return true;
+    const row = document.querySelector('.overview-balance');
+    return !!row && row.offsetParent !== null;
   }
 
   const NWC_POLL_MS = 60000;
@@ -31459,7 +31527,8 @@
   // swap: the plain arrow disc is a better row than a wall of identical placeholders.
   function showZapFace(iconEl, incoming, rec) {
     if (!iconEl || !rec || !rec.picture) return;
-    if (iconEl.dataset.face === rec.picture) return;
+    zapFaces.set(iconEl, { incoming, rec }); // kept with pictures off, for turning them back on
+    if (!zapPictures || iconEl.dataset.face === rec.picture) return;
     iconEl.dataset.face = rec.picture;
     iconEl.innerHTML = '';
     iconEl.classList.add('has-av');
@@ -31467,6 +31536,20 @@
     const dir = h('span', { className: 'tx-dir' });
     dir.append(icon(incoming ? 'arrow-down' : 'arrow-up'));
     iconEl.append(dir);
+  }
+  const zapFaces = new WeakMap();
+
+  // The setting changed: the rows on screen follow it without a reload of the history.
+  function repaintZapFaces() {
+    document.querySelectorAll('.tx-icon').forEach((el) => {
+      const face = zapFaces.get(el);
+      if (!face) return;
+      if (zapPictures) { showZapFace(el, face.incoming, face.rec); return; }
+      if (!el.dataset.face) return;
+      delete el.dataset.face;
+      el.classList.remove('has-av');
+      el.replaceChildren(icon(face.incoming ? 'arrow-down' : 'arrow-up'));
+    });
   }
 
   function txRow(tx, metaMap) {
@@ -33577,6 +33660,17 @@
     pinBalanceBar = e.target.checked;
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { pinBalanceBar: e.target.checked } });
     syncPinControls();
+  });
+
+  $('overviewbalance-toggle').addEventListener('change', async (e) => {
+    overviewBalance = e.target.checked;
+    await call({ type: 'SIDECAR_SET_SETTINGS', settings: { overviewBalance } });
+    paintOverviewBalance();
+  });
+  $('zappictures-toggle').addEventListener('change', async (e) => {
+    zapPictures = e.target.checked;
+    await call({ type: 'SIDECAR_SET_SETTINGS', settings: { zapPictures } });
+    repaintZapFaces();
   });
 
   $('wot-rebuild').addEventListener('click', async (e) => {

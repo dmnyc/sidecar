@@ -1977,6 +1977,7 @@ html[dir="rtl"] .modal-sheet > .modal-eyebrow { letter-spacing: 0; }
   padding: 7px 0;
   border-top: 1px solid var(--border);
 }
+.account-stat-id[hidden] { display: none; }
 .account-stat-ic {
   width: 14px; height: 14px;
   color: var(--muted);
@@ -2016,6 +2017,23 @@ html[dir="rtl"] .modal-sheet > .modal-eyebrow { letter-spacing: 0; }
    which is the panel's rule for prose in a row. The full value is its title. */
 .account-stat-id-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account-stat-id-val .nip05-badge svg { width: 12px; height: 12px; }
+/* The balance row: a button in the value's own type, opening the wallet. The figure's box is
+   at least as wide as the four discs that stand in for it while balances are hidden. */
+.overview-balance {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.overview-balance:hover { color: var(--gold); }
+.overview-balance-amt { min-width: 2.6em; text-align: end; font-variant-numeric: tabular-nums; }
+.overview-balance-unit { color: var(--muted); font-weight: 400; }
 /* Wallet status badges with colored check/X */
 .wallet-status {
   gap: 2px 10px;
@@ -6071,6 +6089,7 @@ html.reduce-balance-motion.compose-overlay .compose-sheet { animation: none; }
 .balances-hidden .wallet-balance,
 .balances-hidden .tx-amt,
 .balances-hidden .pinned-balance-amt,
+.balances-hidden .overview-balance-amt,
 .balances-hidden .btc-sweep-amt {
   position: relative;
   visibility: hidden;
@@ -6078,6 +6097,7 @@ html.reduce-balance-motion.compose-overlay .compose-sheet { animation: none; }
 .balances-hidden .wallet-balance::after,
 .balances-hidden .tx-amt::after,
 .balances-hidden .pinned-balance-amt::after,
+.balances-hidden .overview-balance-amt::after,
 .balances-hidden .btc-sweep-amt::after {
   content: '••••';
   visibility: visible;

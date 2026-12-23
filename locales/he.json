@@ -3203,5 +3203,12 @@
   "Backed up": "מגובה",
   "Not backed up": "לא מגובה",
   "Couldn't check": "לא ניתן היה לבדוק",
-  "Backed up ✓": "מגובה ✓"
+  "Backed up ✓": "מגובה ✓",
+  "Balance in Overview": "יתרה בסקירה",
+  "Your balance in the account's Overview, when it is not pinned.": "היתרה שלכם בסקירת החשבון, כשהיא לא מוצמדת.",
+  "Show balance in Overview": "הצגת היתרה בסקירה",
+  "Zap pictures": "תמונות ב-Zaps",
+  "Who zapped you, or who you zapped, in the wallet's history.": "מי שלח לכם Zap, או למי שלחתם, בהיסטוריית הארנק.",
+  "Show profile pictures on zaps": "הצגת תמונות פרופיל ב-Zaps",
+  "Open wallet": "פתיחת הארנק"
 }
