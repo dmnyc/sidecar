@@ -63,9 +63,9 @@ test('a refused request still records no id, because nothing was signed', () => 
 test('the id survives into storage', () => {
   // logActivity persists the whole entry; a sanitizer that dropped unknown fields
   // would silently undo all of this.
-  const at = bg.indexOf('async function logActivity(');
+  const at = bg.indexOf('function logActivity(');
   const fn = bg.slice(at, bg.indexOf('\n}', at));
-  assert.match(fn, /cur\.unshift\(entry\)/, 'the entry is stored as given');
+  assert.match(fn, /\[entry, \.\.\.cur\]/, 'the entry is stored as given');
   assert.doesNotMatch(fn, /id:/, 'and not field-by-field, so nothing needs updating here');
 });
 

@@ -383,11 +383,18 @@ const OWNER_ACTIVITY_SKIP_KINDS = new Set([
   27235, // NIP-98 HTTP auth
   31234, // NIP-37 encrypted relay drafts
 ]);
-async function logActivity(entry) {
-  const cur = (await sget(ACTIVITY_KEY))[ACTIVITY_KEY] || [];
-  cur.unshift(entry);
-  if (cur.length > ACTIVITY_MAX) cur.length = ACTIVITY_MAX;
-  await sset({ [ACTIVITY_KEY]: cur });
+// One change at a time: two entries written at once each read the same list, and the second
+// write dropped the first one's entry.
+let activityTurn = Promise.resolve();
+function changeActivity(fn) {
+  const run = activityTurn.then(async () => {
+    await sset({ [ACTIVITY_KEY]: fn((await sget(ACTIVITY_KEY))[ACTIVITY_KEY] || []) });
+  });
+  activityTurn = run.catch(() => {});
+  return run;
+}
+function logActivity(entry) {
+  return changeActivity((cur) => [entry, ...cur].slice(0, ACTIVITY_MAX));
 }
 
 // ---- NIP-78 settings sync metadata (sidecar_settings_sync) ----
@@ -1147,10 +1154,17 @@ function popupPlacement(originWindowId) {
 function createPopup(url, originWindowId) {
   return new Promise((resolve) => {
     popupPlacement(originWindowId).then(({ left, top }) => {
-      chrome.windows.create({ url, type: 'popup', width: POPUP_W, height: POPUP_H, left, top, focused: true }, (win) => {
+      const open = (at, then) => chrome.windows.create({ url, type: 'popup', width: POPUP_W, height: POPUP_H, ...at, focused: true }, (win) => {
+        then(win, chrome.runtime.lastError);
+      });
+      const done = (win, err) => {
+        if (!win) dlog('error', 'queue', 'the approval window did not open', { error: err && err.message });
         popupWindowId = win ? win.id : null;
         resolve();
-      });
+      };
+      // Chrome refuses a place that is mostly off the screen, as when the page's window hangs off
+      // an edge. Then let it choose the place: a card nobody sees cannot be answered.
+      open({ left, top }, (win, err) => (win ? done(win) : open({}, done)));
     });
   });
 }
@@ -1166,8 +1180,11 @@ function navigatePopup(url, originWindowId) {
         const upd = { focused: true };
         if (left != null) upd.left = left;
         if (top != null) upd.top = top;
-        chrome.windows.update(popupWindowId, upd);
-        resolve(true);
+        chrome.windows.update(popupWindowId, upd, () => {
+          // Refused for its place, as in createPopup: still bring it to the front.
+          if (chrome.runtime.lastError) chrome.windows.update(popupWindowId, { focused: true }, () => void chrome.runtime.lastError);
+          resolve(true);
+        });
       });
     });
   });
@@ -5876,8 +5893,7 @@ async function handleControl(message, sender, sendResponse) {
           if (windows[message.pubkey]) { delete windows[message.pubkey]; await sset({ [AUTOZAP_WINDOW_KEY]: windows }); }
         }
         await clearSettingsSyncForPubkey(message.pubkey);
-        const acts = (await sget(ACTIVITY_KEY))[ACTIVITY_KEY] || [];
-        await sset({ [ACTIVITY_KEY]: acts.filter((e) => e.pubkey !== message.pubkey) });
+        await changeActivity((acts) => acts.filter((e) => e.pubkey !== message.pubkey));
         break;
       }
       case 'SIDECAR_RENAME_ACCOUNT':
@@ -5906,7 +5922,17 @@ async function handleControl(message, sender, sendResponse) {
       case 'SIDECAR_CHANGE_PIN':
         // changePin verifies the old PIN itself (and works from either lock
         // state); guardPinAttempt adds the shared throttle/wipe accounting.
-        result = await guardPinAttempt(() => KS.changePin(message.oldPin, message.newPin));
+        result = await guardPinAttempt(async () => {
+          const wasLocked = KS.isLocked(); // it can lock while the form is open
+          const changed = await KS.changePin(message.oldPin, message.newPin);
+          if (!wasLocked) return changed;
+          // changePin opens the keystore without loading the accounts, which would count as
+          // unlocked and sign nothing. Unlock it properly.
+          const state = await KS.unlock(message.newPin);
+          bumpAutoLock();
+          chrome.runtime.sendMessage({ type: 'SIDECAR_EVENT', event: 'unlocked' }).catch(() => {});
+          return state;
+        });
         break;
       case 'SIDECAR_VERIFY_PIN':
         // Step-up re-auth for sensitive ops (reveal nsec/NWC, publish profile).
@@ -6612,7 +6638,8 @@ async function handleControl(message, sender, sendResponse) {
         await KINDS.clearAll();
         await BUDGETS.clearAll();
         await ssetSession({ [WEBLN_READ_GRANT_KEY]: {} });
-        await sset({ [SITE_ACCTS_KEY]: {}, [SITE_AUTHZ_KEY]: {}, [SITE_ALWAYS_ACTIVE_KEY]: {}, [SITE_INVOICES_DISABLED_KEY]: {}, [SECRET_RELEASE_KEY]: {}, [ACTIVITY_KEY]: [] });
+        await sset({ [SITE_ACCTS_KEY]: {}, [SITE_AUTHZ_KEY]: {}, [SITE_ALWAYS_ACTIVE_KEY]: {}, [SITE_INVOICES_DISABLED_KEY]: {}, [SECRET_RELEASE_KEY]: {} });
+        await changeActivity(() => []);
         // The short approve windows end with everything else: the in-memory app-data,
         // decrypt and login-burst windows, and any timed Auto-sign window.
         contentGrants.clear();
@@ -6641,9 +6668,7 @@ async function handleControl(message, sender, sendResponse) {
       }
       case 'SIDECAR_CLEAR_ACTIVITY': {
         const me = await KS.getActivePubkey();
-        const all = (await sget(ACTIVITY_KEY))[ACTIVITY_KEY] || [];
-        const kept = all.filter((e) => e.pubkey !== me);
-        await sset({ [ACTIVITY_KEY]: kept });
+        await changeActivity((all) => all.filter((e) => e.pubkey !== me));
         result = [];
         break;
       }
