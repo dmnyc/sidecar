@@ -197,6 +197,14 @@ async function setSiteAccount(host, pubkey) {
   all[host] = pubkey;
   await sset({ [SITE_ACCTS_KEY]: all });
 }
+// A payment or a wallet read pairs a site that has no account yet, and never moves one that
+// has. Its account was worked out when it began, and the person may have picked another for the
+// site since: on this payment's own card, on another one, or in the panel.
+async function pairSiteIfUnpaired(host, pubkey) {
+  const bound = await getSiteAccount(host);
+  if (bound && (await KS.hasAccount(bound))) return;
+  await setSiteAccount(host, pubkey);
+}
 async function clearSiteAccount(host) {
   const all = (await sget(SITE_ACCTS_KEY))[SITE_ACCTS_KEY] || {};
   delete all[host];
@@ -1939,15 +1947,17 @@ function recallSealed(host, pubkey, ciphertext) {
 // which secrets each site has held, per account: one it encrypted itself, or one the user
 // allowed once. Only a fingerprint is kept, a SHA-256 of host, account and the decrypted
 // text, never the text; for the account's own wallet on a site it logged into, the mark
-// SECRET_RELEASE_WALLET covers all of them (see walletHere). A different secret, another
+// SECRET_RELEASE_WALLET covers all of them, and only the user's Allow sets it (see walletHere):
+// a site that encrypted one wallet holds that one, not the others. A different secret, another
 // site or another account still asks, and forgetting the site, blocking it or removing
 // the account forgets these too.
 const SECRET_RELEASE_KEY = 'sidecar_secret_releases';
 const SECRET_RELEASE_PER_PAIR = 16;
 const SECRET_RELEASE_PAIRS = 256;
 // Stored in a pair's list in place of a fingerprint: the site may read this account's own
-// wallet connections (the calm card's Allow, or a wallet it saved itself).
-const SECRET_RELEASE_WALLET = 'wallet';
+// wallet connections, by the calm card's Allow. Versions up to 1.21.1 stored 'wallet' here
+// without asking, so that mark is no longer read and those sites are asked about once.
+const SECRET_RELEASE_WALLET = 'own-wallets';
 // The cards already on screen, so reads made at the same moment wait on one answer.
 const secretReleasesAsking = new Map();
 
@@ -1970,7 +1980,10 @@ async function rememberSecretRelease(host, pubkey, fp) {
   const list = (Array.isArray(m[k]) ? m[k] : []).filter((x) => x !== fp);
   list.push(fp);
   delete m[k]; // re-added last, so the oldest pair is the first key
-  m[k] = list.slice(-SECRET_RELEASE_PER_PAIR);
+  // The user's Allow for the account's wallets is never pushed out by what a site encrypts.
+  const kept = list.slice(-SECRET_RELEASE_PER_PAIR);
+  if (list.includes(SECRET_RELEASE_WALLET) && !kept.includes(SECRET_RELEASE_WALLET)) kept[0] = SECRET_RELEASE_WALLET;
+  m[k] = kept;
   const keys = Object.keys(m);
   for (const old of keys.slice(0, Math.max(0, keys.length - SECRET_RELEASE_PAIRS))) delete m[old];
   await sset({ [SECRET_RELEASE_KEY]: m });
@@ -2711,13 +2724,15 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
       // and any secret on a site this account never logged into.
       const walletHere = !!decryptedSecret && decryptedSecret.kind === 'wallet' &&
         isSelfPeer && hostAuthorized;
-      const releaseFp = !decryptedSecret ? ''
-        : walletHere ? SECRET_RELEASE_WALLET
-        : await secretFingerprint(host, activePubkey, result);
+      const ownFp = decryptedSecret ? await secretFingerprint(host, activePubkey, result) : '';
+      const releaseFp = walletHere ? SECRET_RELEASE_WALLET : ownFp;
+      // This very text, held before, or covered by the Allow for the account's wallets.
+      const released = !!decryptedSecret &&
+        ((await hasSecretRelease(host, activePubkey, ownFp)) || (walletHere && (await hasSecretRelease(host, activePubkey, releaseFp))));
       const releaseKey = host + '|' + activePubkey + '|' + releaseFp;
       // A read of the same secret already on a card waits on that card's answer.
-      let asking = decryptedSecret ? secretReleasesAsking.get(releaseKey) : null;
-      if (decryptedSecret && !asking && !(await hasSecretRelease(host, activePubkey, releaseFp))) {
+      let asking = decryptedSecret && !released ? secretReleasesAsking.get(releaseKey) : null;
+      if (decryptedSecret && !released && !asking && !(await hasSecretRelease(host, activePubkey, releaseFp))) {
         // Looked again after the await: another read may have put the card up meanwhile.
         asking = secretReleasesAsking.get(releaseKey);
         if (!asking) {
@@ -2786,16 +2801,13 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
       }
     }
     // A secret the site just encrypted is one it already holds: reading it back later is
-    // not asked about (see SECRET_RELEASE_KEY). A wallet it saved for this account marks the
-    // site as one that uses your wallet, so the calm card has nothing to ask either.
+    // not asked about (see SECRET_RELEASE_KEY). That is this text alone: a trusted site
+    // encrypts without a card, so it must not earn a read of anything it did not supply.
     const sealedSecretKind = SEAL_METHODS.has(method) && typeof result === 'string' && params &&
       typeof params.plaintext === 'string' ? POLICY.findEmbeddedSecret(params.plaintext) : null;
     if (sealedSecretKind) {
       try {
         await rememberSecretRelease(host, activePubkey, await secretFingerprint(host, activePubkey, params.plaintext));
-        if (sealedSecretKind.kind === 'wallet' && isSelfPeer) {
-          await rememberSecretRelease(host, activePubkey, SECRET_RELEASE_WALLET);
-        }
       } catch (_) {}
     }
     // An app that encrypts something is usually about to ask us to sign the event
@@ -3155,7 +3167,8 @@ async function handleWeblnRpc(method, params, host, sendResponse, originWindowId
     sendResponse({ ok: true, result });
     // Fire-and-forget: the binding is useful but must never be able to cost the page
     // its answer. A failure here is invisible and self-heals on the next request.
-    setSiteAccount(host, pubkey).catch(() => {});
+    // Not for a payment, which does its own pairing: only it knows what was picked on the card.
+    if (method !== 'sendPayment') pairSiteIfUnpaired(host, pubkey).catch(() => {});
   } catch (e) {
     sendResponse({ ok: false, error: e.message });
   }
@@ -4232,7 +4245,7 @@ async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, 
     // A pick made on the card was dealt with when it was approved: a one-time pick leaves the
     // site paired with the account it had, and "all further payments" paired it then. Only a
     // payment the card did not change binds here, as it always did.
-    if (!switchedPayer && !(opts && opts.bind === false)) await setSiteAccount(host, pubkey);
+    if (!switchedPayer && !(opts && opts.bind === false)) await pairSiteIfUnpaired(host, pubkey);
   });
   logActivity({ ts: Date.now(), host, method: 'webln.sendPayment', amountSats: sats, pubkey });
   // Tell an open side panel to refresh its balance/history, and retire the payment
@@ -4402,7 +4415,7 @@ async function payKeysendLocked(ks, host, pubkey, originWindowId, origin, askedA
         message: boost.message,
       });
     }
-    await setSiteAccount(host, pubkey);
+    await pairSiteIfUnpaired(host, pubkey);
   });
   logActivity({ ts: Date.now(), host, method: 'webln.keysend', amountSats: ks.sats, pubkey });
   chrome.runtime.sendMessage({ type: 'SIDECAR_EVENT', event: 'walletChanged' }).catch(() => {});

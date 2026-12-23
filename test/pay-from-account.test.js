@@ -32,8 +32,8 @@ const C = 'c'.repeat(64); // an account with no wallet
 const INVOICE = 'lnbc10n1pjtest';
 
 // Everything payInvoiceLocked touches, recorded.
-function harness(decide, wallet) {
-  const calls = { wallets: [], prompts: [], bound: [], budgets: [], relax: [], logged: [], binding: A, order: [] };
+function harness(decide, wallet, binding = A) {
+  const calls = { wallets: [], prompts: [], bound: [], budgets: [], relax: [], logged: [], binding, order: [] };
   const accounts = [{ pubkey: A, name: 'Alice' }, { pubkey: B, name: 'Bob' }, { pubkey: C, name: 'Cara' }];
   const wallets = new Set([A, B]);
   const ctx = vm.createContext({
@@ -53,13 +53,17 @@ function harness(decide, wallet) {
       isLocked: () => false,
       getState: async () => ({ accounts }),
       hasNwc: async (pk) => wallets.has(pk),
+      hasAccount: async (pk) => accounts.some((a) => a.pubkey === pk),
+      ensureLoaded: async () => {}, isInitialized: async () => true, getActivePubkey: async () => A,
     },
+    PERMS: { getLevel: async () => 'ask' }, weblnReadGate: async () => { if (wallet && wallet.readGate) await wallet.readGate(); },
+    msatToSat: (n) => n / 1000, withPayLock: (pk, fn) => fn(), withInvoice: (inv, fn) => fn(),
     openPrompt: async (data) => { calls.prompts.push(data); return decide(data); },
     renderGraduated() {}, renderRelaxHint() {},
     getSwNwc: async (pk) => {
       if (!wallets.has(pk)) return null;
       calls.wallets.push(pk); calls.order.push('wallet');
-      return { payInvoice: async () => { if (wallet && wallet.refuses) { const e = new Error('The transaction requested was not found.'); e.walletDenied = true; throw e; } return { preimage: 'ff' }; } };
+      return { getBalance: async () => ({ balance: 5000 }), payInvoice: async () => { if (wallet && wallet.refuses) { const e = new Error('The transaction requested was not found.'); e.walletDenied = true; throw e; } return { preimage: 'ff' }; } };
     },
     payAndConfirm: async (c, o) => { const r = await o.send(); return r; },
     bolt11PaymentHash: () => '', bolt11Description: () => '', bolt11HasDescriptionHash: () => false, bolt11Payee: () => '',
@@ -73,8 +77,13 @@ function harness(decide, wallet) {
     tellPanelPayment() {}, // the payment bar's broadcast (#495), once that exists
     explainRefusal: async (e) => e, // the refusal wording (separate change), once that exists
   });
+  ctx.resolveSiteAccount = async () => calls.binding || A;
+  ctx.payInvoiceCore = (inv, host, pk, memo, win, auto, opts) => ctx.pay(inv, host, pk, memo, win, auto, opts);
+  vm.runInContext(['async function pairSiteIfUnpaired(', 'async function weblnSendPayment(', 'async function handleWeblnRpc('].map(lift).join('\n') + '\nthis.rpc = handleWeblnRpc;', ctx);
   vm.runInContext(lift('function payFromChoice(') + '\n' + lift('async function payInvoiceLocked(') + '\nthis.pay = payInvoiceLocked; this.payFromChoice = payFromChoice;', ctx);
-  return { ctx, calls, pay: (opts) => ctx.pay(INVOICE, 'shop.example', A, undefined, undefined, false, opts) };
+  // What a page's window.webln call runs.
+  const rpc = (method, params = {}) => new Promise((res) => ctx.rpc(method, params, 'shop.example', res));
+  return { ctx, calls, rpc, pay: (opts) => ctx.pay(INVOICE, 'shop.example', A, undefined, undefined, false, opts) };
 }
 const settle = () => new Promise((r) => setTimeout(r, 5));
 
@@ -90,7 +99,7 @@ test('no pick: the site\'s own account pays and stays bound, as before', async (
   const h = harness(() => ({ action: 'once' }));
   await h.pay(); await settle();
   assert.deepEqual(h.calls.wallets, [A]);
-  assert.deepEqual(h.calls.bound, [['shop.example', A]]);
+  assert.equal(h.calls.binding, A);
   assert.equal(h.calls.logged[0].pubkey, A);
 });
 
@@ -144,7 +153,7 @@ test('a pick the card did not offer pays as the site\'s own account', async () =
     const h = harness(() => ({ action: 'once', payFromPubkey: bad, bindPayer: true }));
     await h.pay(); await settle();
     assert.deepEqual(h.calls.wallets, [A], 'a decision naming ' + String(bad) + ' must not change who pays');
-    assert.deepEqual(h.calls.bound, [['shop.example', A]], 'and must not bind to it');
+    assert.equal(h.calls.binding, A, 'and must not bind to it');
   }
 });
 
@@ -291,4 +300,48 @@ test('the keep-this-account line is left-aligned beside its box, on the panel an
     assert.match(rule[0], /text-align:\s*start/, name + ': the words are not left-aligned');
     assert.match(rule[0], /align-items:\s*flex-start/, name + ': the box is not on the first line');
   }
+});
+
+// ---- through the page's own window.webln call ----
+
+test('"all further payments" lasts after the page has its answer', async () => {
+  const h = harness((d) => ({ action: 'once', ...(d.payerPubkey === A ? { payFromPubkey: B, bindPayer: true } : {}) }));
+  assert.equal((await h.rpc('sendPayment', { paymentRequest: INVOICE })).ok, true); await settle();
+  assert.equal(h.calls.binding, B, 'the site went back to the account it started with');
+  assert.equal((await h.rpc('sendPayment', { paymentRequest: INVOICE })).ok, true); await settle();
+  assert.deepEqual(h.calls.wallets, [B, B], 'the next payment came from the wrong wallet');
+});
+
+test('a one-time pick through the page leaves the pairing as it was, or absent', async () => {
+  for (const before of [A, null]) {
+    const h = harness(() => ({ action: 'once', payFromPubkey: B }), undefined, before);
+    await h.rpc('sendPayment', { paymentRequest: INVOICE }); await settle();
+    assert.deepEqual(h.calls.wallets, [B]);
+    assert.equal(h.calls.binding, before);
+  }
+});
+
+test('a first payment pairs a site that had no account', async () => {
+  const h = harness(() => ({ action: 'once' }), undefined, null);
+  await h.rpc('sendPayment', { paymentRequest: INVOICE }); await settle();
+  assert.equal(h.calls.binding, A);
+});
+
+test('a request begun before the choice does not undo it', async () => {
+  // A second payment already waiting, answered after the first one moved the site.
+  let release; const waiting = new Promise((r) => { release = r; });
+  let n = 0;
+  const h = harness(() => (n++ === 0 ? { action: 'once', payFromPubkey: B, bindPayer: true } : waiting.then(() => ({ action: 'once' }))));
+  const first = h.rpc('sendPayment', { paymentRequest: INVOICE });
+  const second = h.rpc('sendPayment', { paymentRequest: INVOICE });
+  await first; await settle(); release(); await second; await settle();
+  assert.equal(h.calls.binding, B, 'the waiting payment took the site back');
+
+  // A balance read whose card was still up.
+  let answer; const card = new Promise((r) => { answer = r; });
+  const g = harness(() => ({ action: 'once', payFromPubkey: B, bindPayer: true }), { readGate: () => card });
+  const read = g.rpc('getBalance'); await settle();
+  await g.rpc('sendPayment', { paymentRequest: INVOICE }); await settle();
+  answer(); assert.equal((await read).ok, true); await settle();
+  assert.equal(g.calls.binding, B, 'the balance read took the site back');
 });

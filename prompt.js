@@ -1478,10 +1478,12 @@
     const rows = (accts, chosenPk_, onPick, group) => {
       const g = document.createElement('div');
       g.className = 'acct-menu-group';
-      const head = document.createElement('div');
-      head.className = 'acct-menu-head';
-      head.textContent = group;
-      g.append(head);
+      if (group) {
+        const head = document.createElement('div');
+        head.className = 'acct-menu-head';
+        head.textContent = group;
+        g.append(head);
+      }
       accts.forEach((a) => {
         const isChosen = chosenPk_ != null && a.pubkey === chosenPk_;
         const row = document.createElement('button');
@@ -1511,12 +1513,18 @@
     // stays open.
     if (list.length && detachTargets !== 'ALL') {
       els.switchMenu.append(rows(list, chosenPk, (a) => {
-        chosenPubkey = a.pubkey === data.activePubkey ? null : a.pubkey;
+        if (isPayment && data.payerPubkey) {
+          // Paying from this account; the card's own account is "no pick".
+          payFrom = a.pubkey === data.payerPubkey ? null : a.pubkey;
+          els.bindPayerBox.checked = false;
+        } else {
+          chosenPubkey = a.pubkey === data.activePubkey ? null : a.pubkey;
+        }
         els.switchMenu.classList.add('hidden');
         buildAccountCapsule();
         renderGraduated();
         renderRelaxHint();
-      }, tSec('Signed in here')));
+      }, isPayment ? '' : tSec('Signed in here'))); // the accounts to pay from need no heading, as in the panel
     }
     // Group 2 — the detach escape. Choosing cancels the request and makes that
     // account active; the background throws, so this never signs.
