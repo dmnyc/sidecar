@@ -36696,12 +36696,23 @@
     call({ type: 'SIDECAR_SET_SETTINGS', settings: { settingsSectionsOpen } }).catch(() => {});
   }
 
+  // Opening one section folds another, and when that one was above, everything under it moves
+  // up: the section just pressed could end up off the top of the screen. Bring its heading to
+  // the top, unless the whole section is already in view.
+  function showSettingsSection(section) {
+    const view = section.closest('.content').getBoundingClientRect();
+    const box = section.getBoundingClientRect();
+    if (box.top < view.top || box.bottom > view.bottom) section.scrollIntoView({ block: 'start' });
+  }
+
   // Deep links (the auto-lock notice's "Auto-lock settings") land on a control the
   // collapsed map would bury. Expanding here is arrival, not arrangement, so it
   // isn't persisted; it still obeys the accordion rule.
   function openSettingsSection(key) {
-    if (!document.querySelector('#view-settings .settings-section[data-section="' + key + '"]')) return;
+    const section = document.querySelector('#view-settings .settings-section[data-section="' + key + '"]');
+    if (!section) return;
     applyAccordion(key, true);
+    showSettingsSection(section);
   }
 
   // A section whose every block is hidden goes away entirely — the Developer
@@ -36721,6 +36732,7 @@
       btn.addEventListener('click', () => {
         const key = btn.closest('.settings-section').dataset.section;
         setSettingsSection(key, !settingsSectionsOpen[key]);
+        if (settingsSectionsOpen[key]) showSettingsSection(btn.closest('.settings-section'));
       });
     });
     let stored = {};
