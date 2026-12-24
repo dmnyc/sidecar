@@ -378,6 +378,9 @@
     // Amiens' song in Act II, scene 7; the play was first printed in the First Folio (1623).
     // Three lines of verse run together as one sentence. A writer the list did not already have.
     { text: 'Blow, blow, thou winter wind, thou art not so unkind as man’s ingratitude.', who: 'William Shakespeare, 1623' },
+    // 1.22.0. Checked against the Project Gutenberg text of The Wonderful Wizard of Oz (eBook
+    // 55), chapter 4, Dorothy to the Scarecrow. A writer the list did not already have.
+    { text: 'There is no place like home.', who: 'L. Frank Baum, 1900' },
   ];
 
   // NEVER THE SAME ONE TWICE RUNNING. Independent draws from a short list collide often
