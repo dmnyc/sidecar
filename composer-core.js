@@ -168,6 +168,12 @@ window.SidecarCore = (function () {
     'user-x': '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="18" y1="8" x2="23" y2="13"></line><line x1="23" y1="8" x2="18" y2="13"></line>',
     'file-text': '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline>',
     mail: '<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline>',
+    // More options sheet rows: proof-of-work shield, send countdown clock, optional
+    // host-provided schedule calendar, and row chevron.
+    shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>',
+    clock: '<circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>',
+    calendar: '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>',
+    'chevron-right': '<polyline points="9 18 15 12 9 6"></polyline>',
     // Solid twin of message-circle. At 14px the stroked balloon reads thin and washes
     // out; filled, it carries the same weight as the zap bolt beside it.
     'message-filled': '<path d="M12 3C6.5 3 2 6.75 2 11.25c0 2.3 1.18 4.38 3.07 5.86L4 21.5l4.66-2.06c1.05.27 2.17.41 3.34.41 5.5 0 10-3.75 10-8.6S17.5 3 12 3z"></path>',
@@ -499,7 +505,7 @@ window.SidecarCore = (function () {
       renderNotePreview, uploadMedia, minePow, powCancel,
       resolveClient, showPostCountdown, splitGlyphs, ironDiceStyle,
       resolveQuotePreviews, sha256Hex, glyphBeat, relTime, quoteSnippet, firstQuoteImage,
-      powSetting, postCountdownSetting,
+      powSetting, postCountdownSetting, savePostCountdownSetting,
       // The panel calls these directly as well as through renderNotePreview: the about
       // box resolves its own mentions, a quote preview needs embedRef, a reply's context
       // strip renders with renderNoteText, the web-comment sheet draws its own link card,
@@ -6448,6 +6454,9 @@ window.SidecarCore = (function () {
         // published elsewhere carries the same t tags the note would have.
         ...body.t,
         ...imetaTagsForMedia(media, { videoImeta: o.videoImeta, blurhash: o.blurhash }),
+        // Marked sensitive (NIP-36), as Post would mark it, so the flag survives the relay
+        // round trip and a client that publishes the draft keeps the warning.
+        ...(draft.sensitive ? [['content-warning', '']] : []),
       ],
       content: composeNoteContent(text, media),
     };
@@ -6575,6 +6584,7 @@ window.SidecarCore = (function () {
     const { text, media } = splitDraftContent(ev.content, tags);
     const out = { text, media };
     if (replyTo) out.replyTo = replyTo;
+    if (tags.some((tg) => tg[0] === 'content-warning')) out.sensitive = true;
     return out;
   }
 
@@ -6611,6 +6621,8 @@ window.SidecarCore = (function () {
       String(d.text || '').trim(),
       (d.media || []).map((m) => (m && (m.url || m.quote || (m.localId ? 'local:' + m.localId + (m.memeRev ? ':m' + m.memeRev : '') : ''))) + '|' + ((m && m.alt) || '')),
       (d.replyTo && d.replyTo.id) || '',
+      // Only when on, so a draft saved before the flag existed keeps the sum it was saved with.
+      ...(d.sensitive ? ['cw'] : []),
     ]);
     let hsh = 0x811c9dc5;
     for (let i = 0; i < src.length; i++) {
@@ -7505,24 +7517,476 @@ window.SidecarCore = (function () {
     return b;
   }
 
-  // The proof-of-work button, for both composers: a pickaxe with its bits as a badge while
-  // it is on, and a small X in the same place while it is off. The badge is what a label
-  // used to be, the state on screen rather than in a tooltip, since one more tap changes
-  // what the post costs. The X is drawn, not typed, so it is the same in every theme's
-  // font. paint(lvl) takes a level from powLevelFor, or null for off.
-  function buildPowButton() {
-    const btn = composeToolBtn('pickaxe', t('Proof of work: off'));
-    const bits = h('span', { className: 'compose-pow-bits' });
-    btn.append(bits);
-    function paint(lvl) {
-      if (lvl) bits.textContent = I18N.fmtNum(lvl.bits);
-      else bits.replaceChildren(icon('x'));
-      bits.classList.toggle('off', !lvl);
-      btn.setAttribute('aria-label', lvl ? t('Proof of work: {{bits}} bits', { bits: lvl.bits }) : t('Proof of work: off'));
-      btn.title = lvl ? lvl.cost() : t('Off. Tap to mine one into this post.');
-      btn.classList.toggle('compose-add-on', !!lvl);
+  // What Tab reaches inside root, in order: enabled, shown, and not hidden from assistive
+  // technology. (Memeify keeps its own copy.)
+  function focusableIn(root) {
+    const sel = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
+    return [...root.querySelectorAll(sel)].filter((el) => {
+      if (el.disabled || el.closest('[hidden], [aria-hidden="true"]')) return false;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === 'hidden' || cs.display === 'none') return false;
+      return el.getClientRects().length > 0;
+    });
+  }
+
+  // How this post goes out, behind one `•••` button, shared by the full-size composer and the
+  // panel:
+  //   - > 640px: a 352px popover on whichever side of the button has room
+  //   - <= 640px: fixed bottom sheet with dim backdrop, grabber handle, and 48px touch rows
+  // Active modifiers (NSFW, PoW, optional host schedule) surface as removable status chips
+  // and light a small accent dot on the `•••` button.
+  function buildMoreOptionsMenu(opts) {
+    const btn = composeToolBtn('more', t('More options'));
+    btn.classList.add('compose-more-btn', 'compose-more-options');
+    btn.setAttribute('aria-haspopup', 'dialog');
+    btn.setAttribute('aria-expanded', 'false');
+    const dot = h('span', { className: 'compose-more-dot hidden', 'aria-hidden': 'true' });
+    btn.append(dot);
+
+    const chips = h('div', { className: 'compose-opt-chips hidden', role: 'group', 'aria-label': t('Post options') });
+
+    let layer = null;
+    let panelEl = null;
+    let isOpen = false;
+    // A layer on its way out: inert and already unlabeled, removed when its transition ends.
+    let closingLayer = null;
+    let countdownState = { on: true, secs: NOTE_COUNTDOWN_DEFAULT };
+
+    const getSensitive = () => !!(opts.getSensitive && opts.getSensitive());
+    const getPow = () => (opts.getPow ? opts.getPow() : { on: false, bits: POW_DEFAULT_BITS });
+    const getScheduledAt = () => (opts.scheduler && typeof opts.scheduler.get === 'function' ? opts.scheduler.get() : null);
+    const isPoll = () => !!(opts.isPoll && opts.isPoll());
+
+    function formatScheduled(ts) {
+      if (!ts) return '';
+      if (opts.scheduler && typeof opts.scheduler.format === 'function') return opts.scheduler.format(ts);
+      return I18N.fmtDate(ts * 1000, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
     }
-    return { btn, paint };
+
+    // KEYBOARD FOCUS SURVIVES A REPAINT. Every switch, pill and chip rebuilds the menu and the
+    // pills row, which took the control just used out of the page while it had focus, and
+    // focus fell to the body, outside the dialog. Each control is named by its option and
+    // part, so the rebuilt one can take focus back.
+    function focusKey(el) {
+      if (!el || !el.closest) return null;
+      if (el.closest('.compose-more-close')) return 'close';
+      const chip = el.closest('.compose-opt-chip');
+      if (chip) return 'chip:' + chip.className + (el.closest('.compose-opt-chip-x') ? ':x' : ':main');
+      const opt = el.closest('[data-option]');
+      const name = opt ? opt.getAttribute('data-option') : '';
+      if (el.closest('.compose-ios-switch')) return name + ':switch';
+      const pill = el.closest('[data-pow-bits], [data-countdown-secs]');
+      if (pill) return name + ':pill:' + (pill.getAttribute('data-pow-bits') || pill.getAttribute('data-countdown-secs'));
+      return name ? name + ':row' : null;
+    }
+    function findByKey(root, key) {
+      return focusableIn(root).find((el) => focusKey(el) === key) || null;
+    }
+    // Rebuilds root's contents with build(); whatever inside it had focus gets it back, or,
+    // when that control is gone (a chip just removed), fallback() picks where focus goes.
+    function keepingFocus(root, build, fallback) {
+      const at = document.activeElement;
+      const key = root && at && root.contains(at) ? focusKey(at) : null;
+      build();
+      if (!key) return;
+      const back = findByKey(root, key) || (fallback && fallback());
+      if (back) back.focus();
+    }
+
+    function paintStatus() {
+      keepingFocus(chips, paintChips, () => (btn.isConnected ? btn : null));
+    }
+    function paintChips() {
+      const sensitive = getSensitive();
+      const pow = getPow();
+      const scheduledAt = getScheduledAt();
+      const powActive = !!(pow && pow.on && !scheduledAt);
+      const anyActive = sensitive || powActive || !!scheduledAt;
+      dot.classList.toggle('hidden', !anyActive);
+      btn.classList.toggle('compose-add-on', anyActive);
+
+      const list = [];
+      if (sensitive) {
+        const chip = h('span', { className: 'compose-opt-chip is-nsfw' }, [
+          h('button', { type: 'button', className: 'compose-opt-chip-main', onclick: () => open() }, [
+            icon('eye-off'),
+            h('span', { textContent: t('Sensitive (NSFW)') }),
+          ]),
+          h('button', {
+            type: 'button', className: 'compose-opt-chip-x',
+            'aria-label': t('Remove sensitive flag'), title: t('Remove sensitive flag'),
+            onclick: () => { if (opts.setSensitive) opts.setSensitive(false); paint(); },
+          }, [icon('x')]),
+        ]);
+        list.push(chip);
+      }
+      if (powActive) {
+        const chip = h('span', { className: 'compose-opt-chip is-pow' }, [
+          h('button', { type: 'button', className: 'compose-opt-chip-main', onclick: () => open() }, [
+            icon('pickaxe'),
+            h('span', { textContent: t('PoW {{bits}}b', { bits: I18N.fmtNum(pow.bits) }) }),
+          ]),
+          h('button', {
+            type: 'button', className: 'compose-opt-chip-x',
+            'aria-label': t('Turn off proof of work'), title: t('Turn off proof of work'),
+            onclick: () => { if (opts.setPow) opts.setPow({ on: false, bits: pow.bits }); paint(); },
+          }, [icon('x')]),
+        ]);
+        list.push(chip);
+      }
+      if (scheduledAt && opts.scheduler) {
+        const chip = h('span', { className: 'compose-opt-chip is-schedule' }, [
+          h('button', { type: 'button', className: 'compose-opt-chip-main', onclick: () => opts.scheduler.open() }, [
+            icon('calendar'),
+            h('span', { textContent: formatScheduled(scheduledAt) }),
+          ]),
+          h('button', {
+            type: 'button', className: 'compose-opt-chip-x',
+            'aria-label': t('Clear schedule'), title: t('Clear schedule'),
+            onclick: () => { opts.scheduler.clear(); paint(); },
+          }, [icon('x')]),
+        ]);
+        list.push(chip);
+      }
+      chips.replaceChildren(...list);
+      chips.classList.toggle('hidden', !list.length);
+    }
+
+    function iosSwitch(checked, disabled, label, onToggle) {
+      const sw = h('button', {
+        type: 'button',
+        className: 'compose-ios-switch' + (checked ? ' is-on' : ''),
+        role: 'switch',
+        'aria-checked': checked ? 'true' : 'false',
+        'aria-label': label,
+        disabled: !!disabled,
+        onclick: (e) => { e.stopPropagation(); if (!disabled) onToggle(); },
+      }, [h('span', { className: 'compose-ios-knob', 'aria-hidden': 'true' })]);
+      return sw;
+    }
+
+    function positionSurface() {
+      if (!layer || !panelEl) return;
+      const desktop = window.innerWidth > 640;
+      layer.classList.toggle('is-popover', desktop);
+      layer.classList.toggle('is-sheet', !desktop);
+      if (!desktop) {
+        panelEl.style.top = '';
+        panelEl.style.bottom = '';
+        panelEl.style.left = '';
+        panelEl.style.right = '';
+        return;
+      }
+      const r = btn.getBoundingClientRect();
+      const pad = 12;
+      const w = Math.min(352, window.innerWidth - pad * 2);
+      // Toward the side with room, whatever the direction: the panel's ⋯ ends its row, so the
+      // popover hangs back from its far edge; the full-size composer's sits among the tools at
+      // the row's start, and hung back from there it reached out past the card.
+      const towardEnd = (r.left + r.right) / 2 < window.innerWidth / 2;
+      let left = towardEnd ? r.left : (r.right - w);
+      left = Math.max(pad, Math.min(left, window.innerWidth - w - pad));
+      panelEl.style.left = Math.round(left) + 'px';
+      panelEl.style.right = 'auto';
+      const spaceAbove = r.top - pad;
+      const spaceBelow = window.innerHeight - r.bottom - pad;
+      const needed = Math.max(220, (panelEl.offsetHeight || 0) + 8);
+      const above = spaceAbove >= needed || spaceAbove >= spaceBelow;
+      if (above) {
+        panelEl.style.top = 'auto';
+        panelEl.style.bottom = Math.max(pad, Math.round(window.innerHeight - r.top + 8)) + 'px';
+      } else {
+        panelEl.style.bottom = 'auto';
+        panelEl.style.top = Math.max(pad, Math.round(r.bottom + 8)) + 'px';
+      }
+      // It grows out of the button: from the corner nearest it, rising when above it.
+      panelEl.style.transformOrigin = `${towardEnd ? 'left' : 'right'} ${above ? 'bottom' : 'top'}`;
+      panelEl.style.setProperty('--more-from', above ? '6px' : '-6px');
+    }
+
+    function paintBody() {
+      if (!panelEl) return;
+      keepingFocus(panelEl, buildBody, () => focusableIn(panelEl)[0] || panelEl);
+    }
+    function buildBody() {
+      const sensitive = getSensitive();
+      const pow = getPow();
+      const scheduledAt = getScheduledAt();
+      const poll = isPoll();
+      const powOn = !!(pow && pow.on && !scheduledAt);
+      const powLvl = powLevelFor(pow.bits);
+
+      const rows = [];
+
+      // 1. Mark as sensitive (NIP-36 content-warning).
+      const toggleSensitive = () => { if (opts.setSensitive) opts.setSensitive(!getSensitive()); paint(); };
+      rows.push(h('div', {
+        className: 'compose-more-row compose-more-toggle-row',
+        'data-option': 'sensitive',
+        onclick: toggleSensitive,
+      }, [
+        h('span', { className: 'compose-more-ico', 'aria-hidden': 'true' }, [icon('eye-off')]),
+        h('span', { className: 'compose-more-copy' }, [
+          h('strong', { textContent: t('Mark as sensitive') }),
+          h('span', { textContent: t('Apps can hide it behind a warning') }),
+        ]),
+        iosSwitch(sensitive, false, t('Mark as sensitive'), toggleSensitive),
+      ]));
+
+      // 2. Proof of work (switch + inline difficulty pills; disabled while scheduled).
+      const togglePow = () => {
+        if (getScheduledAt()) return;
+        const cur = getPow();
+        if (opts.setPow) opts.setPow({ on: !cur.on, bits: cur.bits || POW_DEFAULT_BITS });
+        paint();
+      };
+      const powSub = scheduledAt
+        ? t('Unavailable while a post is scheduled')
+        : powOn
+          ? t('{{bits}} bits · {{cost}}', { bits: I18N.fmtNum(pow.bits), cost: powLvl.cost() })
+          : t('Mine a hash to help deter spam');
+      const powBlock = h('div', { className: 'compose-more-group' + (scheduledAt ? ' is-disabled' : ''), 'data-option': 'pow' }, [
+        h('div', { className: 'compose-more-row compose-more-toggle-row', onclick: togglePow }, [
+          h('span', { className: 'compose-more-ico', 'aria-hidden': 'true' }, [icon('pickaxe')]),
+          h('span', { className: 'compose-more-copy' }, [
+            h('strong', { textContent: t('Proof of work') }),
+            h('span', { textContent: powSub }),
+          ]),
+          iosSwitch(powOn, !!scheduledAt, t('Proof of work'), togglePow),
+        ]),
+      ]);
+      if (powOn) {
+        powBlock.append(h('div', { className: 'compose-more-pills', role: 'group', 'aria-label': t('Proof of work') },
+          POW_LEVELS.map((l) => h('button', {
+            type: 'button',
+            className: 'compose-more-pill' + (pow.bits === l.bits ? ' is-active' : ''),
+            'aria-pressed': pow.bits === l.bits ? 'true' : 'false',
+            'data-pow-bits': String(l.bits),
+            title: l.cost(),
+            textContent: I18N.fmtNum(l.bits),
+            onclick: (e) => {
+              e.stopPropagation();
+              if (opts.setPow) opts.setPow({ on: true, bits: l.bits });
+              paint();
+            },
+          }))
+        ));
+      }
+      rows.push(powBlock);
+
+      // 3. Schedule post (reserved slot; hidden in Sidecar until scheduling ships).
+      if (opts.scheduler) {
+        rows.push(h('button', {
+          type: 'button', className: 'compose-more-row compose-more-action',
+          'data-option': 'schedule',
+          onclick: () => { close({ focusTrigger: false }); opts.scheduler.open(); },
+        }, [
+          h('span', { className: 'compose-more-ico', 'aria-hidden': 'true' }, [icon('calendar')]),
+          h('span', { className: 'compose-more-copy' }, [
+            h('strong', { textContent: t('Schedule post') }),
+            h('span', { textContent: scheduledAt ? formatScheduled(scheduledAt) : t('Publish automatically at a later time') }),
+          ]),
+          h('span', { className: 'compose-more-trail', 'aria-hidden': 'true' }, [icon('chevron-right')]),
+        ]));
+      }
+
+      // 4. Send countdown (backed by Sidecar's post countdown setting).
+      if (opts.getCountdown && opts.setCountdown) {
+        const toggleCd = () => {
+          const nextOn = !countdownState.on;
+          countdownState = { ...countdownState, on: nextOn };
+          paintBody();
+          Promise.resolve(opts.setCountdown({ on: nextOn })).catch(() => {});
+        };
+        const cdBlock = h('div', { className: 'compose-more-group', 'data-option': 'countdown' }, [
+          h('div', { className: 'compose-more-row compose-more-toggle-row', onclick: toggleCd }, [
+            h('span', { className: 'compose-more-ico', 'aria-hidden': 'true' }, [icon('clock')]),
+            h('span', { className: 'compose-more-copy' }, [
+              h('strong', { textContent: t('Send countdown') }),
+              h('span', {
+                textContent: countdownState.on
+                  ? t('Wait {{secs}}s before sending', { secs: I18N.fmtNum(countdownState.secs) })
+                  : t('Posts immediately when you press Post'),
+              }),
+            ]),
+            iosSwitch(countdownState.on, false, t('Send countdown'), toggleCd),
+          ]),
+        ]);
+        if (countdownState.on) {
+          cdBlock.append(h('div', { className: 'compose-more-pills', role: 'group', 'aria-label': t('Send countdown') },
+            NOTE_COUNTDOWN_PRESETS.map((secs) => h('button', {
+              type: 'button',
+              className: 'compose-more-pill' + (countdownState.secs === secs ? ' is-active' : ''),
+              'aria-pressed': countdownState.secs === secs ? 'true' : 'false',
+              'data-countdown-secs': String(secs),
+              textContent: I18N.fmtNum(secs) + 's',
+              onclick: (e) => {
+                e.stopPropagation();
+                countdownState = { on: true, secs };
+                paintBody();
+                Promise.resolve(opts.setCountdown({ on: true, secs })).catch(() => {});
+              },
+            }))
+          ));
+        }
+        rows.push(cdBlock);
+      }
+
+      // 5. Sidepanel handoff to the full-size tab for Polls, articles and recipes.
+      if (opts.onExpand && !poll) {
+        rows.push(h('button', {
+          type: 'button', className: 'compose-more-row compose-more-action',
+          'data-option': 'expand',
+          onclick: () => { close({ focusTrigger: false }); opts.onExpand(); },
+        }, [
+          h('span', { className: 'compose-more-ico', 'aria-hidden': 'true' }, [icon('popout')]),
+          h('span', { className: 'compose-more-copy' }, [
+            h('strong', { textContent: t('Polls, articles and recipes') }),
+            h('span', { textContent: t('Open the full-size composer in a tab') }),
+          ]),
+          h('span', { className: 'compose-more-trail', 'aria-hidden': 'true' }, [icon('chevron-right')]),
+        ]));
+      }
+
+      const grabber = h('div', { className: 'compose-more-grabber', 'aria-hidden': 'true' });
+      const head = h('div', { className: 'compose-more-head' }, [
+        h('span', { className: 'compose-more-title', textContent: t('More options') }),
+        h('button', {
+          type: 'button', className: 'compose-more-close',
+          title: t('Close'), 'aria-label': t('Close'),
+          onclick: () => close(),
+        }, [icon('x')]),
+      ]);
+      const list = h('div', { className: 'compose-more-list' }, rows);
+      panelEl.replaceChildren(grabber, head, list);
+      positionSurface();
+    }
+
+    // FOCUS STAYS IN THE DIALOG, as in Memeify: it is aria-modal, and it sits on the body,
+    // outside the composer's own modal, so nothing else keeps Tab from walking out of it.
+    function onFocusIn(e) {
+      if (!isOpen || !layer || layer.contains(e.target)) return;
+      const first = panelEl && (focusableIn(panelEl)[0] || panelEl);
+      if (first) first.focus();
+    }
+    function onKeyDown(e) {
+      if (e.key === 'Tab' && panelEl) {
+        const items = focusableIn(panelEl);
+        const at = document.activeElement;
+        if (!items.length) { e.preventDefault(); panelEl.focus(); return; }
+        const first = items[0], last = items[items.length - 1];
+        if (e.shiftKey && (at === first || at === panelEl || !panelEl.contains(at))) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && (at === last || !panelEl.contains(at))) { e.preventDefault(); first.focus(); }
+        return;
+      }
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    }
+    function onResize() { positionSurface(); }
+    function onScroll(e) {
+      if (!isOpen || !panelEl) return;
+      if (e && e.target && e.target.nodeType && panelEl.contains(e.target)) return;
+      if (window.innerWidth <= 640) return;
+      const r = btn.getBoundingClientRect();
+      const dock = document.querySelector('.compose-dock.is-docked');
+      const visibleBottom = dock ? Math.min(window.innerHeight, dock.getBoundingClientRect().top) : window.innerHeight;
+      if ((r.width === 0 && r.height === 0) || r.bottom <= 0 || r.top >= visibleBottom) {
+        close({ focusTrigger: false });
+        return;
+      }
+      positionSurface();
+    }
+
+    function close({ focusTrigger = true } = {}) {
+      if (!isOpen) return;
+      isOpen = false;
+      btn.setAttribute('aria-expanded', 'false');
+      document.removeEventListener('keydown', onKeyDown, true);
+      document.removeEventListener('focusin', onFocusIn, true);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('scroll', onScroll, true);
+      if (layer) leave(layer);
+      layer = null; panelEl = null;
+      if (focusTrigger && btn.isConnected) btn.focus();
+    }
+
+    // THE WAY OUT IS ANIMATED TOO. The layer stays for its transition, but as nothing: inert,
+    // no longer a dialog, and clicks pass through it. Without motion (Reduce motion, or the
+    // operating system's setting), there is no transition to wait for and it goes at once.
+    function leave(l) {
+      const surface = l.querySelector('.compose-more-surface');
+      l.inert = true;
+      l.classList.remove('is-open');
+      l.classList.add('is-closing');
+      if (surface) { surface.removeAttribute('role'); surface.removeAttribute('aria-modal'); }
+      // The longest of the surface's transitions, read after .is-closing set the way out's.
+      const secs = surface ? Math.max(0, ...getComputedStyle(surface).transitionDuration
+        .split(',').map((d) => parseFloat(d) || 0)) : 0;
+      const moves = secs > 0;
+      const done = () => {
+        if (l.isConnected) l.remove();
+        if (closingLayer === l) closingLayer = null;
+      };
+      if (!moves) { done(); return; }
+      if (closingLayer && closingLayer !== l) closingLayer.remove();
+      closingLayer = l;
+      // The surface's own transition, not a switch knob's bubbling up from inside it.
+      surface.addEventListener('transitionend', (e) => { if (e.target === surface) done(); });
+      // And by the clock as well: a page in the background runs no transitions to end.
+      setTimeout(done, Math.ceil(secs * 1000) + 60);
+    }
+
+    function open() {
+      if (isOpen) { close(); return; }
+      if (opts.onOpen) opts.onOpen();
+      isOpen = true;
+      btn.setAttribute('aria-expanded', 'true');
+      const backdrop = h('div', { className: 'compose-more-backdrop', onclick: () => close() });
+      panelEl = h('div', {
+        className: 'compose-more-surface',
+        role: 'dialog',
+        'aria-modal': 'true',
+        'aria-label': t('More options'),
+        tabIndex: -1,
+      });
+      // One that is still leaving goes now, so there is only ever one menu to find.
+      if (closingLayer) { closingLayer.remove(); closingLayer = null; }
+      layer = h('div', { className: 'compose-more-layer' }, [backdrop, panelEl]);
+      document.body.append(layer);
+      paintBody();
+      // Placed first, closed state painted, then open: the transition runs from there.
+      void layer.offsetWidth;
+      layer.classList.add('is-open');
+      document.addEventListener('keydown', onKeyDown, true);
+      document.addEventListener('focusin', onFocusIn, true);
+      window.addEventListener('resize', onResize);
+      window.addEventListener('scroll', onScroll, { capture: true, passive: true });
+      if (opts.getCountdown) {
+        Promise.resolve(opts.getCountdown()).then((cd) => {
+          if (!cd) return;
+          const next = { on: !!cd.on, secs: NOTE_COUNTDOWN_PRESETS.includes(cd.secs) ? cd.secs : NOTE_COUNTDOWN_DEFAULT };
+          if (next.on === countdownState.on && next.secs === countdownState.secs) return;
+          countdownState = next;
+          if (isOpen) paintBody();
+        }).catch(() => {});
+      }
+      requestAnimationFrame(() => {
+        if (!panelEl) return;
+        const first = panelEl.querySelector('button:not(:disabled)');
+        if (first) first.focus();
+      });
+    }
+
+    function paint() {
+      paintStatus();
+      if (isOpen) paintBody();
+    }
+
+    btn.addEventListener('click', () => open());
+    paintStatus();
+    return { btn, chips, paint, open, close, isOpen: () => isOpen };
   }
 
   function buildPollEditor(d) {
@@ -9185,7 +9649,7 @@ window.SidecarCore = (function () {
     modal.append(
       h('h3', { textContent: title }),
       ...(author ? [author] : []),
-      h('p', { className: 'hint', textContent: hint || 'Review before it posts.' }),
+      h('p', { className: 'hint', textContent: hint || t('Review before it posts.') }),
       preview,
       ...(secs ? [ringWrap] : []),
       h('div', { className: 'actions' }, [now, cancel])
@@ -9298,6 +9762,13 @@ window.SidecarCore = (function () {
       ? s.noteCountdownSecs
       : NOTE_COUNTDOWN_DEFAULT;
     return { on: s.noteCountdown !== false, secs }; // default on
+  }
+  async function savePostCountdownSetting(patch) {
+    const settings = {};
+    if (patch && typeof patch.on === 'boolean') settings.noteCountdown = patch.on;
+    if (patch && NOTE_COUNTDOWN_PRESETS.includes(patch.secs)) settings.noteCountdownSecs = patch.secs;
+    if (!Object.keys(settings).length) return;
+    await deps.call({ type: 'SIDECAR_SET_SETTINGS', settings });
   }
 
   // ---- the tail the first pass missed ----
@@ -9940,7 +10411,7 @@ window.SidecarCore = (function () {
     POLL_KIND, POLL_SINGLE, POLL_MULTIPLE, POLL_DEFAULT_SECS, POLL_DURATIONS,
     pollOptionId, newPollDraft, pollEndsAtFor, pollDraftOptions, pollDraftIsPostable, buildPollTags,
     buildPollEditor,
-    emojiGroups, emojiQuery, emojiHit, EMOJI_SEARCH_MAX, buildEmojiPicker, composeToolBtn, buildPowButton,
+    emojiGroups, emojiQuery, emojiHit, EMOJI_SEARCH_MAX, buildEmojiPicker, composeToolBtn, buildMoreOptionsMenu,
     recompressImage, stripPrivateMetadata, readTextFiles,
     // Pictures staged in this browser until the post goes out: pure of deps.
     DOWNSCALE_MAX_EDGE, downscalePlan, keepSmaller, downscaleImage,

@@ -289,6 +289,8 @@
 }
 [data-theme="departures"] .switch input:checked ~ .switch-track { background: #F5C400; }
 [data-theme="departures"] .switch input:checked ~ .switch-track::after { background: #0E0E0D; }
+[data-theme="departures"] .compose-ios-switch.is-on { background: #F5C400; border-color: #F5C400; }
+[data-theme="departures"] .compose-ios-switch.is-on .compose-ios-knob { background: #0E0E0D; }
 [data-theme="departures"] input[type=checkbox] { accent-color: #F5C400; }
 
 /* ---- THE BALANCE: A ROW OF FLAPS -------------------------------------------------------

@@ -74,7 +74,11 @@ test('the panel\'s composer asks for a poll\'s question, and More options names 
     await sleep(400);
     const prompt = () => x.evaluate(`document.querySelector('#modal .compose-editor').dataset.placeholder`);
     assert.equal(await prompt(), 'What’s on your mind?');
-    assert.equal(await x.evaluate(`document.querySelector('#modal .compose-more-options').title`), 'More options: polls, articles and recipes');
+    assert.equal(await x.evaluate(`document.querySelector('#modal .compose-more-options').title`), 'More options');
+    await x.evaluate(`document.querySelector('#modal .compose-more-options').click()`); await sleep(150);
+    const moreText = await x.evaluate(`document.querySelector('.compose-more-surface').textContent`);
+    assert.match(moreText, /Polls, articles and recipes/);
+    assert.doesNotMatch(moreText, /threads/i);
     assert.deepEqual(x.errors, []);
   } finally { x.close(); }
 });

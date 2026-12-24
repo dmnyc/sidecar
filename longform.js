@@ -631,21 +631,24 @@
   // to, labeled Cover photo, with its own ALT and remove; the rest sit in the strip under it.
   // Any of them becomes the cover by a tap on it, by its left arrow from the first place, or
   // by dragging it onto the cover. As on Zap Cooking's own form.
-  function imagePicker(list, { max, labelText, sub, cover: coverMode = false, coverLabel, moreLabel, moreSub }) {
+  function imagePicker(list, { max, labelText, sub, cover: coverMode = false, coverLabel, coverChipLabel, moreLabel, moreSub, uploadingLabel, uploadingMoreLabel }) {
     const wrap = h('div', { className: 'lf-images' });
     const err = h('p', { className: 'error lf-img-err' });
     const fileInput = h('input', { type: 'file', accept: 'image/*', multiple: max > 1, hidden: true });
+    const replaceInput = h('input', { type: 'file', accept: 'image/*', hidden: true });
+    const dropTitle = h('strong', { textContent: labelText });
+    const dropSub = h('span', { textContent: sub });
     const drop = h('button', { type: 'button', className: 'lf-drop' }, [
-      mark('image'),
-      h('span', { className: 'lf-drop-text' }, [h('strong', { textContent: labelText }), h('span', { textContent: sub })]),
+      h('span', { className: 'lf-drop-ico', 'aria-hidden': 'true' }, [mark('image')]),
+      h('span', { className: 'lf-drop-text' }, [dropTitle, dropSub]),
     ]);
     const strip = h('div', { className: 'compose-thumbs lf-strip' });
     const coverBox = h('div', { className: 'lf-cover hidden' });
     const moreHead = h('span', { className: 'lf-label lf-more-head hidden', textContent: t('More photos') });
-    const urlInput = h('input', { type: 'url', placeholder: 'https://', className: 'lf-url-input', 'aria-label': t('Add image by link') });
-    const urlAdd = h('button', { type: 'button', className: 'secondary', textContent: t('Add') });
+    const urlInput = h('input', { type: 'url', placeholder: 'https://…', className: 'lf-url-input', 'aria-label': t('Or paste an image URL') });
+    const urlAdd = h('button', { type: 'button', className: 'secondary', textContent: t('Use link') });
     const urlRow = h('div', { className: 'lf-list-row lf-url-row hidden' }, [urlInput, urlAdd]);
-    const urlToggle = h('button', { type: 'button', className: 'lf-disclose', 'aria-expanded': 'false', textContent: '+ ' + t('Add image by link') });
+    const urlToggle = h('button', { type: 'button', className: 'lf-disclose', 'aria-expanded': 'false', textContent: '+ ' + t('Or paste an image URL') });
     let altRow = null; let altFor = -1;
     // The links of the pictures, as the note's attachment drawer lists them: one row each,
     // with a copy button, folded to one line until it is wanted.
@@ -667,6 +670,27 @@
       altRow = SC.buildAltEditorRow({ url: list[i].url, alt: list[i].alt, count: list.length, onChange: save, onSave: (v) => { closeAlt(); save(v); } });
       strip.after(altRow);
     }
+    // Replacing the cover in place: from the Replace pill or by dropping an image file
+    // directly onto the filled preview. Keeps the rest of the recipe's photos untouched.
+    async function replaceCover(files) {
+      if (!list.length) return upload(files);
+      if (coverBox.classList.contains('is-uploading')) return;
+      err.textContent = '';
+      const img = [...(files || [])].find((f) => f.type.startsWith('image/'));
+      if (!img) return;
+      coverBox.classList.add('is-uploading');
+      const btns = [...coverBox.querySelectorAll('button')];
+      btns.forEach((b) => { b.disabled = true; });
+      try {
+        const url = await window.SidecarComposeUpload(img);
+        if (altFor === 0) closeAlt();
+        list[0] = { url };
+      } catch (e) {
+        err.replaceChildren(...SC.uploadErrorParts(e));
+      }
+      coverBox.classList.remove('is-uploading');
+      draw();
+    }
     // The cover, large: what readers see first and what a link preview shows.
     function drawCover(dragState) {
       const m = list[0];
@@ -675,6 +699,17 @@
       const img = h('img', { src: m.url, referrerPolicy: 'no-referrer', draggable: false, alt: m.alt || '' });
       img.addEventListener('error', () => coverBox.classList.add('is-broken'));
       coverBox.classList.remove('is-broken', 'drop-target');
+      const actions = h('div', { className: 'lf-cover-actions' }, [
+        h('button', {
+          type: 'button', className: 'lf-cover-btn lf-cover-replace',
+          title: t('Replace cover image'), textContent: t('Replace'),
+          onclick: () => replaceInput.click(),
+        }),
+        h('button', {
+          type: 'button', className: 'compose-thumb-x',
+          title: t('Remove'), onclick: () => { closeAlt(); list.splice(0, 1); draw(); },
+        }, [icon('trash')]),
+      ]);
       coverBox.replaceChildren(
         img,
         h('button', {
@@ -682,13 +717,27 @@
           title: m.alt ? t('Edit the image description') : t('Add a description'),
           textContent: m.alt ? '✓ ALT' : '+ ALT', onclick: () => openAlt(0),
         }),
-        h('button', { type: 'button', className: 'compose-thumb-x', title: t('Remove'), onclick: () => { closeAlt(); list.splice(0, 1); draw(); } }, [icon('trash')]),
-        h('span', { className: 'lf-cover-chip' }, [mark('image'), h('span', { textContent: t('Cover photo') })]),
+        actions,
+        h('span', { className: 'lf-cover-chip' }, [mark('image'), h('span', { textContent: coverChipLabel || t('Cover photo') })]),
       );
-      // A picture from the strip dropped here becomes the cover.
-      coverBox.ondragover = (e) => { if (dragState.from > 0) { e.preventDefault(); coverBox.classList.add('drop-target'); } };
-      coverBox.ondragleave = () => coverBox.classList.remove('drop-target');
-      coverBox.ondrop = (e) => { e.preventDefault(); const f = dragState.from; dragState.from = -1; move(f, 0); };
+      // A picture from the strip dropped here becomes the cover; an external image file
+      // dropped onto the filled preview replaces the cover in place.
+      coverBox.ondragover = (e) => {
+        if (dragState.from > 0 || (e.dataTransfer && e.dataTransfer.types.includes('Files'))) {
+          e.preventDefault();
+          coverBox.classList.add('drop-target');
+        }
+      };
+      coverBox.ondragleave = (e) => { if (!coverBox.contains(e.relatedTarget)) coverBox.classList.remove('drop-target'); };
+      coverBox.ondrop = (e) => {
+        e.preventDefault();
+        coverBox.classList.remove('drop-target');
+        if (dragState.from > 0) {
+          const f = dragState.from; dragState.from = -1; move(f, 0);
+        } else if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+          replaceCover(e.dataTransfer.files);
+        }
+      };
     }
     function move(from, to) {
       if (to < 0 || to >= list.length || from === to) return;
@@ -746,9 +795,11 @@
         // Empty, the box asks for the cover; with one, it adds the rest, under More photos.
         moreHead.classList.toggle('hidden', list.length < 2);
         strip.classList.toggle('hidden', list.length < 2);
-        const [strong, small] = drop.querySelector('.lf-drop-text').children;
-        strong.textContent = list.length ? (moreLabel || labelText) : (coverLabel || labelText);
-        small.textContent = list.length ? (moreSub || sub) : sub;
+        dropTitle.textContent = list.length ? (moreLabel || labelText) : (coverLabel || labelText);
+        dropSub.textContent = list.length ? (moreSub || sub) : sub;
+      } else {
+        dropTitle.textContent = labelText;
+        dropSub.textContent = sub;
       }
       drop.classList.toggle('hidden', full());
       urlToggle.classList.toggle('hidden', full());
@@ -761,6 +812,8 @@
       if (!imgs.length) return;
       drop.disabled = true;
       drop.classList.add('is-uploading');
+      dropTitle.textContent = list.length ? (uploadingMoreLabel || t('Uploading photos…')) : (uploadingLabel || t('Uploading cover image…'));
+      dropSub.textContent = t('Sending to your media server');
       try {
         for (const f of imgs) list.push({ url: await window.SidecarComposeUpload(f) });
       } catch (e) {
@@ -782,6 +835,7 @@
     }
     drop.addEventListener('click', () => fileInput.click());
     fileInput.addEventListener('change', () => { upload(fileInput.files || []); fileInput.value = ''; });
+    replaceInput.addEventListener('change', () => { replaceCover(replaceInput.files || []); replaceInput.value = ''; });
     drop.addEventListener('dragover', (e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); drop.classList.add('drop-target'); } });
     drop.addEventListener('dragleave', () => drop.classList.remove('drop-target'));
     drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('drop-target'); upload(e.dataTransfer.files); });
@@ -792,7 +846,7 @@
     });
     urlAdd.addEventListener('click', addUrl);
     urlInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addUrl(); } });
-    wrap.append(coverBox, moreHead, strip, links, drop, h('div', { className: 'lf-img-more' }, [urlToggle]), urlRow, err, fileInput);
+    wrap.append(coverBox, moreHead, strip, links, drop, h('div', { className: 'lf-img-more' }, [urlToggle]), urlRow, err, fileInput, replaceInput);
     draw();
     return { el: wrap, draw, openAlt: (i) => { if (list[i]) openAlt(i, { keep: true }); } };
   }
@@ -919,7 +973,12 @@
   const artSummary = h('textarea', { className: 'lf-summary', rows: 2, placeholder: t('A sentence or two that readers see before they open it') });
   artSummary.addEventListener('input', () => { art.summary = artSummary.value; });
   const artTopics = chipInput(art.topics, t('Add topics, separated by commas'));
-  const artCover = imagePicker(art.cover, { max: 1, cover: true, labelText: t('Add a cover image'), sub: t('Shown at the top of the article and in link previews') });
+  const artCover = imagePicker(art.cover, {
+    max: 1, cover: true, labelText: t('Add a cover image'),
+    sub: t('Upload or drop an image. It shows at the top of the article and in link previews.'),
+    coverChipLabel: t('Cover image'),
+    uploadingLabel: t('Uploading cover image…'),
+  });
   const artBody = h('textarea', { className: 'lf-body', placeholder: t('Write your article. Markdown works: **bold**, ## headings, > quotes.'), 'aria-label': t('Article'), dir: 'auto' });
   artBody.addEventListener('input', () => { art.body = artBody.value; });
   markdownField(artBody, { onImages: (files, a, b) => uploadIntoBody(files, a, b), onNotice: (msg) => { bodyErr.textContent = msg; } });
@@ -1145,7 +1204,10 @@
   recSource.addEventListener('input', () => { rec.source = recSource.value; });
   const recPhotos = imagePicker(rec.photos, {
     max: 10, cover: true, labelText: t('Add photos'),
-    coverLabel: t('Add a cover photo'), sub: t('Shown at the top of the recipe and in link previews'),
+    coverLabel: t('Add a cover photo'), sub: t('Upload or drop a photo. It shows at the top of the recipe and in link previews.'),
+    coverChipLabel: t('Cover photo'),
+    uploadingLabel: t('Uploading cover photo…'),
+    uploadingMoreLabel: t('Uploading photos…'),
     moreLabel: t('Add more photos'), moreSub: t('Up to ten in all. Tap one to make it the cover.'),
   });
   const recSourceBox = disclosure(t('Add a source'), field(t('Source'), recSource, t('Where the recipe came from, if it is not yours')), () => !!rec.source);
@@ -1394,7 +1456,9 @@
   // articles-and-recipes section is a note. The list is left for the pick to close.
   $('compose-drafts-pane').addEventListener('click', (e) => {
     const row = e.target.closest('.saved-draft-open');
-    if (row && !row.closest('.lf-saved-drafts')) setMode('note', { keepList: true });
+    if ((row && !row.closest('.lf-saved-drafts')) || e.target.closest('.compose-drafts-new')) {
+      setMode('note', { keepList: true });
+    }
   }, true);
   document.addEventListener('sidecar-account', (e) => { loadFor(e.detail); });
   // The note's editor moved to another draft (compose.js): the poll's, or away from it.

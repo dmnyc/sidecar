@@ -288,9 +288,9 @@ test('A FAILED OR STOPPED POST GOES BACK TO BEING A DRAFT', () => {
 });
 
 test('the add buttons share a row, and it wraps rather than shrinks', () => {
-  // Media, GIF, Poll and PoW are peers, so they read as a toolbar rather than stacked
-  // decisions. They are icons, which is what makes five of them fit one row.
-  assert.match(bare, /h\('div', \{ className: 'compose-actions' \}, \[addBtn, gifPicker\.addBtn, emojiPicker\.addBtn, moreBtn, powBtn\]\)/);
+  // Media, GIF, Emoji and the More options trigger share one row, with secondary publish
+  // controls (including PoW) tucked cleanly inside the More options sheet/popover.
+  assert.match(bare, /h\('div', \{ className: 'compose-actions' \}, \[addBtn, gifPicker\.addBtn, emojiPicker\.addBtn, moreMenu\.btn\]\)/);
   const row = css.slice(css.indexOf('.compose-actions {'));
   const decls = row.slice(0, row.indexOf('}'));
   assert.match(decls, /display: flex/);
@@ -313,9 +313,6 @@ test('the add buttons share a row, and it wraps rather than shrinks', () => {
   assert.doesNotMatch(addDecls, /flex: 1;/, 'flex: 1 would let a label be shaved to fit');
   assert.match(addDecls, /justify-content: center/, 'a grown button centers what is in it');
 
-  // Both PoW states are the same width, because the state is a badge on the glyph and not a
-  // word: cycling never makes the row reflow under the thumb that is cycling it.
-  assert.match(core, /if \(lvl\) bits\.textContent = I18N\.fmtNum\(lvl\.bits\);\n\s+else bits\.replaceChildren\(icon\('x'\)\);/);
   assert.match(css, /\.compose-add-icon \{[^}]*flex: 1 1 0; min-width: 44px/, 'icon cells are equal');
 });
 
@@ -324,14 +321,13 @@ test('the proof-of-work icon does not mean something else already', () => {
   // button sitting next to this one, so neither was available. A pickaxe rather than the
   // hash it computes: a button needs the verb, and a # reads as a tag everywhere else on
   // nostr, which is the one thing it must not be taken for here.
-  assert.match(core, /composeToolBtn\('pickaxe', t\('Proof of work: off'\)\)/);
   assert.match(panel, /^\s+pickaxe: '<path /m, 'the pickaxe glyph is missing from ICONS');
-  // Two uses here, both proof of work: the mining pane's glyph and the footer bar a
-  // minimized mine draws. The composer's button is built in composer-core. The assertion is that
+  // Four uses, all proof of work: the mining pane's glyph, the footer bar a minimized mine
+  // draws, and More options' row and pill (composer-core.js). The assertion is that
   // nothing ELSE adopts it, since a shape meaning two things is exactly why badge-check
   // was unavailable.
   const uses = (panel.match(/icon\('pickaxe'\)/g) || []).length;
-  assert.equal(uses, 2, 'the pickaxe means proof of work here and nothing else');
+  assert.equal(uses, 4, 'the pickaxe means proof of work here and nothing else');
   assert.match(bare, /const glyph = icon\('pickaxe'\);\n\s+glyph\.classList\.add\('mining-glyph'\);/);
 });
 

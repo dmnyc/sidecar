@@ -118,6 +118,20 @@ const privateList = (urls) => sign({
 
 // ---- the codec ----
 
+test('a note marked sensitive keeps its content warning through a relay draft', () => {
+  const draft = { text: 'Spoilers ahead', media: [], sensitive: true };
+  const ev = plain(SC.draftToEvent(draft, { selfPubkey: PK, NT, now: 5 }));
+  assert.deepEqual(ev.tags.filter((tg) => tg[0] === 'content-warning'), [['content-warning', '']], 'the draft went out without its NIP-36 tag');
+  assert.deepEqual(plain(SC.draftFromEvent(ev, PK)), draft, 'the flag did not come back from the relay');
+  // Another client's warning, with a reason, still reads as sensitive.
+  const theirs = { ...ev, tags: [...ev.tags.filter((tg) => tg[0] !== 'content-warning'), ['content-warning', 'spoilers']] };
+  assert.equal(SC.draftFromEvent(theirs, PK).sensitive, true);
+  // Unmarked stays unmarked, and turning the flag on changes what the relay copy is compared by.
+  assert.equal(SC.draftFromEvent(plain(SC.draftToEvent({ text: 'x', media: [] }, { selfPubkey: PK, NT, now: 5 })), PK).sensitive, undefined);
+  assert.notEqual(SC.draftSum(draft), SC.draftSum({ ...draft, sensitive: false }), 'flagging a draft did not mark its relay copy changed');
+  assert.equal(SC.draftSum({ text: 'a', media: [] }), SC.draftSum({ text: 'a', media: [], sensitive: false }), 'an unflagged draft must keep its old sum');
+});
+
 test('a plain note goes out and comes back the same', () => {
   const npub = NT.nip19.npubEncode(ALICE);
   const draft = { text: 'Hello nostr:' + npub, media: [] };
