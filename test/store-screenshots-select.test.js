@@ -1,11 +1,6 @@
 'use strict';
 
-// THE STORE-SCREENSHOT RUN CAN MAKE JUST THE IMAGES THAT CHANGED.
-//
-// Making all five means opening a live client over the network and walking its login and a zap, which is
-// the slow and fragile part, to photograph two images that most releases leave alone. select.js decides
-// which images a run makes (--only, --changed) and, for a release, which came out new compared with the
-// previous set and which are carried over from it. These run the code on real PNG files.
+// Which images of a store set are new: the PNG reader and the comparison, on real PNG files.
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -45,34 +40,6 @@ function writePng(file, w, h, base, paint) {
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'shots-select-'));
 
-test('--only takes numbers and names, and says what it did not understand', () => {
-  const names = (list) => sel.parseOnly(list, manifest.images).map((im) => im.file);
-  assert.deepEqual(names('1,3'), ['store-1-panels.png', 'store-3-wallets.png']);
-  assert.deepEqual(names('wallets, signin'), ['store-3-wallets.png', 'store-4-signin.png']);
-  assert.deepEqual(names('store-5-pay.png'), ['store-5-pay.png']);
-  assert.deepEqual(names('3,1,3'), ['store-1-panels.png', 'store-3-wallets.png'], 'in gallery order, once each');
-  assert.throws(() => names('6'), /names no image: "6"/);
-  assert.throws(() => names('wallet-page'), /names no image/);
-  assert.throws(() => names(' , '), /at least one image/);
-});
-
-test('--changed makes the images that need no client page; --only wins over it', () => {
-  const files = (o) => sel.choose(manifest.images, o).map((im) => im.file);
-  assert.deepEqual(files({ changed: true }), ['store-1-panels.png', 'store-2-apps.png', 'store-3-wallets.png']);
-  assert.deepEqual(files({ changed: true, only: '4' }), ['store-4-signin.png']);
-  assert.equal(files({}).length, 5, 'no flag makes all five');
-});
-
-test('a run that makes no client image never asks for the live client scenes', () => {
-  const local = sel.scenesFor(sel.choose(manifest.images, { changed: true }));
-  for (const scene of sel.LIVE_SCENES) assert.ok(!local.has(scene), scene + ' is not needed for images 1-3');
-  assert.deepEqual([...local].sort(), ['accounts', 'apps', 'lock', 'wallet', 'wallet-setup', 'wallets', 'welcome', 'welcome-clean']);
-  const signin = sel.scenesFor(sel.choose(manifest.images, { only: '4' }));
-  assert.ok(signin.has('approve-login') && signin.has('client-login'));
-  const supplied = sel.scenesFor(sel.choose(manifest.images, { only: '4' }), { 'client-login': '/x.png' });
-  assert.ok(supplied.has('approve-login') && !supplied.has('client-login'), 'a supplied backdrop stands in for the live page');
-});
-
 test('the PNG reader and the comparison see what a person would: a changed line, not ambient noise', () => {
   const d = tmp();
   const a = path.join(d, 'a.png'), same = path.join(d, 'same.png'), noisy = path.join(d, 'noisy.png'), moved = path.join(d, 'moved.png'), other = path.join(d, 'other.png');
@@ -94,8 +61,8 @@ test('the PNG reader and the comparison see what a person would: a changed line,
 test('the previous set is the newest earlier one that is complete', () => {
   const store = tmp();
   const files = manifest.images.map((im) => im.file);
-  const make = (v, skip = null) => { for (const b of ['chrome', 'firefox']) { fs.mkdirSync(path.join(store, 'screenshots-' + v, b), { recursive: true }); for (const f of files) if (f !== skip) fs.writeFileSync(path.join(store, 'screenshots-' + v, b, f), v); } };
-  make('1.9.0'); make('1.17.1'); make('1.17.10', 'store-5-pay.png'); make('1.17.2'); make('1.18.0');
+  const make = (v, skip = null) => { fs.mkdirSync(path.join(store, 'screenshots-' + v), { recursive: true }); for (const f of files) if (f !== skip) fs.writeFileSync(path.join(store, 'screenshots-' + v, f), v); };
+  make('1.9.0'); make('1.17.1'); make('1.17.10', 'store-5-themes.png'); make('1.17.2'); make('1.18.0');
   assert.equal(sel.previousSet(store, '1.17.2', files), '1.17.1', 'not itself, not a later one, not one with an image missing');
   assert.equal(sel.previousSet(store, '1.18.1', files), '1.18.0');
   assert.equal(sel.previousSet(store, '1.9.0', files), null);
@@ -103,26 +70,14 @@ test('the previous set is the newest earlier one that is complete', () => {
   fs.rmSync(store, { recursive: true, force: true });
 });
 
-test('a release set is completed from the previous one and says what is new', () => {
-  const root = tmp(), prev = path.join(root, 'screenshots-1.17.1'), out = path.join(root, 'screenshots-1.17.2');
-  const BG = [44, 30, 83], LINE = (y) => (x, yy) => (yy === y && x > 4 && x < 40 ? [240, 240, 240] : null);
-  const images = manifest.images, chosen = sel.choose(images, { changed: true });
-  for (const b of ['chrome', 'firefox']) {
-    fs.mkdirSync(path.join(prev, b), { recursive: true }); fs.mkdirSync(path.join(out, b), { recursive: true });
-    for (const im of images) writePng(path.join(prev, b, im.file), 48, 30, BG, im.file === 'store-5-pay.png' ? LINE(5) : null);   // the old gallery
-    // This run made 1-3: image 1 changed, 2 and 3 came out the same.
-    writePng(path.join(out, b, 'store-1-panels.png'), 48, 30, BG, LINE(12));
-    writePng(path.join(out, b, 'store-2-apps.png'), 48, 30, BG);
-    writePng(path.join(out, b, 'store-3-wallets.png'), 48, 30, BG);
-  }
-  const status = sel.assemble({ images, chosen, out, prevDir: prev, prevVersion: '1.17.1' });
-  const by = (w) => status.filter((s) => s.status === w).map((s) => s.image);
-  assert.deepEqual(by('new'), ['chrome/store-1-panels.png', 'firefox/store-1-panels.png']);
-  assert.deepEqual(by('unchanged'), ['chrome/store-2-apps.png', 'chrome/store-3-wallets.png', 'firefox/store-2-apps.png', 'firefox/store-3-wallets.png']);
-  assert.deepEqual(by('carried'), ['chrome/store-4-signin.png', 'chrome/store-5-pay.png', 'firefox/store-4-signin.png', 'firefox/store-5-pay.png']);
-  assert.ok(status.filter((s) => s.status === 'carried').every((s) => s.from === '1.17.1'));
-  for (const b of ['chrome', 'firefox']) for (const im of images) assert.ok(fs.existsSync(path.join(out, b, im.file)), 'the set is complete: ' + b + '/' + im.file);
-  assert.equal(sel.pixelDifference(path.join(out, 'chrome', 'store-5-pay.png'), path.join(prev, 'chrome', 'store-5-pay.png')).pixels, 0, 'a carried image is the previous one');
-  assert.throws(() => sel.assemble({ images, chosen, out: path.join(root, 'screenshots-1.18.0'), prevDir: null, prevVersion: null }), /was not made this run and the previous set has no/);
+test('a release set says which images are new since the last one', () => {
+  const root = tmp(), prev = path.join(root, 'prev'), out = path.join(root, 'out');
+  fs.mkdirSync(prev); fs.mkdirSync(out);
+  const files = ['a.png', 'b.png', 'c.png'];
+  for (const f of files) writePng(path.join(out, f), 48, 30, [44, 30, 83]);
+  writePng(path.join(prev, 'a.png'), 48, 30, [44, 30, 83]);
+  writePng(path.join(prev, 'b.png'), 48, 30, [44, 30, 83], (x, y) => (y === 12 && x > 4 && x < 40 ? [240, 240, 240] : null));
+  assert.deepEqual(sel.statusOf(files, out, prev), { 'a.png': 'unchanged', 'b.png': 'new', 'c.png': 'new' });
+  assert.deepEqual(sel.statusOf(['a.png'], out, null), { 'a.png': 'new' });
   fs.rmSync(root, { recursive: true, force: true });
 });
