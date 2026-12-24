@@ -369,6 +369,11 @@ textarea.autosize { max-height: calc(45vh / var(--panel-zoom, 1)); overflow-y: a
    platforms that draw options with the system theme regardless of color-scheme. */
 select option, select optgroup { background-color: var(--bg-2); color: var(--text); }
 /* --placeholder for a theme whose --faint is too quiet to read as text (Industria, Cast Iron). */
+/* A SLIDER IS NOT A FIELD. The rule above gave every range input a field's 13px padding,
+   border and background: the track was drawn across the whole box while the knob could
+   only travel inside the padding, so 0 and 100 stopped short of the ends. */
+input[type=range] { width: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; }
+input[type=range]:focus { box-shadow: none; }
 input::placeholder, textarea::placeholder { color: var(--placeholder, var(--faint)); }
 input:focus, select:focus, textarea:focus {
   outline: none;
@@ -5394,6 +5399,9 @@ html.reduce-balance-motion.compose-overlay .compose-sheet { animation: none; }
   display: flex; align-items: center; justify-content: center;
   padding-inline: 34px;
 }
+/* Expand sits in the corner opposite the close box, the pair the composer's own uses. */
+.meme-expand { inset-inline-end: auto; inset-inline-start: 12px; }
+.meme-expand svg { width: 17px; height: 17px; display: block; }
 .meme-title {
   margin: 0; font-size: 15px; font-weight: 600; color: var(--text);
   line-height: 1.3;
@@ -5716,7 +5724,63 @@ html.reduce-balance-motion.compose-overlay .compose-sheet { animation: none; }
 .meme-color-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .meme-color-quick-btn { height: 30px; padding: 0 10px; }
 .meme-color-reset { margin-inline-start: auto; }
-.meme-size-presets { flex-wrap: wrap; }
+/* ADJUST: six sliders, then B&W, Sepia and Invert; Sepia opens its four tones and their
+   strength. Laid out by the PANE'S OWN WIDTH, not the window's: the panel can be dragged
+   wider than a phone while its dialog stays 344px. One slider a row and the tones two by
+   two in a narrow dialog (so no tone is left on a line of its own), two and four across in
+   the full-size composer's. */
+.meme-adjust-tools { gap: 10px; container-type: inline-size; }
+.meme-adjust-grid {
+  display: grid; grid-template-columns: max-content minmax(60px, 1fr) auto;
+  align-items: center; gap: 6px 8px; font-size: 12px; color: var(--muted);
+}
+/* The rows give their cells to the grid, so every slider starts where the longest name
+   ends (a <label> still focuses its slider when its name is clicked). */
+.meme-adjust-row { display: contents; }
+/* The name keeps its line and the slider gives way: a longer word (German, the pseudo-
+   locale) took the slider's room as a second line under it. */
+.meme-adjust-label { white-space: nowrap; font-weight: 500; user-select: none; cursor: pointer; }
+.meme-adjust-slider { min-width: 60px; width: 100%; margin: 0; accent-color: var(--lav); cursor: pointer; }
+.meme-adjust-slider:disabled { opacity: 0.4; cursor: not-allowed; }
+.meme-adjust-val {
+  min-width: 34px; text-align: end;
+  font-size: 12px; font-weight: 600; color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.meme-adjust-grid.hidden { display: none; }
+/* The sliders folded while Sepia is open: one quiet row that opens them. */
+.meme-adjust-toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; min-height: 30px; padding: 4px 2px; margin: 0;
+  font-size: 12px; font-weight: 500; color: var(--muted); text-align: start;
+}
+.meme-adjust-toggle.hidden { display: none; }
+.meme-adjust-toggle:hover { color: var(--text); }
+.meme-adjust-toggle svg { width: 14px; height: 14px; flex-shrink: 0; transition: transform 0.16s ease; }
+.meme-adjust-toggle.is-open svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .meme-adjust-toggle svg { transition: none; } }
+.meme-adjust-tools .meme-color-actions { padding-top: 10px; border-top: 1px solid var(--border); gap: 8px; }
+.meme-sepia-tray {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 10px 12px; border-radius: 10px;
+  background: var(--velvet-2, rgba(255, 255, 255, 0.04)); border: 1px solid var(--border);
+}
+.meme-sepia-tray .meme-tone-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; width: 100%; }
+.meme-sepia-tray .meme-tone-btn { justify-content: center; height: 30px; padding: 0 8px; white-space: nowrap; }
+.meme-adjust-row.meme-sepia-amt-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.meme-sepia-amt-row .meme-adjust-slider { flex: 1 1 auto; width: auto; }
+.meme-sepia-amt-label { min-width: 60px; }
+.meme-sepia-amt-val { min-width: 36px; }
+@container (min-width: 460px) {
+  .meme-adjust-grid { grid-template-columns: max-content minmax(60px, 1fr) auto max-content minmax(60px, 1fr) auto; gap: 8px; }
+  .meme-sepia-tray .meme-tone-group { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+/* THE SIZE ROWS FILL THE PANE. The presets borrowed the crop grid, whose fifth column is
+   the More button's and sat empty here, squeezing Original into a quarter of what was
+   left; the GIF row's buttons kept their own widths. Each button now takes its share, and
+   a longer one (Original, Half FPS) the room its word needs. */
+.meme-size-presets { display: flex; flex-wrap: wrap; }
+.meme-size-presets > .meme-preset-btn { flex: 1 1 auto; min-width: 44px; }
 .meme-size-dims-row {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
 }
@@ -5739,15 +5803,18 @@ html.reduce-balance-motion.compose-overlay .compose-sheet { animation: none; }
 .meme-size-reset { margin-inline-start: auto; }
 .meme-size-compress-col { display: flex; flex-direction: column; gap: 7px; }
 .meme-size-compress-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.meme-size-compress-row > .meme-size-inline-group { flex: 1 1 auto; }
+.meme-size-compress-row .meme-preset-btn { flex: 1 1 auto; }
 .meme-size-inline-group { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 .meme-format-group { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-.meme-quality-row, .meme-sat-row { display: flex; align-items: center; gap: 8px; }
-.meme-quality-slider, .meme-sat-slider {
+.meme-format-group > .meme-preset-btn { flex: 1 1 auto; }
+.meme-quality-row { display: flex; align-items: center; gap: 8px; }
+.meme-quality-slider {
   flex: 1 1 auto; min-width: 80px; margin: 0;
   accent-color: var(--lav); cursor: pointer;
 }
-.meme-quality-slider:disabled, .meme-sat-slider:disabled { opacity: 0.4; cursor: not-allowed; }
-.meme-quality-val, .meme-sat-val {
+.meme-quality-slider:disabled { opacity: 0.4; cursor: not-allowed; }
+.meme-quality-val {
   min-width: 34px; text-align: end;
   font-size: 12px; font-weight: 600; color: var(--text);
   font-variant-numeric: tabular-nums;

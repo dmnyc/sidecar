@@ -187,10 +187,6 @@ window.SidecarCore = (function () {
     gif: '<path d="M8.2 8C7.6 6.6 6.5 6 5 6 3 6 1.9 7.8 1.9 12s1.1 6 3.1 6c2.1 0 3.4-1.4 3.4-4v-1.3H5.2"></path><path d="M12 6v12"></path><path d="M22.1 6h-5.7v12M16.4 12h4.4"></path>',
     // Feather's smile: a face, for the Emoji button.
     smile: '<circle cx="12" cy="12" r="10"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><line x1="9" y1="9" x2="9.01" y2="9"></line><line x1="15" y1="9" x2="15.01" y2="9"></line>',
-    // Four corner brackets, for the panel's Expand button: the frame growing, with no arrow
-    // in it. An arrow reads here as leaving the browser, and the tab it opens is the same
-    // draft with more room.
-    maximize: '<path d="M8 3H5a2 2 0 0 0-2 2v3"></path><path d="M21 8V5a2 2 0 0 0-2-2h-3"></path><path d="M16 21h3a2 2 0 0 0 2-2v-3"></path><path d="M3 16v3a2 2 0 0 0 2 2h3"></path>',
     // Feather's check-square: a ballot box with its tick, for the Poll button. The bar-chart
     // below still stands for a poll's results and for votes in the activity list.
     'check-square': '<polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>',
@@ -3916,7 +3912,7 @@ window.SidecarCore = (function () {
     if (idx >= 0) media.splice(idx, 1, back);
     return back;
   }
-  async function openRemoteMemeify(m, { getMedia, forPubkey, onChange } = {}) {
+  async function openRemoteMemeify(m, { getMedia, forPubkey, onChange, resume, onExpand } = {}) {
     const SM = typeof window !== 'undefined' ? window.SidecarMemeify : null;
     if (!SM || !isRemoteMemeableSlot(m) || remoteMemeLoads.has(m.url)) return;
     const url = m.url;
@@ -3946,6 +3942,8 @@ window.SidecarCore = (function () {
       mime: prepared.type,
       name: prepared.name,
       meme: null,
+      resume: resume || null,
+      onExpand: onExpand ? (state) => onExpand(m, state) : undefined,
       onApply: async (rendered) => {
         const media = getMedia() || [];
         if (!media.includes(m)) return;
@@ -3959,7 +3957,9 @@ window.SidecarCore = (function () {
   }
   // A Memeify button's whole job, for either kind of slot: a staged picture opens on its
   // kept original (and Reset on one that began as a link makes it that link again), a link
-  // is read first. `ui` is the page's: { getMedia, forPubkey, onChange, onError, closeAlt }.
+  // is read first. `ui` is the page's: { getMedia, forPubkey, onChange, onError, closeAlt },
+  // and optionally `resume` (unapplied edits to start from) and `onExpand(slot, state)` (a
+  // page that can hand the editor to a bigger one: the panel, to the full-size composer).
   async function memeifySlot(m, ui) {
     const SM = typeof window !== 'undefined' ? window.SidecarMemeify : null;
     if (!m || !SM) return;
@@ -3980,6 +3980,8 @@ window.SidecarCore = (function () {
       }
       await SM.open({
         ...data,
+        resume: u.resume || null,
+        onExpand: u.onExpand ? (state) => u.onExpand(m, state) : undefined,
         onApply: async (rendered) => {
           await saveStagedMeme(m, rendered);
           if (u.onChange) u.onChange(m);

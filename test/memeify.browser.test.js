@@ -1525,7 +1525,7 @@ test('full-size Memeify: with More sizes open, every crop handle is inside the s
   } finally { x.close(); }
 });
 
-test('Colorizer: drops saturation, applies sepia tone options, keeps captions vibrant, reopens in Color, and fits panel width', opts, async (t) => {
+test('Adjust: drops saturation, applies sepia tone options, keeps captions vibrant, reopens in Adjust, and fits panel width', opts, async (t) => {
   let x;
   try { x = await boot({ noteCountdown: false }); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
   try {
@@ -1534,17 +1534,17 @@ test('Colorizer: drops saturation, applies sepia tone options, keeps captions vi
     assert.ok(await x.evaluate(pickSizedPhoto('#modal input[type=file]', 'sky.png', 480, 360, '#2a7de1')));
     await x.waitFor(`!!document.querySelector('#modal .compose-thumb-meme')`);
     assert.ok(await x.evaluate(click('#modal .compose-thumb-meme')));
-    await x.waitFor(`!!document.querySelector('.meme-overlay .meme-mode-btn[data-mode="color"]')`);
+    await x.waitFor(`!!document.querySelector('.meme-overlay .meme-mode-btn[data-mode="adjust"]')`);
 
-    // Switch to Color tab and confirm zero horizontal overflow in the narrow side panel
-    assert.ok(await x.evaluate(click('.meme-mode-btn[data-mode="color"]')));
-    await x.waitFor(`!document.querySelector('.meme-color-pane').classList.contains('hidden')`);
+    // Switch to Adjust and confirm zero horizontal overflow in the narrow side panel
+    assert.ok(await x.evaluate(click('.meme-mode-btn[data-mode="adjust"]')));
+    await x.waitFor(`!document.querySelector('.meme-adjust-tools').classList.contains('hidden')`);
     const narrow = await x.evaluate(`(() => {
       const card = document.querySelector('.meme-modal');
-      return { over: card.scrollWidth - card.clientWidth, pressed: document.querySelector('.meme-mode-btn[data-mode="color"]').getAttribute('aria-pressed') };
+      return { over: card.scrollWidth - card.clientWidth, pressed: document.querySelector('.meme-mode-btn[data-mode="adjust"]').getAttribute('aria-pressed') };
     })()`);
     assert.equal(narrow.pressed, 'true');
-    assert.ok(narrow.over <= 1, 'Color pane fits side panel without horizontal overflow: ' + narrow.over);
+    assert.ok(narrow.over <= 1, 'Adjust pane fits side panel without horizontal overflow: ' + narrow.over);
 
     // Helper: read center pixel of live preview canvas
     const sampleStage = `(() => {
@@ -1556,32 +1556,63 @@ test('Colorizer: drops saturation, applies sepia tone options, keeps captions vi
     const origPx = await x.evaluate(sampleStage);
     assert.ok(origPx[2] > origPx[0] + 100, 'original stage pixel is vivid blue: ' + JSON.stringify(origPx));
 
-    // Quick B&W drops saturation to 0% -> neutral grayscale
-    assert.ok(await x.evaluate(click('.meme-color-quick-btn[data-color-quick="bw"]')));
+    // Quick B&W drops saturation all the way -> neutral grayscale
+    assert.ok(await x.evaluate(click('.meme-color-quick-btn[data-adjust-quick="bw"]')));
     await sleep(120);
     const bwState = await x.evaluate(`({
-      val: document.querySelector('.meme-sat-val').textContent,
+      val: document.querySelector('.meme-adjust-slider[data-adjust="saturation"]').closest('.meme-adjust-row').querySelector('.meme-adjust-val').textContent,
       px: ${sampleStage},
     })`);
-    assert.equal(bwState.val, '0%');
+    assert.equal(bwState.val, '-100');
     assert.ok(Math.abs(bwState.px[0] - bwState.px[1]) <= 2 && Math.abs(bwState.px[1] - bwState.px[2]) <= 2,
       'B&W renders neutral grayscale: ' + JSON.stringify(bwState.px));
 
-    // Reset color restores 100% and original cool blue
+    // Reset adjustments restores the original cool blue
     assert.ok(await x.evaluate(click('.meme-color-reset')));
     await sleep(120);
     const resetPx = await x.evaluate(sampleStage);
-    assert.ok(resetPx[2] > resetPx[0] + 100, 'Reset color restores original blue: ' + JSON.stringify(resetPx));
+    assert.ok(resetPx[2] > resetPx[0] + 100, 'Reset adjustments restores original blue: ' + JSON.stringify(resetPx));
 
-    // Selecting Classic sepia immediately shifts cool blue into warm sepia (R > G > B)
-    assert.ok(await x.evaluate(click('.meme-tone-btn[data-tone="classic"]')));
+    // B&W, Sepia and Invert are one look at a time: Invert over an open Sepia closes its
+    // tones, and Sepia or B&W after Invert turns Invert off.
+    const looks = `(() => { const p = (k) => document.querySelector('[data-adjust-quick="' + k + '"]').getAttribute('aria-pressed'); return { bw: p('bw'), sepia: p('sepia'), invert: p('invert'), tray: !document.querySelector('.meme-sepia-tray').classList.contains('hidden') }; })()`;
+    assert.ok(await x.evaluate(click('[data-adjust-quick="sepia"]')));
+    await sleep(120);
+    assert.deepEqual(await x.evaluate(looks), { bw: 'false', sepia: 'true', invert: 'false', tray: true });
+    // Sepia folds the six sliders into one row, so its tones do not push the picture away;
+    // the row opens them again, and Sepia off brings them back.
+    const fold = `(() => { const g = document.querySelector('.meme-adjust-grid'), b = document.querySelector('.meme-adjust-toggle'); return { sliders: !!g.getClientRects().length, row: !!b.getClientRects().length, expanded: b.getAttribute('aria-expanded') }; })()`;
+    assert.deepEqual(await x.evaluate(fold), { sliders: false, row: true, expanded: 'false' }, 'Sepia left all six sliders open above its tones');
+    assert.ok(await x.evaluate(click('.meme-adjust-toggle')));
+    await sleep(120);
+    assert.deepEqual(await x.evaluate(fold), { sliders: true, row: true, expanded: 'true' });
+    assert.ok(await x.evaluate(click('[data-adjust-quick="invert"]')));
+    await sleep(120);
+    assert.deepEqual(await x.evaluate(looks), { bw: 'false', sepia: 'false', invert: 'true', tray: false }, 'Invert left Sepia on, its tones open');
+    assert.deepEqual(await x.evaluate(fold), { sliders: true, row: false, expanded: 'true' }, 'the sliders stayed folded with Sepia off');
+    assert.ok(await x.evaluate(click('[data-adjust-quick="bw"]')));
+    await sleep(120);
+    assert.deepEqual(await x.evaluate(looks), { bw: 'true', sepia: 'false', invert: 'false', tray: false }, 'B&W left Invert on');
+    assert.ok(await x.evaluate(click('[data-adjust-quick="invert"]')));
+    await sleep(120);
+    assert.deepEqual(await x.evaluate(looks), { bw: 'false', sepia: 'false', invert: 'true', tray: false }, 'Invert left B&W on');
+    assert.ok(await x.evaluate(click('.meme-color-reset')));
+    await sleep(120);
+
+    // Sepia opens its tones on Classic, which shifts cool blue into warm sepia (R > G > B).
+    // In the panel they sit two by two: no tone is left on a line of its own.
+    assert.ok(await x.evaluate(click('.meme-color-quick-btn[data-adjust-quick="sepia"]')));
+    await x.waitFor(`!document.querySelector('.meme-sepia-tray').classList.contains('hidden')`);
+    const rows = await x.evaluate(`(() => { const tops = [...document.querySelectorAll('.meme-tone-btn')].map((b) => Math.round(b.getBoundingClientRect().top)); const by = {}; for (const y of tops) by[y] = (by[y] || 0) + 1; return Object.values(by); })()`);
+    assert.ok(rows.every((n) => n >= 2), 'a sepia tone sits alone on its line: ' + JSON.stringify(rows));
+    assert.equal(await x.evaluate(`document.querySelector('.meme-tone-btn[data-sepia-tone="classic"]').getAttribute('aria-pressed')`), 'true');
     await sleep(120);
     const classicPx = await x.evaluate(sampleStage);
     assert.ok(classicPx[0] > classicPx[1] && classicPx[1] > classicPx[2],
       'Classic sepia turns cool blue warm (R > G > B): ' + JSON.stringify(classicPx));
 
     // Selecting Amber produces even warmer spread than Classic
-    assert.ok(await x.evaluate(click('.meme-tone-btn[data-tone="warm"]')));
+    assert.ok(await x.evaluate(click('.meme-tone-btn[data-sepia-tone="warm"]')));
     await sleep(120);
     const warmPx = await x.evaluate(sampleStage);
     assert.ok(warmPx[0] > warmPx[1] && warmPx[1] > warmPx[2],
@@ -1589,10 +1620,10 @@ test('Colorizer: drops saturation, applies sepia tone options, keeps captions vi
     assert.ok((warmPx[0] - warmPx[2]) > (classicPx[0] - classicPx[2]),
       'Amber has wider warm R-B spread than Classic');
 
-    // Dragging Saturation slider to 70% while Amber is active updates readout & keeps warm sepia
-    assert.ok(await x.evaluate(setVal('.meme-sat-slider', '70')));
+    // Dragging Saturation to -30 while Amber is active updates readout & keeps warm sepia
+    assert.ok(await x.evaluate(setVal('.meme-adjust-slider[data-adjust="saturation"]', '-30')));
     await sleep(120);
-    assert.equal(await x.evaluate(`document.querySelector('.meme-sat-val').textContent`), '70%');
+    assert.equal(await x.evaluate(`document.querySelector('.meme-adjust-slider[data-adjust="saturation"]').closest('.meme-adjust-row').querySelector('.meme-adjust-val').textContent`), '-30');
 
     // Apply color-only edit, verify saved state and baked blob pixels
     assert.ok(await x.evaluate(click('.meme-apply-btn')));
@@ -1615,21 +1646,21 @@ test('Colorizer: drops saturation, applies sepia tone options, keeps captions vi
       g.drawImage(bmp, 0, 0);
       bmp.close();
       const px = Array.from(g.getImageData(Math.floor(c.width / 2), Math.floor(c.height / 2), 1, 1).data);
-      return { color: rec.meme && rec.meme.color, px };
+      return { adjust: rec.meme && rec.meme.adjust, px };
     })()`);
-    assert.deepEqual(saved.color, { saturation: 70, tone: 'warm' });
+    assert.deepEqual(saved.adjust, { saturation: -30, sepia: 'warm' });
     assert.ok(saved.px[0] > saved.px[1] && saved.px[1] > saved.px[2],
       'Baked image blob carries sepia grade: ' + JSON.stringify(saved.px));
 
-    // Reopening a color-only edited photo opens straight into Color mode with saved settings
+    // Reopening a photo with only adjustments opens straight into Adjust with saved settings
     assert.ok(await x.evaluate(click('#modal .compose-thumb-meme')));
-    await x.waitFor(`!!document.querySelector('.meme-overlay .meme-mode-btn[data-mode="color"]')`);
+    await x.waitFor(`!!document.querySelector('.meme-overlay .meme-mode-btn[data-mode="adjust"]')`);
     const reopened = await x.evaluate(`({
-      colorPressed: document.querySelector('.meme-mode-btn[data-mode="color"]').getAttribute('aria-pressed'),
-      warmPressed: document.querySelector('.meme-tone-btn[data-tone="warm"]').getAttribute('aria-pressed'),
-      sat: document.querySelector('.meme-sat-val').textContent,
+      adjustPressed: document.querySelector('.meme-mode-btn[data-mode="adjust"]').getAttribute('aria-pressed'),
+      warmPressed: document.querySelector('.meme-tone-btn[data-sepia-tone="warm"]').getAttribute('aria-pressed'),
+      sat: document.querySelector('.meme-adjust-slider[data-adjust="saturation"]').closest('.meme-adjust-row').querySelector('.meme-adjust-val').textContent,
     })`);
-    assert.deepEqual(reopened, { colorPressed: 'true', warmPressed: 'true', sat: '70%' });
+    assert.deepEqual(reopened, { adjustPressed: 'true', warmPressed: 'true', sat: '-30' });
 
     // Compose with Text (yellow caption) -> caption stays vivid yellow over sepia photo
     assert.ok(await x.evaluate(click('.meme-mode-btn[data-mode="text"]')));
@@ -1662,11 +1693,11 @@ test('Colorizer: drops saturation, applies sepia tone options, keeps captions vi
       for (let i = 0; i < botData.length; i += 4) {
         if (botData[i] > 235 && botData[i + 1] > 195 && botData[i + 2] < 95) brightYellowPx++;
       }
-      return { bgPx, brightYellowPx, color: rec.meme && rec.meme.color };
+      return { bgPx, brightYellowPx, adjust: rec.meme && rec.meme.adjust };
     })()`);
     assert.ok(composed.bgPx[0] > composed.bgPx[1] && composed.bgPx[1] > composed.bgPx[2], 'photo background stays sepia: ' + JSON.stringify(composed.bgPx));
     assert.ok(composed.brightYellowPx > 80, 'yellow caption remains vivid and un-tinted over sepia photo: ' + composed.brightYellowPx);
-    assert.deepEqual(composed.color, { saturation: 70, tone: 'warm' });
+    assert.deepEqual(composed.adjust, { saturation: -30, sepia: 'warm' });
     assert.deepEqual(x.errors, []);
   } finally { x.close(); }
 });

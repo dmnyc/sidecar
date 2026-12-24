@@ -779,6 +779,8 @@
       || (draft.poll && draft.poll.options && draft.poll.options.some((o) => o.trim())));
     if (hasContent) {
       all[dkey] = { ...(all[dkey] || {}), text: draft.text, media: draft.media, savedAt: Date.now() };
+      // The panel's Memeify handoff is read once, as this tab opens the draft.
+      delete all[dkey].memeifyOpen;
       // Written back on every save. The spread above preserves it when it is already
       // there, but a slot this tab created from scratch would otherwise hold a reply
       // with no target, and the panel would reopen it as a plain note.
@@ -1548,6 +1550,7 @@
     paintCount();
     paintSavedDrafts();
     document.dispatchEvent(new CustomEvent('sidecar-slot')); // the tabs light the slot's own
+    openHandedMemeify(saved);
   }
 
   function paintWho() {
@@ -2814,8 +2817,10 @@
   }
   // Memeify for the picture in slot i, staged or a link: the lifecycle is the core's
   // (memeifySlot), shared with the panel's composer.
-  function openMemeifyFor(i) {
+  // `resume`: edits not applied yet, carried in from the panel's Memeify (openHandedMemeify).
+  function openMemeifyFor(i, resume) {
     return SC.memeifySlot(draft.media[i], {
+      resume: resume || null,
       getMedia: () => draft.media,
       forPubkey: () => activePostPubkey(),
       closeAlt: () => closeAltEditor(),
@@ -2826,6 +2831,15 @@
         renderThumbs();
       },
     });
+  }
+  // MEMEIFY, HANDED OVER BY THE PANEL: its Expand left which picture, and the edits not
+  // applied yet, on the draft. Opened on that picture, then taken off the draft at once,
+  // so a reload does not open it again.
+  function openHandedMemeify(saved) {
+    const hand = saved && saved.memeifyOpen;
+    if (!hand || isOverlay) return;
+    flushDraft().catch(() => {});
+    if (Number.isInteger(hand.index) && draft.media[hand.index]) openMemeifyFor(hand.index, hand.meme || null);
   }
   const mediaDrawer = SC.buildMediaDrawer(() => draft.media, {
     getText: () => draft.text,
@@ -3391,6 +3405,8 @@
     paintCount();
     document.dispatchEvent(new CustomEvent('sidecar-slot')); // a reload on the poll lights Poll
     editorApi.focus();
+    // Memeify takes focus from the editor when the panel's Expand handed it over.
+    openHandedMemeify(saved);
 
     $('compose-post').addEventListener('click', () => {
       if (mining) return composer.powCancel();

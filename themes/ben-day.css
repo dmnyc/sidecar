@@ -1445,3 +1445,6 @@ html[dir="rtl"][data-theme="ben-day"] .first-post-balloon::after { transform: sc
    without orphaning the tail, so hover deepens the float shadow instead. */
 [data-theme="ben-day"] .first-post-balloon { transition: background 0.12s, opacity 0.15s, box-shadow 0.12s; }
 [data-theme="ben-day"] .first-post-balloon:hover { box-shadow: var(--balloon-hover-lift); }
+/* Memeify's fold for its sliders is a ghost button, so it is boxed here: room inside the box
+   for its words and its chevron. */
+[data-theme="ben-day"] .meme-adjust-toggle { padding: 7px 10px; }

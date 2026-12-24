@@ -281,7 +281,7 @@ test('CLOSING THE MODAL DOES NOT DELETE THE SLOT IT JUST HANDED OVER', () => {
   assert.match(panel, /if \(!published && !handedToTab && !switchingDraft && enteredEditor\) \{\s*\(dirty \? persistDraft\(\)/,
     'the close handler writes over the draft the tab now owns');
   // Set BEFORE the close, or it is set too late to matter.
-  const handler = panel.slice(panel.indexOf("expand.addEventListener('click'"));
+  const handler = panel.slice(panel.indexOf("expandToTab = async (memeify) => {"));
   const head = handler.slice(0, 5000);
   const flagAt = head.indexOf('handedToTab = true;');
   const closeAt = head.indexOf('closeModal();');

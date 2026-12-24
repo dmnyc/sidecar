@@ -832,8 +832,8 @@ test('ONE COMPOSER PER ACCOUNT, BECAUSE THERE IS ONE DRAFT SLOT PER ACCOUNT', ()
   assert.match(head, /SIDECAR_COMPOSE_OPEN/, 'an open tab is never told to switch drafts');
   assert.match(head, /window\.SidecarCore\.showComposeTab\(null, url\)/);
   // And Expand still goes through it rather than keeping its own copy.
-  const expand = panelBare.slice(panelBare.indexOf("expand.addEventListener('click'"), panelBare.indexOf('if (expand) tabBar.append(expand);'));
-  assert.match(expand, /await handOffToTab\(dkey, replyTo, \{ pubkey: postPubkey \}\)/);
+  const expand = panelBare.slice(panelBare.indexOf("expandToTab = async (memeify) => {"), panelBare.indexOf("expand.addEventListener('click', () => expandToTab());"));
+  assert.match(expand, /await handOffToTab\(dkey, replyTo, \{ pubkey: postPubkey(?:, memeify)? \}\)/);
 });
 
 test('WHO THIS IS WRITTEN AS CAN CHANGE UNDER THE TAB', () => {

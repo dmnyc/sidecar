@@ -120,7 +120,7 @@ test('sidepanel.js wires the account picker through composer, web comments, rela
   assert.match(sp, /const replyTags = \(target, hints, asPubkey\) => SC_replyTags\(target, asPubkey \|\| state\.activePubkey, hints\);/);
   assert.match(sp, /function composeAuthorStrip\(forPubkey, eyebrowText\)/);
   assert.match(sp, /if \(draft\.postAs && draft\.postAs !== slotOwner\) all\[key\]\.postAs = draft\.postAs;/);
-  assert.match(sp, /await handOffToTab\(dkey, replyTo, \{ pubkey: postPubkey \}\)/);
+  assert.match(sp, /await handOffToTab\(dkey, replyTo, \{ pubkey: postPubkey(?:, memeify)? \}\)/);
   assert.match(sp, /if \(!signed \|\| signed\.pubkey !== commentPubkey\)/);
   assert.match(sp, /if \(!signed \|\| signed\.pubkey !== postPubkey\)/);
 });

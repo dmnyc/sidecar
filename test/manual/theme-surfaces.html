@@ -90,6 +90,20 @@
     h('span', { className: 'lf-drop-text' }, [h('strong', { textContent: 'Add a cover image' }), h('span', { textContent: 'It shows at the top of the article.' })]),
   ]));
 
+  // ---- Memeify's Adjust pane ----
+  const slider = (name, v) => h('label', { className: 'meme-adjust-row' }, [
+    h('span', { className: 'meme-adjust-label', textContent: name }),
+    h('input', { type: 'range', className: 'meme-adjust-slider', min: '-100', max: '100', value: v }),
+    h('span', { className: 'meme-adjust-val', textContent: v }),
+  ]);
+  const quick = (name, on) => h('button', { type: 'button', className: 'secondary meme-preset-btn' + (on ? ' is-active' : ''), 'aria-pressed': on ? 'true' : 'false', textContent: name });
+  const adjustToggle = h('button', { type: 'button', className: 'ghost meme-adjust-toggle' }, [h('span', { textContent: 'Brightness, contrast and more' }), icon('chevron-down')]);
+  section('memeify adjust', h('div', { className: 'meme-adjust-tools' }, [
+    adjustToggle,
+    h('div', { className: 'meme-adjust-grid' }, [slider('Brightness', '18'), slider('Warmth', '-35')]),
+    h('div', { className: 'row' }, [quick('B&W'), quick('Sepia', true), quick('Invert')]),
+  ]));
+
   // ---- settings ----
   const toggle = h('label', { className: 'toggle-row' }, [h('input', { type: 'checkbox', checked: true }), h('span', { textContent: 'Hide balances' })]);
   const setting = h('div', { className: 'setting' }, [

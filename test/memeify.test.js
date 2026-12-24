@@ -834,79 +834,247 @@ test('bottom text box can overhang past bottom edge to eliminate built-in bottom
   assert.equal(topBox.rect.top, 0, 'top edge stays flush at 0 without overhanging upward');
 });
 
-test('colorizer normalizes saturation/sepia state, grades pixels cleanly, and preserves alpha', () => {
-  assert.equal(M.normalizeColor(null), null);
-  assert.equal(M.normalizeColor({}), null);
-  assert.equal(M.normalizeColor({ saturation: 100, tone: 'none' }), null);
-  assert.equal(M.normalizeColor({ saturation: 100, tone: 'bogus' }), null);
-  assert.equal(M.hasColorEdits({ saturation: 100, tone: 'none' }), false);
+test('normalizes adjust state, dropping defaults and clamping bounds', () => {
+  assert.equal(M.normalizeAdjust(null), null);
+  assert.equal(
+    M.normalizeAdjust({
+      brightness: 0,
+      contrast: 0,
+      saturation: 0,
+      warmth: 0,
+      vignette: 0,
+      sharpness: 0,
+      sepia: false,
+      invert: false
+    })
+  , null);
+  assert.equal(M.hasAdjustEdits({ brightness: 0 }), false);
 
-  assert.deepEqual(M.normalizeColor({ saturation: 0 }), { saturation: 0 });
-  assert.deepEqual(M.normalizeColor({ saturation: -25 }), { saturation: 0 });
-  assert.deepEqual(M.normalizeColor({ saturation: 140, tone: 'classic' }), { tone: 'classic' });
-  assert.deepEqual(M.normalizeColor({ saturation: 65, tone: 'warm' }), { saturation: 65, tone: 'warm' });
-  assert.equal(M.hasColorEdits({ tone: 'faded' }), true);
+  assert.deepEqual(
+    M.normalizeAdjust({
+      brightness: 150,
+      contrast: -120,
+      saturation: 35.4,
+      warmth: -12.6,
+      vignette: -10,
+      sharpness: 140,
+      sepia: true,
+      invert: true
+    })
+  , {
+    brightness: 100,
+    contrast: -100,
+    saturation: 35,
+    warmth: -13,
+    sharpness: 100,
+    sepia: 'classic',
+    invert: true
+  });
+  assert.deepEqual(M.normalizeAdjust({ vignette: 42, sharpness: 30 }), { vignette: 42, sharpness: 30 });
+  assert.equal(M.hasAdjustEdits({ contrast: 15 }), true);
+  assert.equal(M.hasAdjustEdits({ sepia: true }), true);
+  assert.equal(M.hasAdjustEdits({ invert: true }), true);
+  assert.equal(M.hasAdjustEdits({ sharpness: 25 }), true);
+});
 
-  // Untouched color is a strict no-op
-  const sample = () => new Uint8ClampedArray([
-    40, 140, 220, 255,   // vivid cool blue
-    220, 60, 40, 128,    // semi-transparent red
-    20, 20, 20, 255,     // dark shadow
-    10, 200, 30, 0,      // fully transparent pixel (must stay untouched)
-  ]);
+test('round-trips adjust through serializeMemeState, deserializeState, hasMemeEdits, and hasUnsavedChanges', () => {
+  const state = M.serializeMemeState([], {
+    adjust: {
+      brightness: 12,
+      contrast: 20,
+      saturation: 15,
+      warmth: 10,
+      vignette: 25,
+      sharpness: 40,
+      sepia: 'warm',
+      sepiaAmount: 65,
+      invert: true
+    }
+  });
+  assert.deepEqual(state.adjust, {
+    brightness: 12,
+    contrast: 20,
+    saturation: 15,
+    warmth: 10,
+    vignette: 25,
+    sharpness: 40,
+    sepia: 'warm',
+    sepiaAmount: 65,
+    invert: true
+  });
+  assert.equal(M.hasMemeEdits(state), true);
+  assert.deepEqual(M.deserializeState(state).adjust, state.adjust);
 
-  const noop = sample();
-  M.applyColorFilter(noop, { saturation: 100, tone: 'none' });
-  assert.deepEqual(Array.from(noop), Array.from(sample()));
+  const baseline = M.serializeMemeState([], {});
+  assert.equal(M.hasUnsavedChanges(state, baseline), true);
+  assert.equal(M.hasUnsavedChanges(state, state), false);
+});
 
-  // Saturation = 0 produces exact neutral grayscale while keeping alpha intact
-  const bw = sample();
-  M.applyColorFilter(bw, { saturation: 0 });
+test('applies brightness, contrast, saturation, warmth, and vignette while preserving alpha', () => {
+  // Identity when no edits
+  const idBuf = new Uint8ClampedArray([100, 150, 200, 255, 40, 80, 120, 0]);
+  M.applyAdjustFilter(idBuf, 2, 1, null);
+  assert.deepEqual(Array.from(idBuf), [100, 150, 200, 255, 40, 80, 120, 0]);
+
+  // Saturation -100 converts color to neutral grayscale, transparent pixel untouched
+  const bw = new Uint8ClampedArray([220, 80, 40, 255, 220, 80, 40, 0]);
+  M.applyAdjustFilter(bw, 2, 1, { saturation: -100 });
   assert.equal(bw[0], bw[1]);
   assert.equal(bw[1], bw[2]);
   assert.equal(bw[3], 255);
-  assert.equal(bw[4], bw[5]);
-  assert.equal(bw[5], bw[6]);
-  assert.equal(bw[7], 128, 'preserves semi-transparent alpha');
-  assert.deepEqual(Array.from(bw.slice(12, 16)), [10, 200, 30, 0], 'leaves transparent pixel untouched');
+  assert.deepEqual(Array.from(bw.slice(4)), [220, 80, 40, 0]);
 
-  // Partial saturation reduces chroma smoothly without collapsing to gray
-  const muted = sample();
-  M.applyColorFilter(muted, { saturation: 50 });
-  assert.ok(muted[2] > muted[0] && muted[2] < 220, 'blue channel moves toward luminance');
-  assert.ok(muted[0] > 40, 'red channel rises toward luminance');
+  // Positive saturation increases channel spread
+  const vivid = new Uint8ClampedArray([180, 110, 90, 255]);
+  M.applyAdjustFilter(vivid, 1, 1, { saturation: 50 });
+  assert.ok((vivid[0] - vivid[2]) > (180 - 90));
 
-  // Every sepia tone yields warm R > G > B even on vivid blue, with distinct tonal personalities
-  const toneResults = {};
-  for (const id of ['classic', 'warm', 'faded', 'deep']) {
-    const buf = sample();
-    M.applyColorFilter(buf, { tone: id });
-    assert.ok(buf[0] > buf[1] && buf[1] > buf[2], `${id} produces warm sepia R > G > B on cool blue (${buf[0]},${buf[1]},${buf[2]})`);
-    assert.equal(buf[7], 128, `${id} preserves alpha`);
-    assert.deepEqual(Array.from(buf.slice(12, 16)), [10, 200, 30, 0], `${id} leaves transparent pixel untouched`);
-    toneResults[id] = Array.from(buf);
+  // Brightness lifts midtones, contrast expands away from 128
+  const bright = new Uint8ClampedArray([100, 100, 100, 255]);
+  M.applyAdjustFilter(bright, 1, 1, { brightness: 40 });
+  assert.ok((bright[0]) > (100));
+
+  const contrast = new Uint8ClampedArray([80, 80, 80, 255, 180, 180, 180, 255]);
+  M.applyAdjustFilter(contrast, 2, 1, { contrast: 50 });
+  assert.ok((contrast[0]) < (80));
+  assert.ok((contrast[4]) > (180));
+
+  // Warmth warms midtones (+R, -B) while leaving pure white and pure black neutral
+  const warm = new Uint8ClampedArray([128, 128, 128, 255, 255, 255, 255, 255, 0, 0, 0, 255]);
+  M.applyAdjustFilter(warm, 3, 1, { warmth: 80 });
+  assert.ok((warm[0]) > (128));
+  assert.ok((warm[2]) < (128));
+  assert.deepEqual(Array.from(warm.slice(4, 8)), [255, 255, 255, 255]);
+  assert.deepEqual(Array.from(warm.slice(8, 12)), [0, 0, 0, 255]);
+
+  // Vignette darkens corners more than center on a 5x5 uniform gray image
+  const vig = new Uint8ClampedArray(5 * 5 * 4);
+  for (let i = 0; i < vig.length; i += 4) {
+    vig[i] = 200;
+    vig[i + 1] = 200;
+    vig[i + 2] = 200;
+    vig[i + 3] = 255;
   }
-  // Faded lifts dark shadows higher than Deep (Espresso)
-  assert.ok(toneResults.faded[8] > toneResults.deep[8] + 20, 'faded lifts shadow luminance above espresso');
-  // Warm (Amber) has stronger red-minus-blue warmth than Faded
-  const warmSpread = toneResults.warm[0] - toneResults.warm[2];
-  const fadedSpread = toneResults.faded[0] - toneResults.faded[2];
-  assert.ok(warmSpread > fadedSpread + 15, 'amber is noticeably warmer than faded');
+  M.applyAdjustFilter(vig, 5, 5, { vignette: 100 });
+  const corner = vig[0];
+  const center = vig[(2 * 5 + 2) * 4];
+  assert.equal(center, 200);
+  assert.ok((corner) < (center));
+});
 
-  // Combining sepia tone with saturation = 0 yields pure monochrome (R == G == B) while preserving tone curve
-  const fadedBw = sample();
-  M.applyColorFilter(fadedBw, { tone: 'faded', saturation: 0 });
-  assert.equal(fadedBw[8], fadedBw[9]);
-  assert.equal(fadedBw[9], fadedBw[10]);
-  assert.ok(fadedBw[8] > 45, 'faded B&W retains lifted matte shadows');
+test('applies classic sepia, invert, and 3x3 unsharp-mask sharpness safely', () => {
+  // Classic sepia maps mid-gray to warm brown (R > G > B) and preserves alpha
+  const sep = new Uint8ClampedArray([128, 128, 128, 255, 128, 128, 128, 0]);
+  M.applyAdjustFilter(sep, 2, 1, { sepia: true });
+  assert.ok((sep[0]) > (sep[1]));
+  assert.ok((sep[1]) > (sep[2]));
+  assert.equal(sep[3], 255);
+  assert.deepEqual(Array.from(sep.slice(4)), [128, 128, 128, 0]);
 
-  // State serialization, hasMemeEdits, and hasUnsavedChanges track color cleanly
-  const colorOnly = M.serializeMemeState([], { color: { saturation: 60, tone: 'classic' } });
-  assert.equal(M.hasMemeEdits(colorOnly), true);
-  assert.deepEqual(M.deserializeState(colorOnly).color, { saturation: 60, tone: 'classic' });
-  const baseline = M.serializeMemeState([], {});
-  assert.equal(M.hasUnsavedChanges(colorOnly, baseline), true);
-  assert.equal(M.hasUnsavedChanges(colorOnly, M.deserializeState(colorOnly)), false);
+  // Invert flips RGB channels around 255 while keeping alpha untouched
+  const inv = new Uint8ClampedArray([20, 100, 240, 255, 20, 100, 240, 0]);
+  M.applyAdjustFilter(inv, 2, 1, { invert: true });
+  assert.deepEqual(Array.from(inv.slice(0, 4)), [235, 155, 15, 255]);
+  assert.deepEqual(Array.from(inv.slice(4)), [20, 100, 240, 0]);
+
+  // Vignette still darkens corners when combined with invert (never brightens corners)
+  const invVig = new Uint8ClampedArray(5 * 5 * 4);
+  for (let i = 0; i < invVig.length; i += 4) {
+    invVig[i] = 55;
+    invVig[i + 1] = 55;
+    invVig[i + 2] = 55;
+    invVig[i + 3] = 255;
+  }
+  M.applyAdjustFilter(invVig, 5, 5, { invert: true, vignette: 100 });
+  assert.ok((invVig[0]) < (invVig[(2 * 5 + 2) * 4]));
+
+  // Sharpness enhances local edge contrast on a 5x5 grid with a bright center pixel
+  const sharp = new Uint8ClampedArray(5 * 5 * 4);
+  for (let i = 0; i < sharp.length; i += 4) {
+    sharp[i] = 100;
+    sharp[i + 1] = 100;
+    sharp[i + 2] = 100;
+    sharp[i + 3] = 255;
+  }
+  const c = (2 * 5 + 2) * 4;
+  sharp[c] = 160;
+  sharp[c + 1] = 160;
+  sharp[c + 2] = 160;
+  M.applyAdjustFilter(sharp, 5, 5, { sharpness: 80 });
+  assert.ok((sharp[c]) > (160));
+  // Neighbor right next to bright center dips slightly for edge acutance
+  assert.ok((sharp[(2 * 5 + 1) * 4]) < (100));
+
+  // Sharpness does not bleed transparent neighbor RGB (0,0,0,0) into opaque pixels
+  const edge = new Uint8ClampedArray(3 * 3 * 4);
+  for (let i = 0; i < edge.length; i += 4) {
+    edge[i] = 0;
+    edge[i + 1] = 0;
+    edge[i + 2] = 0;
+    edge[i + 3] = 0;
+  }
+  const mid = (1 * 3 + 1) * 4;
+  edge[mid] = 180;
+  edge[mid + 1] = 180;
+  edge[mid + 2] = 180;
+  edge[mid + 3] = 255;
+  M.applyAdjustFilter(edge, 3, 3, { sharpness: 100 });
+  assert.deepEqual(Array.from(edge.slice(mid, mid + 4)), [180, 180, 180, 255]);
+});
+
+test('supports Sidecar sepia tone variants and strength blending', () => {
+  assert.deepEqual(M.SEPIA_TONES.map((t) => t.id), [
+    'classic',
+    'warm',
+    'faded',
+    'deep'
+  ]);
+  // sepiaAmount is omitted at 100 and dropped when sepia is absent
+  assert.deepEqual(M.normalizeAdjust({ sepia: 'faded', sepiaAmount: 100 }), { sepia: 'faded' });
+  assert.deepEqual(M.normalizeAdjust({ sepia: 'deep', sepiaAmount: 45 }), { sepia: 'deep', sepiaAmount: 45 });
+  assert.equal(M.normalizeAdjust({ sepiaAmount: 50 }), null);
+
+  // Distinct darkroom grades produce distinct midtone / shadow tones
+  const classic = new Uint8ClampedArray([128, 128, 128, 255]);
+  const amber = new Uint8ClampedArray([128, 128, 128, 255]);
+  const faded = new Uint8ClampedArray([20, 20, 20, 255]);
+  const espresso = new Uint8ClampedArray([20, 20, 20, 255]);
+  M.applyAdjustFilter(classic, 1, 1, { sepia: 'classic' });
+  M.applyAdjustFilter(amber, 1, 1, { sepia: 'warm' });
+  M.applyAdjustFilter(faded, 1, 1, { sepia: 'faded' });
+  M.applyAdjustFilter(espresso, 1, 1, { sepia: 'deep' });
+  assert.ok((amber[0]) > (classic[0]));
+  assert.ok((faded[0]) > (espresso[0]));
+
+  // Partial strength blends between original color and sepia curve; 0% leaves pixels untouched
+  const orig = new Uint8ClampedArray([60, 140, 220, 255]);
+  const full = new Uint8ClampedArray(orig);
+  const half = new Uint8ClampedArray(orig);
+  const zero = new Uint8ClampedArray(orig);
+  M.applyAdjustFilter(full, 1, 1, { sepia: 'classic', sepiaAmount: 100 });
+  M.applyAdjustFilter(half, 1, 1, { sepia: 'classic', sepiaAmount: 50 });
+  M.applyAdjustFilter(zero, 1, 1, { sepia: 'classic', sepiaAmount: 0 });
+  assert.deepEqual(Array.from(zero), Array.from(orig));
+  assert.ok((half[2]) > (full[2]));
+  assert.ok((half[2]) < (orig[2]));
+});
+
+test('a picture edited before Adjust keeps its color: the old saturation and tone are read as Adjust', () => {
+  // Saved as { color: { saturation 0 to 100, tone } } by the Color pane Adjust replaced.
+  const old = { version: 1, boxes: [], color: { saturation: 60, tone: 'warm' } };
+  assert.deepEqual(M.deserializeState(old).adjust, { saturation: -40, sepia: 'warm' });
+  assert.deepEqual(M.deserializeState({ version: 1, boxes: [], color: { saturation: 0 } }).adjust, { saturation: -100 });
+  assert.deepEqual(M.deserializeState({ version: 1, boxes: [], color: { saturation: 100, tone: 'none' } }).adjust, null);
+  assert.equal(M.hasMemeEdits(M.deserializeState(old)), true, 'the old edit no longer counts as one');
+  // And it renders as it did: the tone, then saturation scaled the same way.
+  const px = () => new Uint8ClampedArray([40, 140, 220, 255, 220, 60, 40, 128, 20, 20, 20, 255]);
+  const a = px(); M.applyAdjustFilter(a, 3, 1, M.deserializeState(old).adjust);
+  // The old filter, by hand: sepia LUT at luminance, then lum + (c - lum) * 0.6.
+  const lut = (r, g, b) => { const t = M.SEPIA_TONES.find((x) => x.id === 'warm'); const l = Math.round(0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; const u = l, s = 1 - u;
+    return [0, 1, 2].map((k) => Math.min(255, Math.max(0, Math.round(s * s * t.shadow[k] + 2 * s * u * t.mid[k] + u * u * t.highlight[k])))); };
+  const want = (r, g, b) => { const [tr, tg, tb] = lut(r, g, b); const lum = 0.2126 * tr + 0.7152 * tg + 0.0722 * tb; return [tr, tg, tb].map((c) => Math.round(lum + (c - lum) * 0.6)); };
+  assert.deepEqual(Array.from(a.slice(0, 3)), want(40, 140, 220));
+  assert.deepEqual(Array.from(a.slice(4, 8)), [...want(220, 60, 40), 128]);
 });
 
 
