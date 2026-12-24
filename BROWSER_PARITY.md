@@ -108,8 +108,8 @@ straight from 1.8.0 to 1.10.0. Consequences worth holding onto:
       lock screen, not only the summary: it must say no overlaps were measured. Run it again
       at a short panel (`?h=700`) and at the largest panel zoom (`?zoom=1.2`) when a lock
       screen, a theme or the zoom changed this release.
-- [ ] **Store screenshots check.** The gallery in the Chrome Web Store, on AMO and in the
-      sidecar.top slideshow is one set, and it has to show the product as released. Run
+- [ ] **Store screenshots check.** The gallery in the Chrome Web Store and on AMO is one
+      set, and it has to show the product as released. Run
       `node scripts/store-screenshots/needed.js`: it draws the gallery from the last tag and from the
       release commit, compares the pictures, and exits 1 when an image changed (or the capture
       itself did). On a hit, make the set on the release commit

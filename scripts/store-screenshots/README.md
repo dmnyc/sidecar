@@ -1,8 +1,9 @@
 # Store screenshots
 
-The five images in the Chrome Web Store gallery and the AMO listing, made from the real extension so they show the product as it is. Each is a headline and one to three of
-Sidecar's own panels on its own backdrop. No website and no browser window is in the picture, so one
-set serves both browsers, and an image goes out of date only when its panel changes.
+The five images in the Chrome Web Store gallery and the AMO listing, made from the real extension so
+they show the product as it is. Each is a headline and one to three of Sidecar's own panels on its
+own backdrop. No website and no browser window is in the picture, so one set serves both browsers,
+and an image goes out of date only when its panel changes.
 
 ## Every release: does the gallery need a pass?
 
