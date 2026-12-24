@@ -9,17 +9,15 @@
 // TAG is the release the live gallery was made for (default: the latest v* tag), REF the commit to
 // judge (default: HEAD).
 //
-// Both drawings use today's capture scripts, the same test keys, the same pretend wallet and the
-// same plain stand-in for the client's page, so the only thing that differs between them is the
-// extension itself. Two drawings of one tree come out the same to the pixel, so a difference here
+// Both drawings use today's capture scripts, the same test keys and the same pretend wallet, so the
+// only thing that differs between them is the extension itself. Two drawings of one tree come out the same to the pixel, so a difference here
 // is a change in what the gallery shows, and no difference means the live set still shows the
 // product. A list of changed files cannot say that: a quote, a date entry or a shared rule in
 // styles.css reaches the panel without its file looking like interface, and most of a change to
 // styles.css never reaches the five pictures.
 //
-// What it does not see: the client's own page beside the two approval cards (a live site, not
-// ours), and a change to what the capture photographs (run.js, capture.js, the layout), which
-// moves both drawings alike. It says so when the capture changed.
+// What it does not see: a change to what the capture photographs (run.js, capture.js, the layout),
+// which moves both drawings alike. It says so when the capture changed.
 //
 // --files-only   skip the drawing and list the interface files that changed: a quick guess, not
 //                an answer.
@@ -40,7 +38,7 @@ const INTERFACE = [
   /^fonts\//,
 ];
 // The capture itself: a change here moves both drawings alike, so the comparison cannot see it.
-// The checker, its README and the recipes for a live client draw nothing here, so they are not on it.
+// The checker and its README draw nothing, so they are not on it.
 const CAPTURE = [/^scripts\/store-screenshots\/(run|capture|compose|layout|personas|wallet-sim)\.js$/, /^scripts\/store-screenshots\/manifest\.json$/, /^test\/helpers\/real-extension\.js$/];
 
 const interfaceFiles = (files) => files.filter((f) => INTERFACE.some((re) => re.test(f)));
@@ -50,11 +48,10 @@ function git(args) {
   return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim();
 }
 
-// Every picture a run writes into `dir`: the five gallery images for each browser, and the scenes
-// they are made of. Names are relative to `dir`.
+// Every picture a run writes into `dir`: the five gallery images, and the scenes they are made of. Names are relative to `dir`.
 function picturesIn(dir) {
   const { manifest } = require('./layout.js');
-  const gallery = manifest.images.flatMap((im) => [im.file, path.join('firefox', im.file)]);
+  const gallery = manifest.images.map((im) => im.file);
   const panels = path.join(dir, 'panels');
   const scenes = fs.existsSync(panels) ? fs.readdirSync(panels).filter((f) => f.endsWith('.png')).sort().map((f) => path.join('panels', f)) : [];
   return { gallery, scenes };
@@ -65,7 +62,7 @@ function picturesIn(dir) {
 // any scene drawn into it does: the scenes are drawn at twice the size they are shown, and a real
 // change (the coupe redrawn in a logo's corner) can shrink under the allowance once scaled down.
 function compareRuns(before, after) {
-  const { pixelDifference, SAME_PIXELS, rolesOf } = require('./select.js');
+  const { pixelDifference, SAME_PIXELS } = require('./select.js');
   const { manifest } = require('./layout.js');
   const one = (name) => {
     const a = path.join(before, name), b = path.join(after, name);
@@ -78,19 +75,18 @@ function compareRuns(before, after) {
   const scenes = sceneNames.map(one);
   const sceneOf = Object.fromEntries(scenes.map((r) => [path.basename(r.name, '.png'), r]));
   const gallery = names.gallery.map((name) => {
-    const image = manifest.images.find((im) => im.file === path.basename(name));
-    const moved = rolesOf(image).map((role) => sceneOf[role]).filter((r) => r && !r.same).map((r) => path.basename(r.name, '.png'));
+    const image = manifest.images.find((im) => im.file === name);
+    const moved = image.panels.map((role) => sceneOf[role]).filter((r) => r && !r.same).map((r) => path.basename(r.name, '.png'));
     const row = one(name);
     return { ...row, same: row.same && !moved.length, scenes: moved };
   });
   return { gallery, scenes };
 }
 
-function draw(extensionRoot, out, backdrop, label) {
+function draw(extensionRoot, out, label) {
   console.log('Drawing the gallery from ' + label + '…');
   const r = spawnSync(process.execPath, [
     path.join(__dirname, 'run.js'), '--fixture-accounts', '--out', out,
-    '--backdrop-login', backdrop, '--backdrop-pay', backdrop,
   ], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, EXTENSION_ROOT: extensionRoot } });
   if (r.status !== 0) throw new Error('drawing ' + label + ' failed:\n' + ((r.stderr || '') + (r.stdout || '')).trim().split('\n').slice(-12).join('\n'));
 }
@@ -126,13 +122,9 @@ function main() {
   try {
     git(['worktree', 'add', '--detach', '--quiet', trees.before, tag]);
     git(['worktree', 'add', '--detach', '--quiet', trees.after, ref]);
-    // One plain picture stands in for the client's page in both runs, so images 4 and 5 differ only
-    // where Sidecar's own approval cards do.
-    const { compose } = require('./compose.js');
-    const backdrop = compose({ out: path.join(tmp, 'client-page.png'), width: 1280, height: 910, plate: '#111111', items: [] });
     console.log('');
-    draw(trees.before, runs.before, backdrop, tag);
-    draw(trees.after, runs.after, backdrop, ref === 'HEAD' ? 'HEAD (' + head + ')' : ref + ' (' + head + ')');
+    draw(trees.before, runs.before, tag);
+    draw(trees.after, runs.after, ref === 'HEAD' ? 'HEAD (' + head + ')' : ref + ' (' + head + ')');
 
     const { gallery, scenes } = compareRuns(runs.before, runs.after);
     const differ = gallery.filter((r) => !r.same);

@@ -1,41 +1,23 @@
 'use strict';
 // The people in a store screenshot, and the pretend wallet's history.
 //
-// Gatsby and Amelia are the demo accounts: their keys come from the demo vault when a run
+// Scott, Zelda and Langston are the demo accounts: their keys come from the demo vault when a run
 // is given one, so the panel shows their real public keys. Without a vault they get fixed
 // test keys, enough to see a layout but not to publish. The others only ever appear as a
-// name and a face beside a transaction.
-
-const GATSBY = {
-  about: 'Can’t repeat the past? Why of course you can!',
-  lud16: 'gatsby@sidecar.top',
-  // The pictures Gatsby's profile really uses. A run serves local copies of them from the
-  // fixtures folder, so the profile keeps its real addresses and nothing is fetched.
-  picture: 'https://pfp.nostr.build/e0f6469871f7da2c6d6451359883a906a4a4fb93e6ff7261ffcdd99e3e0737d2.jpg',
-  banner: 'https://image.nostr.build/b94fe123ca4a9ea276e49fd972adf56eabc96e150db8f8d0db4f07426d7d86ed.jpg',
-};
+// name and a face beside a transaction. Everyone's picture is <id>-avatar in the fixtures folder.
 
 const AVATAR_HOST = 'avatars.example';
-
-// Pictures for people who are not in a vault: their real profile pictures, whose addresses the
-// profile keeps. A run serves a local copy of each from the fixtures folder (<id>-avatar.jpg).
-const PICTURES = {
-  amelia: 'https://pfp.nostr.build/f41d99a323d0939069f6939f72215562a8bb69b8176cff666a20ce45ff8dad90.png',
-  holden: 'https://pfp.nostr.build/118f3510b8c711e7259a1be0d6989eac935d1559abec944f6d5eaf91879fd493.jpg',
-  kandinsky: 'https://pfp.nostr.build/d5836b9164d94abc30974f404a6bfda9b2b6af4e8d6bde3aa285981069a7af99.jpg',
-  nick: 'https://pfp.nostr.build/80bb875890935961a270b9e23ddb6e32ab5cff45580c63583a97b88b190a5b87.jpg',
-};
 
 // The public keys these people have, so a vault that gives someone else's key under their name is
 // noticed rather than shown. Public keys only.
 const EXPECTED_NPUB = {
-  gatsby: 'npub1p9wpmrhm6jvsh7tl6xc00ytkxyfxvfwun2ayjed6rx4lpgunu47s76752r',
-  kandinsky: 'npub1a8sxjpapeww6sqez8cnxz70jqzmrfmnzgc08kcqejdnr9lnmrxgsaeeuv6',
-  holden: 'npub1445a4edcts54zla44w6tvse282gzngttw03zqfvraq0hk8umaraq80yn4h',
+  scott: 'npub1mkaf4dmankunpl9rczs7sm4vnlw3q4m0uyl4tpsy79gmwrqlmxmqdmpntc',
+  zelda: 'npub1lgsnzc654mnckuls2lye3aca6mc6c6hadr5eptu263r3yx2twsrs093vgc',
+  langston: 'npub1jy2m3yfyuhlnsl55a4hvy62a5l0cpte5e9uvadfxzejnzy4v08fskrgkgf',
 };
 const hex = (n) => n.toString(16).padStart(2, '0').repeat(32);
 
-// `vaultAccounts`: [{ name, nsec, picture }] from the demo vault, or null.
+// `vaultAccounts`: [{ name, nsec }] from the demo vault, or null.
 function personasFor({ NT, vaultAccounts }) {
   const fromVault = (name) => (vaultAccounts || []).find((a) => String(a.name || '').toLowerCase() === name);
   const make = (id, name, fixtureByte, extra = {}) => {
@@ -51,16 +33,15 @@ function personasFor({ NT, vaultAccounts }) {
     return {
       id, name, secretHex, sk, pubkey, fromVault: !!v,
       keyMatches: !v || !expected || NT.nip19.npubEncode(pubkey) === expected,
-      picture: (v && v.picture) || PICTURES[id] || `https://${AVATAR_HOST}/${id}.svg`,
+      picture: `https://${AVATAR_HOST}/${id}.svg`,
       ...extra,
     };
   };
   return {
-    gatsby: make('gatsby', 'Gatsby', 0x31, GATSBY),
-    amelia: make('amelia', 'Amelia', 0x32, { about: 'I flew over your lawn at dusk and the lights were visible from three thousand feet.' }),
-    kandinsky: make('kandinsky', 'Kandinsky', 0x33),
-    holden: make('holden', 'Holden', 0x34),
-    nick: make('nick', 'Nick', 0x35),
+    scott: make('scott', 'Scott', 0x31, { lud16: 'scott@sidecar.top', following: 101 }),
+    zelda: make('zelda', 'Zelda', 0x32, { lud16: 'zelda@sidecar.top', following: 87 }),
+    dorothy: make('dorothy', 'Dorothy', 0x33),
+    langston: make('langston', 'Langston', 0x34, { lud16: 'langston@sidecar.top', following: 214 }),
   };
 }
 
@@ -79,7 +60,7 @@ function avatarSvg(name, seed) {
 // panel learns who it came from); a zap sent carries nothing, so those are named through the
 // pay-meta record the panel keeps for what it paid. Amounts are in millisatoshis.
 function historyFor({ NT, personas, now }) {
-  const { gatsby, amelia, kandinsky, holden, nick } = personas;
+  const { scott, zelda, dorothy, langston } = personas;
   const zapRequest = (from, to, sats, note) => JSON.stringify(NT.finalizeEvent({
     kind: 9734, created_at: now, content: note || '', tags: [['p', to.pubkey], ['amount', String(sats * 1000)], ['relays', 'wss://nos.lol']],
   }, from.sk));
@@ -96,16 +77,16 @@ function historyFor({ NT, personas, now }) {
   };
   const MIN = 60; const HOUR = 3600;
   add('incoming', 500, 6 * MIN, { description: '' });
-  add('incoming', 1000, 41 * MIN, { description: zapRequest(nick, gatsby, 1000, 'Lovely manuscript') });
-  const toAmelia = add('outgoing', 210, 2 * HOUR, { description: '' });
-  payMeta[toAmelia.invoice] = { zapPubkey: amelia.pubkey };
+  add('incoming', 1000, 41 * MIN, { description: zapRequest(langston, scott, 1000, 'Lovely manuscript') });
+  const toZelda = add('outgoing', 210, 2 * HOUR, { description: '' });
+  payMeta[toZelda.invoice] = { zapPubkey: zelda.pubkey };
   add('incoming', 21, 3 * HOUR, { description: '' });
-  const toKandinsky = add('outgoing', 5000, 8 * HOUR, { description: '' });
-  payMeta[toKandinsky.invoice] = { zapPubkey: kandinsky.pubkey };
+  const toDorothy = add('outgoing', 5000, 8 * HOUR, { description: '' });
+  payMeta[toDorothy.invoice] = { zapPubkey: dorothy.pubkey };
   add('incoming', 12206, 19 * HOUR, { description: 'Invoice — manuscript' });
-  const toHolden = add('outgoing', 2100, 26 * HOUR, { description: '' });
-  payMeta[toHolden.invoice] = { zapPubkey: holden.pubkey };
+  const toLangston = add('outgoing', 2100, 26 * HOUR, { description: '' });
+  payMeta[toLangston.invoice] = { zapPubkey: langston.pubkey };
   return { rows, payMeta };
 }
 
-module.exports = { personasFor, historyFor, avatarSvg, AVATAR_HOST, GATSBY, EXPECTED_NPUB };
+module.exports = { personasFor, historyFor, avatarSvg, AVATAR_HOST, EXPECTED_NPUB };

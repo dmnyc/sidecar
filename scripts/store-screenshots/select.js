@@ -1,55 +1,9 @@
 'use strict';
-// Which of the five gallery images a run makes, and which of them are new compared with the last release.
-//
-//   --only 1,3          just those images (a number, or part of the file name: "wallets")
-//   --changed           the images that need no client page, compared with the previous release's set;
-//                       the ones that came out the same, and the client-page ones, are carried over from it
-//   --previous X.Y.Z    the set to compare with and carry from (default: the newest one before --release)
-//
-// An image that is not made costs nothing: the panel scenes it needs are skipped, and when no
-// image shows the client's own page, the live client is never opened.
+// Reads and compares the pictures: which images of a set are new since the last release's.
 
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
-
-// Roles that come from the client's own page, loaded live over the network. They change with that
-// site, so no run can tell whether they did without taking them again.
-const LIVE_ROLES = ['client-login', 'client-pay'];
-// Panel scenes that exist only inside the live client's session.
-const LIVE_SCENES = ['approve-login', 'approve-pay', ...LIVE_ROLES];
-
-const rolesOf = (image) => (image.layout === 'fourPanels' ? image.panels : [image.page, image.panel]);
-const needsClient = (image) => rolesOf(image).some((r) => LIVE_ROLES.includes(r));
-const numberOf = (image) => Number((/^store-(\d+)-/.exec(image.file) || [])[1]);
-
-// "1,3" or "store-3-wallets.png" or "wallets" -> the images they name; anything else is an error.
-function parseOnly(list, images) {
-  const picked = new Set();
-  for (const raw of String(list || '').split(',').map((s) => s.trim()).filter(Boolean)) {
-    const hits = /^\d+$/.test(raw)
-      ? images.filter((im) => numberOf(im) === Number(raw))
-      : images.filter((im) => im.file === raw || im.file.replace(/^store-\d+-/, '').replace(/\.png$/, '') === raw.replace(/\.png$/, ''));
-    if (!hits.length) throw new Error('--only names no image: "' + raw + '" (use 1-' + images.length + ', or a name such as ' + images.map((im) => im.file.replace(/^store-\d+-|\.png$/g, '')).join(', ') + ')');
-    hits.forEach((im) => picked.add(im));
-  }
-  if (!picked.size) throw new Error('--only needs at least one image');
-  return images.filter((im) => picked.has(im));
-}
-
-// The images this run makes. `only` (a list string) wins; else `changed` means the ones without a client page; else all.
-function choose(images, { only = null, changed = false } = {}) {
-  if (only) return parseOnly(only, images);
-  if (changed) return images.filter((im) => !needsClient(im));
-  return images.slice();
-}
-
-// The panel scenes and pages the chosen images draw, minus the roles a supplied screenshot stands in for.
-function scenesFor(chosen, supplied = {}) {
-  const names = new Set();
-  for (const im of chosen) for (const role of rolesOf(im)) if (!(role in supplied)) names.add(role);
-  return names;
-}
 
 // A non-interlaced 8-bit PNG (what Chrome writes) as { width, height, channels, data }.
 function readPng(file) {
@@ -79,7 +33,7 @@ function readPng(file) {
 }
 
 // How many pixels differ visibly (some channel by more than `delta`), as a count and a share of the image.
-// Two photographs of the same screen are not byte for byte equal: the lock screen's sparkles and glow move.
+// Two photographs of the same screen are not byte for byte equal: a glow moves.
 function pixelDifference(fileA, fileB, delta = 24) {
   const a = readPng(fileA), b = readPng(fileB);
   if (a.width !== b.width || a.height !== b.height || a.channels !== b.channels) return { pixels: Infinity, share: 1 };
@@ -99,36 +53,18 @@ const sameFile = (a, b) => fs.existsSync(a) && fs.existsSync(b) && pixelDifferen
 const versionParts = (v) => v.split('.').map(Number);
 const newer = (a, b) => { const x = versionParts(a), y = versionParts(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
 
-// The newest store/screenshots-X.Y.Z that has all of `files` in both browsers' folders and is older than `release`.
+// The newest store/screenshots-X.Y.Z that has all of `files` and is older than `release`.
 function previousSet(storeDir, release, files) {
   if (!fs.existsSync(storeDir)) return null;
   const found = fs.readdirSync(storeDir)
     .map((n) => (/^screenshots-(\d+\.\d+\.\d+)$/.exec(n) || [])[1]).filter(Boolean)
     .filter((v) => newer(v, release) < 0)
-    .filter((v) => ['chrome', 'firefox'].every((b) => files.every((f) => fs.existsSync(path.join(storeDir, 'screenshots-' + v, b, f)))))
+    .filter((v) => files.every((f) => fs.existsSync(path.join(storeDir, 'screenshots-' + v, f))))
     .sort(newer);
   return found.length ? found[found.length - 1] : null;
 }
 
-// Completes a release set in `out` (chrome/ and firefox/): each chosen image has just been written there; the rest are
-// copied in from the previous set. Returns [{ image, status: 'new' | 'unchanged' | 'carried', from? }], one per file.
-function assemble({ images, chosen, out, prevDir, prevVersion }) {
-  const status = [];
-  for (const browser of ['chrome', 'firefox']) {
-    for (const image of images) {
-      const dest = path.join(out, browser, image.file);
-      const before = prevDir && path.join(prevDir, browser, image.file);
-      if (chosen.includes(image)) {
-        status.push({ image: browser + '/' + image.file, status: before && sameFile(dest, before) ? 'unchanged' : 'new' });
-      } else {
-        if (!before || !fs.existsSync(before)) throw new Error(image.file + ' was not made this run and the previous set has no ' + browser + '/' + image.file);
-        fs.mkdirSync(path.dirname(dest), { recursive: true });
-        fs.copyFileSync(before, dest);
-        status.push({ image: browser + '/' + image.file, status: 'carried', from: prevVersion });
-      }
-    }
-  }
-  return status;
-}
+// Which files in `out` differ from the ones in `prevDir`: { file: 'new' | 'unchanged' }.
+const statusOf = (files, out, prevDir) => Object.fromEntries(files.map((f) => [f, prevDir && sameFile(path.join(out, f), path.join(prevDir, f)) ? 'unchanged' : 'new']));
 
-module.exports = { assemble, readPng, pixelDifference, SAME_PIXELS, LIVE_ROLES, LIVE_SCENES, rolesOf, needsClient, parseOnly, choose, scenesFor, sameFile, previousSet };
+module.exports = { readPng, pixelDifference, SAME_PIXELS, sameFile, previousSet, statusOf };

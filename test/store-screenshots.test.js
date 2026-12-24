@@ -12,8 +12,7 @@ const ROOT = path.resolve(__dirname, '..');
 const DIR = path.join(ROOT, 'scripts', 'store-screenshots');
 const { createWallet, createInvoice } = require(path.join(DIR, 'wallet-sim.js'));
 const { personasFor, historyFor, EXPECTED_NPUB } = require(path.join(DIR, 'personas.js'));
-const { slotsFor, manifest } = require(path.join(DIR, 'layout.js'));
-const { runSteps } = require(path.join(DIR, 'recipes.js'));
+const { slotsFor, textBox, manifest } = require(path.join(DIR, 'layout.js'));
 const { pageFor } = require(path.join(DIR, 'compose.js'));
 const { interfaceFiles, captureFiles, compareRuns } = require(path.join(DIR, 'needed.js'));
 const { openVault, loadGlobals } = require(path.join(DIR, 'capture.js'));
@@ -113,7 +112,7 @@ test('the connection string carries the wallet key, the relay and a client secre
   assert.equal(u.searchParams.get('secret'), 'b2'.repeat(32));
 });
 
-test('the history: received zaps carry a signed zap request to Gatsby; sent zaps are named through the pay record', () => {
+test('the history: received zaps carry a signed zap request to Scott; sent zaps are named through the pay record', () => {
   const personas = personasFor({ NT, vaultAccounts: null });
   const now = 1800000000;
   const { rows, payMeta } = historyFor({ NT, personas, now });
@@ -124,7 +123,7 @@ test('the history: received zaps carry a signed zap request to Gatsby; sent zaps
     const req = JSON.parse(r.description);
     assert.equal(req.kind, 9734);
     assert.equal(NT.verifyEvent(req), true, 'the zap request is genuinely signed by the zapper');
-    assert.ok(req.tags.some((t) => t[0] === 'p' && t[1] === personas.gatsby.pubkey));
+    assert.ok(req.tags.some((t) => t[0] === 'p' && t[1] === personas.scott.pubkey));
     assert.ok(req.tags.some((t) => t[0] === 'amount' && t[1] === String(r.amount)));
   }
   const sent = rows.filter((r) => r.type === 'outgoing');
@@ -136,51 +135,46 @@ test('the history: received zaps carry a signed zap request to Gatsby; sent zaps
 test('a vault key that is not the public key a person has is noticed, and the right one is not', () => {
   const sk = Uint8Array.from({ length: 32 }, (_, i) => 200 - i);
   const hex = Buffer.from(sk).toString('hex');
-  const wrong = personasFor({ NT, vaultAccounts: [{ name: 'Gatsby', nsec: NT.nip19.nsecEncode(sk) }] });
-  assert.equal(wrong.gatsby.fromVault, true);
-  assert.equal(wrong.gatsby.keyMatches, false, 'a different key under Gatsby’s name is flagged');
-  assert.equal(wrong.gatsby.secretHex, hex);
-  assert.equal(wrong.amelia.fromVault, false);
-  assert.ok(EXPECTED_NPUB.gatsby.startsWith('npub1'));
+  const wrong = personasFor({ NT, vaultAccounts: [{ name: 'Scott', nsec: NT.nip19.nsecEncode(sk) }] });
+  assert.equal(wrong.scott.fromVault, true);
+  assert.equal(wrong.scott.keyMatches, false, 'a different key under Scott’s name is flagged');
+  assert.equal(wrong.scott.secretHex, hex);
+  assert.equal(wrong.zelda.fromVault, false);
+  assert.ok(EXPECTED_NPUB.scott.startsWith('npub1'));
 });
 
-test('the Firefox arrangement mirrors the page and the panel across the canvas and leaves the four-panel image alone', () => {
-  const W = manifest.canvas.width;
-  for (const image of manifest.images.filter((i) => i.layout === 'twoUp')) {
-    const [cp, cs] = slotsFor(image);
-    const [fp, fs_] = slotsFor(image, { firefox: true });
-    assert.equal(fp.x, W - (cp.x + cp.w));
-    assert.equal(fs_.x, W - (cs.x + cs.w));
-    assert.deepEqual({ y: fp.y, w: fp.w, h: fp.h }, { y: cp.y, w: cp.w, h: cp.h });
-    assert.ok(fs_.x + fs_.w <= fp.x, 'in Firefox the panel is to the left of the page');
-    assert.ok(cp.x + cp.w <= cs.x, 'in Chrome the page is to the left of the panel');
-  }
-  const four = manifest.images.find((i) => i.layout === 'fourPanels');
-  assert.deepEqual(slotsFor(four), slotsFor(four, { firefox: true }));
-});
-
-test('every slot sits inside the canvas, and no two slots in one image overlap', () => {
-  for (const firefox of [false, true]) {
-    for (const image of manifest.images) {
-      const slots = slotsFor(image, { firefox });
-      for (const s of slots) {
-        assert.ok(s.x >= 0 && s.y >= 0 && s.x + s.w <= manifest.canvas.width && s.y + s.h <= manifest.canvas.height, image.file + ' ' + s.role);
-      }
-      for (let i = 0; i < slots.length; i++) {
-        for (let j = i + 1; j < slots.length; j++) {
-          const a = slots[i]; const b = slots[j];
-          assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x, `${image.file}: ${a.role} overlaps ${b.role}`);
-        }
-      }
+test('every panel sits inside the canvas, in its own proportions, clear of the words beside it', () => {
+  for (const image of manifest.images) {
+    const words = textBox(image);
+    for (const s of slotsFor(image)) {
+      assert.ok(s.x >= 0 && s.y >= 0 && s.x + s.w <= manifest.canvas.width && s.y + s.h <= manifest.canvas.height, image.file + ' ' + s.role);
+      assert.ok(words.x + words.w <= s.x, image.file + ': the words run under ' + s.role);
+      assert.ok(Math.abs(s.h / s.w - manifest.panel.height / manifest.panel.width) < 0.01, image.file + ' ' + s.role + ' is stretched');
     }
   }
 });
 
-test('the page for a composite places each picture at its slot, rounded, on the plate color', () => {
-  const html = pageFor({ width: 1280, height: 800, plate: '#2c1e53', items: [{ src: '/tmp/a b.png', x: 6, y: 47, w: 994, h: 707, radius: 6 }] });
-  assert.match(html, /background:#2c1e53/);
-  assert.match(html, /left:6px;top:47px;width:994px;height:707px;border-radius:6px/);
+test('one set for both browsers: no headline says side panel or sidebar, and none carries a number', () => {
+  for (const { file, title, text } of manifest.images) assert.doesNotMatch(title + ' ' + text, /side ?(panel|bar)|\d|chrome|firefox/i, file);
+});
+
+test('the themes image shows a different person in each theme, as its words say', () => {
+  const image = manifest.images.find((im) => im.wearers);
+  assert.deepEqual(Object.keys(image.wearers), image.panels);
+  const people = Object.values(image.wearers);
+  assert.equal(new Set(people).size, people.length);
+  for (const id of people) assert.ok(personasFor({ NT, vaultAccounts: null })[id].following, id + ' has an Overview to show');
+});
+
+test('the page for an image holds its words as text, and each picture at its place', () => {
+  const image = { ...manifest.images[3], title: 'Salt & <b>lime</b>' };
+  const html = pageFor(image, { 'approve-pay': '/tmp/a b.png', wallet: '/tmp/w.png' });
+  assert.match(html, /<h1>Salt &amp; &lt;b>lime&lt;\/b><\/h1>/);
   assert.match(html, /file:\/\/\/tmp\/a%20b\.png/, 'a path with a space is a valid file URL');
+  const [back, front] = slotsFor(image);
+  assert.ok(html.includes(`left:${front.x}px;top:${front.y}px;width:${front.w}px;height:${front.h}px`));
+  assert.ok(html.indexOf('a%20b.png') < html.indexOf('w.png'), 'the last panel is drawn in front');
+  assert.ok(back.dim && !front.dim);
 });
 
 // ---- the vault ----
@@ -196,9 +190,9 @@ async function makeVault(password, accounts) {
 }
 
 test('a vault opens with its password, gives the accounts, and leaves a wallet connection behind on purpose', async () => {
-  const file = await makeVault('pw-for-test', [{ name: 'Gatsby', nsec: 'nsec1xyz', picture: 'https://p.example/g.jpg', nwc: 'nostr+walletconnect://secret' }]);
+  const file = await makeVault('pw-for-test', [{ name: 'Scott', nsec: 'nsec1xyz', picture: 'https://p.example/g.jpg', nwc: 'nostr+walletconnect://secret' }]);
   const accounts = await openVault(file, 'pw-for-test');
-  assert.deepEqual(accounts, [{ name: 'Gatsby', nsec: 'nsec1xyz', picture: 'https://p.example/g.jpg' }]);
+  assert.deepEqual(accounts, [{ name: 'Scott', nsec: 'nsec1xyz' }]);
   assert.ok(!JSON.stringify(accounts).includes('walletconnect'), 'a real wallet connection is never carried into a screenshot run');
 });
 
@@ -209,27 +203,6 @@ test('a wrong password, a non-vault file and an empty vault are each refused in 
   fs.writeFileSync(junk, '{"hello":1}');
   await assert.rejects(openVault(junk, 'x'), /not a Sidecar vault/);
   await assert.rejects(openVault(await makeVault('p', []), 'p'), /no accounts/);
-});
-
-// ---- recipes ----
-
-function fakePage(answers = {}) {
-  const log = [];
-  return { log, evaluate: async (expr) => { log.push(expr); for (const [needle, value] of Object.entries(answers)) if (expr.includes(needle)) return value; return true; } };
-}
-
-test('a recipe clicks by visible text or selector, and fills a field', async () => {
-  const page = fakePage();
-  await runSteps(page, [{ click: 'Log in', after: 1 }, { click: 'css:#go', after: 1 }, { fill: 'css:input.name', text: 'x' }]);
-  assert.equal(page.log.length, 3);
-  assert.ok(page.log[0].includes('"Log in"'));
-  assert.ok(page.log[1].includes('css:#go'));
-  assert.ok(page.log[2].includes('input.name'));
-});
-
-test('a recipe step that finds nothing stops the run and names the step', async () => {
-  await assert.rejects(runSteps(fakePage({ 'Got it': false }), [{ click: 'Got it!', timeout: 40 }]), /nothing on the page matches Got it!/);
-  await assert.rejects(runSteps(fakePage({ 'input.name': false }), [{ fill: 'css:input.name', text: 'x' }]), /no field matches/);
 });
 
 // ---- does the gallery need a pass ----
@@ -244,11 +217,11 @@ test('interface files are what the gallery can show, and nothing else triggers a
   assert.deepEqual(interfaceFiles(['themes-notes.md', 'subdir/sidepanel.js', 'mysidepanel.js']), [], 'only the real files, not look-alikes');
 });
 
-test('a change to what the capture draws is named, and the checker, its README and the recipes are not', () => {
+test('a change to what the capture draws is named, and the checker and its README are not', () => {
   assert.deepEqual(captureFiles([
     'scripts/store-screenshots/capture.js', 'scripts/store-screenshots/manifest.json', 'scripts/store-screenshots/personas.js',
     'test/helpers/real-extension.js', 'scripts/store-screenshots/needed.js', 'scripts/store-screenshots/README.md',
-    'scripts/store-screenshots/recipes.js', 'sidepanel.js',
+    'sidepanel.js',
   ]), ['scripts/store-screenshots/capture.js', 'scripts/store-screenshots/manifest.json', 'scripts/store-screenshots/personas.js', 'test/helpers/real-extension.js']);
 });
 
@@ -265,12 +238,12 @@ function writePng(file, { w = 40, h = 40, lit = 0 } = {}) {
   fs.writeFileSync(file, Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]));
 }
 
-// A run's folder as run.js writes it: the five images for Chrome, the same for Firefox, and the scenes in panels/.
+// A run's folder as run.js writes it: the five images, and the scenes in panels/.
 // `lit` gives a picture some white pixels, by its name relative to the folder.
 function fakeRun(lit = {}, { skip = [] } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'needed-run-'));
-  const scenes = ['lock', 'welcome', 'accounts', 'wallet', 'welcome-clean', 'apps', 'wallet-setup', 'wallets', 'approve-login', 'approve-pay'].map((s) => 'panels/' + s + '.png');
-  for (const name of [...manifest.images.flatMap((im) => [im.file, 'firefox/' + im.file]), ...scenes]) {
+  const scenes = [...new Set(manifest.images.flatMap((im) => im.panels))].map((p) => 'panels/' + p + '.png');
+  for (const name of [...manifest.images.map((im) => im.file), ...scenes]) {
     if (!skip.includes(name)) writePng(path.join(dir, name), { lit: lit[name] || 0 });
   }
   return dir;
@@ -279,136 +252,27 @@ const changedImages = (r) => r.gallery.filter((g) => !g.same).map((g) => g.name)
 
 test('two runs that draw the same pictures need no pass, and a sparkle’s worth of drift still counts as the same', () => {
   assert.deepEqual(changedImages(compareRuns(fakeRun(), fakeRun())), []);
-  assert.deepEqual(changedImages(compareRuns(fakeRun(), fakeRun({ 'panels/welcome-clean.png': 11, 'store-2-apps.png': 11 }))), []);
+  assert.deepEqual(changedImages(compareRuns(fakeRun(), fakeRun({ 'panels/approve-note.png': 11, 'store-2-approve.png': 11 }))), []);
 });
 
-test('a changed gallery image is named, in the browser it changed in', () => {
-  const r = compareRuns(fakeRun(), fakeRun({ 'firefox/store-3-wallets.png': 200 }));
-  assert.deepEqual(changedImages(r), ['firefox/store-3-wallets.png']);
-  assert.equal(r.gallery.find((g) => g.name === 'firefox/store-3-wallets.png').pixels, 200);
+test('a changed gallery image is named', () => {
+  const r = compareRuns(fakeRun(), fakeRun({ 'store-3-compose.png': 200 }));
+  assert.deepEqual(changedImages(r), ['store-3-compose.png']);
+  assert.equal(r.gallery.find((g) => g.name === 'store-3-compose.png').pixels, 200);
 });
 
-test('a scene that changed marks every image drawn from it, even where scaling hides it in the image', () => {
-  // The wallet setup panel changed by 43 pixels at full size, and store-3 shows it shrunk under the allowance.
-  const r = compareRuns(fakeRun(), fakeRun({ 'panels/wallet-setup.png': 43 }));
-  assert.deepEqual(changedImages(r), ['firefox/store-3-wallets.png', 'store-3-wallets.png']);
-  assert.deepEqual(r.gallery.find((g) => g.name === 'store-3-wallets.png').scenes, ['wallet-setup']);
-  // A scene in the four-panel image, and an approval card beside the client's page.
-  assert.deepEqual(changedImages(compareRuns(fakeRun(), fakeRun({ 'panels/lock.png': 100 }))), ['firefox/store-1-panels.png', 'store-1-panels.png']);
-  assert.deepEqual(changedImages(compareRuns(fakeRun(), fakeRun({ 'panels/approve-pay.png': 100 }))), ['firefox/store-5-pay.png', 'store-5-pay.png']);
+test('a scene that changed marks the image drawn from it, even where scaling hides it in the image', () => {
+  const r = compareRuns(fakeRun(), fakeRun({ 'panels/approve-pay.png': 43 }));
+  assert.deepEqual(changedImages(r), ['store-4-wallet.png']);
+  assert.deepEqual(r.gallery.find((g) => g.name === 'store-4-wallet.png').scenes, ['approve-pay']);
 });
 
 test('a picture one run did not draw counts as changed, never as the same', () => {
-  const r = compareRuns(fakeRun({}, { skip: ['store-4-signin.png'] }), fakeRun());
-  const row = r.gallery.find((g) => g.name === 'store-4-signin.png');
+  const r = compareRuns(fakeRun({}, { skip: ['store-4-wallet.png'] }), fakeRun());
+  const row = r.gallery.find((g) => g.name === 'store-4-wallet.png');
   assert.equal(row.same, false);
   assert.equal(row.missing, 'before');
-  assert.equal(compareRuns(fakeRun(), fakeRun({}, { skip: ['panels/apps.png'] })).scenes.find((s) => s.name === 'panels/apps.png').same, false);
-});
-
-// ---- recipe steps for a signed-in client ----
-
-test('an optional click that finds nothing is skipped, and a required one still stops the run', async () => {
-  const page = fakePage({ 'Got it': false });
-  await runSteps(page, [{ click: 'Got it!', optional: true }, { wait: 1 }]);
-  await assert.rejects(runSteps(fakePage({ 'Got it': false }), [{ click: 'Got it!', timeout: 40 }]), /nothing on the page matches/);
-});
-
-test('waitFor waits for text or a selector, and names what never appeared', async () => {
-  let n = 0;
-  const page = { evaluate: async () => ++n > 2 };   // false twice, then true
-  await runSteps(page, [{ waitFor: 'Invoice', timeout: 5000 }]);
-  assert.ok(n >= 3, 'it polled until the text appeared');
-  await assert.rejects(runSteps({ evaluate: async () => false }, [{ waitFor: 'css:.invoice', timeout: 400 }]), /css:\.invoice never appeared/);
-});
-
-test('shadowClick presses a control inside the extension’s card, retrying until the card is there', async () => {
-  const tries = [];
-  const page = { clickInShadow: async (sel) => { tries.push(sel); return tries.length >= 3; }, evaluate: async () => true };
-  await runSteps(page, [{ shadowClick: '.pay-btn', timeout: 5000, after: 1 }]);
-  assert.deepEqual(tries, ['.pay-btn', '.pay-btn', '.pay-btn']);
-  await assert.rejects(runSteps({ clickInShadow: async () => false, evaluate: async () => true }, [{ shadowClick: '.pay-btn', timeout: 400 }]), /no control matching \.pay-btn/);
-});
-
-test('approve presses a button on the panel’s card, only for the request the recipe names', async () => {
-  const asked = [];
-  const ctx = { approve: async (label, ms, when) => { asked.push([label, when]); return label === 'Sign' || /^reject/i.test(label); } };
-  await runSteps(fakePage(), [{ approve: 'Sign', when: 'zap request' }], ctx);
-  await runSteps(fakePage(), [{ approve: 'Reject', when: 'encrypt', optional: true }, { approve: 'Reject' }], ctx);
-  assert.deepEqual(asked, [['Sign', 'zap request'], ['Reject', 'encrypt'], ['Reject', undefined]]);
-  await assert.rejects(runSteps(fakePage(), [{ approve: 'Allow once', when: 'public key' }], ctx), /no approval card offered Allow once/);
-  await runSteps(fakePage(), [{ approve: 'Allow once', when: 'public key', optional: true }], ctx);
-  await assert.rejects(runSteps(fakePage(), [{ approve: 'Sign', when: 'zap request' }]), /approve needs the panel/);
-});
-
-test('a click waits for a dialog that is slow to appear, then presses it, and gives up at its timeout', async () => {
-  let calls = 0;
-  const page = { evaluate: async () => ++calls >= 3 };   // absent twice, then there
-  await runSteps(page, [{ click: 'Extension', timeout: 3000, after: 1 }]);
-  assert.equal(calls, 3, 'it looked again until the target appeared');
-  calls = -1000;
-  const start = Date.now();
-  await assert.rejects(runSteps({ evaluate: async () => false }, [{ click: 'Extension', timeout: 500 }]), /nothing on the page matches Extension/);
-  assert.ok(Date.now() - start >= 450, 'it kept looking until its timeout');
-});
-
-test('answer handles the cards a client raises in any order, only the ones it names, and stops at the payment card', async () => {
-  const queue = [
-    { ask: 'wants to see your wallet balance', buttons: ['Allow this session', 'Trust this site', 'Reject'] },
-    { ask: 'wants to encrypt a message (NIP-44)', buttons: ['Allow once', 'Reject'] },
-    { ask: 'wants to sign: Zap request', buttons: ['Sign', 'Reject'] },
-    { ask: 'wants to send a Lightning payment', buttons: ['Pay 21 sats', 'Reject'] },
-  ];
-  const pressed = [];
-  const ctx = { peekCard: async () => queue[0], pressCard: async (label) => { pressed.push([queue[0].ask, label]); queue.shift(); } };
-  await runSteps(fakePage(), [{ answer: [
-    { approve: 'Allow this session', when: 'wallet balance' },
-    { approve: 'Reject', when: 'encrypt' },
-    { approve: 'Sign', when: 'zap request' },
-  ], until: 'lightning payment', timeout: 5000 }], ctx);
-  assert.deepEqual(pressed.map((p) => p[1]), ['Allow this session', 'Reject', 'Sign']);
-  assert.equal(queue.length, 1, 'the payment card was left exactly as it was');
-});
-
-test('answer stops on a card no rule names, and says which, instead of pressing anything', async () => {
-  const pressed = [];
-  const ctx = { peekCard: async () => ({ ask: 'wants to sign: Profile', buttons: ['Sign', 'Reject'] }), pressCard: async (l) => pressed.push(l) };
-  await assert.rejects(
-    runSteps(fakePage(), [{ answer: [{ approve: 'Sign', when: 'zap request' }], timeout: 2000 }], ctx),
-    /asking "wants to sign: Profile".*which no rule in the recipe names/);
-  assert.deepEqual(pressed, []);
-});
-
-test('answer refuses a rule that approves without naming what', async () => {
-  const ctx = { peekCard: async () => null, pressCard: async () => {} };
-  await assert.rejects(runSteps(fakePage(), [{ answer: [{ approve: 'Sign' }] }], ctx), /needs a "when"/);
-  await assert.rejects(runSteps(fakePage(), [{ answer: [{ approve: 'Reject' }] }]), /answer needs the panel/);
-});
-
-test('exact matches the element whose whole text is the wanted text, not one that merely contains it', async () => {
-  const seen = [];
-  const page = { evaluate: async (expr) => { seen.push(expr); return true; } };
-  await runSteps(page, [{ click: 'Send', exact: true, after: 1 }, { click: 'Send', after: 1 }]);
-  assert.ok(seen[0].includes("t === lc") && !seen[0].includes("t.includes(lc)"), 'exact compares the whole text');
-  assert.ok(seen[1].includes("t.includes(lc)") && !seen[1].includes("t === lc"), 'the default still matches containing text');
-});
-
-test('a recipe can never approve a request it did not name: Sign, Allow once and Trust this site all need a "when"', async () => {
-  const ctx = { approve: async () => { throw new Error('must not be reached'); } };
-  for (const label of ['Sign', 'Allow once', 'Trust this site']) {
-    await assert.rejects(runSteps(fakePage(), [{ approve: label }], ctx), /needs a "when"/, label);
-  }
-});
-
-test('a trusted click sends a real mouse click at the element’s center, and plain click uses element.click()', async () => {
-  const clicks = [];
-  const page = { evaluate: async (expr) => (expr.includes('if (true)') ? { x: 120, y: 80 } : true), clickAt: async (x, y) => clicks.push([x, y]) };
-  await runSteps(page, [{ click: 'css:svg.copy', trusted: true, after: 1 }]);
-  assert.deepEqual(clicks, [[120, 80]]);
-  clicks.length = 0;
-  await runSteps(page, [{ click: 'css:svg.copy', after: 1 }]);
-  assert.deepEqual(clicks, [], 'an ordinary click does not use the mouse');
-  await assert.rejects(runSteps({ evaluate: page.evaluate }, [{ click: 'css:x', trusted: true }]), /trusted click needs a page/);
+  assert.equal(compareRuns(fakeRun(), fakeRun({}, { skip: ['panels/wallet.png'] })).scenes.find((s) => s.name === 'panels/wallet.png').same, false);
 });
 
 // ---- the release set ----
@@ -436,7 +300,8 @@ test('the screenshot pipeline names no client, person or company in its code', (
   for (const f of fs.readdirSync(DIR)) {
     if (!/\.(js|json)$/.test(f) || allowed.has(f)) continue;
     const text = fs.readFileSync(path.join(DIR, f), 'utf8')
-      .replace(/DEFAULT_RELAY_HOSTS = \[[^\]]*\]/, '');   // the panel's own default relays are data about the panel
+      .replace(/DEFAULT_RELAY_HOSTS = \[[^\]]*\]/, '')   // the panel's own default relays are data about the panel
+      .replace(/const SITE = '[^']*'/, '');   // the one site the approval cards name, chosen for the images
     assert.doesNotMatch(text, banned, f);
   }
 });

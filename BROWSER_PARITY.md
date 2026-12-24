@@ -113,10 +113,10 @@ straight from 1.8.0 to 1.10.0. Consequences worth holding onto:
       `node scripts/store-screenshots/needed.js`: it draws the gallery from the last tag and from the
       release commit, compares the pictures, and exits 1 when an image changed (or the capture
       itself did). On a hit, make the set on the release commit
-      (`node scripts/store-screenshots/run.js --release X.Y.Z …`, see
-      `scripts/store-screenshots/README.md`), look at every image in `store/screenshots-X.Y.Z/chrome`
-      and `/firefox`, and upload them to both stores and the site. No hit, no new set. A pull request
-      that changes the interface is not done until this pass can be made from it.
+      (`node scripts/store-screenshots/run.js --release X.Y.Z`, see
+      `scripts/store-screenshots/README.md`), look at every image in `store/screenshots-X.Y.Z`,
+      read the headlines, and upload the set to both stores. No hit, no new set. A
+      pull request that changes the interface is not done until this pass can be made from it.
 - [ ] **Size & cleanup audit.** Run `npm run release-audit` (`scripts/release-audit.mjs`).
       Review heavy help screenshots or theme
       rasters, unreferenced assets, orphaned locale keys, stale `TODO`/`DEPRECATED` markers,

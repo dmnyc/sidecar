@@ -1,25 +1,26 @@
 'use strict';
-// Where each capture sits on the plate, read from manifest.json, and the Firefox arrangement of it.
-//
-// Firefox puts its sidebar on the left, so its images are the same pictures with the panel on the
-// left and the page on the right: every rectangle in a two-up image is mirrored across the middle of
-// the canvas. The four-panel image has no page and no side, so it is the same in both sets.
+// Where each panel sits in its image. The words are on the left and the panels on the right, the last
+// one in front. There is no browser window in the picture, so one set serves Chrome, whose panel is on
+// the right, and Firefox, whose sidebar is on the left.
 
 const manifest = require('./manifest.json');
 
-const mirrorRect = (r, canvasWidth) => ({ ...r, x: canvasWidth - (r.x + r.w) });
+const TEXT_LEFT = 80;
+// By how many panels an image has: each one's width and its distance from the right edge, back to front.
+const PLACES = {
+  1: [{ w: 344, right: 130 }],
+  2: [{ w: 310, right: 326, dim: true }, { w: 344, right: 72 }],
+  3: [{ w: 290, right: 416 }, { w: 310, right: 236 }, { w: 330, right: 48 }],
+};
+const TEXT_WIDTH = { 1: 640, 2: 500, 3: 460 };
 
-// The rectangles for one image: an array of { role, x, y, w, h, radius } in drawing order.
-function slotsFor(image, { firefox = false } = {}) {
-  const W = manifest.canvas.width;
-  if (image.layout === 'fourPanels') {
-    const f = manifest.fourPanels;
-    return f.x.map((x, i) => ({ role: image.panels[i], x, y: f.y, w: f.w, h: f.h, radius: f.radius }));
-  }
-  const { page, panel } = manifest.twoUp;
-  const p = firefox ? mirrorRect(page, W) : page;
-  const s = firefox ? mirrorRect(panel, W) : panel;
-  return [{ role: image.page, ...p }, { role: image.panel, ...s }];
+function slotsFor(image) {
+  const { canvas, panel } = manifest;
+  return PLACES[image.panels.length].map((p, i) => {
+    const h = Math.round(p.w * panel.height / panel.width);
+    return { role: image.panels[i], x: canvas.width - p.right - p.w, y: Math.round((canvas.height - h) / 2), w: p.w, h, dim: !!p.dim };
+  });
 }
+const textBox = (image) => ({ x: TEXT_LEFT, w: TEXT_WIDTH[image.panels.length] });
 
-module.exports = { manifest, slotsFor, mirrorRect };
+module.exports = { manifest, slotsFor, textBox };
