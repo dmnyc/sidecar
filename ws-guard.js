@@ -24,8 +24,14 @@
 // lives here instead: a socket that closes itself once the library has certainly
 // abandoned it.
 //
-// Used by BOTH pools — the panel's and the one nwc-client builds per wallet client — so
-// it is a module rather than a helper inside either.
+// Used by every pool: the panel's, the composer's, the streams' and chat's, and the one
+// nwc-client builds per wallet client, so it is a module rather than a helper inside one.
+//
+// tend(pool) is the second half. The library also lets go of a socket that is still
+// connecting when its pool is closed or a query is canceled (close() only closes a socket
+// that is already OPEN), and that one can still open later, with nobody left to close it:
+// flipping through streams left one behind per slow relay. A tended pool closes a socket
+// the moment the library lets go of it.
 
 (function () {
   'use strict';
@@ -83,7 +89,48 @@
     };
   }
 
-  const api = { CONNECT_DEADLINE_MS, MAX_PENDING, impl, pendingCount: () => pending.size };
+  // The library has let go of this socket. Its handlers go first: they would remove the
+  // relay by address from the pool, which by now may hold a newer connection to it.
+  function abandon(ws) {
+    if (!ws || ws.readyState !== 0) return;
+    ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
+    try { ws.close(); } catch (_) {}
+  }
+
+  function tendRelay(relay) {
+    if (!relay || relay._sidecarTended || typeof relay.connect !== 'function') return;
+    relay._sidecarTended = true;
+    const watch = (promise) => {
+      const ws = relay.ws;
+      // Refused, timed out or canceled: whoever asked has been told no.
+      Promise.resolve(promise).catch(() => abandon(ws));
+      return promise;
+    };
+    const connect = relay.connect;
+    relay.connect = function (...args) { return watch(connect.apply(relay, args)); };
+    const close = relay.close;
+    relay.close = function (...args) {
+      const out = close.apply(relay, args);
+      abandon(relay.ws);
+      return out;
+    };
+    // The first connect began before the relay could be reached from here.
+    if (relay.connectionPromise) watch(relay.connectionPromise);
+  }
+
+  // Returns the pool it was given, so it can wrap the constructor.
+  function tend(pool) {
+    if (!pool || typeof pool.ensureRelay !== 'function' || !pool.relays) return pool;
+    const ensure = pool.ensureRelay;
+    pool.ensureRelay = function (...args) {
+      const out = ensure.apply(pool, args);
+      for (const relay of pool.relays.values()) tendRelay(relay);
+      return out;
+    };
+    return pool;
+  }
+
+  const api = { CONNECT_DEADLINE_MS, MAX_PENDING, impl, tend, pendingCount: () => pending.size };
   if (typeof self !== 'undefined') self.SidecarWsGuard = api;
   if (typeof globalThis !== 'undefined') globalThis.SidecarWsGuard = api;
 })();

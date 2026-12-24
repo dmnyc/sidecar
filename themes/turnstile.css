@@ -798,6 +798,8 @@
   background: #FAF8F2;
   box-shadow: inset 0 0 0 3px #FAF8F2, inset 0 0 0 4px #151A1E, 0 1px 0 rgba(21, 26, 30, 0.18);
 }
+/* The unlock form is one joined row with its label for screen readers only: it needs no card. */
+[data-theme="turnstile"] #view-lock .stack { padding: 0; background: none; box-shadow: none; }
 [data-theme="turnstile"] #view-lock .unlock-forgot,
 [data-theme="turnstile"] .pre-version-row .version-chip {
   background: #FAF8F2;
@@ -812,8 +814,9 @@
    from screen readers, as the gallery's theme names are not translated either. It hangs
    off the card rather than taking a place in the layout, so the card stays centered
    exactly where it is in every theme; on a tab too narrow or too short for room above the
-   card, it is left out. */
-[data-theme="turnstile"] body.compose-page .compose-sheet::before {
+   card, it is left out. The reply overlay over a web page has no wall behind it, so it leaves
+   the tablet out too. */
+html:not(.compose-overlay)[data-theme="turnstile"] body.compose-page .compose-sheet::before {
   content: 'NOTES & OTHER STUFF' / '';
   position: absolute;
   left: 50%;
@@ -838,7 +841,7 @@
   pointer-events: none;
 }
 @media (max-width: 899px), (max-height: 760px) {
-  [data-theme="turnstile"] body.compose-page .compose-sheet::before { content: none; }
+  html:not(.compose-overlay)[data-theme="turnstile"] body.compose-page .compose-sheet::before { content: none; }
 }
 
 /* ---- ITS CARD IN THE PICKER --------------------------------------------------------------

@@ -95,7 +95,9 @@ async function withBrowser(fn, { login = true } = {}) {
     // Sign the page in, so the cards below are signing cards on a connected site.
     if (login) {
       const done = await h.call('window.nostr.getPublicKey()');
-      await (await h.popup()).click('#allow');
+      const card = await h.popup();
+      await new Promise((r) => setTimeout(r, 700)); // a card takes no yes for its first 0.6 s
+      await card.click('#allow');
       assert.equal((await done()).state, 'ok', 'login');
       await h.popupGone();
     }
@@ -123,6 +125,7 @@ test('popup: a card the idle lock catches asks for the PIN, and it and the reque
     await card.waitForSelector('#unlock:not(.hidden)', { timeout: 5000 });
 
     await card.fill('#pin', PIN);
+    await new Promise((r) => setTimeout(r, 700)); // a card takes no yes for its first 0.6 s
     await card.click('#allow');
     const r1 = await first();
     assert.equal(r1.state, 'ok', 'first sign: ' + (r1.e || r1.state));
@@ -130,6 +133,7 @@ test('popup: a card the idle lock catches asks for the PIN, and it and the reque
     // The request that waited behind it was re-marked too; the keystore is unlocked by
     // now, so its card goes straight to Approve.
     const next = await h.popup();
+    await new Promise((r) => setTimeout(r, 700)); // a card takes no yes for its first 0.6 s
     await next.click('#allow');
     const r2 = await second();
     assert.equal(r2.state, 'ok', 'second sign: ' + (r2.e || r2.state));
@@ -157,6 +161,7 @@ test('panel: a batch card the idle lock catches asks for the PIN, and Allow all 
     await panel.waitForSelector('#approval-unlock:not(.hidden)', { timeout: 5000 });
 
     await panel.fill('#approval-pin', PIN);
+    await new Promise((r) => setTimeout(r, 700)); // a card takes no yes for its first 0.6 s
     await panel.click('#approval-allow');
     for (const [name, r] of [['first', await first()], ['second', await second()]]) {
       assert.equal(r.state, 'ok', name + ' sign: ' + (r.e || r.state));
@@ -178,6 +183,7 @@ test('popup: a login card the idle lock catches stays PIN-less and still answers
     await card.waitForTimeout(1500);
     assert.equal(await hidden(card, '#unlock'), true, 'answering getPublicKey never touches the keystore');
 
+    await new Promise((r) => setTimeout(r, 700)); // a card takes no yes for its first 0.6 s
     await card.click('#allow');
     const r = await login();
     assert.equal(r.state, 'ok', 'login: ' + (r.e || r.state));

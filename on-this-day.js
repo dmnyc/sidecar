@@ -64,6 +64,8 @@ window.SIDECAR_ON_THIS_DAY = {
   '01-07': [
     { year: 1610, text: "Galileo turned a telescope on Jupiter and found it had moons of its own." },
     { year: 1927, text: "Telephone service opened between New York and London. Three minutes cost seventy-five dollars." }, // AT&T and the GPO, by radio
+    // 1.21.1. The Louis Daguerre article ("At a joint meeting of the French Academy of Sciences and the Académie des Beaux Arts on 7 January of that year [1839]").
+    { year: 1839, text: "Louis Daguerre's way of fixing a camera image on a silvered plate was announced to the French Academy of Sciences." }, // Wikipedia, Louis Daguerre
   ],
   '01-08': [
     { year: 1889, text: "Herman Hollerith patented a machine that tallied punched cards, built to count the census faster." }, // US 395,782
@@ -78,6 +80,8 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '01-11': [
     { year: 1922, text: "Leonard Thompson, fourteen and dying of diabetes, became the first person treated with insulin." }, // Toronto General Hospital
+    // 1.21.1. The Amelia Earhart article ("On January 11, 1935, Earhart became the first aviator to fly solo from Honolulu, Hawaii, to Oakland, California").
+    { year: 1935, text: "Amelia Earhart took off from Honolulu to become the first person to fly solo from Hawaii to California." }, // Wikipedia, Amelia Earhart
   ],
   '01-12': [
     { year: 1932, text: "Hattie Caraway became the first woman elected to the United States Senate." }, // Arkansas special election

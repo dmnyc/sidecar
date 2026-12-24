@@ -63,9 +63,9 @@ test('a refused request still records no id, because nothing was signed', () => 
 test('the id survives into storage', () => {
   // logActivity persists the whole entry; a sanitizer that dropped unknown fields
   // would silently undo all of this.
-  const at = bg.indexOf('async function logActivity(');
+  const at = bg.indexOf('function logActivity(');
   const fn = bg.slice(at, bg.indexOf('\n}', at));
-  assert.match(fn, /cur\.unshift\(entry\)/, 'the entry is stored as given');
+  assert.match(fn, /\[entry, \.\.\.cur\]/, 'the entry is stored as given');
   assert.doesNotMatch(fn, /id:/, 'and not field-by-field, so nothing needs updating here');
 });
 
@@ -90,7 +90,7 @@ test('the action is an icon button, not a labelled one', () => {
   // rows — the recurring mistake CLAUDE.md is written about.
   const at = panel.indexOf('function activityRow(');
   const fn = panel.slice(at, panel.indexOf('\n  }\n', at));
-  assert.match(fn, /iconButton\(t\('View this event'\), 'external'/);
+  assert.match(fn, /iconButton\(t\('View this event'\), 'popout'/);
   assert.match(fn, /iconButton\(t\('Copy event ID'\), 'copy'/);
   assert.match(fn, /className: 'item-actions'/, 'and lives in the inline action slot');
 });
@@ -160,7 +160,7 @@ test('a note, reaction, repost, comment or article still opens in the client', a
   for (const kind of [1, 7, 6, 1111, 30023]) {
     const hx = activityRowHarness();
     hx.row(entry(kind));
-    assert.equal(hx.buttons[0].name, 'external', 'kind ' + kind + ' lost its link-out');
+    assert.equal(hx.buttons[0].name, 'popout', 'kind ' + kind + ' lost its link-out');
     await hx.buttons[0].onClick();
     assert.equal(hx.opened.length, 1);
   }

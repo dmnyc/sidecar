@@ -61,6 +61,7 @@
         <a href="#composing">Writing &amp; publishing</a>
         <a href="#drafts">Drafts</a>
         <a href="#uploads">Photos and video</a>
+        <a href="#memeify">Memeify</a>
         <a href="#finding-people">Finding people</a>
         <a href="#relays">Your relays</a>
         <a href="#status">Your status</a>
@@ -565,6 +566,11 @@
       relax-mode window. Both of those are shortcuts for the routine signing they were
       meant for, and this isn't routine.</p>
 
+      <p><strong>Deletions on a trusted site.</strong> A trusted site can delete up to 10
+      things in an hour without asking. After that, Sidecar asks before it deletes more. A
+      <em>Request to Vanish</em>, which asks relays to erase everything from your account,
+      always asks.</p>
+
       <p class="fine-note">One honest limit: Sidecar can only compare against a version
       it knows about — what it last signed for you, or what it saw on your relays when the
       panel loaded your profile. On a brand-new install, before it has either, there's
@@ -757,6 +763,19 @@
       and if you paste a link starting with <code>http://</code>, Sidecar offers under the
       editor to upgrade it to <code>https://</code> before you post.</p>
 
+      <h3>More options</h3>
+      <p>The <strong>…</strong> button in the composer holds the settings for a post:</p>
+      <ul>
+        <li><strong>Mark as sensitive</strong> adds a content warning (NIP-36), so apps can
+        hide the post until someone chooses to see it.</li>
+        <li><strong>Proof of work</strong> mines the post before it goes out, at the
+        difficulty you pick.</li>
+        <li><strong>Send countdown</strong> sets how long you have to cancel after pressing
+        Post.</li>
+      </ul>
+      <p>A sensitive flag or proof of work that is on shows as a pill in the composer. Tap
+      its × to turn it off.</p>
+
       <h3>Choosing who posts</h3>
       <p>When you keep more than one account, the <strong>Posting as</strong> bar at the top
       of the composer — in the panel, in replies, and in the full-size tab — is a picker.
@@ -764,8 +783,11 @@
       without changing the active account in the rest of Sidecar.</p>
 
       <h3>Full-size composer, articles, and recipes</h3>
-      <p>Tap <strong>More options</strong> in the panel composer (or the expand icon in the
-      corner) to open the full-size composer in its own tab. Alongside notes and polls, it
+      <p>Tap the expand icon in the corner of the panel composer (a box with an arrow leaving
+      it), or <strong>More options</strong> and then <strong>Polls, articles and
+      recipes</strong>, to open the full-size composer in its own tab,
+      and the same mark pointing in, beside its Close, takes a note or a reply back to the
+      panel. Alongside notes and polls, it
       writes long-form <strong>articles</strong> (NIP-23) in a word-processor editor and
       <strong>recipes</strong> in Zap Cooking's format so they open there cleanly. Both
       walk through a <strong>Review</strong> step before they publish, and anything you
@@ -812,7 +834,7 @@
       at a time. Notes, replies and web-comment replies are listed; drafts of
       other kinds are counted, and hovering the count names the kinds. A relay that asks you
       to sign in is answered with your account&rsquo;s key.</p>
-      <p>The expand icon in the corner, where the folder was, opens the same list in the full-size composer.</p>
+      <p>The pop-out icon in the corner, where the folder was, opens the same list in the full-size composer.</p>
 
       <!-- screenshot: Saved drafts with a draft on this device and one from the relays -->
       <figure class="shot">
@@ -834,26 +856,33 @@
       first never leaves it. Saving the draft to your relays uploads it too, so your other
       devices can show it. To get its link sooner, open the attachments list and tap the
       upload button beside it. A photo over 2048 pixels is made smaller first.</p>
-      <p><strong>Memeify</strong> lets you crop, rotate, resize/compress, or place text directly onto a staged
-      photo or local animated GIF before it uploads. Tap the <strong>T | crop</strong> pill on a
-      thumbnail (or the <strong>T</strong> button beside it in the attachments list) to crop
-      (Free, 1:1, 4:5, 16:9, or more presets under &hellip;), rotate in 90&deg; turns, add up
-      to five draggable, width- and size-resizable captions with left, center, or right
-      alignment and magnetic snap guides across 17 bundled local fonts, or switch to the
-      <strong>Size</strong> tab to downscale dimensions, pick format and quality (or GIF palette
-      size and Half FPS) with a live file-size estimate and 1&times;&ndash;8&times; full-artboard
-      zoom to inspect detail. The <strong>Color</strong> tab turns the saturation down (B&amp;W
-      and Muted are one tap each) and tones the picture with a sepia curve, Classic, Amber,
-      Faded or Espresso, beneath the captions so the text keeps its color. Images under 200&nbsp;&times;&nbsp;200&nbsp;px cannot be edited, presets that
-      would fall below that size gray out automatically, and very wide or tall images (past 3:1
-      or 1:3) open in crop mode so you can frame them first. Edits stay reversible while the file
-      waits in your browser, and every export leaves clean with no watermark.</p>
       <p>A video uploads as soon as you add it. Videos can be large, so waiting would hold up
       your post for minutes and fill this browser&rsquo;s storage; this way the upload runs
       while you write.</p>
       <p>For storage of your own on nostr.build, see its
       <a href="https://getnb.me/4851-DF1E-A47B" target="_blank" rel="noopener noreferrer">plans</a>.
       That is a referral link: subscribing through it credits Sidecar’s creator.</p>
+
+      <h3 id="memeify">Memeify a picture</h3>
+      <p>Memeify edits a photo or GIF before you post it. Tap the <strong>T | crop</strong> pill on its
+      thumbnail, or the <strong>T</strong> button beside it in the attachments list. It works on
+      pictures you add, GIFs from the picker, pasted image links and pictures already uploaded.</p>
+      <ul>
+        <li><strong>Text:</strong> up to five captions you can drag and resize, in 17 fonts, with
+        guides that help you line them up.</li>
+        <li><strong>Crop &amp; rotate:</strong> Free, 1:1, 4:5, 16:9 or more shapes under &hellip;, and
+        quarter turns.</li>
+        <li><strong>Color:</strong> less saturation, with B&amp;W and Muted one tap each, and four sepia
+        tones. Captions keep their own color.</li>
+        <li><strong>Size:</strong> a smaller picture, or a small one doubled with <strong>2&times;</strong>. Pick
+        the format and quality, or a GIF&rsquo;s colors and Half FPS, and see the file size before you
+        apply.</li>
+      </ul>
+      <p>Nothing changes until you tap <strong>Apply</strong>, and <strong>Reset</strong> brings the original
+      back until the picture uploads. An edited link becomes a new picture that uploads when you post; the
+      one it pointed to stays as it is. No watermark is added.</p>
+      <p>A picture needs to be at least 200&nbsp;&times;&nbsp;200&nbsp;px. One wider than 3:1 or taller than
+      1:3 opens in Crop first.</p>
     </section>
 
     <!-- ===== Finding people ===== -->
@@ -1041,7 +1070,7 @@
       </figure>
 
       <h3>Sending and receiving</h3>
-      <p><strong>Send</strong> takes a Lightning invoice or a Lightning address.
+      <p><strong>Send</strong> shows your balance and takes a Lightning invoice or a Lightning address.
       <strong>Receive</strong> makes an invoice for the amount you choose, and when your
       account has a Lightning address, an <em>Address</em> tab shows it too.</p>
 
@@ -1053,6 +1082,9 @@
       account separately and let zaps you start in a client go through without a card,
       under a limit per zap and per day that you set, capped at 1,000 sats a zap and
       100,000 a day.</p>
+      <p><strong>Zap pictures</strong> (Settings &rarr; Wallet &amp; payments) turns the profile
+      pictures on zaps in the history on or off. <strong>Balance in Overview</strong>, in the same place, adds
+      your balance to the account&rsquo;s Overview.</p>
 
       <h3>Paying on websites</h3>
       <p>A site that asks for a payment gets an approval card, like a signature. To stop
@@ -1166,10 +1198,10 @@
     <!-- ===== Themes ===== -->
     <section class="guide-section" id="live-video">
       <h2>Live video</h2>
-      <p>Sidecar can play a livestream or a replay in a player above the panel, so you can watch while you do everything else it does. Open the radio icon to browse what is <strong>Live</strong>, <strong>Upcoming</strong> and <strong>Past</strong>, or paste an HTTPS video address. The player keeps going while you move around Sidecar, lock it or approve a signature, and closing it stops the stream.</p>
+      <p>Sidecar can play a livestream or a replay in a player above the panel, so you can watch while you do everything else it does. Open the radio icon to browse the <strong>Live</strong> tab: <strong>Now</strong>, <strong>Replays</strong> and <strong>Upcoming</strong>. Or paste an HTTPS video address. The player keeps going while you move around Sidecar, lock it or approve a signature, and closing it stops the stream.</p>
 
       <h3>The list</h3>
-      <p>Twenty streams show at first and more load as you reach the end of the list. Past and Upcoming read older streams from the relays when the ones Sidecar already has run out, and if a pass finds nothing, a <strong>Keep looking</strong> button offers another. The bookmark on a row saves the stream. Saved streams stay on this device and back up encrypted to your account, so they restore on another browser.</p>
+      <p>Twenty streams show at first and more load as you reach the end of the list. Replays and Upcoming read older streams from the relays when the ones Sidecar already has run out, and if a pass finds nothing, a <strong>Keep looking</strong> button offers another. Replays lists streams you can watch again; the ones that ended without a replay sit behind a row at the end of the list. The star on a row keeps the stream in your favorites. They stay on this device and back up encrypted to your account, so they restore on another browser.</p>
       <p>Click <strong>LIVE</strong> at the top left of the player to show or hide the list. The title beside it opens <strong>About stream</strong>, and the streamer’s name and picture open their profile card.</p>
 
       <h3>Chat and zaps</h3>
@@ -1206,7 +1238,7 @@
       </figure>
 
       <h3>Favorites, sharing and your status</h3>
-      <p>The heart keeps a track or a station in Favorites. They stay in this browser unless you choose <strong>Save to account</strong>, which keeps a copy on your relays, encrypted to your key, for <strong>Restore from account</strong> to bring back elsewhere. <strong>Share as note</strong>, in the sheet the player&rsquo;s title opens, starts a note with what is playing. If you turn on <strong>Share what I&rsquo;m playing</strong> in Settings, what you play becomes your <a href="#status">music status</a>.</p>
+      <p>The star keeps a track or a station in Favorites. They stay in this browser unless you choose <strong>Save to account</strong>, which keeps a copy on your relays, encrypted to your key, for <strong>Restore from account</strong> to bring back elsewhere. <strong>Share as note</strong>, in the sheet the player&rsquo;s title opens, starts a note with what is playing. If you turn on <strong>Share what I&rsquo;m playing</strong> in Settings, what you play becomes your <a href="#status">music status</a>.</p>
 
       <h3>The Yule log</h3>
       <p>From December 18 through Christmas Day, a card on the home screen lights a fire in the player: a hearth on a loop, with a crackle Sidecar makes as it plays. The player&rsquo;s own mute and volume quiet it, and the stream icon at the top becomes a flame while it burns.</p>
@@ -1258,6 +1290,30 @@
          linked below. -->
     <section class="guide-section" id="whats-new">
       <h2>What's new</h2>
+      <p class="whatsnew-version">Version 1.21.2</p>
+      <ul class="whatsnew-list">
+        <li><strong>Safer payments and approvals.</strong> A second click can&rsquo;t answer a card you haven&rsquo;t read, a payment that timed out is never paid later, and forgetting a site takes back everything it was allowed, its budget included.</li>
+        <li><strong>Sidecar asks before a site reads your wallet connection,</strong> and the account you pick to pay from stays picked.</li>
+        <li><strong>It also asks before a site reads a wallet&rsquo;s recovery phrase.</strong> Some client sites have a Spark wallet of their own and keep its phrase encrypted to your account. That wallet is the site&rsquo;s, not Sidecar&rsquo;s.</li>
+        <li><strong>Deletions are guarded.</strong> A trusted site can delete up to 10 things an hour before Sidecar asks, and a Request to Vanish always asks.</li>
+        <li><strong>Two settings under Wallet &amp; payments:</strong> turn off the pictures on zaps, and show your balance in Overview.</li>
+        <li><strong>Your balance on the Send sheet,</strong> so you can see what there is to send.</li>
+        <li><strong>A copied key stays on the clipboard until you clear it,</strong> with a button that does it.</li>
+        <li><strong>Sidecar locks when your computer wakes</strong> if it slept past your auto-lock time.</li>
+        <li><strong>Quoted notes keep their line breaks</strong> in the composer, and so does the note you are replying to.</li>
+        <li><strong>Also:</strong> the scroll wheel no longer changes a budget or an amount, wallet requests try again when their relay connection fails, relay connections no longer pile up, Settings links open at the right heading, the search hint fits, and the guide has a section on <a href="#memeify">Memeify</a>.</li>
+      </ul>
+      <p class="whatsnew-version">Version 1.21.1</p>
+      <ul class="whatsnew-list">
+        <li><strong>Watch in a tab.</strong> The player hands a video to a Sidecar tab, where fullscreen and picture-in-picture work, and the stream&rsquo;s chat comes along over the video, with avatars and times. Watch in the panel, beside Close, brings it back.</li>
+        <li><strong>Zaps and pictures in stream chat,</strong> with the top zappers, Zap only where it can reach someone, and pictures from strangers behind Show image.</li>
+        <li><strong>Live holds Now, Replays and Upcoming,</strong> with search behind the magnifier at the end of their row, and Music&rsquo;s and Radio&rsquo;s filters sit behind one button.</li>
+        <li><strong>Write in the panel.</strong> The full-size composer can send a note or a reply back to the panel&rsquo;s composer, beside Close, where Expand wears the player&rsquo;s pop-out.</li>
+        <li><strong>A stream that ends rolls a black-and-white film reel</strong> instead of a spinner, and a star marks your favorites on streams, songs and stations alike.</li>
+        <li><strong>The first sign-in after an update waits for your PIN,</strong> instead of the site being told to reload, and the lock screen says Sidecar has updated (thanks to @il_lost_ for the report). On this one update, a tab that was open before it may still ask once to be reloaded.</li>
+        <li><strong>The Unlock button joins the PIN field,</strong> and the search button moves to the end of the tab bar.</li>
+        <li><strong>Also:</strong> @ suggestions find more of the people you follow, settings sync waits until you stop changing things, drafts posted or deleted elsewhere stay gone, Memeify closes on lock, the 1.21 strings in all 21 languages, and Scruplex leaves the app directory.</li>
+      </ul>
       <p class="whatsnew-version">Version 1.21.0</p>
       <ul class="whatsnew-list">
         <li><strong>Music and Radio in the player.</strong> Music plays Nostr tracks and releases from Wavlake, with a jukebox, track comments tied to a moment, and zaps to the artist. Radio plays stations from the Radio Browser directory and shows the song on air. Favorites, sharing a note of what is playing, and playback behind the lock come with both. <a href="#music-radio">More in the guide</a>.</li>

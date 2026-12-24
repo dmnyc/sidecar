@@ -57,6 +57,7 @@ async function pay(inv, language) {
     for (let i = 0; i < 4; i++) {
       await x.waitFor(`(() => { const v = document.getElementById('view-approval'); return !!v && !v.classList.contains('hidden'); })()`, 10000);
       if (await x.evaluate(`!!document.querySelector('#approval-preview .pay-amount')`)) break;
+      await new Promise((r) => setTimeout(r, 700)); // a card takes no yes for its first 0.6 s
       await x.evaluate(`document.getElementById('approval-allow').click()`);
       await new Promise((r) => setTimeout(r, 600));
     }

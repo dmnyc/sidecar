@@ -374,6 +374,10 @@
     // 17135), first printed in the Troy Sentinel on December 23, 1823. A writer the list did
     // not already have, for the release that shipped the Yule log.
     { text: 'Happy Christmas to all, and to all a good-night.', who: 'Clement Clarke Moore, 1823' },
+    // 1.21.1. Checked against the Project Gutenberg text of As You Like It (eBook 1523),
+    // Amiens' song in Act II, scene 7; the play was first printed in the First Folio (1623).
+    // Three lines of verse run together as one sentence. A writer the list did not already have.
+    { text: 'Blow, blow, thou winter wind, thou art not so unkind as man’s ingratitude.', who: 'William Shakespeare, 1623' },
   ];
 
   // NEVER THE SAME ONE TWICE RUNNING. Independent draws from a short list collide often
@@ -1241,48 +1245,64 @@
     true
   );
 
-  // ---- timed clipboard clear for copied secrets ----
-  // The reveal UI auto-hides a secret after 30s, but a COPY of it outlives the
-  // modal: OS clipboard history and cross-device clipboard sync (Windows
-  // clipboard history, Universal Clipboard) can hold an nsec or wallet
-  // connection string indefinitely. So a secret copy schedules a clear of the
-  // clipboard CLIPBOARD_CLEAR_S later. Best-effort on two counts: reading the
-  // clipboard first (to avoid wiping something the user copied elsewhere in
-  // the meantime) needs the clipboardRead permission, which Sidecar
-  // deliberately doesn't request — so when the read fails the clear happens
-  // blind. That blind clear is why every OTHER copy the panel makes goes
-  // through copyPlain(), which cancels a pending clear: the public value has
-  // replaced the secret on the clipboard, so there is nothing left to protect
-  // and the timer would only destroy the user's copy. And writing needs a
-  // focused document, so the clear can no-op if the panel has lost focus or
-  // closed — same "reduce the window, don't promise to close it" stance as
-  // wipe() in the keystore. The copy toast announces the countdown so a
-  // clipboard entry vanishing a minute later is expected, not spooky.
-  const CLIPBOARD_CLEAR_S = 60;
-  let clipClearTimer = null;
-  function cancelClipboardClear() {
-    if (clipClearTimer) { clearTimeout(clipClearTimer); clipClearTimer = null; }
+  // ---- clearing a copied secret off the clipboard ----
+  // A reveal hides itself after 30s, but a COPY of the secret stays on the clipboard until
+  // something replaces it. Clearing it is the person's own press, on a card that stays up until
+  // they do: a page may only write the clipboard while it has the focus, so a timer that
+  // promised to clear it failed for anyone who had gone to paste it in another app, and one that
+  // worked could wipe something copied since. Another copy made in the panel has already
+  // replaced the secret, so it takes the card away.
+  let clipCard = null;
+  function closeClipboardCard() {
+    const card = clipCard;
+    clipCard = null;
+    if (!card || !card.isConnected) return;
+    card.classList.add('is-closing');
+    setTimeout(() => card.remove(), 200);
+  }
+  function showClipboardCard(what) {
+    closeClipboardCard();
+    const clear = h('button', { type: 'button', className: 'secondary', id: 'clipboard-clear-btn', textContent: t('Clear clipboard') });
+    const keep = h('button', { type: 'button', className: 'ghost', textContent: t('Dismiss') });
+    const card = h('div', { className: 'toast settings-sync-notice clipboard-card', role: 'status' }, [
+      h('div', { className: 'settings-sync-notice-head' }, [
+        icon('copy'),
+        h('span', { className: 'settings-sync-notice-title', textContent: t('{{what}} copied. Clear your clipboard after pasting.', { what }) }),
+      ]),
+      h('div', { className: 'settings-sync-notice-actions' }, [keep, clear]),
+    ]);
+    keep.addEventListener('click', closeClipboardCard);
+    clear.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText('');
+      } catch (_) {
+        toast(t('Couldn’t clear the clipboard. Try again.'), 'error'); // the card stays: the secret does too
+        return;
+      }
+      closeClipboardCard();
+      toast(t('Clipboard cleared'), 'success');
+    });
+    document.getElementById('toasts').appendChild(card);
+    requestAnimationFrame(() => card.classList.add('show'));
+    clipCard = card;
   }
   async function copyPlain(text) {
-    cancelClipboardClear();
     await navigator.clipboard.writeText(text);
+    closeClipboardCard();
   }
-  async function copySecret(secret) {
+  async function copySecret(secret, what) {
     await navigator.clipboard.writeText(secret);
-    cancelClipboardClear();
-    clipClearTimer = setTimeout(async () => {
-      clipClearTimer = null;
-      try {
-        // If the clipboard is readable and no longer holds the secret, leave it.
-        if ((await navigator.clipboard.readText()) !== secret) return;
-      } catch (_) { /* no clipboardRead — proceed with the blind clear */ }
-      try { await navigator.clipboard.writeText(''); } catch (_) { /* unfocused/closed */ }
-    }, CLIPBOARD_CLEAR_S * 1000);
+    showClipboardCard(what);
   }
-  // A manual selection-copy (Ctrl+C) inside the panel also replaces the
-  // clipboard; writeText() never fires this event, so a secret copy can't
-  // cancel its own timer.
-  document.addEventListener('copy', cancelClipboardClear, true);
+  // A manual selection-copy (Ctrl+C) inside the panel replaces the clipboard too; writeText()
+  // never fires this event. Selecting the revealed secret itself is still the secret.
+  document.addEventListener('copy', () => {
+    const at = document.activeElement;
+    const from = window.getSelection().anchorNode;
+    const el = from && (from.nodeType === 1 ? from : from.parentElement);
+    if (el && el.closest('.secret-box') && !(at && /^(INPUT|TEXTAREA)$/.test(at.tagName))) return;
+    closeClipboardCard();
+  }, true);
 
   let state = null;
   // The LIVE mask state and the STORED preference are two different things, and they
@@ -1298,6 +1318,12 @@
   let autoHideBalances = false;  // opt-in: does a reveal expire, or last until masked?
   let _balancePeekTimer = null;
   let pinBalanceBar = false;
+  // Settings → Wallet & payments → Balance in Overview. Off unless turned on. The open
+  // Overview registers its painter here, and every new balance or unit runs it.
+  let overviewBalance = false;
+  let paintOverviewBalance = () => {};
+  // Settings → Wallet & payments → Zap pictures. On unless turned off.
+  let zapPictures = true;
   // Off by default: the balance animations are part of what each theme IS, so they
   // ship on. This is the escape hatch for someone who wants them gone without
   // turning motion down system-wide (which the theme files already honor on their
@@ -1919,9 +1945,18 @@
   // than stopping, so it has its own strings ending in an ellipsis. Strings, not CSS: a
   // stylesheet can add the dots but cannot take the period away, and a translation has to
   // be able to place them itself.
+  //
+  // After an update it says that instead, until the first unlock: an update locks the vault
+  // without a word, and a site asking to sign meanwhile was the first anyone heard of it.
+  // The worker keeps the version (UPDATED_UNLOCK_KEY in background.js).
   const LOCK_REASON_KEY = 'sidecar_lock_reason';
-  function lockLede(settings, reason) {
+  const UPDATED_UNLOCK_KEY = 'unlockAfterUpdate';
+  function lockLede(settings, reason, updatedTo) {
     const caption = document.documentElement.getAttribute('data-theme') === 'ben-day';
+    if (updatedTo) {
+      return caption ? t('Sidecar updated to {{version}}. Enter your PIN to unlock…', { version: updatedTo })
+        : t('Sidecar updated to {{version}}. Enter your PIN to unlock.', { version: updatedTo });
+    }
     const browserClosed = !!settings && settings.autoLockMinutes === 0 && !reason;
     return browserClosed
       ? (caption ? t('Locked since your browser closed. Enter your PIN to unlock…')
@@ -1984,6 +2019,9 @@
     hideBalances = hideBalancesPref;
     autoHideBalances = !!(settings && settings.autoHideBalances);
     pinBalanceBar = !!(settings && settings.pinBalanceBar);
+    overviewBalance = !!(settings && settings.overviewBalance);
+    zapPictures = !(settings && settings.zapPictures === false);
+    repaintZapFaces();
     btcSweepOn = !!(settings && settings.btcSweep);
     reduceBalanceMotion = !!(settings && settings.reduceBalanceMotion);
     showOnThisDay = !(settings && settings.onThisDay === false);
@@ -2055,6 +2093,10 @@
       // (composer, wallet, key backup, …) so nothing sensitive sits over the lock
       // screen. The composer draft is autosaved, so it's offered again on unlock.
       closeModal();
+      // Memeify too, which draws its own overlay above every modal and is not one of
+      // them: it stayed up over the lock screen, picture and all, still working. Closed
+      // as a cancel; an edit not yet applied is not kept, as with Cancel.
+      try { window.SidecarMemeify?.close?.(); } catch (_) {}
       // AND STOP MINING, for the same reason the modal goes. A mine is composer work and
       // it cannot outlive the lock usefully: ownerSign refuses while the keystore is
       // locked, so a mine left running finishes into an error the user is not even
@@ -2079,11 +2121,12 @@
       Promise.all([
         call({ type: 'SIDECAR_GET_SETTINGS' }),
         chrome.storage.session.get(LOCK_REASON_KEY).catch(() => ({})),
+        chrome.storage.local.get(UPDATED_UNLOCK_KEY).catch(() => ({})),
       ])
-        .then(([s, got]) => {
+        .then(([s, got, upd]) => {
           // Both branches set it: the node outlives the setting, so a Never lede left
           // behind would still be there after a switch to a timed lock.
-          $('view-lock').querySelector('.lede').textContent = lockLede(s, got && got[LOCK_REASON_KEY]);
+          $('view-lock').querySelector('.lede').textContent = lockLede(s, got && got[LOCK_REASON_KEY], upd && upd[UPDATED_UNLOCK_KEY]);
         })
         .catch(() => {});
       setTimeout(() => $('unlock-pin').focus(), 50);
@@ -2114,6 +2157,7 @@
       maybeShowSeasonCard(settings);
       maybeShowYuleCard(settings);
       takeZapRequest(); // a zap asked for in the watch tab, waiting for the panel
+      takeComposeReturn(); // a note the full-size composer handed back
       takeMuteRequest(); // and a mute
       if (state.activePubkey && typeof scheduleSettingsSyncPull === 'function') {
         scheduleSettingsSyncPull(state.activePubkey);
@@ -3359,6 +3403,54 @@
       zapRequestBusy = false;
     }
   }
+  // A NOTE BROUGHT BACK FROM THE FULL-SIZE COMPOSER (compose.js, its pop-in). The tab saves
+  // the draft, opens this panel, leaves word here and closes; the panel opens its own composer
+  // on the same slot, which already holds the text, as Expand hands it the other way. A note
+  // or a reply only: the tab offers it for nothing else. This window's panel takes it, under
+  // two minutes old, unlocked, with no post going out, and only once the tab has gone, since
+  // a tab still on the slot would have the composer refuse with "already open in a tab".
+  // (Function-scoped, as the zap's is: refresh() may ask before this line has run.)
+  var composeReturnBusy = false;
+  async function takeComposeReturn() {
+    const KEY = 'sidecar_compose_return', TTL = 2 * 60 * 1000;
+    if (composeReturnBusy || !chrome.storage || !chrome.storage.session) return;
+    if (!$('view-lock').classList.contains('hidden')) return; // unlocking calls this again
+    composeReturnBusy = true;
+    try {
+      const got = await chrome.storage.session.get(KEY).catch(() => ({}));
+      const req = got && got[KEY];
+      if (!req || typeof req !== 'object') return;
+      const win = await panelWindowId();
+      if (req.windowId != null && win != null && req.windowId !== win) return;
+      if (!(Date.now() - (req.at || 0) < TTL)) { await chrome.storage.session.remove(KEY).catch(() => {}); return; }
+      if (!(state && state.activePubkey) || postInProgress()) return;
+      // Another account's draft is that account's: it waits for a switch back rather than
+      // opening this one's slot in its place.
+      if (req.pubkey && req.pubkey !== state.activePubkey) return;
+      const replyId = typeof req.replyId === 'string' && /^[0-9a-f]{64}$/.test(req.replyId) ? req.replyId : null;
+      for (let i = 0; i < 30; i++) {
+        const open = await liveComposeTab();
+        if (!composeTabHoldsDraft(open, replyId)) break;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      await chrome.storage.session.remove(KEY).catch(() => {});
+      let replyTo = null;
+      if (replyId) {
+        const all = (await call({ type: 'SIDECAR_SECRET_GET', store: 'drafts' })) || {};
+        const slot = all[draftKey(state.activePubkey, { id: replyId })];
+        replyTo = slot && slot.replyTo && slot.replyTo.id === replyId ? slot.replyTo : null;
+        if (!replyTo) return; // a reply with nothing to answer would go out as a note
+      }
+      // Resumed directly, as a draft chosen from Saved drafts is: it was sent here on purpose,
+      // so "Resume your draft?" would be asking twice.
+      await openComposer(undefined, { replyTo, inPanel: true, resumeSaved: true });
+    } finally {
+      composeReturnBusy = false;
+    }
+  }
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'session' && changes.sidecar_compose_return && changes.sidecar_compose_return.newValue) takeComposeReturn();
+  });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'session' && changes.sidecar_zap_request && changes.sidecar_zap_request.newValue) takeZapRequest();
     if (area === 'session' && changes.sidecar_mute_request && changes.sidecar_mute_request.newValue) takeMuteRequest();
@@ -4063,7 +4155,7 @@
 
       const open = h('button', { className: 'icon-btn sm', type: 'button', title: t('View in client') });
       open.setAttribute('aria-label', t('View in client'));
-      open.append(icon('external'));
+      open.append(icon('popout'));
       // Opens the profile in a tab and leaves this card where it is: the way out is to
       // look something up, and coming back to a card that closed itself loses the place.
       open.addEventListener('click', async () => {
@@ -4570,8 +4662,8 @@
           // just before: a jump of several releases explains why so much looks different,
           // and a single step does not need explaining at all.
           textContent: versionCard.from
-            ? 'You were on ' + versionCard.from + '.'
-            : 'Sidecar updated in the background.',
+            ? t('You were on {{version}}.', { version: versionCard.from })
+            : t('Sidecar updated in the background.'),
         }),
         link,
         x,
@@ -5969,6 +6061,7 @@
         // addresses on your own network. Skipped, it counts as a relay that never connected.
         allowConnectingToRelay: allowRelay,
       });
+      if (self.SidecarWsGuard) self.SidecarWsGuard.tend(_pool);
     }
     return _pool;
   }
@@ -7529,8 +7622,9 @@
     call, NT,
     query: (relays, filter) => poolQueryAnswered(relays, filter, { capMs: 8000 }),
     publish: (relays, signed) => publishToRelays(relays, signed),
-    readRelays: () => backupReadRelays(),
-    writeRelays: () => postRelays(),
+    // For the account the work started for (the core names it), not whoever is active now.
+    readRelays: (pubkey) => backupReadRelays(pubkey),
+    writeRelays: (pubkey) => postRelays(pubkey),
     // A list the panel already holds for the account, even a stale one, is a list that exists.
     knownRelayList: async (pubkey) => (await getNip65Info(pubkey)).list || null,
     relayListChanged: (pubkey) => { nip65Cache.delete(pubkey); nip65FetchedAt.delete(pubkey); refreshAuthRelays(pubkey).catch(() => {}); },
@@ -11707,7 +11801,7 @@
           who ? [t('Copy npub'), 'user-check', () => NT.nip19.npubEncode(who)] : null,
           targetId ? [opts && opts.sourceNote ? t('Copy source note ID') : t('Copy parent note ID'), 'copy',
             () => NT.nip19.neventEncode({ id: targetId, relays: [] })] : null,
-          linkTarget ? [t('Copy link'), 'external', linkOf] : null,
+          linkTarget ? [t('Copy link'), 'copy', linkOf] : null,
           [t('Copy event JSON'), 'file-text', () => notifEventJson(ev)],
         ].filter(Boolean);
         // An addressable piece (an article, a recipe) leads with its link and its address: the address
@@ -11734,7 +11828,7 @@
         for (const [label, glyph, value] of shown) addCopy(label, glyph, value);
       } else if (linkTarget) {
         // No event behind the row (a bookmarked web page or hashtag): where it opens is all there is to copy.
-        addCopy(t('Copy link'), 'external', linkOf);
+        addCopy(t('Copy link'), 'copy', linkOf);
       }
 
       // A remove item, for a row that can be taken out of the list it is in. It takes two taps like the
@@ -14448,10 +14542,55 @@
     // Wallet row holds two mini status badges (connected / backed up).
     const walletVal = h('div', { className: 'account-stat-id-val wallet-status' });
 
+    // THE BALANCE, WHEN ASKED FOR. Hidden until the wallet is known to be connected, and while
+    // the pinned bar shows the same figure a few lines up. The figure is the one every other
+    // surface shows (balanceCache), in the unit they show, masked with them.
+    const balAmt = h('span', { className: 'overview-balance-amt', textContent: '···' });
+    const balUnit = h('span', { className: 'overview-balance-unit' });
+    const balBtn = h('button', { type: 'button', className: 'overview-balance', title: t('Open wallet') }, [balAmt, balUnit]);
+    balBtn.addEventListener('click', () => {
+      const tab = document.querySelector('.tab[data-tab="wallet"]');
+      if (tab) tab.click();
+    });
+    const balRow = idRow('coins', t('Balance'), h('div', { className: 'account-stat-id-val' }, [balBtn]));
+    balRow.hidden = true;
+    let walletConnected = false;
+    const cachedSats = () => (balanceCache && balanceCache.pubkey === pubkey ? balanceCache.sats : null);
+    // `asked`: a read has been tried, so a figure still missing is a dash and not on its way.
+    let balAsked = false;
+    const showBalance = () => {
+      const sats = cachedSats();
+      const parts = denomParts(sats);
+      balAmt.textContent = sats == null ? (balAsked ? '—' : '···') : parts.sym + parts.text;
+      balUnit.textContent = sats == null ? '' : parts.unit;
+    };
+    function paintBalance() {
+      balRow.hidden = !(overviewBalance && walletConnected && !pinBalanceBar);
+      if (balRow.hidden) return;
+      showBalance();
+    }
+    // Read under the pinned bar's rule: nothing in hand, or a minute old. A wallet that wakes
+    // a phone for every request is not asked from here at all; the Wallet tab asks it.
+    let balReading = false;
+    async function readBalance(force = false) {
+      if (balRow.hidden || balReading || drawer.classList.contains('collapsed')) return;
+      const have = cachedSats() != null;
+      if (have && !force && !pinnedNeedsFetch(true, balanceCache.ts)) return;
+      balReading = true;
+      try {
+        const { connection } = await call({ type: 'SIDECAR_GET_NWC' });
+        if (connection && !window.SidecarNWC.wakesByPush(connection)) await refreshWalletBalance();
+      } catch (_) {}
+      balReading = false;
+      balAsked = true;
+      paintBalance();
+    }
+
     const idSection = h('div', { className: 'account-stat-ids' }, [
       idRow('badge-check', 'NIP-05', nip05Val),
       idRow('zap', t('Lightning'), lud16Val),
       idRow('wallet', t('Wallet'), walletVal),
+      balRow,
     ]);
 
     // Profile link.
@@ -14603,6 +14742,10 @@
         // first, or badges and "Add wallet" links pile up one per refresh.
         walletVal.replaceChildren();
         walletVal.classList.remove('account-stat-dim');
+        walletConnected = !!has;
+        paintOverviewBalance = () => { if (drawer.isConnected) { paintBalance(); readBalance(); } };
+        paintBalance();
+        readBalance(force);
         if (!has) {
           const link = h('button', { className: 'account-stat-add-link', textContent: t('Add wallet →') });
           link.addEventListener('click', () => {
@@ -14615,7 +14758,7 @@
         // Connected gets a green check.
         const connIc = icon('check');
         connIc.classList.add('stat-mini-ok');
-        walletVal.appendChild(h('span', { className: 'wallet-badge' }, [connIc, document.createTextNode('Connected')]));
+        walletVal.appendChild(h('span', { className: 'wallet-badge' }, [connIc, document.createTextNode(t('Connected'))]));
         // Backup status — green check if current, orange X if missing/stale, and a
         // plain "Couldn't check" when it could not tell. That last used to fall in with
         // the X, so a slow read at startup told you a backed-up wallet was not, while
@@ -14631,15 +14774,15 @@
         }
         const backupOk = backupState === 'current' ? true : backupState === 'unknown' ? null : false;
         if (backupOk === null) {
-          walletVal.appendChild(h('span', { className: 'wallet-badge account-stat-dim', textContent: NWC_BACKUP_LABEL.unknown }));
+          walletVal.appendChild(h('span', { className: 'wallet-badge account-stat-dim', textContent: NWC_BACKUP_LABEL.unknown() }));
         } else if (backupOk === true) {
           const ic = icon('check');
           ic.classList.add('stat-mini-ok');
-          walletVal.appendChild(h('span', { className: 'wallet-badge' }, [ic, document.createTextNode('Backed up')]));
+          walletVal.appendChild(h('span', { className: 'wallet-badge' }, [ic, document.createTextNode(t('Backed up'))]));
         } else if (backupOk === false) {
           const ic = icon('x');
           ic.classList.add('stat-mini-no');
-          walletVal.appendChild(h('span', { className: 'wallet-badge' }, [ic, document.createTextNode('Not backed up')]));
+          walletVal.appendChild(h('span', { className: 'wallet-badge' }, [ic, document.createTextNode(t('Not backed up'))]));
         }
       }).catch(() => {
         if (run !== walletRun) return;
@@ -15867,8 +16010,7 @@
     const copy = h('button', { className: 'secondary', textContent: t('Copy {{what}}', { what: noun }) });
     copy.addEventListener('click', async () => {
       try {
-        await copySecret(secret);
-        toast(t('{{what}} copied. The clipboard clears in {{seconds}}s.', { what: noun, seconds: I18N.fmtNum(CLIPBOARD_CLEAR_S) }), 'success');
+        await copySecret(secret, noun);
       } catch (_) {}
     });
 
@@ -16695,6 +16837,8 @@
     $('livevideo-toggle').checked = settings.liveVideoEnabled !== false;
     $('musicstatus-toggle').checked = settings.musicStatusEnabled === true;
     $('pinbalance-toggle').checked = settings.pinBalanceBar === true; // default off
+    $('overviewbalance-toggle').checked = settings.overviewBalance === true; // default off
+    $('zappictures-toggle').checked = settings.zapPictures !== false; // default on
     $('btc-sweep-toggle').checked = settings.btcSweep === true; // default off — nothing is looked up until it is on
     $('large-send-sats').value = String(resolveLargeSendSats(settings));
     $('hidebalance-toggle').checked = settings.hideBalances === true; // default off
@@ -16929,7 +17073,7 @@
       // field reads cleanly: only a link that passed the https check is ever opened.
       const tryLabel = t('Try this link');
       const tryButton = (input) => {
-        const b = iconButton(tryLabel, 'external', () => { if (!b.disabled) openInClient(input.value.trim()); });
+        const b = iconButton(tryLabel, 'popout', () => { if (!b.disabled) openInClient(input.value.trim()); });
         b.type = 'button';
         b.setAttribute('aria-label', tryLabel);
         b.disabled = true;
@@ -17462,7 +17606,7 @@
       row.title = e.id;
       const nevent = () => NT.nip19.neventEncode({ id: e.id, author: e.pubkey || undefined, kind: e.kind != null ? e.kind : undefined });
       const action = e.method === 'signEvent' && ACTIVITY_VIEWABLE_KINDS.has(e.kind)
-        ? iconButton(t('View this event'), 'external', async () => {
+        ? iconButton(t('View this event'), 'popout', async () => {
           try {
             const client = await preferredClient();
             window.open(client.url(nevent()), '_blank', 'noopener');
@@ -18069,7 +18213,7 @@
     // And the way out to your own profile in your client, the link everyone else's card
     // already has (the external icon on the profile sheet), named for the client this
     // account opens things in.
-    const openBtn = iconButton(t('View in client'), 'external', async () => {
+    const openBtn = iconButton(t('View in client'), 'popout', async () => {
       const client = await preferredClient(active.pubkey);
       openInClient(client.profile(active.npub));
     });
@@ -19134,7 +19278,7 @@
     } catch (_) { return false; }
     if (!tab || tab.id == null || !tab.url) return false;
     let host;
-    try { host = new URL(tab.url).host; } catch (_) { return false; }
+    host = self.SidecarPrivateHost.siteKey(tab.url);
     if (!host) return false;
     // Only offer for a site we're actually connected to (has a per-host binding);
     // a plain browsing tab or a not-yet-logged-in site has nothing to re-auth.
@@ -19765,7 +19909,8 @@
       let inTab = false;
       try { inTab = (await call({ type: 'SIDECAR_GET_SETTINGS' }))?.composeInTab === true; }
       catch (_) {} // A settings read that fails leaves the panel composer, which always works.
-      if (inTab) {
+      // Not for a draft the tab just handed back (takeComposeReturn): that one came here on purpose.
+      if (inTab && !(opts && opts.inPanel)) {
         const dk = draftKey(state.activePubkey, (opts && opts.replyTo) || null);
         // The Saved drafts shortcut goes to the tab's own list, with nothing seeded or set aside.
         if (opts && opts.showDrafts) { await handOffToTab(dk, null, { showDrafts: true }); return; }
@@ -19850,6 +19995,10 @@
     // written on Monday and posted on Thursday should still run its full duration instead
     // of arriving three days spent. See pollEndsAtFor.
     let draft = { ...seedFrom(initialText), replyTo, poll: null, sensitive: false };
+    // EDITS COUNTED, WRITES COUNTED (see scheduleSave). Text handed in to start with (a share,
+    // a quote) is not in the store yet, so it counts as an edit; a draft resumed from the
+    // store does not.
+    let editSeq = window.SidecarCore.draftHasContent(draft) ? 1 : 0, savedSeq = 0;
     let closeMoreMenu = () => {};
     const modal = $('modal');
     let countdown = null; // active review countdown, if any (see showPostCountdown)
@@ -19981,10 +20130,19 @@
       savedState = next;
       window.SidecarCore.paintSavedState(savedEl, next, false);
     }
-    function persistDraft() { return saveComposeDraft(dkey, draft); }
+    function persistDraft() {
+      const seq = editSeq;
+      return Promise.resolve(saveComposeDraft(dkey, draft)).then((r) => { savedSeq = Math.max(savedSeq, seq); return r; });
+    }
+    // Closing writes only an edit not yet written. It used to write the draft whenever the
+    // editor had been open, so one posted or deleted in the full-size composer meanwhile came
+    // back as soon as this one was closed untouched, one tap from going out twice.
+    function unsaved() { return !!saveTimer || editSeq !== savedSeq; }
     function scheduleSave() {
+      editSeq++;
       if (saveTimer) clearTimeout(saveTimer);
       saveTimer = setTimeout(() => {
+        saveTimer = null;
         const has = window.SidecarCore.draftHasContent(draft);
         persistDraft().then(() => paintSaved(has ? 'saved' : ''), () => paintSaved('failed'));
       }, 400);
@@ -20092,7 +20250,7 @@
       // the draft on screen was already saved when this list was built.
       const inTab = h('button', { className: 'modal-x compose-drafts-btn drafts-in-tab', type: 'button', title: t('Open in a tab') });
       inTab.setAttribute('aria-label', t('Open in a tab'));
-      inTab.append(icon('maximize'));
+      inTab.append(icon('popout'));
       inTab.addEventListener('click', async () => {
         inTab.disabled = true;
         try {
@@ -21269,7 +21427,7 @@
           : draft.poll ? t('Ask your question…') : t('What’s on your mind?');
       }
       paintPrompt();
-      // ---- More options (NSFW, PoW, Send countdown, clipboard image paste, tab handoff) ----
+      // ---- More options (sensitive, proof of work, the countdown, the full-size composer) ----
       const moreMenu = buildMoreOptionsMenu({
         getSensitive: () => !!draft.sensitive,
         setSensitive: (on) => {
@@ -21425,9 +21583,10 @@
       // IN THE CORNER, beside the folder: the same place the Saved drafts sheet keeps it, so the
       // control that grows the frame is in one spot wherever you are. It used to sit on the
       // Write / Preview row, back when the corner held only the close box and a second button
-      // there landed on top of it; the folder's slot made room. And corner BRACKETS, not an
-      // arrow: the outward arrow that reads as "expand" in most apps reads here as leaving the
-      // browser entirely. Named by its title and its accessible name.
+      // there landed on top of it; the folder's slot made room. Its mark is the pop-out the
+      // player's Watch in a tab uses, a box with an arrow leaving it (it was corner brackets),
+      // and the tab answers with the pop-in, back to this panel. Named by its title and its
+      // accessible name.
       // REPLIES EXPAND NOW TOO. This was null for a reply because the tab could not
       // build threading tags and would have published a top-level note detached from the
       // thread. compose.js takes replyTags from composer-core and reads the target off
@@ -21438,7 +21597,7 @@
                        : t('Write in a tab, with room to read it back'),
       });
       expand.setAttribute('aria-label', t('Expand'));
-      expand.append(icon('maximize'));
+      expand.append(icon('popout'));
       if (expand) {
         expand.addEventListener('click', async () => {
           expand.disabled = true;
@@ -21629,6 +21788,7 @@
         poll: saved.poll || null,
         sensitive: !!saved.sensitive,
       };
+      savedSeq = editSeq; // as the store holds it: nothing unsaved
       const savedPostAs = saved.postAs && state.accounts.some((a) => a.pubkey === saved.postAs) ? saved.postAs : null;
       postPubkey = savedPostAs || pubkey;
       if (savedPostAs && savedPostAs !== pubkey) draft.postAs = savedPostAs;
@@ -21691,6 +21851,7 @@
         postPubkey = pubkey;
         replyTo = (opts && opts.replyTo) || null;
         draft = { ...seedFrom(initialText), replyTo, poll: null, sensitive: false };
+        if (window.SidecarCore.draftHasContent(draft)) editSeq++; // handed in, not yet stored
         showEditor();
       });
 
@@ -21800,11 +21961,15 @@
         try { chrome.storage.session.remove('sidecar_panel_compose').catch(() => {}); } catch (_) {}
         // The staged pictures' object URLs: the blobs stay in the store with the draft.
         window.SidecarCore.revokeAllStagedSrc();
+        const dirty = unsaved();
         if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
         // Persist on close only once the user has actually edited — closing the
-        // chooser without choosing must not overwrite the saved draft.
+        // chooser without choosing must not overwrite the saved draft, and closing an
+        // untouched one must not write back a draft posted or deleted elsewhere.
+        // Untouched, it is in the store as it is: nothing is written, and an approval that
+        // closed it still says so.
         if (!published && !handedToTab && !switchingDraft && enteredEditor) {
-          persistDraft().then((saved) => {
+          (dirty ? persistDraft() : Promise.resolve(window.SidecarCore.draftHasContent(draft))).then((saved) => {
             if (reason === 'approval' && saved) toast(t('Draft saved'), 'success');
           });
         }
@@ -24747,9 +24912,10 @@
   // off they are left out, since those are the relays the account asked to stop using.
   // An unresolved list in that mode throws (RelayListUnavailable), which callers read as
   // "couldn't check" rather than "no backup".
-  async function backupReadRelays() {
-    const urls = [...(await postRelays())];
-    if (!(await nip65OnlyFor(state.activePubkey))) urls.push(...(await relayUrls(false)));
+  async function backupReadRelays(forPubkey) {
+    const pk = forPubkey || state.activePubkey;
+    const urls = [...(await postRelays(pk))];
+    if (!(await nip65OnlyFor(pk))) urls.push(...(await relayUrls(false)));
     return [...new Set(urls.map(normalizeRelay))];
   }
 
@@ -24841,10 +25007,10 @@
   // old, since the pill sits beside a "Wallet connection" label. What separates the
   // two is the warn color and the line underneath — don't "fix" the duplication.
   const NWC_BACKUP_LABEL = {
-    current: 'Backed up ✓',
-    stale: 'Not backed up',
-    none: 'Not backed up',
-    unknown: "Couldn't check",
+    current: () => t('Backed up ✓'),
+    stale: () => t('Not backed up'),
+    none: () => t('Not backed up'),
+    unknown: () => t("Couldn't check"),
   };
 
   async function backupNwcToRelays() {
@@ -25047,6 +25213,9 @@
     hideBalances = hideBalancesPref;
     autoHideBalances = !!settings.autoHideBalances;
     pinBalanceBar = !!settings.pinBalanceBar;
+    overviewBalance = !!settings.overviewBalance;
+    zapPictures = settings.zapPictures !== false;
+    repaintZapFaces();
     btcSweepOn = !!settings.btcSweep;
     reduceBalanceMotion = !!settings.reduceBalanceMotion;
     showOnThisDay = settings.onThisDay !== false;
@@ -26755,6 +26924,10 @@
     retryRow.hidden = true;
 
     const checkRow = h('div', { className: 'actions nip65-check-row' }, [checkBtn]);
+    // Every relay failing in one check is not about the relays: it says so here instead.
+    const checkNote = h('p', { className: 'hint compact nip65-check-note' });
+    checkNote.setAttribute('role', 'status');
+    checkNote.hidden = true;
     const publishRow = h('div', { className: 'actions nip65-publish' }, [publishBtn]);
     setting.append(
       status,
@@ -26770,6 +26943,7 @@
       suggestToggle,
       suggestPanel,
       checkRow,
+      checkNote,
       publishRow
     );
     view.append(setting);
@@ -26923,12 +27097,13 @@
       checkBtn.disabled = true;
       checkBtn.textContent = t('Checking…');
       urls.forEach((u) => health.set(u, 'checking'));
+      checkNote.hidden = true;
       renderRows();
       try {
         // The active account's key, so "no notes here" means THIS account rather than
         // "the relay is empty". Without one the probe still works, it just cannot answer
         // that question.
-        await RH.audit(urls, state.activePubkey || null, {
+        const results = await RH.audit(urls, state.activePubkey || null, {
           // Same allowlist the pool uses. A relay the panel will identify to is probed
           // as this account sees it; anything else stays anonymous.
           onauth: (template) => {
@@ -26945,6 +27120,14 @@
             renderRows(); // rows settle one at a time rather than after the slowest
           },
         });
+        // Several relays, all out of reach at once: far likelier the connection, or a browser
+        // out of WebSockets, than every one of them down together. No row takes the blame.
+        if (results.length > 1 && results.every((r) => r.verdict === 'down')) {
+          urls.forEach((u) => health.delete(u));
+          checkNote.textContent = t('None of your relays answered. Your connection may be down, or your browser may have too many connections open. Close some Nostr tabs and try again.');
+          checkNote.hidden = false;
+          renderRows();
+        }
       } catch (_) {
         // A probe that throws must not leave every row saying "Checking…" forever.
         urls.forEach((u) => { if (health.get(u) === 'checking') health.delete(u); });
@@ -29529,9 +29712,11 @@
 
   // Repaint whichever balance surfaces are on screen, from the cached balance.
   function repaintBalances() {
+    paintSendBalance();
     const sats = balanceCache && balanceCache.pubkey === (state && state.activePubkey) ? balanceCache.sats : null;
     const parts = denomParts(sats);
     paintBalanceEl($('pinned-balance-amt'), parts, 'pinned-fiat-sym');
+    paintOverviewBalance();
     const cardBal = document.querySelector('.wallet-balance');
     if (btcJokeShowing(cardBal)) return; // the joke's own timer repaints the card
     paintBalanceEl(cardBal, parts, 'wallet-fiat-sym');
@@ -29590,6 +29775,7 @@
     const wt = $('tab-wallet');
     if (wt) wt.classList.toggle('wallet-pinned', pinBalanceBar); // hide/show the wallet's own balance card
     renderPinnedBalanceBar();
+    paintOverviewBalance();
   }
 
   // Keep the two hide-balances affordances (bar eye + wallet-card eye) in sync.
@@ -29740,6 +29926,23 @@
     return null;
   }
 
+  // EVERY NUMBER FIELD KEEPS WHOLE NUMBERS ONLY, as they are typed or pasted: "5,000" is 5000 and
+  // not 5, "12.50" is 12 and not 1250, and Arabic, Persian, Hindi and Thai digits count. They are
+  // text fields with a number keypad, because the scroll wheel changes a real number field.
+  // Same rule in prompt.js. Runs first, so a field's own listener sees the clean number.
+  const DIGIT_ZEROS = [0x660, 0x6f0, 0x966, 0xe50];
+  const wholeNumber = (text) => text.replace(/\p{Nd}/gu, (d) => {
+    const c = d.charCodeAt(0);
+    const zero = DIGIT_ZEROS.find((z) => c >= z && c < z + 10);
+    return zero ? String(c - zero) : d;
+  }).trim().replace(/[.,\u066b]\d{1,2}$/, '').replace(/[^0-9]/g, '');
+  document.addEventListener('input', (e) => {
+    const el = e.target;
+    if (!el || el.tagName !== 'INPUT' || el.inputMode !== 'numeric') return;
+    const v = wholeNumber(el.value);
+    if (v !== el.value) el.value = v;
+  }, true);
+
   // Shared sats cap + a numeric-only, capped amount input used by send/receive/zap.
   const MAX_SATS = 100000000; // 100M
   function satsInput(placeholder) {
@@ -29785,6 +29988,8 @@
       const changed = !balanceCache || balanceCache.sats !== newSats;
       balanceCache = { pubkey: state.activePubkey, sats: newSats, ts: Date.now() };
       clearBalanceError(newSats);
+      paintOverviewBalance();
+      paintSendBalance();
       if (changed || force) {
         // Paint in the active denomination, so a live update doesn't silently snap
         // the display back to sats while the user is reading BTC or fiat.
@@ -29819,14 +30024,16 @@
     if (nwcPollTimer) { clearInterval(nwcPollTimer); nwcPollTimer = null; }
   }
 
-  // Whether a balance is in front of the user: the panel is showing, and either the Wallet
-  // tab or the pinned bar is. A poll for a figure nobody can see is a request for nothing.
+  // Whether a balance is in front of the user: the panel is showing, and the Wallet tab, the
+  // pinned bar or the Overview's balance row is. A poll for a figure nobody can see is a request for nothing.
   function balanceOnScreen() {
     if (document.visibilityState !== 'visible') return false;
     const tab = document.querySelector('.tab.active');
     if (tab && tab.dataset.tab === 'wallet') return true;
     const bar = $('pinned-balance');
-    return !!bar && !bar.classList.contains('hidden');
+    if (bar && !bar.classList.contains('hidden')) return true;
+    const row = document.querySelector('.overview-balance');
+    return !!row && row.offsetParent !== null;
   }
 
   const NWC_POLL_MS = 60000;
@@ -31335,11 +31542,18 @@
   // characters of noise in a 328px row.
   function zapLabel(incoming, pubkey, rec) {
     const label = (name) => (incoming ? t('Zap from {{name}}', { name }) : t('Zap to {{name}}', { name }));
-    if (rec && rec.name) return label(rec.name);
-    if (!pubkey) return t('Zap');
-    let npub = '';
-    try { npub = NT.nip19.npubEncode(pubkey); } catch (_) { return t('Zap'); }
-    return label(npub.slice(0, 10) + '…' + npub.slice(-4));
+    const name = zapPartyName(pubkey, rec);
+    return name ? label(name) : t('Zap');
+  }
+  // The name inside that label on its own, for the details' From and To rows: cut out of the
+  // finished sentence, it only worked in English.
+  function zapPartyName(pubkey, rec) {
+    if (rec && rec.name) return rec.name;
+    if (!pubkey) return '';
+    try {
+      const npub = NT.nip19.npubEncode(pubkey);
+      return npub.slice(0, 10) + '…' + npub.slice(-4);
+    } catch (_) { return ''; }
   }
 
   // Swap the direction arrow for the zapper's face, keeping the arrow as a corner badge.
@@ -31348,7 +31562,8 @@
   // swap: the plain arrow disc is a better row than a wall of identical placeholders.
   function showZapFace(iconEl, incoming, rec) {
     if (!iconEl || !rec || !rec.picture) return;
-    if (iconEl.dataset.face === rec.picture) return;
+    zapFaces.set(iconEl, { incoming, rec }); // kept with pictures off, for turning them back on
+    if (!zapPictures || iconEl.dataset.face === rec.picture) return;
     iconEl.dataset.face = rec.picture;
     iconEl.innerHTML = '';
     iconEl.classList.add('has-av');
@@ -31356,6 +31571,20 @@
     const dir = h('span', { className: 'tx-dir' });
     dir.append(icon(incoming ? 'arrow-down' : 'arrow-up'));
     iconEl.append(dir);
+  }
+  const zapFaces = new WeakMap();
+
+  // The setting changed: the rows on screen follow it without a reload of the history.
+  function repaintZapFaces() {
+    document.querySelectorAll('.tx-icon').forEach((el) => {
+      const face = zapFaces.get(el);
+      if (!face) return;
+      if (zapPictures) { showZapFace(el, face.incoming, face.rec); return; }
+      if (!el.dataset.face) return;
+      delete el.dataset.face;
+      el.classList.remove('has-av');
+      el.replaceChildren(icon(face.incoming ? 'arrow-down' : 'arrow-up'));
+    });
   }
 
   function txRow(tx, metaMap) {
@@ -31473,7 +31702,7 @@
       const when = tx.settled_at || tx.created_at;
       // For a zap the counterparty is in the event rather than in the invoice, so the
       // From/To row above would otherwise be blank on every one of them.
-      const zapWho = isZap ? zapLabel(incoming, zapParty, cachedProfile(zapParty)).replace(/^Zap (from|to) /, '') : '';
+      const zapWho = isZap ? zapPartyName(zapParty, cachedProfile(zapParty)) : '';
       const rows = [
         txDetailRow(incoming ? t('From') : t('To'), counterparty || zapWho),
         // "Message", not "Note": a note is the Nostr post, which the row below links to.
@@ -31726,7 +31955,7 @@
     hide(deleteBtn);
     const showBackupState = (st) => {
       backupState = st;
-      status.textContent = NWC_BACKUP_LABEL[st] || NWC_BACKUP_LABEL.unknown;
+      status.textContent = (NWC_BACKUP_LABEL[st] || NWC_BACKUP_LABEL.unknown)();
       status.classList.toggle('done', st === 'current');
       status.classList.toggle('warn', st === 'stale');
       staleNote.classList.toggle('hidden', st !== 'stale');
@@ -31927,6 +32156,30 @@
   }
   function resolveLargeSendSats(settings) {
     return clampLargeSendSats(settings && settings.largeSendSats);
+  }
+
+  // What there is to send, under the Send sheet's title. In sats whatever unit the balance is
+  // shown in, because the amounts on the sheet are. Nothing while balances are hidden, or once
+  // the wallet has been asked and did not say. The open sheet registers its painter here, and
+  // everything that repaints a balance runs it.
+  let paintSendBalance = () => {};
+  function sendBalanceLine() {
+    const pubkey = state.activePubkey;
+    const line = h('p', { className: 'send-balance' });
+    const amt = h('strong');
+    const [before, after] = tSec('Balance: {{amount}} sats').split('{{amount}}');
+    line.append(before, amt, after);
+    const cached = () => (balanceCache && balanceCache.pubkey === pubkey ? balanceCache.sats : null);
+    let asking = pinnedNeedsFetch(cached() != null, balanceCache && balanceCache.ts);
+    const paint = () => {
+      const sats = cached();
+      line.classList.toggle('hidden', hideBalances || (sats == null && !asking));
+      amt.textContent = sats == null ? '···' : fmtSats(sats);
+    };
+    paint();
+    paintSendBalance = paint;
+    if (asking) refreshWalletBalance().finally(() => { asking = false; paint(); });
+    return line;
   }
 
   function sendModal() {
@@ -32276,6 +32529,7 @@
       });
       modal.append(
         h('h3', { textContent: tSec('Send') }),
+        sendBalanceLine(),
         input,
         card,
         amountLabel,
@@ -32284,7 +32538,7 @@
         err,
         h('div', { className: 'actions' }, [pay, cancel])
       );
-    });
+    }, () => { paintSendBalance = () => {}; });
   }
 
   const RECEIVE_PRESETS = [100, 1000, 5000, 10000];
@@ -33468,6 +33722,17 @@
     syncPinControls();
   });
 
+  $('overviewbalance-toggle').addEventListener('change', async (e) => {
+    overviewBalance = e.target.checked;
+    await call({ type: 'SIDECAR_SET_SETTINGS', settings: { overviewBalance } });
+    paintOverviewBalance();
+  });
+  $('zappictures-toggle').addEventListener('change', async (e) => {
+    zapPictures = e.target.checked;
+    await call({ type: 'SIDECAR_SET_SETTINGS', settings: { zapPictures } });
+    repaintZapFaces();
+  });
+
   $('wot-rebuild').addEventListener('click', async (e) => {
     const btn = e.target;
     btn.disabled = true;
@@ -34089,6 +34354,7 @@
           await call({ type: 'SIDECAR_CHANGE_PIN', oldPin: oldP.value, newPin: newP.value });
           closeModal();
           toast(t('PIN changed'), 'success');
+          refresh(); // it may have locked while the form was open, and this unlocked it
         } catch (e) {
           err.textContent = e.message;
           toast(e.message, 'error');
@@ -34148,6 +34414,23 @@
   // in the secondary style until pressed. Armed per approval id, because one Allow button
   // serves every card in turn and a confirmation must not carry over to the next.
   let approvalLargeArmed = null; // { id, timer }
+  // NOTHING BUT "NO" WORKS FOR A MOMENT after a card appears or changes. The next card puts its
+  // button where the last one's was, so the second half of a double-click used to answer a
+  // question nobody had read: 10 sats approved, then 4,999 with it. The same after the first
+  // press on a large payment and after "I understand", which are two decisions, not one
+  // double-click. A press during the wait starts a shorter one, so a held-down Enter never gets
+  // through. The buttons keep their look: graying them for 0.6 s on every card reads as a fault.
+  // Twin of the one in prompt.js.
+  const APPROVAL_SETTLE_MS = 600;
+  let approvalReadyAt = 0;
+  let approvalSettledFor = ''; // the card last held for, so a redraw of the same one is not a new wait
+  function settleApproval() { approvalReadyAt = Date.now() + APPROVAL_SETTLE_MS; }
+  function approvalPressTooSoon() {
+    const now = Date.now();
+    if (now >= approvalReadyAt) return false;
+    approvalReadyAt = Math.max(approvalReadyAt, now + APPROVAL_SETTLE_MS / 2);
+    return true;
+  }
   const isLargeApproval = (data) => {
     const limit = data && Number.isFinite(data.largeSendSats) && data.largeSendSats >= 1
       ? data.largeSendSats
@@ -34214,6 +34497,27 @@
       24133: tSec('This is a remote-signing handshake. Approving it could hand control of your account to another app or device.'),
     };
   }
+  // WHAT A DELETION REACHES, in rows: how many things a kind 5 names, and which relays a Request
+  // to Vanish is for. Duplicated in prompt.js — same rows on both approval surfaces.
+  function approvalDeletionRows(ev, data) {
+    if (ev.kind === 5) return data.deletionCount ? [[tSec('Items to delete'), I18N.fmtNum(data.deletionCount)]] : [];
+    if (ev.kind !== 62) return [];
+    const relays = (Array.isArray(ev.tags) ? ev.tags : [])
+      .filter((x) => Array.isArray(x) && x[0] === 'relay' && x[1]).map((x) => String(x[1]));
+    if (!relays.length) return [];
+    return [[tSec('Relays'), relays.includes('ALL_RELAYS') ? tSec('All relays')
+      : clampApprovalText([...new Set(relays.map((r) => r.replace(/^wss?:\/\//i, '').replace(/\/$/, '')))].join(', '), 120)]];
+  }
+  // A trusted site past its hourly limit (manyDeletions, background.js).
+  function approvalManyDeletionsWarning(data) {
+    if (!data.manyDeletions) return null;
+    return tSec('This site is deleting a lot. If you sign, it can delete {{max}} more before Sidecar asks again.',
+      { max: I18N.fmtNum(data.manyDeletions.max) });
+  }
+  function approvalIsVanish(data) {
+    const ev = data.method === 'signEvent' && data.params && (data.params.event || data.params);
+    return !!ev && ev.kind === 62;
+  }
   // A SIGN CARD SAYS WHAT IT SIGNS, in the line under the host. Every sign card used to read
   // "wants to sign an event with your key", so a run of them from one site (an app's
   // settings sync, a like, a post) looked like the same card refusing to go away, and the
@@ -34226,6 +34530,9 @@
     }
     if (data && data.secretWarning && data.secretWarning.direction === 'read-wallet') {
       return tSec('wants to read your wallet connection');
+    }
+    if (data && data.secretWarning && data.secretWarning.direction === 'read-seed') {
+      return tSec('wants to read your wallet’s recovery phrase');
     }
     if (data && data.method === 'signEvent') {
       const ev = data.params && (data.params.event || data.params);
@@ -34494,6 +34801,7 @@
       case 'wallet': return hosts ? tSec('A wallet connection through {{hosts}}', { hosts }) : tSec('A wallet connection');
       case 'signer': return hosts ? tSec('A remote signer connection through {{hosts}}', { hosts }) : tSec('A remote signer connection');
       case 'private-key': return tSec('A private key');
+      case 'seed': return tSec('A recovery phrase');
       case 'sealed': return tSec('A sealed message');
       case 'link': return tSec('A link to {{host}}', { host: d.host });
       case 'list': return tn('A list of {{count}} item', 'A list of {{count}} items', d.count);
@@ -34669,11 +34977,13 @@
       if (!unreadable && ev.kind === 10040) {
         approvalTrustProviderRows(ev).forEach(([k, v]) => box.append(row(k, v)));
       }
+      if (!unreadable) approvalDeletionRows(ev, data).forEach(([k, v]) => box.append(row(k, v)));
       const authBox = !unreadable ? renderApprovalHttpAuth(ev, data) : null;
       if (authBox) box.append(authBox);
       const warning = unreadable
         ? approvalUnreadableWarning()
-        : ((!data.destructive && approvalTrustEmptyWarning(ev)) || approvalKindWarning(ev.kind));
+        : ((!data.destructive && approvalTrustEmptyWarning(ev)) || approvalManyDeletionsWarning(data) ||
+          (ev.kind === 62 ? null : approvalKindWarning(ev.kind)));
       if (warning) box.append(h('div', { className: !unreadable && approvalKindIsNote(ev.kind) ? 'kind-warn kind-note' : 'kind-warn', textContent: warning }));
       appendApprovalSecurityWarnings(box, data);
       // Destructive replaceable overwrite (see replaceable-baseline.js) — louder than
@@ -34711,6 +35021,8 @@
           h('div', { className: 'destructive-warn-actions' }, [reject, ack]),
         ]);
         ack.addEventListener('click', () => {
+          if (approvalPressTooSoon()) return;
+          settleApproval();
           ack.remove();
           // Say what changed rather than just removing the button — otherwise the
           // buttons below silently become live and it isn't obvious why.
@@ -34776,6 +35088,7 @@
     if (kind === 'wallet') return tSec('a wallet connection');
     if (kind === 'signer') return tSec('a remote signer connection');
     if (kind === 'private-key') return tSec('a private key');
+    if (kind === 'seed') return tSec('a recovery phrase');
     return tSec('a secret');
   }
 
@@ -34799,6 +35112,8 @@
       h('div', { className: 'destructive-warn-actions' }, [reject, ack]),
     ]);
     ack.addEventListener('click', () => {
+      if (approvalPressTooSoon()) return;
+      settleApproval();
       ack.remove();
       warnEl.append(
         h('p', { className: 'destructive-warn-unlocked', textContent: tSec('Approval unlocked below.') })
@@ -34809,6 +35124,14 @@
   }
 
   function appendApprovalSecurityWarnings(box, data) {
+    if (approvalIsVanish(data)) {
+      box.append(buildApprovalDangerWarnBox(
+        box,
+        tSec('This action erases data'),
+        tSec('Asks relays to delete all of your events. Make sure you intended this.'),
+        tSec('This can’t be undone.')
+      ));
+    }
     if (data.suspicious) {
       if (data.suspicious.type === 'script-injection') {
         box.append(buildApprovalDangerWarnBox(
@@ -34917,6 +35240,9 @@
       // Same note as prompt.js.
       note.textContent =
         tSec('Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.');
+    } else if (data.secretWarning && data.secretWarning.direction === 'read-seed') {
+      note.textContent =
+        tSec('Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.');
     } else if ((data.method === 'nip04.decrypt' || data.method === 'nip44.decrypt') && !data.secretWarning && !isSelfDecrypt) {
       let text = tSec('Allowing lets {{host}} decrypt your messages for about a minute, enough to load a conversation or inbox without asking for each one.', { host: data.host });
       // Audit K4: decrypt is the sharpest edge of the Trust tier — a trusted site
@@ -35208,6 +35534,8 @@
     // instead of wedging. Best-effort — a failed ack costs a popup, not a signature.
     try { bg({ type: 'SIDECAR_APPROVAL_SHOWN', id: pendingApproval.id }).catch(() => {}); } catch (_) {}
     const data = pendingApproval.data;
+    const shownAs = [pendingApproval.id, ...(pendingApproval.groupIds || []), !!data.needUnlock].join('|');
+    if (shownAs !== approvalSettledFor) { approvalSettledFor = shownAs; settleApproval(); }
     // Only initialize once per prompt — an incidental refresh() re-render (the
     // panel treats a pending approval as modal and re-shows it) must not stomp
     // a switch the user already picked.
@@ -35273,9 +35601,9 @@
     // Applied here, after renderApprovalPreview built the warning, so a re-render
     // (queue advance, unlock) re-locks rather than leaving a previous acknowledgement
     // standing for a different event.
-    // The calm wallet card (read-wallet) has no warning box to acknowledge, so nothing locks.
-    setApprovalLocked(!!((data.destructive && data.destructive.message) || data.suspicious ||
-      (data.secretWarning && data.secretWarning.direction !== 'read-wallet')));
+    // The calm cards (read-wallet, read-seed) have no warning box to acknowledge, so nothing locks.
+    setApprovalLocked(!!((data.destructive && data.destructive.message) || data.suspicious || approvalIsVanish(data) ||
+      (data.secretWarning && !/^read-/.test(data.secretWarning.direction))));
     const allow = $('approval-allow');
     const trust = $('approval-trust');
     const pin = $('approval-pin');
@@ -35290,6 +35618,11 @@
         unlockLabel.textContent = data.autoLockNever
           ? t('Enter your PIN or passphrase: first unlock since your browser started')
           : t('Enter your PIN or passphrase');
+        // Just updated: that is what locked it, and the reason to give (see lockLede).
+        chrome.storage.local.get(UPDATED_UNLOCK_KEY).then((o) => {
+          const v = o && o[UPDATED_UNLOCK_KEY];
+          if (v && unlockLabel.isConnected) unlockLabel.textContent = t('Sidecar updated to {{version}}. Enter your PIN or passphrase to continue.', { version: v });
+        }).catch(() => {});
       }
       setTimeout(() => pin.focus(), 50);
     } else {
@@ -35347,8 +35680,8 @@
           data.method === 'webln.getBalance' || data.method === 'webln.getInfo' || data.method === 'webln.makeInvoice'
             ? tSec('Allow this session')
             : data.method === 'signEvent' ? t('Sign') : tSec('Allow once');
-        // The calm wallet card's Allow covers the site from then on, so it is not "once".
-        if (data.secretWarning && data.secretWarning.direction === 'read-wallet') allow.textContent = tSec('Allow');
+        // The calm cards' Allow lasts, so it is not "once".
+        if (data.secretWarning && /^read-/.test(data.secretWarning.direction)) allow.textContent = tSec('Allow');
         // A sign card asks one question, "may this happen?": Sign or Reject, and the
         // button always says Sign. Whether it should stop asking is the graduated row's
         // to offer, once this site has asked for the same kind a few times. Trust stays
@@ -35426,6 +35759,7 @@
 
   async function decideApproval(action, opts) {
     if (!pendingApproval) return;
+    if (action !== 'reject' && action !== 'disable_invoices' && approvalPressTooSoon()) return;
     const { id, data } = pendingApproval;
     const err = $('approval-error');
     const pinErr = $('approval-pin-error');
@@ -35443,6 +35777,7 @@
         }, LARGE_SEND_WINDOW_MS),
       };
       paintApprovalPay(id, data);
+      settleApproval();
       return;
     }
     // Unlock first if needed. 'detach' is in here even though it never signs: it clears
@@ -35690,6 +36025,19 @@
   // background.js); here each gets a row with its own content. textContent throughout —
   // member content is page-supplied. Scrollable: a 20-event burst must not push the
   // buttons off the card, and the head's full preview above stays as the deep look.
+  // One event of a batch as it will be signed, tags included, behind Show details. The text above
+  // it is cut short and says nothing of who is tagged or what is replied to.
+  function batchEventDetails(ev) {
+    const raw = h('span', { className: 'sealed-raw hidden', textContent: clampApprovalText(JSON.stringify(ev, null, 2), 20000) });
+    const link = h('button', { type: 'button', className: 'details-link', textContent: tSec('Show details') });
+    link.setAttribute('aria-expanded', 'false');
+    link.addEventListener('click', () => {
+      const open = raw.classList.toggle('hidden') === false;
+      link.textContent = open ? tSec('Hide details') : tSec('Show details');
+      link.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    return h('div', { className: 'batch-member-text' }, [link, raw]);
+  }
   function renderBatchList(members) {
     const list = $('approval-batch-list');
     const note = $('approval-batch-note');
@@ -35723,7 +36071,8 @@
       list.append(h('div', { className: 'batch-member' }, [
         h('div', { className: 'batch-member-what', textContent: what }),
         h('div', { className: 'batch-member-text' }, [sealedValue(text, 160)]),
-      ]));
+        m.event ? batchEventDetails(m.event) : null,
+      ].filter(Boolean)));
     }
     show(list);
     if (note) { note.textContent = t('One tap signs every event listed. A batch never mixes event kinds.'); show(note); }
@@ -36416,12 +36765,23 @@
     call({ type: 'SIDECAR_SET_SETTINGS', settings: { settingsSectionsOpen } }).catch(() => {});
   }
 
+  // Opening one section folds another, and when that one was above, everything under it moves
+  // up: the section just pressed could end up off the top of the screen. Bring its heading to
+  // the top, unless the whole section is already in view.
+  function showSettingsSection(section) {
+    const view = section.closest('.content').getBoundingClientRect();
+    const box = section.getBoundingClientRect();
+    if (box.top < view.top || box.bottom > view.bottom) section.scrollIntoView({ block: 'start' });
+  }
+
   // Deep links (the auto-lock notice's "Auto-lock settings") land on a control the
   // collapsed map would bury. Expanding here is arrival, not arrangement, so it
   // isn't persisted; it still obeys the accordion rule.
   function openSettingsSection(key) {
-    if (!document.querySelector('#view-settings .settings-section[data-section="' + key + '"]')) return;
+    const section = document.querySelector('#view-settings .settings-section[data-section="' + key + '"]');
+    if (!section) return;
     applyAccordion(key, true);
+    showSettingsSection(section);
   }
 
   // A section whose every block is hidden goes away entirely — the Developer
@@ -36441,6 +36801,7 @@
       btn.addEventListener('click', () => {
         const key = btn.closest('.settings-section').dataset.section;
         setSettingsSection(key, !settingsSectionsOpen[key]);
+        if (settingsSectionsOpen[key]) showSettingsSection(btn.closest('.settings-section'));
       });
     });
     let stored = {};

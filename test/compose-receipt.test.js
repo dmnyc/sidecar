@@ -81,7 +81,7 @@ test('a tab on its receipt never writes its empty draft over the store', async (
   const run = async (done) => {
     writes.length = 0;
     const ctx = vm.createContext({
-      receiptShown: done, dkey: 'slot', replyTo: null,
+      receiptShown: done, dkey: 'slot', replyTo: null, editSeq: 0, savedSeq: 0,
       draft: { text: '', media: [], poll: null },
       call: async (m) => { if (m.type === 'SIDECAR_SECRET_SET') writes.push(m); return {}; },
     });

@@ -66,7 +66,11 @@ window.SidecarCore = (function () {
     help: '<circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line>',
     // Fine dots (r=1): beside a line of text, heavier ones read as a smudge.
     grip: '<circle cx="9" cy="7" r="1" fill="currentColor"></circle><circle cx="15" cy="7" r="1" fill="currentColor"></circle><circle cx="9" cy="12" r="1" fill="currentColor"></circle><circle cx="15" cy="12" r="1" fill="currentColor"></circle><circle cx="9" cy="17" r="1" fill="currentColor"></circle><circle cx="15" cy="17" r="1" fill="currentColor"></circle>',
-    external: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line>',
+    // Moving what is on screen between the panel and a tab: out to the tab, and back in.
+    // The same marks the player's Watch in a tab and Watch in the panel use.
+    // `popout` is also the one mark for anything that opens a page in a tab: a client, a link.
+    popout: '<path d="M8.34 3.0H4.84a1.84 1.84 0 0 0-1.84 1.84V19.26a1.84 1.84 0 0 0 1.84 1.84H19.16a1.84 1.84 0 0 0 1.84-1.84V15.72"></path><path d="M14.22 3.0H21.0V9.64"></path><path d="M21.0 3.0L13.28 10.72"></path>',
+    popin: '<path d="M8.34 3.0H4.84a1.84 1.84 0 0 0-1.84 1.84V19.26a1.84 1.84 0 0 0 1.84 1.84H19.16a1.84 1.84 0 0 0 1.84-1.84V15.72"></path><path d="M13.28 4.07V10.72H20.06"></path><path d="M13.28 10.72L21.0 3.0"></path>',
     x: '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>',
     'arrow-down': '<line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline>',
     'arrow-left': '<line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline>',
@@ -158,6 +162,7 @@ window.SidecarCore = (function () {
     // vertical handle lands. Arc and handle meet at the arc's own apex, computed rather
     // than eyeballed, so the two strokes join cleanly instead of crossing.
     pickaxe: '<path d="M12.5 3.2a9 9 0 0 1 8.3 8.3"></path><line x1="18.2" y1="5.8" x2="3.5" y2="20.5"></line>',
+    coins: '<circle cx="8" cy="8" r="6"></circle><path d="M18.09 10.37A6 6 0 1 1 10.34 18"></path><path d="M7 6h1v4"></path><path d="m16.71 13.88.7.71-2.82 2.82"></path>',
     'badge-check': '<path d="M18.9 14.9Q22 12 18.9 9.1Q19.1 4.9 14.9 5.1Q12 2 9.1 5.1Q4.9 4.9 5.1 9.1Q2 12 5.1 14.9Q4.9 19.1 9.1 18.9Q12 22 14.9 18.9Q19.1 19.1 18.9 14.9Z"></path><polyline points="9 12 11 14 15.5 9"></polyline>',
     'user-check': '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><polyline points="17 11 19 13 23 9"></polyline>',
     'user-x': '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="18" y1="8" x2="23" y2="13"></line><line x1="23" y1="8" x2="18" y2="13"></line>',
@@ -2390,6 +2395,9 @@ window.SidecarCore = (function () {
   }
 
   function renderNoteText(container, text, maxLen) {
+    // The line and paragraph separators some apps write in place of a newline: Chrome draws
+    // nothing for them, so the words either side ran together. For drawing only.
+    text = String(text || '').replace(/[\u2028\u2029]/g, '\n');
     const mentions = [];
     const quotes = [];
     let last = 0;
@@ -3437,24 +3445,31 @@ window.SidecarCore = (function () {
     } catch (_) {
       throw loadFail();
     }
-    if (!res || !res.ok) throw loadFail();
-    if (res.url) remoteImageUrl(res.url); // landed somewhere the guard refuses: throws
+    // A response refused before it is read is canceled first, so its connection is let go
+    // rather than held open with nobody reading it.
+    const drop = () => { try { if (res && res.body && typeof res.body.cancel === 'function') res.body.cancel().catch(() => {}); } catch (_) {} };
+    if (!res || !res.ok) { drop(); throw loadFail(); }
+    if (res.url) { try { remoteImageUrl(res.url); } catch (e) { drop(); throw e; } } // landed somewhere the guard refuses
     const declared = Number(res.headers && res.headers.get && res.headers.get('content-length'));
-    if (Number.isFinite(declared) && declared > maxBytes) throw tooBig();
+    if (Number.isFinite(declared) && declared > maxBytes) { drop(); throw tooBig(); }
     const chunks = [];
     let total = 0;
     if (res.body && typeof res.body.getReader === 'function') {
       const reader = res.body.getReader();
-      for (;;) {
-        let step;
-        try { step = await reader.read(); } catch (_) { throw loadFail(); }
-        if (step.done) break;
-        total += step.value.byteLength;
-        if (total > maxBytes) {
-          try { await reader.cancel(); } catch (_) {}
-          throw tooBig();
+      try {
+        for (;;) {
+          let step;
+          try { step = await reader.read(); } catch (_) { throw loadFail(); }
+          if (step.done) break;
+          total += step.value.byteLength;
+          if (total > maxBytes) {
+            try { await reader.cancel(); } catch (_) {}
+            throw tooBig();
+          }
+          chunks.push(step.value);
         }
-        chunks.push(step.value);
+      } finally {
+        try { reader.releaseLock(); } catch (_) {}
       }
     } else {
       let buf;
@@ -6831,8 +6846,11 @@ window.SidecarCore = (function () {
   //   NT               nostr-tools
   //   query(relays, filter) -> { events, answered, complete }
   //   publish(relays, signed) -> resolves when at least one relay took it, else throws
-  //   readRelays()     where the account's 10013 is looked for
-  //   writeRelays()    where a new 10013 is published: the account's write relays
+  //   readRelays(pubkey)   where the account's 10013 is looked for
+  //   writeRelays(pubkey)  where a new 10013 is published: the account's write relays.
+  //                    Both are asked for the account the work started for, never the
+  //                    one active by the time they answer: a switch mid-way must not read
+  //                    or publish this account's drafts on another account's relays.
   //   setupRelays()    the relays offered as private ones when there are none
   //   knownRelayList(pubkey)  optional: the NIP-65 list the page already holds for the
   //                    account (even a stale one), or null. Counts as a list that exists.
@@ -6881,7 +6899,7 @@ window.SidecarCore = (function () {
     async function privateRelays(pubkey, fresh) {
       if (!fresh && known.has(pubkey)) { trust(known.get(pubkey)); return { status: 'ok', relays: known.get(pubkey) }; }
       let read;
-      try { read = await io.readRelays(); } catch (_) { return { status: 'unreachable' }; }
+      try { read = await io.readRelays(pubkey); } catch (_) { return { status: 'unreachable' }; }
       const { events, answered, complete } = await io.query(read, { kinds: [PRIVATE_RELAYS_KIND], authors: [pubkey] });
       const ev = (events || []).filter((e) => e && e.pubkey === pubkey && e.kind === PRIVATE_RELAYS_KIND)
         .sort((a, b) => (b.created_at - a.created_at) || (a.id < b.id ? 1 : -1))[0];
@@ -6903,7 +6921,7 @@ window.SidecarCore = (function () {
     async function draftRelays(pubkey, fresh) {
       const pr = await privateRelays(pubkey, fresh);
       let writes = [];
-      try { writes = (await io.writeRelays()) || []; } catch (_) { writes = []; }
+      try { writes = (await io.writeRelays(pubkey)) || []; } catch (_) { writes = []; }
       const seen = new Set();
       const relays = [];
       for (const u of [...(pr.status === 'ok' ? pr.relays : []), ...writes]) {
@@ -6922,7 +6940,7 @@ window.SidecarCore = (function () {
       if (!list.length) throw new Error(t('No relays configured (add some in Settings)'));
       const content = await encrypt(pubkey, JSON.stringify(list.map((u) => ['relay', u])));
       const signed = await sign({ kind: PRIVATE_RELAYS_KIND, created_at: nowSecs(), tags: [], content }, pubkey);
-      await io.publish(await io.writeRelays(), signed);
+      await io.publish(await io.writeRelays(pubkey), signed);
       known.set(pubkey, list);
       trust(list);
       return list;
@@ -6940,7 +6958,7 @@ window.SidecarCore = (function () {
         if (known) return { status: 'ok' };
       }
       let read;
-      try { read = await io.readRelays(); } catch (_) { return { status: 'unreachable' }; }
+      try { read = await io.readRelays(pubkey); } catch (_) { return { status: 'unreachable' }; }
       const { events, answered, complete } = await io.query(read, { kinds: [10002], authors: [pubkey] });
       const got = events || [];
       if (got.some((e) => e && e.pubkey === pubkey && e.kind === 10002)) return { status: 'ok' };
@@ -7017,6 +7035,11 @@ window.SidecarCore = (function () {
     // when the blank lands, hidden from the list while it is waiting, and tried again
     // whenever the list is read. Only the d and its time are kept, which the relays
     // already show; a copy saved again after it (by another app, later) is shown again.
+    //
+    // KEPT AFTER THE BLANK LANDS, marked sent, for as long as a relay keeps a draft. A blank
+    // lands when any one relay takes it; one that was offline just then still holds the old
+    // copy, and on a read where only it answers, the deleted draft was back. Kept, it is
+    // still the line nothing at or before it crosses, and it is not sent again.
     // Kept where the page says (io.goneStore, relayGoneStore over the extension's local
     // storage), so a tab that posts and closes leaves it for the panel to finish; in memory
     // for a page that gives none.
@@ -7029,6 +7052,14 @@ window.SidecarCore = (function () {
       list.push({ d: ptr.d, k: ptr.k || 1, at: ptr.at || 0, ...(ptr.wide ? { wide: true } : {}), gone: nowSecs() });
       // The oldest go first past the cap, and any older than a relay keeps a draft for.
       g[pubkey] = list.filter((x) => nowSecs() - (x.gone || 0) < RELAY_DRAFT_TTL_SECS).slice(-GONE_MAX);
+      await goneStore.set(g);
+    }
+    async function markSent(pubkey, d) {
+      const g = await goneStore.get();
+      if (!Array.isArray(g[pubkey])) return;
+      g[pubkey] = g[pubkey].map((x) => (x && x.d === d ? { ...x, sent: nowSecs() } : x))
+        .filter((x) => x && nowSecs() - (x.gone || 0) < RELAY_DRAFT_TTL_SECS);
+      if (!g[pubkey].length) delete g[pubkey];
       await goneStore.set(g);
     }
     async function unmarkGone(pubkey, d) {
@@ -7073,7 +7104,7 @@ window.SidecarCore = (function () {
       await markGone(pubkey, ptr);
       try {
         await blank(pubkey, ptr);
-        await unmarkGone(pubkey, ptr.d);
+        await markSent(pubkey, ptr.d);
         return true;
       } catch (_) {
         try { if (io.warn) io.warn(t('The copy on your relays could not be removed.')); } catch (_) {}
@@ -7098,6 +7129,7 @@ window.SidecarCore = (function () {
       let answered = false;
       await Promise.all(relays.map(async (url) => {
         let until = null;
+        const relaySeen = new Set();
         for (let page = 0; page < MAX_PAGES; page++) {
           const filter = { kinds: [RELAY_DRAFT_KIND], authors: [pubkey], limit: PAGE };
           if (until !== null) filter.until = until;
@@ -7106,12 +7138,17 @@ window.SidecarCore = (function () {
           if (!res || !res.answered) break;
           answered = true;
           const got = res.events || [];
+          // NEW TO THIS RELAY decides whether to page on; new to all of them decides what is
+          // kept. One count for both let a relay whose first page repeated another's stop
+          // there, and the older drafts and blanks only it held were never read.
           let fresh = 0;
           for (const ev of got) {
-            if (!ev || seen.has(ev.id)) continue;
+            if (!ev || relaySeen.has(ev.id)) continue;
+            relaySeen.add(ev.id);
+            fresh++;
+            if (seen.has(ev.id)) continue;
             seen.add(ev.id);
             events.push(ev);
-            fresh++;
           }
           // Short, or nothing new (a boundary second held by more events than a page): done.
           if (got.length < FULL || !fresh) break;
@@ -7177,10 +7214,11 @@ window.SidecarCore = (function () {
       const items = opened.items.map((it) => ({ ...it, wide: true })).filter((it) => !held(it));
       for (const w of gone) {
         const live = opened.items.find((it) => it.d === w.d);
-        // Still there as it was: blanked again. Gone already, or saved again since (a newer
-        // draft under the same d, shown above): nothing left to do, and it is struck off.
-        if (live && held(live)) blank(pubkey, w).then(() => unmarkGone(pubkey, w.d)).catch(() => {});
-        else unmarkGone(pubkey, w.d).catch(() => {});
+        // Saved again since (a newer draft under the same d, shown above): somebody's newer
+        // draft, and the line is struck off. Still there as it was and never blanked: blanked
+        // now. Otherwise it stays as it is, the line held until it expires.
+        if (live && !held(live)) unmarkGone(pubkey, w.d).catch(() => {});
+        else if (live && !w.sent) blank(pubkey, w).then(() => markSent(pubkey, w.d)).catch(() => {});
       }
       const unopenable = opened.unopenable;
       const out = { status: 'ok', relays, items, otherKinds, otherKindCounts, unopenable, reconciled };
@@ -7221,6 +7259,11 @@ window.SidecarCore = (function () {
       if (all[entry.key]) {
         all[entry.key] = { ...all[entry.key], relay: ptr };
         await writeStore(all);
+      } else {
+        // DELETED (or posted) WHILE IT WAS SAVING: the copy that just went out has nothing
+        // here pointing at it, so nothing would ever blank it, and it would turn up in "On
+        // your relays" as a draft still to post. It goes the way a deleted one does.
+        await forget(pubkey, { relay: ptr });
       }
       return ptr;
     }
@@ -7474,26 +7517,6 @@ window.SidecarCore = (function () {
     return b;
   }
 
-  // The proof-of-work button, for both composers: a pickaxe with its bits as a badge while
-  // it is on, and a small X in the same place while it is off. The badge is what a label
-  // used to be, the state on screen rather than in a tooltip, since one more tap changes
-  // what the post costs. The X is drawn, not typed, so it is the same in every theme's
-  // font. paint(lvl) takes a level from powLevelFor, or null for off.
-  function buildPowButton() {
-    const btn = composeToolBtn('pickaxe', t('Proof of work: off'));
-    const bits = h('span', { className: 'compose-pow-bits' });
-    btn.append(bits);
-    function paint(lvl) {
-      if (lvl) bits.textContent = I18N.fmtNum(lvl.bits);
-      else bits.replaceChildren(icon('x'));
-      bits.classList.toggle('off', !lvl);
-      btn.setAttribute('aria-label', lvl ? t('Proof of work: {{bits}} bits', { bits: lvl.bits }) : t('Proof of work: off'));
-      btn.title = lvl ? lvl.cost() : t('Off. Tap to mine one into this post.');
-      btn.classList.toggle('compose-add-on', !!lvl);
-    }
-    return { btn, paint };
-  }
-
   // What Tab reaches inside root, in order: enabled, shown, and not hidden from assistive
   // technology. (Memeify keeps its own copy.)
   function focusableIn(root) {
@@ -7506,12 +7529,12 @@ window.SidecarCore = (function () {
     });
   }
 
-  // Secondary publish options behind a single flush-right `•••` button, shared by both the
-  // full-size composer and the 360px sidepanel:
-  //   - > 640px: 352px popover anchored directly above the trigger button
+  // How this post goes out, behind one `•••` button, shared by the full-size composer and the
+  // panel:
+  //   - > 640px: a 352px popover on whichever side of the button has room
   //   - <= 640px: fixed bottom sheet with dim backdrop, grabber handle, and 48px touch rows
   // Active modifiers (NSFW, PoW, optional host schedule) surface as removable status chips
-  // above the toolbar and light a small accent dot on the `•••` button.
+  // and light a small accent dot on the `•••` button.
   function buildMoreOptionsMenu(opts) {
     const btn = composeToolBtn('more', t('More options'));
     btn.classList.add('compose-more-btn', 'compose-more-options');
@@ -7600,7 +7623,7 @@ window.SidecarCore = (function () {
       if (powActive) {
         const chip = h('span', { className: 'compose-opt-chip is-pow' }, [
           h('button', { type: 'button', className: 'compose-opt-chip-main', onclick: () => open() }, [
-            icon('shield'),
+            icon('pickaxe'),
             h('span', { textContent: t('PoW {{bits}}b', { bits: I18N.fmtNum(pow.bits) }) }),
           ]),
           h('button', {
@@ -7705,7 +7728,7 @@ window.SidecarCore = (function () {
         h('span', { className: 'compose-more-ico', 'aria-hidden': 'true' }, [icon('eye-off')]),
         h('span', { className: 'compose-more-copy' }, [
           h('strong', { textContent: t('Mark as sensitive') }),
-          h('span', { textContent: t('Adds a NIP-36 content warning tag') }),
+          h('span', { textContent: t('Apps can hide it behind a warning') }),
         ]),
         iosSwitch(sensitive, false, t('Mark as sensitive'), toggleSensitive),
       ]));
@@ -7720,11 +7743,11 @@ window.SidecarCore = (function () {
       const powSub = scheduledAt
         ? t('Unavailable while a post is scheduled')
         : powOn
-          ? t('{{bits}} bits \u00b7 {{cost}}', { bits: I18N.fmtNum(pow.bits), cost: powLvl.cost() })
+          ? t('{{bits}} bits · {{cost}}', { bits: I18N.fmtNum(pow.bits), cost: powLvl.cost() })
           : t('Mine a hash to help deter spam');
       const powBlock = h('div', { className: 'compose-more-group' + (scheduledAt ? ' is-disabled' : ''), 'data-option': 'pow' }, [
         h('div', { className: 'compose-more-row compose-more-toggle-row', onclick: togglePow }, [
-          h('span', { className: 'compose-more-ico', 'aria-hidden': 'true' }, [icon('shield')]),
+          h('span', { className: 'compose-more-ico', 'aria-hidden': 'true' }, [icon('pickaxe')]),
           h('span', { className: 'compose-more-copy' }, [
             h('strong', { textContent: t('Proof of work') }),
             h('span', { textContent: powSub }),
@@ -7816,7 +7839,7 @@ window.SidecarCore = (function () {
           'data-option': 'expand',
           onclick: () => { close({ focusTrigger: false }); opts.onExpand(); },
         }, [
-          h('span', { className: 'compose-more-ico', 'aria-hidden': 'true' }, [icon('maximize')]),
+          h('span', { className: 'compose-more-ico', 'aria-hidden': 'true' }, [icon('popout')]),
           h('span', { className: 'compose-more-copy' }, [
             h('strong', { textContent: t('Polls, articles and recipes') }),
             h('span', { textContent: t('Open the full-size composer in a tab') }),
@@ -8840,6 +8863,7 @@ window.SidecarCore = (function () {
   // code boxes without the images, videos and quote cards renderNoteText also draws: a
   // row there is a snippet beside two dozen others, not a note.
   function renderTextWithCode(container, text) {
+    text = String(text || '').replace(/[\u2028\u2029]/g, '\n'); // as renderNoteText
     const RE = /(```[\s\S]*?```)|(`[^`\n]+`)/g;
     let last = 0;
     let m;
@@ -8876,6 +8900,7 @@ window.SidecarCore = (function () {
   }
 
   function renderNotePreview(container, text) {
+    text = String(text || '').replace(/[\u2028\u2029]/g, '\n'); // as renderNoteText
     const mentions = [];
     const embeds = [];
     let last = 0;
@@ -9624,7 +9649,7 @@ window.SidecarCore = (function () {
     modal.append(
       h('h3', { textContent: title }),
       ...(author ? [author] : []),
-      h('p', { className: 'hint', textContent: hint || 'Review before it posts.' }),
+      h('p', { className: 'hint', textContent: hint || t('Review before it posts.') }),
       preview,
       ...(secs ? [ringWrap] : []),
       h('div', { className: 'actions' }, [now, cancel])
@@ -10386,7 +10411,7 @@ window.SidecarCore = (function () {
     POLL_KIND, POLL_SINGLE, POLL_MULTIPLE, POLL_DEFAULT_SECS, POLL_DURATIONS,
     pollOptionId, newPollDraft, pollEndsAtFor, pollDraftOptions, pollDraftIsPostable, buildPollTags,
     buildPollEditor,
-    emojiGroups, emojiQuery, emojiHit, EMOJI_SEARCH_MAX, buildEmojiPicker, composeToolBtn, buildPowButton, buildMoreOptionsMenu,
+    emojiGroups, emojiQuery, emojiHit, EMOJI_SEARCH_MAX, buildEmojiPicker, composeToolBtn, buildMoreOptionsMenu,
     recompressImage, stripPrivateMetadata, readTextFiles,
     // Pictures staged in this browser until the post goes out: pure of deps.
     DOWNSCALE_MAX_EDGE, downscalePlan, keepSmaller, downscaleImage,

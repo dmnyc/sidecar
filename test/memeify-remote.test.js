@@ -174,6 +174,33 @@ test('the 25 MB cap holds on the declared length and on the bytes actually read'
   }
 });
 
+// A RESPONSE REFUSED BEFORE IT IS READ is canceled, so its connection is let go; and a read
+// that ends, any way at all, gives its reader back.
+test('a refused response is canceled before it fails, and the reader is always released', async () => {
+  const tracked = (opts) => {
+    const a = answer(PNG, opts);
+    const r = a.body.getReader();
+    a.track = { canceled: false, released: false };
+    a.body.cancel = async () => { a.track.canceled = true; };
+    a.body.getReader = () => ({ read: r.read, cancel: r.cancel, releaseLock: () => { a.track.released = true; } });
+    return a;
+  };
+  for (const [why, opts] of [
+    ['a 404', { status: 404 }],
+    ['a redirect to a private host', { url: 'http://192.168.0.10/secret.png' }],
+    ['a declared length over the cap', { headers: { 'content-length': 25 * 1024 * 1024 + 1 } }],
+  ]) {
+    let res;
+    const { SC } = harness({ fetchImpl: () => (res = tracked(opts)) });
+    await assert.rejects(SC.fetchRemoteImageForMemeify('https://cdn.example/a.png'));
+    assert.equal(res.track.canceled, true, why + ' was left unread and open');
+  }
+  let res;
+  const { SC } = harness({ fetchImpl: () => (res = tracked({})) });
+  await SC.fetchRemoteImageForMemeify('https://cdn.example/a.png');
+  assert.equal(res.track.released, true, 'the reader was kept after a whole read');
+});
+
 test('an SVG, a web page or a 404 is refused with a clear message', async () => {
   {
     const { SC } = harness({ fetchImpl: () => answer(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>'), { headers: { 'content-type': 'image/png' } }) });

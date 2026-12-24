@@ -59,6 +59,7 @@ test('an unrecognized ephemeral kind opens on its fields, names its method, and 
     // Sign the page in, so the next card is a signing card.
     await page.evaluate('window.nostr.getPublicKey().then(() => 0, () => 0)', { wait: false });
     await cardUp();
+    await new Promise((r) => setTimeout(r, 700)); // a card takes no yes for its first 0.6 s
     await x.evaluate(`document.getElementById('approval-allow').click()`);
     await x.waitFor(`document.getElementById('view-approval').classList.contains('hidden')`, 8000);
 
@@ -116,6 +117,7 @@ test('a profile, which is JSON too, opens on its fields; a plain note and a non-
     await page.evaluate('new Promise((r) => { const t = setInterval(() => { if (window.nostr) { clearInterval(t); r(true); } }, 50); })');
     const cardUp = () => x.waitFor(`(() => { const v = document.getElementById('view-approval'); return !!v && !v.classList.contains('hidden'); })()`, 10000);
     const settle = async () => {
+      await new Promise((r) => setTimeout(r, 700)); // a card takes no yes for its first 0.6 s
       await x.evaluate(`document.getElementById('approval-allow').click()`);
       await x.waitFor(`document.getElementById('view-approval').classList.contains('hidden')`, 8000);
     };

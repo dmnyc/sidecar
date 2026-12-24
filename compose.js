@@ -298,6 +298,7 @@
     if (!_pool) {
       const ws = (window.SidecarWsGuard && window.SidecarWsGuard.impl()) || undefined;
       _pool = new NT.SimplePool({ enableReconnect: true, websocketImplementation: ws, allowConnectingToRelay: allowRelay });
+      if (window.SidecarWsGuard) window.SidecarWsGuard.tend(_pool);
     }
     return _pool;
   }
@@ -361,8 +362,9 @@
       if (!report.accepted.length) throw new Error(t('No relay accepted it.'));
       return report.accepted.length;
     },
-    readRelays: async () => [...new Set([...(await targetRelays(state && state.activePubkey)), ...(await relayUrls(false).catch(() => []))])],
-    writeRelays: () => targetRelays(state && state.activePubkey),
+    // For the account the work started for (the core names it), not whoever is active now.
+    readRelays: async (pubkey) => [...new Set([...(await targetRelays(pubkey || (state && state.activePubkey))), ...(await relayUrls(false).catch(() => []))])],
+    writeRelays: (pubkey) => targetRelays(pubkey || (state && state.activePubkey)),
     // The note a reply answers, for its reply block: capped, since a miss only means the
     // block shows the draft's own tags and no text.
     fetchEvent: async (id) => {
@@ -764,6 +766,7 @@
       .catch(() => null);
   }
   async function persistDraft() {
+    const seq = editSeq; // what this write holds: every edit made before it started
     // A TAB ON ITS RECEIPT HAS NO DRAFT TO KEEP. Its draft is empty, and an empty one
     // deletes the slot below, which is the slot the panel may just have written for the
     // next reply to the same note. visibilitychange and beforeunload both land here.
@@ -800,6 +803,7 @@
     }
     else delete all[dkey];
     await call({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: all });
+    savedSeq = Math.max(savedSeq, seq);
   }
   // SAVED, SAID. The draft is written about 0.4s after typing stops, and nothing on screen used
   // to say so. "Saved" appears after a write lands and stays while typing goes on (the next
@@ -815,15 +819,27 @@
     savedState = next;
     SC.paintSavedState($('compose-saved'), next, !!(state && state.locked));
   }
+  // EDITS COUNTED, WRITES COUNTED. A tab whose last edit has been written holds nothing the
+  // store does not, so the saves that happen on their own (the tab hidden or closing, the
+  // unlock, the close box) write nothing then. They used to write the draft every time, and a
+  // draft posted or deleted in the panel while this tab sat open untouched came back the
+  // moment you switched away from it, one tap from going out twice.
+  let editSeq = 0, savedSeq = 0;
   function scheduleSave() {
+    editSeq++;
     if (saveTimer) clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => { noteSaved(persistDraft()); }, 400);
+    saveTimer = setTimeout(() => { saveTimer = null; noteSaved(persistDraft()); }, 400);
   }
   // Write now rather than at the end of the debounce, and drop the pending one so the two
   // cannot race to put different text in the same slot.
   function flushDraft() {
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
     return noteSaved(persistDraft());
+  }
+  // Only what is not yet written: for the saves nobody asked for (see editSeq).
+  function flushUnsaved() {
+    if (!saveTimer && editSeq === savedSeq) return Promise.resolve();
+    return flushDraft();
   }
 
   // ---- the store is locked, and this page can do nothing about it ----
@@ -1136,7 +1152,7 @@
     });
     // Rule 2 of the narrow-panel rules: a button with words takes its own row.
     const go = h('button', { type: 'button', className: 'secondary', textContent: t('Reply to this event') });
-    const hint = h('p', { className: 'hint', textContent: t('Paste a kind 1 note ID.') });
+    const hint = h('p', { className: 'hint', textContent: t('Dev build only. Paste an ID, or type one and press Enter.') });
     devReplyField = field;
     // THE REPLY'S KIND, chosen before the event loads, as in the panel.
     const kindSelect = h('select', { id: 'compose-dev-reply-kind' });
@@ -1209,6 +1225,8 @@
   // reply is a reply, and a new note starts from the panel's button.
   const draftHasContent = SC.draftHasContent;
   function busy() { return posting || mining || !!countdown; }
+  // Repaints the corner's way back to the panel (wirePopin); a no-op until it is wired.
+  let syncPopin = () => {};
 
   async function readAllDrafts() {
     try { return (await call({ type: 'SIDECAR_SECRET_GET', store: 'drafts' })) || {}; }
@@ -2099,6 +2117,7 @@
   // before the signer refused and a toast said the store was locked. A note vanishing for
   // a minute into no feedback at all is worse than any of the things that could follow.
   function paintPostButton() {
+    syncPopin();
     const post = $('compose-post');
     // Primary or secondary, and nothing else touched. This assigned className outright, which
     // also wiped the `hidden` that Saved drafts puts on the button, so opening the list in a
@@ -2891,7 +2910,7 @@
   // The same for the emoji picker, and the button that opens it, which goes with the editor.
   let closeEmojiPicker = () => {};
   let emojiBtn = null;
-  // The same for the More options menu and its status chips above the toolbar.
+  // The same for the More options menu.
   let closeMoreMenu = () => {};
 
   // ---- the toolbar: media, a poll, and a proof of work for this note ----
@@ -3428,18 +3447,62 @@
         // moment it can finally land. Without this flush, closing the tab the wrong
         // way (a crash, a discarded tab, a browser quit) loses the last stretch of
         // the note while the earlier text, saved before the lock, looks fine.
-        flushDraft();
+        flushUnsaved();
       }
     });
+    // BACK TO THE PANEL: the pop-in, the way back from Expand. Only for a note or a reply,
+    // kind 1, which the panel's composer writes too; a poll, an article or a recipe stays
+    // here, where its form is. The panel is asked to open in the click itself, before
+    // anything is awaited, since the browser allows that only in the click. Then the draft
+    // is written, the panel is told which slot (sidepanel.js, takeComposeReturn) and this tab
+    // closes, so the slot has one writer, as it does after Expand.
+    function wirePopin() {
+      const popin = $('compose-popin');
+      const sheet = document.querySelector('.compose-sheet');
+      if (!popin || !sheet) return;
+      popin.append(icon('popin'));
+      let me = null;
+      try { chrome.tabs.getCurrent((tab) => { void chrome.runtime.lastError; me = tab || null; }); } catch (_) {}
+      syncPopin = () => {
+        const pane = $('compose-drafts-pane');
+        const mode = sheet.dataset.mode || 'note';
+        const off = receiptShown || busy() || pollSlot || !!draft.poll || !!(state && state.locked) || mode !== 'note'
+          || sheet.classList.contains('is-reviewing') || !!(pane && !pane.classList.contains('hidden'));
+        popin.classList.toggle('hidden', off);
+        const label = replyTo ? t('Reply in the panel') : t('Write in the panel');
+        popin.title = label;
+        popin.setAttribute('aria-label', label);
+      };
+      new MutationObserver(() => syncPopin()).observe(sheet, { attributes: true, attributeFilter: ['class', 'data-mode'] });
+      const pane = $('compose-drafts-pane');
+      if (pane) new MutationObserver(() => syncPopin()).observe(pane, { attributes: true, attributeFilter: ['class'] });
+      syncPopin();
+      popin.addEventListener('click', () => {
+        if (popin.disabled || popin.classList.contains('hidden') || busy()) return;
+        try {
+          if (chrome.sidePanel && chrome.sidePanel.open && me && me.windowId != null) chrome.sidePanel.open({ windowId: me.windowId }).catch(() => {});
+          else if (typeof browser !== 'undefined' && browser.sidebarAction) browser.sidebarAction.open().catch(() => {});
+        } catch (_) {}
+        popin.disabled = true;
+        const back = {
+          id: (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()) + Math.random(),
+          replyId: replyId || null, pubkey: state && state.activePubkey, windowId: me ? me.windowId : null, at: Date.now(),
+        };
+        flushDraft()
+          .then(() => chrome.storage.session.set({ sidecar_compose_return: back }))
+          .then(() => window.close(), () => { popin.disabled = false; });
+      });
+    }
     // Two ways out, the same way out. In overlay mode, xBtn and backdrop/Escape were
     // already wired before target resolution so a slow lookup can be cancelled immediately.
-    const leave = () => { flushDraft().then(() => window.close()); };
+    const leave = () => { flushUnsaved().then(() => window.close()); };
     if (!isOverlay) {
       x.addEventListener('click', leave);
+      wirePopin();
     } else {
       const popout = $('compose-popout');
       if (popout && replyTo) {
-        popout.append(icon('external'));
+        popout.append(icon('popout'));
         popout.classList.remove('hidden');
         popout.addEventListener('click', async () => {
           if (busy()) return;
@@ -3497,7 +3560,7 @@
     // which costs one storage write and means the draft is already safe by the time
     // anything closes.
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') flushDraft();
+      if (document.visibilityState === 'hidden') flushUnsaved();
       else refreshWho();
     });
     // Focus as well as visibility: a second window can be raised over this one without
@@ -3505,7 +3568,7 @@
     window.addEventListener('focus', refreshWho);
     // Kept as a backstop for the paths visibilitychange can miss, and harmless when the
     // write does not land, since by then the other one usually has.
-    window.addEventListener('beforeunload', flushDraft);
+    window.addEventListener('beforeunload', flushUnsaved);
   }
 
   // The card was held back by compose-boot.js until it had a theme and a draft in it.

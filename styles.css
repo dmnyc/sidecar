@@ -1977,6 +1977,7 @@ html[dir="rtl"] .modal-sheet > .modal-eyebrow { letter-spacing: 0; }
   padding: 7px 0;
   border-top: 1px solid var(--border);
 }
+.account-stat-id[hidden] { display: none; }
 .account-stat-ic {
   width: 14px; height: 14px;
   color: var(--muted);
@@ -2016,6 +2017,23 @@ html[dir="rtl"] .modal-sheet > .modal-eyebrow { letter-spacing: 0; }
    which is the panel's rule for prose in a row. The full value is its title. */
 .account-stat-id-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account-stat-id-val .nip05-badge svg { width: 12px; height: 12px; }
+/* The balance row: a button in the value's own type, opening the wallet. The figure's box is
+   at least as wide as the four discs that stand in for it while balances are hidden. */
+.overview-balance {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.overview-balance:hover { color: var(--gold); }
+.overview-balance-amt { min-width: 2.6em; text-align: end; font-variant-numeric: tabular-nums; }
+.overview-balance-unit { color: var(--muted); font-weight: 400; }
 /* Wallet status badges with colored check/X */
 .wallet-status {
   gap: 2px 10px;
@@ -2473,9 +2491,14 @@ html[dir="rtl"] .zap-activity-title { letter-spacing: 0; }
    took this block to 305px — most of a 360px panel, pushing the editor off screen
    before a word is typed. Clipping visually rather than stripping the media keeps the
    picture as context, since sometimes the image IS the note being answered. Same
-   approach .draft-preview already takes. */
+   approach .draft-preview already takes.
+
+   pre-wrap, as the preview's body and its note card have: renderNoteText leaves an
+   author's line breaks in the text, and without it every paragraph runs into the next. */
 .reply-target-body {
   font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   color: var(--muted);
   line-height: 1.45;
   max-height: 108px;
@@ -3440,6 +3463,7 @@ a.notif-clickable:hover .notif-link { color: var(--lav); }
 .nip65-health.checking { opacity: 0.7; }
 .nip65-check-row { margin-top: 12px; }
 .nip65-check-row .secondary { width: 100%; }
+.nip65-check-note { margin: 8px 0 0; }
 /* Full-width on its own row rather than beside the status line: it carries words, and
    the panel is too narrow to seat a label and a button together (see CLAUDE.md). */
 .nip65-retry-row { margin-top: 10px; }
@@ -4719,23 +4743,6 @@ html.reduce-balance-motion .compose-thumb.is-uploading::after { animation: none;
    nothing wraps, and a row that did fill up would wrap rather than shrink a button. */
 .compose-add-icon { position: relative; flex: 1 1 0; min-width: 44px; }
 .compose-add-icon svg { width: 18px; height: 18px; }
-/* The bits of a proof of work that is on, on the pickaxe: the state the label used to say.
-   Over the glyph's lower-right corner with the cell's own fill behind it, so the number
-   stays legible whatever theme paints the button. Anchored from the cell's center and not
-   its edge, so it stays at the glyph in a cell of any width: the tab's cells are wider than
-   the panel's, and an edge anchor left the number floating away from the icon there. */
-.compose-pow-bits {
-  position: absolute; left: calc(50% + 4px); bottom: 3px;
-  padding: 1px 3px; border-radius: 3px;
-  font-size: 9px; font-weight: 700; line-height: 1;
-  color: var(--lav); background: var(--bg-2);
-  pointer-events: none;
-}
-/* Off: a small X in the badge's place, muted, so the button says "nothing mined" without
-   a word. The glyph is drawn, a heavier stroke than the toolbar's 2 because at 7px a
-   2-unit line is a hairline. */
-.compose-pow-bits.off { color: var(--muted); display: flex; align-items: center; padding: 2px; }
-.compose-pow-bits svg { width: 7px; height: 7px; stroke-width: 3.5; display: block; }
 /* AN UPLOAD IN PROGRESS STRIPES THE WHOLE BUTTON. The label's shimmer alone was a band of
    --text across --muted on one 15px word, and the disabled button's dimming took most of
    what was left: on a light theme, where both inks are dark, it could not be seen. The
@@ -5090,6 +5097,7 @@ html.compose-booting .compose-brand { visibility: hidden; }
 .compose-more-copy span { font-size: 12px; color: var(--muted); line-height: 1.3; }
 .compose-more-trail { display: inline-flex; color: var(--muted); flex-shrink: 0; }
 .compose-more-trail svg { width: 16px; height: 16px; }
+[dir="rtl"] .compose-more-trail svg { transform: scaleX(-1); }
 .compose-more-pills {
   /* One equal column per pill: four proof-of-work levels, five countdown lengths. */
   display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px;
@@ -5104,8 +5112,9 @@ html.compose-booting .compose-brand { visibility: hidden; }
 }
 .compose-more-pill:hover { color: var(--text); border-color: var(--border-strong); }
 .compose-more-pill.is-active {
-  background: var(--lav); color: var(--velvet-0, #120d1a);
-  border-color: var(--lav);
+  /* The Settings pills' pair (.preset-chip.active), which every theme sets to be read. */
+  color: var(--chip-ink, var(--btn-primary-text, #1a0d33));
+  background: var(--accent-fill, var(--gold)); border-color: var(--gold);
 }
 .compose-ios-switch {
   position: relative; flex-shrink: 0;
@@ -5218,6 +5227,12 @@ html.reduce-balance-motion .compose-more-backdrop { transition: none !important;
 .compose-sheet #compose-x { top: 24px; inset-inline-end: 26px; }
 .compose-sheet .compose-drafts-btn { top: 24px; inset-inline-end: 62px; }
 .compose-sheet .compose-popout { top: 24px; inset-inline-end: 62px; }
+/* The way back to the panel takes the slot beside Close, as Expand does in the panel, and the
+   folder moves one slot in; the head's reserve grows to clear all three. */
+.compose-sheet .compose-popin { top: 24px; inset-inline-end: 62px; }
+.compose-sheet .compose-popin svg { width: 17px; height: 17px; display: block; }
+.compose-sheet:has(> .compose-popin:not(.hidden)) > .compose-drafts-btn { inset-inline-end: 98px; }
+.compose-sheet:has(> .compose-popin:not(.hidden)) > .compose-head { padding-inline-end: 106px; }
 .compose-sheet .compose-popout svg { width: 17px; height: 17px; display: block; }
 .compose-sheet.is-reviewing .compose-popout { display: none; }
 
@@ -6059,6 +6074,18 @@ html.reduce-balance-motion.compose-overlay .compose-sheet { animation: none; }
 .compose-countdown .actions .primary { font-size: 15px; padding: 12px 30px; border-radius: 12px; min-width: 184px; }
 .compose-countdown .actions .ghost { background: none; border: none; padding: 6px 2px; color: var(--muted); font-size: 14px; }
 .compose-countdown .actions .ghost:hover:not(:disabled) { color: var(--text); text-decoration: underline; }
+/* THE RING SHARES THE BUTTONS' ROW: centered in the card, level with Cancel and Post now.
+   On a row of its own it sat against both the note above it and the button below. Labels too
+   long for their side push it toward the start, never under them; on a narrow page it goes
+   back to its own row. */
+@media (min-width: 561px) {
+  .compose-countdown:not(.is-longform) {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr); align-items: center;
+  }
+  .compose-countdown:not(.is-longform) > * { grid-column: 1 / -1; min-width: 0; }
+  .compose-countdown:not(.is-longform) > .countdown-wrap { grid-column: 2; margin: 20px 16px 0; }
+  .compose-countdown:not(.is-longform) > .actions { grid-column: 3; margin-top: 20px; }
+}
 /* AN ARTICLE OR A RECIPE IS REVIEWED WHOLE, the way its Preview tab draws it, on that tab's
    own ground: the window's height less the card's head and its buttons, scrolling inside
    itself, so Publish and Back to editor never leave the screen. (Not position: sticky on the
@@ -6242,6 +6269,7 @@ html.reduce-balance-motion.compose-overlay .compose-sheet { animation: none; }
 .balances-hidden .wallet-balance,
 .balances-hidden .tx-amt,
 .balances-hidden .pinned-balance-amt,
+.balances-hidden .overview-balance-amt,
 .balances-hidden .btc-sweep-amt {
   position: relative;
   visibility: hidden;
@@ -6249,6 +6277,7 @@ html.reduce-balance-motion.compose-overlay .compose-sheet { animation: none; }
 .balances-hidden .wallet-balance::after,
 .balances-hidden .tx-amt::after,
 .balances-hidden .pinned-balance-amt::after,
+.balances-hidden .overview-balance-amt::after,
 .balances-hidden .btc-sweep-amt::after {
   content: '••••';
   visibility: visible;
@@ -6658,6 +6687,9 @@ html .balances-hidden .wallet-balance.btc-joke::after { content: none; }
 .tx-d-val.copied { color: var(--success); }
 .tx-d-link { font: inherit; font-size: 12px; color: var(--lav); background: none; border: 0; padding: 0; cursor: pointer; white-space: nowrap; }
 .tx-d-link:hover { text-decoration: underline; }
+/* What there is to send, under the Send sheet's title. */
+.send-balance { margin: 0 0 12px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.send-balance strong { font-size: 16px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
 .send-comment { width: 100%; margin-top: 8px; }
 .send-comment:disabled { opacity: 0.5; cursor: not-allowed; }
 
@@ -7827,7 +7859,7 @@ html:has(#view-approval:not(.hidden)) .toasts {
 .check-group .remember .check { justify-content: flex-start; }
 .check-group .budget-row { justify-content: flex-start; }
 .check-group .budget-unit { text-align: start; }
-.remember input[type=text], .remember input[type=number] {
+.remember input[type=text] {
   width: 110px; flex-shrink: 0; padding: 9px 11px; font-size: 14px; font-family: var(--font-mono);
 }
 .remember input:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -9894,6 +9926,11 @@ a.thread-anc:hover { background: var(--hover-soft); color: var(--text); }
     transform var(--modal-close-dur) var(--modal-ease),
     opacity var(--modal-close-dur) var(--modal-ease);
 }
+/* The clipboard card stays until it is answered, so it must not sit on the buttons of the sheet
+   the secret was copied from: the card drops to the floor and that sheet ends above it. */
+html.modal-open:has(.modal .secret-box):has(.clipboard-card:not(.is-closing)) .toasts { bottom: 14px; }
+html.modal-open:has(.modal .secret-box):has(.clipboard-card:not(.is-closing)) .modal-overlay { padding-bottom: 150px; }
+html.modal-open:has(.modal .secret-box):has(.clipboard-card:not(.is-closing)) .modal { max-height: 100%; }
 .settings-sync-notice-head { display: flex; align-items: center; gap: 8px; }
 .settings-sync-notice-head > svg { width: 16px; height: 16px; color: var(--lav); flex-shrink: 0; }
 .settings-sync-notice-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; }

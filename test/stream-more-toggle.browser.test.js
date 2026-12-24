@@ -32,7 +32,7 @@ function page() {
   const html = fs.readFileSync(path.join(ROOT, 'sidepanel.html'), 'utf8');
   const actions = between(html, '<div class="stream-directory-actions">', '<div id="stream-more-list"');
   const js = fs.readFileSync(path.join(ROOT, 'streams.js'), 'utf8');
-  const paint = between(js, 'function paintMoreToggle()', 'paintMoreToggle();\n  document.getElementById(\'stream-more-toggle\')');
+  const paint = between(js, 'function paintMoreToggle()', 'paintMoreToggle();\n  // More, and Replays');
   return `<!doctype html><html data-theme="speakeasy"><head><meta charset="utf-8">
 <link rel="stylesheet" href="file://${ROOT}/styles.css"><link rel="stylesheet" href="file://${ROOT}/streams.css"></head>
 <body style="width:360px;margin:0"><div id="stream-directory">${actions}</div>

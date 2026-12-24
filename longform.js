@@ -674,6 +674,7 @@
     // directly onto the filled preview. Keeps the rest of the recipe's photos untouched.
     async function replaceCover(files) {
       if (!list.length) return upload(files);
+      if (coverBox.classList.contains('is-uploading')) return;
       err.textContent = '';
       const img = [...(files || [])].find((f) => f.type.startsWith('image/'));
       if (!img) return;
@@ -974,7 +975,7 @@
   const artTopics = chipInput(art.topics, t('Add topics, separated by commas'));
   const artCover = imagePicker(art.cover, {
     max: 1, cover: true, labelText: t('Add a cover image'),
-    sub: t('Upload or drop an image — shown at the top of the article and in link previews'),
+    sub: t('Upload or drop an image. It shows at the top of the article and in link previews.'),
     coverChipLabel: t('Cover image'),
     uploadingLabel: t('Uploading cover image…'),
   });
@@ -1203,7 +1204,7 @@
   recSource.addEventListener('input', () => { rec.source = recSource.value; });
   const recPhotos = imagePicker(rec.photos, {
     max: 10, cover: true, labelText: t('Add photos'),
-    coverLabel: t('Add a cover photo'), sub: t('Upload or drop a photo — shown at the top of the recipe and in link previews'),
+    coverLabel: t('Add a cover photo'), sub: t('Upload or drop a photo. It shows at the top of the recipe and in link previews.'),
     coverChipLabel: t('Cover photo'),
     uploadingLabel: t('Uploading cover photo…'),
     uploadingMoreLabel: t('Uploading photos…'),

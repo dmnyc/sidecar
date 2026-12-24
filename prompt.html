@@ -461,13 +461,13 @@
     .check-group .remember .check { justify-content: flex-start; }
     .check-group .budget-row { justify-content: flex-start; }
     .check-group .budget-unit { text-align: start; }
-    .remember input[type=number] {
+    .remember input[type=text] {
       width: 110px; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--border);
       background: var(--input-bg, linear-gradient(180deg, rgba(var(--well-rgb), 0.6), rgba(var(--velvet-1-rgb), 0.6)));
       color: var(--text); font-size: 14px; font-family: var(--font-mono);
     }
-    .remember input[type=number]:focus { outline: none; border-color: var(--gold-soft); }
-    .remember input[type=number]:disabled { opacity: 0.4; cursor: not-allowed; }
+    .remember input[type=text]:focus { outline: none; border-color: var(--gold-soft); }
+    .remember input[type=text]:disabled { opacity: 0.4; cursor: not-allowed; }
     .budget-unit { font-size: 12.5px; color: var(--muted); }
     .error { color: var(--red); font-size: 13px; min-height: 18px; margin-bottom: 8px; }
     .actions { display: flex; flex-direction: column; gap: 8px; }
@@ -612,7 +612,7 @@
     <div id="remember" class="remember hidden">
     <label class="check"><input type="checkbox" id="remember-budget" /> <span data-i18n="Allow this site to spend up to" data-i18n-review>Allow this site to spend up to</span></label>
     <div class="budget-row">
-      <input type="number" id="budget-amount" min="1" placeholder="sats" data-i18n-placeholder="sats" />
+      <input type="text" inputmode="numeric" id="budget-amount" placeholder="sats" data-i18n-placeholder="sats" />
       <span class="budget-unit" data-i18n="sats / day without asking" data-i18n-review>sats / day without asking</span>
     </div>
     </div>
@@ -647,6 +647,7 @@
   <script src="replaceable-baseline.js"></script>
   <script src="nip85.js"></script>
   <script src="event-summary.js"></script>
+  <script src="seed-words.js"></script>
   <script src="sealed-summary.js"></script>
   <script src="prompt.js"></script>
 </body>

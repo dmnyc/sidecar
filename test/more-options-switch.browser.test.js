@@ -34,6 +34,10 @@ for (const theme of ['speakeasy', 'departures', 'ben-day']) {
       assert.equal(r.menu, r.settings, `the menu's on track is ${r.menu}, Settings' is ${r.settings}`);
       assert.equal(r.knob, r.settingsKnob, `the menu's knob is ${r.knob}, Settings' is ${r.settingsKnob}`);
       assert.notEqual(r.menu, r.knob, 'the knob disappears into its track');
+      // The chosen pill wears the Settings pills' colors, which each theme picked to be read:
+      // on its own pair it was near-black on a dark fill in every light theme.
+      const pill = await x.evaluate(`(() => { const b = document.createElement('button'); b.className = 'preset-chip active'; b.style.transition = 'none'; document.getElementById('modal').append(b); const look = (el) => { const c = getComputedStyle(el); return [c.color, c.backgroundColor, c.backgroundImage]; }; return { menu: look(document.querySelector('.compose-more-pill.is-active')), settings: look(b) }; })()`);
+      assert.deepEqual(pill.menu, pill.settings, "the chosen pill is not in the Settings pill's colors");
       // The dot on ⋯ says an option is on, in the color of the switch that turned it on
       // (in Departures a cream dot read as a fourth dot of the ellipsis).
       assert.equal(r.dotShown, true, 'no dot on More options with an option on');

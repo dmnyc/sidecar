@@ -46,15 +46,18 @@
   // ---- the composer's toolbar and its pickers ----
   const edit = h('div', { className: 'compose-text compose-editor', textContent: 'Shipping this on Friday' });
   const bar = h('div', { className: 'compose-actions' });
-  let picker = null;
+  let picker = null, moreMenu = null;
   if (SC.composeToolBtn) {
     // The icon toolbar. Wired as the composers wire it, so the sweep draws the real buttons.
     picker = SC.buildEmojiPicker({ onPick() {} });
-    const pow = SC.buildPowButton();
-    pow.paint(SC.powLevelFor(18));
-    // 1.19: More options took the poll button's place, so the row is drawn as it ships.
-    bar.append(SC.composeToolBtn('camera', 'Media'), SC.composeToolBtn('gif', 'GIF'), picker.addBtn,
-      SC.composeToolBtn('more', 'More options: polls, articles and recipes'), pow.btn);
+    // Every option on, so the pills, the switches and the difficulty row are all drawn.
+    moreMenu = SC.buildMoreOptionsMenu({
+      getSensitive: () => true, setSensitive() {},
+      getPow: () => ({ on: true, bits: 18 }), setPow() {},
+      getCountdown: async () => ({ on: true, secs: 10 }), setCountdown: async () => {},
+      onExpand() {},
+    });
+    bar.append(SC.composeToolBtn('camera', 'Media'), SC.composeToolBtn('gif', 'GIF'), picker.addBtn, moreMenu.btn);
   } else {
     for (const [i, l] of [['camera', 'Media'], ['gif', 'GIF'], ['bar-chart', 'Poll'], ['pickaxe', 'PoW off']]) {
       const b = h('button', { className: 'mini compose-add', type: 'button' });
@@ -64,6 +67,28 @@
   }
   section('composer', edit, bar);
   if (picker) { root.append(picker.wrap); picker.open(); }
+  if (moreMenu) {
+    root.append(moreMenu.chips);
+    // The menu sits fixed over the page, so a copy of it is drawn in the flow, both states of a switch.
+    moreMenu.open();
+    const menu = document.querySelector('.compose-more-surface').cloneNode(true);
+    moreMenu.close({ focusTrigger: false });
+    document.querySelectorAll('.compose-more-layer').forEach((l) => l.remove());
+    menu.style.cssText = 'position:static;width:100%;max-height:none;margin-top:10px';
+    menu.querySelector('[data-option="countdown"] .compose-ios-switch').classList.remove('is-on');
+    root.append(menu);
+  }
+  section('article cover', h('div', { className: 'lf-cover' }, [
+    h('button', { className: 'compose-thumb-alt', type: 'button', textContent: '+ ALT' }),
+    h('div', { className: 'lf-cover-actions' }, [
+      h('button', { className: 'lf-cover-btn lf-cover-replace', type: 'button', textContent: 'Replace' }),
+      h('button', { className: 'compose-thumb-x', type: 'button' }, [icon('trash')]),
+    ]),
+    h('span', { className: 'lf-cover-chip' }, [icon('image'), h('span', { textContent: 'Cover image' })]),
+  ]), h('button', { className: 'lf-drop', type: 'button' }, [
+    h('span', { className: 'lf-drop-ico' }, [icon('image')]),
+    h('span', { className: 'lf-drop-text' }, [h('strong', { textContent: 'Add a cover image' }), h('span', { textContent: 'It shows at the top of the article.' })]),
+  ]));
 
   // ---- settings ----
   const toggle = h('label', { className: 'toggle-row' }, [h('input', { type: 'checkbox', checked: true }), h('span', { textContent: 'Hide balances' })]);
@@ -171,6 +196,18 @@
     h('p', { className: 'otd-text', textContent: 'The first issue of Life went on sale, with Margaret Bourke-White’s photograph of the Fort Peck Dam on the cover.' })])]);
   section('1.19', fold, spamRow, payCard, foot, otd);
 
+  // ---- 1.21.2: Overview's balance row, the Send sheet's balance and the clipboard card ----
+  const balRow = h('div', { className: 'account-stat-id' }, [h('div', { className: 'account-stat-id-val' }, [h('button', { type: 'button', className: 'overview-balance' }, [
+    h('span', { className: 'overview-balance-amt', textContent: '21,000' }), h('span', { className: 'overview-balance-unit', textContent: 'sats' })])])]);
+  balRow.prepend(icon('coins'), h('span', { textContent: 'Balance' }));
+  balRow.firstChild.classList.add('account-stat-ic');
+  const sendBal = h('p', { className: 'send-balance', textContent: 'Balance: ' });
+  sendBal.append(h('strong', { textContent: '21,000' }), ' sats');
+  const clip = h('div', { className: 'toast settings-sync-notice clipboard-card show', role: 'status' }, [
+    h('div', { className: 'settings-sync-notice-head' }, [icon('copy'), h('span', { className: 'settings-sync-notice-title', textContent: 'Secret key copied. Clear your clipboard after pasting.' })]),
+    h('div', { className: 'settings-sync-notice-actions' }, [btn('ghost', 'Dismiss'), btn('secondary', 'Clear clipboard')])]);
+  section('1.21.2', balRow, sendBal, clip);
+
   // ---- checks ----
   const SQUARE = ['werkstatte', 'ben-day', 'turnstile'];
   const issues = [];
@@ -182,7 +219,7 @@
     const probe = ['button.primary', 'button.secondary', 'button.danger', 'button.mini', '.compose-add', '.setting input[type=text]',
       '.setting select', '.item', '.wallet-card', '.wallet-refresh', '.emoji-picker', '.emoji-cell', '.compose-editor',
       '.bm-item', '.bm-delete-box', '.bm-title-menu', '.bm-unseen', '.stream-directory-actions .ghost', '.stream-directory-actions .icon-btn',
-      '.account-list-more', '.card'];
+      '.account-list-more', '.card', '.clipboard-card', '.overview-balance'];
     for (const sel of probe) {
       for (const el of document.querySelectorAll(sel)) {
         const r = getComputedStyle(el).borderTopLeftRadius;
@@ -192,7 +229,7 @@
   }
 
   // Nothing wider than its box, and the page itself does not scroll sideways.
-  for (const el of document.querySelectorAll('button, .item, .wallet-card, .emoji-picker, .bm-item, .bm-delete-box, .bm-title-menu, .stream-chat-identity-row, .notif-item, .pay-amount, .otd')) {
+  for (const el of document.querySelectorAll('button, .item, .wallet-card, .emoji-picker, .bm-item, .bm-delete-box, .bm-title-menu, .stream-chat-identity-row, .notif-item, .pay-amount, .otd, .account-stat-id, .send-balance, .clipboard-card')) {
     if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflow !== 'hidden') {
       issues.push((el.className || el.tagName) + ' overflows by ' + (el.scrollWidth - el.clientWidth) + 'px'); break;
     }

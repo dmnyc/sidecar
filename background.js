@@ -15,7 +15,7 @@
 // survive-restart machinery below applies equally to both.
 
 if (typeof importScripts === 'function') {
-  importScripts('i18n.js', 'private-host.js', 'nostr-tools.js', 'ws-guard.js', 'crypto.js', 'bitcoin.js', 'keystore.js', 'permissions.js', 'signer.js', 'wallet-budgets.js', 'nwc-client.js', 'signing-policy.js', 'relax-grants.js', 'kind-grants.js', 'replaceable-baseline.js', 'zap-requests.js', 'relay-policy.js', 'seasons.js');
+  importScripts('i18n.js', 'private-host.js', 'nostr-tools.js', 'ws-guard.js', 'crypto.js', 'bitcoin.js', 'keystore.js', 'permissions.js', 'signer.js', 'wallet-budgets.js', 'nwc-client.js', 'seed-words.js', 'signing-policy.js', 'relax-grants.js', 'kind-grants.js', 'replaceable-baseline.js', 'zap-requests.js', 'relay-policy.js', 'seasons.js');
 }
 
 const KS = self.SidecarKeystore;
@@ -24,6 +24,10 @@ const SIGNER = self.SidecarSigner;
 const BUDGETS = self.SidecarBudgets;
 const NWC = self.SidecarNWC;
 const POLICY = self.SidecarSigningPolicy;
+const { siteKey } = self.SidecarPrivateHost;
+// The site a page's message comes from. A page served sandboxed keeps the address of whoever
+// serves it but is not that site (its origin is 'null'), so it is nobody.
+const senderSite = (sender) => (!sender || sender.origin === 'null' ? '' : siteKey(sender.url));
 const RELAX = self.SidecarRelax;
 const KINDS = self.SidecarKindGrants;
 const BASELINE = self.SidecarBaseline;
@@ -193,6 +197,14 @@ async function setSiteAccount(host, pubkey) {
   all[host] = pubkey;
   await sset({ [SITE_ACCTS_KEY]: all });
 }
+// A payment or a wallet read pairs a site that has no account yet, and never moves one that
+// has. Its account was worked out when it began, and the person may have picked another for the
+// site since: on this payment's own card, on another one, or in the panel.
+async function pairSiteIfUnpaired(host, pubkey) {
+  const bound = await getSiteAccount(host);
+  if (bound && (await KS.hasAccount(bound))) return;
+  await setSiteAccount(host, pubkey);
+}
 async function clearSiteAccount(host) {
   const all = (await sget(SITE_ACCTS_KEY))[SITE_ACCTS_KEY] || {};
   delete all[host];
@@ -288,12 +300,12 @@ async function setInvoicesDisabled(host, disabled) {
     chrome.tabs.query({}, (tabs) => {
       for (const t of tabs || []) {
         if (t.id == null) continue;
-        let th = '';
-        try { th = new URL(t.url || '').host; } catch (_) {}
+        const th = siteKey(t.url);
         if (th === host) {
           chrome.tabs.sendMessage(
             t.id,
-            { type: 'SIDECAR_EVENT', event: 'invoices-disabled-changed', host, disabled: !!disabled },
+            // The page compares its own location.host, which has no scheme.
+            { type: 'SIDECAR_EVENT', event: 'invoices-disabled-changed', host: new URL(t.url).host, disabled: !!disabled },
             () => void chrome.runtime.lastError
           );
         }
@@ -371,11 +383,18 @@ const OWNER_ACTIVITY_SKIP_KINDS = new Set([
   27235, // NIP-98 HTTP auth
   31234, // NIP-37 encrypted relay drafts
 ]);
-async function logActivity(entry) {
-  const cur = (await sget(ACTIVITY_KEY))[ACTIVITY_KEY] || [];
-  cur.unshift(entry);
-  if (cur.length > ACTIVITY_MAX) cur.length = ACTIVITY_MAX;
-  await sset({ [ACTIVITY_KEY]: cur });
+// One change at a time: two entries written at once each read the same list, and the second
+// write dropped the first one's entry.
+let activityTurn = Promise.resolve();
+function changeActivity(fn) {
+  const run = activityTurn.then(async () => {
+    await sset({ [ACTIVITY_KEY]: fn((await sget(ACTIVITY_KEY))[ACTIVITY_KEY] || []) });
+  });
+  activityTurn = run.catch(() => {});
+  return run;
+}
+function logActivity(entry) {
+  return changeActivity((cur) => [entry, ...cur].slice(0, ACTIVITY_MAX));
 }
 
 // ---- NIP-78 settings sync metadata (sidecar_settings_sync) ----
@@ -386,7 +405,7 @@ const SETTINGS_SYNC_KEY = 'sidecar_settings_sync';
 const SYNCED_APP_SETTING_KEYS = new Set([
   'language', 'seasonalOffers', 'reduceBalanceMotion', 'onThisDay', 'literaryQuotes', 'zapFlash',
   'fiatCurrency', 'fiatDisabled', 'hideBalances', 'autoHideBalances', 'pinBalanceBar',
-  'largeSendSats', 'btcSweep', 'customClients', 'reuseClientTab', 'showPayButton',
+  'overviewBalance', 'zapPictures', 'largeSendSats', 'btcSweep', 'customClients', 'reuseClientTab', 'showPayButton',
   'payPillAnywhere', 'weblnTakeover', 'composeInTab', 'replyMode', 'replyInOverlay',
   'noteCountdown', 'noteCountdownSecs', 'showClientTag', 'videoImeta', 'imageBlurhash',
   'muteReasonPrompt', 'liveVideoEnabled', 'autoLockMinutes', 'confirmDataSync', 'relaxPerAccount',
@@ -674,6 +693,10 @@ try {
 } catch (_) { /* a browser without it opens nothing, which is fine */ }
 
 // ---- side panel open on toolbar click ----
+// The version an update brought, until the first unlock after it. Read by sidepanel.js
+// and prompt.js, which say so where the PIN is asked for.
+const UPDATED_UNLOCK_KEY = 'unlockAfterUpdate';
+
 chrome.runtime.onInstalled.addListener((details) => {
   if (chrome.sidePanel) chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
   createPayMenu();
@@ -693,11 +716,16 @@ chrome.runtime.onInstalled.addListener((details) => {
   // it; until then it survives restarts, which is what makes the card reliable rather
   // than something you had to be watching to catch.
   if (details.reason === 'update') {
+    clearForgottenBudgets().catch(() => {});
     const to = chrome.runtime.getManifest().version;
     // A downgrade is not news. It happens when a build is rolled back or sideloaded over
     // a newer one, and "what's new" pointing backwards would be a lie.
     if (!details.previousVersion || isNewerVersion(to, details.previousVersion)) {
+      // UPDATED_UNLOCK_KEY: the update locked the vault, and the lock screen and the PIN
+      // field on an approval say why until the first unlock clears it (SIDECAR_UNLOCK).
+      // Apart from versionCard, which waits for the panel's card to be dismissed.
       chrome.storage.local.set({ versionCard: { to, from: details.previousVersion || null } });
+      chrome.storage.local.set({ [UPDATED_UNLOCK_KEY]: to });
     }
   }
 });
@@ -876,6 +904,10 @@ function isBatchableEntry(e) {
     if (isNip42AuthEvent(ev)) return false;
     if (globalThis.SidecarBaseline.isTracked(e.kind)) return false;
     if (policy ? !policy.isBatchableKind(e.kind) : e.kind === 9734) return false;
+    // A login (NIP-98, Blossom) or a deletion says what it does in its tags, and so does any
+    // event with no text: each gets its own card, which spells it out.
+    if (e.kind === 27235 || e.kind === 24242 || (policy && policy.isDeletionKind(e.kind))) return false;
+    if (!ev || typeof ev.content !== 'string' || !ev.content.trim()) return false;
     if (policy && policy.isSensitiveAppDataEvent && policy.isSensitiveAppDataEvent(ev)) return false;
     if (policy && policy.checkSuspiciousSignEvent &&
         policy.checkSuspiciousSignEvent(ev, { activePubkey: e.data.activePubkey })) return false;
@@ -909,6 +941,7 @@ function memberViewOf(e) {
     const ev = p && (p.event || p);
     m.content = ev && typeof ev.content === 'string' ? ev.content : '';
     m.unreadable = !ev || ev.content == null;
+    m.event = ev; // its tags too, for the row's Show details
   } else {
     m.plaintext = p && typeof p.plaintext === 'string' ? p.plaintext : '';
     m.peer = p && p.pubkey;
@@ -1044,7 +1077,9 @@ function queueSnapshot() {
 }
 
 // ---- T1: accept a request. Synchronous registration; never blocks. ----
-function openPrompt(data, originWindowId) {
+// `askedAt` is when the page asked, for a payment that waited behind another before it got here:
+// the page's own clock has been running since then.
+function openPrompt(data, originWindowId, askedAt) {
   // Security-flagged prompts and sensitive app-data (kind:30078 wallet/NWC) never
   // offer standing grants, relax shortcuts, or Trust nudges.
   if (data && (data.suspicious || data.secretWarning || data.sensitiveAppData)) {
@@ -1062,10 +1097,11 @@ function openPrompt(data, originWindowId) {
   return new Promise((resolve) => {
     const id = 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2);
     const now = Date.now();
+    const deadline = (askedAt || now) + REQUEST_TTL;
     const ev = data.method === 'signEvent' ? (data.params && (data.params.event || data.params)) : null;
     queue.push({
       id, host: data.host, method: data.method, scope: data.scope || 'nostr',
-      kind: ev ? ev.kind : null, data, ts: now, deadline: now + REQUEST_TTL,
+      kind: ev ? ev.kind : null, data, ts: now, deadline,
       state: 'queued', display: 'none',
       // The window the requesting page lives in, so the approval surfaces on the
       // window the user is actually looking at (see driveOnce). undefined ⇒ unknown.
@@ -1073,6 +1109,9 @@ function openPrompt(data, originWindowId) {
     });
     callbacks.set(id, { resolve, settled: false });
     dlog('info', 'queue', 'request queued', { host: data.host, method: data.method, kind: ev ? ev.kind : null, depth: queue.length, queue: queueSnapshot() });
+    // Take the card away the moment its time is up. The keepalive alarm, up to 30 seconds
+    // late, is the fallback.
+    setTimeout(driveDisplay, Math.max(0, deadline - now) + 50);
     ensureKeepalive();
     qPersist();
     broadcastQueue();
@@ -1115,10 +1154,17 @@ function popupPlacement(originWindowId) {
 function createPopup(url, originWindowId) {
   return new Promise((resolve) => {
     popupPlacement(originWindowId).then(({ left, top }) => {
-      chrome.windows.create({ url, type: 'popup', width: POPUP_W, height: POPUP_H, left, top, focused: true }, (win) => {
+      const open = (at, then) => chrome.windows.create({ url, type: 'popup', width: POPUP_W, height: POPUP_H, ...at, focused: true }, (win) => {
+        then(win, chrome.runtime.lastError);
+      });
+      const done = (win, err) => {
+        if (!win) dlog('error', 'queue', 'the approval window did not open', { error: err && err.message });
         popupWindowId = win ? win.id : null;
         resolve();
-      });
+      };
+      // Chrome refuses a place that is mostly off the screen, as when the page's window hangs off
+      // an edge. Then let it choose the place: a card nobody sees cannot be answered.
+      open({ left, top }, (win, err) => (win ? done(win) : open({}, done)));
     });
   });
 }
@@ -1134,8 +1180,11 @@ function navigatePopup(url, originWindowId) {
         const upd = { focused: true };
         if (left != null) upd.left = left;
         if (top != null) upd.top = top;
-        chrome.windows.update(popupWindowId, upd);
-        resolve(true);
+        chrome.windows.update(popupWindowId, upd, () => {
+          // Refused for its place, as in createPopup: still bring it to the front.
+          if (chrome.runtime.lastError) chrome.windows.update(popupWindowId, { focused: true }, () => void chrome.runtime.lastError);
+          resolve(true);
+        });
       });
     });
   });
@@ -1261,6 +1310,9 @@ async function driveOnce() {
   // panel before falling back to a popup positioned over the origin window.
   const origin = head.originWindowId;
   if (!panelPort) await waitForPanelPort(600);
+  // Answered while we waited: one card can settle the ones behind it (settleDeletionCard).
+  // Opening a window for it would flash up a request that has gone.
+  if (!callbacks.has(head.id) || callbacks.get(head.id).settled) { driveAgain = true; return; }
   if (panelServesWindow(origin) && !head.panelFailed) {
     head.state = 'showing'; head.display = 'panel';
     dlog('info', 'queue', 'showing on panel', { host: head.host, method: head.method, kind: head.kind, depth: queue.length });
@@ -1305,6 +1357,16 @@ function settlePrompt(id, action, extra) {
   const cb = callbacks.get(id);
   if (!cb || cb.settled) return; // the `settled` guard makes any double-result a no-op → can't double-sign
   const entry = queue.find((e) => e.id === id); // capture before splicing, for decrypt coalescing
+  // TOO LATE TO SAY YES. The page has been told, or is about to be, that this timed out, and
+  // will ask again if it still wants it: acting on both pays or posts twice.
+  if (entry && Date.now() > entry.deadline && action !== 'reject' && action !== 'disable_invoices') {
+    expireEntry(id, 'timeout');
+    qPersist();
+    broadcastQueue();
+    stopKeepaliveIfIdle();
+    driveDisplay();
+    return;
+  }
   cb.settled = true;
   callbacks.delete(id);
   const i = queue.findIndex((e) => e.id === id);
@@ -1378,6 +1440,46 @@ async function reconcileQueue() {
   if (added) { qPersist(); broadcastQueue(); }
 }
 reconcileQueue();
+
+// ---- deletions on a trusted site (signing-policy.js, chargeDeletions) ----
+// In session storage, so the count outlives this worker's naps.
+const DELETE_LOG_KEY = 'sidecar_deletion_log'; // `host|pubkey` -> [{ t, n }]
+// One at a time: a page firing fifty at once must not have each one read the same count.
+let deletionTurn = Promise.resolve();
+function withDeletionLog(fn) {
+  const run = deletionTurn.then(async () => {
+    const all = (await sgetSession(DELETE_LOG_KEY))[DELETE_LOG_KEY] || {};
+    const out = fn(all);
+    await ssetSession({ [DELETE_LOG_KEY]: all });
+    return out;
+  });
+  deletionTurn = run.catch(() => {});
+  return run;
+}
+// True when these deletions need a card. Counted here when they do not.
+function deletionsNeedCard(host, pubkey, count) {
+  return withDeletionLog((all) => {
+    const key = host + '|' + pubkey;
+    const r = globalThis.SidecarSigningPolicy.chargeDeletions(all[key], count, Date.now());
+    all[key] = r.log;
+    return r.ask;
+  });
+}
+// The card was answered. A yes starts the count over, and the ones waiting behind it go
+// through until it runs out again, as the card said. A no covers everything waiting.
+async function settleDeletionCard(action, host, pubkey) {
+  const waiting = () => queue.filter((e) => e.state !== 'interrupted' && e.data &&
+    e.data.manyDeletions && e.host === host && e.data.activePubkey === pubkey);
+  if (action === 'reject') {
+    for (const e of waiting()) settlePrompt(e.id, 'reject', { swept: true });
+    return;
+  }
+  await withDeletionLog((all) => { delete all[host + '|' + pubkey]; });
+  for (const e of waiting()) {
+    if (await deletionsNeedCard(host, pubkey, e.data.manyDeletions.count)) continue;
+    settlePrompt(e.id, 'once', { uncounted: true, swept: true });
+  }
+}
 
 // ---- app-data burst coalescing ----
 // Clients like Primal fire a SERIES of app-data (NIP-78, kind:30078) signs on
@@ -1517,11 +1619,46 @@ function grantContent(host, pubkey, kind) {
 // the login-burst window above and the decrypt-burst window below. Forgetting a site ends them,
 // along with its saved tier, grants and binding. Left running, one more sign inside the window
 // went through with no card and quietly bound the forgotten site again.
-function forgetStandingApprovals(host) {
-  const prefix = host + '|';
-  for (const k of [...contentGrants.keys()]) if (k.startsWith(prefix)) contentGrants.delete(k);
-  for (const k of [...decryptGrants.keys()]) if (k.startsWith(prefix)) decryptGrants.delete(k);
-  for (const k of [...pubkeyGrants.keys()]) if (k.startsWith(prefix)) pubkeyGrants.delete(k);
+//
+// With `pubkey`, that account's alone. The keys are host|pubkey, and host|pubkey|kind for content.
+function forgetStandingApprovals(host, pubkey) {
+  const pair = host + '|' + (pubkey || '');
+  for (const grants of [contentGrants, decryptGrants, pubkeyGrants]) {
+    for (const k of [...grants.keys()]) if (k.startsWith(pair)) grants.delete(k);
+  }
+}
+
+// EVERYTHING ONE ACCOUNT HAS ALLOWED ONE SITE, taken back in one place, for "Forget this site"
+// (every account) and "Remove from this site" (one). Each used to keep its own list, and each
+// list was short: a forgotten site went on spending its budget and reading the balance, and a
+// removed account stayed trusted. Anything new a site can be granted belongs here.
+async function revokeSiteForAccount(host, pubkey) {
+  await PERMS.removeHost(pubkey, host);
+  await KINDS.revokeForHost(pubkey, host);
+  await BUDGETS.revoke(pubkey, host);
+  await revokeWeblnRead(host, pubkey);
+  await RELAX.revoke(host, pubkey);
+  await forgetSecretReleases(host, pubkey);
+  await clearApproveCount(host, pubkey);
+  forgetStandingApprovals(host, pubkey);
+}
+
+// Once, after the update that made "Forget this site" take the budget too: budgets left behind
+// by sites already forgotten. A site with no account bound, none signed in and no tier is one
+// Sidecar lists nowhere, so nobody could find its budget to revoke it. At worst a site that was
+// never signed in to asks once more.
+const BUDGET_SWEEP_KEY = 'sidecar_forgotten_budgets_cleared';
+async function clearForgottenBudgets() {
+  if ((await sget(BUDGET_SWEEP_KEY))[BUDGET_SWEEP_KEY]) return;
+  const bound = await getAllSiteAccounts();
+  const signedIn = await getAllAuthorized();
+  for (const { pubkey } of (await KS.getState()).accounts) {
+    const tiers = await PERMS.getAll(pubkey);
+    for (const host of Object.keys(await BUDGETS.getAll(pubkey))) {
+      if (!bound[host] && !(signedIn[host] || []).length && !(tiers && tiers[host])) await BUDGETS.revoke(pubkey, host);
+    }
+  }
+  await sset({ [BUDGET_SWEEP_KEY]: true });
 }
 
 // ---- decrypt-burst coalescing ----
@@ -1826,16 +1963,18 @@ function recallSealed(host, pubkey, ciphertext) {
 // Handing the page a secret it already holds tells it nothing new, so the gate remembers
 // which secrets each site has held, per account: one it encrypted itself, or one the user
 // allowed once. Only a fingerprint is kept, a SHA-256 of host, account and the decrypted
-// text, never the text; for the account's own wallet on a site it logged into, the mark
-// SECRET_RELEASE_WALLET covers all of them (see walletHere). A different secret, another
+// text, never the text; for the account's own wallets, the mark
+// SECRET_RELEASE_WALLET covers all of them, and only the user's Allow sets it (see walletHere):
+// a site that encrypted one wallet holds that one, not the others. A different secret, another
 // site or another account still asks, and forgetting the site, blocking it or removing
 // the account forgets these too.
 const SECRET_RELEASE_KEY = 'sidecar_secret_releases';
 const SECRET_RELEASE_PER_PAIR = 16;
 const SECRET_RELEASE_PAIRS = 256;
 // Stored in a pair's list in place of a fingerprint: the site may read this account's own
-// wallet connections (the calm card's Allow, or a wallet it saved itself).
-const SECRET_RELEASE_WALLET = 'wallet';
+// wallet connections, by the calm card's Allow. Versions up to 1.21.1 stored 'wallet' here
+// without asking, so that mark is no longer read and those sites are asked about once.
+const SECRET_RELEASE_WALLET = 'own-wallets';
 // The cards already on screen, so reads made at the same moment wait on one answer.
 const secretReleasesAsking = new Map();
 
@@ -1858,7 +1997,10 @@ async function rememberSecretRelease(host, pubkey, fp) {
   const list = (Array.isArray(m[k]) ? m[k] : []).filter((x) => x !== fp);
   list.push(fp);
   delete m[k]; // re-added last, so the oldest pair is the first key
-  m[k] = list.slice(-SECRET_RELEASE_PER_PAIR);
+  // The user's Allow for the account's wallets is never pushed out by what a site encrypts.
+  const kept = list.slice(-SECRET_RELEASE_PER_PAIR);
+  if (list.includes(SECRET_RELEASE_WALLET) && !kept.includes(SECRET_RELEASE_WALLET)) kept[0] = SECRET_RELEASE_WALLET;
+  m[k] = kept;
   const keys = Object.keys(m);
   for (const old of keys.slice(0, Math.max(0, keys.length - SECRET_RELEASE_PAIRS))) delete m[old];
   await sset({ [SECRET_RELEASE_KEY]: m });
@@ -2198,7 +2340,18 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
     const kindGrantHas = kindGrantEligible && !destructive && !sensitiveAppData && !hasSecurityWarning &&
       (await KINDS.has(host, activePubkey, signKind, signDTag));
 
+    // A trusted site deletes without a card, up to a limit: past it, one card for the run. A
+    // Request to Vanish always gets one, since nothing brings the account's events back.
+    const vanish = method === 'signEvent' && signKind === 62;
+    let manyDeletions = null;
+    const deletionCount = method === 'signEvent' && signKind === 5 ? POLICY.deletionCount(signEvent) : null;
+    if (deletionCount && status === 'allow' && !sharedIdentity &&
+        await deletionsNeedCard(host, activePubkey, deletionCount)) {
+      manyDeletions = { count: deletionCount, max: POLICY.DELETE_LIMIT };
+    }
+
     const autoPolicy = POLICY.evaluateAutoAllow({
+      alwaysAsk: vanish || !!manyDeletions,
       hostAuthorized,
       destructive,
       suspicious: hasSecurityWarning,
@@ -2417,6 +2570,8 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
         // than an idle timeout. The UI says so — otherwise "Never" looks broken to
         // someone who set it and is then asked for a PIN the next morning.
         autoLockNever: resolveSettings(promptSettings).autoLockMinutes === 0,
+        manyDeletions, // null, or { count, max }
+        deletionCount, // how many things a kind 5 names, for the card's row
         destructive, // null, or { kind, type, from, to, lost, fields, message }
         suspicious, // null, or { type: 'script-injection' | 'secret-leak', secretKind? }
         secretWarning, // null, or { direction: 'encrypt' | 'decrypt', kind }
@@ -2424,6 +2579,10 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
         level: await PERMS.getLevel(activePubkey, host),
         otherAccounts: otherAccounts && otherAccounts.length ? otherAccounts : null,
       }, originWindowId);
+      if (manyDeletions && !decision.swept && !decision.reason &&
+          (decision.action === 'reject' || decision.action === 'once')) {
+        await settleDeletionCard(decision.action, host, activePubkey);
+      }
       if (decision.action === 'reject') {
         // A rejection counts for nothing, but "Not now" then Reject still turned the
         // offer down, so recordApprovalTally starts that kind's count over.
@@ -2556,8 +2715,6 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
       // 'once' | 'trust' | 'relax' → proceed (after a successful unlock, if one was needed)
     }
 
-    bumpAutoLock();
-
     let result;
     if (method === 'getRelays') {
       result = await relaysForAccount(activePubkey);
@@ -2570,27 +2727,36 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
     // require explicit user acknowledgement (overriding Trusted, decrypt coalescing,
     // and relax) without ever displaying the raw secret on the card. Asked once per
     // secret, site and account (see SECRET_RELEASE_KEY), and for an account's own wallet
-    // on a site it logged into, once per site on a calm card (walletHere).
+    // once per site, on a calm card (walletHere).
     if (DECRYPT_METHODS.has(method) && typeof result === 'string') {
       const decryptedSecret = POLICY.findEmbeddedSecret(result);
-      // YOUR OWN WALLET, ON A SITE THIS ACCOUNT LOGGED INTO, GETS A CALM CARD, ONCE PER SITE.
+      // YOUR OWN WALLET GETS A CALM CARD, ONCE PER SITE.
       // A wallet app keeps its connection, or a backup of it on the relays, encrypted to the
       // account, and restoring it is what logging in there is for. The read is usually
       // expected, so the card only asks whether it was: one card covers every wallet the site
       // reads (a login checks several backups), and an Allow covers the site from then on.
       // It is still a card, past Trusted and Auto-sign, because a compromised client that
-      // never used your wallet reads it the same way. The red warning stays, asked once per
-      // secret, for a private key or signer link, a secret someone else encrypted to you,
-      // and any secret on a site this account never logged into.
+      // never used your wallet reads it the same way. A page can still be signed in from
+      // another signer, or from before the site was forgotten, so its first request here is
+      // this read: the card just allowed for it, or Trust, counts as a login does, by the rule
+      // that records the site below (mayAuthorize). The red warning stays, asked once per
+      // secret, for a private key or signer link, and for a secret someone else encrypted to you.
       const walletHere = !!decryptedSecret && decryptedSecret.kind === 'wallet' &&
-        isSelfPeer && hostAuthorized;
-      const releaseFp = !decryptedSecret ? ''
-        : walletHere ? SECRET_RELEASE_WALLET
-        : await secretFingerprint(host, activePubkey, result);
+        isSelfPeer && (hostAuthorized || needApproval || status === 'allow');
+      // YOUR OWN RECOVERY PHRASE GETS A CALM CARD TOO, in its own words: an app that made you a
+      // wallet reads it each time it opens that wallet. The Allow covers that phrase alone and
+      // never the next one, because a phrase that got out cannot be revoked.
+      const seedHere = !!decryptedSecret && decryptedSecret.kind === 'seed' &&
+        isSelfPeer && (hostAuthorized || needApproval || status === 'allow');
+      const ownFp = decryptedSecret ? await secretFingerprint(host, activePubkey, result) : '';
+      const releaseFp = walletHere ? SECRET_RELEASE_WALLET : ownFp;
+      // This very text, held before, or covered by the Allow for the account's wallets.
+      const released = !!decryptedSecret &&
+        ((await hasSecretRelease(host, activePubkey, ownFp)) || (walletHere && (await hasSecretRelease(host, activePubkey, releaseFp))));
       const releaseKey = host + '|' + activePubkey + '|' + releaseFp;
       // A read of the same secret already on a card waits on that card's answer.
-      let asking = decryptedSecret ? secretReleasesAsking.get(releaseKey) : null;
-      if (decryptedSecret && !asking && !(await hasSecretRelease(host, activePubkey, releaseFp))) {
+      let asking = decryptedSecret && !released ? secretReleasesAsking.get(releaseKey) : null;
+      if (decryptedSecret && !released && !asking && !(await hasSecretRelease(host, activePubkey, releaseFp))) {
         // Looked again after the await: another read may have put the card up meanwhile.
         asking = secretReleasesAsking.get(releaseKey);
         if (!asking) {
@@ -2634,7 +2800,7 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
               autoLockNever: resolveSettings(releaseSettings).autoLockMinutes === 0,
               destructive: null,
               suspicious: null,
-              secretWarning: { direction: walletHere ? 'read-wallet' : 'decrypt', kind: decryptedSecret.kind },
+              secretWarning: { direction: walletHere ? 'read-wallet' : seedHere ? 'read-seed' : 'decrypt', kind: decryptedSecret.kind },
               level: await PERMS.getLevel(activePubkey, host),
               otherAccounts: null,
             }, originWindowId);
@@ -2659,16 +2825,13 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
       }
     }
     // A secret the site just encrypted is one it already holds: reading it back later is
-    // not asked about (see SECRET_RELEASE_KEY). A wallet it saved for this account marks the
-    // site as one that uses your wallet, so the calm card has nothing to ask either.
+    // not asked about (see SECRET_RELEASE_KEY). That is this text alone: a trusted site
+    // encrypts without a card, so it must not earn a read of anything it did not supply.
     const sealedSecretKind = SEAL_METHODS.has(method) && typeof result === 'string' && params &&
       typeof params.plaintext === 'string' ? POLICY.findEmbeddedSecret(params.plaintext) : null;
     if (sealedSecretKind) {
       try {
         await rememberSecretRelease(host, activePubkey, await secretFingerprint(host, activePubkey, params.plaintext));
-        if (sealedSecretKind.kind === 'wallet' && isSelfPeer) {
-          await rememberSecretRelease(host, activePubkey, SECRET_RELEASE_WALLET);
-        }
       } catch (_) {}
     }
     // An app that encrypts something is usually about to ask us to sign the event
@@ -2904,6 +3067,11 @@ async function grantWeblnRead(host, pubkey) {
   m[host + '|' + pubkey] = 1;
   await ssetSession({ [WEBLN_READ_GRANT_KEY]: m });
 }
+async function revokeWeblnRead(host, pubkey) {
+  const m = (await sgetSession(WEBLN_READ_GRANT_KEY))[WEBLN_READ_GRANT_KEY] || {};
+  delete m[host + '|' + pubkey];
+  await ssetSession({ [WEBLN_READ_GRANT_KEY]: m });
+}
 function hiddenTabIdFrom(origin) {
   return origin && origin.inView === false && origin.tabId != null ? origin.tabId : null;
 }
@@ -3023,7 +3191,8 @@ async function handleWeblnRpc(method, params, host, sendResponse, originWindowId
     sendResponse({ ok: true, result });
     // Fire-and-forget: the binding is useful but must never be able to cost the page
     // its answer. A failure here is invisible and self-heals on the next request.
-    setSiteAccount(host, pubkey).catch(() => {});
+    // Not for a payment, which does its own pairing: only it knows what was picked on the card.
+    if (method !== 'sendPayment') pairSiteIfUnpaired(host, pubkey).catch(() => {});
   } catch (e) {
     sendResponse({ ok: false, error: e.message });
   }
@@ -3795,12 +3964,19 @@ function payFromChoice(decision, offered) {
   return Array.isArray(offered) && offered.some((a) => a && a.pubkey === want) ? want : '';
 }
 
+// A payment that waited its turn past the page's own timeout is not made, not even from a
+// budget: the page has been told it failed, and may have asked again.
+function assertStillWaiting(askedAt) {
+  if (Date.now() > askedAt + REQUEST_TTL) throw rejectionError({ reason: 'timeout' });
+}
 function payInvoiceCore(invoiceRaw, host, pubkey, memo, originWindowId, offerAutoZap, opts) {
+  const askedAt = Date.now(); // before the lock, which can hold this behind another payment's card
   return withPayInFlight(() =>
-    withPayLock(pubkey, () => payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, offerAutoZap, opts))
+    withPayLock(pubkey, () => payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, offerAutoZap, opts, askedAt))
   );
 }
-async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, offerAutoZap, opts) {
+async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, offerAutoZap, opts, askedAt) {
+  assertStillWaiting(askedAt);
   const origin = opts && opts.origin;
   if (await isInvoicesDisabled(host)) throw new Error('Invoices are disabled for this site in Sidecar');
   const invoice = String(invoiceRaw || '').replace(/^lightning:/i, '').trim();
@@ -3952,12 +4128,14 @@ async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, 
       // one a website can flip, even by arranging a click. Unticked by default, because
       // nobody asked for it yet: the card only said Sidecar could pay.
       offerPayAnywhere: !!(opts && opts.offerPayAnywhere) && settings.payPillAnywhere !== true,
-    }, originWindowId);
+    }, originWindowId, askedAt);
     if (decision.action === 'disable_invoices') {
       await setInvoicesDisabled(host, true);
       throw new Error('Invoices are disabled for this site in Sidecar');
     }
-    if (decision.action === 'reject') throw new Error('You rejected this payment');
+    if (decision.action === 'reject') {
+      throw decision.reason === 'timeout' ? rejectionError(decision) : new Error('You rejected this payment');
+    }
     if (KS.isLocked()) throw new Error('Keystore is locked');
     // Paying from another account. Chosen on Sidecar's own card, so a page cannot ask for it,
     // and only from the accounts the card offered. Every later line, the budget below
@@ -4012,7 +4190,6 @@ async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, 
   // page down. A no-op for every payment that did not come from one.
   notifyTabAuthorized(invoice);
 
-  bumpAutoLock();
   let c;
   try {
     c = await getSwNwc(pubkey);
@@ -4092,7 +4269,7 @@ async function payInvoiceLocked(invoiceRaw, host, pubkey, memo, originWindowId, 
     // A pick made on the card was dealt with when it was approved: a one-time pick leaves the
     // site paired with the account it had, and "all further payments" paired it then. Only a
     // payment the card did not change binds here, as it always did.
-    if (!switchedPayer && !(opts && opts.bind === false)) await setSiteAccount(host, pubkey);
+    if (!switchedPayer && !(opts && opts.bind === false)) await pairSiteIfUnpaired(host, pubkey);
   });
   logActivity({ ts: Date.now(), host, method: 'webln.sendPayment', amountSats: sats, pubkey });
   // Tell an open side panel to refresh its balance/history, and retire the payment
@@ -4125,7 +4302,8 @@ function tellPanelPayment(event, fields) {
 // put that rule behind a boolean; keeping the paths apart makes it structural, because the
 // identifiers simply are not in scope here.
 function payKeysendCore(ks, host, pubkey, originWindowId, origin) {
-  return withPayInFlight(() => withPayLock(pubkey, () => payKeysendLocked(ks, host, pubkey, originWindowId, origin)));
+  const askedAt = Date.now();
+  return withPayInFlight(() => withPayLock(pubkey, () => payKeysendLocked(ks, host, pubkey, originWindowId, origin, askedAt)));
 }
 
 // WHY THERE IS NO AUTO-ZAP PATH HERE.
@@ -4142,7 +4320,8 @@ function payKeysendCore(ks, host, pubkey, originWindowId, origin) {
 // amount-only too, so a boost of 21 or 100 or 1000 sats near a same-sized zap request would
 // be recorded as "Zap to alice" for money that went elsewhere — a false entry in someone's
 // financial record. Keysend is budget-or-prompt, and that is all.
-async function payKeysendLocked(ks, host, pubkey, originWindowId, origin) {
+async function payKeysendLocked(ks, host, pubkey, originWindowId, origin, askedAt) {
+  assertStillWaiting(askedAt);
   if (await isInvoicesDisabled(host)) throw new Error('Invoices are disabled for this site in Sidecar');
   const boost = boostagramFrom(ks.records);
 
@@ -4177,12 +4356,14 @@ async function payKeysendLocked(ks, host, pubkey, originWindowId, origin) {
       boost: boost || null,
       needUnlock: KS.isLocked(),
       needApproval: true,
-    }, originWindowId);
+    }, originWindowId, askedAt);
     if (decision.action === 'disable_invoices') {
       await setInvoicesDisabled(host, true);
       throw new Error('Invoices are disabled for this site in Sidecar');
     }
-    if (decision.action === 'reject') throw new Error('You rejected this payment');
+    if (decision.action === 'reject') {
+      throw decision.reason === 'timeout' ? rejectionError(decision) : new Error('You rejected this payment');
+    }
     if (KS.isLocked()) throw new Error('Keystore is locked');
     if (decision.action === 'budget' && decision.budgetSats) {
       await BUDGETS.setBudget(pubkey, host, {
@@ -4196,7 +4377,6 @@ async function payKeysendLocked(ks, host, pubkey, originWindowId, origin) {
     }
   }
 
-  bumpAutoLock();
   const c = await getSwNwc(pubkey);
   if (!c) throw new Error('No wallet connected in Sidecar');
   tellPanelPayment('paymentStarted', { sats: ks.sats, host, zap: false });
@@ -4259,7 +4439,7 @@ async function payKeysendLocked(ks, host, pubkey, originWindowId, origin) {
         message: boost.message,
       });
     }
-    await setSiteAccount(host, pubkey);
+    await pairSiteIfUnpaired(host, pubkey);
   });
   logActivity({ ts: Date.now(), host, method: 'webln.keysend', amountSats: ks.sats, pubkey });
   chrome.runtime.sendMessage({ type: 'SIDECAR_EVENT', event: 'walletChanged' }).catch(() => {});
@@ -4328,6 +4508,7 @@ async function notifyPaymentFailure(error) {
     case 'This site is blocked in Sidecar': message = tSec('This site is blocked in Sidecar'); break;
     case 'No wallet connected in Sidecar': message = tSec('No wallet connected in Sidecar'); break;
     case 'You rejected this payment': message = tSec('You rejected this payment'); break;
+    case 'The request timed out waiting for approval in Sidecar': message = tSec('The payment wasn’t approved in time'); break;
     case 'Keystore is locked': message = tSec('Keystore is locked'); break;
     case 'No invoice provided': message = tSec('No invoice provided'); break;
     case 'Not a BOLT11 Lightning invoice': message = tSec('Not a BOLT11 Lightning invoice'); break;
@@ -4380,8 +4561,7 @@ async function notifyTabsPaidByHost(host) {
     chrome.tabs.query({}, (tabs) => {
       void chrome.runtime.lastError;
       for (const t of tabs || []) {
-        let h = '';
-        try { h = new URL(t.url || '').host; } catch (_) { continue; }
+        const h = siteKey(t.url);
         if (h !== host || t.id == null) continue;
         chrome.tabs.sendMessage(t.id, { type: 'SIDECAR_EVENT', event: 'paidflash' }, () => void chrome.runtime.lastError);
       }
@@ -4459,8 +4639,7 @@ function notifyTabPayFailed(tabId, invoice, error) {
 // pays from, as SIDECAR_GET_SETTINGS answers it. null when the tab's host is unknown,
 // and the card then keeps the value it has.
 async function pageAutoZapOffer(settings, url) {
-  let host = '';
-  try { host = new URL(url || '').host; } catch (_) {}
+  const host = siteKey(url);
   if (!host) return null;
   let who = null;
   try { who = await resolveSiteAccount(host); } catch (_) {}
@@ -4597,7 +4776,7 @@ async function replyPagePatterns() {
     for (const byHost of Object.values(perms)) {
       if (!byHost || typeof byHost !== 'object') continue;
       for (const h of Object.keys(byHost)) {
-        const p = hostToMatchPattern(h);
+        const p = hostToMatchPattern(h.replace(/^http:\/\//, '')); // a plain-http site's key (siteKey)
         if (p) set.add(p);
       }
     }
@@ -5201,8 +5380,7 @@ if (chrome.storage && chrome.storage.onChanged) {
 
 chrome.contextMenus &&
   chrome.contextMenus.onClicked.addListener((info, tab) => {
-    let host = '';
-    try { host = new URL(info.pageUrl || (tab && tab.url) || '').host; } catch (_) {}
+    const host = siteKey(info.pageUrl || (tab && tab.url));
     const originWindowId = tab && tab.windowId != null ? tab.windowId : undefined;
     const pay = (getInvoice) =>
       Promise.resolve(getInvoice)
@@ -5316,8 +5494,11 @@ function bumpAutoLock() {
     if (minutes > 0 && !KS.isLocked()) {
       chrome.alarms.create(AUTO_LOCK_ALARM, { delayInMinutes: minutes });
       setIdleDetection(minutes);
-      // Using Sidecar means you are here: any away time recorded before now is over.
-      chrome.storage.session.remove(AWAY_SINCE_KEY, () => void chrome.runtime.lastError);
+      // Using Sidecar means you are here: any away time recorded before now is over. Unless it
+      // was already the whole setting, which is left for the check about to run to lock on.
+      awayTooLong(minutes).then((over) => {
+        if (!over) chrome.storage.session.remove(AWAY_SINCE_KEY, () => void chrome.runtime.lastError);
+      }).catch(() => {});
     }
   });
 }
@@ -5360,9 +5541,17 @@ function systemIdleState(minutes) {
     } catch (_) { resolve(null); }
   });
 }
+// Whether the away time on record is already the whole setting. A computer that slept through
+// the lock time says “active” on the key press that wakes it, before any timer has run, so
+// coming back is not by itself a reason to forget how long you were gone.
+async function awayTooLong(minutes, now = Date.now()) {
+  const since = (await sgetSession(AWAY_SINCE_KEY))[AWAY_SINCE_KEY];
+  return typeof since === 'number' && now - since >= minutes * 60000;
+}
 // state: 'active' | 'idle' | 'locked', or null when chrome.idle could not say.
 async function checkAutoLock(minutes, state, now = Date.now()) {
   if (state === 'active') {
+    if (await awayTooLong(minutes, now)) { lockKeystore(true); return; }
     await chrome.storage.session.remove(AWAY_SINCE_KEY);
     chrome.alarms.create(AUTO_LOCK_ALARM, { delayInMinutes: IDLE_RECHECK_MINUTES });
     setIdleDetection(minutes);
@@ -5380,12 +5569,15 @@ async function checkAutoLock(minutes, state, now = Date.now()) {
   await ssetSession({ [AWAY_SINCE_KEY]: away });
   chrome.alarms.create(AUTO_LOCK_ALARM, { delayInMinutes: Math.max(IDLE_RECHECK_MINUTES, left / 60000) });
 }
-async function onAutoLockAlarm() {
+async function onAutoLockAlarm(alarm) {
   // Re-check the live setting at fire time: an alarm armed under an older
   // choice (before the user switched to Never) must not lock.
   const { sidecar_settings } = await sget('sidecar_settings');
   const minutes = resolveSettings(sidecar_settings).autoLockMinutes;
   if (!(minutes > 0)) return;
+  // An alarm this late means the computer was asleep. With no screen lock first there is no away
+  // time on record, but it was away for at least as long as the alarm is late.
+  if (alarm && Date.now() - alarm.scheduledTime >= minutes * 60000) { lockKeystore(true); return; }
   await checkAutoLock(minutes, await systemIdleState(minutes));
 }
 // 'idle' arrives once the computer has had no input for the detection interval, which
@@ -5398,7 +5590,11 @@ async function onSystemIdleState(state) {
   const { sidecar_settings } = await sget('sidecar_settings');
   const minutes = resolveSettings(sidecar_settings).autoLockMinutes;
   if (!(minutes > 0)) return;
-  if (state === 'active') { await chrome.storage.session.remove(AWAY_SINCE_KEY); return; }
+  if (state === 'active') {
+    if (await awayTooLong(minutes)) { lockKeystore(true); return; }
+    await chrome.storage.session.remove(AWAY_SINCE_KEY);
+    return;
+  }
   await checkAutoLock(minutes, state);
 }
 if (chrome.idle && chrome.idle.onStateChanged) {
@@ -5437,7 +5633,7 @@ function syncRelaxBadge() {
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === AUTO_LOCK_ALARM) {
-    onAutoLockAlarm().catch(() => {});
+    onAutoLockAlarm(alarm).catch(() => {});
   }
   // A relax window expired — RELAX.onAlarm drops the grant and returns true.
   // Alarms persist across a service-worker restart, so this fires even if the
@@ -5523,6 +5719,7 @@ async function stepUpPin(pin) {
   await guardPinAttempt(async () => {
     if (KS.isLocked()) {
       await KS.unlock(pin); // throws 'Incorrect PIN' on a bad one
+      await chrome.storage.session.remove(AWAY_SINCE_KEY); // you are here: nothing older counts
       bumpAutoLock();
     } else if (!(await KS.verifyPin(pin))) {
       throw new Error('Incorrect PIN');
@@ -5609,8 +5806,10 @@ async function handleControl(message, sender, sendResponse) {
         }
         try {
           const state = await KS.unlock(message.pin);
+          await chrome.storage.session.remove(AWAY_SINCE_KEY); // you are here: nothing older counts
           await clearUnlockGuard();
           bumpAutoLock();
+          chrome.storage.local.remove(UPDATED_UNLOCK_KEY).catch(() => {});
           // The mirror of the `locked` broadcast above. Another extension page can be
           // sitting on a locked store waiting to be told otherwise: the expanded composer
           // holds a written note and a Post button it has turned into Unlock, and without
@@ -5721,8 +5920,7 @@ async function handleControl(message, sender, sendResponse) {
           if (windows[message.pubkey]) { delete windows[message.pubkey]; await sset({ [AUTOZAP_WINDOW_KEY]: windows }); }
         }
         await clearSettingsSyncForPubkey(message.pubkey);
-        const acts = (await sget(ACTIVITY_KEY))[ACTIVITY_KEY] || [];
-        await sset({ [ACTIVITY_KEY]: acts.filter((e) => e.pubkey !== message.pubkey) });
+        await changeActivity((acts) => acts.filter((e) => e.pubkey !== message.pubkey));
         break;
       }
       case 'SIDECAR_RENAME_ACCOUNT':
@@ -5751,7 +5949,17 @@ async function handleControl(message, sender, sendResponse) {
       case 'SIDECAR_CHANGE_PIN':
         // changePin verifies the old PIN itself (and works from either lock
         // state); guardPinAttempt adds the shared throttle/wipe accounting.
-        result = await guardPinAttempt(() => KS.changePin(message.oldPin, message.newPin));
+        result = await guardPinAttempt(async () => {
+          const wasLocked = KS.isLocked(); // it can lock while the form is open
+          const changed = await KS.changePin(message.oldPin, message.newPin);
+          if (!wasLocked) return changed;
+          // changePin opens the keystore without loading the accounts, which would count as
+          // unlocked and sign nothing. Unlock it properly.
+          const state = await KS.unlock(message.newPin);
+          bumpAutoLock();
+          chrome.runtime.sendMessage({ type: 'SIDECAR_EVENT', event: 'unlocked' }).catch(() => {});
+          return state;
+        });
         break;
       case 'SIDECAR_VERIFY_PIN':
         // Step-up re-auth for sensitive ops (reveal nsec/NWC, publish profile).
@@ -6389,8 +6597,9 @@ async function handleControl(message, sender, sendResponse) {
         break;
       }
       case 'SIDECAR_REMOVE_HOST':
-        result = await PERMS.removeHost(await KS.getActivePubkey(), message.host);
-        await KINDS.revokeForHost(await KS.getActivePubkey(), message.host); // and its per-kind grants
+        // Every account's, not only the active one's: the site is what is being forgotten.
+        for (const { pubkey } of (await KS.getState()).accounts) await revokeSiteForAccount(message.host, pubkey);
+        result = await PERMS.getAll(await KS.getActivePubkey());
         await clearSiteAccount(message.host); // forget the binding so a re-login can pick a new account
         await clearAuthorizedForHost(message.host); // and the shared-identity history
         await clearAlwaysActiveHost(message.host); // and any standing instruction to skip the check
@@ -6429,6 +6638,8 @@ async function handleControl(message, sender, sendResponse) {
         // account here anymore"). Collapsing back to one account stops the
         // shared-identity confirms. If it was the current binding, forget that too
         // so the next login re-pairs cleanly.
+        await revokeSiteForAccount(message.host, message.pubkey);
+        syncRelaxBadge();
         await removeAuthorizedAccount(message.host, message.pubkey);
         if ((await getSiteAccount(message.host)) === message.pubkey) {
           await clearSiteAccount(message.host);
@@ -6452,7 +6663,10 @@ async function handleControl(message, sender, sendResponse) {
         // history button, because every row in it is a site record.
         await PERMS.clearAll();
         await KINDS.clearAll();
-        await sset({ [SITE_ACCTS_KEY]: {}, [SITE_AUTHZ_KEY]: {}, [SITE_ALWAYS_ACTIVE_KEY]: {}, [SITE_INVOICES_DISABLED_KEY]: {}, [SECRET_RELEASE_KEY]: {}, [ACTIVITY_KEY]: [] });
+        await BUDGETS.clearAll();
+        await ssetSession({ [WEBLN_READ_GRANT_KEY]: {} });
+        await sset({ [SITE_ACCTS_KEY]: {}, [SITE_AUTHZ_KEY]: {}, [SITE_ALWAYS_ACTIVE_KEY]: {}, [SITE_INVOICES_DISABLED_KEY]: {}, [SECRET_RELEASE_KEY]: {} });
+        await changeActivity(() => []);
         // The short approve windows end with everything else: the in-memory app-data,
         // decrypt and login-burst windows, and any timed Auto-sign window.
         contentGrants.clear();
@@ -6481,9 +6695,7 @@ async function handleControl(message, sender, sendResponse) {
       }
       case 'SIDECAR_CLEAR_ACTIVITY': {
         const me = await KS.getActivePubkey();
-        const all = (await sget(ACTIVITY_KEY))[ACTIVITY_KEY] || [];
-        const kept = all.filter((e) => e.pubkey !== me);
-        await sset({ [ACTIVITY_KEY]: kept });
+        await changeActivity((all) => all.filter((e) => e.pubkey !== me));
         result = [];
         break;
       }
@@ -6967,8 +7179,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     // and nothing else. The full object would tell it the auto-lock timing (how
     // long an unattended unlocked keystore stays warm) plus budget/autozap
     // config it has no business fingerprinting.
-    let cardHost = '';
-    try { cardHost = new URL((sender && sender.url) || '').host; } catch (_) {}
+    const cardHost = senderSite(sender);
     Promise.all([sget('sidecar_settings'), getSiteAccount(cardHost)]).then(async ([{ sidecar_settings }, bound]) => {
       // Plus whether the auto-zap offer is worth showing on the payment card. This
       // reveals nothing the card doesn't already imply — if auto-zap were on and
@@ -7039,11 +7250,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // body here would let a page act under another host's trust tier, relax
   // window, or decrypt grant. Derive it; ignore the body field.
   if (message.type === 'SIDECAR_NOSTR_RPC' || message.type === 'SIDECAR_WEBLN_RPC') {
-    let rpcHost = '';
+    if (sender && sender.origin === 'null') {
+      sendResponse({ ok: false, error: 'Sidecar does not work in a sandboxed page' });
+      return false;
+    }
+    const rpcHost = senderSite(sender);
     let rpcOrigin = '';
     try {
       const u = new URL((sender && sender.url) || '');
-      rpcHost = u.host;
       rpcOrigin = u.origin && u.origin !== 'null' ? u.origin : '';
     } catch (_) {}
     const fn = message.type === 'SIDECAR_NOSTR_RPC' ? handleNostrRpc : handleWeblnRpc;
@@ -7065,8 +7279,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // script uses this to scope the "Pay with Sidecar" card to nostr clients the
   // user is actually signed into — a live invoice elsewhere is almost always noise.
   if (message.type === 'SIDECAR_IS_CONNECTED') {
-    let h = '';
-    try { h = new URL((sender && sender.url) || '').host; } catch (_) {}
+    const h = senderSite(sender);
     Promise.all([getSiteAccount(h), isInvoicesDisabled(h)])
       .then(([pk, disabled]) => sendResponse({ ok: true, connected: !!pk, invoicesDisabled: disabled }))
       .catch(() => sendResponse({ ok: true, connected: false, invoicesDisabled: false }));
@@ -7101,8 +7314,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === 'SIDECAR_WEBLN_OTHER_PRESENT') {
-    let h = '';
-    try { h = new URL((sender && sender.url) || '').host; } catch (_) {}
+    const h = senderSite(sender);
     sget('sidecar_settings').then(async ({ sidecar_settings }) => {
       const prev = sidecar_settings || {};
       if (weblnOfferHost(prev, h)) {
@@ -7142,8 +7354,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // the browser lets us (the click that brought us here is a user gesture); if not, the
   // question waits there until it is opened.
   if (message.type === 'SIDECAR_PAY_ANYWHERE_ASK') {
-    let h = '';
-    try { h = new URL((sender && sender.url) || '').host; } catch (_) {}
+    const h = senderSite(sender);
     const tabId = sender && sender.tab && sender.tab.id;
     sget('sidecar_settings').then(async ({ sidecar_settings }) => {
       const prev = sidecar_settings || {};
@@ -7191,8 +7402,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // around it — a content script must not be able to name a different site and spend
   // against its zap approvals.
   if (message.type === 'SIDECAR_TRY_ZAP_AUTOPAY') {
-    let h = '';
-    try { h = new URL((sender && sender.url) || '').host; } catch (_) {}
+    const h = senderSite(sender);
     tryZapAutopay(message.invoice, h, originWindowId, sender && sender.tab && sender.tab.id)
       .then((r) => sendResponse({ ok: true, result: r }))
       .catch((e) => sendResponse({ ok: false, error: e.message }));
@@ -7201,8 +7411,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message.type === 'SIDECAR_PAY_PAGE_INVOICE') {
     const tabId = sender && sender.tab && sender.tab.id;
-    let host = '';
-    try { host = new URL((sender && sender.url) || '').host; } catch (_) {}
+    const host = senderSite(sender);
+    if (!host) { sendResponse({ ok: false, error: 'Missing host' }); return false; }
     // Registered for the length of this payment so notifyTabAuthorized can find the tab.
     // Keyed by the invoice rather than the tab, because that is what payInvoiceLocked has
     // in hand when the decision clears.
@@ -7232,7 +7442,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       : { ok: false, error: 'Prompt expired' });
     return false;
   }
+  // Answering a card is what counts as being here, for auto-lock. A request a site makes on its
+  // own, which nobody sees, does not: a page that signs every minute kept Sidecar unlocked.
   if (message.type === 'SIDECAR_PROMPT_RESULT') {
+    bumpAutoLock();
     const entry = message.action === 'disable_invoices' ? queue.find((x) => x.id === message.id) : null;
     settlePrompt(message.id, message.action, message.extra);
     if (entry && entry.host && entry.scope === 'webln') {
@@ -7247,6 +7460,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // Batch decision: apply the same action (+ account choice) to a group of
   // same-site/same-account/same-kind content signs the user approved together.
   if (message.type === 'SIDECAR_PROMPT_RESULT_BATCH') {
+    bumpAutoLock();
     // One card, one decision: only the first member counts toward the approval tally.
     (message.ids || []).forEach((id, i) => {
       settlePrompt(id, message.action, i === 0 ? message.extra : Object.assign({}, message.extra, { uncounted: true }));

@@ -55,7 +55,7 @@ test('every toolbar button names an icon that exists', () => {
   // blank cell with a tooltip. That happened once, when a glyph was replaced by cutting a
   // span of ICONS that had another button's glyph in it.
   const names = [core, panel, page].flatMap((src) => [...strip(src).matchAll(/composeToolBtn\('([\w-]+)'/g)].map((m) => m[1]));
-  assert.deepEqual([...new Set(names)].sort(), ['camera', 'check-square', 'chevron-down', 'gif', 'more', 'pickaxe', 'smile']);
+  assert.deepEqual([...new Set(names)].sort(), ['camera', 'check-square', 'chevron-down', 'gif', 'more', 'smile']);
   for (const n of names) {
     assert.match(core, new RegExp("^\\s+(?:'" + n + "'|" + n + "): '<", 'm'), n + ' has no glyph in ICONS');
   }

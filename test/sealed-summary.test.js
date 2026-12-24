@@ -6,6 +6,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+require('../seed-words.js');
 require('../sealed-summary.js');
 const { describe } = globalThis.SidecarSealedSummary;
 

@@ -77,6 +77,7 @@ function harness({ minutes = 30, locked = false, idle, awaySince } = {}) {
     lift('function idleSeconds('),
     lift('function setIdleDetection('),
     lift('function systemIdleState('),
+    ...(source.includes('async function awayTooLong(') ? [lift('async function awayTooLong(')] : []),
     lift('async function checkAutoLock('),
     lift('async function onAutoLockAlarm('),
     lift('async function onSystemIdleState('),
@@ -163,7 +164,7 @@ test('8 and 24 hours: idle for 4 hours starts the away time, and the lock waits 
 
 test('arming the timer sets the idle interval, capped at 4 hours, and clears old away time', async () => {
   for (const [minutes, seconds] of [[5, 300], [60, 3600], [1440, 14400]]) {
-    const { ctx, calls, session } = harness({ minutes, awaySince: 1, idle: { state: 'active' } });
+    const { ctx, calls, session } = harness({ minutes, awaySince: Date.now() - MIN, idle: { state: 'active' } });
     ctx.bumpAutoLock();
     await new Promise((r) => setImmediate(r));
     assert.deepEqual(calls.alarms, [{ name: 'sidecar-auto-lock', delayInMinutes: minutes }]);
@@ -177,4 +178,43 @@ test('the idle listener is registered at the top level, so it can wake the worke
   // worker to deliver the event. Checked on the source because there is no worker to start here.
   assert.match(source, /^if \(chrome\.idle && chrome\.idle\.onStateChanged\) \{\n  chrome\.idle\.onStateChanged\.addListener/m);
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'manifest.json'), 'utf8'), /"idle"/);
+});
+
+// ---- a computer that slept through the lock time ----
+
+test('waking after the whole setting locks, whichever hears of it first', async () => {
+  const gone = () => harness({ minutes: 15, awaySince: Date.now() - 6 * 60 * MIN, idle: { state: 'active' } });
+  let h = gone();
+  await h.ctx.onSystemIdleState('active');
+  assert.equal(h.calls.locked, 1, 'the key press that woke it kept Sidecar unlocked');
+  h = gone();
+  await h.ctx.onAutoLockAlarm({ scheduledTime: Date.now() });
+  assert.equal(h.calls.locked, 1, 'the alarm saw “active” and let it pass');
+  // Sidecar used in the same moment does not forget the absence before either has looked.
+  h = gone();
+  h.ctx.bumpAutoLock();
+  await new Promise((r) => setTimeout(r, 5));
+  await h.ctx.onSystemIdleState('active');
+  assert.equal(h.calls.locked, 1);
+});
+
+test('the 8 and 24 hour settings: coming back early does not lock, late does', async () => {
+  for (const minutes of [480, 1440]) {
+    for (const [gone, locked] of [[minutes - 5, 0], [minutes + 5, 1]]) {
+      const h = harness({ minutes, awaySince: Date.now() - gone * MIN, idle: { state: 'active' } });
+      await h.ctx.onSystemIdleState('active');
+      assert.equal(h.calls.locked, locked, `${gone} of ${minutes} minutes`);
+    }
+  }
+});
+
+test('asleep with no screen lock first: an alarm late by the whole setting locks', async () => {
+  for (const [late, locked] of [[0, 0], [14, 0], [16, 1], [600, 1]]) {
+    const h = harness({ minutes: 15, idle: { state: 'active' } });
+    await h.ctx.onAutoLockAlarm({ scheduledTime: Date.now() - late * MIN });
+    assert.equal(h.calls.locked, locked, late + ' minutes late');
+  }
+  const never = harness({ minutes: 0, idle: { state: 'active' } });
+  await never.ctx.onAutoLockAlarm({ scheduledTime: 1 });
+  assert.equal(never.calls.locked, 0, '"When browser closes" has no timer to be late for');
 });

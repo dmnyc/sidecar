@@ -9,6 +9,80 @@ Update that section alongside this file as part of every release. The newest hea
 always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
 has entries, and that heading becomes the version heading when the release is cut.
 
+## [1.21.2] — 2026-12-23
+
+### Added
+- **Show or hide pictures on zaps.** Settings → Wallet & payments → Zap pictures, on by default, turns off the profile pictures in the wallet’s history.
+- **Your balance in Overview.** An optional row under Wallet, off by default. It follows Hide balances and steps aside while the balance is pinned.
+- **Your balance on the Send sheet,** in sats, under its title. It follows Hide balances.
+
+### Changed
+- **Deletions on a trusted site have a limit.** A trusted site can delete up to 10 things an hour without asking; after that, a card says how many it wants to delete. A Request to Vanish always asks.
+- **A plain-http site is its own site,** apart from the https one with the same name, so it has to be allowed again. Pages on your own computer are not affected. Pages with no address of their own can’t ask Sidecar for anything.
+- **Allow all shows each event in full** behind Show details. Logins, deletions and events with no text get their own cards.
+- **Sidecar asks before a site reads a wallet connection,** including on sites you trust, unless it is the one that site saved itself. Allow it and that site isn’t asked again. A site’s first request gets the same plain card, where it used to get the red warning.
+- **Sidecar asks before a site reads a wallet’s recovery phrase.** Some client sites have a Spark wallet built in and keep its phrase encrypted to your account. Spark wallets are not part of Sidecar, but those sites use it to read that phrase back, so a plain card now asks first, on trusted sites too, and Allow covers that one phrase. One in a public note, or going to or coming from someone else, gets the red warning.
+- **The clipboard is cleared only when you press the button.** After you copy a key, a card with Clear clipboard stays until you clear it or dismiss it. The timed clear could fail without saying so.
+- **Only what you do counts for auto-lock.** Requests a site makes on its own no longer keep Sidecar unlocked.
+- **A shorter search hint** that fits the bar in every language: “Name, npub, note, or #hashtag”.
+
+### Fixed
+- **A double click can’t approve the next card.** Approve waits 0.6 seconds after a card appears or changes.
+- **Number fields hold still and read what you type.** The scroll wheel and arrow keys no longer change a budget or an amount, and “5,000” is five thousand, where a budget could be saved as 5.
+- **A payment that timed out is never made later,** and the message to the site says to check your wallet before trying again.
+- **Forgetting a site takes back everything it was allowed,** for every account: its budget, balance access, always-allow choices and Auto-sign window. Remove from this site does the same for one account.
+- **The account you pick to pay from stays picked** when you choose it for all further payments, and the picker works in the approval window as it does in the panel.
+- **Sidecar locks when the computer wakes** if it slept past your auto-lock time.
+- **Changing your PIN just as Sidecar locks** leaves it properly unlocked.
+- **A wallet request is tried again** when the connection to its relay fails, instead of waiting 30 seconds and blaming the wallet.
+- **Relay connections no longer pile up.** Ones left half open when you move between streams, threads and searches are closed, and when no relay answers, Sidecar says your connection or browser may be the cause.
+- **Quoted notes keep their line breaks** in the composer, and so does the note you are replying to.
+- **Activity keeps every entry** when several arrive at once.
+- **The approval window opens** when the page’s own window hangs off the edge of the screen.
+- **A link to a Settings section opens at its heading,** which could end up above the top of the panel.
+- **The Overview’s wallet labels are translated,** and so are the names in a zap’s details.
+
+### Documentation
+- **The guide has a section on Memeify,** in the contents, with what it can edit and what each tab does.
+- **The privacy policy says how your data is used,** as the Chrome Web Store asks.
+
+## [1.21.1] — 2026-12-22
+
+### Added
+- **Watch in a tab.** A button in the player moves the video to a Sidecar tab, in the full-size composer’s card, where the browser’s own controls can go fullscreen and picture-in-picture, which the side panel cannot. A replay or a video picks up where it was, a live stream joins live, a second hand-over plays in the same tab, and Watch in the panel, beside Close, brings the video back to the panel where it was. In Firefox the sidebar player’s fullscreen button opens the tab instead. Music and Radio don’t show the button.
+- **The stream’s chat comes along.** A live stream or replay in the tab brings its chat, drawn over the video with avatars and times as in the panel, on a dark wash that deepens under the newest messages: a column at the edge of a wide window, a band across the bottom of a squarer one, and under the video in a tall or narrow one. Reading, sending, replies, reactions and mentions work as in the panel, likely spam folds away as it does there, and Zap and Mute hand over to the panel. The head shows the stream’s zap total and viewers, its LIVE badge sits in the top bar, and the panel’s broadcast icon keeps glowing while the tab plays.
+- **Zaps and pictures in stream chat.** Zaps show in a stream’s chat as rows, with the top zappers, in the panel and the tab. Zap is offered only on people whose profile names a lightning address, and a zap row offers to zap its sender back. Pictures show in both chats, at once from you, your follows and your network, and from anyone else after Show image; a picture opens in the lightbox.
+- **Search and filters in the stream list.** Live and Favorites have a magnifier at the end of the Now / Replays / Upcoming row that unfolds a search box, and folds it away again when you are done. Music keeps its search and Recent / Following / Releases in view, with genre and length behind a filter button and the jukebox at the end of the row; Radio puts genre and country behind the button and gains + for adding a station. A line says what a filter is showing, with Show all beside it.
+- **A reel of film when a stream ends.** A live stream that ends, or stops sending video for 20 seconds, no longer leaves a spinner over a black box: a black-and-white loop runs instead, a 3, 2, 1 leader and then the Sidecar logo, with grain, scratches and a splice, and LIVE says Ended. If the stream picks up again it takes the screen back, and the watch tab runs the same reel.
+- **Write in the panel.** The full-size composer has a button beside Close that takes a note or a reply back to the panel’s composer, the same draft, and closes the tab. Polls, articles and recipes stay in the tab, the only place their forms are.
+- **The lock screen says when Sidecar has updated.** Until the first unlock after an update, the lock screen and the PIN field on approvals say “Sidecar updated to 1.21.1”.
+
+### Changed
+- **The Unlock button joins the PIN field** as an open-lock button at its end, like the stream chat’s Send, and no theme frames that row in a second card.
+- **Upcoming and Past fold into Live** as Now, Replays and Upcoming, so the stream list’s tabs are Live, Music and Radio, and Live goes back to the view it was left on. Replays lists only streams with a replay; the ones that ended without one sit behind a row at the end of the list, with a count.
+- **A star marks your favorites** on streams, songs and stations alike, where streams had a bookmark and Music and Radio a heart. They are still private lists synced to your account, never your bookmarks or a public like, and streams’ wording follows Music’s: Add to favorites, Favorite streams.
+- **One pop-out mark everywhere,** a box with an arrow leaving it. The composer’s Expand, which had corner brackets, wears the player’s, and so do Open in a tab, View in client, View this event and the music player’s link out.
+- **The player’s viewer count leads its buttons,** and Watch in a tab sits beside Stop.
+- **The search button sits at the end of the tab bar,** and the tabs share their spare width evenly, so the gaps between labels match in every language.
+- **@ suggestions find more of the people you follow,** reading their profiles in batches rather than one capped request, and suggest the people in the thread you are replying to.
+- **Settings sync waits for you to stop changing things,** 15 seconds without a change, so trying themes in a row sends one copy instead of one per theme.
+- **The composer’s quote tile mark is larger and centered** in the full-size composer’s attachment strip and floating bar.
+- **The 1.21 strings are translated** into all 21 languages, with Watch in a tab and this release’s new strings.
+- **Scruplex leaves the app directory.**
+
+### Fixed
+- **The first sign-in after an update waits for your PIN.** An update cuts every open tab off from Sidecar, and the tab told the site “Sidecar was updated — reload this page” two seconds into the PIN card, so the sign-in you then approved went nowhere. A tab now waits for the answer, however long the unlock takes. The update onto 1.21.1 can still show the old message once in a tab that was open before it: reload that tab once. Thanks to `@il_lost_` for reporting it.
+- **A draft posted or deleted elsewhere no longer comes back** when an untouched composer closes, hides or unlocks; only an edit not yet saved is written.
+- **Deleted relay drafts stay deleted,** and older drafts held by only one relay are read, each relay paging on until it has nothing new.
+- **Memeify closes when Sidecar locks,** where it stayed open over the lock screen, and Tab keeps focus inside it.
+- **Reply with Sidecar finds the note on a single-note page,** where a right-click on the main note found nothing or the reply below it.
+- **The stream box’s fields and buttons show their whole focus ring,** which the list cut off at its edges.
+- **The Departures and Turnstile signs stay off the reply overlay** and the watch tab, where there is no background art behind them.
+- **YouTube’s newer `?is=` share tracking** is offered for removal like `?si=`.
+- **A stream’s chat opens on its newest message** when its first messages come from people Sidecar doesn’t know yet, which the spam check holds back for a moment; it opened on the oldest. It also stays on the newest when the window changes size.
+- **The post type selector hides while Saved drafts is open.**
+- **Translated labels fit:** the Music filter row’s length menu shrinks instead of pushing the jukebox off the edge, and the Departures lock-screen board’s Track column grows to its word.
+
 ## [1.21.0] — 2026-12-18
 
 ### Added

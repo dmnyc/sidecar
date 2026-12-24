@@ -156,11 +156,15 @@
     });
   }
 
-  async function revoke(pubkey, host) {
-    const rootMap = await loadRoot();
-    if (rootMap[pubkey]) delete rootMap[pubkey][host];
-    await set({ [KEY]: rootMap });
-    return rootMap[pubkey] || {};
+  // In the same chain as the debits above: one already under way would otherwise write back
+  // the copy it loaded, and the budget just taken away with it.
+  function revoke(pubkey, host) {
+    return serialized(async () => {
+      const rootMap = await loadRoot();
+      if (rootMap[pubkey]) delete rootMap[pubkey][host];
+      await set({ [KEY]: rootMap });
+      return rootMap[pubkey] || {};
+    });
   }
 
   // All budgets for an account (for the UI). Applies any pending resets.
@@ -174,11 +178,15 @@
     return m;
   }
 
-  async function clearAccount(pubkey) {
-    const rootMap = await loadRoot();
-    delete rootMap[pubkey];
-    await set({ [KEY]: rootMap });
+  function clearAccount(pubkey) {
+    return serialized(async () => {
+      const rootMap = await loadRoot();
+      delete rootMap[pubkey];
+      await set({ [KEY]: rootMap });
+    });
   }
 
-  root.SidecarBudgets = { getBudget, setBudget, covers, reserve, refund, consume, revoke, getAll, clearAccount };
+  function clearAll() { return serialized(() => set({ [KEY]: {} })); }
+
+  root.SidecarBudgets = { getBudget, setBudget, covers, reserve, refund, consume, revoke, getAll, clearAccount, clearAll };
 })(typeof self !== 'undefined' ? self : this);

@@ -441,6 +441,9 @@ test('the Jazz Age curtain leaves its body inks above AA', () => {
 // The Jazz Age lock screen's lights are far brighter than the panel's, which is only
 // sound because nothing low on that screen is lettered on the open floor: each line over
 // the pool has a surface of its own. If one of these loses its background, the lights take its contrast.
+// The PIN form is the exception now: its label is for screen readers only and the field and
+// its Unlock button are one joined row with a fill of their own, so it stands without a card
+// (lock-pin-card.browser.test.js holds every theme to that).
 test('every line over the Jazz Age lock screen pool sits on a surface of its own', () => {
   const css = fs.readFileSync(path.join(THEMES, 'jazz-age.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.match(css, /#view-lock \{\s*background:\s*url\(jazz-age-lamps\.svg\)[^;]*url\(jazz-age-lock\.svg\)[^;]*url\(jazz-age-curtain\.svg\)[^;]*;\s*background-blend-mode: normal, multiply, normal;/, 'the lock stage moved');
@@ -450,7 +453,7 @@ test('every line over the Jazz Age lock screen pool sits on a surface of its own
     assert.ok(rule.includes(sel), sel + ' has no surface under the lock screen lights');
   }
   assert.match(rule, /background: #[0-9A-Fa-f]{6};/, 'the lock screen text surfaces are not opaque');
-  assert.match(css, /#view-lock \.stack \{[^}]*background: rgba\(22, 16, 14, 0\.9\d\)/, 'the PIN form lost its card');
+  assert.doesNotMatch(css, /#view-lock \.stack \{[^}]*background:/, 'the PIN form has a card again, framing its row a second time');
 });
 
 // Turnstile's wall shows behind hints, and its mosaic is the fill of real lettering on two

@@ -33,7 +33,7 @@ function page({ locked = false, details = true } = {}) {
   const ctx = {
     t: (s) => s, enabled: true, locked, browse: button(), titleButton: button(), feedToggle: button(), entry: button(),
     directory, feedCloseTimer: null, root: { hidden: false },
-    isLocked: () => ctx.locked, disconnect() {}, updateBackup() {}, positionDirectory() {}, chat: { sync() {} },
+    isLocked: () => ctx.locked, disconnect() {}, updateBackup() {}, positionDirectory() {}, restStreamSearch() {}, chat: { sync() {} },
     discover() { calls.discover++; },
     details: details ? { close() { calls.closeDetails++; }, toggle() { calls.toggleDetails++; } } : null,
     document: { documentElement: { classList: { toggle() {} }, style: {} }, body: { append() {} } },
