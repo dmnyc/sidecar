@@ -105,7 +105,6 @@
   "Dismiss": "بند کریں",
   "Read the guide →": "گائیڈ پڑھیں ←",
   "Switching accounts?": "اکاؤنٹ بدل رہے ہیں؟",
-  "Clients keep using the account you logged in with. Reload the page or log out and back in to switch accounts.": "کلائنٹس اسی اکاؤنٹ کو استعمال کرتے رہتے ہیں جس سے آپ نے لاگ اِن کیا تھا۔ اکاؤنٹ بدلنے کے لیے صفحہ ری لوڈ کریں یا لاگ آؤٹ کر کے دوبارہ لاگ اِن کریں۔",
   "See what's new →": "نیا کیا ہے دیکھیں ←",
   "Updated to {{version}}": "{{version}} پر اپ ڈیٹ ہو گیا",
   "Wear it": "لگائیں",
@@ -433,10 +432,8 @@
   "the active account": "فعال اکاؤنٹ",
   "{{host}} is signing in as {{bound}}. To use {{active}} instead:": "{{host}} {{bound}} کے طور پر سائن اِن ہو رہی ہے۔ اس کے بجائے {{active}} استعمال کرنے کے لیے:",
   "Detach {{host}}": "{{host}} کو الگ کریں",
-  "Detached. Sign out of {{host}} and back in as {{name}}.": "الگ ہو گیا۔ {{host}} سے سائن آؤٹ کریں اور {{name}} کے طور پر دوبارہ سائن اِن کریں۔",
   "Switch {{host}}": "{{host}} کو تبدیل کریں",
   "Detach the site below.": "نیچے دی گئی سائٹ کو الگ کریں۔",
-  "On {{host}}, sign out and sign back in.": "{{host}} پر سائن آؤٹ کریں اور دوبارہ سائن اِن کریں۔",
   "More than one account has signed in here, so Sidecar asks who is posting each time. Remove one to stop.": "یہاں ایک سے زیادہ اکاؤنٹس سائن اِن ہو چکے ہیں، اس لیے Sidecar ہر بار پوچھتا ہے کہ کون پوسٹ کر رہا ہے۔ اسے روکنے کے لیے ایک کو ہٹا دیں۔",
   "Remove from this site": "اس سائٹ سے ہٹائیں",
   "{{name}} removed from {{host}}": "{{name}} کو {{host}} سے ہٹا دیا گیا",
@@ -3044,5 +3041,8 @@
   "Sign in to Nostr apps with no password, just your key. Click the Sidecar icon in your toolbar whenever a site asks.": "Nostr ایپس میں پاس ورڈ کے بغیر، صرف اپنی کلید سے سائن اِن کریں۔ جب بھی کوئی سائٹ پوچھے، ٹول بار میں Sidecar آئیکن پر کلک کریں۔",
   "Sidecar needs permission to work on websites. Without it, apps can't see your signer.": "Sidecar کو ویب سائٹس پر کام کرنے کی اجازت چاہیے۔ اس کے بغیر ایپس آپ کا سائنر نہیں دیکھ سکتیں۔",
   "Find Nostr apps": "Nostr ایپس تلاش کریں",
-  "Find a wallet": "بٹوہ تلاش کریں"
+  "Find a wallet": "بٹوہ تلاش کریں",
+  "Detached. On {{host}}, switch to {{name}} or sign in with it.": "الگ ہو گیا۔ {{host}} پر {{name}} پر سوئچ کریں یا اس سے سائن اِن کریں۔",
+  "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "کلائنٹس اسی اکاؤنٹ کو استعمال کرتے رہتے ہیں جس سے آپ نے لاگ اِن کیا تھا۔ سائٹ پر اکاؤنٹ بدلیں یا وہاں دوبارہ سائن اِن کریں۔ کچھ سائٹس کو صرف ری لوڈ کرنا کافی ہے۔",
+  "On {{host}}, switch to {{name}} or sign in with it.": "{{host}} پر {{name}} پر سوئچ کریں یا اس سے سائن اِن کریں۔"
 }

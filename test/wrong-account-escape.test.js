@@ -323,7 +323,7 @@ test('detach always throws — it never returns to the signer', async () => {
 test('the detach error names the host and the account to reconnect as', async () => {
   const { threw } = await runDetach({ target: PK_B });
   assert.match(threw.message, new RegExp(HOST));
-  assert.match(threw.message, /sign out and back in as/i);
+  assert.match(threw.message, /switch to .* or sign in with it/i);
   assert.match(threw.message, /Acct b/);
 });
 
@@ -463,7 +463,7 @@ test('the lede does not pre-announce the reconnect instruction', () => {
   // which the lede can't do. Saying it twice is what made this three lines deep.
   const lede = sidepanelJs.match(/menu-lede', textContent: t\('([^']*)'\)/);
   assert.ok(lede, 'the merged menu carries the lede');
-  assert.ok(!/sign out/i.test(lede[1]), 'reconnect instruction belongs in the toast');
+  assert.ok(!/sign (out|in with)/i.test(lede[1]), 'reconnect instruction belongs in the toast');
 });
 
 test('a settled detach toasts the reconnect instruction in Sidecar', () => {
@@ -473,15 +473,14 @@ test('a settled detach toasts the reconnect instruction in Sidecar', () => {
   const blk = fn.match(/if \(action === 'detach'\) \{[\s\S]*?\n {4}\}/g) || [];
   const toastBlk = blk.find((b) => /toast\(/.test(b));
   assert.ok(toastBlk, 'decideApproval should toast after a detach');
-  assert.match(toastBlk, /Sign out of/);
-  assert.match(toastBlk, /back in as/);
+  assert.match(toastBlk, /switch to \{\{name\}\} or sign in with it/);
   assert.match(toastBlk, /detachPubkey/, 'should name the account that was picked');
 });
 
 test('the detach toast reads the same as the Settings route', () => {
   // switchSiteModal already toasts this. Two wordings for one outcome is how the same fix
   // starts looking like two different features. One key, so the two also stay one translation.
-  const uses = sidepanelJs.match(/t\('Detached\. Sign out of \{\{host\}\} and back in as \{\{name\}\}\.'/g) || [];
+  const uses = sidepanelJs.match(/t\('Detached\. On \{\{host\}\}, switch to \{\{name\}\} or sign in with it\.'/g) || [];
   assert.equal(uses.length, 2, 'switchSiteModal and decideApproval both toast the same key');
 });
 

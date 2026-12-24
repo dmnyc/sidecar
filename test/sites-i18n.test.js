@@ -28,7 +28,7 @@ test('the permission tiers and the activity kind names reach the translators', (
 test('sentences around a host or a name are single templates', () => {
   for (const tpl of [
     "t('Signs in as {{name}}'", "t('Switch {{host}} to the active account'", "t('Detach {{host}}'",
-    "t('On {{host}}, sign out and sign back in.'", "t('{{name}} removed from {{host}}'",
+    "t('On {{host}}, switch to {{name}} or sign in with it.'", "t('{{name}} removed from {{host}}'",
     "t('{{host}} is signing in as {{bound}}. To use {{active}} instead:'", "t('Signed {{what}}'",
   ]) assert.ok(bare.includes(tpl), tpl + ' is missing');
   assert.match(bare, /tn\('\{\{count\}\} account has signed in here', '\{\{count\}\} accounts have signed in here'/);

@@ -99,7 +99,6 @@
   "Dismiss": "Dispensar",
   "Read the guide →": "Ler o guia →",
   "Switching accounts?": "Trocar de conta?",
-  "Clients keep using the account you logged in with. Reload the page or log out and back in to switch accounts.": "Os clientes continuam usando a conta com a qual você entrou. Recarregue a página ou saia e entre novamente para trocar de conta.",
   "See what's new →": "Ver novidades →",
   "Updated to {{version}}": "Atualizado para {{version}}",
   "Wear it": "Aplicar",
@@ -397,10 +396,8 @@
   "the active account": "a conta ativa",
   "{{host}} is signing in as {{bound}}. To use {{active}} instead:": "{{host}} entra como {{bound}}. Para usar {{active}} no lugar:",
   "Detach {{host}}": "Desvincular {{host}}",
-  "Detached. Sign out of {{host}} and back in as {{name}}.": "Desvinculado. Saia de {{host}} e entre novamente como {{name}}.",
   "Switch {{host}}": "Trocar {{host}}",
   "Detach the site below.": "Desvincule o site abaixo.",
-  "On {{host}}, sign out and sign back in.": "Em {{host}}, saia e entre novamente.",
   "More than one account has signed in here, so Sidecar asks who is posting each time. Remove one to stop.": "Mais de uma conta entrou aqui, então o Sidecar pergunta quem está publicando a cada vez. Remova uma para deixar de perguntar.",
   "Remove from this site": "Remover deste site",
   "{{name}} removed from {{host}}": "{{name}} removido de {{host}}",
@@ -3151,5 +3148,8 @@
   "Sign in to Nostr apps with no password, just your key. Click the Sidecar icon in your toolbar whenever a site asks.": "Entre em apps Nostr sem senha, apenas com sua chave. Clique no ícone do Sidecar na barra de ferramentas quando um site solicitar.",
   "Sidecar needs permission to work on websites. Without it, apps can't see your signer.": "O Sidecar precisa de permissão para funcionar nos sites. Sem ela, os apps não conseguem ver seu assinador.",
   "Find Nostr apps": "Encontrar apps Nostr",
-  "Find a wallet": "Encontrar uma carteira"
+  "Find a wallet": "Encontrar uma carteira",
+  "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Desvinculado. Em {{host}}, troque para {{name}} ou entre com essa conta.",
+  "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "Os clientes continuam usando a conta com a qual você entrou. Troque de conta no site ou entre novamente nele. Em alguns sites, basta recarregar.",
+  "On {{host}}, switch to {{name}} or sign in with it.": "Em {{host}}, troque para {{name}} ou entre com essa conta."
 }

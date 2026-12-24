@@ -99,7 +99,6 @@
   "Dismiss": "Fermer",
   "Read the guide →": "Lire le guide →",
   "Switching accounts?": "Changer de compte ?",
-  "Clients keep using the account you logged in with. Reload the page or log out and back in to switch accounts.": "Les clients continuent d’utiliser le compte avec lequel vous vous êtes connecté. Rechargez la page ou déconnectez-vous puis reconnectez-vous pour changer de compte.",
   "See what's new →": "Voir les nouveautés →",
   "Updated to {{version}}": "Mis à jour vers {{version}}",
   "Wear it": "Appliquer",
@@ -397,10 +396,8 @@
   "the active account": "le compte actif",
   "{{host}} is signing in as {{bound}}. To use {{active}} instead:": "{{host}} se connecte en tant que {{bound}}. Pour utiliser {{active}} à la place :",
   "Detach {{host}}": "Dissocier {{host}}",
-  "Detached. Sign out of {{host}} and back in as {{name}}.": "Dissocié. Déconnectez-vous de {{host}} et reconnectez-vous en tant que {{name}}.",
   "Switch {{host}}": "Changer {{host}}",
   "Detach the site below.": "Dissociez le site ci-dessous.",
-  "On {{host}}, sign out and sign back in.": "Sur {{host}}, déconnectez-vous puis reconnectez-vous.",
   "More than one account has signed in here, so Sidecar asks who is posting each time. Remove one to stop.": "Plusieurs comptes se sont connectés ici ; Sidecar demande donc à chaque fois qui publie. Supprimez-en un pour ne plus avoir cette question.",
   "Remove from this site": "Retirer de ce site",
   "{{name}} removed from {{host}}": "{{name}} retiré de {{host}}",
@@ -3151,5 +3148,8 @@
   "Sign in to Nostr apps with no password, just your key. Click the Sidecar icon in your toolbar whenever a site asks.": "Connectez-vous aux applications Nostr sans mot de passe, avec votre clé. Cliquez sur l’icône Sidecar dans la barre d’outils lorsqu’un site le demande.",
   "Sidecar needs permission to work on websites. Without it, apps can't see your signer.": "Sidecar a besoin d’une autorisation pour fonctionner sur les sites web. Sans elle, les applications ne peuvent pas voir votre signataire.",
   "Find Nostr apps": "Trouver des applications Nostr",
-  "Find a wallet": "Trouver un portefeuille"
+  "Find a wallet": "Trouver un portefeuille",
+  "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Dissocié. Sur {{host}}, passez à {{name}} ou connectez-vous avec ce compte.",
+  "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "Les clients continuent d’utiliser le compte avec lequel vous vous êtes connecté. Changez de compte sur le site ou reconnectez-vous-y. Pour certains sites, il suffit de recharger la page.",
+  "On {{host}}, switch to {{name}} or sign in with it.": "Sur {{host}}, passez à {{name}} ou connectez-vous avec ce compte."
 }

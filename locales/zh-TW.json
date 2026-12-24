@@ -104,7 +104,6 @@
   "Dismiss": "關閉",
   "Read the guide →": "閱讀指南 →",
   "Switching accounts?": "要切換帳號嗎？",
-  "Clients keep using the account you logged in with. Reload the page or log out and back in to switch accounts.": "用戶端會繼續使用您登入時的帳號。要切換帳號，請重新載入頁面，或登出後再登入。",
   "See what's new →": "查看新功能 →",
   "Updated to {{version}}": "已更新至 {{version}}",
   "Wear it": "套用",
@@ -432,10 +431,8 @@
   "the active account": "使用中的帳號",
   "{{host}} is signing in as {{bound}}. To use {{active}} instead:": "{{host}} 目前以 {{bound}} 登入。若要改用 {{active}}：",
   "Detach {{host}}": "解除 {{host}} 的綁定",
-  "Detached. Sign out of {{host}} and back in as {{name}}.": "已解除綁定。請登出 {{host}}，再以 {{name}} 重新登入。",
   "Switch {{host}}": "切換 {{host}}",
   "Detach the site below.": "請先解除下方網站的綁定。",
-  "On {{host}}, sign out and sign back in.": "請在 {{host}} 登出後重新登入。",
   "More than one account has signed in here, so Sidecar asks who is posting each time. Remove one to stop.": "已有多個帳號在此登入，因此 Sidecar 每次都會詢問由誰發文。移除其中一個即可停止詢問。",
   "Remove from this site": "從此網站移除",
   "{{name}} removed from {{host}}": "已將 {{name}} 從 {{host}} 移除",
@@ -2937,5 +2934,8 @@
   "Sign in to Nostr apps with no password, just your key. Click the Sidecar icon in your toolbar whenever a site asks.": "登入 Nostr 應用程式不需要密碼，只要您的金鑰。每當網站提出要求時，點一下工具列中的 Sidecar 圖示。",
   "Sidecar needs permission to work on websites. Without it, apps can't see your signer.": "Sidecar 需要在網站上運作的權限。沒有它，應用程式就看不到您的簽署工具。",
   "Find Nostr apps": "尋找 Nostr 應用程式",
-  "Find a wallet": "尋找錢包"
+  "Find a wallet": "尋找錢包",
+  "Detached. On {{host}}, switch to {{name}} or sign in with it.": "已解除綁定。請在 {{host}} 切換到 {{name}}，或以該帳號登入。",
+  "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "用戶端會繼續使用您登入時的帳號。請在網站上切換帳號，或重新登入。有些網站只需重新載入。",
+  "On {{host}}, switch to {{name}} or sign in with it.": "請在 {{host}} 切換到 {{name}}，或以該帳號登入。"
 }

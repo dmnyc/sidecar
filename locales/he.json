@@ -106,7 +106,6 @@
   "Dismiss": "סגירה",
   "Read the guide →": "קריאת המדריך ←",
   "Switching accounts?": "מחליפים חשבון?",
-  "Clients keep using the account you logged in with. Reload the page or log out and back in to switch accounts.": "לקוחות ממשיכים להשתמש בחשבון שאיתו התחברתם. טענו מחדש את הדף, או התנתקו והתחברו שוב, כדי להחליף חשבון.",
   "See what's new →": "מה חדש ←",
   "Updated to {{version}}": "עודכן לגרסה {{version}}",
   "Wear it": "החלה",
@@ -434,10 +433,8 @@
   "the active account": "החשבון הפעיל",
   "{{host}} is signing in as {{bound}}. To use {{active}} instead:": "{{host}} מתחבר בתור {{bound}}. כדי להשתמש במקום זאת ב-{{active}}:",
   "Detach {{host}}": "ניתוק {{host}}",
-  "Detached. Sign out of {{host}} and back in as {{name}}.": "נותק. התנתקו מ-{{host}} והתחברו שוב בתור {{name}}.",
   "Switch {{host}}": "החלפת {{host}}",
   "Detach the site below.": "נתקו את האתר שלמטה.",
-  "On {{host}}, sign out and sign back in.": "ב-{{host}}, התנתקו והתחברו שוב.",
   "More than one account has signed in here, so Sidecar asks who is posting each time. Remove one to stop.": "יותר מחשבון אחד התחבר לכאן, ולכן Sidecar שואל מי מפרסם בכל פעם. הסירו אחד כדי להפסיק.",
   "Remove from this site": "הסרה מהאתר הזה",
   "{{name}} removed from {{host}}": "{{name}} הוסר מ-{{host}}",
@@ -3151,5 +3148,8 @@
   "Sign in to Nostr apps with no password, just your key. Click the Sidecar icon in your toolbar whenever a site asks.": "התחברו לאפליקציות Nostr בלי סיסמה, רק עם המפתח שלכם. לחצו על סמל Sidecar בסרגל הכלים בכל פעם שאתר מבקש.",
   "Sidecar needs permission to work on websites. Without it, apps can't see your signer.": "Sidecar צריך הרשאה לפעול באתרים. בלעדיה, אפליקציות לא יכולות לראות את החותם שלכם.",
   "Find Nostr apps": "חיפוש אפליקציות Nostr",
-  "Find a wallet": "חיפוש ארנק"
+  "Find a wallet": "חיפוש ארנק",
+  "Detached. On {{host}}, switch to {{name}} or sign in with it.": "נותק. ב-{{host}}, עברו אל {{name}} או התחברו עם החשבון הזה.",
+  "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "לקוחות ממשיכים להשתמש בחשבון שאיתו התחברתם. החליפו חשבון באתר או התחברו שם שוב. באתרים מסוימים מספיק לטעון מחדש.",
+  "On {{host}}, switch to {{name}} or sign in with it.": "ב-{{host}}, עברו אל {{name}} או התחברו עם החשבון הזה."
 }

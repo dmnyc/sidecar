@@ -2656,8 +2656,8 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
         syncRelaxBadge();
         const tgt = st.accounts.find((a) => a.pubkey === target);
         throw new Error(
-          'Detached ' + host + '. Sign out and back in as ' + ((tgt && tgt.name) || 'that account') +
-          ' — the site is still using the old identity.'
+          'Detached ' + host + '. Switch to ' + ((tgt && tgt.name) || 'that account') +
+          ' there or sign in with it — the site is still using the old identity.'
         );
       }
 

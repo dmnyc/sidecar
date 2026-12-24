@@ -105,7 +105,6 @@
   "Dismiss": "Kapat",
   "Read the guide →": "Rehberi oku →",
   "Switching accounts?": "Hesap mı değiştiriyorsunuz?",
-  "Clients keep using the account you logged in with. Reload the page or log out and back in to switch accounts.": "İstemciler, giriş yaptığınız hesabı kullanmaya devam eder. Hesap değiştirmek için sayfayı yeniden yükleyin veya oturumu kapatıp yeniden açın.",
   "See what's new →": "Yenilikleri gör →",
   "Updated to {{version}}": "{{version}} sürümüne güncellendi",
   "Wear it": "Giy",
@@ -433,10 +432,8 @@
   "the active account": "etkin hesap",
   "{{host}} is signing in as {{bound}}. To use {{active}} instead:": "{{host}}, {{bound}} olarak oturum açıyor. Onun yerine {{active}} ile devam etmek için:",
   "Detach {{host}}": "{{host}} sitesini ayır",
-  "Detached. Sign out of {{host}} and back in as {{name}}.": "Ayrıldı. {{host}} oturumunu kapatıp {{name}} olarak yeniden açın.",
   "Switch {{host}}": "{{host}} sitesini geçir",
   "Detach the site below.": "Aşağıdaki siteyi ayırın.",
-  "On {{host}}, sign out and sign back in.": "{{host}} sitesinde oturumu kapatıp yeniden açın.",
   "More than one account has signed in here, so Sidecar asks who is posting each time. Remove one to stop.": "Burada birden fazla hesap oturum açtığı için Sidecar her seferinde kimin paylaşım yaptığını sorar. Durdurmak için birini kaldırın.",
   "Remove from this site": "Bu siteden kaldır",
   "{{name}} removed from {{host}}": "{{name}}, {{host}} sitesinden kaldırıldı",
@@ -3044,5 +3041,8 @@
   "Sign in to Nostr apps with no password, just your key. Click the Sidecar icon in your toolbar whenever a site asks.": "Nostr uygulamalarında parola olmadan, yalnızca anahtarınızla oturum açın. Bir site istediğinde araç çubuğunuzdaki Sidecar simgesine tıklayın.",
   "Sidecar needs permission to work on websites. Without it, apps can't see your signer.": "Sidecar’ın web sitelerinde çalışmak için izne ihtiyacı var. İzin olmadan uygulamalar imzalayıcınızı göremez.",
   "Find Nostr apps": "Nostr uygulamaları bul",
-  "Find a wallet": "Cüzdan bul"
+  "Find a wallet": "Cüzdan bul",
+  "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Ayrıldı. {{host}} sitesinde {{name}} hesabına geçin veya o hesapla oturum açın.",
+  "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "İstemciler, giriş yaptığınız hesabı kullanmaya devam eder. Sitede hesabı değiştirin veya orada yeniden oturum açın. Bazı siteler için yeniden yüklemek yeterlidir.",
+  "On {{host}}, switch to {{name}} or sign in with it.": "{{host}} sitesinde {{name}} hesabına geçin veya o hesapla oturum açın."
 }

@@ -4607,7 +4607,7 @@
         h('p', {
           className: 'switch-tip-body',
           textContent:
-            t('Clients keep using the account you logged in with. Reload the page or log out and back in to switch accounts.'),
+            t('Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.'),
         }),
         guideLink,
         x,
@@ -17399,7 +17399,7 @@
 
   // Explain + confirm switching a site from its bound account to the active one.
   // Detaching alone isn't enough — the web client caches the old pubkey, so the
-  // user must sign out and back in for Sidecar to re-bind it.
+  // user must switch to the account there or sign in with it for Sidecar to re-bind it.
   function switchSiteModal(host, boundAcct, active) {
     const activeName = active ? displayName(active) : t('the active account');
     openModal((modal) => {
@@ -17415,7 +17415,7 @@
       go.addEventListener('click', async () => {
         await call({ type: 'SIDECAR_CLEAR_BINDING', host });
         closeModal();
-        toast(t('Detached. Sign out of {{host}} and back in as {{name}}.', { host, name: activeName }), 'success');
+        toast(t('Detached. On {{host}}, switch to {{name}} or sign in with it.', { host, name: activeName }), 'success');
         renderActivity();
       });
       modal.append(
@@ -17423,7 +17423,7 @@
         p,
         h('ol', { className: 'restore-list' }, [
           h('li', { textContent: t('Detach the site below.') }),
-          h('li', { textContent: t('On {{host}}, sign out and sign back in.', { host }) }),
+          h('li', { textContent: t('On {{host}}, switch to {{name}} or sign in with it.', { host, name: activeName }) }),
         ]),
         h('div', { className: 'actions' }, [go, cancel])
       );
@@ -35891,7 +35891,7 @@
     if (action === 'detach') {
       const picked = (data.allAccounts || []).find((a) => a.pubkey === (opts && opts.detachPubkey));
       toast(
-        t('Detached. Sign out of {{host}} and back in as {{name}}.', { host: data.host, name: (picked && picked.name) || t('that account') }),
+        t('Detached. On {{host}}, switch to {{name}} or sign in with it.', { host: data.host, name: (picked && picked.name) || t('that account') }),
         'success'
       );
     } else if (action === 'disable_invoices' && data.host) {

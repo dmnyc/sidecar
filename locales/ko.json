@@ -104,7 +104,6 @@
   "Dismiss": "닫기",
   "Read the guide →": "가이드 읽기 →",
   "Switching accounts?": "계정을 전환하나요?",
-  "Clients keep using the account you logged in with. Reload the page or log out and back in to switch accounts.": "클라이언트는 로그인했던 계정을 계속 사용해요. 계정을 전환하려면 페이지를 새로고침하거나 로그아웃했다가 다시 로그인하세요.",
   "See what's new →": "새로운 기능 보기 →",
   "Updated to {{version}}": "{{version}} 버전으로 업데이트됨",
   "Wear it": "적용하기",
@@ -432,10 +431,8 @@
   "the active account": "활성 계정",
   "{{host}} is signing in as {{bound}}. To use {{active}} instead:": "{{host}}에서는 {{bound}} 계정으로 로그인 중이에요. 대신 {{active}} 계정을 사용하려면:",
   "Detach {{host}}": "분리: {{host}}",
-  "Detached. Sign out of {{host}} and back in as {{name}}.": "분리했어요. {{host}}에서 로그아웃한 뒤 {{name}} 계정으로 다시 로그인하세요.",
   "Switch {{host}}": "전환: {{host}}",
   "Detach the site below.": "아래에서 사이트를 분리하세요.",
-  "On {{host}}, sign out and sign back in.": "{{host}}에서 로그아웃한 뒤 다시 로그인하세요.",
   "More than one account has signed in here, so Sidecar asks who is posting each time. Remove one to stop.": "이 사이트에는 여러 계정이 로그인해서 Sidecar가 게시할 때마다 어떤 계정인지 물어봐요. 하나를 제거하면 멈춰요.",
   "Remove from this site": "이 사이트에서 제거",
   "{{name}} removed from {{host}}": "{{host}}에서 {{name}} 계정을 제거했어요",
@@ -2937,5 +2934,8 @@
   "Sign in to Nostr apps with no password, just your key. Click the Sidecar icon in your toolbar whenever a site asks.": "비밀번호 없이 내 키만으로 Nostr 앱에 로그인하세요. 사이트에서 요청할 때마다 도구 모음의 Sidecar 아이콘을 클릭하세요.",
   "Sidecar needs permission to work on websites. Without it, apps can't see your signer.": "Sidecar가 웹사이트에서 작동하려면 권한이 필요해요. 권한이 없으면 앱이 내 서명기를 볼 수 없어요.",
   "Find Nostr apps": "Nostr 앱 찾기",
-  "Find a wallet": "지갑 찾기"
+  "Find a wallet": "지갑 찾기",
+  "Detached. On {{host}}, switch to {{name}} or sign in with it.": "분리했어요. {{host}}에서 {{name}} 계정으로 전환하거나 그 계정으로 로그인하세요.",
+  "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "클라이언트는 로그인했던 계정을 계속 사용해요. 사이트에서 계정을 전환하거나 다시 로그인하세요. 새로고침만 하면 되는 사이트도 있어요.",
+  "On {{host}}, switch to {{name}} or sign in with it.": "{{host}}에서 {{name}} 계정으로 전환하거나 그 계정으로 로그인하세요."
 }

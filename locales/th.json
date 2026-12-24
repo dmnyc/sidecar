@@ -104,7 +104,6 @@
   "Dismiss": "ปิดทิ้ง",
   "Read the guide →": "อ่านคู่มือ →",
   "Switching accounts?": "สลับบัญชี?",
-  "Clients keep using the account you logged in with. Reload the page or log out and back in to switch accounts.": "ไคลเอนต์จะใช้บัญชีที่ล็อกอินไว้ต่อไป โหลดหน้าใหม่ หรือออกจากระบบแล้วล็อกอินอีกครั้งเพื่อสลับบัญชี",
   "See what's new →": "ดูมีอะไรใหม่ →",
   "Updated to {{version}}": "อัปเดตเป็น {{version}} แล้ว",
   "Wear it": "ใช้ธีมนี้",
@@ -432,10 +431,8 @@
   "the active account": "บัญชีที่ใช้งานอยู่",
   "{{host}} is signing in as {{bound}}. To use {{active}} instead:": "{{host}} กำลังลงชื่อเข้าใช้ในนาม {{bound}} หากต้องการใช้ {{active}} แทน:",
   "Detach {{host}}": "แยก {{host}} ออก",
-  "Detached. Sign out of {{host}} and back in as {{name}}.": "แยกออกแล้ว ออกจากระบบ {{host}} แล้วลงชื่อเข้าใช้ใหม่ในนาม {{name}}",
   "Switch {{host}}": "สลับ {{host}}",
   "Detach the site below.": "แยกไซต์ด้านล่างออกก่อน",
-  "On {{host}}, sign out and sign back in.": "บน {{host}} ให้ออกจากระบบแล้วลงชื่อเข้าใช้ใหม่",
   "More than one account has signed in here, so Sidecar asks who is posting each time. Remove one to stop.": "มีมากกว่าหนึ่งบัญชีที่เคยลงชื่อเข้าใช้ที่นี่ Sidecar จึงถามทุกครั้งว่าใครเป็นผู้โพสต์ ลบบัญชีหนึ่งออกเพื่อให้เลิกถาม",
   "Remove from this site": "ลบออกจากไซต์นี้",
   "{{name}} removed from {{host}}": "ลบ {{name}} ออกจาก {{host}} แล้ว",
@@ -2937,5 +2934,8 @@
   "Sign in to Nostr apps with no password, just your key. Click the Sidecar icon in your toolbar whenever a site asks.": "ลงชื่อเข้าใช้แอป Nostr โดยไม่ต้องใช้รหัสผ่าน ใช้เพียงคีย์ของคุณ คลิกไอคอน Sidecar บนแถบเครื่องมือเมื่อใดก็ตามที่ไซต์ขอ",
   "Sidecar needs permission to work on websites. Without it, apps can't see your signer.": "Sidecar ต้องได้รับสิทธิ์เพื่อทำงานบนเว็บไซต์ หากไม่มี แอปจะมองไม่เห็นตัวลงนามของคุณ",
   "Find Nostr apps": "ค้นหาแอป Nostr",
-  "Find a wallet": "หากระเป๋าเงิน"
+  "Find a wallet": "หากระเป๋าเงิน",
+  "Detached. On {{host}}, switch to {{name}} or sign in with it.": "แยกออกแล้ว บน {{host}} ให้สลับไปที่ {{name}} หรือลงชื่อเข้าใช้ด้วยบัญชีนั้น",
+  "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "ไคลเอนต์จะใช้บัญชีที่ล็อกอินไว้ต่อไป สลับบัญชีบนไซต์หรือลงชื่อเข้าใช้ที่นั่นอีกครั้ง บางไซต์แค่โหลดใหม่ก็พอ",
+  "On {{host}}, switch to {{name}} or sign in with it.": "บน {{host}} ให้สลับไปที่ {{name}} หรือลงชื่อเข้าใช้ด้วยบัญชีนั้น"
 }

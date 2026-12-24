@@ -107,7 +107,6 @@
   "Dismiss": "Ukryj",
   "Read the guide →": "Przeczytaj przewodnik →",
   "Switching accounts?": "Zmieniasz konto?",
-  "Clients keep using the account you logged in with. Reload the page or log out and back in to switch accounts.": "Aplikacje klienckie nadal używają konta, na które się zalogowano. Odśwież stronę albo wyloguj się i zaloguj ponownie, aby zmienić konto.",
   "See what's new →": "Zobacz, co nowego →",
   "Updated to {{version}}": "Zaktualizowano do wersji {{version}}",
   "Wear it": "Zastosuj",
@@ -435,10 +434,8 @@
   "the active account": "aktywne konto",
   "{{host}} is signing in as {{bound}}. To use {{active}} instead:": "{{host}} loguje się jako {{bound}}. Aby zamiast tego użyć {{active}}:",
   "Detach {{host}}": "Odłącz {{host}}",
-  "Detached. Sign out of {{host}} and back in as {{name}}.": "Odłączono. Wyloguj się z {{host}} i zaloguj ponownie jako {{name}}.",
   "Switch {{host}}": "Przełącz {{host}}",
   "Detach the site below.": "Odłącz witrynę poniżej.",
-  "On {{host}}, sign out and sign back in.": "W {{host}} wyloguj się i zaloguj ponownie.",
   "More than one account has signed in here, so Sidecar asks who is posting each time. Remove one to stop.": "Na tej witrynie logowało się więcej niż jedno konto, więc Sidecar za każdym razem pyta, kto publikuje. Usuń jedno, aby to wyłączyć.",
   "Remove from this site": "Usuń z tej witryny",
   "{{name}} removed from {{host}}": "{{name}} usunięto z {{host}}",
@@ -3258,5 +3255,8 @@
   "Sign in to Nostr apps with no password, just your key. Click the Sidecar icon in your toolbar whenever a site asks.": "Loguj się w aplikacjach Nostr bez hasła, tylko swoim kluczem. Gdy witryna o to poprosi, kliknij ikonę Sidecar na pasku narzędzi.",
   "Sidecar needs permission to work on websites. Without it, apps can't see your signer.": "Sidecar potrzebuje uprawnienia do działania w witrynach. Bez niego aplikacje nie widzą twojego podpisującego.",
   "Find Nostr apps": "Znajdź aplikacje Nostr",
-  "Find a wallet": "Znajdź portfel"
+  "Find a wallet": "Znajdź portfel",
+  "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Odłączono. W {{host}} przełącz się na {{name}} lub zaloguj się na to konto.",
+  "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "Aplikacje klienckie nadal używają konta, na które się zalogowano. Przełącz konto w witrynie lub zaloguj się tam ponownie. Niektóre witryny wystarczy odświeżyć.",
+  "On {{host}}, switch to {{name}} or sign in with it.": "W {{host}} przełącz się na {{name}} lub zaloguj się na to konto."
 }
