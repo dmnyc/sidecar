@@ -272,9 +272,11 @@ test('A POLL AND ITS ATTACHMENTS ARE ONE OR THE OTHER', () => {
   assert.match(panelBare, /mediaBtn: \(\) => addBtn,/);
   // In preview mode the clauses compose with the preview hide.
   assert.match(panelBare, /addBtn\.classList\.toggle\('hidden', p \|\| !!draft\.poll\);/);
-  // The panel no longer offers a poll button (More options opens the full-size composer,
-  // which has a Poll tab); a poll already in a draft still shows its editor here.
-  assert.match(panelBare, /moreBtn\.classList\.toggle\('hidden', p \|\| !!draft\.poll \|\| !!replyTo\);/);
+  // The panel no longer offers a poll button (More options' last row opens the full-size
+  // composer, which has a Poll tab); a poll already in a draft still shows its editor here.
+  // More options itself stays under a poll and a reply, since sensitive, proof of work and
+  // the countdown apply to both: only Preview puts it away.
+  assert.match(panelBare, /moreMenu\.btn\.classList\.toggle\('hidden', p\);/);
   // And every way media changes repaints, so the excluded button never lingers.
   // paintPoll's own call moved with it; the media mutations still live in the panel.
   const inCore = (coreBare.match(/paintEitherOr\(\);/g) || []).length;
@@ -516,7 +518,7 @@ test('THE ALT SAVES WITH THE DRAFT, THROUGH THE REAL HANDLERS', async () => {
   vm.createContext(sandbox);
   const handlerSrc = onSaveBody[0].replace(/^onSave: /, '').replace(/,\s*$/, '');
   vm.runInContext(
-    'let receiptShown = false;\n' + persistFn[0] + '\n' + saveIntoFn[0] +
+    'let receiptShown = false, editSeq = 0, savedSeq = 0;\n' + persistFn[0] + '\n' + saveIntoFn[0] +
     '\nfunction scheduleSave() { return persistDraft(); }' +
     '\nconst onSaveHandler = ' + handlerSrc + ';' +
     '\nglobalThis.saveTheAlt = (v) => onSaveHandler(v);' +

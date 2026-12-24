@@ -51,6 +51,14 @@
     payDisableBtn: $('pay-disable-btn'),
   };
 
+  // A typed or pasted number as whole digits: the same rule as wholeNumber in sidepanel.js.
+  const DIGIT_ZEROS = [0x660, 0x6f0, 0x966, 0xe50];
+  const wholeNumber = (text) => text.replace(/\p{Nd}/gu, (d) => {
+    const c = d.charCodeAt(0);
+    const zero = DIGIT_ZEROS.find((z) => c >= z && c < z + 10);
+    return zero ? String(c - zero) : d;
+  }).trim().replace(/[.,\u066b]\d{1,2}$/, '').replace(/[^0-9]/g, '');
+
   // Same transport, same reason as sidepanel.js — see the long note on bg() there (#224).
   // A promise with no reject path plus an MV3 worker that dies at ~30s idle means a
   // request caught by the teardown never settles.
@@ -131,6 +139,9 @@
     if (d && d.secretWarning && d.secretWarning.direction === 'read-wallet') {
       return tSec('wants to read your wallet connection');
     }
+    if (d && d.secretWarning && d.secretWarning.direction === 'read-seed') {
+      return tSec('wants to read your wallet’s recovery phrase');
+    }
     if (d && d.method === 'signEvent') {
       const ev = d.params && (d.params.event || d.params);
       const label = ev && ev.kind != null ? kindLabels()[ev.kind] : null;
@@ -150,6 +161,22 @@
   const LARGE_SEND_WINDOW_MS = 15000;
   let largeArmed = false;
   let largeTimer = null;
+  // NOTHING BUT "NO" WORKS FOR A MOMENT after a card appears or changes. The next card puts its
+  // button where the last one's was, so the second half of a double-click used to answer a
+  // question nobody had read: 10 sats approved, then 4,999 with it. The same after the first
+  // press on a large payment and after "I understand", which are two decisions, not one
+  // double-click. A press during the wait starts a shorter one, so a held-down Enter never gets
+  // through. The buttons keep their look: graying them for 0.6 s on every card reads as a fault.
+  // Twin of the one in sidepanel.js.
+  const SETTLE_MS = 600;
+  let readyAt = Infinity; // set once this window has drawn its card
+  function settle() { readyAt = Date.now() + SETTLE_MS; }
+  function pressTooSoon() {
+    const now = Date.now();
+    if (now >= readyAt) return false;
+    if (readyAt !== Infinity) readyAt = Math.max(readyAt, now + SETTLE_MS / 2);
+    return true;
+  }
   const largeSendLimit = () => (data && Number.isFinite(data.largeSendSats) && data.largeSendSats >= 1 ? data.largeSendSats : LARGE_SEND_SATS);
   const isLargePayment = () => isPayment && data.amountSats != null && data.amountSats >= largeSendLimit();
   function paintPay() {
@@ -252,6 +279,27 @@
     if (range === 'replaceable') return tSec('Replaces your last event of this kind. Review carefully before approving.');
     if (range === 'addressable') return tSec('Replaces your earlier event with the same identifier. Review carefully before approving.');
     return tSec('Unrecognized event kind. Review carefully before approving.');
+  }
+  // WHAT A DELETION REACHES, in rows: how many things a kind 5 names, and which relays a Request
+  // to Vanish is for. Duplicated in sidepanel.js — same rows on both approval surfaces.
+  function deletionRows(ev, data) {
+    if (ev.kind === 5) return data.deletionCount ? [[tSec('Items to delete'), I18N.fmtNum(data.deletionCount)]] : [];
+    if (ev.kind !== 62) return [];
+    const relays = (Array.isArray(ev.tags) ? ev.tags : [])
+      .filter((x) => Array.isArray(x) && x[0] === 'relay' && x[1]).map((x) => String(x[1]));
+    if (!relays.length) return [];
+    return [[tSec('Relays'), relays.includes('ALL_RELAYS') ? tSec('All relays')
+      : clampText([...new Set(relays.map((r) => r.replace(/^wss?:\/\//i, '').replace(/\/$/, '')))].join(', '), 120)]];
+  }
+  // A trusted site past its hourly limit (manyDeletions, background.js).
+  function manyDeletionsWarning(data) {
+    if (!data.manyDeletions) return null;
+    return tSec('This site is deleting a lot. If you sign, it can delete {{max}} more before Sidecar asks again.',
+      { max: I18N.fmtNum(data.manyDeletions.max) });
+  }
+  function isVanish(data) {
+    const ev = data.method === 'signEvent' && data.params && (data.params.event || data.params);
+    return !!ev && ev.kind === 62;
   }
   // A kind 10040 says which web-of-trust services compute your scores. It is replaceable,
   // so the new list replaces every row of the old one: the card says what the new one
@@ -534,6 +582,7 @@
     if (kind === 'wallet') return tSec('a wallet connection');
     if (kind === 'signer') return tSec('a remote signer connection');
     if (kind === 'private-key') return tSec('a private key');
+    if (kind === 'seed') return tSec('a recovery phrase');
     return tSec('a secret');
   }
 
@@ -574,6 +623,8 @@
     ackBtn.className = 'destructive-warn-ack';
     ackBtn.textContent = tSec('I understand');
     ackBtn.addEventListener('click', () => {
+      if (pressTooSoon()) return;
+      settle();
       ackBtn.remove();
       const note = document.createElement('p');
       note.className = 'destructive-warn-unlocked';
@@ -627,6 +678,14 @@
         ));
         added = true;
       }
+    }
+    if (isVanish(data)) {
+      container.appendChild(buildDangerWarnBox(
+        tSec('This action erases data'),
+        tSec('Asks relays to delete all of your events. Make sure you intended this.'),
+        tSec('This can’t be undone.')
+      ));
+      added = true;
     }
     if (added) setLocked(true);
   }
@@ -736,10 +795,11 @@
       if (!unreadable && ev.kind === 10040) {
         trustProviderRows(ev).forEach(([k, v]) => rows.push(row(k, v)));
       }
+      if (!unreadable) deletionRows(ev, data).forEach(([k, v]) => rows.push(row(k, v)));
       els.preview.innerHTML = rows.join('');
       const authBox = !unreadable ? renderHttpAuthSummary(ev, data) : null;
       if (authBox) els.preview.appendChild(authBox);
-      const warning = unreadable ? unreadableWarning() : ((!data.destructive && trustEmptyWarning(ev)) || kindWarning(ev.kind));
+      const warning = unreadable ? unreadableWarning() : ((!data.destructive && trustEmptyWarning(ev)) || manyDeletionsWarning(data) || (ev.kind === 62 ? null : kindWarning(ev.kind)));
       if (warning) {
         const warn = document.createElement('div');
         warn.className = !unreadable && kindIsNote(ev.kind) ? 'kind-warn kind-note' : 'kind-warn';
@@ -797,6 +857,8 @@
         ackBtn.className = 'destructive-warn-ack';
         ackBtn.textContent = tSec('I understand');
         ackBtn.addEventListener('click', () => {
+          if (pressTooSoon()) return;
+          settle();
           ackBtn.remove();
           const note = document.createElement('p');
           note.className = 'destructive-warn-unlocked';
@@ -893,6 +955,7 @@
       case 'wallet': return hosts ? tSec('A wallet connection through {{hosts}}', { hosts }) : tSec('A wallet connection');
       case 'signer': return hosts ? tSec('A remote signer connection through {{hosts}}', { hosts }) : tSec('A remote signer connection');
       case 'private-key': return tSec('A private key');
+      case 'seed': return tSec('A recovery phrase');
       case 'sealed': return tSec('A sealed message');
       case 'link': return tSec('A link to {{host}}', { host: d.host });
       case 'list': return tn('A list of {{count}} item', 'A list of {{count}} items', d.count);
@@ -1121,6 +1184,11 @@
         tSec('Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.');
       els.decryptNote.classList.remove('hidden');
       els.allow.textContent = tSec('Allow');
+    } else if (data.secretWarning && data.secretWarning.direction === 'read-seed') {
+      els.decryptNote.textContent =
+        tSec('Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.');
+      els.decryptNote.classList.remove('hidden');
+      els.allow.textContent = tSec('Allow');
     }
 
     // Same honesty for WebLN reads: one Allow covers this site's balance/info/
@@ -1193,6 +1261,14 @@
         const label = els.unlock.querySelector('label');
         if (label) label.textContent = t('Enter your PIN or passphrase: first unlock since your browser started');
       }
+      // Just updated: that is what locked it, so that is the reason given. The worker keeps
+      // the version until the first unlock (UPDATED_UNLOCK_KEY in background.js). Mirrors
+      // the panel's approval card.
+      chrome.storage.local.get('unlockAfterUpdate').then((o) => {
+        const v = o && o.unlockAfterUpdate;
+        const label = els.unlock.querySelector('label');
+        if (v && label) label.textContent = t('Sidecar updated to {{version}}. Enter your PIN or passphrase to continue.', { version: v });
+      }).catch(() => {});
       setTimeout(() => els.pin.focus(), 50);
     }
 
@@ -1207,6 +1283,12 @@
       const suggested = data.amountSats != null ? Math.max(data.amountSats * 5, 5000) : 5000;
       els.budgetAmount.value = String(suggested);
       els.budgetAmount.disabled = true;
+      // Whole sats only, capped, as in the panel (see wholeNumber in sidepanel.js).
+      els.budgetAmount.addEventListener('input', () => {
+        const v = wholeNumber(els.budgetAmount.value);
+        const capped = v && String(Math.min(parseInt(v, 10), 100000000));
+        if (capped !== els.budgetAmount.value) els.budgetAmount.value = capped;
+      });
       els.rememberBudget.addEventListener('change', () => {
         els.budgetAmount.disabled = !els.rememberBudget.checked;
         if (els.rememberBudget.checked) els.budgetAmount.focus();
@@ -1420,10 +1502,12 @@
     const rows = (accts, chosenPk_, onPick, group) => {
       const g = document.createElement('div');
       g.className = 'acct-menu-group';
-      const head = document.createElement('div');
-      head.className = 'acct-menu-head';
-      head.textContent = group;
-      g.append(head);
+      if (group) {
+        const head = document.createElement('div');
+        head.className = 'acct-menu-head';
+        head.textContent = group;
+        g.append(head);
+      }
       accts.forEach((a) => {
         const isChosen = chosenPk_ != null && a.pubkey === chosenPk_;
         const row = document.createElement('button');
@@ -1453,12 +1537,18 @@
     // stays open.
     if (list.length && detachTargets !== 'ALL') {
       els.switchMenu.append(rows(list, chosenPk, (a) => {
-        chosenPubkey = a.pubkey === data.activePubkey ? null : a.pubkey;
+        if (isPayment && data.payerPubkey) {
+          // Paying from this account; the card's own account is "no pick".
+          payFrom = a.pubkey === data.payerPubkey ? null : a.pubkey;
+          els.bindPayerBox.checked = false;
+        } else {
+          chosenPubkey = a.pubkey === data.activePubkey ? null : a.pubkey;
+        }
         els.switchMenu.classList.add('hidden');
         buildAccountCapsule();
         renderGraduated();
         renderRelaxHint();
-      }, tSec('Signed in here')));
+      }, isPayment ? '' : tSec('Signed in here'))); // the accounts to pay from need no heading, as in the panel
     }
     // Group 2 — the detach escape. Choosing cancels the request and makes that
     // account active; the background throws, so this never signs.
@@ -1514,6 +1604,7 @@
   }
 
   async function decide(action, opts) {
+    if (action !== 'reject' && action !== 'disable_invoices' && pressTooSoon()) return;
     els.error.textContent = '';
     els.pinError.textContent = '';
     // The first press on a large payment only confirms. Before the unlock, so it cannot
@@ -1523,6 +1614,7 @@
       clearTimeout(largeTimer);
       largeTimer = setTimeout(() => { largeArmed = false; paintPay(); }, LARGE_SEND_WINDOW_MS);
       paintPay();
+      settle();
       return;
     }
     // Unlock first if needed. 'detach' is included even though it never signs — see
@@ -1669,6 +1761,7 @@
     }
     if (!resp || !resp.ok || !resp.data || !resp.data.needUnlock || data.needUnlock) return;
     data.needUnlock = true;
+    settle();
     els.unlock.classList.remove('hidden');
     setTimeout(() => els.pin.focus(), 50);
   }
@@ -1683,7 +1776,7 @@
       if (e.key === 'Enter' && !els.allow.disabled) els.allow.click();
     });
 
-  init().catch((e) => {
+  init().then(settle).catch((e) => {
     // A blank approval window is indistinguishable from a hung one. Say what happened and
     // leave a way out — the site's request is unaffected either way; it stays pending
     // until this window answers or closes.

@@ -26,6 +26,10 @@ html[data-theme] body.watch-page .compose-sheet.watch-sheet::before { content: n
 .watch-stats { grid-area: stats; }
 .watch-actions { grid-area: actions; justify-self: end; display: inline-flex; align-items: center; gap: 2px; }
 .watch-head #watch-x { position: static; flex-shrink: 0; width: 32px; height: 32px; margin: 0; }
+/* Back to the panel: the inverse of the panel's Watch in a tab, its icon turned around. */
+.watch-head #watch-to-panel { flex-shrink: 0; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; }
+.watch-head #watch-to-panel svg { width: 18px; height: 18px; display: block; }
+.watch-head #watch-to-panel[hidden] { display: none; }
 /* The bar's end: the lamp and its word, across from the logo. */
 .watch-page .compose-topbar .watch-cue { margin-inline-start: auto; height: 24px; }
 .watch-title {
@@ -88,6 +92,12 @@ html.reduce-balance-motion .watch-zap-total.stream-zap-counting, html.reduce-mot
 .watch-cue[data-kind="replay"] .stream-pilot, .watch-cue[data-kind="video"] .stream-pilot { display: none; }
 .watch-cue[data-kind="yule"] .stream-pilot { background: var(--gold); box-shadow: 0 0 6px var(--gold); }
 .watch-cue[data-kind="yule"] .stream-pilot::after { display: none; }
+/* A live stream that has ended (end-reel.js): the same lamp, unlit, as the panel's. */
+.watch-cue[data-kind="ended"] .stream-pilot {
+  background: radial-gradient(circle at 42% 35%, #5c2b2b 0%, #3b1517 45%, #1b0a0c 100%);
+  box-shadow: 0 0 0 1px #c8cbd04d, inset 0 1px 1px #e4e6e840, inset 0 -1px 2px #26040cc9;
+}
+.watch-cue[data-kind="ended"] .stream-pilot::after { opacity: .35; }
 /* 16:9 at the card's width, and never taller than the window leaves room for. */
 .watch-video {
   display: block; width: 100%; aspect-ratio: 16 / 9;
@@ -175,7 +185,9 @@ html.reduce-balance-motion .watch-chat { transition: none; }
   .watch-chat::before {
     content: ''; position: absolute; z-index: -1; pointer-events: none;
     inset-block: 0 -52px; inset-inline: 0; border-end-start-radius: 10px; border-end-end-radius: 10px;
-    background: linear-gradient(to top, rgba(0, 0, 0, 0.68), rgba(0, 0, 0, 0.42) 45%, rgba(0, 0, 0, 0));
+    /* Darkest under the newest messages, so text in the picture behind them does not run
+       into the words, and fading to nothing at the top as before. */
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.88), rgba(0, 0, 0, 0.76) 40%, rgba(0, 0, 0, 0.4) 72%, rgba(0, 0, 0, 0));
   }
   .watch-chat.is-out { transform: translateY(24px); }
   .watch-chat .stream-chat-log {
@@ -187,13 +199,11 @@ html.reduce-balance-motion .watch-chat { transition: none; }
   /* Newest at the foot, by the box to write in, and the column filling upward from there. */
   .watch-chat .stream-chat-log { display: flex; flex-direction: column; }
   .watch-chat .stream-chat-log > :first-child { margin-top: auto; }
-  /* One line per message where it fits: the name, bold, then what they said. */
-  .watch-chat .stream-chat-message { padding: 3px 0; font-size: 13px; line-height: 1.4; }
-  .watch-chat .stream-chat-head { display: inline; min-height: 0; margin-inline-end: 6px; }
-  .watch-chat .stream-chat-author { display: inline; }
-  .watch-chat .stream-chat-author { max-width: none; font-weight: 700; color: #fff; }
-  .watch-chat .stream-chat-author > .stream-chat-avatar, .watch-chat .stream-chat-author img { display: none; }
-  .watch-chat .stream-chat-time, .watch-chat .stream-chat-more { display: none; }
+  /* The panel's row: the avatar, the name and the time, with what they said beneath. */
+  .watch-chat .stream-chat-message { padding: 4px 0; }
+  .watch-chat .stream-chat-head { min-height: 24px; }
+  .watch-chat .stream-chat-author { font-weight: 700; color: #fff; }
+  .watch-chat .stream-chat-author > .stream-chat-avatar { background: rgba(255, 255, 255, 0.16); }
   /* A zap reads as a message does: who, then how much, then what they said, wrapping. */
   .watch-chat .stream-chat-zap .stream-chat-author { max-width: none; font-size: inherit; }
   .watch-chat .stream-chat-zap-amount { margin-inline-start: 6px; }
@@ -201,7 +211,6 @@ html.reduce-balance-motion .watch-chat { transition: none; }
   /* The top zappers, a row over the messages with no rule under it. */
   .watch-chat .stream-top-zappers { padding: 0 0 6px; border-bottom: 0; }
   .watch-chat .stream-top-zapper { text-shadow: none; }
-  .watch-chat .stream-chat-body { display: inline; margin: 0; -webkit-line-clamp: none; }
   .watch-chat .stream-chat-parent { display: block; font-size: 12px; color: var(--muted); }
   .watch-chat .stream-chat-reactions:not(:empty) { margin-top: 3px; }
   .watch-chat .stream-chat-media { margin-top: 3px; }
@@ -270,9 +279,10 @@ html.reduce-balance-motion .watch-chat { transition: none; }
   .watch-chat-host { max-width: none; }
   .watch-chat::before {
     inset-block: 0 -52px; inset-inline: -24px 0; border-radius: 0; border-start-end-radius: 10px; border-end-end-radius: 10px;
-    background: linear-gradient(to left, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.42) 65%, rgba(0, 0, 0, 0));
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 120px);
-    mask-image: linear-gradient(to bottom, transparent 0, #000 120px);
+    background: linear-gradient(to left, rgba(0, 0, 0, 0.88), rgba(0, 0, 0, 0.74) 65%, rgba(0, 0, 0, 0));
+    /* Soft at the top and deepening toward the newest messages at the foot. */
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.7) 120px, #000 60%);
+    mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.7) 120px, #000 60%);
   }
   /* Sliding, it is cut off at the picture's edge, not drawn on past it over the frame: the
      clip moves back by as much as the slide moves out, so its edge stays on the picture's. */
@@ -280,7 +290,7 @@ html.reduce-balance-motion .watch-chat { transition: none; }
   .watch-chat:dir(rtl) { clip-path: inset(-200px -200px -200px 0); }
   .watch-chat.is-out { transform: translateX(40px); clip-path: inset(-200px 40px -200px -200px); }
   .watch-chat.is-out:dir(rtl) { transform: translateX(-40px); clip-path: inset(-200px -200px -200px 40px); }
-  .watch-chat:dir(rtl)::before { background: linear-gradient(to right, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.42) 65%, rgba(0, 0, 0, 0)); border-radius: 0; border-start-start-radius: 10px; border-end-start-radius: 10px; }
+  .watch-chat:dir(rtl)::before { background: linear-gradient(to right, rgba(0, 0, 0, 0.88), rgba(0, 0, 0, 0.74) 65%, rgba(0, 0, 0, 0)); border-radius: 0; border-start-start-radius: 10px; border-end-start-radius: 10px; }
 }
 }
 /* Quick reactions, over the chat where the message was. */

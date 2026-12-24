@@ -56,7 +56,7 @@ test('other wallets are not mistaken for it', () => {
   }
 });
 
-function monitorHarness({ visible = 'visible', activeTab = 'wallet', pinnedHidden = true } = {}) {
+function monitorHarness({ visible = 'visible', activeTab = 'wallet', pinnedHidden = true, overviewRow = null } = {}) {
   const intervals = [];
   const refreshes = [];
   const ctx = {
@@ -65,7 +65,7 @@ function monitorHarness({ visible = 'visible', activeTab = 'wallet', pinnedHidde
     state: { locked: false },
     document: {
       visibilityState: visible,
-      querySelector: () => ({ dataset: { tab: activeTab } }),
+      querySelector: (q) => (q === '.overview-balance' ? overviewRow : { dataset: { tab: activeTab } }),
     },
     $: () => ({ classList: { contains: (c) => c === 'hidden' && pinnedHidden } }),
     setInterval: (fn, ms) => { intervals.push({ fn, ms }); return intervals.length; },
@@ -113,6 +113,8 @@ test('a tick refreshes only while a balance is on screen', () => {
   assert.equal(tick({}), 1, 'the Wallet tab is open');
   assert.equal(tick({ activeTab: 'activity', pinnedHidden: false }), 1, 'the pinned bar is showing');
   assert.equal(tick({ activeTab: 'activity', pinnedHidden: true }), 0, 'nothing shows a balance');
+  assert.equal(tick({ activeTab: 'accounts', overviewRow: { offsetParent: {} } }), 1, 'the Overview shows it');
+  assert.equal(tick({ activeTab: 'activity', overviewRow: { offsetParent: null } }), 0, 'the Overview is out of sight');
   assert.equal(tick({ visible: 'hidden' }), 0, 'the panel is hidden');
 });
 

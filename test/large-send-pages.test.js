@@ -114,7 +114,7 @@ test('prompt.js: the first press only confirms, before any PIN is asked for', ()
   const gate = decide.indexOf('isLargePayment() && !largeArmed');
   const unlock = decide.indexOf('data.needUnlock');
   assert.ok(gate !== -1 && unlock !== -1 && gate < unlock, 'the gate comes before the unlock');
-  assert.match(decide, /largeArmed = true;[\s\S]{0,200}paintPay\(\);\s*return;/);
+  assert.match(decide, /largeArmed = true;[\s\S]{0,200}paintPay\(\);\s*settle\(\);\s*return;/);
 });
 
 // ---- the panel's approval card --------------------------------------------------------

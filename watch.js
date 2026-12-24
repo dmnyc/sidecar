@@ -23,6 +23,7 @@
   const { t } = I18N;
   const $ = (id) => document.getElementById(id);
   const REQUEST_KEY = 'sidecar_watch_request';
+  const RETURN_KEY = 'sidecar_watch_return';
   const PLAYING_KEY = 'sidecar_watch_playing';
   const CHANNEL = 'sidecar-watch';
 
@@ -33,6 +34,8 @@
   const hostImage = $('watch-host-image');
   const yule = typeof SidecarYule !== 'undefined' ? SidecarYule : null;
   let hls = null, crackle = null, generation = 0, current = null;
+  // The end reel over the video (end-reel.js), and whether what plays has shown itself live.
+  let endReel = null, streamEnd = null, liveCast = false;
 
   function bg(message) {
     return new Promise((resolve) => {
@@ -105,7 +108,7 @@
   // closes or has nothing to play.
   let me = null, told = null;
   function tellPlaying() {
-    const playing = !!current && !video.paused && !video.ended;
+    const playing = !!current && !video.paused && !video.ended && !endReel?.shown;
     if (!me || told === (playing ? current.kind : false)) return;
     told = playing ? current.kind : false;
     chrome.storage.session.set({ [PLAYING_KEY]: { playing, tabId: me.id, windowId: me.windowId, kind: current ? current.kind : null, at: Date.now() } }).catch(() => {});
@@ -118,16 +121,26 @@
 
   function stop() {
     generation++;
+    endReel?.hide(); streamEnd?.reset(); liveCast = false;
     if (hls) { hls.destroy(); hls = null; }
     crackle?.stop();
     video.loop = false;
     video.pause(); video.removeAttribute('src'); video.load();
   }
 
+  function paintCue(kind) {
+    $('watch-cue-label').textContent = kind === 'ended' ? t('Ended') : kind === 'yule' ? t('Fireside') : kind === 'replay' ? t('Replay') : kind === 'live' ? t('Live') : t('Video');
+    $('watch-cue').dataset.kind = kind;    syncToPanel();
+  }
+  // Back to the panel, shown while there is something to hand back: not when nothing plays,
+  // and not once a live stream has ended, as the panel's Watch in a tab steps aside then.
+  function syncToPanel() {
+    const btn = $('watch-to-panel');
+    if (btn) btn.hidden = !current || $('watch-cue').dataset.kind === 'ended';
+  }
+
   function paintHead(req) {
-    const kind = req.kind;
-    $('watch-cue-label').textContent = kind === 'yule' ? t('Fireside') : kind === 'replay' ? t('Replay') : kind === 'live' ? t('Live') : t('Video');
-    $('watch-cue').dataset.kind = kind;
+    paintCue(req.kind);
     titleEl.textContent = req.title;
     document.title = t('{{title}} · Sidecar', { title: req.title });
     const href = SidecarStreams.httpsUrl(req.hostHref);
@@ -165,17 +178,50 @@
       if (run !== generation) return;
       if (loaded && Hls.isSupported()) {
         hls = new Hls({ enableWorker: false, backBufferLength: 30, maxBufferLength: 30 });
-        hls.on(Hls.Events.ERROR, (_, data) => { if (run === generation && data.fatal) message(t('Stream unavailable. Choose another stream or try again.')); });
+        hls.on(Hls.Events.ERROR, (_, data) => { if (run === generation && data.fatal) { message(t('Stream unavailable. Choose another stream or try again.')); streamEnd?.fail(); } });
+        // A live playlist, once seen, makes this a live stream, as in the panel (streams.js).
+        hls.on(Hls.Events.LEVEL_LOADED, (_, data) => { if (run === generation && data?.details?.live) liveCast = true; });
         hls.on(Hls.Events.MANIFEST_PARSED, begin);
         hls.loadSource(req.url); hls.attachMedia(video);
       } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
         video.src = req.url; begin();
       } else {
         message(loaded ? t('This browser cannot play this stream.') : t('Stream unavailable. Choose another stream or try again.'));
+        streamEnd?.fail();
       }
     });
   }
   video.addEventListener('playing', () => message(''));
+  video.addEventListener('error', () => {
+    if (!current || !video.error) return;
+    message(t('Stream unavailable. Choose another stream or try again.'));
+    streamEnd?.fail();
+  });
+  // The browser's own HLS reports a live stream as having no end.
+  video.addEventListener('durationchange', () => { if (current && video.duration === Infinity) liveCast = true; });
+
+  // THE END REEL (end-reel.js), as in the panel: a live stream that stops runs the reel in the
+  // spinner's place, and LIVE says Ended with its lamp out, until the stream comes back. Out
+  // of fullscreen and picture-in-picture first, where the video would hide the reel.
+  if (typeof SidecarEndReel !== 'undefined') {
+    endReel = SidecarEndReel.mount(video);
+    streamEnd = SidecarEndReel.watchEnd(video, {
+      live: () => !!current && liveCast,
+      onEnd: (why) => {
+        if (!current) return;
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        if (document.pictureInPictureElement === video) document.exitPictureInPicture().catch(() => {});
+        if (why !== 'failed') { paintCue('ended'); message(''); }
+        endReel.show();
+        tellPlaying();
+      },
+      onBack: () => {
+        endReel.hide();
+        if (current) paintCue(current.kind);
+        tellPlaying();
+      },
+    });
+  }
 
   // A stream's chat: its NIP-53 address and up to six wss:// relays it names.
   function readChat(raw) {
@@ -221,6 +267,7 @@
     host.hidden = true;
     video.hidden = true;
     message(t('Choose a stream in Sidecar’s panel, then Watch in a tab.'));
+    syncToPanel();
     window.SidecarWatchChat?.take(null);
     tellPlaying();
   }
@@ -263,6 +310,34 @@
       if (e.data && e.data.type === 'ping' && me) channel.postMessage({ type: 'here', tabId: me.id, windowId: me.windowId });
     });
   }
+
+  // WATCH IN THE PANEL: the way back. The panel opens (asked for before anything is awaited,
+  // since the browser allows it only in the click), the video goes to it in session storage
+  // as it came here, with its place if it has an end, and this tab closes, so one thing plays
+  // at a time. The panel takes it once, if it is under a minute old and for its own window
+  // (streams.js, takeReturn).
+  $('watch-to-panel').addEventListener('click', () => {
+    if (!current) return;
+    try {
+      if (chrome.sidePanel && chrome.sidePanel.open && me && me.windowId != null) chrome.sidePanel.open({ windowId: me.windowId }).catch(() => {});
+      else if (typeof browser !== 'undefined' && browser.sidebarAction) browser.sidebarAction.open().catch(() => {});
+    } catch (_) {}
+    const position = current.kind !== 'live' && Number.isFinite(video.duration) ? video.currentTime : 0;
+    const back = {
+      id: (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()) + Math.random(),
+      url: current.url, kind: current.kind, title: current.title, position,
+      address: current.chat && current.chat.address ? current.chat.address : '',
+      relays: current.chat && Array.isArray(current.chat.relays) ? current.chat.relays : [],
+      windowId: me ? me.windowId : null, at: Date.now(),
+    };
+    const done = () => {
+      stop();
+      clearPlaying();
+      if (me) chrome.tabs.remove(me.id, () => { void chrome.runtime.lastError; window.close(); });
+      else window.close();
+    };
+    chrome.storage.session.set({ [RETURN_KEY]: back }).then(done, done);
+  });
 
   $('watch-x').addEventListener('click', () => {
     stop();

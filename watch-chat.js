@@ -52,9 +52,16 @@
       } catch (e) { reject(e); }
     });
   }
-  const getPool = () => pool || (pool = new NT.SimplePool({
-    allowConnectingToRelay: (url) => (typeof globalThis.SidecarAllowRelay === 'function' ? globalThis.SidecarAllowRelay(url) : true),
-  }));
+  // A pool of relay connections that all close when the pool does (ws-guard.js).
+  function relayPool() {
+    const guard = globalThis.SidecarWsGuard;
+    const made = new NT.SimplePool({
+      websocketImplementation: guard?.impl(),
+      allowConnectingToRelay: (url) => (typeof globalThis.SidecarAllowRelay === 'function' ? globalThis.SidecarAllowRelay(url) : true),
+    });
+    return guard ? guard.tend(made) : made;
+  }
+  const getPool = () => pool || (pool = relayPool());
   const locked = () => !state || !!state.locked;
   const indexers = () => (self.SidecarRelayPolicy && self.SidecarRelayPolicy.INDEXER_RELAYS) || ['wss://purplepag.es'];
 
@@ -253,9 +260,7 @@
     let session = zapSessions.get(want);
     if (!session) { session = window.SidecarStreams.zapSession(); zapSessions.set(want, session); }
     const controller = new AbortController();
-    const zapPool = new NT.SimplePool({
-      allowConnectingToRelay: (url) => (typeof globalThis.SidecarAllowRelay === 'function' ? globalThis.SidecarAllowRelay(url) : true),
-    });
+    const zapPool = relayPool();
     const watch = zapWatch = { key: want, controller, pool: zapPool };
     const current = () => zapWatch === watch && !controller.signal.aborted;
     window.SidecarStreams.watchZaps({

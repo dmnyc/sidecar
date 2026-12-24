@@ -243,7 +243,7 @@ test('Radio UI wiring: dedicated badge status row, caret-safe filter selects, ic
   assert.match(css, /\.stream-category-icon\s*\{/);
   assert.match(css, /\.stream-category-label\s*\{[^}]*display:\s*none/);
   assert.match(css, /\.stream-radio-monogram\s*\{/);
-  assert.match(js, /\['music',t\('Music'\)\],\.\.\.\(radioCore\?\[\['radio',t\('Radio'\)\]\]:\[\]\)/);
+  assert.match(js, /\['music',t\('Music'\)\]\]:\[\]\),\.\.\.\(musicCore && radioCore\?\[\['radio',t\('Radio'\)\]\]:\[\]\)/);
   assert.match(js, /function categoryTabIcon\(/);
   assert.doesNotMatch(js, /\['stations', t\('Stations'\)\]/, 'Stations is the Radio tab now, not a chip in the Music filters');
   assert.match(js, /radioCore\.dedupeStations\(/);

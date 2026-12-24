@@ -166,8 +166,8 @@ test('the composer: the editor is a named text box, and the recipe’s fields an
     assert.ok(grip, 'each grip is not named for its item');
     assert.match((grip.n.description && grip.n.description.value) || '', /arrow keys/, 'the grip does not say the arrow keys move it');
     // An aria-* given to the shared element builder reaches the page (it once did not).
-    const disclose = ax.find('button', /Add image by link/);
-    assert.ok(disclose, 'no Add image by link');
+    const disclose = ax.find('button', /Or paste an image URL/);
+    assert.ok(disclose, 'no Or paste an image URL');
     assert.equal(ax.prop(disclose.n, 'expanded'), false, 'the disclosure does not say it is closed');
     assert.deepEqual(x.errors, []);
   } finally { x.close(); }

@@ -179,17 +179,27 @@ test('ONE TAB, AND IT IS THE RIGHT DRAFT', () => {
 
 test('the way in is an icon in the corner, in the slot Saved drafts uses, not on the tab bar', () => {
   // In the corner, in the slot the Saved drafts sheet keeps it in, with the folder one slot further in.
-  // The glyph is four corner brackets rather than an arrow, which reads as leaving the browser.
+  // The glyph is the pop-out, the box with an arrow leaving it that the player's Watch in a
+  // tab uses (it was four corner brackets until the two were made one), and the tab answers
+  // with the pop-in.
   assert.match(panelBare, /expand\.setAttribute\('aria-label', t\('Expand'\)\);/);
-  assert.match(panelBare, /expand\.append\(icon\('maximize'\)\);/);
+  assert.match(panelBare, /expand\.append\(icon\('popout'\)\);/);
   assert.match(panelBare, /className: 'modal-x compose-expand'/);
   assert.match(panelBare, /if \(expand\) modal\.append\(expand\);/);
   assert.ok(!/tabBar\.append\(expand\)/.test(panelBare), 'the expand control left the Write / Preview row');
-  // No arrow: four corner brackets, which are paths with no diagonal and no arrowhead.
-  const glyph = fs.readFileSync(path.join(ROOT, 'composer-core.js'), 'utf8').match(/^\s+maximize: '([^']*)'/m);
-  assert.ok(glyph, 'the maximize glyph is missing from ICONS');
-  assert.equal((glyph[1].match(/<path /g) || []).length, 4, 'four corners');
-  assert.ok(!/<line|<polyline|<polygon/.test(glyph[1]), 'an arrow has a shaft or a head; brackets are only corners');
+  const core = fs.readFileSync(path.join(ROOT, 'composer-core.js'), 'utf8');
+  const glyph = core.match(/^\s+popout: '([^']*)'/m);
+  assert.ok(glyph, 'the pop-out glyph is missing from ICONS');
+  assert.ok(/^\s+popin: '[^']*'/m.test(core), 'the pop-in glyph is missing from ICONS');
+  // The same drawing as the player's Watch in a tab, so the two read as one control.
+  const player = fs.readFileSync(path.join(ROOT, 'sidepanel.html'), 'utf8').match(/id="stream-watch-tab"[^>]*><svg[^>]*>([\s\S]*?)<\/svg>/);
+  assert.ok(player, 'the player has no Watch in a tab icon');
+  assert.equal(glyph[1].replace(/><\/path>/g, '/>'), player[1]);
+  // And the music player's link out, so there is one pop-out mark, not two.
+  const music = fs.readFileSync(path.join(ROOT, 'sidepanel.html'), 'utf8').match(/id="stream-music-open"[^>]*><svg[^>]*>([\s\S]*?)<\/svg>/);
+  assert.ok(music, 'the music player has no link out');
+  assert.equal(music[1], player[1]);
+  assert.ok(!/^\s+external: '/m.test(core), 'the second pop-out glyph is back in ICONS');
   // 48px from the edge, as on Saved drafts; the folder moves in to 84px beside it.
   assert.match(css, /\.compose-expand \{ inset-inline-end: 48px; \}/);
   assert.match(css, /\.modal:has\(> \.compose-expand\) > \.compose-drafts-btn \{ inset-inline-end: 84px; \}/);
@@ -614,11 +624,17 @@ test('A LOCKED STORE IS SAID ONCE, AND NOTHING PRETENDS TO FIX IT', () => {
   assert.ok(!/compose-locked/.test(css));
   assert.match(bare, /status\.textContent = \(state && state\.locked\) \? t\('Sidecar is locked\.'\) : '';/);
 
-  // NOTHING PRETENDS. chrome.sidePanel.open was the obvious way to offer the unlock from
-  // here and it does not work: the API wants a user gesture and declines the click on an
-  // extension tab page, so the button did nothing at all when pressed. A control that
-  // lies about being a control is worse than the sentence it replaced.
-  assert.ok(!/sidePanel/.test(strip(page)), 'that API does not work from this page');
+  // NOTHING PRETENDS. A button here that opened the panel to unlock did nothing when
+  // pressed: chrome.sidePanel.open wants the click's user gesture, and an await before it
+  // spends that. The one caller allowed is Write in the panel (wirePopin), which asks in the
+  // click itself, before anything is awaited, as the watch tab's Watch in the panel does.
+  const noPopin = strip(page).replace(/function wirePopin\(\) \{[\s\S]*?\n    \}\n/, '');
+  assert.ok(!/sidePanel/.test(noPopin), 'only Write in the panel opens the panel from this page');
+  const popin = (strip(page).match(/function wirePopin\(\) \{[\s\S]*?\n    \}\n/) || [''])[0];
+  const click = popin.slice(popin.lastIndexOf('addEventListener('));
+  const opensAt = click.indexOf('sidePanel.open'), awaitAt = click.search(/\bawait\b|\.then\(/);
+  assert.ok(opensAt > -1, 'Write in the panel opens the panel');
+  assert.ok(awaitAt < 0 || opensAt < awaitAt, 'Write in the panel asks for the panel before anything is awaited');
   // And no PIN field either. SIDECAR_UNLOCK enumerates its callers because the throttle
   // and the 21st-strike wipe sit behind it; a fourth surface taking a PIN deserves a
   // security look, not a paragraph in a layout commit.
@@ -712,7 +728,7 @@ test('THE WAY OUT IS A CLOSE BOX IN THE CARD, AND THE WAY TO PUBLISH IS NOT', ()
   assert.match(css, /\.compose-sheet #compose-x \{ top: 24px; inset-inline-end: 26px; \}/);
   assert.match(css, /\.compose-sheet \.compose-drafts-btn \{ top: 24px; inset-inline-end: 62px; \}/);
   assert.match(bare, /x\.addEventListener\('click', leave\)/);
-  assert.match(bare, /const leave = \(\) => \{ flushDraft\(\)\.then\(\(\) => window\.close\(\)\); \};/);
+  assert.match(bare, /const leave = \(\) => \{ flushUnsaved\(\)\.then\(\(\) => window\.close\(\)\); \};/);
 
   // NO CANCEL BESIDE POST. It did what the × does, and its name said the draft would be
   // thrown away, which nothing here does. The way out is the × in the card's corner.
@@ -856,9 +872,13 @@ test('CLOSING THE TAB KEEPS WHAT WAS TYPED, AND BEFOREUNLOAD IS NOT HOW', () => 
   // completes, and switching tabs saves too.
   assert.match(bare, /document\.addEventListener\('visibilitychange'/);
   const fn = bare.slice(bare.indexOf("document.addEventListener('visibilitychange'"));
-  assert.match(fn.slice(0, fn.indexOf('});')), /document\.visibilityState === 'hidden'\) flushDraft\(\)/);
+  // Only what is not yet written: an untouched tab writes nothing (flushUnsaved, and
+  // test/compose-untouched-draft.browser.test.js for what that keeps from coming back).
+  assert.match(fn.slice(0, fn.indexOf('});')), /document\.visibilityState === 'hidden'\) flushUnsaved\(\)/);
   // Kept as a backstop, not as the mechanism.
-  assert.match(bare, /window\.addEventListener\('beforeunload', flushDraft\)/);
+  assert.match(bare, /window\.addEventListener\('beforeunload', flushUnsaved\)/);
+  const unsaved = bare.slice(bare.indexOf('function flushUnsaved()'));
+  assert.match(unsaved.slice(0, unsaved.indexOf('\n  }')), /return flushDraft\(\);/);
   // And the flush drops the pending debounce, so the two cannot race to put different
   // text in the same slot.
   const flush = bare.slice(bare.indexOf('function flushDraft()'));

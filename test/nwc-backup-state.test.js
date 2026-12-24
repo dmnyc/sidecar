@@ -66,7 +66,8 @@ function harness({ event, connection, decrypt, getNwcThrows, fetchThrows }) {
     lift(/async function nwcBackupState\(\)\s*\{[\s\S]*?\n  \}/, 'nwcBackupState') + '\n' +
     lift(/const NWC_BACKUP_LABEL = \{[\s\S]*?\n  \};/, 'NWC_BACKUP_LABEL') + '\n' +
     'globalThis.nwcBackupState = nwcBackupState;' +
-    'globalThis.NWC_BACKUP_LABEL = NWC_BACKUP_LABEL;',
+    'const t = (s) => s;' + // the labels are looked up when shown
+    'globalThis.NWC_BACKUP_LABEL = Object.fromEntries(Object.entries(NWC_BACKUP_LABEL).map(([k, f]) => [k, f()]));',
     ctx
   );
   return { ctx, calls };

@@ -236,10 +236,15 @@
 [data-theme="ben-day"] .fab:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .fab-drafts-dot:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .ln-icon-btn:not(.theme-card):not(.theme-card *),
-[data-theme="ben-day"] .ln-spinner:not(.theme-card):not(.theme-card *) {
+[data-theme="ben-day"] .ln-spinner:not(.theme-card):not(.theme-card *),
+[data-theme="ben-day"] .compose-more-dot:not(.theme-card):not(.theme-card *),
+[data-theme="ben-day"] .compose-opt-chip-x:not(.theme-card):not(.theme-card *),
+[data-theme="ben-day"] .compose-more-close:not(.theme-card):not(.theme-card *),
+[data-theme="ben-day"] .compose-ios-knob:not(.theme-card):not(.theme-card *) {
   border-radius: 50%;
 }
 [data-theme="ben-day"] .switch-track:not(.theme-card):not(.theme-card *),
+[data-theme="ben-day"] .compose-ios-switch:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .compose-thumb-meme:not(.theme-card):not(.theme-card *) {
   border-radius: 999px;
 }
@@ -476,6 +481,8 @@
   box-shadow: none;
 }
 [data-theme="ben-day"] .switch input:checked ~ .switch-track { background: #C8102E; }
+[data-theme="ben-day"] .compose-ios-switch.is-on { background: #C8102E; border-color: #C8102E; }
+[data-theme="ben-day"] .compose-more-dot { background: #C8102E; }
 [data-theme="ben-day"] .switch input:checked ~ .switch-track::after { background: #FFFFFF; }
 [data-theme="ben-day"] input[type=checkbox] { accent-color: #C8102E; }
 
@@ -1292,6 +1299,8 @@
   border: 2.5px solid #111111;
   box-shadow: 5px 5px 0 #111111;
 }
+/* The unlock form is one joined row with its label for screen readers only: it needs no panel. */
+[data-theme="ben-day"] #view-lock .stack { padding: 0; background: none; border: 0; box-shadow: none; }
 [data-theme="ben-day"] .unlock-forgot,
 [data-theme="ben-day"] .unlock-cooldown {
   padding: 4px 10px;
@@ -1436,3 +1445,6 @@ html[dir="rtl"][data-theme="ben-day"] .first-post-balloon::after { transform: sc
    without orphaning the tail, so hover deepens the float shadow instead. */
 [data-theme="ben-day"] .first-post-balloon { transition: background 0.12s, opacity 0.15s, box-shadow 0.12s; }
 [data-theme="ben-day"] .first-post-balloon:hover { box-shadow: var(--balloon-hover-lift); }
+/* Memeify's fold for its sliders is a ghost button, so it is boxed here: room inside the box
+   for its words and its chevron. */
+[data-theme="ben-day"] .meme-adjust-toggle { padding: 7px 10px; }

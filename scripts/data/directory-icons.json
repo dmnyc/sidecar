@@ -293,13 +293,6 @@
     "url": "https://www.google.com/s2/favicons?domain=rizful.com&sz=128",
     "kind": "png"
   },
-  "scruplex": {
-    "name": "Scruplex",
-    "domain": "scruple.xyz",
-    "from": "site",
-    "url": "https://scruple.xyz/assets/scruple.svg",
-    "kind": "svg"
-  },
   "shakespeare": {
     "name": "Shakespeare",
     "domain": "shakespeare.diy",

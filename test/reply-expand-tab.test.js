@@ -229,7 +229,7 @@ test('THE HANDOFF WAITS FOR THE AUTOSAVE IT RACES', () => {
   // handoff's own write and erase the target it had just put there, so the tab opened on
   // a slot that was not there and showed a blank note. Nothing logged it.
   assert.match(panel, /await persistDraft\(\);/, 'the handoff does not wait for the save it races');
-  assert.match(panel, /function persistDraft\(\) \{ return saveComposeDraft\(dkey, draft\); \}/,
+  assert.match(panel, /function persistDraft\(\) \{\s*const seq = editSeq;\s*return Promise\.resolve\(saveComposeDraft\(dkey, draft\)\)\.then\(/,
     'persistDraft swallows its promise, so awaiting it waits for nothing');
   // And the saver has to hand its promise back for any of that to mean anything.
   const saver = panel.slice(panel.indexOf('function saveComposeDraft(key, draft)'));
@@ -278,7 +278,7 @@ test('CLOSING THE MODAL DOES NOT DELETE THE SLOT IT JUST HANDED OVER', () => {
   // saves the draft one more time. For a reply with nothing typed yet, that save deletes
   // the slot, taking the target the handoff had just written. The tab then opened on a
   // slot that was not there and drew a blank note.
-  assert.match(panel, /if \(!published && !handedToTab && !switchingDraft && enteredEditor\) \{\s*persistDraft\(\)/,
+  assert.match(panel, /if \(!published && !handedToTab && !switchingDraft && enteredEditor\) \{\s*\(dirty \? persistDraft\(\)/,
     'the close handler writes over the draft the tab now owns');
   // Set BEFORE the close, or it is set too late to matter.
   const handler = panel.slice(panel.indexOf("expandToTab = async (memeify) => {"));

@@ -62,6 +62,31 @@
     return kind != null && DELETION_KINDS.has(kind);
   }
 
+  // DELETIONS A TRUSTED SITE MAY SIGN WITHOUT A CARD, for one account: this many in an hour,
+  // counted across requests as well as within one, so sending them one at a time or all
+  // together comes to the same thing. Request to Vanish is never among them.
+  const DELETE_LIMIT = 10;
+  const DELETE_WINDOW_MS = 60 * 60 * 1000;
+
+  // How many things a kind 5 names: each event (`e`) and each addressable record (`a`), once.
+  function deletionCount(ev) {
+    if (!ev || ev.kind !== 5 || !Array.isArray(ev.tags)) return 0;
+    const named = new Set();
+    for (const t of ev.tags) {
+      if (Array.isArray(t) && (t[0] === 'e' || t[0] === 'a') && t[1]) named.add(t[0] + ':' + t[1]);
+    }
+    return named.size;
+  }
+
+  // `log` is what was already let through, [{ t, n }]. Returns whether this one needs a card,
+  // and the log to keep. One that needs a card is not added: it has not been signed.
+  function chargeDeletions(log, count, now) {
+    const kept = (Array.isArray(log) ? log : []).filter((x) => x && now - x.t < DELETE_WINDOW_MS);
+    const used = kept.reduce((sum, x) => sum + x.n, 0);
+    if (count > 0 && used + count > DELETE_LIMIT) return { ask: true, log: kept };
+    return { ask: false, log: count > 0 ? kept.concat({ t: now, n: count }) : kept };
+  }
+
   function isPaymentKind(kind) {
     return kind != null && PAYMENT_KINDS.has(kind);
   }
@@ -115,6 +140,7 @@
   const SCRIPT_CHECK_KINDS = new Set([1, 9, 11, 1111, 1311, 30023, 30024, 30818]);
 
   // Embedded wallet/signer/key secrets anywhere in a string (including inside JSON/arrays).
+  // A recovery phrase is seed-words.js's to spot, which loads before this file.
   // Kept aligned with SidecarSealedSummary.findEmbeddedSecret; NEVER returns the raw secret.
   const EMBEDDED_PRIVKEY_RE = /(?:^|[^a-z0-9])(?:nsec1[02-9ac-hj-np-z]{50,}|ncryptsec1[02-9ac-hj-np-z]{40,})/i;
   // A connection URI is only a secret with its 64-hex pubkey after the scheme; the bare
@@ -126,6 +152,8 @@
     if (typeof text !== 'string' || !text) return null;
     if (EMBEDDED_PRIVKEY_RE.test(text)) return { kind: 'private-key' };
     if (EMBEDDED_SIGNER_RE.test(text)) return { kind: 'signer' };
+    // Before the wallet: an Allow for your wallet connections covers all of them, a phrase never.
+    if (globalThis.SidecarSeedWords.hasPhrase(text)) return { kind: 'seed' };
     if (EMBEDDED_WALLET_RE.test(text)) return { kind: 'wallet' };
     return null;
   }
@@ -217,7 +245,8 @@
     // Destructive overwrites (wipe / suspicious follow-list growth) and security
     // tripwires (script injection, secret decryption/exfiltration) override EVERY
     // silent skip — including trusted sites, relax windows, and standing grants.
-    if (destructive || suspicious) {
+    // So do a Request to Vanish and a run of deletions past the hourly limit (alwaysAsk).
+    if (destructive || suspicious || ctx.alwaysAsk) {
       return {
         relayAuthAutoAllow: false,
         appDataAutoAllow: false,
@@ -282,6 +311,10 @@
     isControlKind,
     isReplaceableKind,
     isDeletionKind,
+    DELETE_LIMIT,
+    DELETE_WINDOW_MS,
+    deletionCount,
+    chargeDeletions,
     isPaymentKind,
     isAuthKind,
     isHighRiskKind,

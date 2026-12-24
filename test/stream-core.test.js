@@ -46,3 +46,11 @@ test('looksLikeTest: the word "test" in a title, or an ended stream with nothing
  assert.equal(behindMore({title:'Ada',status:'live'}),false);
  assert.equal(looksLikeTest(null),false);
 });
+test('behindMore: in Replays a stream that ended without a replay is folded, in other views it is not',()=>{
+ const {behindMore}=require('../stream-core');
+ const shown={title:'Ada',status:'ended',image:'https://i.example/a.png'};
+ assert.equal(behindMore(shown),false,'with a picture it is not a setup test');
+ assert.equal(behindMore(shown,'past'),true,'but Replays lists only streams with a replay');
+ assert.equal(behindMore({...shown,recording:'https://r.example/a.mp4'},'past'),false);
+ assert.equal(behindMore({...shown,title:'Test run',recording:'https://r.example/a.mp4'},'past'),true,'a setup test stays folded with its replay');
+});

@@ -212,6 +212,72 @@ test('reaping takes the oldest first', async () => {
   made.forEach((s) => { try { s.dispose(); } catch (_) {} });
 });
 
+// ---- tend(): a pool that lets go of a connection closes it ------------------------
+
+test('closing a pool leaves a connecting socket behind, and a tended pool does not', async () => {
+  for (const tended of [false, true]) {
+    const made = [];
+    const guard = loadGuard();
+    const { NT } = loadNostrTools(makeFakeWs(made));
+    const raw = new NT.SimplePool({ maxWaitForConnection: 5000 });
+    const pool = tended ? guard.tend(raw) : raw;
+    pool.get(RELAYS, { kinds: [1] }, { maxWait: 4000 }).catch(() => {});
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(made.length, 3);
+    pool.destroy();
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(made.filter((s) => !s.closed).length, tended ? 0 : 3,
+      tended ? 'a socket outlived its pool' : 'the vendored library now closes these itself: tend() may be able to go');
+    made.forEach((s) => s.dispose());
+  }
+});
+
+test('a tended pool closes a socket as soon as its connection times out', async () => {
+  const made = [];
+  const guard = loadGuard();
+  const { NT } = loadNostrTools(makeFakeWs(made));
+  const pool = guard.tend(new NT.SimplePool({ enableReconnect: true, maxWaitForConnection: 40 }));
+  await pool.get(RELAYS, { kinds: [1] }, { maxWait: 60 }).catch(() => {});
+  await new Promise((r) => setTimeout(r, 100));
+  assert.ok(made.length >= 3);
+  assert.deepEqual(made.filter((s) => !s.closed).map((s) => s.url), []);
+  cleanUp(pool, made);
+});
+
+test('a tended pool leaves an open connection alone, and letting go of an old one does not drop a newer one', async () => {
+  const made = [];
+  const guard = loadGuard();
+  const { NT } = loadNostrTools(makeFakeWs(made));
+  const pool = guard.tend(new NT.SimplePool({ maxWaitForConnection: 5000 }));
+  const first = pool.ensureRelay(RELAYS[0]);
+  first.catch(() => {});
+  pool.close([RELAYS[0]]);
+  const second = pool.ensureRelay(RELAYS[0]);
+  assert.equal(made[0].closed, true);
+  made[1].readyState = 1;
+  made[1].onopen();
+  const relay = await second;
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(made[1].closed, false);
+  assert.equal(relay.connected, true);
+  assert.equal([...pool.relays.values()][0], relay, 'the newer connection was dropped from the pool');
+  cleanUp(pool, made);
+});
+
+test('every pool in the extension is guarded and tended', () => {
+  // Anywhere SimplePool is built, that file must hand it to the guard. nwc-client.js keeps the
+  // guard's deadline only: its pool belongs to one client on one relay.
+  const files = fs.readdirSync(ROOT).filter((f) => f.endsWith('.js') && f !== 'nostr-tools.js');
+  const users = files.filter((f) => /new (?:NT|NostrTools)\.SimplePool\(/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')));
+  assert.ok(users.includes('streams.js') && users.includes('watch-chat.js') && users.includes('stream-chat.js'));
+  for (const f of users) {
+    const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    const built = (src.match(/new (?:NT|NostrTools)\.SimplePool\(/g) || []).length;
+    assert.ok((src.match(/websocketImplementation/g) || []).length >= built, f + ' builds an unguarded pool');
+    if (f !== 'nwc-client.js') assert.ok((src.match(/\.tend\(/g) || []).length >= built, f + ' builds an untended pool');
+  }
+});
+
 // ---- wiring ---------------------------------------------------------------------
 
 test('both pools use the guard', () => {

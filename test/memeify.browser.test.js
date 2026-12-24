@@ -1092,6 +1092,17 @@ test('Size & compression: composes with Text + Crop & rotate, supports size-only
     assert.equal(await x.evaluate(`document.querySelector('.meme-size-w')?.max`), '2048', 'width input allows enlarging to the 2048px cap');
     assert.equal(await x.evaluate(`document.querySelector('.meme-size-double')?.classList.contains('hidden')`), true, 'no 2x for a 1200px image: doubling passes the 2048px cap');
 
+    // The scroll wheel over a focused size leaves it alone.
+    const { cdp } = await x.attachTarget((await x.targets()).find((g) => g.type === 'page' && g.url.includes('sidepanel.html')).targetId);
+    await x.front(); // a hidden page takes no wheel
+    for (const sel of ['.meme-size-w', '.meme-size-h']) {
+      const [cx, cy, was] = await x.evaluate(`(() => { const e = document.querySelector('${sel}'); e.scrollIntoView({ block: 'center' }); e.focus(); const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2, e.value]; })()`);
+      for (const deltaY of [-120, 120, 120]) await cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', x: cx, y: cy, deltaX: 0, deltaY });
+      await sleep(200);
+      assert.equal(await x.evaluate(`document.querySelector('${sel}').value`), was, sel + ' changed on scroll');
+      await x.evaluate(`document.querySelector('${sel}').blur()`);
+    }
+
     // Enlarge: the 1600 preset and a typed width both scale a 1200x800 source up
     assert.ok(await x.evaluate(click('.meme-size-preset-btn[data-max-edge="1600"]')));
     assert.deepEqual(await x.evaluate(`[document.querySelector('.meme-size-w')?.value, document.querySelector('.meme-size-h')?.value]`), ['1600', '1067'], '1600 preset enlarges to 1600x1067');

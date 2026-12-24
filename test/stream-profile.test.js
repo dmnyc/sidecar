@@ -14,6 +14,7 @@ function harness({batch=async()=>{},get=async()=>null,enabled=true,locked=false}
   SidecarStreams:{httpsUrl:core.httpsUrl,profileBatch:async args=>{batches.push({sources:[...args.sources],keys:[...args.keys],verify:args.verify,onProfile:args.onProfile});return batch(args);}},
   NostrTools:{verifyEvent:()=>true,SimplePool:class{constructor(){this.destroyed=false;pools.push(this);}get(sources,filter,params){gets.push({sources:[...sources],kind:filter.kinds[0],host:filter.authors[0]});return get(sources,filter,params);}destroy(){this.destroyed=true;}}},
   setTimeout:(f)=>{timer=f;return 1;},Date:{now:()=>now}};
+ ctx.relayPool=()=>new ctx.NostrTools.SimplePool();
  vm.createContext(ctx);vm.runInContext(payable+lookup,ctx);
  return {ctx,pools,batches,gets,updates,advance:ms=>{now+=ms;},flush:async()=>{const f=timer;timer=null;if(f)await f();},hasTimer:()=>timer!==null,
   ask:(h,hints)=>ctx.profileImage(h,hints)};

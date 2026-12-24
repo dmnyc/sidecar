@@ -1982,6 +1982,7 @@ html[dir="rtl"] .modal-sheet > .modal-eyebrow { letter-spacing: 0; }
   padding: 7px 0;
   border-top: 1px solid var(--border);
 }
+.account-stat-id[hidden] { display: none; }
 .account-stat-ic {
   width: 14px; height: 14px;
   color: var(--muted);
@@ -2021,6 +2022,23 @@ html[dir="rtl"] .modal-sheet > .modal-eyebrow { letter-spacing: 0; }
    which is the panel's rule for prose in a row. The full value is its title. */
 .account-stat-id-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account-stat-id-val .nip05-badge svg { width: 12px; height: 12px; }
+/* The balance row: a button in the value's own type, opening the wallet. The figure's box is
+   at least as wide as the four discs that stand in for it while balances are hidden. */
+.overview-balance {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.overview-balance:hover { color: var(--gold); }
+.overview-balance-amt { min-width: 2.6em; text-align: end; font-variant-numeric: tabular-nums; }
+.overview-balance-unit { color: var(--muted); font-weight: 400; }
 /* Wallet status badges with colored check/X */
 .wallet-status {
   gap: 2px 10px;
@@ -2478,9 +2496,14 @@ html[dir="rtl"] .zap-activity-title { letter-spacing: 0; }
    took this block to 305px — most of a 360px panel, pushing the editor off screen
    before a word is typed. Clipping visually rather than stripping the media keeps the
    picture as context, since sometimes the image IS the note being answered. Same
-   approach .draft-preview already takes. */
+   approach .draft-preview already takes.
+
+   pre-wrap, as the preview's body and its note card have: renderNoteText leaves an
+   author's line breaks in the text, and without it every paragraph runs into the next. */
 .reply-target-body {
   font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   color: var(--muted);
   line-height: 1.45;
   max-height: 108px;
@@ -3445,6 +3468,7 @@ a.notif-clickable:hover .notif-link { color: var(--lav); }
 .nip65-health.checking { opacity: 0.7; }
 .nip65-check-row { margin-top: 12px; }
 .nip65-check-row .secondary { width: 100%; }
+.nip65-check-note { margin: 8px 0 0; }
 /* Full-width on its own row rather than beside the status line: it carries words, and
    the panel is too narrow to seat a label and a button together (see CLAUDE.md). */
 .nip65-retry-row { margin-top: 10px; }
@@ -4724,23 +4748,6 @@ html.reduce-balance-motion .compose-thumb.is-uploading::after { animation: none;
    nothing wraps, and a row that did fill up would wrap rather than shrink a button. */
 .compose-add-icon { position: relative; flex: 1 1 0; min-width: 44px; }
 .compose-add-icon svg { width: 18px; height: 18px; }
-/* The bits of a proof of work that is on, on the pickaxe: the state the label used to say.
-   Over the glyph's lower-right corner with the cell's own fill behind it, so the number
-   stays legible whatever theme paints the button. Anchored from the cell's center and not
-   its edge, so it stays at the glyph in a cell of any width: the tab's cells are wider than
-   the panel's, and an edge anchor left the number floating away from the icon there. */
-.compose-pow-bits {
-  position: absolute; left: calc(50% + 4px); bottom: 3px;
-  padding: 1px 3px; border-radius: 3px;
-  font-size: 9px; font-weight: 700; line-height: 1;
-  color: var(--lav); background: var(--bg-2);
-  pointer-events: none;
-}
-/* Off: a small X in the badge's place, muted, so the button says "nothing mined" without
-   a word. The glyph is drawn, a heavier stroke than the toolbar's 2 because at 7px a
-   2-unit line is a hairline. */
-.compose-pow-bits.off { color: var(--muted); display: flex; align-items: center; padding: 2px; }
-.compose-pow-bits svg { width: 7px; height: 7px; stroke-width: 3.5; display: block; }
 /* AN UPLOAD IN PROGRESS STRIPES THE WHOLE BUTTON. The label's shimmer alone was a band of
    --text across --muted on one 15px word, and the disabled button's dimming took most of
    what was left: on a light theme, where both inks are dark, it could not be seen. The
@@ -4989,9 +4996,11 @@ html.compose-booting .compose-brand { visibility: hidden; }
   .compose-dock.is-docked { -webkit-backdrop-filter: none; backdrop-filter: none; }
   .compose-dock.is-docked::before { opacity: 1; }
 }
-/* The setting is not something anyone reaches for mid-note; Post and the count are. */
+/* The setting and redundant character count step aside while docked; Post stays flush-right. */
 .compose-dock.is-docked .compose-default { display: none; }
-/* ONE ROW: the pictures at the start, then the count, then Post at the end. On rows of
+.compose-dock.is-docked #compose-count { display: none; }
+.compose-dock.is-docked #compose-post { margin-inline-start: auto; }
+/* ONE ROW: the pictures at the start, then status if any, then Post at the end. On rows of
    their own, a lone picture sat in a band of empty space above a footer that was mostly
    gap. An error, when there is one, takes the whole row above them. An empty status took
    a gap of its own and pushed the count in from the pictures' edge. */
@@ -5003,6 +5012,184 @@ html.compose-booting .compose-brand { visibility: hidden; }
   display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
   flex: 0 1 auto; min-width: 0;
 }
+
+/* ---- More options (`•••`) trigger, status chips, popover & mobile bottom sheet ---- */
+.compose-sheet .compose-actions .compose-add-icon {
+  flex: 0 0 42px; width: 42px; min-width: 42px; height: 38px; padding: 0;
+}
+.compose-more-btn { position: relative; margin-inline-start: auto; }
+.compose-sheet .compose-actions .compose-more-btn { flex: 0 0 42px; width: 42px; min-width: 42px; height: 38px; padding: 0; }
+.compose-more-dot {
+  position: absolute; top: 6px; inset-inline-end: 7px;
+  width: 7px; height: 7px; border-radius: 50%;
+  /* The switches' on color: the dot says an option in here is switched on. */
+  background: var(--gold);
+  box-shadow: 0 0 0 2px var(--velvet-1, #15121d);
+}
+.compose-opt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 6px; }
+.compose-sheet .compose-opt-chips { margin: 0; }
+/* In the full-size composer the ⋯ joins the other tools at the start of the row, and the
+   pills take its far end (compose.js puts them in the row). */
+.compose-sheet .compose-actions .compose-more-btn { margin-inline-start: 0; }
+.compose-sheet .compose-actions .compose-opt-chips {
+  margin-inline-start: auto; align-self: center; justify-content: flex-end; min-width: 0;
+}
+.compose-opt-chip {
+  display: inline-flex; align-items: center; max-width: 100%;
+  border-radius: 999px; border: 1px solid var(--border-strong);
+  background: var(--velvet-2, rgba(255, 255, 255, 0.05));
+  color: var(--text); font-size: 12px; font-weight: 600; line-height: 1.2;
+}
+.compose-opt-chip.is-nsfw { border-color: color-mix(in srgb, var(--red, #e5534b) 55%, var(--border)); }
+.compose-opt-chip.is-pow { border-color: color-mix(in srgb, var(--lav) 55%, var(--border)); }
+.compose-opt-chip-main {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: none; border: none; color: inherit; font: inherit;
+  padding: 4px 6px 4px 9px; cursor: pointer;
+}
+.compose-opt-chip-main svg { width: 13px; height: 13px; flex-shrink: 0; }
+.compose-opt-chip-x {
+  display: inline-flex; align-items: center; justify-content: center;
+  background: none; border: none; color: var(--muted);
+  width: 24px; height: 24px; padding: 0; margin-inline-end: 2px;
+  border-radius: 50%; cursor: pointer;
+}
+.compose-opt-chip-x:hover { color: var(--text); background: var(--mention-bg, rgba(255, 255, 255, 0.08)); }
+.compose-opt-chip-x svg { width: 12px; height: 12px; }
+
+.compose-more-layer { position: fixed; inset: 0; z-index: 160; }
+.compose-more-backdrop { position: fixed; inset: 0; background: transparent; }
+.compose-more-layer.is-sheet .compose-more-backdrop { background: rgba(0, 0, 0, 0.56); }
+.compose-more-surface {
+  position: fixed; z-index: 1;
+  width: 352px; max-width: calc(100vw / var(--panel-zoom, 1) - 24px); max-height: min(calc(76vh / var(--panel-zoom, 1)), 540px);
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--velvet-1, #181421); color: var(--text);
+  border: 1px solid var(--border-strong); border-radius: 16px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.42);
+}
+.compose-more-grabber { display: none; }
+.compose-more-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 12px 14px 10px; border-bottom: 1px solid var(--border);
+}
+.compose-more-title { font-size: 14px; font-weight: 700; color: var(--text); }
+.compose-more-close {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; padding: 0; border: none; border-radius: 50%;
+  background: none; color: var(--muted); cursor: pointer;
+}
+.compose-more-close:hover { color: var(--text); background: var(--mention-bg, rgba(255, 255, 255, 0.08)); }
+.compose-more-close svg { width: 15px; height: 15px; }
+.compose-more-list { display: flex; flex-direction: column; overflow-y: auto; padding: 6px 0 8px; }
+.compose-more-group { display: flex; flex-direction: column; }
+.compose-more-group.is-disabled .compose-more-row { opacity: 0.55; cursor: not-allowed; }
+.compose-more-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px;
+  padding: 10px 14px; border: none; background: none; color: var(--text);
+  text-align: start; cursor: pointer;
+}
+.compose-more-row:hover { background: var(--velvet-2, rgba(255, 255, 255, 0.04)); }
+.compose-more-group.is-disabled .compose-more-row:hover { background: none; }
+.compose-more-ico {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; flex-shrink: 0; border-radius: 9px;
+  background: var(--velvet-2, rgba(255, 255, 255, 0.06)); color: var(--lav, var(--text));
+}
+.compose-more-ico svg { width: 16px; height: 16px; }
+.compose-more-copy { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.compose-more-copy strong { font-size: 13.5px; font-weight: 600; color: var(--text); line-height: 1.25; }
+.compose-more-copy span { font-size: 12px; color: var(--muted); line-height: 1.3; }
+.compose-more-trail { display: inline-flex; color: var(--muted); flex-shrink: 0; }
+.compose-more-trail svg { width: 16px; height: 16px; }
+[dir="rtl"] .compose-more-trail svg { transform: scaleX(-1); }
+.compose-more-pills {
+  /* One equal column per pill: four proof-of-work levels, five countdown lengths. */
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px;
+  padding: 0 14px 10px 58px;
+}
+.compose-more-pill {
+  width: 100%; min-width: 0; height: 32px; padding: 0 6px;
+  border-radius: 999px; border: 1px solid var(--border);
+  background: var(--velvet-2, rgba(255, 255, 255, 0.04));
+  color: var(--muted); font-size: 12.5px; font-weight: 600;
+  font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.compose-more-pill:hover { color: var(--text); border-color: var(--border-strong); }
+.compose-more-pill.is-active {
+  /* The Settings pills' pair (.preset-chip.active), which every theme sets to be read. */
+  color: var(--chip-ink, var(--btn-primary-text, #1a0d33));
+  background: var(--accent-fill, var(--gold)); border-color: var(--gold);
+}
+.compose-ios-switch {
+  position: relative; flex-shrink: 0;
+  width: 46px; height: 26px; padding: 0; border: 1px solid var(--border-strong);
+  border-radius: 999px; background: var(--velvet-2, rgba(255, 255, 255, 0.14));
+  cursor: pointer; transition: background 0.16s ease, border-color 0.16s ease;
+}
+/* On is the Settings switch's on (.switch), so a theme that recolors one recolors both. */
+.compose-ios-switch.is-on {
+  background: var(--gold);
+  border-color: var(--gold);
+}
+.compose-ios-switch:disabled { opacity: 0.45; cursor: not-allowed; }
+.compose-ios-knob {
+  position: absolute; top: 2px; inset-inline-start: 2px;
+  width: 20px; height: 20px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32);
+  transition: transform 0.16s ease;
+}
+.compose-ios-switch.is-on .compose-ios-knob { transform: translateX(20px); }
+[dir="rtl"] .compose-ios-switch.is-on .compose-ios-knob { transform: translateX(-20px); }
+@media (max-width: 640px) {
+  .compose-more-surface {
+    left: 0; right: 0; bottom: 0; top: auto;
+    width: 100%; max-width: 100%; max-height: calc(82vh / var(--panel-zoom, 1));
+    border-radius: 18px 18px 0 0; border-bottom: none;
+    padding-bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  }
+  .compose-more-grabber {
+    display: block; width: 38px; height: 4px; border-radius: 999px;
+    background: var(--border-strong); margin: 8px auto 2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .compose-ios-switch, .compose-ios-knob { transition: none; }
+}
+/* Opening and closing (composer-core.js adds .is-open after placing the layer, and
+   .is-closing while it leaves). The popover fades and grows out of its button, from the
+   corner and side positionSurface sets; the sheet slides up from the bottom edge and its
+   backdrop fades in. Leaving is quicker than arriving. */
+.compose-more-surface {
+  transition: opacity 150ms ease-out, transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.compose-more-layer:not(.is-open) .compose-more-surface {
+  opacity: 0; transform: translateY(var(--more-from, 6px)) scale(0.97);
+}
+.compose-more-layer.is-sheet .compose-more-surface {
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.compose-more-layer.is-sheet:not(.is-open) .compose-more-surface { opacity: 1; transform: translateY(100%); }
+.compose-more-layer.is-sheet .compose-more-backdrop { transition: opacity 220ms ease-out; }
+.compose-more-layer.is-sheet:not(.is-open) .compose-more-backdrop { opacity: 0; }
+.compose-more-layer.is-closing { pointer-events: none; }
+.compose-more-layer.is-closing .compose-more-surface,
+.compose-more-layer.is-closing .compose-more-backdrop { transition-duration: 110ms; transition-timing-function: ease-in; }
+.compose-more-layer.is-sheet.is-closing .compose-more-surface,
+.compose-more-layer.is-sheet.is-closing .compose-more-backdrop { transition-duration: 180ms; }
+@media (prefers-reduced-motion: reduce) {
+  .compose-more-surface, .compose-more-backdrop { transition: none !important; }
+}
+html.reduce-balance-motion .compose-more-surface,
+html.reduce-balance-motion .compose-more-backdrop { transition: none !important; }
+.compose-dev-reply-details { margin: 4px 0; }
+.compose-dev-reply-summary {
+  cursor: pointer; font-size: 12px; font-weight: 600; color: var(--muted);
+  list-style: none; display: inline-flex; align-items: center; gap: 6px; padding: 2px 0;
+}
+.compose-dev-reply-summary::-webkit-details-marker { display: none; }
+.compose-dev-reply-summary:hover { color: var(--text); }
+.compose-dev-reply-details[open] > .compose-dev-reply-summary { margin-bottom: 6px; color: var(--text); }
 /* The Tools button at the start of the floating bar (compose.js buildToolbar): a tap scrolls
    down to the toolbar row, so the bar is not bare before anything is attached. Post's height
    and a square, like the pictures beside it. Only while floating: in place, the row is in sight. */
@@ -5045,6 +5232,12 @@ html.compose-booting .compose-brand { visibility: hidden; }
 .compose-sheet #compose-x { top: 24px; inset-inline-end: 26px; }
 .compose-sheet .compose-drafts-btn { top: 24px; inset-inline-end: 62px; }
 .compose-sheet .compose-popout { top: 24px; inset-inline-end: 62px; }
+/* The way back to the panel takes the slot beside Close, as Expand does in the panel, and the
+   folder moves one slot in; the head's reserve grows to clear all three. */
+.compose-sheet .compose-popin { top: 24px; inset-inline-end: 62px; }
+.compose-sheet .compose-popin svg { width: 17px; height: 17px; display: block; }
+.compose-sheet:has(> .compose-popin:not(.hidden)) > .compose-drafts-btn { inset-inline-end: 98px; }
+.compose-sheet:has(> .compose-popin:not(.hidden)) > .compose-head { padding-inline-end: 106px; }
 .compose-sheet .compose-popout svg { width: 17px; height: 17px; display: block; }
 .compose-sheet.is-reviewing .compose-popout { display: none; }
 
@@ -5948,6 +6141,18 @@ html.reduce-balance-motion.compose-overlay .compose-sheet { animation: none; }
 .compose-countdown .actions .primary { font-size: 15px; padding: 12px 30px; border-radius: 12px; min-width: 184px; }
 .compose-countdown .actions .ghost { background: none; border: none; padding: 6px 2px; color: var(--muted); font-size: 14px; }
 .compose-countdown .actions .ghost:hover:not(:disabled) { color: var(--text); text-decoration: underline; }
+/* THE RING SHARES THE BUTTONS' ROW: centered in the card, level with Cancel and Post now.
+   On a row of its own it sat against both the note above it and the button below. Labels too
+   long for their side push it toward the start, never under them; on a narrow page it goes
+   back to its own row. */
+@media (min-width: 561px) {
+  .compose-countdown:not(.is-longform) {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr); align-items: center;
+  }
+  .compose-countdown:not(.is-longform) > * { grid-column: 1 / -1; min-width: 0; }
+  .compose-countdown:not(.is-longform) > .countdown-wrap { grid-column: 2; margin: 20px 16px 0; }
+  .compose-countdown:not(.is-longform) > .actions { grid-column: 3; margin-top: 20px; }
+}
 /* AN ARTICLE OR A RECIPE IS REVIEWED WHOLE, the way its Preview tab draws it, on that tab's
    own ground: the window's height less the card's head and its buttons, scrolling inside
    itself, so Publish and Back to editor never leave the screen. (Not position: sticky on the
@@ -6131,6 +6336,7 @@ html.reduce-balance-motion.compose-overlay .compose-sheet { animation: none; }
 .balances-hidden .wallet-balance,
 .balances-hidden .tx-amt,
 .balances-hidden .pinned-balance-amt,
+.balances-hidden .overview-balance-amt,
 .balances-hidden .btc-sweep-amt {
   position: relative;
   visibility: hidden;
@@ -6138,6 +6344,7 @@ html.reduce-balance-motion.compose-overlay .compose-sheet { animation: none; }
 .balances-hidden .wallet-balance::after,
 .balances-hidden .tx-amt::after,
 .balances-hidden .pinned-balance-amt::after,
+.balances-hidden .overview-balance-amt::after,
 .balances-hidden .btc-sweep-amt::after {
   content: '••••';
   visibility: visible;
@@ -6547,6 +6754,9 @@ html .balances-hidden .wallet-balance.btc-joke::after { content: none; }
 .tx-d-val.copied { color: var(--success); }
 .tx-d-link { font: inherit; font-size: 12px; color: var(--lav); background: none; border: 0; padding: 0; cursor: pointer; white-space: nowrap; }
 .tx-d-link:hover { text-decoration: underline; }
+/* What there is to send, under the Send sheet's title. */
+.send-balance { margin: 0 0 12px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.send-balance strong { font-size: 16px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
 .send-comment { width: 100%; margin-top: 8px; }
 .send-comment:disabled { opacity: 0.5; cursor: not-allowed; }
 
@@ -7716,7 +7926,7 @@ html:has(#view-approval:not(.hidden)) .toasts {
 .check-group .remember .check { justify-content: flex-start; }
 .check-group .budget-row { justify-content: flex-start; }
 .check-group .budget-unit { text-align: start; }
-.remember input[type=text], .remember input[type=number] {
+.remember input[type=text] {
   width: 110px; flex-shrink: 0; padding: 9px 11px; font-size: 14px; font-family: var(--font-mono);
 }
 .remember input:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -9425,26 +9635,45 @@ a.thread-anc:hover { background: var(--hover-soft); color: var(--text); }
 .lf-edit-copy:hover { background: var(--border); }
 .lf-edit-copy svg { width: 15px; height: 15px; }
 .lf-edit-note.hidden { display: none; }
-/* The title is the headline, not a form field: no box until it has focus. It is set in
-   Playfair Display in every theme rather than the theme's display face: most of those are
-   drawn for a word or two (Cast Iron's is hollow, Ben Day's a comic shout), and a title
-   is read as a line of text. */
+/* Boxed title field for Recipes & Articles so the headline reads unmistakably as an editable
+   input before focus. Set in Playfair Display in every theme rather than the theme's display
+   face: most of those are drawn for a word or two, while a title is read as a line of text. */
 .lf-form .lf-title {
-  font-family: 'Playfair Display', Georgia, 'Times New Roman', serif; font-size: 26px; font-weight: 700; line-height: 1.25;
-  padding: 4px 0; border: none; border-bottom: 1px solid var(--border); border-radius: 0; background: none;
+  font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  font-size: 22px; font-weight: 700; line-height: 1.3;
+  width: 100%; margin: 4px 0 12px; padding: 10px 14px;
+  border: 1px solid var(--border); border-radius: 10px;
+  background: var(--input-bg, var(--velvet-2, rgba(0, 0, 0, 0.15)));
+  color: var(--text);
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
-.lf-form .lf-title:focus { box-shadow: none; border-bottom-color: var(--gold-soft); }
+.lf-form .lf-title:focus {
+  border-color: var(--gold-soft, var(--lav));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold-soft, var(--lav)) 20%, transparent);
+  outline: none;
+}
+@media (max-width: 520px) {
+  .lf-form .lf-title { font-size: 20px; padding: 9px 12px; }
+}
 .lf-summary, .lf-notes { min-height: 0; }
 
 .lf-drop {
   display: flex; align-items: center; gap: 14px; width: 100%; text-align: start;
-  padding: 18px; border: 1.5px dashed var(--border-strong); border-radius: 12px;
-  background: none; color: var(--muted); cursor: pointer;
+  padding: 16px 18px; border: 1.5px dashed var(--border-strong); border-radius: 12px;
+  background: var(--input-bg, rgba(255, 255, 255, 0.02)); color: var(--muted); cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
 }
-.lf-drop:hover { border-color: var(--gold-soft); color: var(--text); }
+.lf-drop:hover { border-color: var(--gold-soft, var(--lav)); color: var(--text); }
+.lf-drop-ico {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 38px; height: 38px; flex-shrink: 0; border-radius: 10px;
+  background: var(--mention-bg, color-mix(in srgb, var(--lav) 14%, transparent));
+  color: var(--lav);
+}
+.lf-drop-ico svg { width: 20px; height: 20px; }
 .lf-drop > svg { width: 28px; height: 28px; flex-shrink: 0; }
 .lf-drop-text { display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; }
-.lf-drop-text strong { color: var(--text); font-size: 14px; }
+.lf-drop-text strong { color: var(--text); font-size: 14px; font-weight: 600; }
 
 .lf-chips {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 7px 9px; cursor: text;
@@ -9535,6 +9764,7 @@ a.thread-anc:hover { background: var(--hover-soft); color: var(--text); }
 .compose-sheet[data-mode]:not([data-mode="note"]) #compose-tabs,
 .compose-sheet[data-mode]:not([data-mode="note"]) #compose-preview,
 .compose-sheet[data-mode]:not([data-mode="note"]) #compose-thumbs,
+.compose-sheet[data-mode]:not([data-mode="note"]) #compose-opt-chips,
 .compose-sheet[data-mode]:not([data-mode="note"]) #compose-actions,
 .compose-sheet[data-mode]:not([data-mode="note"]) .poll-editor,
 .compose-sheet[data-mode]:not([data-mode="note"]) .compose-media-note:not(.lf-links),
@@ -9561,18 +9791,36 @@ a.thread-anc:hover { background: var(--hover-soft); color: var(--text); }
 .lf-images { display: flex; flex-direction: column; gap: 8px; }
 .lf-images .lf-strip { margin: 0; }
 .lf-images .compose-thumb { width: 96px; height: 96px; }
-/* The cover, drawn as a cover: full width at the 1.91:1 a link preview crops to, with the
-   strip's own ALT and remove controls in its corners and a label saying what it is. */
-.lf-cover { position: relative; width: 100%; aspect-ratio: 1.91 / 1; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); background: var(--input-bg, rgba(0, 0, 0, 0.3)); }
+/* The cover, drawn as a cover: full width at the 1.91:1 a link preview crops to, with frosted
+   ALT, Cover label, and top-right Replace + Remove actions. */
+.lf-cover { position: relative; width: 100%; aspect-ratio: 1.91 / 1; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: var(--input-bg, rgba(0, 0, 0, 0.3)); }
 .lf-cover > img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .lf-cover .compose-thumb-alt { top: 10px; inset-inline-start: 10px; height: 26px; padding: 0 10px; font-size: 11.5px; }
-.lf-cover .compose-thumb-x { top: 10px; inset-inline-end: 10px; width: 30px; height: 30px; }
+.lf-cover-actions {
+  position: absolute; top: 10px; inset-inline-end: 10px;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.lf-cover-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  height: 30px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px; background: rgba(5, 0, 12, 0.68); color: #fff;
+  font-size: 12px; font-weight: 600; cursor: pointer;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.lf-cover-btn:hover { background: rgba(5, 0, 12, 0.86); }
+.lf-cover-actions .compose-thumb-x {
+  position: static; top: auto; inset-inline-end: auto;
+  width: 30px; height: 30px;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
 .lf-cover .compose-thumb-x svg { width: 15px; height: 15px; }
-.lf-cover.drop-target { outline: 2px dashed var(--gold-soft); outline-offset: -2px; }
+.lf-cover.drop-target { outline: 2px dashed var(--gold-soft, var(--lav)); outline-offset: -2px; }
 .lf-cover.is-broken > img { visibility: hidden; }
 .lf-cover-chip {
   position: absolute; bottom: 10px; inset-inline-start: 10px; display: inline-flex; align-items: center; gap: 6px;
-  padding: 4px 10px; border-radius: 999px; background: rgba(5, 0, 12, 0.7); color: #fff; font-size: 12.5px; font-weight: 600;
+  padding: 4px 10px; border-radius: 999px; background: rgba(5, 0, 12, 0.68); color: #fff;
+  font-size: 12.5px; font-weight: 600;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
 }
 .lf-cover-chip svg { width: 14px; height: 14px; }
 .lf-more-head { display: block; margin-top: 4px; }
@@ -9592,14 +9840,18 @@ a.thread-anc:hover { background: var(--hover-soft); color: var(--text); }
 .lf-recipe-tabs { flex-wrap: wrap; align-items: center; }
 .lf-recipe-tabs .lf-zc-badge { margin-inline-start: auto; padding-bottom: 4px; }
 .lf-images .lf-links { margin: 0; }
-/* Saved drafts takes the card in every tab: the post-type selector, the article or recipe
-   form, and its footer notes step aside while it is up, as the note editor does. */
+/* Saved drafts takes the card in every tab: the post-type selector, the poll/article/recipe
+   forms, inline offers, status/error lines, and footer notes step aside while it is up. */
 .compose-sheet:has(#compose-drafts-pane:not(.hidden)) .lf-mode-row,
 .compose-sheet:has(#compose-drafts-pane:not(.hidden)) .lf-form,
 .compose-sheet:has(#compose-drafts-pane:not(.hidden)) .lf-confirm,
 .compose-sheet:has(#compose-drafts-pane:not(.hidden)) .lf-length,
 .compose-sheet:has(#compose-drafts-pane:not(.hidden)) .lf-missing,
-.compose-sheet:has(#compose-drafts-pane:not(.hidden)) .lf-saved { display: none; }
+.compose-sheet:has(#compose-drafts-pane:not(.hidden)) .lf-saved,
+.compose-sheet:has(#compose-drafts-pane:not(.hidden)) .poll-editor,
+.compose-sheet:has(#compose-drafts-pane:not(.hidden)) .http-row,
+.compose-sheet:has(#compose-drafts-pane:not(.hidden)) #compose-err,
+.compose-sheet:has(#compose-drafts-pane:not(.hidden)) #compose-status { display: none; }
 .lf-saved-drafts { margin-top: 14px; }
 .lf-saved-head { margin: 0 0 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.03em; color: var(--muted); }
 
@@ -9741,6 +9993,11 @@ a.thread-anc:hover { background: var(--hover-soft); color: var(--text); }
     transform var(--modal-close-dur) var(--modal-ease),
     opacity var(--modal-close-dur) var(--modal-ease);
 }
+/* The clipboard card stays until it is answered, so it must not sit on the buttons of the sheet
+   the secret was copied from: the card drops to the floor and that sheet ends above it. */
+html.modal-open:has(.modal .secret-box):has(.clipboard-card:not(.is-closing)) .toasts { bottom: 14px; }
+html.modal-open:has(.modal .secret-box):has(.clipboard-card:not(.is-closing)) .modal-overlay { padding-bottom: 150px; }
+html.modal-open:has(.modal .secret-box):has(.clipboard-card:not(.is-closing)) .modal { max-height: 100%; }
 .settings-sync-notice-head { display: flex; align-items: center; gap: 8px; }
 .settings-sync-notice-head > svg { width: 16px; height: 16px; color: var(--lav); flex-shrink: 0; }
 .settings-sync-notice-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; }

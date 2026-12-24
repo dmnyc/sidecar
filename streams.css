@@ -47,12 +47,15 @@ body { padding-top: var(--stream-height); }
   background:linear-gradient(180deg,#fff3e6e6,#ffd1b34d 65%,transparent);
 }
 /* Watch in a tab (watch.html): the same icon-button metrics as Expand. */
-.stream-toolbar #stream-watch-tab { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; padding:7px; flex-shrink:0; background:transparent; border-color:transparent; }
-#stream-watch-tab svg { width:16px; height:16px; display:block; }
+/* 18px, as stop is: the filled glyph then stands as tall as stop's ring. */
+.stream-toolbar #stream-watch-tab { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; padding:6px; flex-shrink:0; background:transparent; border-color:transparent; }
+#stream-watch-tab svg { width:18px; height:18px; display:block; }
 .stream-toolbar #stream-watch-tab:hover { background:var(--hover-soft); border-color:var(--border); }
 .stream-toolbar #stream-watch-tab[hidden], .stream-approving #stream-watch-tab, #stream-dock.stream-pip #stream-watch-tab { display:none; }
-.stream-toolbar #stream-expand { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; padding:7px; flex-shrink:0; background:transparent; border-color:transparent; }
-#stream-expand svg { width:16px; height:16px; display:block; }
+/* One size and one line across the row: Watch in a tab, Expand and Stop are 24-unit outline
+   icons drawn at 18px with the 1.7 stroke the zap and chat buttons use. */
+.stream-toolbar #stream-expand { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; padding:6px; flex-shrink:0; background:transparent; border-color:transparent; }
+#stream-expand svg { width:18px; height:18px; display:block; }
 #stream-expand .stream-collapse-icon, #stream-expand[aria-expanded="true"] .stream-expand-icon { display:none; }
 #stream-expand[aria-expanded="true"] .stream-collapse-icon { display:block; }
 .stream-toolbar #stream-browse:hover, .stream-toolbar #stream-expand:hover { background:var(--hover-soft); border-color:var(--border); }
@@ -586,6 +589,11 @@ html.stream-chat-active #compose-menu { display:none; }
 #stream-zap + #stream-chat-toggle { margin-inline-start:-8px; }
 
 .stream-controls #stream-viewers { padding-inline:4px 0; margin-inline-end:-4px; flex-shrink:0; }
+/* The viewer count leads the controls; stop sits close to the icon button beside it, as zap and chat do. */
+/* The same 28px from icon to icon, whichever of Watch in a tab and Expand are there. */
+.stream-toolbar #stream-watch-tab:not([hidden]) + #stream-expand:not([hidden]),
+.stream-toolbar #stream-watch-tab:not([hidden]) + #stream-expand[hidden] + #stream-stop,
+.stream-toolbar #stream-expand:not([hidden]) + #stream-stop { margin-inline-start:-8px; }
 
 /* Player actions highlight their glyphs, preserving keyboard focus outlines. */
 #stream-dock :is(#stream-zap, #stream-chat-toggle, #stream-stop):hover {
@@ -620,7 +628,10 @@ html.stream-directory-active #view-main > :not(#relax-status):not(#payment-statu
 html.stream-directory-active #view-main { justify-content:flex-end; }
 html.stream-directory-active :is(#compose-fab,#compose-menu) { display:none; }
 #stream-directory { overflow:hidden; }
-.stream-directory-content { display:flex; flex-direction:column; flex:1 1 auto; min-width:0; min-height:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; padding-bottom:12px; }
+/* Its scroll clips at its edges, and a control there draws its focus ring outside itself: up to
+   5px for the views, a 2px ring 3px out. 5px of padding each side holds the widest, and the
+   margin gives the width back, so nothing inside moves. */
+.stream-directory-content { display:flex; flex-direction:column; flex:1 1 auto; min-width:0; min-height:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; padding:0 5px 12px; margin-inline:-5px; }
 .stream-directory-content > * { flex-shrink:0; }
 #stream-directory .stream-directory-hide { display:flex; justify-content:center; align-items:center; align-self:stretch; flex:0 0 auto; min-height:44px; margin:0; padding:10px 16px; border:0; border-top:1px solid var(--border); border-radius:0; background:var(--velvet-1); color:var(--text); font:inherit; font-weight:600; text-align:center; box-shadow:none; }
 #stream-directory .stream-directory-hide { gap:6px; }
@@ -710,7 +721,8 @@ html.stream-about-active #view-main { justify-content:flex-end; }
 .stream-category-tabs button:focus-visible { outline:2px solid var(--gold); outline-offset:-2px; border-radius:6px; }
 .stream-category-icon { width:16px; height:16px; flex:0 0 auto; display:block; }
 .stream-category-label { display:none; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.stream-category-tabs button[aria-pressed="true"] { flex:0 1 auto; padding-inline:10px; color:var(--gold); border-bottom-color:var(--gold); font-weight:600; }
+/* Three tabs share the bar evenly; the pressed one keeps its share and shows its label. */
+.stream-category-tabs button[aria-pressed="true"] { color:var(--gold); border-bottom-color:var(--gold); font-weight:600; }
 .stream-category-tabs button[aria-pressed="true"] .stream-category-label { display:inline; }
 .stream-result-copy { display:flex; flex-direction:column; gap:4px; min-width:0; text-align:start; }
 .stream-result-time { display:block; font-size:11px; color:var(--muted); overflow-wrap:anywhere; }
@@ -844,14 +856,53 @@ html[dir="rtl"] .stream-history-back svg { transform:rotate(180deg); }
 .stream-music-subfilter { padding:5px 10px; border:1px solid var(--border); border-radius:999px; background:var(--velvet-2); color:var(--muted); font:inherit; font-size:12px; cursor:pointer; }
 .stream-music-subfilter:hover { color:var(--text); background:var(--hover-soft); }
 .stream-music-subfilter[aria-pressed="true"] { color:var(--gold); border-color:var(--gold); background:var(--hover-soft); }
-/* Search and filter for Live, Upcoming, Past and Saved, above the category tabs. The field fills
-   the row and the filter button keeps its square at the inline end; the pills and the note below
-   it are the Music tab's parts. */
-.stream-directory-search { display:flex; flex-direction:column; gap:8px; padding-bottom:8px; position:sticky; top:0; z-index:3; background:color-mix(in srgb, var(--velvet-1) 93%, transparent); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); }
-.stream-directory-search:not([hidden]) + .stream-category-tabs { top:var(--stream-search-h, 0px); }
+/* VIEWS ARE WORDS, NOT PILLS. Live's Now, Replays and Upcoming and Music's Recent, Following and
+   Releases choose what the list is, under the search row: the chosen one in gold, the others
+   muted, with nothing drawn around them, so the pills that remain are filters. */
+.stream-views { gap:4px 18px; }
+.stream-views .stream-music-subfilter { padding:4px 0; border:0; border-radius:0; background:none; box-shadow:none; color:var(--muted); font-size:13px; font-weight:500; }
+.stream-views .stream-music-subfilter:hover { color:var(--text); background:none; }
+.stream-views .stream-music-subfilter[aria-pressed="true"] { color:var(--gold); background:none; font-weight:600; }
+.stream-views .stream-music-subfilter:focus-visible { outline:2px solid var(--gold); outline-offset:3px; border-radius:4px; }
+/* The views, with the magnifier (and the filter button) at the row's inline end. */
+.stream-live-head { display:flex; align-items:center; gap:6px; min-height:32px; margin-bottom:8px; }
+.stream-live-head[hidden] { display:none; }
+.stream-live-views { flex:1 1 auto; min-width:0; }
+.stream-search-toggle { display:grid; place-items:center; flex:0 0 32px; width:32px; height:32px; margin-inline-start:auto; padding:0; border:0; border-radius:8px; background:none; box-shadow:none; color:var(--muted); cursor:pointer; }
+.stream-search-toggle svg { width:18px; height:18px; display:block; }
+.stream-search-toggle:hover { color:var(--text); background:var(--hover-soft); }
+.stream-search-toggle[aria-expanded="true"] { color:var(--gold); }
+.stream-search-toggle:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+/* The row that ends Replays and opens the streams that ended without one: a list row's box, the
+   label truncating at the start and the count and chevron kept at the end. */
+.stream-ended-toggle { display:flex; align-items:center; gap:8px; width:100%; box-sizing:border-box; min-height:44px; margin-top:10px; padding:10px 14px; border:1px solid var(--border); border-radius:8px; background:var(--velvet-2); color:var(--muted); font:inherit; font-size:13px; text-align:start; box-shadow:none; cursor:pointer; }
+.stream-ended-toggle[hidden] { display:none; }
+.stream-ended-toggle:hover { color:var(--text); background:var(--hover-soft); }
+.stream-ended-toggle:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+.stream-ended-toggle[aria-expanded="true"] { color:var(--gold); }
+.stream-ended-label { flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.stream-ended-count { flex:0 0 auto; padding:0 7px; border-radius:999px; background:color-mix(in srgb, currentColor 18%, transparent); font-size:11px; font-weight:700; line-height:18px; }
+.stream-ended-chevron { flex:0 0 auto; width:16px; height:16px; }
+html[dir="rtl"] .stream-ended-chevron { transform:scaleX(-1); }
+html .stream-ended-toggle[aria-expanded="true"] .stream-ended-chevron { transform:rotate(90deg); }
+/* Search and filter for Live (Now, Replays, Upcoming) and Saved, under the category tabs as in
+   Music, scrolling with the list while the tabs stay. The field fills the row and the filter
+   button keeps its square at the inline end; the pills and the note below it are the Music tab's parts. */
+.stream-directory-search { display:flex; flex-direction:column; gap:8px; padding-bottom:8px; }
 .stream-directory-search[hidden], .stream-directory-filter-note[hidden] { display:none; }
 .stream-directory-search-row { display:flex; align-items:stretch; gap:6px; }
+.stream-directory-search-row[hidden] { display:none; }
 .stream-directory-search-row .stream-music-search { flex:1 1 auto; width:auto; min-height:38px; }
+/* A FILTER IS ONE SEGMENTED CONTROL, not a row of pills, so it reads apart from the views (words)
+   below it: one outlined bar, the chosen segment filled. Segments share the width equally, and a label longer
+   than its share takes more rather than being squeezed. */
+.stream-segmented { display:flex; flex-wrap:nowrap; gap:2px; padding:2px; border:1px solid var(--border); border-radius:9px; background:var(--input-bg, var(--velvet-2)); }
+.stream-segmented[hidden] { display:none; }
+.stream-segmented .stream-music-subfilter { flex:1 1 0; padding:5px 10px; border:0; border-radius:7px; background:none; box-shadow:none; color:var(--muted); font-size:12.5px; white-space:nowrap; }
+.stream-segmented .stream-music-subfilter[hidden] { display:none; }
+.stream-segmented .stream-music-subfilter:hover { color:var(--text); background:none; }
+.stream-segmented .stream-music-subfilter[aria-pressed="true"] { color:var(--gold); background:var(--hover-soft); font-weight:600; box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--gold) 40%, transparent); }
+.stream-segmented .stream-music-subfilter:focus-visible { outline:2px solid var(--gold); outline-offset:-2px; }
 .stream-directory-filter-toggle { display:grid; place-items:center; flex:0 0 38px; width:38px; min-height:38px; padding:0; border:1px solid var(--border); border-radius:8px; background:var(--input-bg, var(--velvet-2)); color:var(--muted); box-shadow:none; cursor:pointer; }
 .stream-directory-filter-toggle:hover { color:var(--text); }
 .stream-directory-filter-toggle:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
@@ -1032,3 +1083,16 @@ html.reduce-balance-motion #stream-entry.is-streaming :is(.stream-entry-wave-inn
 }
 html.reduce-motion #stream-entry.is-fireside .stream-entry-flame, html.reduce-balance-motion #stream-entry.is-fireside .stream-entry-flame { animation:none; }
 @media (prefers-reduced-motion: reduce) { #stream-entry.is-fireside .stream-entry-flame { animation:none; } }
+
+/* THE END REEL (end-reel.js): a film loop over the video once a stream has nothing more to
+   show. The script gives it the video's box and corners, in the panel and the watch tab alike. */
+.end-reel { position:absolute; overflow:hidden; background:#030303; }
+.end-reel[hidden] { display:none; }
+.end-reel canvas { display:block; width:100%; height:100%; }
+/* LIVE says Ended, and its lamp goes out: the same ruby glass, unlit. A stream that failed
+   keeps its label and lamp; the message says what happened. */
+#stream-dock.stream-ended .stream-pilot {
+  background:radial-gradient(circle at 42% 35%, #5c2b2b 0%, #3b1517 45%, #1b0a0c 100%);
+  box-shadow:0 0 0 1px #c8cbd04d, inset 0 1px 1px #e4e6e840, inset 0 -1px 2px #26040cc9;
+}
+#stream-dock.stream-ended .stream-pilot::after { opacity:.35; }

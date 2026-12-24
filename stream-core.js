@@ -513,8 +513,10 @@
     if (/\btest(?:s|ing|er)?\b/i.test(item.title || '')) return true;
     return item.status === 'ended' && !item.recording && !item.image && !item.thumb && !item.summary;
   }
-  // What the directory keeps behind its More button rather than in the list.
-  const behindMore = item => !!item && (item.title === 'Untitled livestream' || looksLikeTest(item));
+  // What the directory keeps behind its More button rather than in the list. In Replays (the
+  // 'past' view) every row in the list has a replay, so a stream that ended without one joins
+  // them there, behind the "Ended without a replay" row that stands in for More in that view.
+  const behindMore = (item, view) => !!item && (item.title === 'Untitled livestream' || looksLikeTest(item) || (view === 'past' && !item.recording));
   // THE DIRECTORY'S FILTER AND SEARCH. `type` keeps every stream ('all'), only video ('video')
   // or only audio rooms ('rooms'); `isRoom` says which an item is, since a saved bookmark does not
   // carry the mark itself. `query` keeps the items whose title, summary, categories or host's

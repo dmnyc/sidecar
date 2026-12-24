@@ -48,6 +48,11 @@
   const REQUEST_TIMEOUT = 30000;
   const LOOKUP_TIMEOUT = 10000;
   const PROBE_TIMEOUT = 5000;
+  // Between tries at a relay that would not open, and how long one try may take to connect
+  // (nostr-tools gives up on a connection after 3 seconds).
+  const RETRY_FIRST = 500;
+  const RETRY_MAX = 4000;
+  const CONNECT_ALLOWANCE = 3500;
 
   // Is the wallet's relay reachable at all? Opens a bare WebSocket and races it
   // against a short timeout. Used only to word a timeout correctly (see #120) —
@@ -214,8 +219,9 @@
           // us" (a dead local socket) from "we were heard and nothing came back"
           // (a quiet wallet) when the timeout fires.
           let published = false;
+          let sub = null;
           // nostr-tools ≥2.20 subscriptions take a single filter object, not an array.
-          const sub = pool().subscribeMany(
+          const listen = () => pool().subscribeMany(
             [relay],
             { kinds: [23195], authors: [walletPubkey], '#e': [reqEvent.id] },
             {
@@ -249,6 +255,7 @@
           // Name the actual cause instead of one generic timeout for three different
           // failures (#120). A dead relay and a quiet wallet are the same 30-second
           // wait today, which reads as a Sidecar bug either way.
+          const giveUpAt = Date.now() + (timeoutMs || REQUEST_TIMEOUT);
           timer = setTimeout(async () => {
             if (settled) return;
             settled = true;
@@ -282,11 +289,26 @@
             // walletDenied means the money definitely stayed put.
             reject(err);
           }, timeoutMs || REQUEST_TIMEOUT);
-          try {
-            await Promise.any(pool().publish([relay], reqEvent));
-            published = true;
-          } catch (_) {
-            /* if no relay accepted, the timeout will reject — with a probed message */
+          // Listen, then ask. A connection that fails takes BOTH with it: nostr-tools ends the
+          // subscription, and publish() RESOLVES, with the text "connection failure: ...". Taken for
+          // "sent", that left one failed connection waiting out the whole timeout and then blaming a
+          // wallet nobody had asked. Nothing has left this machine at that point, so trying again
+          // cannot send a payment twice. Any other failure may have been heard, and is left alone.
+          for (let wait = RETRY_FIRST; ; wait = Math.min(wait * 2, RETRY_MAX)) {
+            sub = listen();
+            let said;
+            try {
+              said = await Promise.any(pool().publish([relay], reqEvent));
+            } catch (_) {
+              break; // not accepted: the timeout will reject — with a probed message
+            }
+            if (!/^connection failure:/.test(String(said))) { published = true; break; }
+            try { sub.close(); } catch (_) {}
+            // Never start one that could land after the caller has been told it failed.
+            if (settled || Date.now() + wait + CONNECT_ALLOWANCE > giveUpAt) break;
+            await new Promise((r) => setTimeout(r, wait));
+            if (settled) break;
+            if (closed) { settled = true; clearTimeout(timer); throw new Error('This wallet connection was closed'); }
           }
         })().catch(reject);
       });

@@ -192,7 +192,7 @@ test('a transport failure is not reported as a wrong PIN', () => {
 });
 
 test('init() cannot fail silently into a blank window', () => {
-  assert.match(prompt, /init\(\)\.catch\(\(e\) => \{/);
-  const fn = prompt.slice(prompt.indexOf('init().catch('));
+  assert.match(prompt, /init\(\)\.then\(settle\)\.catch\(\(e\) => \{/);
+  const fn = prompt.slice(prompt.indexOf('init().then(settle).catch('));
   assert.match(fn, /els\.reject\.textContent = t\('Close'\)/, 'and must leave a way out');
 });

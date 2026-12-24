@@ -1,6 +1,6 @@
 # Sidecar Privacy Policy
 
-_Last updated: 2026-12-17_
+_Last updated: 2026-12-23_
 
 Sidecar is a browser extension that acts as a Nostr signer (NIP-07) and a
 Lightning wallet client (Nostr Wallet Connect / NIP-47). It is designed so that
@@ -262,6 +262,12 @@ you choose depends on (relay icons, NIP-05 marks, the Bitcoin price), and those 
 invoke by a specific action (a link preview, a media upload, an @-mention search, a
 recovery scan, a wallet quick-start, a withdraw link) — and there
 is no analytics or tracking of any kind.
+
+## How your data is used
+
+Only to provide the Sidecar features described above. It is never sold, and never
+used for ads, profiling or credit checks. Sidecar’s use of your data complies with
+the Chrome Web Store User Data Policy, including its Limited Use requirements.
 
 ## Permissions
 

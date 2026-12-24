@@ -169,6 +169,7 @@ function pageSettingsReply(saved) {
   const ctx = vm.createContext({
     URL,
     sget: async () => ({ sidecar_settings: saved }),
+    senderSite: () => 'example.com',
     getSiteAccount: async () => null,
     resolveSiteAccount: async () => 'pk',
     KS: { hasNwc: async () => false },

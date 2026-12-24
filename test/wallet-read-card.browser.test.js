@@ -74,6 +74,7 @@ test('your own wallet on a site you logged into: one calm card for the whole log
     };
     const cardUp = () => x.waitFor(card, 10000);
     const press = async (id) => {
+      await new Promise((r) => setTimeout(r, 700)); // a card takes no yes for its first 0.6 s
       await x.evaluate(`document.getElementById(${JSON.stringify(id)}).click()`);
       await x.waitFor(`document.getElementById('view-approval').classList.contains('hidden')`, 8000).catch(() => {});
     };
@@ -124,6 +125,20 @@ test('your own wallet on a site you logged into: one calm card for the whole log
     const rk = await result(key);
     assert.equal(rk.state, 'err');
     assert.equal(JSON.stringify(rk).includes(NSEC), false);
+
+    // The site is forgotten while its page stays signed in, so the page starts with a read:
+    // the ordinary card, then the same calm one, and a refusal gives it nothing.
+    await x.message({ type: 'SIDECAR_REMOVE_HOST', host: `127.0.0.1:${site.address().port}` });
+    const first = await call(read(ctA));
+    await cardUp();
+    await press('approval-allow');
+    const f = await x.waitFor(`(() => { const c = ${card}; return c && /wallet/.test(c.ask) && c; })()`);
+    assert.equal(f.danger, false, 'a red warning for your own wallet');
+    assert.equal(f.allow, 'Allow');
+    await press('approval-reject');
+    const rf = await result(first);
+    assert.equal(rf.state, 'err');
+    assert.equal(JSON.stringify(rf).includes(NWC_A), false);
   } finally {
     x.close();
     site.close();

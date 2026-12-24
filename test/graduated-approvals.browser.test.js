@@ -56,6 +56,7 @@ async function withClient(t, fn) {
     };
     const cardUp = () => x.waitFor(card, 10000);
     const press = async (id) => {
+      await new Promise((r) => setTimeout(r, 700)); // a card takes no yes for its first 0.6 s
       await x.evaluate(`document.getElementById(${JSON.stringify(id)}).click()`);
       await x.waitFor(`document.getElementById('view-approval').classList.contains('hidden')`, 8000).catch(() => {});
     };

@@ -414,9 +414,10 @@ test('when Sidecar is locked, right-click triggers an unlock prompt and mounts t
     // 3. Trigger again and unlock via the prompt -> overlay immediately mounts with the post loaded
     await triggerReplyOnTab(x, pageUrl, linkUrl);
     await x.waitFor(`!document.getElementById('view-approval').classList.contains('hidden')`, 8000);
-    await x.evaluate(`(() => {
+    await x.evaluate(`(async () => {
       const pin = document.getElementById('approval-pin');
       pin.value = ${JSON.stringify(_internals.PIN)};
+      await new Promise((r) => setTimeout(r, 700)); // a card takes no yes for its first 0.6 s
       document.getElementById('approval-allow').click();
     })()`);
     const frame = await waitForOverlayFrame(x, 12000);

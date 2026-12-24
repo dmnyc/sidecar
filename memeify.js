@@ -2290,7 +2290,7 @@
       const expandBtn = onExpand ? h('button', {
         className: 'modal-x meme-expand', type: 'button',
         title: t('Edit in a tab, with room to see it'), 'aria-label': t('Expand'),
-      }, [icon('maximize')]) : null;
+      }, [icon('popout')]) : null;
 
       // Mode switch: Text | Crop & rotate | Adjust | Size
       const slidersIcon = (() => {
@@ -2628,13 +2628,13 @@
       const sizePresetGroup = h('div', { className: 'meme-preset-group meme-size-presets', role: 'group', 'aria-label': t('Size') }, sizePresetBtns);
 
       const sizeWInput = document.createElement('input');
-      sizeWInput.type = 'number';
+      sizeWInput.type = 'text'; // not number: the scroll wheel changes one of those
       sizeWInput.inputMode = 'numeric';
       sizeWInput.className = 'meme-size-input meme-size-w';
       sizeWInput.setAttribute('aria-label', t('Width'));
 
       const sizeHInput = document.createElement('input');
-      sizeHInput.type = 'number';
+      sizeHInput.type = 'text';
       sizeHInput.inputMode = 'numeric';
       sizeHInput.className = 'meme-size-input meme-size-h';
       sizeHInput.setAttribute('aria-label', t('Height'));
@@ -4272,6 +4272,10 @@
           : maxEdgeForHeight(rect.sw, rect.sh, rawVal, exportMaxEdge);
         applyOutputPatch({ maxEdge: nextEdge }, { resizePreview: true });
       }
+      for (const el of [sizeWInput, sizeHInput]) el.addEventListener('input', () => {
+        const digits = el.value.trim().replace(/[.,]\d{1,2}$/, '').replace(/[^0-9]/g, '');
+        if (digits !== el.value) el.value = digits;
+      });
       sizeWInput.addEventListener('change', () => commitDimensionInput('w'));
       sizeHInput.addEventListener('change', () => commitDimensionInput('h'));
       sizeWInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commitDimensionInput('w'); sizeWInput.blur(); } });

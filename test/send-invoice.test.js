@@ -176,6 +176,7 @@ function openSheet({ now = SIGNED_AT + 10, payStore = {}, payInvoice } = {}) {
       return { settle: (ok, line, sub) => flight.settles.push({ ok, line, sub }) };
     },
     surfacePaymentFailure() {},
+    sendBalanceLine: () => el('p'), // test/send-balance.browser.test.js
     fmtSats: (n) => String(n),
     fmtFeeMsat: () => '',
     isLnInvoice: (v) => /^ln(bc|tb)[0-9]/i.test(v),
