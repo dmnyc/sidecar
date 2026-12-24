@@ -222,7 +222,7 @@ If a dev build still lacks site access, it can be toggled at
 - README: Firefox install section (AMO link once live; dev flow =
   `about:debugging#/runtime/this-firefox` → *Load Temporary Add-on* → pick
   `manifest.json`), plus the host-permission grant step.
-- `help.html` + `welcome.js` copy: anywhere that says "Chrome" or
+- `help.html` + `welcome.html` copy: anywhere that says "Chrome" or
   `chrome://extensions` gets browser-neutral or dual-path wording.
 - PRIVACY.md: storage/permissions story is identical; add one line that Firefox
   users can revoke site access (and what breaks).

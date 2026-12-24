@@ -16,7 +16,7 @@ const ROOT = path.join(__dirname, '..');
 
 test('isPackagedPath mirrors scripts/package.sh exclusions', () => {
   assert.equal(isPackagedPath('sidepanel.js'), true);
-  assert.equal(isPackagedPath('icons/apps/snort.png'), true);
+  assert.equal(isPackagedPath('icons/icon128.png'), true);
   assert.equal(isPackagedPath('NOTICE'), true);
   assert.equal(isPackagedPath('README.md'), false);
   assert.equal(isPackagedPath('BROWSER_PARITY.md'), false);
@@ -29,13 +29,14 @@ test('isPackagedPath mirrors scripts/package.sh exclusions', () => {
 });
 
 test('readImageDimensions parses PNG, JPEG, and WebP headers', () => {
-  const png = fs.readFileSync(path.join(ROOT, 'icons', 'apps', 'snort.png'));
+  const png = fs.readFileSync(path.join(ROOT, 'icons', 'icon128.png'));
   const dPng = readImageDimensions(png, '.png');
   assert.ok(dPng && dPng.width > 0 && dPng.height > 0 && dPng.format === 'png');
 
-  const jpg = fs.readFileSync(path.join(ROOT, 'icons', 'apps', 'zapcooking.jpg'));
+  // The start of a 64x48 baseline JPEG: no .jpg ships in the package.
+  const jpg = Buffer.from('ffd8ffe000104a46494600010100000100010000ffc0001108003000400301220002110103110100', 'hex');
   const dJpg = readImageDimensions(jpg, '.jpg');
-  assert.ok(dJpg && dJpg.width > 0 && dJpg.height > 0 && dJpg.format === 'jpeg');
+  assert.deepEqual([dJpg.width, dJpg.height, dJpg.format], [64, 48, 'jpeg']);
 
   const webp = fs.readFileSync(path.join(ROOT, 'screenshots', 'theme-gallery.webp'));
   const dWebp = readImageDimensions(webp, '.webp');

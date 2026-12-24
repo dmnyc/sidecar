@@ -18,7 +18,6 @@ const ROOT = path.join(__dirname, '..');
 
 // Built at run time, so never written out whole.
 const BUILT = [
-  /^cat-/, // `cat-${…}` (welcome.js, wallets.js)
   /^toast-(error|success|progress)$/, // 'toast-' + kind (compose.js, sidepanel.js, thread.js)
   /^debug-log-(warn|error)$/, // 'debug-log-' + level (sidepanel.js)
   /^activity-series-(zaps|notes|reactions)$/, // 'activity-series-' + type (sidepanel.js)

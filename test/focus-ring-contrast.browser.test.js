@@ -171,11 +171,11 @@ test('the quiet text the contrast sweep failed now reads at 4.5:1, and chosen ch
       await tab.close();
     }
     // The guide's pages: a card's address, and the footer line.
-    const page = await x.openPage(`chrome-extension://${x.extId}/welcome.html`);
+    const page = await x.openPage(`chrome-extension://${x.extId}/help.html`);
     await page.viewport({ width: 1280, height: 900, scale: 1 });
     await sleep(2500);
-    need('welcome card address', await readable(page, '.card-url'));
-    need('welcome footer tip', await readable(page, '.footer-tip'));
+    need('guide card address', await readable(page, '.card-url'));
+    need('guide footer tip', await readable(page, '.footer-tip'));
     assert.deepEqual(low, [], 'text or edges below the line');
     assert.deepEqual(x.errors, []);
   } finally { x.close(); }

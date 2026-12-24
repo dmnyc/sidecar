@@ -5,7 +5,6 @@
   "scripts": {
     "dev": "echo 'Load this folder as an unpacked extension at chrome://extensions'",
     "test": "node --test --test-force-exit --test-concurrency=8 test/*.test.js",
-    "check-directory": "node scripts/check-directory.js",
     "check-relays": "node scripts/relay-doctor.mjs --defaults",
     "review-relays": "node scripts/relay-doctor.mjs --pool-review",
     "release-audit": "node scripts/release-audit.mjs",

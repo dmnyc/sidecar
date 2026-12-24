@@ -1,5 +1,5 @@
 name: Suggest a Nostr app
-description: Propose an app for the directory on Sidecar's welcome page.
+description: Propose an app for the directory on sidecar.top.
 title: "App: "
 labels: ["app-candidate"]
 body:

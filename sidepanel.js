@@ -14826,7 +14826,7 @@
   $('add-client-btn').addEventListener('click', () => customClientModal('', null));
   $('explore-apps-link').addEventListener('click', (e) => {
     e.preventDefault();
-    openExtensionPage('welcome.html');
+    openSiteList('apps');
   });
 
   // Share Sidecar via the OS's native share sheet when available (Messages, Mail,
@@ -19060,7 +19060,7 @@
   // already opened it in rather than stacking duplicates.
   //
   // Deliberately NOT openInClient's approach of matching on host: every extension
-  // page shares one origin, so a host match would collide across help/welcome/wallets.
+  // page shares one origin, so a host match would collide across them.
   // And not tabs.query({url}) either — filtering by url needs the `tabs` permission
   // or a matching host permission, and Sidecar has neither for its own
   // chrome-extension:// origin, so that query could silently return nothing and this
@@ -19071,8 +19071,9 @@
   // wrong. `url` is re-set on focus so clicking What's new while the guide is already
   // open jumps to that section instead of appearing to do nothing.
   const ownPageTabs = {};
-  function openExtensionPage(page, hash) {
-    const url = chrome.runtime.getURL(page) + (hash || '');
+  const openExtensionPage = (page, hash) => openOwnTab(page, chrome.runtime.getURL(page) + (hash || ''));
+  const openSiteList = (list) => openOwnTab(list, window.SidecarSite.listUrl(list));
+  function openOwnTab(page, url) {
     if (!(chrome.tabs && chrome.tabs.update)) {
       window.open(url, '_blank', 'noopener');
       return;
@@ -26404,7 +26405,7 @@
     // Mutable's own lockup, inline: its mark and its name as it writes it, lowercase, in the
     // theme's main ink. The name is not translated; the words around it are.
     const lockup = h('span', { className: 'mutable-lockup' }, [
-      h('img', { className: 'mutable-mark', src: 'icons/apps/mutable.svg', alt: '' }),
+      h('img', { className: 'mutable-mark', src: 'icons/mutable.svg', alt: '' }),
       h('span', { className: 'mutable-name', textContent: 'mutable' }),
     ]);
     mutable.append(h('span', { className: 'mutable-credit-line' }, I18N.fill(t('Manage in {{app}}'), { app: lockup })));
@@ -30374,7 +30375,7 @@
     const primalLink = h('a', { href: '#', className: 'explore-link', textContent: t('More Lightning wallet options →') });
     primalLink.addEventListener('click', (e) => {
       e.preventDefault();
-      openExtensionPage('wallets.html');
+      openSiteList('wallets');
     });
     primalNotice.append(primalLink);
     const connect = h('button', { className: 'primary wallet-connect-btn', textContent: t('Connect wallet') });
@@ -30453,7 +30454,7 @@
     quickBtn.addEventListener('click', rizfulQuickStartModal);
     quick.append(quickBtn);
     const browseBtn = h('button', { className: 'secondary wallet-quickstart-browse', textContent: t('Browse all wallets') });
-    browseBtn.addEventListener('click', () => openExtensionPage('wallets.html'));
+    browseBtn.addEventListener('click', () => openSiteList('wallets'));
     quick.append(browseBtn);
     view.append(quick);
 

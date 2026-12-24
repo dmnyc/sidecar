@@ -251,6 +251,9 @@ Sidecar only talks to services **you choose**:
   service an invoice from your own wallet, and nothing else about you or your
   wallet. Links to private or local network addresses are refused. Nothing is
   sent until you paste a link and press Continue.
+- **Nostr apps and wallets lists** — these open on sidecar.top in a new tab when
+  you choose them. The address carries the language you use in Sidecar and nothing
+  else about you.
 - **Uninstalling** — when you remove Sidecar, your browser opens
   sidecar.top/uninstall in a new tab. The address carries nothing about you or
   your browser: no version, no install ID. The page asks why you left, and

@@ -1,5 +1,5 @@
 name: Suggest a Lightning wallet
-description: Propose a wallet for the directory on Sidecar's wallets page.
+description: Propose a wallet for the directory on sidecar.top.
 title: "Wallet: "
 labels: ["wallet-candidate"]
 body:

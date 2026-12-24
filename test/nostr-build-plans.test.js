@@ -3,7 +3,7 @@
 // nostr.build's plans, through a referral link that credits Sidecar's creator. Offered where it answers something:
 // an upload that nostr.build turned away for being over its free limit says so and links the
 // plans, labeled as a referral link. Any other failure, a rate limit included, says only that
-// the upload failed. The same address is used by the help guide and the app directory.
+// the upload failed. The same address is used by the help guide.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -82,13 +82,11 @@ test('the composers draw an upload error through uploadErrorParts, so the link i
   assert.equal((tab.match(/err\.replaceChildren\(\.\.\.SC\.uploadErrorParts\(e\)\)/g) || []).length, 2);
 });
 
-test('the help guide and the app directory use the same plans address, and say it is a referral link', () => {
+test('the help guide uses the same plans address, and says it is a referral link', () => {
   const { core } = harness(refusal(500));
   assert.equal(core.NB_PLANS_URL, PLANS);
   const help = fs.readFileSync(path.join(ROOT, 'help.html'), 'utf8');
   const section = help.slice(help.indexOf('id="uploads"'), help.indexOf('</section>', help.indexOf('id="uploads"')));
   assert.ok(section.includes(`href="${PLANS}"`), 'the help guide links the plans');
   assert.match(section, /referral link/);
-  const welcome = fs.readFileSync(path.join(ROOT, 'welcome.js'), 'utf8');
-  assert.match(welcome, new RegExp(`extra: \\{ url: '${PLANS.replace(/[.]/g, '\\.')}', label: t\\('Plans \\(referral link\\)'\\) \\}`));
 });

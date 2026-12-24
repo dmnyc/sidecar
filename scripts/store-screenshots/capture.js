@@ -150,14 +150,11 @@ const PIN_ON_THIS_DAY = `(() => {
 const FADE_VERSION = `(() => { for (const c of document.querySelectorAll('.pre-version-row .version-chip')) c.classList.add('faded'); })()`;
 const FADE_VERSION_MS = 900;
 
-// One of the extension's own pages, shown in the panel's tab at the size it has in the image, then
-// the panel again. It is the same Chrome, the same profile and the same hostnames.
-async function pageShot(x, file, relPath) {
-  await x.evaluate(`location.href = 'chrome-extension://${x.extId}/${relPath}'`);
+// A page of sidecar.top (the apps and wallets lists), loaded over the network in the panel's tab at
+// the size it has in the image, then the panel again.
+async function pageShot(x, file, url) {
+  await x.evaluate(`location.href = '${url}'`);
   await x.sleep(2500);
-  // A coach mark that asks to pin Sidecar: said once, and nothing the page is about.
-  await x.evaluate(`[...document.querySelectorAll('button')].filter((b) => /^[×x]$/i.test(b.textContent.trim()) || /close|dismiss/i.test(b.getAttribute('aria-label') || '')).forEach((b) => b.click())`);
-  await x.sleep(500);
   await x.screenshot(file, PAGE);
   await x.evaluate(`location.href = 'chrome-extension://${x.extId}/sidepanel.html'`);
   await x.sleep(2500);
@@ -220,7 +217,7 @@ async function capturePanels({ outDir, vaultAccounts, client = 'client.example',
     await shot('welcome-clean');
     if (wants('apps')) {
       shots.apps = path.join(outDir, 'apps.png');
-      await pageShot(x, shots.apps, 'welcome.html');
+      await pageShot(x, shots.apps, 'https://sidecar.top/apps?lang=en');
       log('captured apps');
     }
 
@@ -245,7 +242,7 @@ async function capturePanels({ outDir, vaultAccounts, client = 'client.example',
     await shot('wallet-setup');
     if (wants('wallets')) {
       shots.wallets = path.join(outDir, 'wallets.png');
-      await pageShot(x, shots.wallets, 'wallets.html');
+      await pageShot(x, shots.wallets, 'https://sidecar.top/wallets?lang=en');
       log('captured wallets');
     }
 

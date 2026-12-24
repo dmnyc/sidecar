@@ -44,18 +44,18 @@
     <div class="helpnav-menu">
       <a class="helpnav-guide" href="help.html"><span class="helpnav-back" aria-hidden="true">&lsaquo;</span> <span data-i18n="Guide">Guide</span></a>
       <div class="helpnav-pages">
-        <a href="welcome.html" class="active" aria-current="page" data-i18n="Nostr apps">Nostr apps</a>
-        <a href="wallets.html" data-i18n="Wallets">Wallets</a>
+        <a href="https://sidecar.top/apps" data-site-list="apps" target="_blank" rel="noopener" data-i18n="Nostr apps">Nostr apps</a>
+        <a href="https://sidecar.top/wallets" data-site-list="wallets" target="_blank" rel="noopener" data-i18n="Wallets">Wallets</a>
       </div>
     </div>
   </nav>
 
   <main class="page">
 
-    <!-- Firefox can decline site access in the install prompt — without it none of
-         these apps can see the signer. Chrome grants at install; never shows there. -->
+    <!-- Firefox can decline site access in the install prompt — without it no
+         app can see the signer. Chrome grants at install; never shows there. -->
     <div id="perm-gate" class="perm-gate" hidden>
-      <p><strong data-i18n="One more step:">One more step:</strong> <span data-i18n="Sidecar needs permission to work on websites. Without it, these apps can't see your signer.">Sidecar needs permission to work on websites. Without it, these apps can't see your signer.</span></p>
+      <p><strong data-i18n="One more step:">One more step:</strong> <span data-i18n="Sidecar needs permission to work on websites. Without it, apps can't see your signer.">Sidecar needs permission to work on websites. Without it, apps can't see your signer.</span></p>
       <button id="perm-grant-btn" class="perm-grant-btn" data-i18n="Grant site access">Grant site access</button>
     </div>
 
@@ -75,38 +75,18 @@
 
     <header class="header">
       <h1 data-i18n="Your Nostr signer is ready.">Your Nostr signer is ready.</h1>
-      <p data-i18n="Sign in to any of these apps — no password, just your key. Click the Sidecar icon in your toolbar whenever a site asks.">Sign in to any of these apps — no password, just your key. Click the Sidecar icon in your toolbar whenever a site asks.</p>
+      <p data-i18n="Sign in to Nostr apps with no password, just your key. Click the Sidecar icon in your toolbar whenever a site asks.">Sign in to Nostr apps with no password, just your key. Click the Sidecar icon in your toolbar whenever a site asks.</p>
     </header>
 
-    <div class="search">
-      <input id="search" type="search" placeholder="Search apps" data-i18n-placeholder="Search apps" aria-label="Search apps" data-i18n-aria-label="Search apps" autocomplete="off" spellcheck="false">
+    <div class="quick-links">
+      <a class="quick-link" href="https://sidecar.top/apps" data-site-list="apps" target="_blank" rel="noopener" data-i18n="Find Nostr apps">Find Nostr apps</a>
+      <a class="quick-link" href="https://sidecar.top/wallets" data-site-list="wallets" target="_blank" rel="noopener" data-i18n="Find a wallet">Find a wallet</a>
     </div>
-
-    <div class="filters" id="filters">
-      <button class="filter-btn active" data-cat="all" data-i18n="All">All</button>
-      <button class="filter-btn" data-cat="social" data-i18n="Social">Social</button>
-      <button class="filter-btn" data-cat="messaging" data-i18n="Messaging">Messaging</button>
-      <button class="filter-btn" data-cat="media" data-i18n="Media">Media</button>
-      <button class="filter-btn" data-cat="gaming" data-i18n="Gaming">Gaming</button>
-      <button class="filter-btn" data-cat="commerce" data-i18n="Commerce">Commerce</button>
-      <button class="filter-btn" data-cat="tools" data-i18n="Tools">Tools</button>
-      <button class="filter-btn" data-cat="other" data-i18n="Other Stuff">Other Stuff</button>
-    </div>
-
-    <p class="no-match" id="no-match" role="status" hidden></p>
-
-    <div class="grid" id="grid"></div>
-
-    <footer class="footer">
-      <div class="footer-divider"></div>
-      <p class="footer-tip" id="tip-start">New to Nostr? <a href="https://nostr.how" target="_blank" rel="noopener">nostr.how</a> is a good place to start.</p>
-      <p class="footer-tip" id="tip-more">Find more apps at <a href="https://nostrapps.com" target="_blank" rel="noopener">nostrapps.com</a> and <a href="https://nostr.net/" target="_blank" rel="noopener">nostr.net</a>.</p>
-      <p class="footer-tip"><a href="https://github.com/dmnyc/sidecar/issues/new?template=app-suggestion.yml" target="_blank" rel="noopener" data-i18n="Suggest an app to add →">Suggest an app to add →</a></p>
-    </footer>
 
   </main>
 
   <script src="i18n.js"></script>
+  <script src="site-links.js"></script>
   <script src="welcome.js"></script>
 </body>
 </html>

@@ -34,7 +34,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const INTERFACE = [
   /^sidepanel\.(html|js)$/,
   /^styles\.css$/,
-  /^(welcome|wallets|prompt|compose|thread|highlight)\.(html|css|js)$/,
+  /^(welcome|prompt|compose|thread|highlight)\.(html|css|js)$/,
   /^themes\//,
   /^icons\//,
   /^fonts\//,
