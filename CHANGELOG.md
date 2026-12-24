@@ -9,6 +9,43 @@ Update that section alongside this file as part of every release. The newest hea
 always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
 has entries, and that heading becomes the version heading when the release is cut.
 
+## [1.21.2] — 2026-12-23
+
+### Added
+- **Show or hide pictures on zaps.** Settings → Wallet & payments → Zap pictures, on by default, turns off the profile pictures in the wallet’s history.
+- **Your balance in Overview.** An optional row under Wallet, off by default. It follows Hide balances and steps aside while the balance is pinned.
+- **Your balance on the Send sheet,** in sats, under its title. It follows Hide balances.
+
+### Changed
+- **Deletions on a trusted site have a limit.** A trusted site can delete up to 10 things an hour without asking; after that, a card says how many it wants to delete. A Request to Vanish always asks.
+- **A plain-http site is its own site,** apart from the https one with the same name, so it has to be allowed again. Pages on your own computer are not affected. Pages with no address of their own can’t ask Sidecar for anything.
+- **Allow all shows each event in full** behind Show details. Logins, deletions and events with no text get their own cards.
+- **Sidecar asks before a site reads a wallet connection,** including on sites you trust, unless it is the one that site saved itself. Allow it and that site isn’t asked again. A site’s first request gets the same plain card, where it used to get the red warning.
+- **Sidecar asks before a site reads a wallet’s recovery phrase.** Some client sites have a Spark wallet built in and keep its phrase encrypted to your account. Spark wallets are not part of Sidecar, but those sites use it to read that phrase back, so a plain card now asks first, on trusted sites too, and Allow covers that one phrase. One in a public note, or going to or coming from someone else, gets the red warning.
+- **The clipboard is cleared only when you press the button.** After you copy a key, a card with Clear clipboard stays until you clear it or dismiss it. The timed clear could fail without saying so.
+- **Only what you do counts for auto-lock.** Requests a site makes on its own no longer keep Sidecar unlocked.
+- **A shorter search hint** that fits the bar in every language: “Name, npub, note, or #hashtag”.
+
+### Fixed
+- **A double click can’t approve the next card.** Approve waits 0.6 seconds after a card appears or changes.
+- **Number fields hold still and read what you type.** The scroll wheel and arrow keys no longer change a budget or an amount, and “5,000” is five thousand, where a budget could be saved as 5.
+- **A payment that timed out is never made later,** and the message to the site says to check your wallet before trying again.
+- **Forgetting a site takes back everything it was allowed,** for every account: its budget, balance access, always-allow choices and Auto-sign window. Remove from this site does the same for one account.
+- **The account you pick to pay from stays picked** when you choose it for all further payments, and the picker works in the approval window as it does in the panel.
+- **Sidecar locks when the computer wakes** if it slept past your auto-lock time.
+- **Changing your PIN just as Sidecar locks** leaves it properly unlocked.
+- **A wallet request is tried again** when the connection to its relay fails, instead of waiting 30 seconds and blaming the wallet.
+- **Relay connections no longer pile up.** Ones left half open when you move between streams, threads and searches are closed, and when no relay answers, Sidecar says your connection or browser may be the cause.
+- **Quoted notes keep their line breaks** in the composer, and so does the note you are replying to.
+- **Activity keeps every entry** when several arrive at once.
+- **The approval window opens** when the page’s own window hangs off the edge of the screen.
+- **A link to a Settings section opens at its heading,** which could end up above the top of the panel.
+- **The Overview’s wallet labels are translated,** and so are the names in a zap’s details.
+
+### Documentation
+- **The guide has a section on Memeify,** in the contents, with what it can edit and what each tab does.
+- **The privacy policy says how your data is used,** as the Chrome Web Store asks.
+
 ## [1.21.1] — 2026-12-22
 
 ### Added

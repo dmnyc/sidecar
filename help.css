@@ -6,7 +6,7 @@
 html { scroll-behavior: smooth; }
 
 /* Room for the sticky nav when jumping to an anchor. */
-.guide-section { scroll-margin-top: 84px; }
+.guide-section, .guide-section h3[id] { scroll-margin-top: 84px; }
 
 /* ===== Sticky top navigation ===== */
 
