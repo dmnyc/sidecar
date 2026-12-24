@@ -6141,17 +6141,18 @@ html.reduce-balance-motion.compose-overlay .compose-sheet { animation: none; }
 .compose-countdown .actions .primary { font-size: 15px; padding: 12px 30px; border-radius: 12px; min-width: 184px; }
 .compose-countdown .actions .ghost { background: none; border: none; padding: 6px 2px; color: var(--muted); font-size: 14px; }
 .compose-countdown .actions .ghost:hover:not(:disabled) { color: var(--text); text-decoration: underline; }
-/* THE RING SHARES THE BUTTONS' ROW: centered in the card, level with Cancel and Post now.
-   On a row of its own it sat against both the note above it and the button below. Labels too
-   long for their side push it toward the start, never under them; on a narrow page it goes
-   back to its own row. */
+/* THE RING SHARES THE BUTTONS' ROW: at the start of it, under the note's edge, level with
+   Cancel and Post now. On a row of its own it sat against both the note above it and the
+   button below; centered, the buttons pushed it aside by a different amount in each language.
+   The -4px is the empty space around the circle in its drawing (3 of 72, at 92px), so the
+   ring itself meets the edge. On a narrow page it goes back to its own row. */
 @media (min-width: 561px) {
   .compose-countdown:not(.is-longform) {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr); align-items: center;
+    display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center;
   }
   .compose-countdown:not(.is-longform) > * { grid-column: 1 / -1; min-width: 0; }
-  .compose-countdown:not(.is-longform) > .countdown-wrap { grid-column: 2; margin: 20px 16px 0; }
-  .compose-countdown:not(.is-longform) > .actions { grid-column: 3; margin-top: 20px; }
+  .compose-countdown:not(.is-longform) > .countdown-wrap { grid-column: 1; margin-block: 20px 0; margin-inline: -4px 16px; }
+  .compose-countdown:not(.is-longform) > .actions { grid-column: 2; margin-top: 20px; }
 }
 /* AN ARTICLE OR A RECIPE IS REVIEWED WHOLE, the way its Preview tab draws it, on that tab's
    own ground: the window's height less the card's head and its buttons, scrolling inside
