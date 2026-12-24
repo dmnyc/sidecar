@@ -236,11 +236,11 @@ test('a recipe step that finds nothing stops the run and names the step', async 
 
 test('interface files are what the gallery can show, and nothing else triggers a pass', () => {
   const hits = interfaceFiles([
-    'sidepanel.js', 'sidepanel.html', 'styles.css', 'welcome.html', 'welcome.js', 'wallets.css', 'prompt.js',
+    'sidepanel.js', 'sidepanel.html', 'styles.css', 'welcome.html', 'welcome.js', 'prompt.js',
     'themes/ben-day.css', 'icons/sidecar-logo.svg', 'fonts/x.woff2',
     'CHANGELOG.md', 'help.html', 'background.js', 'test/x.test.js', 'scripts/package.sh', 'store/x.md', 'locales/de.json', 'manifest.json',
   ]);
-  assert.deepEqual(hits, ['sidepanel.js', 'sidepanel.html', 'styles.css', 'welcome.html', 'welcome.js', 'wallets.css', 'prompt.js', 'themes/ben-day.css', 'icons/sidecar-logo.svg', 'fonts/x.woff2']);
+  assert.deepEqual(hits, ['sidepanel.js', 'sidepanel.html', 'styles.css', 'welcome.html', 'welcome.js', 'prompt.js', 'themes/ben-day.css', 'icons/sidecar-logo.svg', 'fonts/x.woff2']);
   assert.deepEqual(interfaceFiles(['themes-notes.md', 'subdir/sidepanel.js', 'mysidepanel.js']), [], 'only the real files, not look-alikes');
 });
 

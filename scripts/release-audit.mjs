@@ -62,15 +62,6 @@ for (const g of report.groups) {
   console.log(`  ${g.group.padEnd(16)} files=${String(g.files).padStart(3)}  raw=${fmtKB(g.raw).padStart(9)}  cmp=${fmtKB(g.compressed).padStart(9)} (${pct}%)`);
 }
 
-console.log('\n--- Oversized directory icons (>128px or >10 KB) ---');
-if (!report.oversizedIcons.length) {
-  console.log('  none');
-} else {
-  for (const item of report.oversizedIcons) {
-    console.log(`  ${fmtKB(item.raw).padStart(8)}  ${item.file}  [${item.reasons.join(', ')}]`);
-  }
-}
-
 console.log('\n--- Large help screenshots (>60 KB) ---');
 if (!report.largeScreenshots.length) {
   console.log('  none');

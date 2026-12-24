@@ -118,20 +118,15 @@ straight from 1.8.0 to 1.10.0. Consequences worth holding onto:
       and `/firefox`, and upload them to both stores and the site. No hit, no new set. A pull request
       that changes the interface is not done until this pass can be made from it.
 - [ ] **Size & cleanup audit.** Run `npm run release-audit` (`scripts/release-audit.mjs`).
-      Review oversized directory icons (>128px or >10 KB), heavy help screenshots or theme
+      Review heavy help screenshots or theme
       rasters, unreferenced assets, orphaned locale keys, stale `TODO`/`DEPRECATED` markers,
       and oversized historical comment blocks. Downsize media where visual quality holds,
       remove dead code/strings/assets, and condense outdated prose — do **not** minify
       application JS/CSS (keep shipped source readable for store review, per
       `docs/theme-asset-size-audit-2026-10-06.md`).
-- [ ] **Directory check.** Run `npm run check-directory` (`scripts/check-directory.js`). Every
-      card in the Nostr apps directory and the Wallets list must answer and every logo must draw:
-      it fetches each link and logo as a browser asks, judges a logo by its bytes (a bot check
-      or a catch-all page answers 200 with HTML), then opens both pages in the real extension
-      and checks that every logo drew. It exits 1 on a failure; fix or remove the card, and
-      bundle a logo under `icons/apps/` when its host turns browsers away. A warning (a site
-      behind a bot check, a link that now lands elsewhere) is opened by hand. Then sync the
-      site's catalog, so sidecar.top shows the same cards.
+- [ ] **Directory check.** The Nostr apps and wallets lists are on sidecar.top, not in the
+      package. Run `node scripts/check-directory.mjs` in the site's repository: every link and
+      every logo must answer. It exits 1 on a failure; fix or remove the card there.
 - [ ] **Firefox smoke test** — `about:debugging` → This Firefox → Load Temporary Add-on;
       exercise the sidebar, an approval, and confirm the panel actually renders (the
       blank-panel regression — i.e. the origin gate lets extension pages through).

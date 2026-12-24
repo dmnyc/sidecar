@@ -173,11 +173,11 @@ test('the composer: the editor is a named text box, and the recipe’s fields an
   } finally { x.close(); }
 });
 
-test('help, welcome and wallets have a main region, and help a link to skip to it', opts, async (t) => {
+test('help and welcome have a main region, and help a link to skip to it', opts, async (t) => {
   const x = await start(t);
   if (!x) return;
   try {
-    for (const page of ['help.html', 'welcome.html', 'wallets.html']) {
+    for (const page of ['help.html', 'welcome.html']) {
       const tab = await x.openPage(`chrome-extension://${x.extId}/${page}`);
       await tab.viewport({ width: 1280, height: 900, scale: 1 });
       await sleep(2000);

@@ -47,6 +47,7 @@ html, body {
 
 /* Background patterns loaded from themes/patterns.css */
 body {
+  min-height: 100vh; /* the welcome page is shorter than the window: the pattern fills it anyway */
   background-repeat: repeat, no-repeat, no-repeat, no-repeat;
   background-attachment: fixed;
 }
@@ -84,8 +85,8 @@ body {
   line-height: 1.6;
 }
 
-/* Two buttons under the help guide's intro, for the pages the nav bar's small links
-   point at and nobody notices. */
+/* Two buttons under the intro, on the welcome page and in the guide, for the pages the nav
+   bar's small links point at and nobody notices. */
 .quick-links {
   display: flex;
   flex-wrap: wrap;
@@ -113,77 +114,7 @@ body {
   border-color: rgba(167, 139, 250, 0.75);
 }
 
-/* ===== Search ===== */
-
-.search {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 18px;
-}
-
-.search input {
-  width: min(100%, 420px);
-  padding: 9px 18px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--text);
-  font-family: var(--font-ui);
-  font-size: 14px;
-}
-
-.search input::placeholder { color: var(--muted); }
-.search input:hover { border-color: var(--border-strong); }
-.search input:focus-visible {
-  outline: none;
-  border-color: rgba(167, 139, 250, 0.5);
-  box-shadow: 0 0 0 2px rgba(167, 139, 250, 0.18);
-}
-
-.no-match {
-  text-align: center;
-  color: var(--muted);
-  font-size: 14px;
-  margin: 0 0 24px;
-}
-.no-match[hidden] { display: none; }
-
-/* ===== Category filters ===== */
-
-.filters {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  justify-content: center;
-  margin-bottom: 40px;
-}
-
-.filter-btn {
-  padding: 7px 18px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--muted);
-  font-family: var(--font-ui);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: border-color 0.15s, color 0.15s, background 0.15s;
-  white-space: nowrap;
-}
-
-.filter-btn:hover {
-  border-color: var(--border-strong);
-  color: var(--text-2);
-}
-
-.filter-btn.active {
-  background: rgba(167, 139, 250, 0.14);
-  border-color: rgba(167, 139, 250, 0.5);
-  color: var(--lav);
-}
-
-/* ===== App grid ===== */
+/* ===== Card grid (the guide's Keep exploring) ===== */
 
 .grid {
   display: grid;
@@ -191,7 +122,7 @@ body {
   gap: 14px;
 }
 
-/* ===== App card ===== */
+/* ===== Card ===== */
 
 .card {
   display: flex;
@@ -233,46 +164,6 @@ body {
   flex-shrink: 0;
 }
 
-/* One artwork size for every card, framed or not. `flush` decides whether the
-   velvet tile is painted behind the icon, and nothing else.
-
-   These used to differ: framed icons drew at 32px inside the 46px tile while
-   flush ones filled all 46. That mostly passed because flush icons are usually
-   apple-touch-icons carrying their own internal padding, so the glyph landed
-   near the framed size by accident. An icon drawn edge to edge, with no padding
-   of its own, exposed the gap immediately by rendering half again as much ink
-   as its neighbours. Since the padding inside someone else's artwork is not
-   ours to normalize, the box is what gets held constant. */
-.favicon-wrap img {
-  width: 36px;
-  height: 36px;
-  object-fit: contain;
-  /* round square favicons for an app-icon look; transparent/circular logos
-     are unaffected */
-  border-radius: 8px;
-}
-
-/* Apps whose icon is a full-bleed tile (often on a white background) look better
-   without the velvet frame — the icon becomes its own rounded tile. */
-.favicon-wrap.flush {
-  background: transparent;
-  border-color: transparent;
-}
-.favicon-wrap.flush img {
-  object-fit: cover;
-}
-
-/* A handful of entries carry their logo as inline SVG rather than a file, and
-   each arrived declaring its own dimensions — 19x32, 32x27, 100%. Held to the
-   same box as everything else. Their viewBox plus the default preserveAspectRatio
-   letterboxes each one inside that square, so a tall or wide mark scales to fit
-   instead of being stretched to fill. */
-.favicon-wrap svg {
-  width: 36px;
-  height: 36px;
-  display: block;
-}
-
 .favicon-fallback {
   font-family: var(--font-display);
   font-size: 20px;
@@ -296,18 +187,6 @@ body {
   margin-top: 1px;
 }
 
-.cat-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  width: fit-content;
-}
-
 .card-desc {
   font-size: 13px;
   color: var(--muted);
@@ -322,27 +201,6 @@ body {
   letter-spacing: 0.03em;
   margin-top: 2px;
 }
-
-/* A card with a second link: Open is stretched over the whole card, so the card still opens
-   from anywhere on it, and the second link sits above that at the far end of the row. */
-.card.has-extra { position: relative; }
-.card.has-extra .card-cta { display: flex; align-items: baseline; gap: 12px; }
-.card-open { color: inherit; text-decoration: none; }
-.card-open::after { content: ''; position: absolute; inset: 0; border-radius: 14px; }
-.card-extra {
-  position: relative; z-index: 1; margin-inline-start: auto;
-  color: var(--muted); font-weight: 500; text-decoration: underline; text-underline-offset: 2px;
-}
-.card-extra:hover { color: var(--lav); }
-
-/* Category badge palette */
-.cat-social   { background: rgba(167, 139, 250, 0.14); color: var(--lav); }
-.cat-messaging { background: rgba(56, 189, 248, 0.14); color: #38bdf8; }
-.cat-media    { background: rgba(234, 119, 47,  0.14); color: var(--orange); }
-.cat-gaming   { background: rgba(52,  211, 153, 0.14); color: #34d399; }
-.cat-commerce { background: rgba(232, 121, 249, 0.14); color: #e879f9; }
-.cat-tools    { background: rgba(148, 163, 184, 0.12); color: #94a3b8; }
-.cat-other    { background: rgba(203, 161, 78,  0.14); color: var(--gold); }
 
 /* ===== Footer ===== */
 
@@ -440,42 +298,6 @@ body {
   .open-pin-gate { inset-inline-start: 14px; inset-inline-end: 14px; width: auto; top: 10px; }
 }
 
-/* ===== Hidden cards (filtered out) ===== */
-
-.card.hidden-cat {
-  display: none;
-}
-
-/* The open slot at the end of the grid. A dashed outline and no fill, so it reads as a
-   space waiting to be filled rather than as an app you have not heard of: the same
-   language the composer's "+" preset uses for an empty slot.
-
-   Centered, because it has no favicon, no domain and no category to line up against,
-   and a lone left-aligned line in a card this size looks like content that failed to
-   load. Everything else about it is .card, so it keeps the grid's geometry exactly. */
-.app-slot {
-  background: none;
-  border-style: dashed;
-  border-color: rgba(167, 139, 250, 0.28);
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  gap: 6px;
-  backdrop-filter: none;
-}
-.app-slot:hover {
-  border-color: rgba(167, 139, 250, 0.5);
-  border-style: dashed;
-  box-shadow: none;
-}
-.app-slot-name {
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--muted);
-}
-.app-slot:hover .app-slot-name { color: var(--text); }
-
 /* ===== Responsive ===== */
 
 @media (max-width: 600px) {
@@ -489,7 +311,7 @@ body {
   .grid { grid-template-columns: 1fr; }
 }
 
-/* ===== Standalone-page top nav (shared by help, welcome, wallets) ===== */
+/* ===== Standalone-page top nav (shared by help and welcome) ===== */
 
 .helpnav {
   position: sticky;

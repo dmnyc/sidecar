@@ -157,8 +157,6 @@ makes no network requests and needs no image assets:
 
 | File | Line | Content |
 |---|---|---|
-| `welcome.js` | 229, 275, 342 | app and card logos, inline `<svg>` |
-| `wallets.js` | 38 | wallet logo, inline `<svg>` |
 | `composer-core.js` | 96 | icon path data shared by both composers |
 | `pdf-backup.js` | 556 | illustration path data for the printable backup sheet |
 | `content.js` | 467–473 | logo path data |

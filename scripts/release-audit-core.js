@@ -205,7 +205,6 @@ function auditPackage(root, opts = {}) {
   }
 
   // Media audit
-  const oversizedIcons = [];
   const largeScreenshots = [];
   const themeMediaFindings = [];
   const unreferencedAssets = [];
@@ -220,12 +219,7 @@ function auditPackage(root, opts = {}) {
     const buf = fs.readFileSync(full);
     const dims = readImageDimensions(buf, ext);
 
-    if (rel.startsWith('icons/apps/') || rel.startsWith('icons/wallets/')) {
-      const reasons = [];
-      if (dims && (dims.width > 128 || dims.height > 128)) reasons.push(dims.width + 'x' + dims.height + ' (>128px)');
-      if (buf.length > 10240) reasons.push((buf.length / 1024).toFixed(1) + ' KB (>10 KB)');
-      if (reasons.length) oversizedIcons.push({ file: rel, raw: buf.length, dims, reasons });
-    } else if (rel.startsWith('screenshots/')) {
+    if (rel.startsWith('screenshots/')) {
       if (buf.length > 60000) largeScreenshots.push({ file: rel, raw: buf.length, dims });
     } else if (rel.startsWith('themes/')) {
       if (ext === '.png' || ext === '.jpg' || ext === '.jpeg') {
@@ -279,7 +273,6 @@ function auditPackage(root, opts = {}) {
     totalCompressed: totalCmp,
     groups: [...groups.values()].sort((a, b) => b.compressed - a.compressed),
     largestFiles: entries.sort((a, b) => b.compressed - a.compressed).slice(0, 20),
-    oversizedIcons: oversizedIcons.sort((a, b) => b.raw - a.raw),
     largeScreenshots: largeScreenshots.sort((a, b) => b.raw - a.raw),
     themeMediaFindings: themeMediaFindings.sort((a, b) => b.raw - a.raw),
     unreferencedAssets: unreferencedAssets.sort((a, b) => b.raw - a.raw),
