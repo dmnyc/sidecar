@@ -109,7 +109,6 @@
   "Dismiss": "تجاهل",
   "Read the guide →": "اقرأ الدليل ←",
   "Switching accounts?": "هل تبدّل الحسابات؟",
-  "Clients keep using the account you logged in with. Reload the page or log out and back in to switch accounts.": "تواصل التطبيقات استخدام الحساب الذي سجّلت الدخول به. أعد تحميل الصفحة أو سجّل الخروج ثم الدخول من جديد للتبديل بين الحسابات.",
   "See what's new →": "اطلع على الجديد ←",
   "Updated to {{version}}": "تم التحديث إلى {{version}}",
   "Wear it": "ارتدِه",
@@ -437,10 +436,8 @@
   "the active account": "الحساب النشط",
   "{{host}} is signing in as {{bound}}. To use {{active}} instead:": "{{host}} يسجّل الدخول بصفة {{bound}}. لاستخدام {{active}} بدلًا من ذلك:",
   "Detach {{host}}": "إلغاء ربط {{host}}",
-  "Detached. Sign out of {{host}} and back in as {{name}}.": "تم إلغاء الربط. سجّل الخروج من {{host}} ثم سجّل الدخول مرة أخرى بحساب {{name}}.",
   "Switch {{host}}": "تبديل {{host}}",
   "Detach the site below.": "ألغِ ربط الموقع أدناه.",
-  "On {{host}}, sign out and sign back in.": "على {{host}}، سجّل الخروج ثم الدخول مرة أخرى.",
   "More than one account has signed in here, so Sidecar asks who is posting each time. Remove one to stop.": "سجّل أكثر من حساب دخوله هنا، لذا يسأل Sidecar عن الحساب الناشر في كل مرة. أزل أحدها ليتوقف ذلك.",
   "Remove from this site": "إزالة من هذا الموقع",
   "{{name}} removed from {{host}}": "تمت إزالة {{name}} من {{host}}",
@@ -3472,5 +3469,8 @@
   "Sign in to Nostr apps with no password, just your key. Click the Sidecar icon in your toolbar whenever a site asks.": "سجّل الدخول إلى تطبيقات Nostr بلا كلمة مرور، بمفتاحك فقط. انقر أيقونة Sidecar في شريط الأدوات كلما طلب موقع ذلك.",
   "Sidecar needs permission to work on websites. Without it, apps can't see your signer.": "يحتاج Sidecar إلى إذن للعمل على مواقع الويب. وبدونه لا تستطيع التطبيقات رؤية موقّعك.",
   "Find Nostr apps": "البحث عن تطبيقات Nostr",
-  "Find a wallet": "البحث عن محفظة"
+  "Find a wallet": "البحث عن محفظة",
+  "Detached. On {{host}}, switch to {{name}} or sign in with it.": "تم إلغاء الربط. على {{host}}، بدّل إلى {{name}} أو سجّل الدخول به.",
+  "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "تواصل التطبيقات استخدام الحساب الذي سجّلت الدخول به. بدّل الحساب في الموقع أو سجّل الدخول هناك من جديد. بعض المواقع تكفيها إعادة التحميل.",
+  "On {{host}}, switch to {{name}} or sign in with it.": "على {{host}}، بدّل إلى {{name}} أو سجّل الدخول به."
 }

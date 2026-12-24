@@ -105,7 +105,6 @@
   "Dismiss": "Απόρριψη",
   "Read the guide →": "Διαβάστε τον οδηγό →",
   "Switching accounts?": "Αλλάζετε λογαριασμό;",
-  "Clients keep using the account you logged in with. Reload the page or log out and back in to switch accounts.": "Οι εφαρμογές-πελάτες συνεχίζουν να χρησιμοποιούν τον λογαριασμό με τον οποίο συνδεθήκατε. Φορτώστε ξανά τη σελίδα ή αποσυνδεθείτε και συνδεθείτε ξανά για να αλλάξετε λογαριασμό.",
   "See what's new →": "Δείτε τι νέο υπάρχει →",
   "Updated to {{version}}": "Ενημερώθηκε στην έκδοση {{version}}",
   "Wear it": "Φορέστε το",
@@ -433,10 +432,8 @@
   "the active account": "ο ενεργός λογαριασμός",
   "{{host}} is signing in as {{bound}}. To use {{active}} instead:": "Το {{host}} συνδέεται ως {{bound}}. Για να χρησιμοποιήσετε αντ’ αυτού: {{active}}",
   "Detach {{host}}": "Αποδέσμευση του {{host}}",
-  "Detached. Sign out of {{host}} and back in as {{name}}.": "Αποδεσμεύτηκε. Αποσυνδεθείτε από το {{host}} και συνδεθείτε ξανά ως {{name}}.",
   "Switch {{host}}": "Αλλαγή του {{host}}",
   "Detach the site below.": "Αποδεσμεύστε τον ιστότοπο παρακάτω.",
-  "On {{host}}, sign out and sign back in.": "Στο {{host}}, αποσυνδεθείτε και συνδεθείτε ξανά.",
   "More than one account has signed in here, so Sidecar asks who is posting each time. Remove one to stop.": "Έχει συνδεθεί εδώ πάνω από ένας λογαριασμός, οπότε το Sidecar ρωτά κάθε φορά ποιος δημοσιεύει. Αφαιρέστε έναν για να σταματήσει.",
   "Remove from this site": "Αφαίρεση από αυτόν τον ιστότοπο",
   "{{name}} removed from {{host}}": "Αφαιρέθηκε από το {{host}}: {{name}}",
@@ -3044,5 +3041,8 @@
   "Sign in to Nostr apps with no password, just your key. Click the Sidecar icon in your toolbar whenever a site asks.": "Συνδεθείτε σε εφαρμογές Nostr χωρίς κωδικό πρόσβασης, μόνο με το κλειδί σας. Κάντε κλικ στο εικονίδιο του Sidecar στη γραμμή εργαλείων όποτε το ζητά ένας ιστότοπος.",
   "Sidecar needs permission to work on websites. Without it, apps can't see your signer.": "Το Sidecar χρειάζεται άδεια για να λειτουργεί σε ιστότοπους. Χωρίς αυτήν, οι εφαρμογές δεν μπορούν να δουν το εργαλείο υπογραφής σας.",
   "Find Nostr apps": "Βρείτε εφαρμογές Nostr",
-  "Find a wallet": "Βρείτε πορτοφόλι"
+  "Find a wallet": "Βρείτε πορτοφόλι",
+  "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Αποδεσμεύτηκε. Στο {{host}}, αλλάξτε σε {{name}} ή συνδεθείτε με αυτόν τον λογαριασμό.",
+  "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "Οι εφαρμογές-πελάτες συνεχίζουν να χρησιμοποιούν τον λογαριασμό με τον οποίο συνδεθήκατε. Αλλάξτε λογαριασμό στον ιστότοπο ή συνδεθείτε ξανά εκεί. Σε ορισμένους ιστοτόπους αρκεί μια επαναφόρτωση.",
+  "On {{host}}, switch to {{name}} or sign in with it.": "Στο {{host}}, αλλάξτε σε {{name}} ή συνδεθείτε με αυτόν τον λογαριασμό."
 }

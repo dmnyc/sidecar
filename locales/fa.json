@@ -105,7 +105,6 @@
   "Dismiss": "رد کردن",
   "Read the guide →": "خواندن راهنما ←",
   "Switching accounts?": "حساب را عوض می‌کنید؟",
-  "Clients keep using the account you logged in with. Reload the page or log out and back in to switch accounts.": "کلاینت‌ها از حسابی که با آن وارد شده‌اید استفاده می‌کنند. برای عوض کردن حساب، صفحه را دوباره بارگیری کنید یا خارج شوید و دوباره وارد شوید.",
   "See what's new →": "ببینید چه چیزهایی تازه است ←",
   "Updated to {{version}}": "به {{version}} به‌روزرسانی شد",
   "Wear it": "بپوشید",
@@ -433,10 +432,8 @@
   "the active account": "حساب فعال",
   "{{host}} is signing in as {{bound}}. To use {{active}} instead:": "{{host}} با {{bound}} وارد شده است. برای استفاده از {{active}} به‌جای آن:",
   "Detach {{host}}": "جدا کردن {{host}}",
-  "Detached. Sign out of {{host}} and back in as {{name}}.": "جدا شد. از {{host}} خارج شوید و با {{name}} دوباره وارد شوید.",
   "Switch {{host}}": "تغییر {{host}}",
   "Detach the site below.": "سایت زیر را جدا کنید.",
-  "On {{host}}, sign out and sign back in.": "در {{host}}، خارج شوید و دوباره وارد شوید.",
   "More than one account has signed in here, so Sidecar asks who is posting each time. Remove one to stop.": "بیش از یک حساب در اینجا وارد شده است، بنابراین Sidecar هر بار می‌پرسد چه کسی پست می‌گذارد. برای توقف این کار، یکی را حذف کنید.",
   "Remove from this site": "حذف از این سایت",
   "{{name}} removed from {{host}}": "{{name}} از {{host}} حذف شد",
@@ -3044,5 +3041,8 @@
   "Sign in to Nostr apps with no password, just your key. Click the Sidecar icon in your toolbar whenever a site asks.": "بدون گذرواژه و فقط با کلید خودتان در برنامه‌های Nostr وارد شوید. هر وقت سایتی خواست، روی نماد Sidecar در نوار ابزار بزنید.",
   "Sidecar needs permission to work on websites. Without it, apps can't see your signer.": "Sidecar برای کار روی وب‌سایت‌ها به مجوز نیاز دارد. بدون آن، برنامه‌ها امضاکنندهٔ شما را نمی‌بینند.",
   "Find Nostr apps": "یافتن برنامه‌های Nostr",
-  "Find a wallet": "یافتن کیف پول"
+  "Find a wallet": "یافتن کیف پول",
+  "Detached. On {{host}}, switch to {{name}} or sign in with it.": "جدا شد. در {{host}}، به {{name}} بروید یا با آن وارد شوید.",
+  "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "کلاینت‌ها از حسابی که با آن وارد شده‌اید استفاده می‌کنند. در سایت حساب را عوض کنید یا آنجا دوباره وارد شوید. در بعضی سایت‌ها فقط بارگیری مجدد کافی است.",
+  "On {{host}}, switch to {{name}} or sign in with it.": "در {{host}}، به {{name}} بروید یا با آن وارد شوید."
 }

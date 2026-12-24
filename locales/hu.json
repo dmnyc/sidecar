@@ -105,7 +105,6 @@
   "Dismiss": "Elvetés",
   "Read the guide →": "Az útmutató elolvasása →",
   "Switching accounts?": "Fiókváltás?",
-  "Clients keep using the account you logged in with. Reload the page or log out and back in to switch accounts.": "A kliensek továbbra is azt a fiókot használják, amellyel bejelentkezett. Fiókváltáshoz töltse újra az oldalt, vagy jelentkezzen ki, majd be.",
   "See what's new →": "Újdonságok megtekintése →",
   "Updated to {{version}}": "Frissítve a következő verzióra: {{version}}",
   "Wear it": "Bekapcsolás",
@@ -433,10 +432,8 @@
   "the active account": "az aktív fiók",
   "{{host}} is signing in as {{bound}}. To use {{active}} instead:": "{{host}} ezzel jelentkezik be: {{bound}}. Ha helyette ezt szeretné használni: {{active}}, az alábbi a teendő:",
   "Detach {{host}}": "{{host}} leválasztása",
-  "Detached. Sign out of {{host}} and back in as {{name}}.": "Leválasztva. Jelentkezzen ki innen: {{host}}, majd jelentkezzen be újra ezzel: {{name}}.",
   "Switch {{host}}": "{{host}} átváltása",
   "Detach the site below.": "Válassza le az alábbi webhelyet.",
-  "On {{host}}, sign out and sign back in.": "Itt: {{host}} jelentkezzen ki, majd be újra.",
   "More than one account has signed in here, so Sidecar asks who is posting each time. Remove one to stop.": "Több fiók is bejelentkezett ide, ezért a Sidecar minden alkalommal megkérdezi, melyik posztol. Egy eltávolításával ez megszűnik.",
   "Remove from this site": "Eltávolítás erről a webhelyről",
   "{{name}} removed from {{host}}": "{{name}} eltávolítva innen: {{host}}",
@@ -3044,5 +3041,8 @@
   "Sign in to Nostr apps with no password, just your key. Click the Sidecar icon in your toolbar whenever a site asks.": "Jelentkezzen be a Nostr-alkalmazásokba jelszó nélkül, csak a kulcsával. Kattintson az eszköztáron a Sidecar ikonra, valahányszor egy webhely kéri.",
   "Sidecar needs permission to work on websites. Without it, apps can't see your signer.": "A Sidecarnak engedély kell a weboldalakon való működéshez. Enélkül az alkalmazások nem látják az aláírót.",
   "Find Nostr apps": "Nostr-alkalmazások keresése",
-  "Find a wallet": "Tárca keresése"
+  "Find a wallet": "Tárca keresése",
+  "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Leválasztva. Itt: {{host}} váltson erre: {{name}}, vagy jelentkezzen be vele.",
+  "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "A kliensek továbbra is azt a fiókot használják, amellyel bejelentkezett. Váltson fiókot a webhelyen, vagy jelentkezzen be ott újra. Egyes webhelyeknél elég az újratöltés.",
+  "On {{host}}, switch to {{name}} or sign in with it.": "Itt: {{host}} váltson erre: {{name}}, vagy jelentkezzen be vele."
 }

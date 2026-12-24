@@ -104,7 +104,6 @@
   "Dismiss": "閉じる",
   "Read the guide →": "ガイドを読む →",
   "Switching accounts?": "アカウントを切り替えますか？",
-  "Clients keep using the account you logged in with. Reload the page or log out and back in to switch accounts.": "クライアントは、ログインしたアカウントを使い続けます。アカウントを切り替えるには、ページを再読み込みするか、いったんログアウトして再度ログインしてください。",
   "See what's new →": "新機能を見る →",
   "Updated to {{version}}": "{{version}}に更新しました",
   "Wear it": "適用する",
@@ -432,10 +431,8 @@
   "the active account": "アクティブなアカウント",
   "{{host}} is signing in as {{bound}}. To use {{active}} instead:": "{{host}}は{{bound}}としてサインインしています。代わりに{{active}}を使うには：",
   "Detach {{host}}": "{{host}}の紐付けを解除",
-  "Detached. Sign out of {{host}} and back in as {{name}}.": "紐付けを解除しました。{{host}}からサインアウトし、{{name}}として再度サインインしてください。",
   "Switch {{host}}": "{{host}}を切り替え",
   "Detach the site below.": "下のサイトの紐付けを解除してください。",
-  "On {{host}}, sign out and sign back in.": "{{host}}で、サインアウトしてからもう一度サインインしてください。",
   "More than one account has signed in here, so Sidecar asks who is posting each time. Remove one to stop.": "ここでは複数のアカウントがサインインしているため、Sidecarは投稿のたびにどのアカウントかを確認します。確認をやめるには、アカウントを1つ削除してください。",
   "Remove from this site": "このサイトから削除",
   "{{name}} removed from {{host}}": "{{host}}から{{name}}を削除しました",
@@ -2937,5 +2934,8 @@
   "Sign in to Nostr apps with no password, just your key. Click the Sidecar icon in your toolbar whenever a site asks.": "Nostrアプリに、パスワードなしで鍵だけでサインインできます。サイトから求められたら、ツールバーのSidecarアイコンをクリックしてください。",
   "Sidecar needs permission to work on websites. Without it, apps can't see your signer.": "Sidecarがウェブサイトで動作するには権限が必要です。権限がないと、アプリはあなたの署名ツールを認識できません。",
   "Find Nostr apps": "Nostrアプリを探す",
-  "Find a wallet": "ウォレットを探す"
+  "Find a wallet": "ウォレットを探す",
+  "Detached. On {{host}}, switch to {{name}} or sign in with it.": "紐付けを解除しました。{{host}}で{{name}}に切り替えるか、そのアカウントでサインインしてください。",
+  "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "クライアントは、ログインしたアカウントを使い続けます。サイトでアカウントを切り替えるか、もう一度サインインしてください。再読み込みだけで済むサイトもあります。",
+  "On {{host}}, switch to {{name}} or sign in with it.": "{{host}}で{{name}}に切り替えるか、そのアカウントでサインインしてください。"
 }

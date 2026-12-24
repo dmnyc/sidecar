@@ -107,7 +107,6 @@
   "Dismiss": "Скрыть",
   "Read the guide →": "Читать руководство →",
   "Switching accounts?": "Переключаете аккаунты?",
-  "Clients keep using the account you logged in with. Reload the page or log out and back in to switch accounts.": "Клиенты продолжают использовать аккаунт, с которым вы вошли. Чтобы сменить аккаунт, перезагрузите страницу или выйдите и войдите снова.",
   "See what's new →": "Что нового →",
   "Updated to {{version}}": "Обновлено до {{version}}",
   "Wear it": "Надеть",
@@ -435,10 +434,8 @@
   "the active account": "активный аккаунт",
   "{{host}} is signing in as {{bound}}. To use {{active}} instead:": "{{host}} входит как {{bound}}. Чтобы использовать {{active}}:",
   "Detach {{host}}": "Отвязать {{host}}",
-  "Detached. Sign out of {{host}} and back in as {{name}}.": "Отвязано. Выйдите из {{host}} и войдите снова как {{name}}.",
   "Switch {{host}}": "Переключить {{host}}",
   "Detach the site below.": "Отвяжите сайт ниже.",
-  "On {{host}}, sign out and sign back in.": "На {{host}} выйдите и войдите снова.",
   "More than one account has signed in here, so Sidecar asks who is posting each time. Remove one to stop.": "С этого сайта входило несколько аккаунтов, поэтому Sidecar каждый раз спрашивает, от чьего имени публиковать. Удалите один, чтобы это прекратить.",
   "Remove from this site": "Удалить с этого сайта",
   "{{name}} removed from {{host}}": "Удалено с {{host}}: {{name}}",
@@ -3258,5 +3255,8 @@
   "Sign in to Nostr apps with no password, just your key. Click the Sidecar icon in your toolbar whenever a site asks.": "Входите в приложения Nostr без пароля, только с вашим ключом. Нажимайте значок Sidecar на панели инструментов, когда сайт спрашивает.",
   "Sidecar needs permission to work on websites. Without it, apps can't see your signer.": "Sidecar нужно разрешение на работу на сайтах. Без него приложения не увидят ваше средство подписи.",
   "Find Nostr apps": "Найти приложения Nostr",
-  "Find a wallet": "Найти кошелёк"
+  "Find a wallet": "Найти кошелёк",
+  "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Отвязано. На {{host}} переключитесь на {{name}} или войдите с этим аккаунтом.",
+  "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "Клиенты продолжают использовать аккаунт, с которым вы вошли. Смените аккаунт на сайте или войдите там снова. Некоторые сайты достаточно перезагрузить.",
+  "On {{host}}, switch to {{name}} or sign in with it.": "На {{host}} переключитесь на {{name}} или войдите с этим аккаунтом."
 }

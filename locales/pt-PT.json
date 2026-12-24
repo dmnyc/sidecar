@@ -106,7 +106,6 @@
   "Dismiss": "Dispensar",
   "Read the guide →": "Ler o guia →",
   "Switching accounts?": "Mudar de conta?",
-  "Clients keep using the account you logged in with. Reload the page or log out and back in to switch accounts.": "Os clientes continuam a usar a conta com que iniciaste sessão. Recarrega a página ou termina a sessão e volta a iniciá-la para mudar de conta.",
   "See what's new →": "Ver as novidades →",
   "Updated to {{version}}": "Atualizado para {{version}}",
   "Wear it": "Aplicar",
@@ -434,10 +433,8 @@
   "the active account": "a conta ativa",
   "{{host}} is signing in as {{bound}}. To use {{active}} instead:": "{{host}} está a iniciar sessão como {{bound}}. Para usar {{active}} em vez disso:",
   "Detach {{host}}": "Desassociar {{host}}",
-  "Detached. Sign out of {{host}} and back in as {{name}}.": "Desassociado. Termina a sessão em {{host}} e volta a iniciá-la como {{name}}.",
   "Switch {{host}}": "Mudar {{host}}",
   "Detach the site below.": "Desassocia o site abaixo.",
-  "On {{host}}, sign out and sign back in.": "Em {{host}}, termina a sessão e volta a iniciá-la.",
   "More than one account has signed in here, so Sidecar asks who is posting each time. Remove one to stop.": "Mais do que uma conta iniciou sessão aqui, por isso o Sidecar pergunta sempre quem está a publicar. Remove uma para parar.",
   "Remove from this site": "Remover deste site",
   "{{name}} removed from {{host}}": "Removido de {{host}}: {{name}}",
@@ -3151,5 +3148,8 @@
   "Sign in to Nostr apps with no password, just your key. Click the Sidecar icon in your toolbar whenever a site asks.": "Inicia sessão em aplicações Nostr sem palavra-passe, só com a tua chave. Clica no ícone do Sidecar na barra de ferramentas sempre que um site pedir.",
   "Sidecar needs permission to work on websites. Without it, apps can't see your signer.": "O Sidecar precisa de permissão para funcionar em sites. Sem ela, as aplicações não conseguem ver o teu assinador.",
   "Find Nostr apps": "Encontrar aplicações Nostr",
-  "Find a wallet": "Encontrar uma carteira"
+  "Find a wallet": "Encontrar uma carteira",
+  "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Desassociado. Em {{host}}, muda para {{name}} ou inicia sessão com essa conta.",
+  "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "Os clientes continuam a usar a conta com que iniciaste sessão. Muda de conta no site ou volta a iniciar sessão nele. Em alguns sites, basta recarregar.",
+  "On {{host}}, switch to {{name}} or sign in with it.": "Em {{host}}, muda para {{name}} ou inicia sessão com essa conta."
 }
