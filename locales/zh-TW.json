@@ -2937,5 +2937,8 @@
   "Find a wallet": "尋找錢包",
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "已解除綁定。請在 {{host}} 切換到 {{name}}，或以該帳號登入。",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "用戶端會繼續使用您登入時的帳號。請在網站上切換帳號，或重新登入。有些網站只需重新載入。",
-  "On {{host}}, switch to {{name}} or sign in with it.": "請在 {{host}} 切換到 {{name}}，或以該帳號登入。"
+  "On {{host}}, switch to {{name}} or sign in with it.": "請在 {{host}} 切換到 {{name}}，或以該帳號登入。",
+  "Meet Coaster": "認識 Coaster",
+  "What you love about Sidecar, only less of it.": "你喜歡 Sidecar 的地方，只是更少。",
+  "See Coaster": "查看 Coaster"
 }

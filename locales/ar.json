@@ -3472,5 +3472,8 @@
   "Find a wallet": "البحث عن محفظة",
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "تم إلغاء الربط. على {{host}}، بدّل إلى {{name}} أو سجّل الدخول به.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "تواصل التطبيقات استخدام الحساب الذي سجّلت الدخول به. بدّل الحساب في الموقع أو سجّل الدخول هناك من جديد. بعض المواقع تكفيها إعادة التحميل.",
-  "On {{host}}, switch to {{name}} or sign in with it.": "على {{host}}، بدّل إلى {{name}} أو سجّل الدخول به."
+  "On {{host}}, switch to {{name}} or sign in with it.": "على {{host}}، بدّل إلى {{name}} أو سجّل الدخول به.",
+  "Meet Coaster": "تعرّف على Coaster",
+  "What you love about Sidecar, only less of it.": "كل ما تحبه في Sidecar، لكن أقل.",
+  "See Coaster": "عرض Coaster"
 }

@@ -3044,5 +3044,8 @@
   "Find a wallet": "वॉलेट खोजें",
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "अलग कर दिया गया। {{host}} पर {{name}} पर स्विच करें या उससे साइन इन करें।",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "क्लाइंट उसी अकाउंट का उपयोग करते रहते हैं जिससे आपने लॉग इन किया था। साइट पर अकाउंट बदलें या वहाँ दोबारा साइन इन करें। कुछ साइटों को सिर्फ़ रीलोड करना काफ़ी है।",
-  "On {{host}}, switch to {{name}} or sign in with it.": "{{host}} पर {{name}} पर स्विच करें या उससे साइन इन करें।"
+  "On {{host}}, switch to {{name}} or sign in with it.": "{{host}} पर {{name}} पर स्विच करें या उससे साइन इन करें।",
+  "Meet Coaster": "Coaster से मिलिए",
+  "What you love about Sidecar, only less of it.": "Sidecar में जो आपको पसंद है, बस थोड़ा कम।",
+  "See Coaster": "Coaster देखें"
 }

@@ -1777,6 +1777,9 @@ html[dir="rtl"] .modal-sheet > .modal-eyebrow { letter-spacing: 0; }
    its dismiss X, so the right padding the X needs comes back. */
 .yule-card { padding-inline-end: 30px; }
 .yule-card-glyph { font-size: 15px; line-height: 1; }
+/* THE COASTER CARD (sidepanel.js maybeShowCoasterCard): the season card's shape around
+   Coaster's own banner, which keeps its colors in every theme. */
+.coaster-card-art { display: block; width: 100%; height: auto; border-radius: 7px; margin: 8px 0 9px; }
 .switch-tip-x {
   position: absolute; top: 6px; inset-inline-end: 6px; /* the cards reserve its room on the inline end, so in RTL it moves with them */
   background: none; border: none; padding: 2px;

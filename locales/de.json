@@ -3044,5 +3044,8 @@
   "Find a wallet": "Wallet finden",
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Getrennt. Wechsle auf {{host}} zu {{name}} oder melde dich damit an.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "Clients verwenden weiterhin das Konto, mit dem du dich angemeldet hast. Wechsle auf der Website das Konto oder melde dich dort neu an. Bei manchen Websites reicht es, sie neu zu laden.",
-  "On {{host}}, switch to {{name}} or sign in with it.": "Wechsle auf {{host}} zu {{name}} oder melde dich damit an."
+  "On {{host}}, switch to {{name}} or sign in with it.": "Wechsle auf {{host}} zu {{name}} oder melde dich damit an.",
+  "Meet Coaster": "Das ist Coaster",
+  "What you love about Sidecar, only less of it.": "Was du an Sidecar liebst, nur weniger davon.",
+  "See Coaster": "Ansehen"
 }

@@ -3044,5 +3044,8 @@
   "Find a wallet": "یافتن کیف پول",
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "جدا شد. در {{host}}، به {{name}} بروید یا با آن وارد شوید.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "کلاینت‌ها از حسابی که با آن وارد شده‌اید استفاده می‌کنند. در سایت حساب را عوض کنید یا آنجا دوباره وارد شوید. در بعضی سایت‌ها فقط بارگیری مجدد کافی است.",
-  "On {{host}}, switch to {{name}} or sign in with it.": "در {{host}}، به {{name}} بروید یا با آن وارد شوید."
+  "On {{host}}, switch to {{name}} or sign in with it.": "در {{host}}، به {{name}} بروید یا با آن وارد شوید.",
+  "Meet Coaster": "با Coaster آشنا شوید",
+  "What you love about Sidecar, only less of it.": "همان چیزهایی که در Sidecar دوست دارید، فقط کمتر.",
+  "See Coaster": "دیدن Coaster"
 }
