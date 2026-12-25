@@ -1722,6 +1722,17 @@
     return Object.assign({ CARD_EXTRA: '' }, themeColors[cardTheme] || themeColors.speakeasy);
   }
 
+  // Whether the page behind the bolt is dark, by the first solid background of the body or the
+  // root. Anything else, a picture or a color written another way, counts as light, where the
+  // stronger yellow is the safe one.
+  function pageIsDark() {
+    for (const el of [document.body, document.documentElement]) {
+      const m = el && /^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/.exec(getComputedStyle(el).backgroundColor);
+      if (m && (m[4] === undefined || Number(m[4]) > 0.5)) return 0.299 * m[1] + 0.587 * m[2] + 0.114 * m[3] < 128;
+    }
+    return false;
+  }
+
   // ---- lightning strike (a payment settled) ----
   // The same procedural bolt the side panel draws, thrown across the PAGE instead:
   // when you zap, the page is where you're looking, not the panel. Injected into a
@@ -1776,10 +1787,10 @@
       host.style.cssText = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647;border:0;background:transparent;';
       // Closed, like the card and the pill: the page must not be able to read the theme.
       const root = host.attachShadow({ mode: 'closed' });
-      // Lemon yellow, the same bolt the panel strikes in every theme, or in Film Noir, whose
-      // card is black and white, the white of the flash itself.
+      // The same bolt the panel strikes: a fine pale yellow over a dark page and the stronger
+      // lemon over a light one, or in Film Noir, whose card is black and white, white.
       const monoBolt = cardTheme === 'film-noir';
-      const stroke = monoBolt ? '#ffffff' : Math.random() > 0.5 ? '#FFD600' : '#FFE234';
+      const stroke = monoBolt ? '#ffffff' : pageIsDark() ? '#FFE763' : '#FFD600';
       const style = document.createElement('style');
       style.textContent =
         ':host{position:fixed;inset:0;pointer-events:none}' +
@@ -1788,7 +1799,7 @@
         '.layer{position:fixed;inset:0;pointer-events:none;animation:scf .28s ease-out}' +
         '.b{fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:0;' +
         'animation:sci .12s ease-out forwards,sco .62s ease-in .2s forwards}' +
-        '@keyframes scf{0%{background:rgba(255,255,255,.34)}100%{background:transparent}}' +
+        '@keyframes scf{0%{background:rgba(255,255,255,.25)}100%{background:transparent}}' +
         '@keyframes sci{from{opacity:0}to{opacity:1}}' +
         '@keyframes sco{from{opacity:1}to{opacity:0}}';
       const layer = document.createElement('div');
@@ -1799,13 +1810,12 @@
       svg.setAttribute('preserveAspectRatio', 'none');
       svg.setAttribute('width', '100%');
       svg.setAttribute('height', '100%');
-      // Two stacked glows — a tight white-hot core and a wide yellow bloom — so the
-      // bolt reads as luminous on a light page too, where a single thin gold stroke
-      // was getting lost.
+      // Two stacked glows, a tight white-hot core and a wide yellow bloom, so the bolt
+      // reads as luminous on a light page too, where a single thin stroke was getting lost.
       svg.setAttribute('style', 'position:absolute;inset:0;overflow:visible;' +
         'filter:drop-shadow(0 0 2px rgba(255,255,255,.95)) drop-shadow(0 0 10px ' +
-        (monoBolt ? 'rgba(255,255,255,.7)' : 'rgba(255,214,0,.85)') + ')');
-      const width = (2.4 + Math.random() * 2.4).toFixed(1);
+        (monoBolt ? 'rgba(255,255,255,.55)' : 'rgba(255,214,0,.65)') + ')');
+      const width = (2 + Math.random() * 0.4).toFixed(1);
       const p = document.createElementNS(NS, 'path');
       p.setAttribute('class', 'b');
       p.setAttribute('d', d);
@@ -1817,7 +1827,7 @@
       if (!monoBolt) {
         const core = p.cloneNode();
         core.setAttribute('stroke', '#ffffff');
-        core.setAttribute('stroke-width', Math.max(0.8, Number(width) * 0.35).toFixed(1));
+        core.setAttribute('stroke-width', (Number(width) * 0.35).toFixed(1));
         svg.append(core);
       }
       layer.appendChild(svg);
