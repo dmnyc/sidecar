@@ -366,8 +366,10 @@
       if(attempt<2)zapRetryTimer=setTimeout(()=>{zapRetryTimer=null;if(current())watchZaps(item,run,attempt+1);},[2000,5000][attempt]);
     }
   }
-  function play(url, label, host, item) {
-    if (!enabled || isLocked()) return;
+  // Locked, nothing new is picked to play. A video coming back from the watch tab was already
+  // playing, is public and needs no key, so it plays above the lock screen (whileLocked).
+  function play(url, label, host, item, { whileLocked = false } = {}) {
+    if (!enabled || (isLocked() && !whileLocked)) return;
     url = SidecarStreams.httpsUrl(url);
     if (!url) {
       // A correction, not a state: it must not keep the title of a stream that is playing fine
@@ -442,9 +444,9 @@
   let yuleCrackle = null, yuleDevDate = null;
   // The bug menu's pretend date (seasons.js now), so the week can be looked at in any month.
   const yuleToday = () => typeof SidecarSeasons !== 'undefined' ? SidecarSeasons.now({ devDate: yuleDevDate }) : new Date();
-  function playYule() {
-    if (!yule || !yule.inYuleWeek(yuleToday()) || !enabled || isLocked()) return;
-    play(yule.VIDEO_URL, t('Yule log'), null, null);
+  function playYule({ whileLocked = false } = {}) {
+    if (!yule || !yule.inYuleWeek(yuleToday()) || !enabled || (isLocked() && !whileLocked)) return;
+    play(yule.VIDEO_URL, t('Yule log'), null, null, { whileLocked });
     if (!selected) return;
     video.loop = true;
     root.classList.add('stream-yule');
@@ -468,8 +470,9 @@
   // So the video moves to a tab dressed like the expanded composer, where the browser's own
   // controls do fullscreen and picture-in-picture. Handed over in storage.session, which only
   // the extension's pages can read; a watch tab already open takes it and comes forward rather
-  // than a second one opening. The panel stops its own player once it has handed over, so one
-  // thing plays at a time, and a replay, a video or the fire picks up where it was.
+  // than a second one opening. The panel plays on until the tab has the video ready, then stops
+  // (stream-core.js, handOver), so one thing is heard at a time, and a replay, a video or the fire picks up where it was. It works
+  // while Sidecar is locked too, as the video itself does.
   const WATCH_REQUEST_KEY = 'sidecar_watch_request';
   function findWatchTab() {
     if (typeof BroadcastChannel !== 'function') return Promise.resolve(null);
@@ -484,9 +487,12 @@
     });
   }
   let watchHandoff = false;
+  const playingDate = () => (hls && hls.playingDate ? hls.playingDate.getTime() : 0);
   async function watchInTab() {
-    if (watchHandoff || !selected || musicMode || radioMode || !playingUrl || !enabled || isLocked() || root.classList.contains('stream-ended')) return;
+    if (watchHandoff || !selected || musicMode || radioMode || !playingUrl || !enabled || root.classList.contains('stream-ended')) return;
     watchHandoff = true;
+    const run = generation;
+    let failed = false;
     try {
       const kind = root.classList.contains('stream-yule') ? 'yule'
         : selectedEvent ? (selectedEvent.status === 'ended' ? 'replay' : 'live')
@@ -517,8 +523,11 @@
           : null,
         at: Date.now(),
       };
+      // Listening before a tab can ask. It leaves the player alone if no tab opened, or if
+      // something else was chosen here, or it was stopped, while the tab loaded.
+      const handed = SidecarStreams.handOver({ id: request.id, video, date: playingDate, release: () => { if (!failed && run === generation) stop(); } });
       try { await chrome.storage.session.set({ [WATCH_REQUEST_KEY]: request }); }
-      catch (_) { message(t('Could not open a tab. Try again.')); return; }
+      catch (_) { failed = true; message(t('Could not open a tab. Try again.')); return; }
       const open = await findWatchTab();
       if (open) {
         chrome.tabs.update(open.tabId, { active: true }, () => { void chrome.runtime.lastError; });
@@ -528,22 +537,24 @@
           try { chrome.tabs.create({ url: chrome.runtime.getURL('watch.html') }, (tab) => { void chrome.runtime.lastError; resolve(tab || null); }); }
           catch (_) { resolve(null); }
         });
-        if (!created) { message(t('Could not open a tab. Try again.')); return; }
+        if (!created) { failed = true; message(t('Could not open a tab. Try again.')); return; }
       }
-      stop(); disconnect(); directory.hidden = true; setFeedExpanded(false);
+      disconnect(); directory.hidden = true; setFeedExpanded(false);
+      await handed;
     } finally { watchHandoff = false; }
   }
   watchTab?.addEventListener('click', () => { watchInTab(); });
   // BACK FROM THE TAB (watch.js, Watch in the panel). The tab opens this panel, leaves the
   // video in session storage the way this panel left it for the tab, and closes. Taken once,
-  // by this window's panel, under a minute old, when the player is on and unlocked (setEnabled
-  // and the lock view ask again). A stream comes back as the stream, host, chat and zaps with
-  // it, when its announcement still names the same video; otherwise the address alone plays.
+  // by this window's panel, under a minute old, when the player is on (setEnabled asks again),
+  // locked or not: it plays above the lock screen, as it does when Sidecar locks. A stream
+  // comes back as the stream, host, chat and zaps with it, when its announcement still names the
+  // same video; otherwise the address alone plays.
   // A replay or a video picks up where the tab was; a live stream joins at the live edge.
   const WATCH_RETURN_KEY = 'sidecar_watch_return', WATCH_RETURN_TTL = 60 * 1000;
   let watchReturnBusy = false;
   async function takeWatchReturn() {
-    if (watchReturnBusy || !enabled || isLocked() || root.classList.contains('stream-approving')) return;
+    if (watchReturnBusy || !enabled || root.classList.contains('stream-approving')) return;
     if (typeof chrome === 'undefined' || !chrome.storage?.session) return;
     watchReturnBusy = true;
     try {
@@ -557,7 +568,12 @@
       await chrome.storage.session.remove(WATCH_RETURN_KEY).catch(() => {});
       if (!(Date.now() - (req.at || 0) < WATCH_RETURN_TTL)) return;
       const position = req.kind !== 'live' && Number.isFinite(req.position) && req.position > 1 ? req.position : 0;
-      if (req.kind === 'yule') { playYule(); return; }
+      // The tab plays on until this player is ready to take over (stream-core.js, takeOver).
+      const take = () => {
+        const run = generation;
+        SidecarStreams.takeOver({ id: req.id, video, live: req.kind === 'live', position, date: playingDate, alive: () => run === generation });
+      };
+      if (req.kind === 'yule') { playYule({ whileLocked: true }); if (selected) take(); return; }
       const url = SidecarStreams.httpsUrl(req.url);
       if (!url) return;
       const name = typeof req.title === 'string' ? req.title.slice(0, 300) : '';
@@ -570,13 +586,10 @@
           try { item = await findStream({ pubkey: m[1], identifier: m[2], relays: hints }); } catch (_) { item = null; }
         }
       }
-      if (!enabled || isLocked()) return;
-      if (item && (item.url === url || item.recording === url)) play(url, item.title || name, item.host, item);
-      else play(url, name);
-      if (position && selected && playingUrl === url) {
-        const run = generation;
-        video.addEventListener('loadedmetadata', () => { if (run === generation) { try { video.currentTime = position; } catch (_) {} } }, { once: true });
-      }
+      if (!enabled) return;
+      if (item && (item.url === url || item.recording === url)) play(url, item.title || name, item.host, item, { whileLocked: true });
+      else play(url, name, null, null, { whileLocked: true });
+      if (selected && playingUrl === url) take();
     } finally { watchReturnBusy = false; }
   }
   if (typeof chrome !== 'undefined' && chrome.storage?.session && chrome.storage.onChanged) {
@@ -1868,7 +1881,8 @@
   function profileImage(host, hints = []) {
     const cached = profileImages.get(host);
     if (cached && cached.expiresAt > Date.now()) return cached.promise;
-    if (!enabled || isLocked()) return Promise.resolve(null);
+    // Locked, only the host of what is playing is looked up, for the name beside it.
+    if (!enabled || (isLocked() && host !== selectedHost)) return Promise.resolve(null);
     const record = { expiresAt: Infinity, promise: null, name: '', banner: null };
     record.promise = new Promise(resolve => { profileWaiting.set(host, { record, resolve, hints }); });
     profileImages.set(host, record);
