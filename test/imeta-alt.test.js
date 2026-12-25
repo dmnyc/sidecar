@@ -312,7 +312,8 @@ test('THE CHIP IS ON EVERY THUMB IN BOTH COMPOSERS, VIDEOS INCLUDED', () => {
     assert.match(src, /isVideo: !!m\.isVideo,\s*\n\s*alt: m\.alt,/, name + ' tells the editor row it is describing a video');
   }
   const row = core.slice(core.indexOf('function buildAltEditorRow'), core.indexOf('function buildAltEditorRow') + 2400);
-  assert.match(row, /opts\.isVideo \? t\('Describe this video for anyone/);
+  // One short line for both: in the panel, beside the trash, it has room for about 28 letters a line.
+  assert.match(row, /t\('Describe this for people who can’t see it\.'\)/);
   assert.match(row, /opts\.isVideo \? t\('What does the video show\?'\)/);
 });
 

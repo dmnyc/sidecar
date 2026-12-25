@@ -1422,7 +1422,6 @@
   "Choose an image or video": "בחרו תמונה או סרטון",
   "File too large (max 100MB)": "הקובץ גדול מדי (מקסימום 100MB)",
   "This pasted HDR photo may lose definition. Attach the original file for best results.": "תמונת HDR שהודבקה עלולה לאבד פירוט. צרפו את קובץ המקור לתוצאה הטובה ביותר.",
-  "Describe this image for anyone who may not be able to see it.": "תארו את התמונה הזו למי שאולי לא יכול לראות אותה.",
   "Remove the description": "הסרת התיאור",
   "What does the image show?": "מה מוצג בתמונה?",
   "Reply to a note to create a kind 1111 comment.": "השיבו על פוסט כדי ליצור תגובה מסוג 1111.",
@@ -1861,7 +1860,6 @@
   "Delete backup": "מחיקת הגיבוי",
   "Delete requests are best effort, so some relays may keep a copy.": "בקשות מחיקה אינן מובטחות, ולכן ייתכן שחלק מהריליים ישמרו עותק.",
   "Delete wallet backup?": "למחוק את גיבוי הארנק?",
-  "Describe this video for anyone who may not be able to see it.": "תארו את הסרטון הזה למי שאולי לא יכול לראות אותו.",
   "Edit the video description": "עריכת תיאור הסרטון",
   "HEIC is not a supported image type. Try pasting the image instead.": "HEIC אינו סוג תמונה נתמך. נסו להדביק את התמונה במקום זאת.",
   "Loading the quoted note…": "טוען את הפוסט המצוטט…",
@@ -3151,5 +3149,6 @@
   "Find a wallet": "חיפוש ארנק",
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "נותק. ב-{{host}}, עברו אל {{name}} או התחברו עם החשבון הזה.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "לקוחות ממשיכים להשתמש בחשבון שאיתו התחברתם. החליפו חשבון באתר או התחברו שם שוב. באתרים מסוימים מספיק לטעון מחדש.",
-  "On {{host}}, switch to {{name}} or sign in with it.": "ב-{{host}}, עברו אל {{name}} או התחברו עם החשבון הזה."
+  "On {{host}}, switch to {{name}} or sign in with it.": "ב-{{host}}, עברו אל {{name}} או התחברו עם החשבון הזה.",
+  "Describe this for people who can’t see it.": "תארו את זה למי שלא יכול לראות."
 }

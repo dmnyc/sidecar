@@ -1313,7 +1313,6 @@
   "All Blossom servers failed": "Alle Blossom-Server sind fehlgeschlagen",
   "Choose an image or video": "Wähle ein Bild oder Video",
   "File too large (max 100MB)": "Datei zu groß (max. 100 MB)",
-  "Describe this image for anyone who may not be able to see it.": "Beschreibe dieses Bild für Personen, die es möglicherweise nicht sehen können.",
   "Remove the description": "Beschreibung entfernen",
   "What does the image show?": "Was zeigt das Bild?",
   "Reply to a note to create a kind 1111 comment.": "Antworte auf eine Notiz, um einen Kommentar der Art 1111 zu erstellen.",
@@ -1796,7 +1795,6 @@
   "Delete backup": "Sicherung löschen",
   "Delete requests are best effort, so some relays may keep a copy.": "Löschanfragen sind nicht garantiert, daher behalten manche Relays möglicherweise eine Kopie.",
   "Delete wallet backup?": "Wallet-Sicherung löschen?",
-  "Describe this video for anyone who may not be able to see it.": "Beschreibe dieses Video für Personen, die es möglicherweise nicht sehen können.",
   "Edit the video description": "Videobeschreibung bearbeiten",
   "HEIC is not a supported image type. Try pasting the image instead.": "HEIC ist kein unterstütztes Bildformat. Versuche stattdessen, das Bild einzufügen.",
   "Loading the quoted note…": "Zitierte Notiz wird geladen…",
@@ -3044,5 +3042,6 @@
   "Find a wallet": "Wallet finden",
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Getrennt. Wechsle auf {{host}} zu {{name}} oder melde dich damit an.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "Clients verwenden weiterhin das Konto, mit dem du dich angemeldet hast. Wechsle auf der Website das Konto oder melde dich dort neu an. Bei manchen Websites reicht es, sie neu zu laden.",
-  "On {{host}}, switch to {{name}} or sign in with it.": "Wechsle auf {{host}} zu {{name}} oder melde dich damit an."
+  "On {{host}}, switch to {{name}} or sign in with it.": "Wechsle auf {{host}} zu {{name}} oder melde dich damit an.",
+  "Describe this for people who can’t see it.": "Beschreibe dies für alle, die es nicht sehen können."
 }

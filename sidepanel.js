@@ -21280,6 +21280,8 @@
             closeAltEditor();
             saveAltInto(i, value);
           },
+          // All of it in sight at the foot of the sheet, Save too.
+          reveal: (row) => row.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }),
         });
         mediaDrawer.wrap.after(altRow);
       }

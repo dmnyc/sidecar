@@ -1326,7 +1326,6 @@
   "Choose an image or video": "画像または動画を選択",
   "File too large (max 100MB)": "ファイルが大きすぎます（最大100MB）",
   "This pasted HDR photo may lose definition. Attach the original file for best results.": "貼り付けられたこのHDR写真は、階調が失われる可能性があります。最良の結果を得るには、元のファイルを添付してください。",
-  "Describe this image for anyone who may not be able to see it.": "見えない人のために、この画像を説明してください。",
   "Remove the description": "説明を削除",
   "What does the image show?": "画像には何が写っていますか？",
   "Reply to a note to create a kind 1111 comment.": "ノートに返信すると、kind 1111のコメントが作成されます。",
@@ -1731,7 +1730,6 @@
   "Delete backup": "バックアップを削除",
   "Delete requests are best effort, so some relays may keep a copy.": "削除リクエストが必ず処理されるとは限らないため、一部のリレーにコピーが残る場合があります。",
   "Delete wallet backup?": "ウォレットのバックアップを削除しますか？",
-  "Describe this video for anyone who may not be able to see it.": "見えない人のために、この動画を説明してください。",
   "Edit the video description": "動画の説明を編集",
   "HEIC is not a supported image type. Try pasting the image instead.": "HEICは対応していない画像形式です。代わりに画像を貼り付けてみてください。",
   "Loading the quoted note…": "引用ノートを読み込んでいます…",
@@ -2937,5 +2935,6 @@
   "Find a wallet": "ウォレットを探す",
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "紐付けを解除しました。{{host}}で{{name}}に切り替えるか、そのアカウントでサインインしてください。",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "クライアントは、ログインしたアカウントを使い続けます。サイトでアカウントを切り替えるか、もう一度サインインしてください。再読み込みだけで済むサイトもあります。",
-  "On {{host}}, switch to {{name}} or sign in with it.": "{{host}}で{{name}}に切り替えるか、そのアカウントでサインインしてください。"
+  "On {{host}}, switch to {{name}} or sign in with it.": "{{host}}で{{name}}に切り替えるか、そのアカウントでサインインしてください。",
+  "Describe this for people who can’t see it.": "見えない人のために説明してください。"
 }

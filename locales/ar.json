@@ -1566,7 +1566,6 @@
   "Choose an image or video": "اختر صورة أو فيديو",
   "File too large (max 100MB)": "الملف كبير جدًا (الحد الأقصى 100MB)",
   "This pasted HDR photo may lose definition. Attach the original file for best results.": "قد تفقد هذه الصورة HDR الملصقة بعض وضوحها. أرفق الملف الأصلي لأفضل النتائج.",
-  "Describe this image for anyone who may not be able to see it.": "صِف هذه الصورة لمن قد لا يستطيعون رؤيتها.",
   "Remove the description": "إزالة الوصف",
   "What does the image show?": "ماذا تُظهر الصورة؟",
   "Reply to a note to create a kind 1111 comment.": "ردّ على منشور لإنشاء تعليق من النوع 1111.",
@@ -2056,7 +2055,6 @@
   "Delete backup": "حذف النسخة الاحتياطية",
   "Delete requests are best effort, so some relays may keep a copy.": "طلبات الحذف غير مضمونة، لذا قد تحتفظ بعض المرحّلات بنسخة.",
   "Delete wallet backup?": "هل تريد حذف النسخة الاحتياطية للمحفظة؟",
-  "Describe this video for anyone who may not be able to see it.": "صِف هذا الفيديو لمن قد لا يستطيعون رؤيته.",
   "Edit the video description": "تعديل وصف الفيديو",
   "HEIC is not a supported image type. Try pasting the image instead.": "HEIC ليس نوع صورة مدعومًا. جرّب لصق الصورة بدلًا من ذلك.",
   "Loading the quoted note…": "جارٍ تحميل المنشور المقتبَس…",
@@ -3472,5 +3470,6 @@
   "Find a wallet": "البحث عن محفظة",
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "تم إلغاء الربط. على {{host}}، بدّل إلى {{name}} أو سجّل الدخول به.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "تواصل التطبيقات استخدام الحساب الذي سجّلت الدخول به. بدّل الحساب في الموقع أو سجّل الدخول هناك من جديد. بعض المواقع تكفيها إعادة التحميل.",
-  "On {{host}}, switch to {{name}} or sign in with it.": "على {{host}}، بدّل إلى {{name}} أو سجّل الدخول به."
+  "On {{host}}, switch to {{name}} or sign in with it.": "على {{host}}، بدّل إلى {{name}} أو سجّل الدخول به.",
+  "Describe this for people who can’t see it.": "صِف هذا لمن لا يستطيعون رؤيته."
 }

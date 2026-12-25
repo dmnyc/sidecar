@@ -1422,7 +1422,6 @@
   "Choose an image or video": "Escolhe uma imagem ou um vídeo",
   "File too large (max 100MB)": "Ficheiro demasiado grande (máx. 100MB)",
   "This pasted HDR photo may lose definition. Attach the original file for best results.": "Esta fotografia HDR colada pode perder definição. Anexa o ficheiro original para melhores resultados.",
-  "Describe this image for anyone who may not be able to see it.": "Descreve esta imagem para quem possa não conseguir vê-la.",
   "Remove the description": "Remover a descrição",
   "What does the image show?": "O que mostra a imagem?",
   "Reply to a note to create a kind 1111 comment.": "Responde a uma nota para criar um comentário do tipo 1111.",
@@ -1861,7 +1860,6 @@
   "Delete backup": "Eliminar cópia de segurança",
   "Delete requests are best effort, so some relays may keep a copy.": "Os pedidos de eliminação não são garantidos, por isso alguns relays podem manter uma cópia.",
   "Delete wallet backup?": "Eliminar a cópia de segurança da carteira?",
-  "Describe this video for anyone who may not be able to see it.": "Descreve este vídeo para quem possa não o conseguir ver.",
   "Edit the video description": "Editar a descrição do vídeo",
   "HEIC is not a supported image type. Try pasting the image instead.": "HEIC não é um tipo de imagem suportado. Experimenta colar a imagem.",
   "Loading the quoted note…": "A carregar a nota citada…",
@@ -3151,5 +3149,6 @@
   "Find a wallet": "Encontrar uma carteira",
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Desassociado. Em {{host}}, muda para {{name}} ou inicia sessão com essa conta.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "Os clientes continuam a usar a conta com que iniciaste sessão. Muda de conta no site ou volta a iniciar sessão nele. Em alguns sites, basta recarregar.",
-  "On {{host}}, switch to {{name}} or sign in with it.": "Em {{host}}, muda para {{name}} ou inicia sessão com essa conta."
+  "On {{host}}, switch to {{name}} or sign in with it.": "Em {{host}}, muda para {{name}} ou inicia sessão com essa conta.",
+  "Describe this for people who can’t see it.": "Descreve para quem não consegue ver."
 }
