@@ -11345,7 +11345,7 @@
 
     const SERIES = {
       zaps: {
-        glyph: () => boltIcon(),
+        glyph: () => icon('zap'),
         count: (n, shown) => tn('{{count}} zap', '{{count}} zaps', n, shown ? { count: shown } : undefined),
       },
       notes: {
@@ -12139,15 +12139,15 @@
         textContent: notifAuthorName(zapSender(ev)),
       });
       authorEl.dataset.senderPubkey = zapSender(ev);
-      // Zap notifications use the crisp filled bolt (boltIcon, themed via
-      // currentColor) instead of the ⚡ emoji, which washes out on light themes.
+      // Zap notifications use a drawn, filled bolt instead of the ⚡ emoji, which washes out on
+      // light themes. It is the Zaps tab's bolt, filled: this sheet draws one bolt throughout.
       const glyphEl = h('span', { className: 'notif-glyph' });
       // Three kinds of mark, and the order matters. A bundled icon when the label
       // names one; the filled bolt for zaps, which has its own gold treatment; and
       // otherwise the literal character — which for a REACTION is the emoji the sender
       // actually chose, and must stay exactly as they wrote it.
       if (glyphIcon) glyphEl.appendChild(icon(glyphIcon));
-      else if (glyph === '⚡') glyphEl.appendChild(boltIcon());
+      else if (glyph === '⚡') glyphEl.appendChild(icon('zap-filled'));
       else if (emojiUrl) {
         // A third-party URL, so the same treatment every other remote image here gets: no
         // referrer, and a load failure falls back to the shortcode rather than to an empty
@@ -12442,7 +12442,7 @@
       // The two actions here that open the composer. Marked so a mine can make them
       // inert without touching react, repost, zap or bookmark, which have no quarrel
       // with a mine and should keep working while one runs.
-      const replyBtn = actBtn(t('Reply'), icon('message-filled'));
+      const replyBtn = actBtn(t('Reply'), icon('message-circle'));
       replyBtn.classList.add('needs-composer');
       // Lit once you have replied, and the repost button once you have reposted or quoted
       // (see markMyAnswer). Both stay buttons: another reply or repost is yours to send.
@@ -12527,7 +12527,7 @@
         openComposer('\n\nnostr:' + nevent, { returnTo: () => showNotifModal(a, place) });
       });
 
-      const zapBtn = actBtn(t('Zap'), boltIcon());
+      const zapBtn = actBtn(t('Zap'), icon('zap'));
       const zapForm = h('div', { className: 'notif-zap hidden' });
       watchZapBolt(zapBtn, ev && ev.id, zapForm);
       let zapBuilt = false;

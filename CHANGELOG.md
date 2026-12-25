@@ -9,6 +9,11 @@ Update that section alongside this file as part of every release. The newest hea
 always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
 has entries, and that heading becomes the version heading when the release is cut.
 
+## [Unreleased]
+
+### Changed
+- **Reply and Zap are outlines in Notifications until you use them,** then fill in, as the heart does. The screen draws one lightning bolt throughout, and Reply on the thread page is an outline too.
+
 ## [1.22.0] — 2026-12-24
 
 ### Added

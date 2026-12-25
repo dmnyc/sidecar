@@ -128,9 +128,9 @@ test('the +/- conventions still map to their emoji', () => {
 
 // ---- untouched ----------------------------------------------------------------------
 
-test('the zap still uses the filled bolt, which was already an SVG', () => {
+test('a zap is a filled bolt, not the emoji', () => {
   const l = notifLabel(ev(9735));
-  assert.equal(l.glyph, '⚡', 'the render site maps this to boltIcon and its gold treatment');
+  assert.equal(l.glyph, '⚡', 'the render site maps this to the filled bolt and its gold treatment');
   assert.equal(l.icon, undefined);
 });
 
@@ -224,10 +224,10 @@ test('every mark in the column shares one color', () => {
 });
 
 test('the zap keeps its gold, which outranks the muted span', () => {
-  // .notif-glyph .bolt-ico is (0,2,0) and beats .notif-glyph at (0,1,0) — the kind of
+  // .notif-glyph [data-icon="zap-filled"] is (0,2,0) and beats .notif-glyph at (0,1,0) — the kind of
   // specificity tie that has silently un-styled things in this codebase before.
   const css = fs.readFileSync(path.join(ROOT, 'styles.css'), 'utf8');
-  assert.match(css, /\.notif-glyph \.bolt-ico \{[^}]*color: var\(--gold\)/);
+  assert.match(css, /\.notif-glyph \[data-icon="zap-filled"\] \{[^}]*color: var\(--gold\)/);
 });
 
 test('a poll vote is a bundled icon, and it is bars rather than a trend line', () => {

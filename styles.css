@@ -2178,10 +2178,10 @@ a.notif-clickable:hover { background: var(--hover-soft); }
 /* Bundled marks inherit currentColor, so a theme gets them right with no per-theme
    rule — the thing emoji cannot do. */
 .notif-glyph svg { width: 14px; height: 14px; display: block; }
-.notif-glyph .bolt-ico { color: var(--gold); height: 15px; }
+.notif-glyph [data-icon="zap-filled"] { color: var(--gold); }
 /* Film Noir: the bolt in pure white, so a zap still stands out from the gray glyphs
    around it, and matches the white strike the theme throws for one. */
-[data-theme="film-noir"] .notif-glyph .bolt-ico { color: #ffffff; }
+[data-theme="film-noir"] .notif-glyph [data-icon="zap-filled"] { color: #ffffff; }
 .notif-author { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
 .notif-time { font-size: 11px; color: var(--faint); flex-shrink: 0; white-space: nowrap; }
 .notif-action {
@@ -2361,8 +2361,8 @@ html[dir="rtl"] .zap-activity-title { letter-spacing: 0; }
   flex-shrink: 0;
   color: var(--series, var(--gold));
 }
-.zap-chart-bolt > svg:not(.bolt-ico),
-.activity-sum-glyph > svg:not(.bolt-ico) {
+.zap-chart-bolt > svg,
+.activity-sum-glyph > svg {
   width: 13px;
   height: 13px;
   display: block;
@@ -2381,16 +2381,6 @@ html[dir="rtl"] .zap-activity-title { letter-spacing: 0; }
   align-items: center;
   flex-shrink: 0;
   color: var(--series);
-}
-.activity-sum-glyph .bolt-ico {
-  width: 9px;
-  height: 13px;
-  display: block;
-}
-.zap-chart-bolt .bolt-ico {
-  width: 9px;
-  height: 13px;
-  display: block;
 }
 [data-theme="film-noir"] .zap-chart-bolt.activity-series-zaps,
 [data-theme="film-noir"] .activity-sum-glyph.activity-series-zaps { color: #ffffff; }
@@ -8636,7 +8626,6 @@ html:has(#view-main:not(.hidden) > #relax-status:not(.hidden)) .relax-status-lis
   transition: color 0.12s ease, background 0.12s ease, border-color 0.12s ease;
 }
 .notif-act svg { width: 15px; height: 15px; display: block; }
-.notif-act .bolt-ico { height: 15px; width: auto; }
 /* Hovering the CARD, not the button: the whole row is a link, so these have to come up
    with it or they look inert on the surface the pointer is already over. */
 /* :not(:disabled) on both, for the reason the FAB needed it: a disabled button still
@@ -8679,12 +8668,12 @@ html:has(#view-main:not(.hidden) > #relax-status:not(.hidden)) .relax-status-lis
 /* LIT IS MORE THAN A COLOR. In several themes the gold sits close to the resting icon's
    color, and a lit heart, bolt, reply or repost was easy to miss beside one at rest. So a
    lit button also takes a soft gold ground, which reads in every theme whatever its hues,
-   and the heart fills, as a heart you have given does in every client. No ring: that is
+   and the heart, the reply bubble and the bolt, outlines at rest, fill in once given. No ring: that is
    .open's, the button whose form is showing below the row. */
 .notif-act.reacted, .notif-act.zapped, .notif-act.replied, .notif-act.reposted {
   background: color-mix(in srgb, var(--gold) 16%, transparent);
 }
-.notif-act.reacted svg { fill: currentColor; }
+.notif-act.reacted svg, .notif-act.replied svg, .notif-act.zapped svg { fill: currentColor; }
 /* THE POP AS A BUTTON FIRST LIGHTS (litPop in sidepanel.js), from an answer sent here. Small
    and over in under half a second, each in its glyph's own terms: the heart beats, the
    reply bubble hops, the repost arrows turn once (the glyph is symmetric, so it lands as it
