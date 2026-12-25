@@ -1374,7 +1374,6 @@
   "Choose an image or video": "تصویر یا ویڈیو منتخب کریں",
   "File too large (max 100MB)": "فائل بہت بڑی ہے (زیادہ سے زیادہ 100MB)",
   "This pasted HDR photo may lose definition. Attach the original file for best results.": "یہ پیسٹ کی ہوئی HDR تصویر اپنی وضاحت کھو سکتی ہے۔ بہترین نتائج کے لیے اصل فائل منسلک کریں۔",
-  "Describe this image for anyone who may not be able to see it.": "جو لوگ اسے دیکھ نہ سکتے ہوں ان کے لیے اس تصویر کی تفصیل لکھیں۔",
   "Remove the description": "تفصیل ہٹائیں",
   "What does the image show?": "تصویر میں کیا دکھایا گیا ہے؟",
   "Reply to a note to create a kind 1111 comment.": "قسم 1111 کا تبصرہ بنانے کے لیے کسی نوٹ کا جواب دیں۔",
@@ -1796,7 +1795,6 @@
   "Delete backup": "بیک اپ حذف کریں",
   "Delete requests are best effort, so some relays may keep a copy.": "حذف کرنے کی درخواستوں کی کوئی ضمانت نہیں، اس لیے کچھ ریلے ایک کاپی رکھ سکتے ہیں۔",
   "Delete wallet backup?": "بٹوے کا بیک اپ حذف کریں؟",
-  "Describe this video for anyone who may not be able to see it.": "یہ ویڈیو ان لوگوں کے لیے بیان کریں جو شاید اسے دیکھ نہ سکیں۔",
   "Edit the video description": "ویڈیو کی تفصیل میں ترمیم کریں",
   "HEIC is not a supported image type. Try pasting the image instead.": "HEIC تصویر کی معاون قسم نہیں ہے۔ اس کے بجائے تصویر پیسٹ کر کے دیکھیں۔",
   "Loading the quoted note…": "اقتباس شدہ نوٹ لوڈ ہو رہا ہے…",
@@ -3044,5 +3042,6 @@
   "Find a wallet": "بٹوہ تلاش کریں",
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "الگ ہو گیا۔ {{host}} پر {{name}} پر سوئچ کریں یا اس سے سائن اِن کریں۔",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "کلائنٹس اسی اکاؤنٹ کو استعمال کرتے رہتے ہیں جس سے آپ نے لاگ اِن کیا تھا۔ سائٹ پر اکاؤنٹ بدلیں یا وہاں دوبارہ سائن اِن کریں۔ کچھ سائٹس کو صرف ری لوڈ کرنا کافی ہے۔",
-  "On {{host}}, switch to {{name}} or sign in with it.": "{{host}} پر {{name}} پر سوئچ کریں یا اس سے سائن اِن کریں۔"
+  "On {{host}}, switch to {{name}} or sign in with it.": "{{host}} پر {{name}} پر سوئچ کریں یا اس سے سائن اِن کریں۔",
+  "Describe this for people who can’t see it.": "جو اسے دیکھ نہیں سکتے، ان کے لیے بیان کریں۔"
 }

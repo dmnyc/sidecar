@@ -1326,7 +1326,6 @@
   "Choose an image or video": "เลือกรูปภาพหรือวิดีโอ",
   "File too large (max 100MB)": "ไฟล์ใหญ่เกินไป (สูงสุด 100MB)",
   "This pasted HDR photo may lose definition. Attach the original file for best results.": "รูปถ่าย HDR ที่วางนี้อาจสูญเสียความคมชัด แนบไฟล์ต้นฉบับเพื่อผลลัพธ์ที่ดีที่สุด",
-  "Describe this image for anyone who may not be able to see it.": "อธิบายรูปภาพนี้สำหรับผู้ที่อาจมองไม่เห็น",
   "Remove the description": "ลบคำอธิบาย",
   "What does the image show?": "รูปภาพนี้แสดงอะไร?",
   "Reply to a note to create a kind 1111 comment.": "ตอบกลับโน้ตเพื่อสร้างความคิดเห็น kind 1111",
@@ -1731,7 +1730,6 @@
   "Delete backup": "ลบข้อมูลสำรอง",
   "Delete requests are best effort, so some relays may keep a copy.": "คำขอลบไม่รับประกันผล รีเลย์บางแห่งจึงอาจยังเก็บสำเนาไว้",
   "Delete wallet backup?": "ลบข้อมูลสำรองกระเป๋าเงินหรือไม่?",
-  "Describe this video for anyone who may not be able to see it.": "อธิบายวิดีโอนี้สำหรับผู้ที่อาจมองไม่เห็น",
   "Edit the video description": "แก้ไขคำอธิบายวิดีโอ",
   "HEIC is not a supported image type. Try pasting the image instead.": "ไม่รองรับรูปภาพประเภท HEIC ลองวางรูปภาพแทน",
   "Loading the quoted note…": "กำลังโหลดโน้ตที่อ้างอิง…",
@@ -2937,5 +2935,6 @@
   "Find a wallet": "หากระเป๋าเงิน",
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "แยกออกแล้ว บน {{host}} ให้สลับไปที่ {{name}} หรือลงชื่อเข้าใช้ด้วยบัญชีนั้น",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "ไคลเอนต์จะใช้บัญชีที่ล็อกอินไว้ต่อไป สลับบัญชีบนไซต์หรือลงชื่อเข้าใช้ที่นั่นอีกครั้ง บางไซต์แค่โหลดใหม่ก็พอ",
-  "On {{host}}, switch to {{name}} or sign in with it.": "บน {{host}} ให้สลับไปที่ {{name}} หรือลงชื่อเข้าใช้ด้วยบัญชีนั้น"
+  "On {{host}}, switch to {{name}} or sign in with it.": "บน {{host}} ให้สลับไปที่ {{name}} หรือลงชื่อเข้าใช้ด้วยบัญชีนั้น",
+  "Describe this for people who can’t see it.": "อธิบายสิ่งนี้สำหรับผู้ที่มองไม่เห็น"
 }

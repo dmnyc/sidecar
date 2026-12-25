@@ -1326,7 +1326,6 @@
   "Choose an image or video": "选择图片或视频",
   "File too large (max 100MB)": "文件过大（最大 100MB）",
   "This pasted HDR photo may lose definition. Attach the original file for best results.": "这张粘贴的 HDR 照片可能损失层次。请附加原始文件以获得最佳效果。",
-  "Describe this image for anyone who may not be able to see it.": "为可能无法看到此图片的人描述一下这张图片。",
   "Remove the description": "移除说明",
   "What does the image show?": "图片显示了什么？",
   "Reply to a note to create a kind 1111 comment.": "回复一条帖子以创建 kind 1111 评论。",
@@ -1731,7 +1730,6 @@
   "Delete backup": "删除备份",
   "Delete requests are best effort, so some relays may keep a copy.": "删除请求无法保证生效，因此部分 relay 可能仍保留副本。",
   "Delete wallet backup?": "删除钱包备份？",
-  "Describe this video for anyone who may not be able to see it.": "为可能看不到此视频的人描述视频内容。",
   "Edit the video description": "编辑视频说明",
   "HEIC is not a supported image type. Try pasting the image instead.": "不支持 HEIC 图片格式。请尝试改为粘贴图片。",
   "Loading the quoted note…": "正在加载被引用的帖子……",
@@ -2937,5 +2935,6 @@
   "Find a wallet": "查找钱包",
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "已解除绑定。在 {{host}} 上切换到 {{name}}，或用该账户登录。",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "客户端会继续使用登录时所用的账户。请在网站上切换账户，或重新登录。有些网站只需重新加载。",
-  "On {{host}}, switch to {{name}} or sign in with it.": "在 {{host}} 上切换到 {{name}}，或用该账户登录。"
+  "On {{host}}, switch to {{name}} or sign in with it.": "在 {{host}} 上切换到 {{name}}，或用该账户登录。",
+  "Describe this for people who can’t see it.": "为看不到的人描述一下。"
 }

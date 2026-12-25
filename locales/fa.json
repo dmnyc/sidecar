@@ -1374,7 +1374,6 @@
   "Choose an image or video": "یک تصویر یا ویدیو انتخاب کنید",
   "File too large (max 100MB)": "فایل بیش از حد بزرگ است (حداکثر ۱۰۰ MB)",
   "This pasted HDR photo may lose definition. Attach the original file for best results.": "این عکس HDR جای‌گذاری‌شده ممکن است وضوح خود را از دست بدهد. برای بهترین نتیجه فایل اصلی را پیوست کنید.",
-  "Describe this image for anyone who may not be able to see it.": "این تصویر را برای کسانی که ممکن است نتوانند آن را ببینند توصیف کنید.",
   "Remove the description": "حذف توضیح",
   "What does the image show?": "تصویر چه چیزی را نشان می‌دهد؟",
   "Reply to a note to create a kind 1111 comment.": "برای ساخت یک نظر نوع ۱۱۱۱، به یک یادداشت پاسخ دهید.",
@@ -1796,7 +1795,6 @@
   "Delete backup": "حذف پشتیبان",
   "Delete requests are best effort, so some relays may keep a copy.": "درخواست‌های حذف تضمینی نیستند، بنابراین ممکن است برخی ریلی‌ها نسخه‌ای از آن را نگه دارند.",
   "Delete wallet backup?": "پشتیبان کیف پول حذف شود؟",
-  "Describe this video for anyone who may not be able to see it.": "این ویدیو را برای کسانی که ممکن است نتوانند آن را ببینند توصیف کنید.",
   "Edit the video description": "ویرایش توضیح ویدیو",
   "HEIC is not a supported image type. Try pasting the image instead.": "HEIC نوع تصویر پشتیبانی‌شده‌ای نیست. به‌جای آن، جای‌گذاری تصویر را امتحان کنید.",
   "Loading the quoted note…": "در حال بارگیری یادداشت نقل‌قول‌شده…",
@@ -3044,5 +3042,6 @@
   "Find a wallet": "یافتن کیف پول",
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "جدا شد. در {{host}}، به {{name}} بروید یا با آن وارد شوید.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "کلاینت‌ها از حسابی که با آن وارد شده‌اید استفاده می‌کنند. در سایت حساب را عوض کنید یا آنجا دوباره وارد شوید. در بعضی سایت‌ها فقط بارگیری مجدد کافی است.",
-  "On {{host}}, switch to {{name}} or sign in with it.": "در {{host}}، به {{name}} بروید یا با آن وارد شوید."
+  "On {{host}}, switch to {{name}} or sign in with it.": "در {{host}}، به {{name}} بروید یا با آن وارد شوید.",
+  "Describe this for people who can’t see it.": "این را برای کسانی که نمی‌توانند ببینند توصیف کنید."
 }
