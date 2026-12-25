@@ -7394,15 +7394,15 @@ html .balances-hidden .wallet-balance.btc-joke::after { content: none; }
 }
 .lightning-layer.flash { animation: lightning-flash 0.24s ease-out; }
 @keyframes lightning-flash {
-  0% { background: rgba(255, 255, 255, 0.22); }
+  0% { background: rgba(255, 255, 255, 0.16); }
   100% { background: transparent; }
 }
 .lightning-svg {
   position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible;
   /* A yellow glow round the yellow bolt; Film Noir's white bolt glows white. */
-  filter: drop-shadow(0 0 4px rgba(255, 214, 0, 0.7));
+  filter: drop-shadow(0 0 4px rgba(255, 214, 0, 0.5));
 }
-.lightning-svg.mono { filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.75)); }
+.lightning-svg.mono { filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.55)); }
 .lightning-bolt {
   fill: none; stroke-linecap: round; stroke-linejoin: round;
   /* Non-scaling so the stroke stays crisp despite the viewBox being stretched to the

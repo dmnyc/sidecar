@@ -9,6 +9,11 @@ Update that section alongside this file as part of every release. The newest hea
 always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
 has entries, and that heading becomes the version heading when the release is cut.
 
+## [Unreleased]
+
+### Changed
+- **A finer lightning strike on zaps.** The bolt is thinner and paler, with a softer flash and glow, in the panel and over web pages.
+
 ## [1.22.0] — 2026-12-24
 
 ### Added

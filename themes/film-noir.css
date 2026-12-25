@@ -326,7 +326,7 @@
 /* A zap strikes in white here: the bolt draws in the theme's silver, and its glow, amber
    everywhere else, is the white of a flashbulb. The notification bolt and the strike a
    zap throws across the page (content.js) are white to match. */
-[data-theme="film-noir"] .lightning-svg { filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.7)); }
+[data-theme="film-noir"] .lightning-svg { filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.55)); }
 /* The approval window carries a few gold washes of its own (prompt.html). */
 [data-theme="film-noir"] .shared-note { background: rgba(255, 255, 255, 0.05); }
 [data-theme="film-noir"] .switch-row.active { background: rgba(255, 255, 255, 0.06); }
