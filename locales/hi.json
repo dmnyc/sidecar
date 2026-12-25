@@ -3016,7 +3016,6 @@
   "Uploading cover photo…": "कवर फ़ोटो अपलोड हो रही है…",
   "Uploading photos…": "फ़ोटो अपलोड हो रही हैं…",
   "Use link": "लिंक इस्तेमाल करें",
-  "Wait {{secs}}s before sending": "भेजने से पहले {{secs}} से. रुकें",
   "{{bits}} bits · {{cost}}": "{{bits}} बिट · {{cost}}",
   "Upload or drop an image. It shows at the top of the article and in link previews.": "इमेज अपलोड करें या यहाँ छोड़ें। लेख के ऊपर और लिंक पूर्वावलोकन में दिखती है।",
   "Upload or drop a photo. It shows at the top of the recipe and in link previews.": "फ़ोटो अपलोड करें या यहाँ छोड़ें। रेसिपी के ऊपर और लिंक पूर्वावलोकन में दिखती है।",
@@ -3043,5 +3042,9 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "अलग कर दिया गया। {{host}} पर {{name}} पर स्विच करें या उससे साइन इन करें।",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "क्लाइंट उसी अकाउंट का उपयोग करते रहते हैं जिससे आपने लॉग इन किया था। साइट पर अकाउंट बदलें या वहाँ दोबारा साइन इन करें। कुछ साइटों को सिर्फ़ रीलोड करना काफ़ी है।",
   "On {{host}}, switch to {{name}} or sign in with it.": "{{host}} पर {{name}} पर स्विच करें या उससे साइन इन करें।",
-  "Describe this for people who can’t see it.": "जो इसे देख नहीं सकते, उनके लिए इसका वर्णन करें।"
+  "Describe this for people who can’t see it.": "जो इसे देख नहीं सकते, उनके लिए इसका वर्णन करें।",
+  "Wait before posting": "पोस्ट करने से पहले रुकें",
+  "You have {{seconds}}s to cancel.": "रद्द करने के लिए आपके पास {{seconds}} से. हैं।",
+  "Send countdown: {{seconds}}s": "भेजने का काउंटडाउन: {{seconds}} से.",
+  "Send countdown: off": "भेजने का काउंटडाउन: बंद"
 }

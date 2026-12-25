@@ -168,8 +168,8 @@ window.SidecarCore = (function () {
     'user-x': '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="18" y1="8" x2="23" y2="13"></line><line x1="23" y1="8" x2="18" y2="13"></line>',
     'file-text': '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline>',
     mail: '<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline>',
-    // More options sheet rows: proof-of-work shield, send countdown clock, optional
-    // host-provided schedule calendar, and row chevron.
+    // More options sheet rows: proof-of-work shield, optional host-provided schedule
+    // calendar, and row chevron. The clock is the send countdown's, beside Post.
     shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>',
     clock: '<circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>',
     calendar: '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>',
@@ -7543,6 +7543,12 @@ window.SidecarCore = (function () {
   //   - <= 640px: fixed bottom sheet with dim backdrop, grabber handle, and 48px touch rows
   // Active modifiers (NSFW, PoW, optional host schedule) surface as removable status chips
   // and light a small accent dot on the `•••` button.
+  //
+  // THE SEND COUNTDOWN HAS A BUTTON OF ITS OWN, waitBtn, for the caller to seat beside Post: a
+  // clock and the seconds Post will wait, or the clock alone when it won't. Inside `•••` nothing
+  // on screen said so until Post was pressed and didn't send. It opens the same surface with only
+  // that setting in it. A saved setting rather than a choice for this post, so it is quiet text:
+  // no chip, no dot on `•••`.
   function buildMoreOptionsMenu(opts) {
     const btn = composeToolBtn('more', t('More options'));
     btn.classList.add('compose-more-btn', 'compose-more-options');
@@ -7559,6 +7565,52 @@ window.SidecarCore = (function () {
     // A layer on its way out: inert and already unlabeled, removed when its transition ends.
     let closingLayer = null;
     let countdownState = { on: true, secs: NOTE_COUNTDOWN_DEFAULT };
+    // Which of the two is open, and the button it hangs from.
+    let view = 'main';
+    let anchor = btn;
+
+    const waitBtn = h('button', {
+      type: 'button', className: 'compose-wait is-loading',
+      'aria-haspopup': 'dialog', 'aria-expanded': 'false',
+    });
+    waitBtn.addEventListener('click', () => open('countdown'));
+    function paintWait() {
+      const { on, secs } = countdownState;
+      waitBtn.replaceChildren(icon('clock'), ...(on ? [h('span', { textContent: I18N.fmtNum(secs) + 's' })] : []));
+      waitBtn.title = on ? t('Send countdown: {{seconds}}s', { seconds: I18N.fmtNum(secs) }) : t('Send countdown: off');
+      waitBtn.setAttribute('aria-label', waitBtn.title);
+      // A scheduled post goes out at its time, with nothing to wait for.
+      waitBtn.classList.toggle('hidden', !!getScheduledAt());
+    }
+    function takeCountdown(cd) {
+      if (!cd) return;
+      const next = { on: !!cd.on, secs: NOTE_COUNTDOWN_PRESETS.includes(cd.secs) ? cd.secs : NOTE_COUNTDOWN_DEFAULT };
+      const same = next.on === countdownState.on && next.secs === countdownState.secs;
+      countdownState = next;
+      paintWait();
+      if (!same && isOpen && view === 'countdown') paintBody();
+    }
+    // Asked for again whenever the setting could have moved: here, in Settings, or in the other
+    // composer. Not drawn until the first answer, so it never shows a number it has to correct.
+    // An answer that a later tap or question has overtaken is dropped: it would put the old value
+    // back on the clock. Taps are saved one after another, then the setting is read once more.
+    let asked = 0;
+    let saving = 0;
+    let saves = Promise.resolve();
+    function readCountdown() {
+      if (!opts.getCountdown) return;
+      const mine = ++asked;
+      Promise.resolve(opts.getCountdown()).then((cd) => { if (mine === asked && !saving) takeCountdown(cd); }).catch(() => {})
+        .then(() => waitBtn.classList.remove('is-loading'));
+    }
+    function setCountdown(patch) {
+      countdownState = { ...countdownState, ...patch };
+      paintWait();
+      paintBody();
+      asked++;
+      saving++;
+      saves = saves.then(() => opts.setCountdown(patch)).catch(() => {}).then(() => { if (!--saving) readCountdown(); });
+    }
 
     const getSensitive = () => !!(opts.getSensitive && opts.getSensitive());
     const getPow = () => (opts.getPow ? opts.getPow() : { on: false, bits: POW_DEFAULT_BITS });
@@ -7685,9 +7737,9 @@ window.SidecarCore = (function () {
         panelEl.style.right = '';
         return;
       }
-      const r = btn.getBoundingClientRect();
+      const r = anchor.getBoundingClientRect();
       const pad = 12;
-      const w = Math.min(352, window.innerWidth - pad * 2);
+      const w = Math.min(view === 'countdown' ? 320 : 352, window.innerWidth - pad * 2);
       // Toward the side with room, whatever the direction: the panel's ⋯ ends its row, so the
       // popover hangs back from its far edge; the full-size composer's sits among the tools at
       // the row's start, and hung back from there it reached out past the card.
@@ -7714,7 +7766,52 @@ window.SidecarCore = (function () {
 
     function paintBody() {
       if (!panelEl) return;
-      keepingFocus(panelEl, buildBody, () => focusableIn(panelEl)[0] || panelEl);
+      keepingFocus(panelEl, view === 'countdown' ? buildCountdown : buildBody, () => focusableIn(panelEl)[0] || panelEl);
+    }
+    function fillPanel(title, rows) {
+      const grabber = h('div', { className: 'compose-more-grabber', 'aria-hidden': 'true' });
+      const head = h('div', { className: 'compose-more-head' }, [
+        h('span', { className: 'compose-more-title', textContent: title }),
+        h('button', {
+          type: 'button', className: 'compose-more-close',
+          title: t('Close'), 'aria-label': t('Close'),
+          onclick: () => close(),
+        }, [icon('x')]),
+      ]);
+      panelEl.replaceChildren(grabber, head, h('div', { className: 'compose-more-list' }, rows));
+      positionSurface();
+    }
+    // The clock's own surface: the account's countdown setting, the one in Settings too.
+    function buildCountdown() {
+      const { on, secs } = countdownState;
+      const toggle = () => setCountdown({ on: !countdownState.on });
+      const block = h('div', { className: 'compose-more-group', 'data-option': 'countdown' }, [
+        h('div', { className: 'compose-more-row compose-more-toggle-row', onclick: toggle }, [
+          h('span', { className: 'compose-more-ico', 'aria-hidden': 'true' }, [icon('clock')]),
+          h('span', { className: 'compose-more-copy' }, [
+            h('strong', { textContent: t('Wait before posting') }),
+            h('span', {
+              textContent: on
+                ? t('You have {{seconds}}s to cancel.', { seconds: I18N.fmtNum(secs) })
+                : t('Posts immediately when you press Post'),
+            }),
+          ]),
+          iosSwitch(on, false, t('Wait before posting'), toggle),
+        ]),
+      ]);
+      if (on) {
+        block.append(h('div', { className: 'compose-more-pills', role: 'group', 'aria-label': t('Send countdown') },
+          NOTE_COUNTDOWN_PRESETS.map((n) => h('button', {
+            type: 'button',
+            className: 'compose-more-pill' + (secs === n ? ' is-active' : ''),
+            'aria-pressed': secs === n ? 'true' : 'false',
+            'data-countdown-secs': String(n),
+            textContent: I18N.fmtNum(n) + 's',
+            onclick: (e) => { e.stopPropagation(); setCountdown({ on: true, secs: n }); },
+          }))
+        ));
+      }
+      fillPanel(t('Send countdown'), [block]);
     }
     function buildBody() {
       const sensitive = getSensitive();
@@ -7798,49 +7895,7 @@ window.SidecarCore = (function () {
         ]));
       }
 
-      // 4. Send countdown (backed by Sidecar's post countdown setting).
-      if (opts.getCountdown && opts.setCountdown) {
-        const toggleCd = () => {
-          const nextOn = !countdownState.on;
-          countdownState = { ...countdownState, on: nextOn };
-          paintBody();
-          Promise.resolve(opts.setCountdown({ on: nextOn })).catch(() => {});
-        };
-        const cdBlock = h('div', { className: 'compose-more-group', 'data-option': 'countdown' }, [
-          h('div', { className: 'compose-more-row compose-more-toggle-row', onclick: toggleCd }, [
-            h('span', { className: 'compose-more-ico', 'aria-hidden': 'true' }, [icon('clock')]),
-            h('span', { className: 'compose-more-copy' }, [
-              h('strong', { textContent: t('Send countdown') }),
-              h('span', {
-                textContent: countdownState.on
-                  ? t('Wait {{secs}}s before sending', { secs: I18N.fmtNum(countdownState.secs) })
-                  : t('Posts immediately when you press Post'),
-              }),
-            ]),
-            iosSwitch(countdownState.on, false, t('Send countdown'), toggleCd),
-          ]),
-        ]);
-        if (countdownState.on) {
-          cdBlock.append(h('div', { className: 'compose-more-pills', role: 'group', 'aria-label': t('Send countdown') },
-            NOTE_COUNTDOWN_PRESETS.map((secs) => h('button', {
-              type: 'button',
-              className: 'compose-more-pill' + (countdownState.secs === secs ? ' is-active' : ''),
-              'aria-pressed': countdownState.secs === secs ? 'true' : 'false',
-              'data-countdown-secs': String(secs),
-              textContent: I18N.fmtNum(secs) + 's',
-              onclick: (e) => {
-                e.stopPropagation();
-                countdownState = { on: true, secs };
-                paintBody();
-                Promise.resolve(opts.setCountdown({ on: true, secs })).catch(() => {});
-              },
-            }))
-          ));
-        }
-        rows.push(cdBlock);
-      }
-
-      // 5. Sidepanel handoff to the full-size tab for Polls, articles and recipes.
+      // 4. Sidepanel handoff to the full-size tab for Polls, articles and recipes.
       if (opts.onExpand && !poll) {
         rows.push(h('button', {
           type: 'button', className: 'compose-more-row compose-more-action',
@@ -7856,18 +7911,7 @@ window.SidecarCore = (function () {
         ]));
       }
 
-      const grabber = h('div', { className: 'compose-more-grabber', 'aria-hidden': 'true' });
-      const head = h('div', { className: 'compose-more-head' }, [
-        h('span', { className: 'compose-more-title', textContent: t('More options') }),
-        h('button', {
-          type: 'button', className: 'compose-more-close',
-          title: t('Close'), 'aria-label': t('Close'),
-          onclick: () => close(),
-        }, [icon('x')]),
-      ]);
-      const list = h('div', { className: 'compose-more-list' }, rows);
-      panelEl.replaceChildren(grabber, head, list);
-      positionSurface();
+      fillPanel(t('More options'), rows);
     }
 
     // FOCUS STAYS IN THE DIALOG, as in Memeify: it is aria-modal, and it sits on the body,
@@ -7897,8 +7941,9 @@ window.SidecarCore = (function () {
       if (!isOpen || !panelEl) return;
       if (e && e.target && e.target.nodeType && panelEl.contains(e.target)) return;
       if (window.innerWidth <= 640) return;
-      const r = btn.getBoundingClientRect();
-      const dock = document.querySelector('.compose-dock.is-docked');
+      const r = anchor.getBoundingClientRect();
+      // The clock rides on the floating bar; ••• can be behind it.
+      const dock = anchor.closest('.compose-dock') ? null : document.querySelector('.compose-dock.is-docked');
       const visibleBottom = dock ? Math.min(window.innerHeight, dock.getBoundingClientRect().top) : window.innerHeight;
       if ((r.width === 0 && r.height === 0) || r.bottom <= 0 || r.top >= visibleBottom) {
         close({ focusTrigger: false });
@@ -7910,14 +7955,14 @@ window.SidecarCore = (function () {
     function close({ focusTrigger = true } = {}) {
       if (!isOpen) return;
       isOpen = false;
-      btn.setAttribute('aria-expanded', 'false');
+      anchor.setAttribute('aria-expanded', 'false');
       document.removeEventListener('keydown', onKeyDown, true);
       document.removeEventListener('focusin', onFocusIn, true);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('scroll', onScroll, true);
       if (layer) leave(layer);
       layer = null; panelEl = null;
-      if (focusTrigger && btn.isConnected) btn.focus();
+      if (focusTrigger && anchor.isConnected) anchor.focus();
     }
 
     // THE WAY OUT IS ANIMATED TOO. The layer stays for its transition, but as nothing: inert,
@@ -7946,17 +7991,23 @@ window.SidecarCore = (function () {
       setTimeout(done, Math.ceil(secs * 1000) + 60);
     }
 
-    function open() {
-      if (isOpen) { close(); return; }
+    function open(which = 'main') {
+      if (isOpen) {
+        const same = view === which;
+        close();
+        if (same) return;
+      }
       if (opts.onOpen) opts.onOpen();
+      view = which;
+      anchor = which === 'countdown' ? waitBtn : btn;
       isOpen = true;
-      btn.setAttribute('aria-expanded', 'true');
+      anchor.setAttribute('aria-expanded', 'true');
       const backdrop = h('div', { className: 'compose-more-backdrop', onclick: () => close() });
       panelEl = h('div', {
-        className: 'compose-more-surface',
+        className: 'compose-more-surface' + (view === 'countdown' ? ' is-countdown' : ''),
         role: 'dialog',
         'aria-modal': 'true',
-        'aria-label': t('More options'),
+        'aria-label': view === 'countdown' ? t('Send countdown') : t('More options'),
         tabIndex: -1,
       });
       // One that is still leaving goes now, so there is only ever one menu to find.
@@ -7971,15 +8022,7 @@ window.SidecarCore = (function () {
       document.addEventListener('focusin', onFocusIn, true);
       window.addEventListener('resize', onResize);
       window.addEventListener('scroll', onScroll, { capture: true, passive: true });
-      if (opts.getCountdown) {
-        Promise.resolve(opts.getCountdown()).then((cd) => {
-          if (!cd) return;
-          const next = { on: !!cd.on, secs: NOTE_COUNTDOWN_PRESETS.includes(cd.secs) ? cd.secs : NOTE_COUNTDOWN_DEFAULT };
-          if (next.on === countdownState.on && next.secs === countdownState.secs) return;
-          countdownState = next;
-          if (isOpen) paintBody();
-        }).catch(() => {});
-      }
+      if (view === 'countdown') readCountdown();
       requestAnimationFrame(() => {
         if (!panelEl) return;
         const first = panelEl.querySelector('button:not(:disabled)');
@@ -7989,12 +8032,15 @@ window.SidecarCore = (function () {
 
     function paint() {
       paintStatus();
+      paintWait();
       if (isOpen) paintBody();
     }
 
     btn.addEventListener('click', () => open());
     paintStatus();
-    return { btn, chips, paint, open, close, isOpen: () => isOpen };
+    paintWait();
+    readCountdown();
+    return { btn, waitBtn, readCountdown, chips, paint, open, close, isOpen: () => isOpen };
   }
 
   function buildPollEditor(d) {

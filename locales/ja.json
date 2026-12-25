@@ -2909,7 +2909,6 @@
   "Uploading cover photo…": "カバー写真をアップロード中…",
   "Uploading photos…": "写真をアップロード中…",
   "Use link": "リンクを使う",
-  "Wait {{secs}}s before sending": "送信前に{{secs}}秒待つ",
   "{{bits}} bits · {{cost}}": "{{bits}}ビット・{{cost}}",
   "Upload or drop an image. It shows at the top of the article and in link previews.": "画像をアップロードまたはドロップ。記事の上部とリンクのプレビューに表示されます。",
   "Upload or drop a photo. It shows at the top of the recipe and in link previews.": "写真をアップロードまたはドロップ。レシピの上部とリンクのプレビューに表示されます。",
@@ -2936,5 +2935,9 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "紐付けを解除しました。{{host}}で{{name}}に切り替えるか、そのアカウントでサインインしてください。",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "クライアントは、ログインしたアカウントを使い続けます。サイトでアカウントを切り替えるか、もう一度サインインしてください。再読み込みだけで済むサイトもあります。",
   "On {{host}}, switch to {{name}} or sign in with it.": "{{host}}で{{name}}に切り替えるか、そのアカウントでサインインしてください。",
-  "Describe this for people who can’t see it.": "見えない人のために説明してください。"
+  "Describe this for people who can’t see it.": "見えない人のために説明してください。",
+  "Wait before posting": "投稿前に待つ",
+  "You have {{seconds}}s to cancel.": "{{seconds}}秒以内ならキャンセルできます。",
+  "Send countdown: {{seconds}}s": "送信前のカウントダウン：{{seconds}}秒",
+  "Send countdown: off": "送信前のカウントダウン：オフ"
 }

@@ -2909,7 +2909,6 @@
   "Uploading cover photo…": "커버 사진을 업로드하는 중…",
   "Uploading photos…": "사진을 업로드하는 중…",
   "Use link": "링크 사용",
-  "Wait {{secs}}s before sending": "보내기 전에 {{secs}}초 기다리기",
   "{{bits}} bits · {{cost}}": "{{bits}}비트 · {{cost}}",
   "Upload or drop an image. It shows at the top of the article and in link previews.": "이미지를 업로드하거나 끌어다 놓으세요. 글 맨 위와 링크 미리보기에 표시돼요.",
   "Upload or drop a photo. It shows at the top of the recipe and in link previews.": "사진을 업로드하거나 끌어다 놓으세요. 레시피 맨 위와 링크 미리보기에 표시돼요.",
@@ -2936,5 +2935,9 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "분리했어요. {{host}}에서 {{name}} 계정으로 전환하거나 그 계정으로 로그인하세요.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "클라이언트는 로그인했던 계정을 계속 사용해요. 사이트에서 계정을 전환하거나 다시 로그인하세요. 새로고침만 하면 되는 사이트도 있어요.",
   "On {{host}}, switch to {{name}} or sign in with it.": "{{host}}에서 {{name}} 계정으로 전환하거나 그 계정으로 로그인하세요.",
-  "Describe this for people who can’t see it.": "볼 수 없는 사람을 위해 설명하세요."
+  "Describe this for people who can’t see it.": "볼 수 없는 사람을 위해 설명하세요.",
+  "Wait before posting": "게시 전 대기",
+  "You have {{seconds}}s to cancel.": "{{seconds}}초 안에 취소할 수 있습니다.",
+  "Send countdown: {{seconds}}s": "보내기 카운트다운: {{seconds}}초",
+  "Send countdown: off": "보내기 카운트다운: 꺼짐"
 }

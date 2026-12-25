@@ -3230,7 +3230,6 @@
   "Uploading cover photo…": "Загрузка фото обложки…",
   "Uploading photos…": "Загрузка фото…",
   "Use link": "Использовать ссылку",
-  "Wait {{secs}}s before sending": "Ждать {{secs}} с перед отправкой",
   "{{bits}} bits · {{cost}}": "{{bits}} бит · {{cost}}",
   "Upload or drop an image. It shows at the top of the article and in link previews.": "Загрузите или перетащите изображение. Показывается вверху статьи и в превью ссылок.",
   "Upload or drop a photo. It shows at the top of the recipe and in link previews.": "Загрузите или перетащите фото. Показывается вверху рецепта и в превью ссылок.",
@@ -3257,5 +3256,9 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Отвязано. На {{host}} переключитесь на {{name}} или войдите с этим аккаунтом.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "Клиенты продолжают использовать аккаунт, с которым вы вошли. Смените аккаунт на сайте или войдите там снова. Некоторые сайты достаточно перезагрузить.",
   "On {{host}}, switch to {{name}} or sign in with it.": "На {{host}} переключитесь на {{name}} или войдите с этим аккаунтом.",
-  "Describe this for people who can’t see it.": "Опишите это для тех, кто не может это увидеть."
+  "Describe this for people who can’t see it.": "Опишите это для тех, кто не может это увидеть.",
+  "Wait before posting": "Ждать перед публикацией",
+  "You have {{seconds}}s to cancel.": "У вас есть {{seconds}} с на отмену.",
+  "Send countdown: {{seconds}}s": "Обратный отсчёт перед отправкой: {{seconds}} с",
+  "Send countdown: off": "Обратный отсчёт перед отправкой: выкл."
 }

@@ -3016,7 +3016,6 @@
   "Uploading cover photo…": "Kapak fotoğrafı yükleniyor…",
   "Uploading photos…": "Fotoğraflar yükleniyor…",
   "Use link": "Bağlantıyı kullan",
-  "Wait {{secs}}s before sending": "Göndermeden önce {{secs}} sn bekle",
   "{{bits}} bits · {{cost}}": "{{bits}} bit · {{cost}}",
   "Upload or drop an image. It shows at the top of the article and in link previews.": "Bir görsel yükleyin veya buraya bırakın. Makalenin en üstünde ve bağlantı önizlemelerinde gösterilir.",
   "Upload or drop a photo. It shows at the top of the recipe and in link previews.": "Bir fotoğraf yükleyin veya buraya bırakın. Tarifin en üstünde ve bağlantı önizlemelerinde gösterilir.",
@@ -3043,5 +3042,9 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Ayrıldı. {{host}} sitesinde {{name}} hesabına geçin veya o hesapla oturum açın.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "İstemciler, giriş yaptığınız hesabı kullanmaya devam eder. Sitede hesabı değiştirin veya orada yeniden oturum açın. Bazı siteler için yeniden yüklemek yeterlidir.",
   "On {{host}}, switch to {{name}} or sign in with it.": "{{host}} sitesinde {{name}} hesabına geçin veya o hesapla oturum açın.",
-  "Describe this for people who can’t see it.": "Bunu göremeyenler için açıklayın."
+  "Describe this for people who can’t see it.": "Bunu göremeyenler için açıklayın.",
+  "Wait before posting": "Göndermeden önce bekle",
+  "You have {{seconds}}s to cancel.": "İptal etmek için {{seconds}} sn süreniz var.",
+  "Send countdown: {{seconds}}s": "Gönderim geri sayımı: {{seconds}} sn",
+  "Send countdown: off": "Gönderim geri sayımı: kapalı"
 }

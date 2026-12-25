@@ -3123,7 +3123,6 @@
   "Uploading cover photo…": "Caricamento della foto di copertina…",
   "Uploading photos…": "Caricamento delle foto…",
   "Use link": "Usa il link",
-  "Wait {{secs}}s before sending": "Attendi {{secs}} s prima dell’invio",
   "{{bits}} bits · {{cost}}": "{{bits}} bit · {{cost}}",
   "Upload or drop an image. It shows at the top of the article and in link previews.": "Carica o trascina qui un’immagine. Mostrata in cima all’articolo e nelle anteprime dei link.",
   "Upload or drop a photo. It shows at the top of the recipe and in link previews.": "Carica o trascina qui una foto. Mostrata in cima alla ricetta e nelle anteprime dei link.",
@@ -3150,5 +3149,9 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Scollegato. Su {{host}}, passa a {{name}} o accedi con quell’account.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "I client continuano a usare l’account con cui hai effettuato l’accesso. Cambia account sul sito o accedi di nuovo lì. Per alcuni siti basta ricaricare la pagina.",
   "On {{host}}, switch to {{name}} or sign in with it.": "Su {{host}}, passa a {{name}} o accedi con quell’account.",
-  "Describe this for people who can’t see it.": "Descrivilo per chi non può vederlo."
+  "Describe this for people who can’t see it.": "Descrivilo per chi non può vederlo.",
+  "Wait before posting": "Attendi prima di pubblicare",
+  "You have {{seconds}}s to cancel.": "Hai {{seconds}} s per annullare.",
+  "Send countdown: {{seconds}}s": "Conto alla rovescia prima dell’invio: {{seconds}} s",
+  "Send countdown: off": "Conto alla rovescia prima dell’invio: disattivato"
 }

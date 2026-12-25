@@ -2909,7 +2909,6 @@
   "Uploading cover photo…": "正在上传封面照片……",
   "Uploading photos…": "正在上传照片……",
   "Use link": "使用链接",
-  "Wait {{secs}}s before sending": "发送前等待 {{secs}} 秒",
   "{{bits}} bits · {{cost}}": "{{bits}} 位 · {{cost}}",
   "Upload or drop an image. It shows at the top of the article and in link previews.": "上传或拖放图片。显示在文章顶部和链接预览中。",
   "Upload or drop a photo. It shows at the top of the recipe and in link previews.": "上传或拖放照片。显示在食谱顶部和链接预览中。",
@@ -2936,5 +2935,9 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "已解除绑定。在 {{host}} 上切换到 {{name}}，或用该账户登录。",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "客户端会继续使用登录时所用的账户。请在网站上切换账户，或重新登录。有些网站只需重新加载。",
   "On {{host}}, switch to {{name}} or sign in with it.": "在 {{host}} 上切换到 {{name}}，或用该账户登录。",
-  "Describe this for people who can’t see it.": "为看不到的人描述一下。"
+  "Describe this for people who can’t see it.": "为看不到的人描述一下。",
+  "Wait before posting": "发布前等待",
+  "You have {{seconds}}s to cancel.": "您有 {{seconds}} 秒可以取消。",
+  "Send countdown: {{seconds}}s": "发送倒计时：{{seconds}} 秒",
+  "Send countdown: off": "发送倒计时：关闭"
 }

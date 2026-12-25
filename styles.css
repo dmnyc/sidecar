@@ -4872,9 +4872,17 @@ html.compose-booting .compose-brand { visibility: hidden; }
 }
 .compose-saved svg { width: 13px; height: 13px; flex-shrink: 0; }
 .compose-saved.is-failed { color: var(--warn); }
-/* The panel's count, on a line of its own above Post. */
-.compose-count-line { margin: 4px 0 0; text-align: start; }
-.compose-count-line:empty { display: none; }
+/* The panel's count, at the far end of the Write / Preview row, with the saved check just before
+   it. The word is there for assistive tech and the tooltip; a draft that could not be saved says
+   so in full, in the count's place. */
+.modal .compose-tabs > * { flex-shrink: 0; white-space: nowrap; }
+.modal .compose-tabs .compose-count { align-self: center; margin-inline: auto 2px; }
+.modal .compose-tabs .compose-saved:not(:empty) + .compose-count { margin-inline-start: 0; }
+.modal .compose-tabs .compose-saved.is-failed + .compose-count { display: none; }
+.modal .compose-tabs .compose-saved:not(.is-failed):has(+ .compose-count:not(:empty)) > span {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.modal .compose-tabs .compose-saved:has(+ .compose-count:not(:empty)) { margin-inline-end: 2px; gap: 0; }
 /* THE POINT OF THE PAGE. 17px over the panel's 14, with the line height to match: the
    panel's type is sized for a 360px column and reads as cramped the moment it is not in
    one. Nothing else about the editor changes. */
@@ -4991,6 +4999,8 @@ html.compose-booting .compose-brand { visibility: hidden; }
 .compose-dock.is-docked .compose-default { display: none; }
 .compose-dock.is-docked #compose-count { display: none; }
 .compose-dock.is-docked #compose-post { margin-inline-start: auto; }
+.compose-dock.is-docked .compose-wait { margin-inline-start: auto; }
+.compose-sheet:is(:not([data-mode]), [data-mode="note"]) .compose-dock.is-docked .compose-wait:not(.hidden) ~ #compose-post { margin-inline-start: 0; }
 /* ONE ROW: the pictures at the start, then status if any, then Post at the end. On rows of
    their own, a lone picture sat in a band of empty space above a footer that was mostly
    gap. An error, when there is one, takes the whole row above them. An empty status took
@@ -5048,6 +5058,24 @@ html.compose-booting .compose-brand { visibility: hidden; }
 .compose-opt-chip-x:hover { color: var(--text); background: var(--mention-bg, rgba(255, 255, 255, 0.08)); }
 .compose-opt-chip-x svg { width: 12px; height: 12px; }
 
+/* The send countdown's button, beside Post: how long it will wait, and where that is set. A
+   saved setting, so it is quiet next to the pills of this one post. */
+.compose-wait {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: 44px; min-height: 44px; padding: 0 10px; margin: 0;
+  border: none; border-radius: 12px; background: none; box-shadow: none; color: var(--muted);
+  font: inherit; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+  white-space: nowrap; cursor: pointer; transition: background-color 0.15s, color 0.15s;
+}
+.compose-wait svg { width: 18px; height: 18px; flex-shrink: 0; }
+.compose-wait:hover, .compose-wait[aria-expanded="true"] { color: var(--text); background: var(--mention-bg, rgba(255, 255, 255, 0.08)); }
+.compose-wait.is-loading { visibility: hidden; }
+/* An article or a recipe is reviewed with no clock, and Saved drafts has nothing to post. */
+.compose-sheet[data-mode]:not([data-mode="note"]) .compose-wait, .compose-foot:has(#compose-post.hidden) .compose-wait { display: none; }
+/* In the panel, on Post's own row: the clock at its label's width, Post the rest. */
+.compose-post-row { display: flex; align-items: center; gap: 6px; }
+.compose-post-row > .primary { flex: 1 1 0; min-width: 0; }
+.compose-post-row:has(> .primary.hidden) { display: none; }
 .compose-more-layer { position: fixed; inset: 0; z-index: 160; }
 .compose-more-backdrop { position: fixed; inset: 0; background: transparent; }
 .compose-more-layer.is-sheet .compose-more-backdrop { background: rgba(0, 0, 0, 0.56); }
@@ -5147,6 +5175,7 @@ html.compose-booting .compose-brand { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .compose-ios-switch, .compose-ios-knob { transition: none; }
 }
+@media (min-width: 641px) { .compose-more-surface.is-countdown { width: 320px; } }
 /* Opening and closing (composer-core.js adds .is-open after placing the layer, and
    .is-closing while it leaves). The popover fades and grows out of its button, from the
    corner and side positionSurface sets; the sheet slides up from the bottom edge and its
