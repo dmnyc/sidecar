@@ -802,6 +802,8 @@
   stroke-width: 4;
   stroke-linecap: butt;
 }
+[data-theme="ben-day"] .countdown-track { height: 14px; box-sizing: border-box; border: 2.5px solid #111111; border-radius: 0; background: #FFD400; }
+[data-theme="ben-day"] .countdown-fill { background: #C8102E; }
 [data-theme="ben-day"] .countdown-num {
   color: #FFFFFF;
   filter:

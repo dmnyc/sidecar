@@ -18,6 +18,7 @@ has entries, and that heading becomes the version heading when the release is cu
 - **Reply and Zap are outlines in Notifications until you use them,** then fill in, as the heart does. The screen draws one lightning bolt throughout, and Reply on the thread page is an outline too.
 - **A finer lightning strike on zaps.** The bolt is thinner and paler, with a softer flash and glow, in the panel and over web pages.
 - **Video moves between the panel and a tab without a break.** One plays on until the other is ready, and the volume goes with it.
+- **The full-size composer counts down along a bar.** It fills the space beside Cancel and Post now, and the note gets the room the ring took.
 
 ### Fixed
 - **The alt text field opens fully in view.** On a long note it could open under the full-size composer’s floating Post bar, or cut off at the bottom of the panel. Both now scroll to it, and its hint is shorter.

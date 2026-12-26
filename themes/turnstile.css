@@ -665,6 +665,7 @@
    92px one), so the lock screen's smaller cooldown ring gets the same medallion. */
 [data-theme="turnstile"] .countdown-ring .ring-track { stroke: rgba(21, 26, 30, 0.14); }
 [data-theme="turnstile"] .countdown-ring .ring-fill { stroke: #1F4A3B; }
+[data-theme="turnstile"] .countdown-line { --bar-track: rgba(21, 26, 30, 0.14); --bar-fill: #1F4A3B; }
 [data-theme="turnstile"] .countdown-wrap:not(.theme-card):not(.theme-card *)::before {
   content: '';
   position: absolute;

@@ -4710,7 +4710,8 @@ html.reduce-balance-motion .compose-thumb.is-uploading::after { animation: none;
    own .hidden and would argue with whoever else writes it. */
 .compose-sheet.is-reviewing .compose-preview,
 .compose-sheet.is-reviewing .compose-thumbs,
-.compose-sheet.is-reviewing .compose-media-note { display: none; }
+.compose-sheet.is-reviewing .compose-media-note,
+.compose-sheet.is-reviewing .compose-dock-slot { display: none; }
 /* THE COMPOSER'S THREE ADD BUTTONS, ON ONE ROW. Media, Poll and PoW are peers, so they
    read as a toolbar rather than as three stacked decisions, and three short labels fit
    across the sheet where three sentences did not.
@@ -5257,6 +5258,11 @@ html.compose-big:not(.compose-overlay) .compose-sheet:is(:not([data-mode]), [dat
 }
 html.compose-big:not(.compose-overlay) .compose-sheet:is(:not([data-mode]), [data-mode="note"]):not(.is-mining):not(.compose-done):not(:has(.poll-editor:not(.hidden))) :is(#compose-slot, .compose-editor-wrap):not(.hidden) { flex: 1 0 auto; display: flex; flex-direction: column; }
 html.compose-big:not(.compose-overlay) .compose-sheet:is(:not([data-mode]), [data-mode="note"]):not(.is-mining):not(.compose-done):not(:has(.poll-editor:not(.hidden))) :is(.compose-editor-lg, .compose-preview-lg, .compose-drafts-pane):not(.hidden) { flex: 1 0 auto; }
+/* The review fills the larger card too, so Post now is where Post was; a long note scrolls
+   inside its own frame rather than pushing the buttons down. */
+html.compose-big:not(.compose-overlay) .compose-sheet:is(:not([data-mode]), [data-mode="note"]):not(.is-mining):not(.compose-done):not(:has(.poll-editor:not(.hidden))) .compose-countdown:not(.hidden) { flex: 1 1 auto; display: flex; flex-direction: column; }
+html.compose-big:not(.compose-overlay) .compose-sheet:is(:not([data-mode]), [data-mode="note"]):not(.is-mining):not(.compose-done):not(:has(.poll-editor:not(.hidden))) .compose-countdown .countdown-preview { flex: 1 1 0; min-height: 200px; max-height: none; }
+html.compose-big:not(.compose-overlay) .compose-sheet:is(:not([data-mode]), [data-mode="note"]):not(.is-mining):not(.compose-done):not(:has(.poll-editor:not(.hidden))) .compose-countdown .note-media { max-height: calc(40vh / var(--panel-zoom, 1)); }
 html.compose-big:not(.compose-overlay) .lf-form .lf-body { min-height: clamp(300px, calc(100vh / var(--panel-zoom, 1) - 380px), 640px); }
 @media (max-height: 820px) {
   html.compose-big:not(.compose-overlay) .compose-page { --compose-gap: 24px; }
@@ -6146,9 +6152,6 @@ html.reduce-balance-motion.compose-overlay .compose-sheet { animation: none; }
 .compose-countdown .note-media { max-height: 160px; object-fit: contain; }
 .compose-countdown .note-embed { padding: 8px 10px; }
 .compose-countdown .article-face-cover { max-height: 160px; }
-/* And the ring is what the eye should land on, so it keeps its size while the rest gives
-   way. The actions below it must never be the thing that scrolls out of reach. */
-.compose-countdown .countdown-wrap { flex-shrink: 0; }
 /* THE SAME ROW AS THE FOOTER IT REPLACES. .actions is only styled under .modal, where it
    is a column with the primary on top; with no modal above it here the buttons fell out
    inline and left-aligned, which is the opposite end of the card from where this page
@@ -6163,18 +6166,22 @@ html.reduce-balance-motion.compose-overlay .compose-sheet { animation: none; }
 .compose-countdown .actions .primary { font-size: 15px; padding: 12px 30px; border-radius: 12px; min-width: 184px; }
 .compose-countdown .actions .ghost { background: none; border: none; padding: 6px 2px; color: var(--muted); font-size: 14px; }
 .compose-countdown .actions .ghost:hover:not(:disabled) { color: var(--text); text-decoration: underline; }
-/* THE RING SHARES THE BUTTONS' ROW: at the start of it, under the note's edge, level with
-   Cancel and Post now. On a row of its own it sat against both the note above it and the
-   button below; centered, the buttons pushed it aside by a different amount in each language.
-   The -4px is the empty space around the circle in its drawing (3 of 72, at 92px), so the
-   ring itself meets the edge. On a narrow page it goes back to its own row. */
-@media (min-width: 561px) {
-  .compose-countdown:not(.is-longform) {
-    display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center;
-  }
-  .compose-countdown:not(.is-longform) > * { grid-column: 1 / -1; min-width: 0; }
-  .compose-countdown:not(.is-longform) > .countdown-wrap { grid-column: 1; margin-block: 20px 0; margin-inline: -4px 16px; }
-  .compose-countdown:not(.is-longform) > .actions { grid-column: 2; margin-top: 20px; }
+/* THE SECONDS AND THEIR BAR SHARE THE BUTTONS' ROW: the figure at the note's edge, and the bar in
+   the space between it and Cancel. On a narrow page they take the row above the buttons. */
+.countdown-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 16px; min-height: 44px; }
+.countdown-foot .actions { margin-top: 0; }
+.countdown-line { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 14px; }
+.countdown-line .countdown-num { position: static; flex-shrink: 0; justify-content: flex-start; font-size: calc(24px * var(--display-scale, 1)); }
+.countdown-track {
+  flex: 1; min-width: 0; height: 6px; border-radius: 999px; overflow: hidden;
+  background: var(--bar-track, var(--border-strong));
+}
+.countdown-fill { display: block; height: 100%; border-radius: inherit; background: var(--bar-fill, var(--gold)); transition: width 1s linear; }
+html.reduce-balance-motion .countdown-fill { transition: none; }
+@media (prefers-reduced-motion: reduce) { .countdown-fill { transition: none; } }
+@media (max-width: 560px) {
+  .countdown-line { flex-basis: 100%; }
+  .countdown-foot .actions { flex: 1; }
 }
 /* AN ARTICLE OR A RECIPE IS REVIEWED WHOLE, the way its Preview tab draws it, on that tab's
    own ground: the window's height less the card's head and its buttons, scrolling inside

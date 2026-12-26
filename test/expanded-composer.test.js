@@ -463,13 +463,12 @@ test('THE REVIEW COUNTDOWN IS HONORED HERE TOO', () => {
   // its own buttons off the screen, at the one moment everything in it matters.
   assert.match(css, /\.compose-countdown \.countdown-preview \{ max-height: calc\(32vh \/ var\(--panel-zoom, 1\)\); \}/);
   assert.match(css, /\.compose-countdown \.note-media \{ max-height: 160px/);
-  assert.match(css, /\.compose-countdown \.countdown-wrap \{ flex-shrink: 0; \}/,
-    'the ring and the buttons below it must never be what scrolls out of reach');
+  assert.match(css, /\.countdown-line \{ flex: 1 1 0; min-width: 0;/, 'the bar takes the room the buttons leave');
 
   // Its own container, not the card. Taking over the sheet the way the panel takes over
   // its modal would mean rebuilding the editor on cancel around a lost caret.
   assert.match(pageHtml, /id="compose-countdown"/);
-  assert.match(bare, /modal: pane, secs,/);
+  assert.match(bare, /modal: pane, secs, bar: true,/);
   // NO AUTHOR STRIP HERE. The panel passes one because its countdown replaces the whole
   // modal, header and all, so nothing else on screen says who is posting. This card keeps
   // its own header up, and a second face and name six lines under the first is the same

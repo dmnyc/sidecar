@@ -9641,7 +9641,12 @@ window.SidecarCore = (function () {
       'stroke-dasharray="' + C + '" stroke-dashoffset="0" transform="rotate(-90 36 36)"/>';
     const num = h('div', { className: 'countdown-num' });
     paintCountdownNum(num, remaining);
-    const ringWrap = h('div', { className: 'countdown-wrap' }, [ring, num]);
+    // Room for a ring or for a line. The panel is narrow and tall, so its seconds sit in a ring;
+    // the full-size composer is wide, so there they lead a bar that runs down to Cancel.
+    const fillBar = h('span', { className: 'countdown-fill' });
+    const timerEl = opts.bar
+      ? h('div', { className: 'countdown-line' }, [num, h('span', { className: 'countdown-track', 'aria-hidden': 'true' }, [fillBar])])
+      : h('div', { className: 'countdown-wrap' }, [ring, num]);
 
 
     const stop = () => { if (timer) { clearInterval(timer); timer = null; } };
@@ -9662,8 +9667,9 @@ window.SidecarCore = (function () {
       ...(author ? [author] : []),
       h('p', { className: 'hint', textContent: hint || t('Review before it posts.') }),
       preview,
-      ...(secs ? [ringWrap] : []),
-      h('div', { className: 'actions' }, [now, cancel])
+      ...(opts.bar && secs
+        ? [h('div', { className: 'countdown-foot' }, [timerEl, h('div', { className: 'actions' }, [now, cancel])])]
+        : [...(secs ? [timerEl] : []), h('div', { className: 'actions' }, [now, cancel])])
     );
     // What the confirm button says while onFire runs: "Posting…", or that the pictures are
     // going up first.
@@ -9671,10 +9677,20 @@ window.SidecarCore = (function () {
     if (!secs) return { stop, setStatus };
 
     const fill = ring.querySelector('.ring-fill');
+    // The bar glides toward where the next second ends, so it is empty when the note goes out.
+    const runBar = () => { fillBar.style.width = `${(Math.max(remaining - 1, 0) / secs) * 100}%`; };
+    if (opts.bar) {
+      // The figure keeps its first width, so the bar does not jump from 10 to 9.
+      num.style.minWidth = `${Math.ceil(num.getBoundingClientRect().width)}px`;
+      fillBar.style.width = '100%';
+      void fillBar.offsetWidth; // drawn full before it starts down
+      runBar();
+    }
     timer = setInterval(() => {
       remaining -= 1;
       paintCountdownNum(num, remaining);
-      fill.setAttribute('stroke-dashoffset', String(C * (1 - remaining / secs)));
+      if (opts.bar) runBar();
+      else fill.setAttribute('stroke-dashoffset', String(C * (1 - remaining / secs)));
       if (remaining <= 0) fire();
     }, 1000);
 

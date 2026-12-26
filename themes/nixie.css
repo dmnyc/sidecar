@@ -706,6 +706,9 @@
     drop-shadow(0 0 5px rgba(255, 106, 36, 0.55))
     drop-shadow(0 0 12px rgba(240, 48, 12, 0.45));
 }
+[data-theme="nixie"] .countdown-line { --bar-track: var(--btn-primary-mid); --bar-fill: var(--btn-primary-top); }
+[data-theme="nixie"] .countdown-track { overflow: visible; }
+[data-theme="nixie"] .countdown-fill { box-shadow: 0 0 5px rgba(255, 106, 36, 0.55), 0 0 12px rgba(240, 48, 12, 0.45); }
 /* A success toast takes the theme's primary fill, and this one's is the red-orange tube glow:
    "done" would read as an error. Its primary buttons' own look instead, glass with a lit
    amber numeral. */
