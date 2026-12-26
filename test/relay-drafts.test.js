@@ -431,6 +431,56 @@ test('a second save replaces the first: same d, newer', async () => {
   assert.deepEqual(plain(res.items.map((it) => it.draft.text)), ['v2']);
 });
 
+// One decrypt is the private relay list; the rest are drafts.
+const decrypts = (w) => w.calls.filter((c) => c === 'SIDECAR_OWNER_DECRYPT').length;
+async function twoOnRelays() {
+  const w = fakeWorld({ store: { [PK]: { text: 'One', media: [], savedAt: 1 }, [PK + '|s1']: { text: 'Two', media: [], savedAt: 1 } } });
+  w.relay.push(privateList(['wss://private.example']));
+  for (const key of [PK, PK + '|s1']) await w.controller.saveEntry(PK, { key, draft: w.store[key] });
+  const read = async () => { const before = decrypts(w); const res = await w.controller.list(PK); return { opened: decrypts(w) - before - 1, texts: plain(res.items.map((it) => it.draft.text)).sort() }; };
+  return { w, read };
+}
+
+test('a relay draft is decrypted once: only an edited one is opened again', async () => {
+  const { w, read } = await twoOnRelays();
+  assert.deepEqual(await read(), { opened: 2, texts: ['One', 'Two'] });
+  assert.deepEqual(await read(), { opened: 0, texts: ['One', 'Two'] });
+  await w.controller.saveEntry(PK, { key: PK, draft: { ...w.store[PK], text: 'One, edited' } });
+  assert.deepEqual(await read(), { opened: 1, texts: ['One, edited', 'Two'] });
+});
+
+test('nothing opened is kept after a lock or an account switch, not even by a read still running', async () => {
+  const { w, read } = await twoOnRelays();
+  await read();
+  assert.ok(w.controller.lastList(PK));
+  w.controller.forgetOpened();
+  assert.equal(w.controller.lastList(PK), null);
+  assert.equal((await read()).opened, 2);
+
+  w.controller.forgetOpened();
+  const running = w.controller.list(PK);
+  w.controller.forgetOpened(); // locked while it runs
+  await running;
+  assert.equal(w.controller.lastList(PK), null);
+  assert.equal((await read()).opened, 2);
+
+  await w.controller.list(BOB).catch(() => {}); // another account's read drops this one's
+  assert.equal((await read()).opened, 2);
+});
+
+test('a relay draft that failed to open is tried again', async () => {
+  const { w, read } = await twoOnRelays();
+  const call = w.io.call;
+  let fail = true;
+  w.io.call = async (m) => {
+    if (fail && m.type === 'SIDECAR_OWNER_DECRYPT' && w.relay.some((ev) => ev.kind === 31234 && ev.content === m.ciphertext)) { w.calls.push(m.type); throw new Error('not now'); }
+    return call(m);
+  };
+  assert.deepEqual(await read(), { opened: 2, texts: [] });
+  fail = false;
+  assert.deepEqual(await read(), { opened: 2, texts: ['One', 'Two'] });
+});
+
 test('drafts of other kinds and ones this composer cannot open are counted, not listed', async () => {
   const w = fakeWorld();
   w.relay.push(privateList(['wss://private.example']));
