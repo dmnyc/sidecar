@@ -265,6 +265,16 @@ test('Watch in a tab sends a live stream’s chat with it', { ...opts, skip: opt
     assert.equal(req.kind, 'live');
     // With the version it was playing, for the tab's head: its viewers (none reported here) and status.
     assert.deepEqual(req.chat, { address: `30311:${x.bea}:harbor`, relays: ['wss://chat.test'], host: x.bea, id: live.id, status: 'live', viewers: null }, 'the chat did not go with the stream, or kept a relay that is not wss');
+
+    // And back while Sidecar is locked, to a panel opened since: the stream comes as itself, with its host's name.
+    x.put({ kind: 0, created_at: now - 900, tags: [], content: JSON.stringify({ name: 'Harbor Bea' }) }, 'bea');
+    await x.message({ type: 'SIDECAR_LOCK' });
+    await x.evaluate(`location.href = 'help.html'`).catch(() => {});
+    await x.waitFor(`location.pathname === '/help.html' && document.readyState === 'complete'`, 8000);
+    await x.evaluate(`chrome.storage.session.set({ sidecar_watch_return: { id: 'back', url: 'https://127.0.0.1:9/live.m3u8', kind: 'live', title: 'Morning at the harbor', position: 0,
+      address: ${JSON.stringify(`30311:${x.bea}:harbor`)}, relays: ['wss://chat.test'], windowId: null, at: Date.now() } }).then(() => { setTimeout(() => { location.href = 'sidepanel.html'; }); return true; })`);
+    await x.waitFor(`location.pathname === '/sidepanel.html' && !document.getElementById('view-lock').classList.contains('hidden') && !document.getElementById('stream-dock').hidden
+      && !document.getElementById('stream-info').hidden && document.getElementById('stream-host-name').textContent === 'Harbor Bea'`, 15000);
   } finally {
     if (x) x.close();
   }

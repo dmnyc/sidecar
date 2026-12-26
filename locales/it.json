@@ -3150,5 +3150,8 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Scollegato. Su {{host}}, passa a {{name}} o accedi con quell’account.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "I client continuano a usare l’account con cui hai effettuato l’accesso. Cambia account sul sito o accedi di nuovo lì. Per alcuni siti basta ricaricare la pagina.",
   "On {{host}}, switch to {{name}} or sign in with it.": "Su {{host}}, passa a {{name}} o accedi con quell’account.",
-  "Describe this for people who can’t see it.": "Descrivilo per chi non può vederlo."
+  "Describe this for people who can’t see it.": "Descrivilo per chi non può vederlo.",
+  "Meet Coaster": "Ti presentiamo Coaster",
+  "What you love about Sidecar, only less of it.": "Quello che ami di Sidecar, solo un po’ meno.",
+  "See Coaster": "Scopri Coaster"
 }
