@@ -16977,9 +16977,6 @@
     $('autozap-max-row').classList.toggle('hidden', !$('autozap-toggle').checked);
     $('autozap-daily-row').classList.toggle('hidden', !$('autozap-toggle').checked);
 
-    // Off by default: the panel is where this app lives, and a setting that moves you
-    // into a browser tab is one to opt into.
-    $('compose-tab-toggle').checked = settings.composeInTab === true;
     $('reply-mode-select').value = resolveReplyMode(settings);
 
     const cdOn = settings.noteCountdown !== false; // default on
@@ -19837,7 +19834,7 @@
     return open.poll ? window.SidecarCore.pollSlotKey(pubkey) : draftKey(pubkey, open.replyId ? { id: open.replyId } : null);
   }
 
-  // HANDING A DRAFT TO THE TAB, from Expand and from the always-expanded setting alike.
+  // HANDING A DRAFT TO THE TAB, from Expand and from the remembered choice alike.
   //
   // Both need the same four things: the slot to exist, the target to be in it, the relay
   // set to be beside it, and one tab rather than two. Two copies of that drifted once
@@ -19985,7 +19982,8 @@
         return;
       }
     }
-    // WRITE IN A TAB BY DEFAULT, if that is the preference. Read here rather than at
+    // WRITE WHERE THEY WROTE LAST: the tab, if the corner's pop-out was the last one used
+    // (composeInTab; off until then). Read here rather than at
     // each of the five call sites, so a route added later gets it for free.
     {
       let inTab = false;
@@ -20911,19 +20909,7 @@
       // The character count, at the far end of this row. Empty until there is text. The check
       // that says the draft is saved sits just before it, without its word, for want of room.
       const countEl = h('span', { className: 'compose-count' });
-      const paintCount = () => {
-        const n = (draft.text || '').trim().length;
-        const words = n ? tn('{{count}} character', '{{count}} characters', n) : '';
-        countEl.textContent = words;
-        countEl.title = '';
-        // Longer words in some languages leave no room for the count's: then the number alone,
-        // with room kept for a saved check that is still to come.
-        const used = [...tabBar.children].reduce((w, el) => w + el.offsetWidth + 4, savedEl.firstChild ? 0 : 20);
-        if (n && used > tabBar.clientWidth) {
-          countEl.textContent = I18N.fmtNum(n);
-          countEl.title = words;
-        }
-      };
+      const paintCount = () => window.SidecarCore.paintCharCount(tabBar, savedEl, countEl, (draft.text || '').trim().length);
       savedEl = h('span', { className: 'compose-saved', role: 'status' });
       savedEl.setAttribute('aria-live', 'polite');
       savedState = '';
@@ -21545,7 +21531,9 @@
         getCountdown: () => postCountdownSetting(),
         setCountdown: (patch) => savePostCountdownSetting(patch),
         isPoll: () => !!draft.poll,
-        onExpand: () => { if (expand && !expand.disabled) expand.click(); },
+        // The hand-off alone, not the corner's click: a poll or an article has to be written in
+        // the tab, so going there for one is no choice about where notes open (composeInTab).
+        onExpand: () => { expandToTab(); },
         onOpen: () => { gifPicker.close(); emojiPicker.close(); },
       });
       repaintPowBtn = () => moreMenu.paint();
@@ -21721,7 +21709,14 @@
           toast(e.message || t('Could not open a tab'), 'error');
         }
       };
-      expand.addEventListener('click', () => expandToTab());
+      // THE CORNER ALSO CHOOSES: popping out is where notes, replies and polls open from now on,
+      // until the tab's own button brings one back (compose.js, wirePopin). Memeify's Expand,
+      // Saved drafts and the … menu's row only hand this draft over.
+      expand.addEventListener('click', () => {
+        if (expand.disabled) return;
+        call({ type: 'SIDECAR_SET_SETTINGS', settings: { composeInTab: true } }).catch(() => {});
+        expandToTab();
+      });
 
       if (expand) modal.append(expand);
 
@@ -34033,18 +34028,14 @@
     await call({ type: 'SIDECAR_SET_POW', pubkey: state.activePubkey, bits });
   });
 
-  $('compose-tab-toggle').addEventListener('change', async (e) => {
-    await call({ type: 'SIDECAR_SET_SETTINGS', settings: { composeInTab: e.target.checked } });
-  });
   $('reply-mode-select').addEventListener('change', async (e) => {
     const mode = e.target.value;
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { replyMode: mode, replyInOverlay: mode === 'overlay' } });
   });
-  // The tab's footer has the same switch, so this one follows storage too.
+  // Settings sync can change it from another browser, so it follows storage too.
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || !changes.sidecar_settings) return;
     const nv = changes.sidecar_settings.newValue || {};
-    $('compose-tab-toggle').checked = nv.composeInTab === true;
     $('reply-mode-select').value = resolveReplyMode(nv);
   });
 

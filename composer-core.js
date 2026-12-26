@@ -242,6 +242,20 @@ window.SidecarCore = (function () {
     if (state === 'saved') el.append(icon('check'), h('span', { textContent: t('Saved') }));
     else if (state === 'failed') el.append(icon('alert'), h('span', { textContent: locked ? t('Not saved: Sidecar is locked') : t('Not saved') }));
   }
+  // The character count, at the far end of both composers' Write / Preview row, empty until
+  // there is text. Longer words in some languages leave no room for the count's: then the
+  // number alone, with room kept for a saved check that is still to come.
+  function paintCharCount(bar, savedEl, countEl, n) {
+    const words = n ? tn('{{count}} character', '{{count}} characters', n) : '';
+    countEl.textContent = words;
+    countEl.title = '';
+    if (!n || !bar.clientWidth) return; // nothing to fit, or the row is not on screen
+    const used = [...bar.children].reduce((w, el) => w + el.offsetWidth + 4, savedEl.firstChild ? 0 : 20);
+    if (used > bar.clientWidth) {
+      countEl.textContent = I18N.fmtNum(n);
+      countEl.title = words;
+    }
+  }
 
 
 
@@ -6278,7 +6292,7 @@ window.SidecarCore = (function () {
   // ---- polls, shared by both composers -------------------------------------------
   //
   // Moved here from sidepanel.js so the expanded tab can compose one too. Until it
-  // could, the always-expanded setting had to refuse a poll draft outright, since a tab
+  // could, the remembered choice of the tab had to refuse a poll draft outright, since a tab
   // with no poll editor shows the question and the options as nothing and then publishes
   // a plain note over the top of them.
   const POLL_KIND = 1068;
@@ -6384,7 +6398,7 @@ window.SidecarCore = (function () {
   // THE POLL EDITOR, built here so both composers have one.
   //
   // It used to live inside openComposer, which is why the expanded tab had no polls at
-  // all and the always-expanded setting had to refuse a poll draft: a tab with no editor
+  // all and the remembered choice of the tab had to refuse a poll draft: a tab with no editor
   // shows the question and the options as nothing, then publishes a plain note over the
   // top of them.
   //
@@ -11000,6 +11014,7 @@ window.SidecarCore = (function () {
     showComposeTab,
     NB_PLANS_URL, uploadErrorParts,
     paintSavedState,
+    paintCharCount,
     TRACKING_PARAMS, TRACKING_PREFIXES, HOST_TRACKING_PARAMS, isTrackingParam,
     hostTrackingParams, cleanTrackedUrl, trimUrlTail, findTrackedUrls,
     LIGHT_THEMES, COMPOSE_DARK_BAR_THEMES, PANEL_DARK_BAR_THEMES, logoSrcFor, avatarPhSrc, buildUrlRow, relTime, longformDraftItems, countLocalDrafts, buildLongformDraftList,

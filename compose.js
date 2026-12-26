@@ -1658,10 +1658,11 @@
     toast(t('Now writing as {{name}}', { name: acct.name || shortNpub(acct.npub) || t('another account') }), 'success');
   }
 
+  const paintLength = () => SC.paintCharCount($('compose-tabs'), $('compose-saved'), $('compose-count'), (draft.text || '').trim().length);
+  window.addEventListener('resize', () => paintLength());
   function paintCount() {
     paintPrompt();
-    const n = (draft.text || '').trim().length;
-    $('compose-count').textContent = n ? tn('{{count}} character', '{{count}} characters', n) : '';
+    paintLength();
     // Media alone is a postable note, the same as in the panel: an image with no caption
     // is a thing people post. The button itself is decided in one place.
     paintPostButton();
@@ -3158,10 +3159,9 @@
       if (which !== 'write') closeEmojiPicker();
       if (emojiBtn) emojiBtn.classList.toggle('hidden', which !== 'write' || !SC.emojiGroups());
       // And Post goes with it. From a list of other drafts it would publish the one you
-      // cannot see; the setting beside it still applies, so it stays.
+      // cannot see. The count is of that note too.
       $('compose-post').classList.toggle('hidden', which === 'drafts');
-      // Invisible rather than gone: it is the spacer that holds the footer's end to the right.
-      $('compose-count').style.visibility = which === 'drafts' ? 'hidden' : '';
+      $('compose-count').classList.toggle('hidden', which === 'drafts');
       placeDock();
       if (which === 'drafts') { paintSavedDrafts(); return; }
       // THE FOLDER COMES BACK WITH THE EDITOR. It stands down while the list is up, and
@@ -3546,6 +3546,9 @@
           replyId: replyId || null, pubkey: state && state.activePubkey, windowId: me ? me.windowId : null, at: Date.now(),
         };
         flushDraft()
+          // The panel is where notes open from now on, as the panel's pop-out made it this tab.
+          // Before the close, which ends this page; a failed save still hands the note back.
+          .then(() => call({ type: 'SIDECAR_SET_SETTINGS', settings: { composeInTab: false } }).catch(() => {}))
           .then(() => chrome.storage.session.set({ sidecar_compose_return: back }))
           .then(() => window.close(), () => { popin.disabled = false; });
       });
@@ -3619,22 +3622,6 @@
       }
     }
 
-    // WRITE HERE NEXT TIME. The panel's switch writes the same setting, so this one
-    // follows storage rather than only its own clicks: flipping it in either place shows
-    // in the other without a reload. Hidden in overlay mode (which never writes settings).
-    if (!isOverlay) {
-      const tabDefault = $('compose-default-toggle');
-      call({ type: 'SIDECAR_GET_SETTINGS' })
-        .then((s) => { tabDefault.checked = !!(s && s.composeInTab === true); })
-        .catch(() => {});
-      tabDefault.addEventListener('change', () => {
-        call({ type: 'SIDECAR_SET_SETTINGS', settings: { composeInTab: tabDefault.checked } }).catch(() => {});
-      });
-      chrome.storage.onChanged.addListener((changes, area) => {
-        if (area !== 'local' || !changes.sidecar_settings) return;
-        tabDefault.checked = (changes.sidecar_settings.newValue || {}).composeInTab === true;
-      });
-    }
     // A tab can be closed without pressing anything, and the 400ms debounce means the
     // last sentence is the one at risk. Cancel and the close box chain their close off
     // the save, so they were never the problem.

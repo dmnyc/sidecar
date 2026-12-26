@@ -23,10 +23,11 @@ has entries, and that heading becomes the version heading when the release is cu
 - **Video moves between the panel and a tab without a break.** One plays on until the other is ready, and the volume goes with it.
 - **The send countdown has its own button beside Post.** A clock shows how long you have to cancel, and a tap changes the time or turns it off. It was in the composer’s … menu.
 - **Sensitive and proof-of-work pills stay on one line.** Where there isn’t room, they fold to their icons.
-- **A shorter composer in the panel.** The character count sits at the end of the Write and Preview row instead of a line of its own.
+- **The character count sits at the end of the Write and Preview row,** in the panel and the full-size composer, instead of beside or above Post.
 - **The floating Post bar shows whole pictures.** When some don’t fit, the last one counts the rest. Post is wider, and the bar keeps to one row in a narrow window.
 - **A quieter lock screen.** “Enter your PIN to unlock” is gone, since the field already asks for it. The screen still says when an update or closing your browser locked Sidecar.
 - **Release notes are on sidecar.top.** The update card and Settings open this version’s notes there, with earlier versions below, and the guide no longer carries a copy.
+- **The composer opens where you last chose.** The corner button that moves a note to a tab, and the one that brings it back, now decide where the next one opens. They replace the “Always use the full-size composer” switches, and your choice carries over.
 - **The full-size composer counts down along a bar.** It fills the space beside Cancel and Post now, and the note gets the room the ring took.
 
 ### Fixed

@@ -77,7 +77,7 @@ test('boxed .lf-title, docked counter hide, More options sheet/popover, and coll
   assert.match(titleRule, /border-radius: 10px;/);
   assert.match(css, /@media \(max-width: 520px\) \{[\s\S]*?\.lf-form \.lf-title \{[\s\S]*?font-size: 20px;/);
   assert.match(css, /\.lf-cover-chip \{[\s\S]*?backdrop-filter: blur\(6px\);/);
-  assert.match(css, /\.compose-dock\.is-docked #compose-count \{ display: none; \}/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'compose.html'), 'utf8'), /id="compose-saved"[^>]*><\/span>\s*<span class="compose-count" id="compose-count"/);
   assert.match(css, /\.compose-more-surface \{[\s\S]*?width: 352px;/);
   assert.match(css, /@media \(max-width: 640px\) \{[\s\S]*?\.compose-more-surface \{[\s\S]*?bottom: 0;/);
   assert.match(css, /\.compose-ios-switch \{[\s\S]*?width: 46px; height: 26px;/);
