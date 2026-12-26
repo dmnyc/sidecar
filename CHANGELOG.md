@@ -16,6 +16,7 @@ has entries, and that heading becomes the version heading when the release is cu
 - **A finer lightning strike on zaps.** The bolt is thinner and paler, with a softer flash and glow, in the panel and over web pages.
 
 ### Fixed
+- **A poll with a custom end date opens again** from its draft, with its date. It would not open before.
 - **The alt text field opens fully in view.** On a long note it could open under the full-size composer’s floating Post bar, or cut off at the bottom of the panel. Both now scroll to it, and its hint is shorter.
 
 ## [1.22.0] — 2026-12-24
