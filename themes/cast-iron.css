@@ -658,6 +658,7 @@
     drop-shadow(0 -1px 1px rgba(216, 209, 196, 0.12))
     drop-shadow(0 1px 1px rgba(0, 0, 0, 0.9));
 }
+[data-theme="cast-iron"] .countdown-line { --bar-track: rgba(216, 209, 196, 0.08); --bar-fill: #a89f8d; }
 
 /* ---- relax mode: the End control and its timer -----------------------------------------
    Two faults, both this theme's doing. The X button painted a gold disc and took the

@@ -277,8 +277,8 @@ async function runDetach({ target, accounts = [PK_A, PK_B], status = 'ask' }) {
     st: { accounts: accounts.map((pk) => ({ pubkey: pk, name: 'Acct ' + pk[0] })) },
     KS: {
       hasAccount: async (pk) => accounts.includes(pk),
-      setActive: async (pk) => calls.push(['setActive', pk]),
     },
+    switchActive: async (pk) => calls.push(['setActive', pk]),
     PERMS: { getPermissionStatus: async () => status },
     RELAX: { revokeForHost: async (h) => calls.push(['revokeForHost', h]) },
     clearSiteAccount: async (h) => calls.push(['clearSiteAccount', h]),

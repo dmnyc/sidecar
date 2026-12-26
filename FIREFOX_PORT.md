@@ -279,7 +279,7 @@ same wallet, and must behave identically. The matrix lives as a checklist
 | 24 | Reset Sidecar (type-to-confirm wipe) | storage fully cleared |
 | 25 | *(1.4.0)* Auto-lock settings UI: timer change applies immediately, migration notice, composer typing counts as activity | identical behavior + wording |
 | 26 | *(1.4.0)* Debug panel & dev badge: appear on a temporary/unpacked load, NEVER on a store install (Chrome: `update_url`; Firefox: `management.getSelf`) | AMO-signed build shows no bug button |
-| 27 | *(1.4.0)* Settings → What's new opens `help.html#whats-new` pinned to this build's tag | correct tag on both |
+| 27 | *(1.4.0)* Settings → What's new opens sidecar.top/releases at this version | correct version on both |
 | 28 | *(1.4.0)* Composer draft resume rehydrates @-mention pills | identical |
 | 29 | *(1.4.0)* Pay-with-Sidecar toggle persists and applies on page load (settings envelope fix) | saved "off" respected after reload |
 

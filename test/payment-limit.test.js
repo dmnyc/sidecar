@@ -93,7 +93,7 @@ test('the panel\'s payment forms refuse an amount over the limit, with the sente
   vm.createContext(ctx);
   const start = panel.indexOf('  // MORE THAN SIDECAR PAYS is not a larger send');
   const end = panel.indexOf('\n  }\n', panel.indexOf('  function largeSendGate(')) + 4;
-  vm.runInContext(panel.slice(start, end) + '\nthis.largeSendGate = largeSendGate;', ctx);
+  vm.runInContext(panel.slice(start, end).replace(/LARGE_SEND_SOONEST_MS = \d+/, 'LARGE_SEND_SOONEST_MS = 0') + '\nthis.largeSendGate = largeSendGate;', ctx);
   const attrs = {};
   const button = { textContent: '', disabled: false, classList: { toggle() {} }, setAttribute: (k, v) => { attrs[k] = v; } };
   let shown = '';

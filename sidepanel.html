@@ -182,7 +182,8 @@
       <div class="lock-sign lock-sign-up" aria-hidden="true" translate="no"><span>Uptown</span></div>
       <img class="brand-logo" src="icons/sidecar-logo.svg" alt="Sidecar" draggable="false" />
     </div>
-    <p class="lede" data-i18n="Enter your PIN to unlock.">Enter your PIN to unlock.</p>
+    <!-- Why it is locked, when that needs saying (lockLede in sidepanel.js); empty, it takes no room. -->
+    <p class="lede"></p>
     <form id="unlock-form" class="stack">
       <label for="unlock-pin" class="sr-only" data-i18n="PIN or passphrase">PIN or passphrase</label>
       <!-- The field names itself in its placeholder; the label stays for screen readers.

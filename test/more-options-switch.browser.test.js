@@ -36,6 +36,7 @@ for (const theme of ['speakeasy', 'departures', 'ben-day']) {
       assert.notEqual(r.menu, r.knob, 'the knob disappears into its track');
       // The chosen pill wears the Settings pills' colors, which each theme picked to be read:
       // on its own pair it was near-black on a dark fill in every light theme.
+      await x.evaluate(`document.querySelector('[data-option="pow"] .compose-ios-switch').click()`); await sleep(300);
       const pill = await x.evaluate(`(() => { const b = document.createElement('button'); b.className = 'preset-chip active'; b.style.transition = 'none'; document.getElementById('modal').append(b); const look = (el) => { const c = getComputedStyle(el); return [c.color, c.backgroundColor, c.backgroundImage]; }; return { menu: look(document.querySelector('.compose-more-pill.is-active')), settings: look(b) }; })()`);
       assert.deepEqual(pill.menu, pill.settings, "the chosen pill is not in the Settings pill's colors");
       // The dot on ⋯ says an option is on, in the color of the switch that turned it on

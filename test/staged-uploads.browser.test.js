@@ -445,7 +445,7 @@ test('in the full-size composer: no stripes for a picture, and Post uploads befo
     await until(() => tab.evaluate(`document.querySelectorAll('#compose-thumbs .compose-thumb.is-uploading').length === 1`));
     assert.deepEqual(await tab.evaluate(uploadLook('body')), UPLOADING_LOOK, 'Post’s upload looks different from the row’s own');
     await tab.evaluate(`(() => { window.__hold = null; window.__release(); return true; })()`);
-    await until(() => tab.evaluate(`!!document.querySelector('#compose-countdown:not(.hidden) .countdown-ring')`));
+    await until(() => tab.evaluate(`!!document.querySelector('#compose-countdown:not(.hidden) .countdown-line')`));
     assert.equal(await uploads(tab), 1, 'the review window opened before the picture went up');
     const up = await tab.evaluate('window.__uploads');
     const url = BLOSSOM + '/' + up[0].hex + '.png';

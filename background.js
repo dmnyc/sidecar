@@ -406,7 +406,7 @@ const SYNCED_APP_SETTING_KEYS = new Set([
   'language', 'seasonalOffers', 'reduceBalanceMotion', 'onThisDay', 'literaryQuotes', 'zapFlash',
   'fiatCurrency', 'fiatDisabled', 'hideBalances', 'autoHideBalances', 'pinBalanceBar',
   'overviewBalance', 'zapPictures', 'largeSendSats', 'btcSweep', 'customClients', 'reuseClientTab', 'showPayButton',
-  'payPillAnywhere', 'weblnTakeover', 'composeInTab', 'replyMode', 'replyInOverlay',
+  'payPillAnywhere', 'weblnTakeover', 'composeInTab', 'composeLarge', 'replyMode', 'replyInOverlay',
   'noteCountdown', 'noteCountdownSecs', 'showClientTag', 'videoImeta', 'imageBlurhash',
   'muteReasonPrompt', 'liveVideoEnabled', 'autoLockMinutes', 'confirmDataSync', 'relaxPerAccount',
   'nameSearch', 'nameSearchRelay',
@@ -2621,7 +2621,7 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
         // depositing the user on the picked account after one signature breaks it — the
         // globally active account stays where the user left it. Login cards are the
         // exception: there the pick sets the client's identity up, and sticky is the point.
-        if (method === 'getPublicKey') await KS.setActive(activePubkey);
+        if (method === 'getPublicKey') await switchActive(activePubkey);
       }
 
       // "Wrong account" escape: detach this host from the account it's pinned to, make
@@ -2648,7 +2648,7 @@ async function handleNostrRpc(method, params, host, sendResponse, originWindowId
           throw new Error('This site is blocked in Sidecar for that account');
         }
         await clearSiteAccount(host);
-        await KS.setActive(target);
+        await switchActive(target);
         // The relax window was earned by the identity we're leaving. Left standing it
         // would auto-approve the next request for the one arriving — a grant the user
         // never gave to that account.
@@ -5613,6 +5613,19 @@ async function relaxPerAccount() {
   return ((await sget('sidecar_settings')).sidecar_settings || {}).relaxPerAccount === true;
 }
 
+// SWITCHING ENDS THE 30-MINUTE WINDOWS, wherever it is done from, unless Settings keeps a
+// timer for each account (relaxPerAccount, off by default). Two accounts each able to sign
+// without asking is how a multi-account client's slot mix-up goes out under the wrong
+// account with no card; one at a time, the wrong one still asks. Only on a real change:
+// tapping the account already active must not end its window.
+async function switchActive(pubkey) {
+  const before = await KS.getActivePubkey();
+  const state = await KS.setActive(pubkey);
+  if (before && before !== pubkey && !(await relaxPerAccount())) await RELAX.revokeAll();
+  syncRelaxBadge(); // the badge follows the active account's window
+  return state;
+}
+
 function syncRelaxBadge() {
   RELAX.active().then(async (grants) => {
     if (grants && grants.length) {
@@ -5818,7 +5831,9 @@ async function handleControl(message, sender, sendResponse) {
           chrome.runtime.sendMessage({ type: 'SIDECAR_EVENT', event: 'unlocked' }).catch(() => {});
           result = { status: 'ok', state };
         } catch (e) {
-          if (/not initialized/i.test(e.message || '')) { result = { status: 'error', error: e.message }; break; }
+          // Only a wrong PIN counts toward the erase. Anything else (no keystore, an account that
+          // can't be read) happens however right the PIN is.
+          if (!/incorrect (current )?pin/i.test(e.message || '')) { result = { status: 'error', error: e.message }; break; }
           const fails = guard.fails + 1;
           if (fails >= MAX_UNLOCK_FAILS) {
             // Final strike: erase everything (in-memory + all persisted data).
@@ -5933,17 +5948,7 @@ async function handleControl(message, sender, sendResponse) {
         result = await KS.setProfile(message.pubkey, { name: message.name, picture: message.picture, clearName: !!message.clearName });
         break;
       case 'SIDECAR_SET_ACTIVE': {
-        // SWITCHING ENDS THE 30-MINUTE WINDOWS, unless Settings keeps a timer for each
-        // account (relaxPerAccount, off by default). Two accounts each able to sign
-        // without asking is how a multi-account client's slot mix-up goes out under the
-        // wrong account with no card; one at a time, the wrong one still asks. Only on a
-        // real change: tapping the account already active must not end its window.
-        const prevActive = await KS.getActivePubkey();
-        result = await KS.setActive(message.pubkey);
-        if (prevActive && prevActive !== message.pubkey && !(await relaxPerAccount())) {
-          await RELAX.revokeAll();
-        }
-        syncRelaxBadge(); // the badge follows the active account's window
+        result = await switchActive(message.pubkey);
         break;
       }
       case 'SIDECAR_CHANGE_PIN':

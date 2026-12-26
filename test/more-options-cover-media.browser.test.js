@@ -2,7 +2,8 @@
 
 // REAL-BROWSER VERIFICATION:
 //   - `•••` More options menu (desktop popover > 640px, mobile bottom sheet <= 640px)
-//   - Mark as sensitive (NSFW) switch, PoW difficulty pills, Send countdown pills, status chips
+//   - Mark as sensitive (NSFW) switch, PoW difficulty pills, status chips
+//   - The send countdown on its own clock button beside Post, and not in the menu
 //   - no Paste image from clipboard row (⌘V in the note already attaches a picture,
 //     and the row needed a clipboard permission Sidecar does not ask for)
 //   - Boxed `.lf-title` computed styles on desktop (22px) and mobile (20px)
@@ -57,20 +58,15 @@ test('More options popover, mobile sheet, NSFW & PoW chips, and Poll row filteri
     const desktopMenu = await tab.evaluate(`(() => {
       const surface = document.querySelector('.compose-more-surface');
       const labels = [...surface.querySelectorAll('.compose-more-copy strong')].map((el) => el.textContent.trim());
-      const cdPills = [...surface.querySelectorAll('[data-countdown-secs]')].map((el) => el.textContent.trim());
-      const cdSub = surface.querySelector('[data-option="countdown"] .compose-more-copy span').textContent.trim();
       const rect = surface.getBoundingClientRect();
-      return { open: !!surface, labels, cdPills, cdSub, width: Math.round(rect.width) };
+      return { open: !!surface, labels, width: Math.round(rect.width) };
     })()`);
     assert.equal(desktopMenu.open, true);
     assert.equal(desktopMenu.labels.includes('Paste image from clipboard'), false, 'the menu has no clipboard row');
     assert.ok(desktopMenu.labels.includes('Mark as sensitive'), 'Note menu should include Mark as sensitive');
     assert.ok(desktopMenu.labels.includes('Proof of work'), 'Note menu should include Proof of work');
-    assert.ok(desktopMenu.labels.includes('Send countdown'), 'Note menu should include Send countdown');
+    assert.equal(desktopMenu.labels.some((l) => /countdown|Wait before/.test(l)), false, 'the countdown has its own button');
     assert.equal(desktopMenu.labels.includes('Schedule post'), false, 'Schedule post stays hidden in Sidecar until scheduling ships');
-    // Every length Settings offers, 25s included, so the one chosen there is lit here.
-    assert.deepEqual(desktopMenu.cdPills, ['5s', '10s', '15s', '25s', '30s']);
-    assert.match(desktopMenu.cdSub, /^Wait \d+s before sending$/);
     assert.equal(desktopMenu.width, 352, 'desktop popover should be 352px wide');
     // With ••• among the tools at the row's start, the popover opens toward the room and
     // stays on the card, its edge on the button's, instead of hanging back past the card.

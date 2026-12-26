@@ -66,6 +66,8 @@ const GATE = [
   source.match(/const overPayLimitText = [^\n]+/)[0],
   source.match(/const LARGE_SEND_SATS = \d+;/)[0],
   source.match(/const LARGE_SEND_WINDOW_MS = \d+;/)[0],
+  // These press twice at once; the wait between presses has its own test (pay-surely.test.js).
+  'const LARGE_SEND_SOONEST_MS = 0;',
   liftFn('function largeSendGate('),
 ].join('\n');
 
@@ -181,6 +183,9 @@ function openSheet({ now = SIGNED_AT + 10, payStore = {}, payInvoice } = {}) {
     fmtFeeMsat: () => '',
     isLnInvoice: (v) => /^ln(bc|tb)[0-9]/i.test(v),
     isLnAddress: (v) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v),
+    // The real one is driven in pay-surely.test.js.
+    payInvoiceSurely: async (c, inv, msat) => { try { return await (msat === undefined ? c.payInvoice(inv) : c.payInvoice(inv, msat)); } catch (e) { if (!e.walletDenied) e.unanswered = true; throw e; } },
+    payFailureLine: (e) => (e.unanswered ? 'No answer from the wallet' : null),
     ensureNwc: async () => ({ payInvoice: payInvoice || (async (inv, msat) => { paid.push({ inv, msat }); return {}; }) }),
     lnAddressParams: async () => { throw new Error('not in these tests'); },
     lnAddressToInvoice: async () => { throw new Error('not in these tests'); },
@@ -275,7 +280,7 @@ test('the payment bar carries the flight: started on pay, settled with the outco
   assert.deepEqual(s.flights[0].settles, [{ ok: true, line: 'Sent 250000 sats', sub: undefined }]);
 
   const fail = openSheet({
-    payInvoice: async () => { throw new Error('Insufficient balance'); },
+    payInvoice: async () => { throw Object.assign(new Error('Insufficient balance'), { walletDenied: true }); },
   });
   await fail.paste(COFFEE);
   await fail.pay.fire('click'); // the confirm press
@@ -398,7 +403,7 @@ test('EVERY SEND THE PANEL MAKES GOES THROUGH A GATE, BEFORE ANYTHING IS SPENT',
   let checked = 0;
   for (const hnd of handlers) {
     const body = hnd.slice(0, hnd.indexOf('\n      });'));
-    const payAt = body.indexOf('.payInvoice(');
+    const payAt = body.indexOf('payInvoiceSurely(');
     if (payAt === -1) continue;
     checked++;
     const passAt = body.search(/\w+Gate\.pass\(/);
