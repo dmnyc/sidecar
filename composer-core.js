@@ -6675,13 +6675,18 @@ window.SidecarCore = (function () {
   // Each live wrap opened: decrypted to self, parsed, and mapped into the composer's
   // shape. One that will not decrypt, does not parse, says a different kind inside than
   // its k tag, or is a shape this composer cannot continue is counted as unopenable.
-  async function openRelayDrafts(live, decrypt, selfPubkey) {
+  // `texts` (event id -> decrypted text) is what was opened before: an event never changes, so
+  // it is not decrypted again. One that failed is not in it and is tried again.
+  async function openRelayDrafts(live, decrypt, selfPubkey, texts = new Map()) {
     const opened = await Promise.all(live.map(async (ev) => {
       const d = tagValue(ev.tags, 'd');
       const k = Number(tagValue(ev.tags, 'k'));
       let inner = null;
-      let plain = null;
-      try { plain = await decrypt(ev.content); } catch (_) { plain = null; }
+      let plain = texts.has(ev.id) ? texts.get(ev.id) : null;
+      if (plain === null) {
+        try { plain = await decrypt(ev.content); } catch (_) { plain = null; }
+        if (typeof plain === 'string') texts.set(ev.id, plain);
+      }
       // Another client blanks a draft by encrypting nothing, which opens to an empty string:
       // a deleted draft, not one that cannot be opened.
       if (typeof plain === 'string' && !plain.trim()) return { blank: true, d, at: ev.created_at };
@@ -6889,6 +6894,14 @@ window.SidecarCore = (function () {
   function installRelayDrafts(io) {
     const known = new Map();    // pubkey -> private relays, once read
     const listed = new Map();   // pubkey -> the last list read back
+    // The drafts already decrypted, for one account at a time and in memory only. Replaced, not
+    // emptied, when Sidecar locks or the account changes, so a read still running then fills
+    // the one nobody holds.
+    let unsealed = { pubkey: '', texts: new Map() };
+    function forgetOpened() {
+      unsealed = { pubkey: '', texts: new Map() };
+      listed.clear();
+    }
     const nowSecs = () => Math.floor(Date.now() / 1000);
     const encrypt = (pubkey, plaintext) => io.call({ type: 'SIDECAR_OWNER_ENCRYPT', nip: 44, peer: pubkey, expectedPubkey: pubkey, plaintext });
     const decrypt = (pubkey, ciphertext) => io.call({ type: 'SIDECAR_OWNER_DECRYPT', nip: 44, peer: pubkey, expectedPubkey: pubkey, ciphertext });
@@ -7185,13 +7198,16 @@ window.SidecarCore = (function () {
     // each time it is asked for, since that is the whole point of asking.
     // opts.keep: the store keys open in a composer just now (see reconcileRelayDeletions).
     async function list(pubkey, opts) {
+      if (unsealed.pubkey !== pubkey) unsealed = { pubkey, texts: new Map() };
+      const mine = unsealed;
       const { pr, relays } = await draftRelays(pubkey, true);
       // Nothing to read from: no private list and no write relays, or none that answered.
       if (!relays.length) return { status: pr.status === 'ok' ? 'unreachable' : pr.status };
       const { events, answered } = await queryDraftWraps(relays, pubkey);
       if (!answered) return { status: 'unreachable', relays };
       const { live, blanks, otherKinds, otherKindCounts } = liveRelayDrafts(events, pubkey, nowSecs());
-      const opened = await openRelayDrafts(live, (c) => decrypt(pubkey, c), pubkey);
+      const opened = await openRelayDrafts(live, (c) => decrypt(pubkey, c), pubkey, mine.texts);
+      for (const id of mine.texts.keys()) if (!live.some((ev) => ev.id === id)) mine.texts.delete(id);
       // DELETED ELSEWHERE: the blanks, plain and encrypted, and the NIP-09 deletions naming a
       // d a local copy points at. A relay that honors a kind 5 drops the wrap and keeps the
       // kind 5, so that is all there is to read for a draft deleted that way.
@@ -7230,7 +7246,7 @@ window.SidecarCore = (function () {
       }
       const unopenable = opened.unopenable;
       const out = { status: 'ok', relays, items, otherKinds, otherKindCounts, unopenable, reconciled };
-      listed.set(pubkey, out);
+      if (mine === unsealed) listed.set(pubkey, out);
       return out;
     }
 
@@ -7298,7 +7314,7 @@ window.SidecarCore = (function () {
     }
 
     return {
-      privateRelays, draftRelays, setUp, relayListStatus, relayListOffer, publishRelayList, save, saveEntry, blank, forget, list, adopt,
+      privateRelays, draftRelays, setUp, relayListStatus, relayListOffer, publishRelayList, save, saveEntry, blank, forget, list, adopt, forgetOpened,
       lastList: (pubkey) => listed.get(pubkey) || null,
     };
   }

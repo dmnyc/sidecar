@@ -1615,7 +1615,7 @@
     // unlock screen now. refresh() closes any open modal and routes to view-lock.
     // Only an idle-timeout lock (auto) toasts — the user didn't trigger it, so
     // explain the sudden jump; manual lock / reset already show their own message.
-    if (msg.event === 'locked') { refresh(); if (msg.auto) toast(t('Locked due to inactivity')); }
+    if (msg.event === 'locked') { relayDrafts.forgetOpened(); refresh(); if (msg.auto) toast(t('Locked due to inactivity')); }
     // A relax window was granted, revoked, or expired — refresh the banner.
     if (msg.event === 'relaxChanged' && state && !state.locked) syncRelax();
   });
@@ -2013,7 +2013,9 @@
       showApproval();
       return;
     }
+    const wasActive = state && state.activePubkey;
     state = await call({ type: 'SIDECAR_GET_STATE' });
+    if (wasActive && wasActive !== state.activePubkey) relayDrafts.forgetOpened();
     window.dispatchEvent(new CustomEvent('sidecar-chat-account'));
     const settings = await call({ type: 'SIDECAR_GET_SETTINGS' });
     // Re-init means a lock, an unlock or a reload, and a peek does not survive any of
