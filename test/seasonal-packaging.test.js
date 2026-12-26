@@ -11,8 +11,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
+const { tmpDir } = require('./helpers/tmp-dir');
 const { spawnSync } = require('node:child_process');
 
 const gate = require('../scripts/seasonal-packaging.cjs');
@@ -20,7 +20,7 @@ const gate = require('../scripts/seasonal-packaging.cjs');
 const ROOT = path.join(__dirname, '..');
 
 function makeStage() {
-  const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'sidecar-seasonal-'));
+  const stage = tmpDir('sidecar-seasonal-');
   fs.mkdirSync(path.join(stage, 'themes'));
   fs.copyFileSync(path.join(ROOT, 'seasons.js'), path.join(stage, 'seasons.js'));
   return stage;
@@ -151,7 +151,7 @@ test('a stage built from this very tree loses the right edition on each tag date
   };
 
   // November 9 or later: Phantom Bouquet's release — the one Sleepy Hollow leaves.
-  const november = untar(fs.mkdtempSync(path.join(os.tmpdir(), 'sidecar-tag-nov-')));
+  const november = untar(tmpDir('sidecar-tag-nov-'));
   const sleepyArt = fs.readdirSync(path.join(november, 'themes'))
     .filter((f) => f.startsWith('sleepy-hollow-'))
     .reduce((s, f) => s + fs.statSync(path.join(november, 'themes', f)).size, 0);
@@ -165,7 +165,7 @@ test('a stage built from this very tree loses the right edition on each tag date
   console.log(`    a November 9 release strips ${stripped.length} files (${kb} KB): ${stripped.join(', ')}`);
 
   // October: Sleepy Hollow's window — the edition not yet needed stays out.
-  const october = untar(fs.mkdtempSync(path.join(os.tmpdir(), 'sidecar-tag-oct-')));
+  const october = untar(tmpDir('sidecar-tag-oct-'));
   const strippedOctober = gate.stripOutOfSeasonArt(october, '2026-10-06');
   assert.ok(strippedOctober.some((f) => f.startsWith('themes/phantom-bouquet-')), 'Phantom Bouquet art must not ship before its window opens');
   assert.ok(fs.existsSync(path.join(october, 'themes', 'phantom-bouquet.css')));

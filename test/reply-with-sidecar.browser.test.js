@@ -10,8 +10,8 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const https = require('node:https');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
+const { tmpDir } = require('./helpers/tmp-dir');
 const { execFileSync } = require('node:child_process');
 const { startExtension, CHROME, sleep } = require('./helpers/real-extension');
 
@@ -23,7 +23,7 @@ const NT = globalThis.NostrTools;
 
 // A client's page, over https as clients are: Sidecar reads the address of an https tab.
 async function clientSite() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'reply-with-sidecar-'));
+  const dir = tmpDir('reply-with-sidecar-');
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', path.join(dir, 'k.pem'), '-out', path.join(dir, 'c.pem'), '-days', '2', '-subj', '/CN=localhost'], { stdio: 'ignore' });
   const tls = { key: fs.readFileSync(path.join(dir, 'k.pem')), cert: fs.readFileSync(path.join(dir, 'c.pem')) };
   return new Promise((r) => { const s = https.createServer(tls, (q, res) => { res.setHeader('content-type', 'text/html'); res.end('<!doctype html><title>client</title><p>a page'); }); s.listen(0, '127.0.0.1', () => r(s)); });
