@@ -100,8 +100,8 @@ test('zapInvoice, lnAddressToInvoice, and CLINK payment all verify invoice amoun
 
   const clinkAt = panel.indexOf('const { bolt11 } = await clink.requestInvoice(');
   assert.ok(clinkAt > -1, 'CLINK requestInvoice call site not found');
-  const clinkBlock = panel.slice(clinkAt, panel.indexOf('await client.payInvoice(bolt11);', clinkAt) + 40);
+  const clinkBlock = panel.slice(clinkAt, panel.indexOf('await payInvoiceSurely(client, bolt11);', clinkAt) + 40);
   const checkAt = clinkBlock.indexOf('verifyInvoiceAmountMsat(bolt11, paying * 1000)');
-  const payAt = clinkBlock.indexOf('client.payInvoice(bolt11)');
+  const payAt = clinkBlock.indexOf('payInvoiceSurely(client, bolt11)');
   assert.ok(checkAt > -1 && payAt > checkAt, 'CLINK invoice amount must be verified before client.payInvoice');
 });

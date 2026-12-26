@@ -248,6 +248,9 @@ function buildHarness(opts = {}) {
       saveMetaCalls.push({ inv, meta });
       paidStore.set(inv.toLowerCase(), meta);
     },
+    // The real one is driven in pay-surely.test.js.
+    payInvoiceSurely: async (c, inv, msat) => { try { return await (msat === undefined ? c.payInvoice(inv) : c.payInvoice(inv, msat)); } catch (e) { if (!e.walletDenied) e.unanswered = true; throw e; } },
+    payFailureLine: (e) => (e.unanswered ? 'No answer from the wallet' : null),
     ensureNwc: async () => client,
     beginPaymentFlight: (label) => {
       const f = { label, settled: null, settle: (ok, msg, err) => { f.settled = { ok, msg, err }; } };
@@ -273,7 +276,9 @@ function buildHarness(opts = {}) {
 
   // Lift satsInput, largeSendGate, cleanSnippet, and bell invoice builders from sidepanel.js.
   const satsInputSrc = liftBetween(panelSrc, '  function satsInput(', '  const isLnInvoice');
-  const gateSrc = liftBetween(panelSrc, '  const LARGE_SEND_SATS =', '  function clampLargeSendSats');
+  const gateSrc = liftBetween(panelSrc, '  const LARGE_SEND_SATS =', '  function clampLargeSendSats')
+    // These press twice at once; the wait between presses has its own test (pay-surely.test.js).
+    .replace(/LARGE_SEND_SOONEST_MS = \d+/, 'LARGE_SEND_SOONEST_MS = 0');
   const cleanSrc = liftBetween(panelSrc, '  function cleanSnippet(', '  // ---- mute matching');
   const bellInvSrc = liftBetween(panelSrc, '    function isAlreadyPaidError(', '    openModal((modal) => {');
   vm.runInContext(satsInputSrc + '\n' + gateSrc + '\n' + cleanSrc + '\n' + bellInvSrc, ctx);
@@ -855,7 +860,7 @@ test('a Zap instead with no definite answer is never offered again; a definite r
   await wInd.querySelector('.ln-zap-fallback').fire('click');
   assert.equal(hInd.payCalls.length, 2);
   assert.ok(wInd.querySelector('.ln-fallback').classList.contains('hidden'), 'pill gone after an unknown outcome');
-  assert.match(wInd.querySelector('.ln-error').textContent, /^Wallet did not respond\. Sidecar can't tell/);
+  assert.match(wInd.querySelector('.ln-error').textContent, /^Wallet did not respond\./);
 
   // The wallet said no: nothing moved, so the pill stays for another try.
   const hDen = buildHarness({

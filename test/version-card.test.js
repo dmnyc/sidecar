@@ -95,7 +95,7 @@ test('THE FLAG IS CLEARED ON ACKNOWLEDGEMENT, NOT ON PAINT', () => {
   // Both ways out count, because following the link IS reading the notes and the card
   // must not be waiting when they come back.
   assert.match(body, /x\.addEventListener\('click', done\)/);
-  assert.match(body, /done\(\);\s*\n\s*openExtensionPage\('help\.html', '#whats-new'\)/,
+  assert.match(body, /done\(\);\s*\n\s*openReleaseNotes\(versionCard\.to\)/,
     'the link does not acknowledge, so the card survives being read');
 
   // It says which version, which is half of what was asked for.
