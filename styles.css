@@ -5230,6 +5230,20 @@ html.reduce-balance-motion .compose-more-backdrop { transition: none !important;
 .compose-sheet:has(> .compose-popin:not(.hidden)) > .compose-drafts-btn { inset-inline-end: 98px; }
 .compose-sheet:has(> .compose-popin:not(.hidden)) > .compose-head { padding-inline-end: 106px; }
 .compose-sheet .compose-popout svg { width: 17px; height: 17px; display: block; }
+/* THE CARD, WIDER, for whoever wants it: Zap Cooking's width, so the two composers match. The
+   button takes the first free slot from the corner and the folder moves in one more. It is
+   there only where the window has room to give, and not over a web page (compose.html). */
+html.compose-wide:not(.compose-overlay) .compose-sheet { max-width: 960px; }
+.compose-sheet .compose-widen { top: 24px; inset-inline-end: 62px; display: none; }
+.compose-sheet .compose-widen svg { width: 17px; height: 17px; display: block; }
+@media (min-width: 840px) {
+  html:not(.compose-overlay) .compose-sheet:not(.is-mining) > .compose-widen:not(.hidden) { display: inline-flex; }
+  html:not(.compose-overlay) .compose-sheet > .compose-drafts-btn { inset-inline-end: 98px; }
+  html:not(.compose-overlay) .compose-sheet > .compose-head { padding-inline-end: 106px; }
+  html:not(.compose-overlay) .compose-sheet:has(> .compose-popin:not(.hidden)) > .compose-widen { inset-inline-end: 98px; }
+  html:not(.compose-overlay) .compose-sheet:has(> .compose-popin:not(.hidden)) > .compose-drafts-btn { inset-inline-end: 134px; }
+  html:not(.compose-overlay) .compose-sheet:has(> .compose-popin:not(.hidden)) > .compose-head { padding-inline-end: 142px; }
+}
 .compose-sheet.is-reviewing .compose-popout { display: none; }
 
 /* ---- Reply with Sidecar page overlay ----

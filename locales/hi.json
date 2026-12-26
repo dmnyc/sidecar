@@ -3043,5 +3043,7 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "अलग कर दिया गया। {{host}} पर {{name}} पर स्विच करें या उससे साइन इन करें।",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "क्लाइंट उसी अकाउंट का उपयोग करते रहते हैं जिससे आपने लॉग इन किया था। साइट पर अकाउंट बदलें या वहाँ दोबारा साइन इन करें। कुछ साइटों को सिर्फ़ रीलोड करना काफ़ी है।",
   "On {{host}}, switch to {{name}} or sign in with it.": "{{host}} पर {{name}} पर स्विच करें या उससे साइन इन करें।",
-  "Describe this for people who can’t see it.": "जो इसे देख नहीं सकते, उनके लिए इसका वर्णन करें।"
+  "Describe this for people who can’t see it.": "जो इसे देख नहीं सकते, उनके लिए इसका वर्णन करें।",
+  "Make wider": "चौड़ा करें",
+  "Make narrower": "संकरा करें"
 }

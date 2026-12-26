@@ -3514,12 +3514,35 @@
           .then(() => window.close(), () => { popin.disabled = false; });
       });
     }
+    // A WIDER CARD, for as long as this device is told otherwise. Kept in the page's own
+    // storage beside the theme, so compose-boot.js can read it before the first paint. The
+    // class does the rest (styles.css), and the floating Post bar follows the card's size.
+    function wireWide() {
+      const btn = $('compose-widen');
+      if (!btn || isOverlay) return;
+      const root = document.documentElement;
+      const paint = () => {
+        const wide = root.classList.contains('compose-wide');
+        btn.replaceChildren(icon(wide ? 'unwiden' : 'widen'));
+        const label = wide ? t('Make narrower') : t('Make wider');
+        btn.title = label;
+        btn.setAttribute('aria-label', label);
+      };
+      btn.addEventListener('click', () => {
+        const wide = root.classList.toggle('compose-wide');
+        try { localStorage.setItem('sidecar_compose_wide', wide ? '1' : '0'); } catch (_) {}
+        paint();
+      });
+      paint();
+      btn.classList.remove('hidden');
+    }
     // Two ways out, the same way out. In overlay mode, xBtn and backdrop/Escape were
     // already wired before target resolution so a slow lookup can be cancelled immediately.
     const leave = () => { flushUnsaved().then(() => window.close()); };
     if (!isOverlay) {
       x.addEventListener('click', leave);
       wirePopin();
+      wireWide();
     } else {
       const popout = $('compose-popout');
       if (popout && replyTo) {

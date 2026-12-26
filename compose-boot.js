@@ -21,6 +21,11 @@
     const theme = localStorage.getItem('sidecar_compose_theme');
     if (theme && /^[a-z-]+$/.test(theme)) root.setAttribute('data-theme', theme);
   } catch (_) { /* storage blocked: boot applies the theme as it always did */ }
+  // The card's width as it was last left (wireWide in compose.js), so it never paints
+  // narrow first and then jumps.
+  try {
+    if (localStorage.getItem('sidecar_compose_wide') === '1') root.classList.add('compose-wide');
+  } catch (_) {}
   root.classList.add('compose-booting');
   setTimeout(() => root.classList.remove('compose-booting'), 3000);
 })();
