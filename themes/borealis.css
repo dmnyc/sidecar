@@ -263,7 +263,7 @@ html[data-theme="borealis"] #view-lock:not(.hidden)::before {
   background: linear-gradient(110deg, transparent 15%, rgba(96, 250, 183, .9) 31%,
     transparent 46%, rgba(169, 113, 244, .85) 61%, transparent 77%);
   background-size: 230% 100%;
-  mask: url(borealis-shimmer.png) center / cover no-repeat luminance;
+  mask: url(borealis-shimmer-wide.png) var(--bo-x, 50%) center / cover no-repeat luminance;
   animation: borealis-curtain-light 7s ease-in-out infinite alternate;
 }
 @keyframes borealis-curtain-light {
@@ -284,7 +284,7 @@ html[data-theme="borealis"] #view-lock:not(.hidden)::after {
       transparent 46%, rgba(155, 103, 225, .7) 61%, transparent 77%),
     repeating-linear-gradient(0deg, transparent 0 3px, rgba(128, 211, 187, .18) 4px, transparent 6px 11px);
   background-size: 230% 100%, 100% 44px;
-  mask: url(borealis-water.png) center / cover no-repeat luminance;
+  mask: url(borealis-water-wide.png) var(--bo-x, 50%) center / cover no-repeat luminance;
   animation: borealis-water-light 7s ease-in-out infinite alternate;
 }
 @keyframes borealis-water-light {
@@ -293,10 +293,6 @@ html[data-theme="borealis"] #view-lock:not(.hidden)::after {
   45% { opacity: .72; }
   70% { background-position: 81% 50%, 0 66px; opacity: .50; }
   100% { background-position: 100% 50%, 0 88px; opacity: .34; }
-}
-@media (min-width: 520px) {
-  html[data-theme="borealis"] #view-lock:not(.hidden)::before { mask-image: url(borealis-shimmer-wide.png); }
-  html[data-theme="borealis"] #view-lock:not(.hidden)::after { mask-image: url(borealis-water-wide.png); }
 }
 html[data-theme="borealis"] .lock-leaves { display: none; }
 html.reduce-balance-motion[data-theme="borealis"] .bal-glyph.bal-in { animation: none; }
