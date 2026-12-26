@@ -1777,6 +1777,9 @@ html[dir="rtl"] .modal-sheet > .modal-eyebrow { letter-spacing: 0; }
    its dismiss X, so the right padding the X needs comes back. */
 .yule-card { padding-inline-end: 30px; }
 .yule-card-glyph { font-size: 15px; line-height: 1; }
+/* THE COASTER CARD (sidepanel.js maybeShowCoasterCard): the season card's shape around
+   Coaster's own banner, which keeps its colors in every theme. */
+.coaster-card-art { display: block; width: 100%; height: auto; border-radius: 7px; margin: 8px 0 9px; }
 .switch-tip-x {
   position: absolute; top: 6px; inset-inline-end: 6px; /* the cards reserve its room on the inline end, so in RTL it moves with them */
   background: none; border: none; padding: 2px;
@@ -5007,11 +5010,11 @@ html.compose-booting .compose-brand { visibility: hidden; }
    a gap of its own and pushed the count in from the pictures' edge. */
 .compose-dock.is-docked { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 14px; }
 .compose-dock.is-docked #compose-err { flex: 1 0 100%; margin: 0; }
-.compose-dock.is-docked .compose-foot { flex: 1 1 0; min-width: max-content; }
-.compose-dock.is-docked .compose-status:empty { display: none; }
+/* The footer's own box steps aside, so Post's half is half of this row, docked or not. */
+.compose-dock.is-docked .compose-foot { display: contents; }
 .compose-dock.is-docked .compose-dock-strip:not(:empty) {
-  display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
-  flex: 0 1 auto; min-width: 0;
+  display: flex; gap: 6px; overflow: hidden;
+  flex: 1 1 0; min-width: 0;
 }
 
 /* ---- More options (`•••`) trigger, status chips, popover & mobile bottom sheet ---- */
@@ -5222,6 +5225,12 @@ html.reduce-balance-motion .compose-more-backdrop { transition: none !important;
    and a square, like the pictures beside it. Only while floating: in place, the row is in sight. */
 .compose-dock-tools { display: none; }
 .compose-dock.is-docked .compose-dock-tools { display: inline-flex; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; }
+/* In a narrow window the pictures take its place: a tap on one scrolls to the same spot, and
+   there is no room for both beside the clock and half a row of Post. */
+@media (max-width: 520px) {
+  .compose-dock.is-docked { column-gap: 8px; }
+  .compose-dock.is-docked:has(.compose-dock-strip:not(:empty)) .compose-dock-tools { display: none; }
+}
 /* Post's height, so the row is no taller than the footer it replaces. A width as well as a
    basis: Firefox measures the strip by what is inside each picture, not by its basis. A
    full-size picture counted at its natural width, so Post wrapped under it and the bar
@@ -5234,6 +5243,13 @@ html.reduce-balance-motion .compose-more-backdrop { transition: none !important;
   border-radius: 8px; border: 1px solid var(--border);
   background: var(--velvet-2); color: var(--muted);
 }
+.compose-dock-tile[hidden] { display: none; }
+/* The last picture that fits, when there are more (compose.js fitDockStrip). */
+.compose-dock-tile[data-more]::after {
+  content: attr(data-more); position: absolute; inset: 0; display: grid; place-items: center;
+  background: rgba(0, 0, 0, 0.62); color: #fff;
+  font: 700 14px/1 system-ui, sans-serif; direction: ltr;
+}
 .compose-dock-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .compose-dock-tile .compose-thumb-vid svg { width: 16px; height: 16px; }
 .compose-dock-tile .compose-thumb-vid span { font-size: 8px; }
@@ -5242,6 +5258,7 @@ html.reduce-balance-motion .compose-more-backdrop { transition: none !important;
    the tile, and padding twice that offset (only the space below moves the middle) brings the
    ink down to the tile's center. */
 .compose-dock-tile.is-quote { font-size: 80px; line-height: 0; font-family: Georgia, serif; padding-top: 0.526em; }
+.compose-dock-tile.is-quote[data-more] { color: transparent; } /* the count alone, not over the mark */
 .compose-dock-tile.is-new { animation: compose-dock-tile-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
 @keyframes compose-dock-tile-in {
   from { transform: scale(0.6); opacity: 0; }
@@ -6016,12 +6033,27 @@ html.reduce-balance-motion.compose-overlay .compose-sheet { animation: none; }
 }
 .compose-cancel:hover:not(:disabled) { color: var(--text); text-decoration: underline; }
 /* And the one that publishes is the biggest thing in the row, because it is the only
-   thing on this page that cannot be taken back. A floor rather than more padding, so the
-   width is the same whatever the label says: it becomes Stop mining for as long as a mine
-   runs, and a button that changes size when it changes job reads as two buttons. */
+   thing on this page that cannot be taken back. Half the row, docked or not, up to 220px:
+   what the switch and the count leave it. A share rather than more padding, so the width is
+   the same whatever the label says: it becomes Stop mining for as long as a mine runs, and
+   a button that changes size when it changes job reads as two buttons. */
 .compose-post {
-  font-size: 15px; padding: 12px 30px; border-radius: 12px;
-  min-width: 184px;
+  font-size: 15px; padding: 12px 20px; border-radius: 12px;
+  flex: 0 0 min(50%, 220px); min-width: max-content;
+}
+/* Empty, it still took a gap on each side. */
+.compose-foot .compose-status:empty { display: none; }
+/* One line at full width: in a language where the switch's words are too long, they wrap
+   rather than sending Post down on its own. */
+@media (min-width: 561px) {
+  .compose-sheet:is(:not([data-mode]), [data-mode="note"]) .compose-foot { flex-wrap: nowrap; }
+  .compose-foot #compose-count { white-space: nowrap; }
+}
+@media (max-width: 560px) {
+  .compose-post { padding-inline: 10px; }
+  /* The count on a line of its own, so the clock and Post share the last one. */
+  .compose-foot #compose-count:not(:empty) { flex: 1 0 100%; }
+  .compose-foot .compose-wait { margin-inline-start: auto; }
 }
 /* ---- the card after the note is out ----
    The panel drops a banner because its composer is a modal that closes onto a whole app.

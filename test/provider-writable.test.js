@@ -16,13 +16,14 @@ const vm = require('node:vm');
 
 const src = fs.readFileSync(path.join(__dirname, '..', 'nostr-provider.js'), 'utf8');
 
-function page() {
+function page(extra) {
   const win = {
     postMessage() {},
     addEventListener() {},
     removeEventListener() {},
     dispatchEvent() { return true; },
     location: { origin: 'https://example.com', href: 'https://example.com/' },
+    ...extra,
   };
   const ctx = {
     window: win, document: { addEventListener() {}, documentElement: {} }, navigator: {},
@@ -60,3 +61,11 @@ for (const name of ['nostr', 'webln']) {
     assert.equal(result.inner, ours, 'the wrapper lost the extension it wraps');
   });
 }
+
+test('window.nostr says it is Sidecar, even when another wallet holds window.webln', () => {
+  const wallet = { enable() {} };
+  const { win } = page({ webln: wallet });
+  assert.equal(win.webln, wallet, 'the other wallet keeps its place');
+  assert.equal(win.nostr.isSidecar, true);
+  assert.ok(!Object.keys(win.nostr).includes('isSidecar'), 'a walk over the methods does not see it');
+});
