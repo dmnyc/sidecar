@@ -66,6 +66,7 @@ function quoteWorld({ cachedEvent = null, lookedUp = undefined } = {}) {
     requestAnimationFrame: (fn) => fn(),
     renderNoteText: (body, full, cap) => { body.textContent = full.slice(0, cap === Infinity ? undefined : cap); },
     makeMediaExpandable: () => {},
+    quotedLinkCard: async () => null, // see quote-link-card.browser.test.js
     blockIconBtn: (name, title) => { const b = new Node('button'); b.title = title; world.icons.push({ name, b }); return b; },
     copyWithCheck: () => {},
     quoteOpen: new Set(),

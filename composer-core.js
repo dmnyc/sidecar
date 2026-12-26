@@ -168,8 +168,8 @@ window.SidecarCore = (function () {
     'user-x': '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="18" y1="8" x2="23" y2="13"></line><line x1="23" y1="8" x2="18" y2="13"></line>',
     'file-text': '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline>',
     mail: '<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline>',
-    // More options sheet rows: proof-of-work shield, send countdown clock, optional
-    // host-provided schedule calendar, and row chevron.
+    // More options sheet rows: proof-of-work shield, optional host-provided schedule
+    // calendar, and row chevron. The clock is the send countdown's, beside Post.
     shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>',
     clock: '<circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>',
     calendar: '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>',
@@ -3002,7 +3002,7 @@ window.SidecarCore = (function () {
     return 1;
   }
 
-  async function redrawUpright(file) {
+  async function redrawUpright(file, type = 'image/jpeg') {
     if (typeof createImageBitmap !== 'function') return null;
     let bitmap = null;
     try {
@@ -3016,9 +3016,9 @@ window.SidecarCore = (function () {
       const ctx = canvas.getContext('2d', { colorSpace: 'display-p3' }) || canvas.getContext('2d');
       ctx.drawImage(bitmap, 0, 0);
       const blob = canvas.convertToBlob
-        ? await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 })
-        : await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.92));
-      return blob ? new File([blob], file.name || 'image.jpg', { type: 'image/jpeg' }) : null;
+        ? await canvas.convertToBlob({ type, quality: 0.92 })
+        : await new Promise((res) => canvas.toBlob(res, type, 0.92));
+      return blob && blob.type === type ? new File([blob], file.name || 'image' + EXT_FOR_TYPE[type], { type }) : null;
     } catch (_) {
       return null;
     } finally {
@@ -3028,13 +3028,428 @@ window.SidecarCore = (function () {
 
   const PRIVATE_SEGMENTS = new Set([0xE1, 0xED]); // APP1 (EXIF, XMP), APP13 (IPTC)
 
-  // Returns the file without its private metadata. FAILS CLOSED: a JPEG whose metadata cannot
+  // THE OTHER FORMATS CARRY THE SAME THINGS, each in a box of its own, so they are cleaned the
+  // same way: in the file's own bytes, with the picture, its transparency, its color and its
+  // animation untouched. What is kept is listed, not what is dropped, so a block nobody here
+  // has heard of does not go out. Each returns { parts, animated, orientation } with `parts`
+  // null when there was nothing to remove, or throws when the file cannot be read. The last two
+  // matter only where EXIF turns the picture.
+  const fourCC = (b, at) => String.fromCharCode(b[at], b[at + 1], b[at + 2], b[at + 3]);
+  const be32 = (b, at) => ((b[at] << 24) | (b[at + 1] << 16) | (b[at + 2] << 8) | b[at + 3]) >>> 0;
+  const le32 = (b, at) => (b[at] | (b[at + 1] << 8) | (b[at + 2] << 16) | (b[at + 3] << 24)) >>> 0;
+  const unreadablePhoto = () => new Error(t('This photo could not be read, so it was not uploaded.'));
+  const unreadableVideo = () => new Error(t('This video could not be read, so it was not uploaded.'));
+  // exifOrientation reads a JPEG segment, whose EXIF starts after four bytes of marker and length
+  // and says "Exif" first. PNG and WebP hold the same EXIF, usually without the word.
+  function bareExifOrientation(exif) {
+    const named = exif.length > 6 && fourCC(exif, 0) === 'Exif' ? exif.subarray(6) : exif;
+    const seg = new Uint8Array(10 + named.length);
+    seg.set([0, 0, 0, 0, 0x45, 0x78, 0x69, 0x66, 0, 0]);
+    seg.set(named, 10);
+    return exifOrientation(seg, { start: 0, end: seg.length });
+  }
+  // EXIF that says which way up the picture is and nothing else, for a picture that cannot be
+  // redrawn upright: an animation, or one too large for a canvas.
+  const orientationExif = (o) => new Uint8Array([0x49, 0x49, 42, 0, 8, 0, 0, 0, 1, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, o, 0, 0, 0, 0, 0, 0, 0]);
+
+  const PNG_SIGNATURE = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+  const PNG_KEEP = new Set(['IHDR', 'PLTE', 'IDAT', 'IEND', 'tRNS', 'iCCP', 'cICP', 'sRGB', 'gAMA', 'cHRM', 'mDCV', 'cLLI', 'mDCv', 'cLLi',
+    'sBIT', 'bKGD', 'pHYs', 'hIST', 'sPLT', 'acTL', 'fcTL', 'fdAT']);
+  function pngChunk(type, data) {
+    const out = new Uint8Array(12 + data.length);
+    const v = new DataView(out.buffer);
+    v.setUint32(0, data.length);
+    for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+    out.set(data, 8);
+    v.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)));
+    return out;
+  }
+  function cleanPng(bytes) {
+    const parts = [bytes.subarray(0, 8)];
+    let at = 8, animated = false, orientation = 1, dropped = false, ended = false;
+    while (!ended) {
+      if (at + 12 > bytes.length) throw unreadablePhoto();
+      const type = fourCC(bytes, at + 4);
+      const end = at + 12 + be32(bytes, at);
+      if (end > bytes.length) throw unreadablePhoto();
+      if (type === 'acTL') animated = true;
+      if (type === 'eXIf') orientation = bareExifOrientation(bytes.subarray(at + 8, end - 4));
+      if (PNG_KEEP.has(type)) parts.push(bytes.subarray(at, end)); else dropped = true;
+      ended = type === 'IEND';
+      at = end;
+    }
+    // Bytes after the end are never drawn, and have held the uncropped original.
+    if (at < bytes.length) dropped = true;
+    return { parts: dropped ? parts : null, animated, orientation, turn: (o) => [...parts.slice(0, 2), pngChunk('eXIf', orientationExif(o)), ...parts.slice(2)] };
+  }
+
+  const WEBP_KEEP = new Set(['VP8 ', 'VP8L', 'VP8X', 'ALPH', 'ANIM', 'ANMF', 'ICCP']);
+  function cleanWebp(bytes) {
+    const riffEnd = 8 + le32(bytes, 4);
+    if (riffEnd > bytes.length + 1 || riffEnd < 20) throw unreadablePhoto();
+    const kept = [];
+    let at = 12, animated = false, orientation = 1, dropped = riffEnd < bytes.length;
+    while (at + 8 <= Math.min(riffEnd, bytes.length)) {
+      const type = fourCC(bytes, at);
+      const size = le32(bytes, at + 4);
+      if (at + 8 + size > bytes.length) throw unreadablePhoto();
+      const end = Math.min(at + 8 + size + (size % 2), bytes.length);
+      if (type === 'ANIM' || type === 'ANMF') animated = true;
+      if (type === 'EXIF') orientation = bareExifOrientation(bytes.subarray(at + 8, at + 8 + size));
+      if (WEBP_KEEP.has(type)) kept.push({ type, body: bytes.subarray(at, end) }); else dropped = true;
+      at = end;
+    }
+    if (!kept.some((c) => c.type !== 'ICCP' && c.type !== 'VP8X')) throw unreadablePhoto();
+    // The header counts the bytes and says which of EXIF (8) and XMP (4) are inside.
+    const build = (exif) => {
+      const parts = kept.map((c) => {
+        if (c.type !== 'VP8X') return c.body;
+        const b = c.body.slice();
+        b[8] = (b[8] & ~0x0C) | (exif ? 0x08 : 0);
+        return b;
+      });
+      if (exif) parts.push(new Uint8Array([0x45, 0x58, 0x49, 0x46, exif.length, 0, 0, 0]), exif); // 26 bytes: even, no padding
+      const head = bytes.slice(0, 12);
+      new DataView(head.buffer).setUint32(4, 4 + parts.reduce((n, x) => n + x.length, 0), true);
+      return [head, ...parts];
+    };
+    return { parts: dropped ? build(null) : null, animated, orientation, turn: (o) => build(orientationExif(o)) };
+  }
+
+  // AVIF, HEIC, MP4 and MOV are all boxes inside boxes, and all point at their contents by
+  // position, so nothing may move: what is private is written over where it stands. `edit`
+  // changes `bytes` and remembers whether it did.
+  function boxEditor(bytes, unreadable) {
+    const edit = {
+      changed: false,
+      fill: (from, to, value = 0) => {
+        if (from < 0 || to > bytes.length || from > to) throw unreadable();
+        for (let i = from; i < to; i++) if (bytes[i] !== value) { bytes.fill(value, i, to); edit.changed = true; return; }
+      },
+      // The whole box becomes free space.
+      erase: (box) => {
+        if (box.type !== 'free') { bytes.set([0x66, 0x72, 0x65, 0x65], box.at + 4); edit.changed = true; }
+        edit.fill(box.body, box.end);
+      },
+      // `loose` ends the list at bytes that are no box, instead of refusing the file.
+      boxes: (start, end, loose) => {
+        const out = [];
+        for (let at = start; at < end;) {
+          let size = at + 8 <= end ? be32(bytes, at) : -1, head = 8;
+          if (size === 1) { head = 16; size = at + 16 <= end ? be32(bytes, at + 8) * 4294967296 + be32(bytes, at + 12) : -1; }
+          if (size === 0) size = end - at;
+          if (size < head || at + size > end) { if (loose) break; throw unreadable(); }
+          out.push({ type: fourCC(bytes, at + 4), at, body: at + head, end: at + size });
+          at += size;
+        }
+        return out;
+      },
+    };
+    return edit;
+  }
+
+  // AVIF: EXIF is replaced with an empty one and the rest with blanks. Which way up an AVIF is
+  // comes from its own boxes, never from EXIF, so nothing needs redrawing. HEIC is laid out
+  // the same way.
+  function cleanAvif(original) {
+    const bytes = original.slice();
+    const edit = boxEditor(bytes, unreadablePhoto);
+    const { boxes, erase } = edit;
+    const blank = (from, to, exif) => {
+      if (from < 0 || to > bytes.length || from > to) throw unreadablePhoto();
+      bytes.fill(exif ? 0 : 0x20, from, to);
+      if (exif && to - from >= 18) bytes.set([0x49, 0x49, 42, 0, 8, 0, 0, 0], from + 4); // no entries follow
+      edit.changed = true;
+    };
+    const meta = (box) => {
+      const inside = boxes(box.body + 4, box.end);
+      const one = (type) => inside.find((b) => b.type === type);
+      const iinf = one('iinf'), iloc = one('iloc'), idat = one('idat');
+      if (!iinf) return;
+      const priv = new Map(); // item id -> is it EXIF
+      const wide = bytes[iinf.body] !== 0;
+      for (const e of boxes(iinf.body + (wide ? 8 : 6), iinf.end)) {
+        const v = bytes[e.body];
+        if (e.type !== 'infe' || v < 2) continue;
+        const id = v === 2 ? be32(bytes, e.body + 4) >>> 16 : be32(bytes, e.body + 4);
+        const type = fourCC(bytes, e.body + (v === 2 ? 8 : 10));
+        if (type === 'Exif') priv.set(id, true);
+        else if (type === 'mime' || type === 'uri ') priv.set(id, false);
+      }
+      if (!priv.size) return;
+      if (!iloc) throw unreadablePhoto();
+      let at = iloc.body;
+      const read = (n) => { let x = 0; for (let i = 0; i < n; i++) { if (at >= iloc.end) throw unreadablePhoto(); x = x * 256 + bytes[at++]; } return x; };
+      const v = read(1); read(3);
+      const a = read(1), b = read(1);
+      const count = read(v < 2 ? 2 : 4);
+      for (let i = 0; i < count; i++) {
+        const id = read(v < 2 ? 2 : 4);
+        const method = v ? read(2) & 15 : 0;
+        read(2);
+        const base = read(b >> 4);
+        const extents = read(2);
+        for (let k = 0; k < extents; k++) {
+          if (v) read(b & 15);
+          const offset = read(a >> 4), length = read(a & 15);
+          if (!priv.has(id)) continue;
+          if (method > 1 || (method === 1 && !idat)) throw unreadablePhoto();
+          const from = (method === 1 ? idat.body : 0) + base + offset;
+          blank(from, length ? from + length : (method === 1 ? idat.end : bytes.length), priv.get(id) && extents === 1);
+        }
+      }
+    };
+    // An animated AVIF also has a movie box, whose tracks can carry their own.
+    const walk = (list) => {
+      for (const box of list) {
+        if (box.type === 'meta') meta(box);
+        else if (box.type === 'udta' || box.type === 'uuid') erase(box);
+        else if (box.type === 'moov' || box.type === 'trak') walk(boxes(box.body, box.end));
+      }
+    };
+    walk(boxes(0, bytes.length));
+    return { parts: edit.changed ? [bytes] : null };
+  }
+
+  // A GIF holds comments and, in application blocks, XMP. Kept: the pictures, their timing, the
+  // block that says how often to loop, and a color profile.
+  const GIF_APPS = new Set(['NETSCAPE2.0', 'ANIMEXTS1.0', 'ICCRGBG1012']);
+  function cleanGif(bytes) {
+    const table = (flags) => (flags & 0x80 ? 3 << ((flags & 7) + 1) : 0);
+    const parts = [];
+    let at = 13 + table(bytes[10]), from = 0, pictures = 0, dropped = false;
+    const blocks = () => {
+      while (at < bytes.length && bytes[at]) at += bytes[at] + 1;
+      if (at >= bytes.length) throw unreadablePhoto();
+      at++;
+    };
+    for (;;) {
+      const start = at;
+      if (bytes[at] === 0x2C) {
+        at += 10 + table(bytes[at + 9]) + 1;
+        blocks();
+        pictures++;
+      } else if (bytes[at] === 0x21) {
+        const label = bytes[at + 1];
+        const app = label === 0xFF ? String.fromCharCode(...bytes.subarray(at + 3, at + 14)) : '';
+        at += 2;
+        blocks();
+        if (label === 0xF9 || label === 0x01 || GIF_APPS.has(app)) continue;
+        parts.push(bytes.subarray(from, start));
+        from = at;
+        dropped = true;
+      } else {
+        // The end, or something no reader goes past: what follows it is never drawn.
+        if (!pictures) throw unreadablePhoto();
+        parts.push(bytes.subarray(from, at), new Uint8Array([0x3B]));
+        if (bytes[at] !== 0x3B || at + 1 < bytes.length) dropped = true;
+        return { parts: dropped ? parts : null };
+      }
+    }
+  }
+
+  // MP4 AND MOV say where and when they were filmed, and with what, in their own boxes, and
+  // some cameras record the whole route as a track beside the picture and the sound. Kept:
+  // what plays. Tracks that are neither picture nor sound go, with their samples; dates are
+  // set to none, and names are blanked. Which way up a video is stays with its track.
+  const MP4_KEEP = new Set(['ftyp', 'styp', 'moov', 'moof', 'mdat', 'mfra', 'sidx', 'ssix', 'pdin', 'wide']);
+  const MOOV_KEEP = new Set(['mvhd', 'trak', 'mvex', 'iods', 'pssh']);
+  const TRACK_KEEP = new Set(['vide', 'soun', 'auxv', 'clcp']); // the last two: depth or alpha, and closed captions
+  function cleanMp4(bytes) {
+    const edit = boxEditor(bytes, unreadableVideo);
+    const { boxes, erase, fill } = edit;
+    const inside = (box, skip = 0) => boxes(box.body + skip, box.end, true);
+    const find = (box, ...types) => types.reduce((b, type) => b && inside(b).find((x) => x.type === type), box);
+    const noDates = (box) => fill(box.body + 4, box.body + (bytes[box.body] === 1 ? 20 : 12));
+    const handler = (trak) => { const h = find(trak, 'mdia', 'hdlr'); return h ? fourCC(bytes, h.body + 8) : ''; };
+
+    // Where a track's samples are: chunks of so many samples each, at these positions.
+    const blankSamples = (trak) => {
+      const stbl = find(trak, 'mdia', 'minf', 'stbl');
+      const table = (...types) => { const b = stbl && inside(stbl).find((x) => types.includes(x.type)); if (!b) throw unreadableVideo(); return b; };
+      const need = (box, n) => { if (box.body + n > box.end) throw unreadableVideo(); };
+      const sizes = table('stsz', 'stz2'), runs = table('stsc'), chunks = table('stco', 'co64');
+      const wide = chunks.type === 'co64' ? 8 : 4;
+      const chunkCount = be32(bytes, chunks.body + 4), runCount = be32(bytes, runs.body + 4), sampleCount = be32(bytes, sizes.body + 8);
+      const bits = sizes.type === 'stz2' ? bytes[sizes.body + 7] : 32;
+      const same = sizes.type === 'stz2' ? 0 : be32(bytes, sizes.body + 4);
+      need(chunks, 8 + chunkCount * wide); need(runs, 8 + runCount * 12); need(sizes, 12 + (same ? 0 : Math.ceil(sampleCount * bits / 8)));
+      const sizeOf = (i) => {
+        if (same) return same;
+        const p = sizes.body + 12;
+        if (bits === 32) return be32(bytes, p + i * 4);
+        if (bits === 16) return bytes[p + i * 2] * 256 + bytes[p + i * 2 + 1];
+        return bits === 8 ? bytes[p + i] : (bytes[p + (i >> 1)] >> (i % 2 ? 0 : 4)) & 15;
+      };
+      let sample = 0, run = 0;
+      for (let c = 0; c < chunkCount && sample < sampleCount; c++) {
+        while (run + 1 < runCount && be32(bytes, runs.body + 8 + (run + 1) * 12) <= c + 1) run++;
+        if (!runCount) throw unreadableVideo();
+        const p = chunks.body + 8 + c * wide;
+        const start = wide === 8 ? be32(bytes, p) * 4294967296 + be32(bytes, p + 4) : be32(bytes, p);
+        let length = 0;
+        for (let k = be32(bytes, runs.body + 8 + run * 12 + 4); k > 0 && sample < sampleCount; k--) length += sizeOf(sample++);
+        fill(start, start + length);
+      }
+    };
+
+    const cleanInside = (box) => {
+      for (const b of inside(box)) {
+        if (b.type === 'udta' || b.type === 'meta' || b.type === 'uuid' || b.type === 'free' || b.type === 'skip') erase(b);
+        else if (b.type === 'mdhd') noDates(b);
+        else if (b.type === 'hdlr') fill(b.body + 24, b.end); // its name: an app, a camera or a file
+        else if (b.type === 'mdia' || b.type === 'minf' || b.type === 'stbl' || b.type === 'dinf' || b.type === 'traf') cleanInside(b);
+        else if (b.type === 'dref') { for (const r of inside(b, 8)) if (bytes[r.body + 3] & 1) fill(r.body + 4, r.end); } // where the file once was
+      }
+    };
+    const track = (trak) => {
+      cleanInside(trak);
+      for (const b of inside(trak)) {
+        if (b.type === 'tkhd') noDates(b);
+        // Ties to the tracks taken out: a time code, chapters.
+        else if (b.type === 'tref') { for (const r of inside(b)) if (/^(tmcd|chap|cdsc|text|subt)$/.test(r.type)) erase(r); }
+      }
+      // The encoder's maker and name, which can be a camera's.
+      const stsd = handler(trak) === 'vide' && find(trak, 'mdia', 'minf', 'stbl', 'stsd');
+      if (stsd) for (const e of inside(stsd, 8)) if (e.body + 74 <= e.end) { fill(e.body + 12, e.body + 16); fill(e.body + 42, e.body + 74); }
+    };
+
+    const top = boxes(0, bytes.length, true);
+    const moov = top.find((b) => b.type === 'moov');
+    if (!moov || !top.some((b) => b.type === 'mdat') || find(moov, 'cmov')) throw unreadableVideo();
+    const end = top[top.length - 1].end;
+    // Some cameras add their own block after the last box. A media box cut short is another
+    // matter: the file is not whole.
+    if (end + 8 <= bytes.length && MP4_KEEP.has(fourCC(bytes, end + 4))) throw unreadableVideo();
+    const other = boxes(moov.body, moov.end, true).filter((b) => b.type === 'trak' && !TRACK_KEEP.has(handler(b)));
+    // In a video sent in pieces a track's samples are spread over them, so it is not taken apart.
+    if (other.length && top.some((b) => b.type === 'moof')) throw unreadableVideo();
+    for (const trak of other) { blankSamples(trak); erase(trak); }
+    for (const box of top) {
+      if (!MP4_KEEP.has(box.type)) erase(box);
+      else if (box.type === 'moof') cleanInside(box);
+      else if (box.type === 'moov') {
+        for (const b of inside(box)) {
+          if (!MOOV_KEEP.has(b.type)) erase(b);
+          else if (b.type === 'mvhd') noDates(b);
+          else if (b.type === 'trak') track(b);
+        }
+      }
+    }
+    return { parts: edit.changed || end < bytes.length ? [bytes.subarray(0, end)] : null };
+  }
+
+  // WEBM AND MATROSKA: elements inside elements, found by position too, so what is private
+  // becomes empty space of the same length.
+  const EBML = { header: 0x1A45DFA3, segment: 0x18538067, seekHead: 0x114D9B74, seek: 0x4DBB, info: 0x1549A966, tracks: 0x1654AE6B, track: 0xAE, cluster: 0x1F43B675 };
+  // Tags, Attachments, Chapters; Title, DateUTC, SegmentFilename, PrevFilename, NextFilename;
+  // a track's Name; and the checksum of a part that has changed.
+  const EBML_DROP = new Set([0x1254C367, 0x1941A469, 0x1043A770, 0x7BA9, 0x4461, 0x7384, 0x3C83AB, 0x3E83BB, 0x536E, 0xBF]);
+  const EBML_APPS = new Set([0x4D80, 0x5741]); // the apps that made it: required, so blanked
+  function cleanWebm(bytes) {
+    const edit = boxEditor(bytes, unreadableVideo);
+    const element = (at, end) => {
+      const width = (b) => Math.clz32(b) - 23;
+      const n = at < end ? width(bytes[at]) : 9;
+      if (n > 4 || at + n >= end) throw unreadableVideo();
+      let id = 0; for (let i = 0; i < n; i++) id = id * 256 + bytes[at + i];
+      const m = width(bytes[at + n]);
+      const body = at + n + m;
+      if (m > 8 || body > end) throw unreadableVideo();
+      let size = bytes[at + n] & ((1 << (8 - m)) - 1), open = size === (1 << (8 - m)) - 1;
+      for (let i = 1; i < m; i++) { size = size * 256 + bytes[at + n + i]; open = open && bytes[at + n + i] === 0xFF; }
+      // A recording made live does not say how long it is: it runs to the end.
+      if (!open && body + size > end) throw unreadableVideo();
+      return { id, at, body, open, end: open ? end : body + size };
+    };
+    const empty = (e) => {
+      const n = e.end - e.at;
+      bytes[e.at] = 0xEC;
+      if (n <= 128) { bytes[e.at + 1] = 0x80 | (n - 2); bytes.fill(0, e.at + 2, e.end); } else {
+        bytes.fill(0, e.at + 1, e.end);
+        bytes[e.at + 1] = 0x01;
+        for (let i = 0, left = n - 9; i < 7; i++, left = Math.floor(left / 256)) bytes[e.at + 8 - i] = left % 256;
+      }
+      edit.changed = true;
+    };
+    const names = (seek) => { // does this entry of the index point at something taken out?
+      for (let at = seek.body; at < seek.end;) {
+        const e = element(at, seek.end);
+        if (e.id === 0x53AB) { let id = 0; for (let i = e.body; i < e.end; i++) id = id * 256 + bytes[i]; return EBML_DROP.has(id); }
+        at = e.end;
+      }
+      return false;
+    };
+    let media = false, tracks = false;
+    const walk = (from, to) => {
+      for (let at = from; at < to;) {
+        const e = element(at, to);
+        if (e.id === EBML.cluster) media = true;
+        if (e.id === EBML.tracks) tracks = true;
+        if (EBML_DROP.has(e.id) || (e.id === EBML.seek && names(e))) empty(e);
+        else if (e.id === 0xEC) edit.fill(e.body, e.end);
+        else if (EBML_APPS.has(e.id)) edit.fill(e.body, e.end);
+        else if (e.id === EBML.segment || e.id === EBML.seekHead || e.id === EBML.info || e.id === EBML.tracks || e.id === EBML.track) walk(e.body, e.end);
+        // A cluster of unknown length: what follows is read as if it stood beside it.
+        at = e.open && e.id === EBML.cluster ? e.body : e.end;
+      }
+    };
+    let at = 0;
+    while (at < bytes.length) {
+      // Past the segment nothing is played.
+      if (tracks && media) break;
+      const e = element(at, bytes.length);
+      if (e.id !== EBML.header && e.id !== EBML.segment && e.id !== 0xEC) throw unreadableVideo();
+      if (e.id !== EBML.header) walk(e.at, e.end);
+      at = e.end;
+    }
+    if (!tracks || !media) throw unreadableVideo();
+    return { parts: edit.changed || at < bytes.length ? [bytes.subarray(0, at)] : null };
+  }
+
+  // What the file is by its own first bytes: a name and a type can be wrong.
+  function mediaKind(b) {
+    if (b[0] === 0xFF && b[1] === 0xD8) return 'image/jpeg';
+    if (PNG_SIGNATURE.every((x, i) => b[i] === x)) return 'image/png';
+    if (b.length >= 12 && fourCC(b, 0) === 'RIFF' && fourCC(b, 8) === 'WEBP') return 'image/webp';
+    if (b.length >= 16 && fourCC(b, 4) === 'ftyp') {
+      const brands = [];
+      for (let at = 8; at + 4 <= Math.min(be32(b, 0), b.length); at += at === 8 ? 8 : 4) brands.push(fourCC(b, at));
+      if (brands.some((x) => /^avi[fs]$/.test(x))) return 'image/avif';
+      return brands.some((x) => HEIC_BRANDS.has(x) || x === 'mif1' || x === 'msf1') ? 'image/heic' : 'video/mp4';
+    }
+    if (/^GIF8[79]a$/.test(String.fromCharCode(...b.subarray(0, 6)))) return 'image/gif';
+    if (b.length >= 4 && be32(b, 0) === EBML.header) return 'video/webm';
+    // An older MOV starts with any of these.
+    if (b.length >= 8 && /^(moov|mdat|wide|free|skip|pnot)$/.test(fourCC(b, 4))) return 'video/mp4';
+    return '';
+  }
+  const CLEANERS = { 'image/png': cleanPng, 'image/webp': cleanWebp, 'image/avif': cleanAvif, 'image/heic': cleanAvif, 'image/gif': cleanGif,
+    'video/mp4': cleanMp4, 'video/webm': cleanWebm };
+  // Types that must turn out to be one of the above, or the file is not what it says.
+  const CHECKED_TYPE = /^(image\/(jpeg|png|webp|avif|gif)|video\/(mp4|quicktime|x-m4v|3gpp2?|webm|x-matroska))$/;
+
+  // Returns the file without its private metadata. FAILS CLOSED: a file whose metadata cannot
   // be removed is not sent at all, because sending the location was the bug.
   async function stripPrivateMetadata(file) {
-    if (!file || file.type !== 'image/jpeg') return file;
+    if (!file || !/^(image|video)\//.test(file.type || '')) return file;
+    const kind = mediaKind(new Uint8Array(await file.slice(0, 64).arrayBuffer()));
+    if (!kind) {
+      if (CHECKED_TYPE.test(file.type)) throw file.type.startsWith('video/') ? unreadableVideo() : unreadablePhoto();
+      return file;
+    }
+    if (kind !== 'image/jpeg') {
+      const clean = CLEANERS[kind](new Uint8Array(await file.arrayBuffer()));
+      if (!clean.parts) return file;
+      if (clean.orientation > 1 && clean.orientation <= 8) {
+        const upright = clean.animated ? null : await redrawUpright(file, kind);
+        return upright || new File(clean.turn(clean.orientation), file.name, { type: file.type });
+      }
+      return new File(clean.parts, file.name, { type: file.type });
+    }
     const bytes = new Uint8Array(await file.arrayBuffer());
     const segs = jpegSegments(bytes);
-    if (!segs) throw new Error(t('This photo could not be read, so it was not uploaded.'));
+    if (!segs) throw unreadablePhoto();
     const priv = segs.filter((s) => PRIVATE_SEGMENTS.has(s.marker));
     if (!priv.length) return file;
     const orientation = priv.filter((s) => s.marker === 0xE1).reduce((o, s) => (o !== 1 ? o : exifOrientation(bytes, s)), 1);
@@ -6691,13 +7106,18 @@ window.SidecarCore = (function () {
   // Each live wrap opened: decrypted to self, parsed, and mapped into the composer's
   // shape. One that will not decrypt, does not parse, says a different kind inside than
   // its k tag, or is a shape this composer cannot continue is counted as unopenable.
-  async function openRelayDrafts(live, decrypt, selfPubkey) {
+  // `texts` (event id -> decrypted text) is what was opened before: an event never changes, so
+  // it is not decrypted again. One that failed is not in it and is tried again.
+  async function openRelayDrafts(live, decrypt, selfPubkey, texts = new Map()) {
     const opened = await Promise.all(live.map(async (ev) => {
       const d = tagValue(ev.tags, 'd');
       const k = Number(tagValue(ev.tags, 'k'));
       let inner = null;
-      let plain = null;
-      try { plain = await decrypt(ev.content); } catch (_) { plain = null; }
+      let plain = texts.has(ev.id) ? texts.get(ev.id) : null;
+      if (plain === null) {
+        try { plain = await decrypt(ev.content); } catch (_) { plain = null; }
+        if (typeof plain === 'string') texts.set(ev.id, plain);
+      }
       // Another client blanks a draft by encrypting nothing, which opens to an empty string:
       // a deleted draft, not one that cannot be opened.
       if (typeof plain === 'string' && !plain.trim()) return { blank: true, d, at: ev.created_at };
@@ -6905,6 +7325,14 @@ window.SidecarCore = (function () {
   function installRelayDrafts(io) {
     const known = new Map();    // pubkey -> private relays, once read
     const listed = new Map();   // pubkey -> the last list read back
+    // The drafts already decrypted, for one account at a time and in memory only. Replaced, not
+    // emptied, when Sidecar locks or the account changes, so a read still running then fills
+    // the one nobody holds.
+    let unsealed = { pubkey: '', texts: new Map() };
+    function forgetOpened() {
+      unsealed = { pubkey: '', texts: new Map() };
+      listed.clear();
+    }
     const nowSecs = () => Math.floor(Date.now() / 1000);
     const encrypt = (pubkey, plaintext) => io.call({ type: 'SIDECAR_OWNER_ENCRYPT', nip: 44, peer: pubkey, expectedPubkey: pubkey, plaintext });
     const decrypt = (pubkey, ciphertext) => io.call({ type: 'SIDECAR_OWNER_DECRYPT', nip: 44, peer: pubkey, expectedPubkey: pubkey, ciphertext });
@@ -7201,13 +7629,16 @@ window.SidecarCore = (function () {
     // each time it is asked for, since that is the whole point of asking.
     // opts.keep: the store keys open in a composer just now (see reconcileRelayDeletions).
     async function list(pubkey, opts) {
+      if (unsealed.pubkey !== pubkey) unsealed = { pubkey, texts: new Map() };
+      const mine = unsealed;
       const { pr, relays } = await draftRelays(pubkey, true);
       // Nothing to read from: no private list and no write relays, or none that answered.
       if (!relays.length) return { status: pr.status === 'ok' ? 'unreachable' : pr.status };
       const { events, answered } = await queryDraftWraps(relays, pubkey);
       if (!answered) return { status: 'unreachable', relays };
       const { live, blanks, otherKinds, otherKindCounts } = liveRelayDrafts(events, pubkey, nowSecs());
-      const opened = await openRelayDrafts(live, (c) => decrypt(pubkey, c), pubkey);
+      const opened = await openRelayDrafts(live, (c) => decrypt(pubkey, c), pubkey, mine.texts);
+      for (const id of mine.texts.keys()) if (!live.some((ev) => ev.id === id)) mine.texts.delete(id);
       // DELETED ELSEWHERE: the blanks, plain and encrypted, and the NIP-09 deletions naming a
       // d a local copy points at. A relay that honors a kind 5 drops the wrap and keeps the
       // kind 5, so that is all there is to read for a draft deleted that way.
@@ -7246,7 +7677,7 @@ window.SidecarCore = (function () {
       }
       const unopenable = opened.unopenable;
       const out = { status: 'ok', relays, items, otherKinds, otherKindCounts, unopenable, reconciled };
-      listed.set(pubkey, out);
+      if (mine === unsealed) listed.set(pubkey, out);
       return out;
     }
 
@@ -7314,7 +7745,7 @@ window.SidecarCore = (function () {
     }
 
     return {
-      privateRelays, draftRelays, setUp, relayListStatus, relayListOffer, publishRelayList, save, saveEntry, blank, forget, list, adopt,
+      privateRelays, draftRelays, setUp, relayListStatus, relayListOffer, publishRelayList, save, saveEntry, blank, forget, list, adopt, forgetOpened,
       lastList: (pubkey) => listed.get(pubkey) || null,
     };
   }
@@ -7559,6 +7990,12 @@ window.SidecarCore = (function () {
   //   - <= 640px: fixed bottom sheet with dim backdrop, grabber handle, and 48px touch rows
   // Active modifiers (NSFW, PoW, optional host schedule) surface as removable status chips
   // and light a small accent dot on the `•••` button.
+  //
+  // THE SEND COUNTDOWN HAS A BUTTON OF ITS OWN, waitBtn, for the caller to seat beside Post: a
+  // clock and the seconds Post will wait, or the clock alone when it won't. Inside `•••` nothing
+  // on screen said so until Post was pressed and didn't send. It opens the same surface with only
+  // that setting in it. A saved setting rather than a choice for this post, so it is quiet text:
+  // no chip, no dot on `•••`.
   function buildMoreOptionsMenu(opts) {
     const btn = composeToolBtn('more', t('More options'));
     btn.classList.add('compose-more-btn', 'compose-more-options');
@@ -7575,6 +8012,52 @@ window.SidecarCore = (function () {
     // A layer on its way out: inert and already unlabeled, removed when its transition ends.
     let closingLayer = null;
     let countdownState = { on: true, secs: NOTE_COUNTDOWN_DEFAULT };
+    // Which of the two is open, and the button it hangs from.
+    let view = 'main';
+    let anchor = btn;
+
+    const waitBtn = h('button', {
+      type: 'button', className: 'compose-wait is-loading',
+      'aria-haspopup': 'dialog', 'aria-expanded': 'false',
+    });
+    waitBtn.addEventListener('click', () => open('countdown'));
+    function paintWait() {
+      const { on, secs } = countdownState;
+      waitBtn.replaceChildren(icon('clock'), ...(on ? [h('span', { textContent: I18N.fmtNum(secs) + 's' })] : []));
+      waitBtn.title = on ? t('Send countdown: {{seconds}}s', { seconds: I18N.fmtNum(secs) }) : t('Send countdown: off');
+      waitBtn.setAttribute('aria-label', waitBtn.title);
+      // A scheduled post goes out at its time, with nothing to wait for.
+      waitBtn.classList.toggle('hidden', !!getScheduledAt());
+    }
+    function takeCountdown(cd) {
+      if (!cd) return;
+      const next = { on: !!cd.on, secs: NOTE_COUNTDOWN_PRESETS.includes(cd.secs) ? cd.secs : NOTE_COUNTDOWN_DEFAULT };
+      const same = next.on === countdownState.on && next.secs === countdownState.secs;
+      countdownState = next;
+      paintWait();
+      if (!same && isOpen && view === 'countdown') paintBody();
+    }
+    // Asked for again whenever the setting could have moved: here, in Settings, or in the other
+    // composer. Not drawn until the first answer, so it never shows a number it has to correct.
+    // An answer that a later tap or question has overtaken is dropped: it would put the old value
+    // back on the clock. Taps are saved one after another, then the setting is read once more.
+    let asked = 0;
+    let saving = 0;
+    let saves = Promise.resolve();
+    function readCountdown() {
+      if (!opts.getCountdown) return;
+      const mine = ++asked;
+      Promise.resolve(opts.getCountdown()).then((cd) => { if (mine === asked && !saving) takeCountdown(cd); }).catch(() => {})
+        .then(() => waitBtn.classList.remove('is-loading'));
+    }
+    function setCountdown(patch) {
+      countdownState = { ...countdownState, ...patch };
+      paintWait();
+      paintBody();
+      asked++;
+      saving++;
+      saves = saves.then(() => opts.setCountdown(patch)).catch(() => {}).then(() => { if (!--saving) readCountdown(); });
+    }
 
     const getSensitive = () => !!(opts.getSensitive && opts.getSensitive());
     const getPow = () => (opts.getPow ? opts.getPow() : { on: false, bits: POW_DEFAULT_BITS });
@@ -7620,6 +8103,7 @@ window.SidecarCore = (function () {
     function paintStatus() {
       keepingFocus(chips, paintChips, () => (btn.isConnected ? btn : null));
     }
+    const chipLabel = (text) => h('span', { className: 'compose-opt-chip-label', textContent: text });
     function paintChips() {
       const sensitive = getSensitive();
       const pow = getPow();
@@ -7634,7 +8118,7 @@ window.SidecarCore = (function () {
         const chip = h('span', { className: 'compose-opt-chip is-nsfw' }, [
           h('button', { type: 'button', className: 'compose-opt-chip-main', onclick: () => open() }, [
             icon('eye-off'),
-            h('span', { textContent: t('Sensitive (NSFW)') }),
+            chipLabel(t('Sensitive (NSFW)')),
           ]),
           h('button', {
             type: 'button', className: 'compose-opt-chip-x',
@@ -7648,7 +8132,7 @@ window.SidecarCore = (function () {
         const chip = h('span', { className: 'compose-opt-chip is-pow' }, [
           h('button', { type: 'button', className: 'compose-opt-chip-main', onclick: () => open() }, [
             icon('pickaxe'),
-            h('span', { textContent: t('PoW {{bits}}b', { bits: I18N.fmtNum(pow.bits) }) }),
+            chipLabel(t('PoW {{bits}}b', { bits: I18N.fmtNum(pow.bits) })),
           ]),
           h('button', {
             type: 'button', className: 'compose-opt-chip-x',
@@ -7662,7 +8146,7 @@ window.SidecarCore = (function () {
         const chip = h('span', { className: 'compose-opt-chip is-schedule' }, [
           h('button', { type: 'button', className: 'compose-opt-chip-main', onclick: () => opts.scheduler.open() }, [
             icon('calendar'),
-            h('span', { textContent: formatScheduled(scheduledAt) }),
+            chipLabel(formatScheduled(scheduledAt)),
           ]),
           h('button', {
             type: 'button', className: 'compose-opt-chip-x',
@@ -7672,8 +8156,45 @@ window.SidecarCore = (function () {
         ]);
         list.push(chip);
       }
+      // Folded, a pill is its icon: the words stay as its name and its tooltip.
+      for (const chip of list) {
+        const main = chip.firstChild;
+        main.title = main.textContent;
+        main.setAttribute('aria-label', main.textContent);
+      }
       chips.replaceChildren(...list);
       chips.classList.toggle('hidden', !list.length);
+      fitChips();
+    }
+    // THE PILLS KEEP TO ONE LINE. A second one pushed everything under it down the page, so
+    // when they don't fit they give up their words, then their × (tapping the icon still opens
+    // the setting). Crowded is more than one line of pills, or, where they share the tools'
+    // row, pills under the tools.
+    function fitChips() {
+      delete chips.dataset.fold;
+      const list = [...chips.children];
+      if (!list.length || !chips.getClientRects().length) return; // not on screen: fitted once it is
+      const crowded = () => {
+        const first = list[0].getBoundingClientRect();
+        return list[list.length - 1].getBoundingClientRect().top >= first.bottom
+          || (btn.parentNode === chips.parentNode && first.top >= btn.getBoundingClientRect().bottom);
+      };
+      for (const fold of ['1', '2']) {
+        if (!crowded()) return;
+        chips.dataset.fold = fold;
+      }
+    }
+    // Again when the pills first show, and whenever the row they are in changes width.
+    if (window.ResizeObserver) {
+      let queued = false;
+      let row = null;
+      const ro = new ResizeObserver(() => {
+        if (chips.parentNode && chips.parentNode !== row) { row = chips.parentNode; ro.observe(row); }
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(() => { queued = false; fitChips(); });
+      });
+      ro.observe(chips);
     }
 
     function iosSwitch(checked, disabled, label, onToggle) {
@@ -7701,9 +8222,9 @@ window.SidecarCore = (function () {
         panelEl.style.right = '';
         return;
       }
-      const r = btn.getBoundingClientRect();
+      const r = anchor.getBoundingClientRect();
       const pad = 12;
-      const w = Math.min(352, window.innerWidth - pad * 2);
+      const w = Math.min(view === 'countdown' ? 320 : 352, window.innerWidth - pad * 2);
       // Toward the side with room, whatever the direction: the panel's ⋯ ends its row, so the
       // popover hangs back from its far edge; the full-size composer's sits among the tools at
       // the row's start, and hung back from there it reached out past the card.
@@ -7730,7 +8251,52 @@ window.SidecarCore = (function () {
 
     function paintBody() {
       if (!panelEl) return;
-      keepingFocus(panelEl, buildBody, () => focusableIn(panelEl)[0] || panelEl);
+      keepingFocus(panelEl, view === 'countdown' ? buildCountdown : buildBody, () => focusableIn(panelEl)[0] || panelEl);
+    }
+    function fillPanel(title, rows) {
+      const grabber = h('div', { className: 'compose-more-grabber', 'aria-hidden': 'true' });
+      const head = h('div', { className: 'compose-more-head' }, [
+        h('span', { className: 'compose-more-title', textContent: title }),
+        h('button', {
+          type: 'button', className: 'compose-more-close',
+          title: t('Close'), 'aria-label': t('Close'),
+          onclick: () => close(),
+        }, [icon('x')]),
+      ]);
+      panelEl.replaceChildren(grabber, head, h('div', { className: 'compose-more-list' }, rows));
+      positionSurface();
+    }
+    // The clock's own surface: the account's countdown setting, the one in Settings too.
+    function buildCountdown() {
+      const { on, secs } = countdownState;
+      const toggle = () => setCountdown({ on: !countdownState.on });
+      const block = h('div', { className: 'compose-more-group', 'data-option': 'countdown' }, [
+        h('div', { className: 'compose-more-row compose-more-toggle-row', onclick: toggle }, [
+          h('span', { className: 'compose-more-ico', 'aria-hidden': 'true' }, [icon('clock')]),
+          h('span', { className: 'compose-more-copy' }, [
+            h('strong', { textContent: t('Wait before posting') }),
+            h('span', {
+              textContent: on
+                ? t('You have {{seconds}}s to cancel.', { seconds: I18N.fmtNum(secs) })
+                : t('Posts immediately when you press Post'),
+            }),
+          ]),
+          iosSwitch(on, false, t('Wait before posting'), toggle),
+        ]),
+      ]);
+      if (on) {
+        block.append(h('div', { className: 'compose-more-pills', role: 'group', 'aria-label': t('Send countdown') },
+          NOTE_COUNTDOWN_PRESETS.map((n) => h('button', {
+            type: 'button',
+            className: 'compose-more-pill' + (secs === n ? ' is-active' : ''),
+            'aria-pressed': secs === n ? 'true' : 'false',
+            'data-countdown-secs': String(n),
+            textContent: I18N.fmtNum(n) + 's',
+            onclick: (e) => { e.stopPropagation(); setCountdown({ on: true, secs: n }); },
+          }))
+        ));
+      }
+      fillPanel(t('Send countdown'), [block]);
     }
     function buildBody() {
       const sensitive = getSensitive();
@@ -7814,49 +8380,7 @@ window.SidecarCore = (function () {
         ]));
       }
 
-      // 4. Send countdown (backed by Sidecar's post countdown setting).
-      if (opts.getCountdown && opts.setCountdown) {
-        const toggleCd = () => {
-          const nextOn = !countdownState.on;
-          countdownState = { ...countdownState, on: nextOn };
-          paintBody();
-          Promise.resolve(opts.setCountdown({ on: nextOn })).catch(() => {});
-        };
-        const cdBlock = h('div', { className: 'compose-more-group', 'data-option': 'countdown' }, [
-          h('div', { className: 'compose-more-row compose-more-toggle-row', onclick: toggleCd }, [
-            h('span', { className: 'compose-more-ico', 'aria-hidden': 'true' }, [icon('clock')]),
-            h('span', { className: 'compose-more-copy' }, [
-              h('strong', { textContent: t('Send countdown') }),
-              h('span', {
-                textContent: countdownState.on
-                  ? t('Wait {{secs}}s before sending', { secs: I18N.fmtNum(countdownState.secs) })
-                  : t('Posts immediately when you press Post'),
-              }),
-            ]),
-            iosSwitch(countdownState.on, false, t('Send countdown'), toggleCd),
-          ]),
-        ]);
-        if (countdownState.on) {
-          cdBlock.append(h('div', { className: 'compose-more-pills', role: 'group', 'aria-label': t('Send countdown') },
-            NOTE_COUNTDOWN_PRESETS.map((secs) => h('button', {
-              type: 'button',
-              className: 'compose-more-pill' + (countdownState.secs === secs ? ' is-active' : ''),
-              'aria-pressed': countdownState.secs === secs ? 'true' : 'false',
-              'data-countdown-secs': String(secs),
-              textContent: I18N.fmtNum(secs) + 's',
-              onclick: (e) => {
-                e.stopPropagation();
-                countdownState = { on: true, secs };
-                paintBody();
-                Promise.resolve(opts.setCountdown({ on: true, secs })).catch(() => {});
-              },
-            }))
-          ));
-        }
-        rows.push(cdBlock);
-      }
-
-      // 5. Sidepanel handoff to the full-size tab for Polls, articles and recipes.
+      // 4. Sidepanel handoff to the full-size tab for Polls, articles and recipes.
       if (opts.onExpand && !poll) {
         rows.push(h('button', {
           type: 'button', className: 'compose-more-row compose-more-action',
@@ -7872,18 +8396,7 @@ window.SidecarCore = (function () {
         ]));
       }
 
-      const grabber = h('div', { className: 'compose-more-grabber', 'aria-hidden': 'true' });
-      const head = h('div', { className: 'compose-more-head' }, [
-        h('span', { className: 'compose-more-title', textContent: t('More options') }),
-        h('button', {
-          type: 'button', className: 'compose-more-close',
-          title: t('Close'), 'aria-label': t('Close'),
-          onclick: () => close(),
-        }, [icon('x')]),
-      ]);
-      const list = h('div', { className: 'compose-more-list' }, rows);
-      panelEl.replaceChildren(grabber, head, list);
-      positionSurface();
+      fillPanel(t('More options'), rows);
     }
 
     // FOCUS STAYS IN THE DIALOG, as in Memeify: it is aria-modal, and it sits on the body,
@@ -7913,8 +8426,9 @@ window.SidecarCore = (function () {
       if (!isOpen || !panelEl) return;
       if (e && e.target && e.target.nodeType && panelEl.contains(e.target)) return;
       if (window.innerWidth <= 640) return;
-      const r = btn.getBoundingClientRect();
-      const dock = document.querySelector('.compose-dock.is-docked');
+      const r = anchor.getBoundingClientRect();
+      // The clock rides on the floating bar; ••• can be behind it.
+      const dock = anchor.closest('.compose-dock') ? null : document.querySelector('.compose-dock.is-docked');
       const visibleBottom = dock ? Math.min(window.innerHeight, dock.getBoundingClientRect().top) : window.innerHeight;
       if ((r.width === 0 && r.height === 0) || r.bottom <= 0 || r.top >= visibleBottom) {
         close({ focusTrigger: false });
@@ -7926,14 +8440,14 @@ window.SidecarCore = (function () {
     function close({ focusTrigger = true } = {}) {
       if (!isOpen) return;
       isOpen = false;
-      btn.setAttribute('aria-expanded', 'false');
+      anchor.setAttribute('aria-expanded', 'false');
       document.removeEventListener('keydown', onKeyDown, true);
       document.removeEventListener('focusin', onFocusIn, true);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('scroll', onScroll, true);
       if (layer) leave(layer);
       layer = null; panelEl = null;
-      if (focusTrigger && btn.isConnected) btn.focus();
+      if (focusTrigger && anchor.isConnected) anchor.focus();
     }
 
     // THE WAY OUT IS ANIMATED TOO. The layer stays for its transition, but as nothing: inert,
@@ -7962,17 +8476,23 @@ window.SidecarCore = (function () {
       setTimeout(done, Math.ceil(secs * 1000) + 60);
     }
 
-    function open() {
-      if (isOpen) { close(); return; }
+    function open(which = 'main') {
+      if (isOpen) {
+        const same = view === which;
+        close();
+        if (same) return;
+      }
       if (opts.onOpen) opts.onOpen();
+      view = which;
+      anchor = which === 'countdown' ? waitBtn : btn;
       isOpen = true;
-      btn.setAttribute('aria-expanded', 'true');
+      anchor.setAttribute('aria-expanded', 'true');
       const backdrop = h('div', { className: 'compose-more-backdrop', onclick: () => close() });
       panelEl = h('div', {
-        className: 'compose-more-surface',
+        className: 'compose-more-surface' + (view === 'countdown' ? ' is-countdown' : ''),
         role: 'dialog',
         'aria-modal': 'true',
-        'aria-label': t('More options'),
+        'aria-label': view === 'countdown' ? t('Send countdown') : t('More options'),
         tabIndex: -1,
       });
       // One that is still leaving goes now, so there is only ever one menu to find.
@@ -7987,15 +8507,7 @@ window.SidecarCore = (function () {
       document.addEventListener('focusin', onFocusIn, true);
       window.addEventListener('resize', onResize);
       window.addEventListener('scroll', onScroll, { capture: true, passive: true });
-      if (opts.getCountdown) {
-        Promise.resolve(opts.getCountdown()).then((cd) => {
-          if (!cd) return;
-          const next = { on: !!cd.on, secs: NOTE_COUNTDOWN_PRESETS.includes(cd.secs) ? cd.secs : NOTE_COUNTDOWN_DEFAULT };
-          if (next.on === countdownState.on && next.secs === countdownState.secs) return;
-          countdownState = next;
-          if (isOpen) paintBody();
-        }).catch(() => {});
-      }
+      if (view === 'countdown') readCountdown();
       requestAnimationFrame(() => {
         if (!panelEl) return;
         const first = panelEl.querySelector('button:not(:disabled)');
@@ -8005,12 +8517,15 @@ window.SidecarCore = (function () {
 
     function paint() {
       paintStatus();
+      paintWait();
       if (isOpen) paintBody();
     }
 
     btn.addEventListener('click', () => open());
     paintStatus();
-    return { btn, chips, paint, open, close, isOpen: () => isOpen };
+    paintWait();
+    readCountdown();
+    return { btn, waitBtn, readCountdown, chips, paint, open, close, isOpen: () => isOpen };
   }
 
   function buildPollEditor(d) {
@@ -8129,11 +8644,11 @@ window.SidecarCore = (function () {
       if (d.poll().ends.kind === 'at' && d.poll().ends.at) {
         // datetime-local wants local wall time with no zone, which is what an author
         // picked in the first place; toISOString would shift it by the offset.
-        const d = new Date(d.poll().ends.at * 1000);
+        const when = new Date(d.poll().ends.at * 1000);
         const pad = (n) => String(n).padStart(2, '0');
         custom.value =
-          d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
-          'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+          when.getFullYear() + '-' + pad(when.getMonth() + 1) + '-' + pad(when.getDate()) +
+          'T' + pad(when.getHours()) + ':' + pad(when.getMinutes());
       }
       custom.addEventListener('change', () => {
         const at = custom.value ? Math.floor(new Date(custom.value).getTime() / 1000) : 0;
@@ -9165,8 +9680,9 @@ window.SidecarCore = (function () {
       const titleTag = (ev.tags || []).find((t) => t[0] === 'title');
       const text = (titleTag && titleTag[1]) || ev.content || '';
       const body = h('div', { className: 'embed-body' });
-      renderNoteText(body, text, 280, { held });
       el.append(head, body);
+      if (held) renderNoteText(body, text, 280, { held }); // no link card either: see renderNotePreview
+      else renderQuotedText(body, text, 280);
     }
     deps.fetchPreviewProfile(ev.pubkey).then((p) => {
       if (!p) return;
@@ -9284,7 +9800,7 @@ window.SidecarCore = (function () {
     // A note's text, clipped at QUOTE_BLOCK_CAP with Show more.
     const paintText = (ev) => {
       const titleTag = (ev.tags || []).find((tg) => tg[0] === 'title');
-      const full = (titleTag && titleTag[1]) || ev.content || '';
+      let full = (titleTag && titleTag[1]) || ev.content || '';
       let open = quoteOpen.has(ref);
       let clipped = false;
       const toggle = h('button', { className: 'show-toggle', type: 'button' });
@@ -9305,11 +9821,24 @@ window.SidecarCore = (function () {
       paint();
       // The control and the fade only when something was cut, after layout, because
       // scrollHeight is 0 until it has one.
-      requestAnimationFrame(() => {
-        clipped = body.scrollHeight > body.clientHeight + 1 || full.length > QUOTE_BLOCK_CAP;
-        if (!clipped && !open) return;
+      const measure = () => {
+        // Measured closed: an open block scrolls at a taller height.
+        block.classList.remove('is-open');
+        // Links and mentions don't count toward the cap (see renderNoteText).
+        const words = full.replace(/https?:\/\/[^\s]+|(?:nostr:)?(?:npub|nprofile|note|nevent|naddr)1[0-9a-z]{50,}/gi, '');
+        clipped = body.scrollHeight > body.clientHeight + 1 || words.length > QUOTE_BLOCK_CAP;
+        block.classList.toggle('is-open', open);
         block.classList.toggle('is-clipped', !open && clipped);
-        block.append(toggle);
+        if (clipped) body.after(toggle);
+        else toggle.remove();
+      };
+      requestAnimationFrame(measure);
+      quotedLinkCard(full).then((found) => {
+        if (!found) return;
+        full = found.text;
+        paint();
+        block.append(found.card);
+        requestAnimationFrame(measure);
       });
     };
 
@@ -9323,16 +9852,53 @@ window.SidecarCore = (function () {
     return block;
   }
 
-  const ogCache = new Map(); // url → { title, description, image, site } | null
+  const ogCache = new Map(); // url → Promise<{ title, description, image, site } | null>
 
-  async function fetchOgMeta(url) {
-    if (ogCache.has(url)) return ogCache.get(url);
-    ogCache.set(url, null); // mark in-flight so parallel calls don't double-fetch
-    try {
-      const meta = await deps.call({ type: 'SIDECAR_FETCH_OG', url });
-      ogCache.set(url, meta);
-      return meta;
-    } catch (_) { return null; }
+  // The promise is what is kept, so a block redrawn while its link is still loading
+  // waits for the same answer instead of being told there is none.
+  function fetchOgMeta(url) {
+    if (!ogCache.has(url)) {
+      ogCache.set(url, new Promise((done) => done(deps.call({ type: 'SIDECAR_FETCH_OG', url }))).catch(() => null));
+    }
+    return ogCache.get(url);
+  }
+
+  // The card for the first web page a quoted note links to, and the note's text to show
+  // above it: a link that ends the note is dropped, since the card says the same.
+  // Null when there is no page or nothing is known about it.
+  async function quotedLinkCard(text) {
+    const prose = text.replace(/```[\s\S]*?```|`[^`\n]+`/g, ' ');
+    const link = (prose.match(/https:\/\/[^\s]+/g) || []).find((u) => !IMG_EXT.test(u) && !VID_EXT.test(u));
+    if (!link) return null;
+    // Punctuation after the link isn't part of it, nor is a bracket opened before it.
+    let url = link.replace(/[.,!?;:'"]+$/, '');
+    const extra = (close, open) => url.endsWith(close) && url.split(close).length > url.split(open).length;
+    let bracketed = false;
+    while (extra(')', '(') || extra(']', '[')) {
+      bracketed = true;
+      url = url.slice(0, -1).replace(/[.,!?;:'"]+$/, '');
+    }
+    const meta = await fetchOgMeta(url);
+    if (!meta) return null;
+    const card = h('a', { className: 'link-card' });
+    renderLinkCard(card, url, meta);
+    const whole = text.trimEnd();
+    return { card, text: !bracketed && whole.endsWith(link) ? whole.slice(0, -link.length).trimEnd() : text };
+  }
+
+  // A quoted note's text, with its link's card under it once that is known.
+  function renderQuotedText(body, text, maxLen, painted) {
+    const paint = (shown) => {
+      body.innerHTML = '';
+      renderNoteText(body, shown, maxLen);
+      if (painted) painted();
+    };
+    paint(text);
+    quotedLinkCard(text).then((found) => {
+      if (!found || !body.parentNode) return;
+      if (found.text !== text) paint(found.text);
+      body.after(found.card);
+    });
   }
 
   function decodeHtml(s) {

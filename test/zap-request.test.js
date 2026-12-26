@@ -133,7 +133,7 @@ test('A SENT ZAP IS RECORDED IN WALLET HISTORY', () => {
 
 test('the fee comes from the payment result, not guessed', () => {
   const sheet = stripComments(lift('async function openProfileSheet('));
-  assert.match(sheet, /const res = await client\.payInvoice\(invoice\)/, 'the pay result is discarded');
+  assert.match(sheet, /const res = await payInvoiceSurely\(client, invoice\)/, 'the pay result is discarded');
   assert.match(sheet, /feeMsat: res && res\.fees_paid/, 'the fee is not taken from the payment result');
 });
 

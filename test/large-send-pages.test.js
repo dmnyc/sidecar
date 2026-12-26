@@ -144,6 +144,7 @@ test('sidepanel clampLargeSendSats and largeSendGate honor the user setting', ()
   const env = new Function(`
     const LARGE_SEND_SATS = 5000;
     const LARGE_SEND_WINDOW_MS = 15000;
+    const LARGE_SEND_SOONEST_MS = 0;
     const MAX_PAY_SATS = 99999999;
     const overPayLimitText = () => 'over';
     let largeSendSats = null;
