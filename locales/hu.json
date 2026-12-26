@@ -3043,5 +3043,6 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Leválasztva. Itt: {{host}} váltson erre: {{name}}, vagy jelentkezzen be vele.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "A kliensek továbbra is azt a fiókot használják, amellyel bejelentkezett. Váltson fiókot a webhelyen, vagy jelentkezzen be ott újra. Egyes webhelyeknél elég az újratöltés.",
   "On {{host}}, switch to {{name}} or sign in with it.": "Itt: {{host}} váltson erre: {{name}}, vagy jelentkezzen be vele.",
-  "Describe this for people who can’t see it.": "Írja le azoknak, akik nem látják."
+  "Describe this for people who can’t see it.": "Írja le azoknak, akik nem látják.",
+  "You need an email address to sign up.": "A regisztrációhoz e-mail-cím szükséges."
 }

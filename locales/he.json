@@ -3150,5 +3150,6 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "נותק. ב-{{host}}, עברו אל {{name}} או התחברו עם החשבון הזה.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "לקוחות ממשיכים להשתמש בחשבון שאיתו התחברתם. החליפו חשבון באתר או התחברו שם שוב. באתרים מסוימים מספיק לטעון מחדש.",
   "On {{host}}, switch to {{name}} or sign in with it.": "ב-{{host}}, עברו אל {{name}} או התחברו עם החשבון הזה.",
-  "Describe this for people who can’t see it.": "תארו את זה למי שלא יכול לראות."
+  "Describe this for people who can’t see it.": "תארו את זה למי שלא יכול לראות.",
+  "You need an email address to sign up.": "כדי להירשם צריך כתובת אימייל."
 }

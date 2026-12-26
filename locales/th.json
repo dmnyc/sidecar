@@ -2936,5 +2936,6 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "แยกออกแล้ว บน {{host}} ให้สลับไปที่ {{name}} หรือลงชื่อเข้าใช้ด้วยบัญชีนั้น",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "ไคลเอนต์จะใช้บัญชีที่ล็อกอินไว้ต่อไป สลับบัญชีบนไซต์หรือลงชื่อเข้าใช้ที่นั่นอีกครั้ง บางไซต์แค่โหลดใหม่ก็พอ",
   "On {{host}}, switch to {{name}} or sign in with it.": "บน {{host}} ให้สลับไปที่ {{name}} หรือลงชื่อเข้าใช้ด้วยบัญชีนั้น",
-  "Describe this for people who can’t see it.": "อธิบายสิ่งนี้สำหรับผู้ที่มองไม่เห็น"
+  "Describe this for people who can’t see it.": "อธิบายสิ่งนี้สำหรับผู้ที่มองไม่เห็น",
+  "You need an email address to sign up.": "ต้องใช้อีเมลในการสมัคร"
 }

@@ -3257,5 +3257,6 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Odłączono. W {{host}} przełącz się na {{name}} lub zaloguj się na to konto.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "Aplikacje klienckie nadal używają konta, na które się zalogowano. Przełącz konto w witrynie lub zaloguj się tam ponownie. Niektóre witryny wystarczy odświeżyć.",
   "On {{host}}, switch to {{name}} or sign in with it.": "W {{host}} przełącz się na {{name}} lub zaloguj się na to konto.",
-  "Describe this for people who can’t see it.": "Opisz to dla osób, które tego nie widzą."
+  "Describe this for people who can’t see it.": "Opisz to dla osób, które tego nie widzą.",
+  "You need an email address to sign up.": "Do rejestracji potrzebny jest adres e-mail."
 }
