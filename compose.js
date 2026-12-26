@@ -1611,7 +1611,7 @@
     if (postPubkey && !(state.accounts || []).some((a) => a.pubkey === postPubkey)) postPubkey = state.activePubkey;
     // The article and recipe forms (longform.js) keep a draft per account too.
     if (moved) document.dispatchEvent(new CustomEvent('sidecar-account', { detail: state.activePubkey }));
-    if (moved) postPubkey = state.activePubkey;
+    if (moved) { postPubkey = state.activePubkey; relayDrafts.forgetOpened(); }
     paintWho();
     paintLocked();
     if (!moved) return;
@@ -1665,6 +1665,13 @@
     // Media alone is a postable note, the same as in the panel: an image with no caption
     // is a thing people post. The button itself is decided in one place.
     paintPostButton();
+  }
+
+  // The clock beside Post follows the setting when Settings or the panel's composer changes it.
+  function followCountdown(menu) {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === 'local' && changes.sidecar_settings) menu.readCountdown();
+    });
   }
 
   // THE LAST LOOK BEFORE IT GOES OUT, if the account asked for one.
@@ -2589,7 +2596,10 @@
     window.addEventListener('scroll', placeDock, { capture: true, passive: true });
     window.addEventListener('resize', placeDock);
     // Typing grows the note and moves the footer without any scroll at all.
-    if (window.ResizeObserver) new ResizeObserver(soon).observe(document.querySelector('.compose-sheet'));
+    if (window.ResizeObserver) {
+      new ResizeObserver(soon).observe(document.querySelector('.compose-sheet'));
+      new ResizeObserver(fitDockStrip).observe($('compose-dock-strip'));
+    }
     // THE LINE BEING WRITTEN STAYS ABOVE THE DOCK. The browser follows the caret to the
     // bottom of the window and no further (scroll-padding does not reach it), which is
     // exactly where the dock sits. After each move of the caret, the page is nudged up by
@@ -2619,6 +2629,21 @@
     if (!r.height) return;
     const limit = $('compose-dock').getBoundingClientRect().top - 12;
     if (r.bottom > limit) window.scrollBy(0, Math.ceil(r.bottom - limit));
+  }
+  // Only whole pictures: when some don't fit, the last that does is dimmed and says how many
+  // more there are. The strip's own width is all it depends on, so watching that covers the
+  // window, docking, and anything beside it changing size.
+  function fitDockStrip() {
+    const strip = $('compose-dock-strip');
+    const room = strip.clientWidth;
+    if (!room) return; // not docked, so not laid out
+    const tiles = [...strip.children];
+    const fits = Math.max(1, Math.floor((room + 6) / (44 + 6))); // 44px each, 6px between
+    tiles.forEach((tile, i) => {
+      tile.hidden = i >= fits;
+      if (i === fits - 1 && tiles.length > fits) tile.dataset.more = '+' + I18N.fmtNum(tiles.length - fits);
+      else delete tile.dataset.more;
+    });
   }
   // The strip the dock shows: every attachment at 56px, in the note's order. A tap takes
   // you to the full-size strip. Hidden from assistive tech, which has that strip already.
@@ -2650,6 +2675,7 @@
     }
     watchDock();
     placeDock();
+    fitDockStrip();
   }
 
   function renderThumbs() {
@@ -3041,6 +3067,8 @@
     repaintPow = () => moreMenu.paint();
     closeMoreMenu = moreMenu.close;
     moreMenu.chips.id = 'compose-opt-chips';
+    $('compose-post').before(moreMenu.waitBtn);
+    followCountdown(moreMenu);
     repaintPow();
 
     pollEditor = SC.buildPollEditor({
@@ -3466,6 +3494,7 @@
       if (!msg || msg.type !== 'SIDECAR_EVENT') return;
       if (msg.event !== 'locked' && msg.event !== 'unlocked') return;
       if (state) state.locked = msg.event === 'locked';
+      if (msg.event === 'locked') relayDrafts.forgetOpened();
       paintLocked();
       if (msg.event === 'unlocked') {
         toast(t('Unlocked. Your draft is still here.'), 'success');

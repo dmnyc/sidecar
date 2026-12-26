@@ -416,13 +416,30 @@
 
   // Popup-local, NO-NETWORK "formatted" render. The side panel uses the composer's
   // real renderer (resolving @names + fetching embeds from relays); the popup has no
-  // relay/profile access, so here we only do what's free: inline media, linkify URLs,
+  // relay/profile access, so here we only do what's free: media on request, linkify URLs,
   // preserve line breaks, and show mentions/embeds as compact tokens (names and embed
   // cards are NOT resolved — that would mean the signing prompt hitting relays).
   const LN_RE = /(https?:\/\/[^\s]+)|(?:nostr:)?(npub1[0-9a-z]{58}|nprofile1[0-9a-z]{50,}|note1[0-9a-z]{58}|nevent1[0-9a-z]{50,}|naddr1[0-9a-z]{50,})/gi;
   const LN_IMG = /\.(?:jpg|jpeg|png|gif|webp|avif)(?:\?\S*)?$/i;
   const LN_VID = /\.(?:mp4|mov|webm|m3u8)(?:\?\S*)?$/i;
-  function renderLightNote(container, text) {
+  // A site wrote this note, so its pictures and videos load when asked for: fetching one
+  // would tell its host that the card is open, and from where. `shown` remembers what was
+  // opened, so a redraw keeps it open. The panel's twin is heldMedia in composer-core.js.
+  function heldMedia(url, isVideo, make, shown) {
+    if (shown.has(url)) return make();
+    const b = document.createElement('button');
+    b.className = 'note-media-held'; b.type = 'button'; b.title = url;
+    b.textContent = isVideo ? t('Show video') : t('Show image');
+    b.addEventListener('click', () => {
+      shown.add(url);
+      const el = make();
+      el.tabIndex = -1; // the button had the focus, and it is going
+      b.replaceWith(el);
+      el.focus({ preventScroll: true });
+    });
+    return b;
+  }
+  function renderLightNote(container, text, shown) {
     let last = 0, m;
     LN_RE.lastIndex = 0;
     const flush = (s) => { if (s) container.appendChild(document.createTextNode(s)); };
@@ -432,13 +449,13 @@
         const url = m[1];
         if (LN_IMG.test(url)) {
           const im = document.createElement('img');
-          im.className = 'ev-media'; im.referrerPolicy = 'no-referrer'; im.loading = 'lazy'; im.src = url;
+          im.className = 'ev-media'; im.referrerPolicy = 'no-referrer';
           im.onerror = () => im.replaceWith(document.createTextNode(url));
-          container.appendChild(im);
+          container.appendChild(heldMedia(url, false, () => { im.src = url; return im; }, shown));
         } else if (LN_VID.test(url)) {
           const v = document.createElement('video');
-          v.className = 'ev-media'; v.controls = true; v.src = url;
-          container.appendChild(v);
+          v.className = 'ev-media'; v.controls = true; v.referrerPolicy = 'no-referrer';
+          container.appendChild(heldMedia(url, true, () => { v.src = url; return v; }, shown));
         } else {
           const a = document.createElement('a');
           a.href = url; a.target = '_blank'; a.rel = 'noreferrer noopener'; a.textContent = url;
@@ -528,12 +545,13 @@
     const LABEL = { formatted: t('Formatted'), raw: t('Raw'), json: 'JSON' };
     let mode = modes[0];
     let expanded = false;
+    const shownMedia = new Set();
 
     const view = document.createElement('div');
     const paintView = () => {
       view.className = 'evpreview' + (expanded ? '' : ' clamped') + (mode === 'formatted' ? '' : ' mono') + (mode === 'formatted' && parsed ? ' ev-fields' : '') + (mode === 'formatted' && said ? ' ev-summary' : '') + (mode === 'formatted' && react ? ' ev-reaction' : '');
       view.innerHTML = '';
-      if (mode === 'formatted') { if (parsed) renderFields(view, parsed); else if (said) view.textContent = said; else if (react) renderReaction(view, react); else renderLightNote(view, noteTextForEvent(ev)); }
+      if (mode === 'formatted') { if (parsed) renderFields(view, parsed); else if (said) view.textContent = said; else if (react) renderReaction(view, react); else renderLightNote(view, noteTextForEvent(ev), shownMedia); }
       else if (mode === 'json') view.textContent = eventJson();
       else view.textContent = raw;
     };
@@ -1642,7 +1660,7 @@
           st && st.status === 'throttled' ? tSec('Too many attempts. Try again in {{seconds}}s.', { seconds: Math.ceil(st.waitMs / 1000) })
           : st && st.status === 'bad' ? tn('Incorrect PIN. {{count}} attempt left before all data is erased.', 'Incorrect PIN. {{count}} attempts left before all data is erased.', st.remaining)
           : st && st.status === 'wiped' ? tSec('Too many attempts. All data on this device was erased.')
-          : I18N.controlError(st) || I18N.controlError(unlocked) || tSec('Incorrect PIN');
+          : I18N.controlError(st) || I18N.controlError(unlocked) || t('Could not unlock');
         els.pin.value = '';
         els.pin.focus();
         return;

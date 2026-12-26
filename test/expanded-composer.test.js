@@ -228,7 +228,7 @@ test('the type is bigger, which is the whole point of the page', () => {
   assert.match(bare, /classList\.add\('compose-editor-lg'\)/);
   const rule = css.slice(css.indexOf('.compose-editor-lg {'), css.indexOf('.compose-editor-lg:focus'));
   assert.match(rule, /font-size: 17px/);
-  assert.match(rule, /max-height: none/, 'the panel caps the editor at 240px; a page should not');
+  assert.match(rule, /max-height: none/, 'the panel caps the editor at 220px; a page should not');
   // And a measure, not the whole window: past about 70 characters a line is measurably
   // harder to come back to, which would undo the readability this page is for.
   assert.match(css, /\.compose-sheet \{[^}]*max-width: 720px/);
@@ -736,11 +736,10 @@ test('THE WAY OUT IS A CLOSE BOX IN THE CARD, AND THE WAY TO PUBLISH IS NOT', ()
   // And the one that cannot be taken back is the biggest thing in the row.
   const postRule = css.slice(css.indexOf('.compose-post {'), css.indexOf('.compose-post {') + 160);
   assert.match(postRule, /font-size: 15px/);
-  assert.match(postRule, /padding: 12px 30px/);
-  // A floor rather than more padding, so the width is the same whatever the label says.
-  // It becomes Stop mining for as long as a mine runs, and a button that changes size
-  // when it changes job reads as two buttons.
-  assert.match(postRule, /min-width: 184px/);
+  // A share of the row rather than more padding, so the width is the same whatever the label
+  // says. It becomes Stop mining for as long as a mine runs, and a button that changes size
+  // when it changes job reads as two buttons. Measured in compose-dock-fit.browser.test.js.
+  assert.match(postRule, /flex: 0 0 min\(50%, 220px\)/);
 });
 
 test('AFTER POSTING, THE CARD BECOMES THE RECEIPT', () => {

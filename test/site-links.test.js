@@ -26,6 +26,12 @@ test('the address carries the language chosen in Sidecar, and nothing else', asy
   assert.equal((await load('en-XA')).listUrl('apps'), 'https://sidecar.top/apps?lang=en', 'the test language is not one the site has');
 });
 
+test('release notes open at the version asked for, and none ship in the guide', async () => {
+  assert.equal((await load('de')).releaseUrl('1.22.1'), 'https://sidecar.top/releases#v1.22.1');
+  assert.doesNotMatch(read('help.html'), /whats-?new/i);
+  assert.doesNotMatch(read('sidepanel.js'), /#whats-new/);
+});
+
 test('a page’s own links get the language too', async () => {
   const a = { dataset: { siteList: 'wallets' }, href: 'https://sidecar.top/wallets' };
   await load('ar', [a]);

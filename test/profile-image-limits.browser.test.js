@@ -19,7 +19,12 @@ const choose = (size) => `(() => {
   const input = document.querySelector('.profile-header input[type="file"]');
   const png = Uint8Array.from(atob('${PNG}'), (c) => c.charCodeAt(0));
   const bytes = new Uint8Array(${size});
-  bytes.set(png);
+  // The PNG's own header, one block of picture data as long as it takes, and its end: bytes
+  // after the end are not part of the picture, and are taken off before it is measured.
+  bytes.set(png.subarray(0, 33));
+  new DataView(bytes.buffer).setUint32(33, bytes.length - 57);
+  bytes.set([0x49, 0x44, 0x41, 0x54], 37);
+  bytes.set(png.subarray(-12), bytes.length - 12);
   const dt = new DataTransfer();
   dt.items.add(new File([bytes], 'p.png', { type: 'image/png' }));
   input.files = dt.files;
