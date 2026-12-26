@@ -15,7 +15,7 @@ const ROOT = path.join(__dirname, '..');
 const source = fs.readFileSync(path.join(ROOT, 'composer-core.js'), 'utf8');
 const PLANS = 'https://getnb.me/4851-DF1E-A47B';
 const FALLBACK = 'https://nostr.build/api/v2/upload/files';
-const file = () => new Blob(['test image'], { type: 'image/gif' });
+const file = () => new Blob([Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64')], { type: 'image/gif' });
 
 function harness(respond) {
   const document = { createElement: (tag) => ({ tagName: tag.toUpperCase(), append() {} }) };

@@ -533,7 +533,85 @@
       return words.every(word => text.includes(word));
     });
   }
-  const api = { filterItems, looksLikeTest, behindMore, parseStreamAddress, streamAddress, advancingPlaylist, mergeBookmarks, encodeBookmarks, decodeBookmarks, topZappers, runtime, cocktailName, httpsUrl, parse, bookmark, zapProvider, relayPage, profileBatch, zapHistory, zapTotalMark, zapTotalUncertain, ZAP_QUORUM, zapRelayUrl, relayHints, extraZapRelays, ZAP_ARCHIVE_RELAYS, Directory, invoiceDetails, ZapTotals, watchZaps, zapSession, zapSources, STREAM_RELAYS, ZAP_EXTRA_DEADLINE, ZAP_EXTRA_BATCH };
+  // MOVING A VIDEO BETWEEN THE PANEL AND THE WATCH TAB WITHOUT A GAP. A playing video cannot be
+  // passed from one page to another, so the second page has to load it again. The first plays on
+  // while it does: handOver keeps it going, and takeOver loads the other in silence, catches it
+  // up, and only then has the first stop, taking over its place and its volume. The two talk on a
+  // BroadcastChannel, under the id of the hand-over. If the other never comes, the first stops
+  // after HANDOFF_MS; if the first is gone, the other plays on its own.
+  const HANDOFF_MS = 8000;
+  const HANDOFF_CHANNEL = 'sidecar-video-handoff';
+  // `date` is the clock time of the frame showing, for the live streams that carry one.
+  const videoState = (video, date) => ({ position: video.currentTime, date: Number(date && date()) || 0, muted: video.muted, volume: video.volume });
+  // Resolves when the video has been taken over, or has waited long enough. `release` stops this
+  // player; it runs before the other is told to be heard, so the two never sound together.
+  function handOver({ id, video, date, release, ms = HANDOFF_MS }) {
+    return new Promise((resolve) => {
+      if (typeof BroadcastChannel !== 'function') { release(); resolve(false); return; }
+      const channel = new BroadcastChannel(HANDOFF_CHANNEL);
+      const done = (taken) => { clearTimeout(timer); channel.close(); resolve(taken); };
+      const timer = setTimeout(() => { release(); done(false); }, ms);
+      channel.addEventListener('message', (e) => {
+        if (!e.data || e.data.id !== id) return;
+        if (e.data.type === 'where') channel.postMessage({ type: 'state', id, ...videoState(video, date) });
+        if (e.data.type !== 'ready') return;
+        const state = videoState(video, date);
+        release();
+        channel.postMessage({ type: 'state', id, ...state });
+        done(true);
+      });
+    });
+  }
+  const quieted = new WeakMap(); // video -> the sound to give back, and to which hand-over
+  // Called once the video has been given its source. `alive` turns false when something else plays.
+  async function takeOver({ id, video, live, position = 0, date, alive, ms = HANDOFF_MS }) {
+    const before = quieted.get(video);
+    const mine = { sound: before ? before.sound : { muted: video.muted, volume: video.volume } };
+    quieted.set(video, mine);
+    video.muted = true;
+    const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(HANDOFF_CHANNEL) : null;
+    const ask = (type) => new Promise((resolve) => {
+      if (!channel) { resolve(null); return; }
+      const done = (value) => { clearTimeout(timer); channel.removeEventListener('message', hear); resolve(value); };
+      const hear = (e) => { if (e.data && e.data.type === 'state' && e.data.id === id) done(e.data); };
+      const timer = setTimeout(() => done(null), 400);
+      channel.addEventListener('message', hear);
+      channel.postMessage({ type, id });
+    });
+    const end = Date.now() + ms;
+    const until = async (test) => {
+      while (alive() && !video.error && !test()) {
+        if (Date.now() > end) return false;
+        await new Promise((r) => setTimeout(r, 40));
+      }
+      return alive() && !video.error;
+    };
+    const loaded = (at) => { for (let i = 0; i < video.buffered.length; i++) if (at >= video.buffered.start(i) && at < video.buffered.end(i) - 0.3) return true; return false; };
+    const seek = (at) => { try { video.currentTime = at; } catch (_) { /* not seekable: it plays from where it is */ } };
+    let sound = mine.sound;
+    try {
+      if (!(await until(() => video.readyState >= 1))) return;
+      if (!live) {
+        const at = await ask('where');
+        const place = at ? at.position : position;
+        if (alive() && place > 1) seek(place);
+      }
+      await until(() => !video.paused && !video.seeking && video.readyState >= 3);
+      if (!alive()) return;
+      const last = await ask('ready');
+      if (!last || !alive()) return;
+      sound = last;
+      // The loading took a moment: catch up with where the other stopped, if that part is here.
+      // A live stream lines up by the clock times it carries, and otherwise stays at its own edge.
+      const own = live ? Number(date && date()) || 0 : 0;
+      const target = !live ? last.position : last.date && own ? video.currentTime + (last.date - own) / 1000 : NaN;
+      if (Math.abs(target - video.currentTime) > 0.2 && loaded(target)) seek(target);
+    } finally {
+      if (channel) channel.close();
+      if (quieted.get(video) === mine) { quieted.delete(video); video.volume = sound.volume; video.muted = sound.muted; }
+    }
+  }
+  const api = { handOver, takeOver, filterItems, looksLikeTest, behindMore, parseStreamAddress, streamAddress, advancingPlaylist, mergeBookmarks, encodeBookmarks, decodeBookmarks, topZappers, runtime, cocktailName, httpsUrl, parse, bookmark, zapProvider, relayPage, profileBatch, zapHistory, zapTotalMark, zapTotalUncertain, ZAP_QUORUM, zapRelayUrl, relayHints, extraZapRelays, ZAP_ARCHIVE_RELAYS, Directory, invoiceDetails, ZapTotals, watchZaps, zapSession, zapSources, STREAM_RELAYS, ZAP_EXTRA_DEADLINE, ZAP_EXTRA_BATCH };
   if (typeof module !== 'undefined') module.exports = api;
   root.SidecarStreams = api;
 })(globalThis);
