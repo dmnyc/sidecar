@@ -27,6 +27,7 @@ has entries, and that heading becomes the version heading when the release is cu
 - **The floating Post bar shows whole pictures.** When some don’t fit, the last one counts the rest. Post is wider, and the bar keeps to one row in a narrow window.
 - **A quieter lock screen.** “Enter your PIN to unlock” is gone, since the field already asks for it. The screen still says when an update or closing your browser locked Sidecar.
 - **Release notes are on sidecar.top.** The update card and Settings open this version’s notes there, with earlier versions below, and the guide no longer carries a copy.
+- **The full-size composer counts down along a bar.** It fills the space beside Cancel and Post now, and the note gets the room the ring took.
 
 ### Fixed
 - **A poll with a custom end date opens again** from its draft, with its date. It would not open before.

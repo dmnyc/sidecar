@@ -1746,7 +1746,7 @@
       // modal, editor and header and all, so nothing else on screen says who is posting.
       // Here the card's own header stays up: a second face and a second name six lines
       // below the first is the same sentence twice.
-      modal: pane, secs,
+      modal: pane, secs, bar: true,
       title: t('Posting your note'),
       preview,
       confirmLabel: t('Post now'),
