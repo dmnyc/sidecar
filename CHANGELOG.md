@@ -14,6 +14,7 @@ has entries, and that heading becomes the version heading when the release is cu
 ### Added
 - **Meet Coaster,** Sidecar’s lighter sibling: a simple Nostr signer, out now. A card on the Accounts tab introduces it once.
 - **A link in a quoted note shows as a card,** with the page’s title, description and picture, in the Quoting block and in Preview.
+- **A larger full-size composer.** Four arrows in its corner make the card wider and taller, and back. It stays as you leave it, and settings sync carries it to your other browsers.
 
 ### Changed
 - **Drafts on your relays open faster the second time.** Each one is decrypted once until Sidecar locks or you switch accounts, not on every check.

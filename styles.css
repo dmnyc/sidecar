@@ -4964,7 +4964,9 @@ html.compose-booting .compose-brand { visibility: hidden; }
    for its stripes, which would let the busy button be squeezed below its label. A row
    that cannot hold every label still wraps, as before. */
 .compose-sheet .compose-actions .compose-add { flex: 1 1 0; min-width: max-content; }
-.compose-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+/* As tall without Post as with it: Saved drafts hides Post, and the switch dropped as the row
+   closed up around it. */
+.compose-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; min-height: 44px; }
 /* THE DOCK (compose.js placeDock). At rest the slot and the dock are two plain columns that
    keep the card's rhythm: `gap: inherit` passes the sheet's 14px (11px on a short screen)
    down to the error line and the footer, which were the card's own children before. */
@@ -5280,15 +5282,44 @@ html.reduce-balance-motion .compose-more-backdrop { transition: none !important;
 /* Match the card's 24px content inset, including the count badge's 2px overhang. */
 /* The close box takes the corner and the folder the slot beside it, 36px in. */
 .compose-sheet #compose-x { top: 24px; inset-inline-end: 26px; }
-.compose-sheet .compose-drafts-btn { top: 24px; inset-inline-end: 62px; }
+.compose-sheet .compose-drafts-btn { top: 24px; inset-inline-end: calc(62px + var(--corner-popin, 0px) + var(--corner-size, 0px)); }
 .compose-sheet .compose-popout { top: 24px; inset-inline-end: 62px; }
 /* The way back to the panel takes the slot beside Close, as Expand does in the panel, and the
    folder moves one slot in; the head's reserve grows to clear all three. */
 .compose-sheet .compose-popin { top: 24px; inset-inline-end: 62px; }
 .compose-sheet .compose-popin svg { width: 17px; height: 17px; display: block; }
-.compose-sheet:has(> .compose-popin:not(.hidden)) > .compose-drafts-btn { inset-inline-end: 98px; }
-.compose-sheet:has(> .compose-popin:not(.hidden)) > .compose-head { padding-inline-end: 106px; }
+.compose-sheet:has(> .compose-popin:not(.hidden)) { --corner-popin: 36px; }
+.compose-sheet > .compose-head { padding-inline-end: calc(70px + var(--corner-popin, 0px) + var(--corner-size, 0px)); }
 .compose-sheet .compose-popout svg { width: 17px; height: 17px; display: block; }
+/* THE CARD, LARGER, for whoever wants it (wireSize in compose.js): Zap Cooking's width, so the
+   two composers match, and as tall as the window allows with the same gap above and below, up
+   to 880px. The writing area takes the added height, and gives it back to pictures and a reply
+   as they arrive, so Post stays in the window until the note itself is longer. A poll keeps its
+   short question and a recipe its form, which is taller than most windows: they only widen.
+   The button takes the first free slot from the corner, and is there only where the window has
+   room to give. Never over a web page. */
+.compose-sheet .compose-size { top: 24px; inset-inline-end: calc(62px + var(--corner-popin, 0px)); display: none; }
+.compose-sheet .compose-size svg { width: 17px; height: 17px; display: block; }
+@media (min-width: 840px) {
+  html:not(.compose-overlay) .compose-sheet:not(.is-mining) { --corner-size: 36px; }
+  html:not(.compose-overlay) .compose-sheet:not(.is-mining) > .compose-size:not(.hidden) { display: flex; }
+}
+@media (min-width: 600px) and (min-height: 800px) {
+  html:not(.compose-overlay) .compose-sheet:not(.is-mining):not([data-mode="recipe"]):not(:has(.poll-editor:not(.hidden))) { --corner-size: 36px; }
+  html:not(.compose-overlay) .compose-sheet:not(.is-mining):not([data-mode="recipe"]):not(:has(.poll-editor:not(.hidden))) > .compose-size:not(.hidden) { display: flex; }
+}
+html.compose-big:not(.compose-overlay) .compose-page { --compose-gap: 40px; --compose-gap-top: var(--compose-gap); }
+html.compose-big:not(.compose-overlay) .compose-body { padding-block: var(--compose-gap-top) var(--compose-gap); }
+html.compose-big:not(.compose-overlay) .compose-sheet { max-width: 960px; }
+html.compose-big:not(.compose-overlay) .compose-sheet:is(:not([data-mode]), [data-mode="note"]):not(.is-mining):not(.compose-done):not(:has(.poll-editor:not(.hidden))) {
+  min-height: min(calc(100vh / var(--panel-zoom, 1) - var(--compose-topbar-h) - var(--compose-gap-top) - var(--compose-gap)), 880px);
+}
+html.compose-big:not(.compose-overlay) .compose-sheet:is(:not([data-mode]), [data-mode="note"]):not(.is-mining):not(.compose-done):not(:has(.poll-editor:not(.hidden))) :is(#compose-slot, .compose-editor-wrap):not(.hidden) { flex: 1 0 auto; display: flex; flex-direction: column; }
+html.compose-big:not(.compose-overlay) .compose-sheet:is(:not([data-mode]), [data-mode="note"]):not(.is-mining):not(.compose-done):not(:has(.poll-editor:not(.hidden))) :is(.compose-editor-lg, .compose-preview-lg, .compose-drafts-pane):not(.hidden) { flex: 1 0 auto; }
+html.compose-big:not(.compose-overlay) .lf-form .lf-body { min-height: clamp(300px, calc(100vh / var(--panel-zoom, 1) - 380px), 640px); }
+@media (max-height: 820px) {
+  html.compose-big:not(.compose-overlay) .compose-page { --compose-gap: 24px; }
+}
 .compose-sheet.is-reviewing .compose-popout { display: none; }
 
 /* ---- Reply with Sidecar page overlay ----

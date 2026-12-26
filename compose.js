@@ -37,6 +37,12 @@
   let overlayDismissed = false;
   let overlayReplyTarget = null;
 
+  // The card's size, and the copy compose-boot.js reads before the setting can arrive.
+  function setCardSize(big) {
+    document.documentElement.classList.toggle('compose-big', big);
+    try { localStorage.setItem('sidecar_compose_big', big ? '1' : '0'); } catch (_) {}
+  }
+
   const BG_TIMEOUT_MS = 15000;
 
   // Lifted from the panel unchanged. A page that talks to the worker needs exactly this
@@ -3237,6 +3243,7 @@
     const settings = await call({ type: 'SIDECAR_GET_SETTINGS' }).catch(() => ({}));
     if (state && state.activePubkey) applyTheme(settings, state.activePubkey);
     else applyTheme(settings, null);
+    if (!isOverlay && settings && typeof settings.composeLarge === 'boolean') setCardSize(settings.composeLarge);
     reduceMotion = !!(settings && settings.reduceBalanceMotion);
     if (reduceMotion) document.documentElement.classList.add('reduce-balance-motion');
 
@@ -3543,12 +3550,42 @@
           .then(() => window.close(), () => { popin.disabled = false; });
       });
     }
+    // A LARGER CARD, until it is made smaller again: the setting composeLarge, which settings
+    // sync carries to other browsers. The class does the rest (styles.css), and the floating
+    // Post bar follows the card's size.
+    function wireSize() {
+      const btn = $('compose-size');
+      if (!btn || isOverlay) return;
+      const isBig = () => document.documentElement.classList.contains('compose-big');
+      const paint = () => {
+        btn.replaceChildren(icon(isBig() ? 'shrink' : 'grow'));
+        const label = isBig() ? t('Collapse') : t('Expand');
+        btn.title = label;
+        btn.setAttribute('aria-label', label);
+      };
+      btn.addEventListener('click', () => {
+        setCardSize(!isBig());
+        paint();
+        call({ type: 'SIDECAR_SET_SETTINGS', settings: { composeLarge: isBig() } }).catch(() => {});
+      });
+      // Changed in another composer tab, or by a sync from another browser.
+      chrome.storage.onChanged.addListener((changes, area) => {
+        if (area !== 'local' || !changes.sidecar_settings) return;
+        const now = (changes.sidecar_settings.newValue || {}).composeLarge;
+        if (typeof now !== 'boolean' || now === isBig()) return;
+        setCardSize(now);
+        paint();
+      });
+      paint();
+      btn.classList.remove('hidden');
+    }
     // Two ways out, the same way out. In overlay mode, xBtn and backdrop/Escape were
     // already wired before target resolution so a slow lookup can be cancelled immediately.
     const leave = () => { flushUnsaved().then(() => window.close()); };
     if (!isOverlay) {
       x.addEventListener('click', leave);
       wirePopin();
+      wireSize();
     } else {
       const popout = $('compose-popout');
       if (popout && replyTo) {
