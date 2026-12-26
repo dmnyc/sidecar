@@ -561,6 +561,10 @@ html:not(.compose-overlay)[data-theme="departures"] body.compose-page .compose-s
 @media (max-width: 899px), (max-height: 760px) {
   html:not(.compose-overlay)[data-theme="departures"] body.compose-page .compose-sheet::before { content: none; }
 }
+/* The larger card leaves the sign its room. */
+@media (min-width: 900px) and (min-height: 761px) {
+  html.compose-big:not(.compose-overlay)[data-theme="departures"] body.compose-page { --compose-gap-top: 108px; }
+}
 
 /* "Don't allow" on the destructive-event card (both approval UIs) is lettered white in
    the shared sheet, which is unreadable on the warning salmon. Dark lettering instead. */

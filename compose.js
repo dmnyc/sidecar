@@ -3514,23 +3514,23 @@
           .then(() => window.close(), () => { popin.disabled = false; });
       });
     }
-    // A WIDER CARD, for as long as this device is told otherwise. Kept in the page's own
+    // A LARGER CARD, for as long as this device is told otherwise. Kept in the page's own
     // storage beside the theme, so compose-boot.js can read it before the first paint. The
     // class does the rest (styles.css), and the floating Post bar follows the card's size.
-    function wireWide() {
-      const btn = $('compose-widen');
+    function wireSize() {
+      const btn = $('compose-size');
       if (!btn || isOverlay) return;
       const root = document.documentElement;
       const paint = () => {
-        const wide = root.classList.contains('compose-wide');
-        btn.replaceChildren(icon(wide ? 'unwiden' : 'widen'));
-        const label = wide ? t('Make narrower') : t('Make wider');
+        const big = root.classList.contains('compose-big');
+        btn.replaceChildren(icon(big ? 'shrink' : 'grow'));
+        const label = big ? t('Collapse') : t('Expand');
         btn.title = label;
         btn.setAttribute('aria-label', label);
       };
       btn.addEventListener('click', () => {
-        const wide = root.classList.toggle('compose-wide');
-        try { localStorage.setItem('sidecar_compose_wide', wide ? '1' : '0'); } catch (_) {}
+        const big = root.classList.toggle('compose-big');
+        try { localStorage.setItem('sidecar_compose_big', big ? '1' : '0'); } catch (_) {}
         paint();
       });
       paint();
@@ -3542,7 +3542,7 @@
     if (!isOverlay) {
       x.addEventListener('click', leave);
       wirePopin();
-      wireWide();
+      wireSize();
     } else {
       const popout = $('compose-popout');
       if (popout && replyTo) {

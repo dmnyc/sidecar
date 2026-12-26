@@ -843,6 +843,10 @@ html:not(.compose-overlay)[data-theme="turnstile"] body.compose-page .compose-sh
 @media (max-width: 899px), (max-height: 760px) {
   html:not(.compose-overlay)[data-theme="turnstile"] body.compose-page .compose-sheet::before { content: none; }
 }
+/* The larger card leaves the sign its room. */
+@media (min-width: 900px) and (min-height: 761px) {
+  html.compose-big:not(.compose-overlay)[data-theme="turnstile"] body.compose-page { --compose-gap-top: 112px; }
+}
 
 /* ---- ITS CARD IN THE PICKER --------------------------------------------------------------
    Named in the enamel signs' gothic. Scoped to the card, never prefixed with the theme. */

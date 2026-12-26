@@ -71,9 +71,9 @@ window.SidecarCore = (function () {
     // `popout` is also the one mark for anything that opens a page in a tab: a client, a link.
     popout: '<path d="M8.34 3.0H4.84a1.84 1.84 0 0 0-1.84 1.84V19.26a1.84 1.84 0 0 0 1.84 1.84H19.16a1.84 1.84 0 0 0 1.84-1.84V15.72"></path><path d="M14.22 3.0H21.0V9.64"></path><path d="M21.0 3.0L13.28 10.72"></path>',
     popin: '<path d="M8.34 3.0H4.84a1.84 1.84 0 0 0-1.84 1.84V19.26a1.84 1.84 0 0 0 1.84 1.84H19.16a1.84 1.84 0 0 0 1.84-1.84V15.72"></path><path d="M13.28 4.07V10.72H20.06"></path><path d="M13.28 10.72L21.0 3.0"></path>',
-    // The full-size composer's card, wider and back: arrows apart, arrows together.
-    widen: '<path d="M7 7.5L2.5 12L7 16.5"></path><path d="M17 7.5L21.5 12L17 16.5"></path><path d="M2.5 12H21.5"></path>',
-    unwiden: '<path d="M5 7.5L9.5 12L5 16.5"></path><path d="M19 7.5L14.5 12L19 16.5"></path><path d="M1.5 12H9.5"></path><path d="M14.5 12H22.5"></path>',
+    // The full-size composer's card, larger and back: four arrows out, four arrows in.
+    grow: '<path d="M15 3.5H20.5V9"></path><path d="M20.5 3.5L14 10"></path><path d="M9 3.5H3.5V9"></path><path d="M3.5 3.5L10 10"></path><path d="M15 20.5H20.5V15"></path><path d="M20.5 20.5L14 14"></path><path d="M9 20.5H3.5V15"></path><path d="M3.5 20.5L10 14"></path>',
+    shrink: '<path d="M14.5 4V9.5H20"></path><path d="M14.5 9.5L21 3"></path><path d="M9.5 4V9.5H4"></path><path d="M9.5 9.5L3 3"></path><path d="M14.5 20V14.5H20"></path><path d="M14.5 14.5L21 21"></path><path d="M9.5 20V14.5H4"></path><path d="M9.5 14.5L3 21"></path>',
     x: '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>',
     'arrow-down': '<line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline>',
     'arrow-left': '<line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline>',

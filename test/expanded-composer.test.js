@@ -726,7 +726,7 @@ test('THE WAY OUT IS A CLOSE BOX IN THE CARD, AND THE WAY TO PUBLISH IS NOT', ()
   const sheet = pageHtml.slice(pageHtml.indexOf('<main class="compose-sheet">'));
   assert.match(sheet, /<main class="compose-sheet">\s*(<!--[\s\S]*?-->\s*)?<button[^>]*class="modal-x compose-x" id="compose-x"/, 'the close box is the card\'s first control');
   assert.match(css, /\.compose-sheet #compose-x \{ top: 24px; inset-inline-end: 26px; \}/);
-  assert.match(css, /\.compose-sheet \.compose-drafts-btn \{ top: 24px; inset-inline-end: 62px; \}/);
+  assert.match(css, /\.compose-sheet \.compose-drafts-btn \{ top: 24px; inset-inline-end: calc\(62px \+ /);
   assert.match(bare, /x\.addEventListener\('click', leave\)/);
   assert.match(bare, /const leave = \(\) => \{ flushUnsaved\(\)\.then\(\(\) => window\.close\(\)\); \};/);
 

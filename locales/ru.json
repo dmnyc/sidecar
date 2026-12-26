@@ -3257,7 +3257,5 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Отвязано. На {{host}} переключитесь на {{name}} или войдите с этим аккаунтом.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "Клиенты продолжают использовать аккаунт, с которым вы вошли. Смените аккаунт на сайте или войдите там снова. Некоторые сайты достаточно перезагрузить.",
   "On {{host}}, switch to {{name}} or sign in with it.": "На {{host}} переключитесь на {{name}} или войдите с этим аккаунтом.",
-  "Describe this for people who can’t see it.": "Опишите это для тех, кто не может это увидеть.",
-  "Make wider": "Сделать шире",
-  "Make narrower": "Сделать уже"
+  "Describe this for people who can’t see it.": "Опишите это для тех, кто не может это увидеть."
 }
