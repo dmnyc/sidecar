@@ -214,6 +214,9 @@ button, input, select, textarea { font-family: inherit; }
   padding: 30px 24px;
 }
 .brand-lg { display: flex; align-items: center; margin-bottom: 18px; }
+/* The lock screen with nothing to explain: the logo stands over the PIN field. */
+#view-lock .lede:empty { display: none; }
+#view-lock .brand-lg:has(+ .lede:empty) { margin-bottom: 28px; }
 /* The language choice under the first-run form. A quiet row, not a form field: the label
    above a full-width select, with room around it so it is not read as part of the PIN form. */
 .ob-language { margin-top: 22px; display: flex; flex-direction: column; gap: 6px; }
@@ -865,8 +868,8 @@ html.reduce-balance-motion .nip65-suggest-toggle svg { transition: none; }
 #unlock-form .unlock-row > .unlock-go:active:not(:disabled) { transform: none; }
 #unlock-form .unlock-row > .unlock-go svg { width: 21px; height: 21px; display: block; }
 /* Under the field at its starting edge, as quiet as the placeholder: a way out, not a step. */
-.unlock-forgot { align-self: flex-start; margin-top: 16px; font-size: 13px; color: var(--placeholder, var(--faint)); text-decoration: none; text-align: start; }
-.unlock-forgot:hover { color: var(--lav); text-decoration: underline; }
+.unlock-forgot { align-self: flex-start; margin-top: 16px; font-size: 13px; color: var(--placeholder, var(--faint)); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-align: start; }
+.unlock-forgot:hover { color: var(--lav); }
 /* unlock cooldown: a small countdown ring (same style as the composer's, scaled down) */
 .unlock-cooldown { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 16px; }
 .unlock-cooldown .countdown-wrap { width: 56px; height: 56px; margin: 0; }
@@ -1777,6 +1780,9 @@ html[dir="rtl"] .modal-sheet > .modal-eyebrow { letter-spacing: 0; }
    its dismiss X, so the right padding the X needs comes back. */
 .yule-card { padding-inline-end: 30px; }
 .yule-card-glyph { font-size: 15px; line-height: 1; }
+/* THE COASTER CARD (sidepanel.js maybeShowCoasterCard): the season card's shape around
+   Coaster's own banner, which keeps its colors in every theme. */
+.coaster-card-art { display: block; width: 100%; height: auto; border-radius: 7px; margin: 8px 0 9px; }
 .switch-tip-x {
   position: absolute; top: 6px; inset-inline-end: 6px; /* the cards reserve its room on the inline end, so in RTL it moves with them */
   background: none; border: none; padding: 2px;
@@ -4872,9 +4878,17 @@ html.compose-booting .compose-brand { visibility: hidden; }
 }
 .compose-saved svg { width: 13px; height: 13px; flex-shrink: 0; }
 .compose-saved.is-failed { color: var(--warn); }
-/* The panel's count, on a line of its own above Post. */
-.compose-count-line { margin: 4px 0 0; text-align: start; }
-.compose-count-line:empty { display: none; }
+/* The panel's count, at the far end of the Write / Preview row, with the saved check just before
+   it. The word is there for assistive tech and the tooltip; a draft that could not be saved says
+   so in full, in the count's place. */
+.modal .compose-tabs > * { flex-shrink: 0; white-space: nowrap; }
+.modal .compose-tabs .compose-count { align-self: center; margin-inline: auto 2px; }
+.modal .compose-tabs .compose-saved:not(:empty) + .compose-count { margin-inline-start: 0; }
+.modal .compose-tabs .compose-saved.is-failed + .compose-count { display: none; }
+.modal .compose-tabs .compose-saved:not(.is-failed):has(+ .compose-count:not(:empty)) > span {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.modal .compose-tabs .compose-saved:has(+ .compose-count:not(:empty)) { margin-inline-end: 2px; gap: 0; }
 /* THE POINT OF THE PAGE. 17px over the panel's 14, with the line height to match: the
    panel's type is sized for a 360px column and reads as cramped the moment it is not in
    one. Nothing else about the editor changes. */
@@ -4991,17 +5005,19 @@ html.compose-booting .compose-brand { visibility: hidden; }
 .compose-dock.is-docked .compose-default { display: none; }
 .compose-dock.is-docked #compose-count { display: none; }
 .compose-dock.is-docked #compose-post { margin-inline-start: auto; }
+.compose-dock.is-docked .compose-wait { margin-inline-start: auto; }
+.compose-sheet:is(:not([data-mode]), [data-mode="note"]) .compose-dock.is-docked .compose-wait:not(.hidden) ~ #compose-post { margin-inline-start: 0; }
 /* ONE ROW: the pictures at the start, then status if any, then Post at the end. On rows of
    their own, a lone picture sat in a band of empty space above a footer that was mostly
    gap. An error, when there is one, takes the whole row above them. An empty status took
    a gap of its own and pushed the count in from the pictures' edge. */
 .compose-dock.is-docked { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 14px; }
 .compose-dock.is-docked #compose-err { flex: 1 0 100%; margin: 0; }
-.compose-dock.is-docked .compose-foot { flex: 1 1 0; min-width: max-content; }
-.compose-dock.is-docked .compose-status:empty { display: none; }
+/* The footer's own box steps aside, so Post's half is half of this row, docked or not. */
+.compose-dock.is-docked .compose-foot { display: contents; }
 .compose-dock.is-docked .compose-dock-strip:not(:empty) {
-  display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
-  flex: 0 1 auto; min-width: 0;
+  display: flex; gap: 6px; overflow: hidden;
+  flex: 1 1 0; min-width: 0;
 }
 
 /* ---- More options (`•••`) trigger, status chips, popover & mobile bottom sheet ---- */
@@ -5047,7 +5063,32 @@ html.compose-booting .compose-brand { visibility: hidden; }
 }
 .compose-opt-chip-x:hover { color: var(--text); background: var(--mention-bg, rgba(255, 255, 255, 0.08)); }
 .compose-opt-chip-x svg { width: 12px; height: 12px; }
+/* Where they don't fit on one line (composer-core.js fitChips): icons, then icons without their ×. */
+.compose-opt-chip-label { white-space: nowrap; }
+.compose-opt-chips[data-fold] { gap: 4px; }
+.compose-opt-chips[data-fold] .compose-opt-chip-label { display: none; }
+.compose-opt-chips[data-fold="2"] { gap: 2px; }
+.compose-opt-chips[data-fold="2"] .compose-opt-chip-main { box-sizing: border-box; width: 26px; height: 26px; padding: 0; justify-content: center; }
+.compose-opt-chips[data-fold="2"] .compose-opt-chip-x { display: none; }
 
+/* The send countdown's button, beside Post: how long it will wait, and where that is set. A
+   saved setting, so it is quiet next to the pills of this one post. */
+.compose-wait {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: 44px; min-height: 44px; padding: 0 10px; margin: 0;
+  border: none; border-radius: 12px; background: none; box-shadow: none; color: var(--muted);
+  font: inherit; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+  white-space: nowrap; cursor: pointer; transition: background-color 0.15s, color 0.15s;
+}
+.compose-wait svg { width: 18px; height: 18px; flex-shrink: 0; }
+.compose-wait:hover, .compose-wait[aria-expanded="true"] { color: var(--text); background: var(--mention-bg, rgba(255, 255, 255, 0.08)); }
+.compose-wait.is-loading { visibility: hidden; }
+/* An article or a recipe is reviewed with no clock, and Saved drafts has nothing to post. */
+.compose-sheet[data-mode]:not([data-mode="note"]) .compose-wait, .compose-foot:has(#compose-post.hidden) .compose-wait { display: none; }
+/* In the panel, on Post's own row: the clock at its label's width, Post the rest. */
+.compose-post-row { display: flex; align-items: center; gap: 6px; }
+.compose-post-row > .primary { flex: 1 1 0; min-width: 0; }
+.compose-post-row:has(> .primary.hidden) { display: none; }
 .compose-more-layer { position: fixed; inset: 0; z-index: 160; }
 .compose-more-backdrop { position: fixed; inset: 0; background: transparent; }
 .compose-more-layer.is-sheet .compose-more-backdrop { background: rgba(0, 0, 0, 0.56); }
@@ -5147,6 +5188,7 @@ html.compose-booting .compose-brand { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .compose-ios-switch, .compose-ios-knob { transition: none; }
 }
+@media (min-width: 641px) { .compose-more-surface.is-countdown { width: 320px; } }
 /* Opening and closing (composer-core.js adds .is-open after placing the layer, and
    .is-closing while it leaves). The popover fades and grows out of its button, from the
    corner and side positionSurface sets; the sheet slides up from the bottom edge and its
@@ -5186,6 +5228,12 @@ html.reduce-balance-motion .compose-more-backdrop { transition: none !important;
    and a square, like the pictures beside it. Only while floating: in place, the row is in sight. */
 .compose-dock-tools { display: none; }
 .compose-dock.is-docked .compose-dock-tools { display: inline-flex; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; }
+/* In a narrow window the pictures take its place: a tap on one scrolls to the same spot, and
+   there is no room for both beside the clock and half a row of Post. */
+@media (max-width: 520px) {
+  .compose-dock.is-docked { column-gap: 8px; }
+  .compose-dock.is-docked:has(.compose-dock-strip:not(:empty)) .compose-dock-tools { display: none; }
+}
 /* Post's height, so the row is no taller than the footer it replaces. A width as well as a
    basis: Firefox measures the strip by what is inside each picture, not by its basis. A
    full-size picture counted at its natural width, so Post wrapped under it and the bar
@@ -5198,6 +5246,13 @@ html.reduce-balance-motion .compose-more-backdrop { transition: none !important;
   border-radius: 8px; border: 1px solid var(--border);
   background: var(--velvet-2); color: var(--muted);
 }
+.compose-dock-tile[hidden] { display: none; }
+/* The last picture that fits, when there are more (compose.js fitDockStrip). */
+.compose-dock-tile[data-more]::after {
+  content: attr(data-more); position: absolute; inset: 0; display: grid; place-items: center;
+  background: rgba(0, 0, 0, 0.62); color: #fff;
+  font: 700 14px/1 system-ui, sans-serif; direction: ltr;
+}
 .compose-dock-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .compose-dock-tile .compose-thumb-vid svg { width: 16px; height: 16px; }
 .compose-dock-tile .compose-thumb-vid span { font-size: 8px; }
@@ -5206,6 +5261,7 @@ html.reduce-balance-motion .compose-more-backdrop { transition: none !important;
    the tile, and padding twice that offset (only the space below moves the middle) brings the
    ink down to the tile's center. */
 .compose-dock-tile.is-quote { font-size: 80px; line-height: 0; font-family: Georgia, serif; padding-top: 0.526em; }
+.compose-dock-tile.is-quote[data-more] { color: transparent; } /* the count alone, not over the mark */
 .compose-dock-tile.is-new { animation: compose-dock-tile-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
 @keyframes compose-dock-tile-in {
   from { transform: scale(0.6); opacity: 0; }
@@ -5980,12 +6036,27 @@ html.reduce-balance-motion.compose-overlay .compose-sheet { animation: none; }
 }
 .compose-cancel:hover:not(:disabled) { color: var(--text); text-decoration: underline; }
 /* And the one that publishes is the biggest thing in the row, because it is the only
-   thing on this page that cannot be taken back. A floor rather than more padding, so the
-   width is the same whatever the label says: it becomes Stop mining for as long as a mine
-   runs, and a button that changes size when it changes job reads as two buttons. */
+   thing on this page that cannot be taken back. Half the row, docked or not, up to 220px:
+   what the switch and the count leave it. A share rather than more padding, so the width is
+   the same whatever the label says: it becomes Stop mining for as long as a mine runs, and
+   a button that changes size when it changes job reads as two buttons. */
 .compose-post {
-  font-size: 15px; padding: 12px 30px; border-radius: 12px;
-  min-width: 184px;
+  font-size: 15px; padding: 12px 20px; border-radius: 12px;
+  flex: 0 0 min(50%, 220px); min-width: max-content;
+}
+/* Empty, it still took a gap on each side. */
+.compose-foot .compose-status:empty { display: none; }
+/* One line at full width: in a language where the switch's words are too long, they wrap
+   rather than sending Post down on its own. */
+@media (min-width: 561px) {
+  .compose-sheet:is(:not([data-mode]), [data-mode="note"]) .compose-foot { flex-wrap: nowrap; }
+  .compose-foot #compose-count { white-space: nowrap; }
+}
+@media (max-width: 560px) {
+  .compose-post { padding-inline: 10px; }
+  /* The count on a line of its own, so the clock and Post share the last one. */
+  .compose-foot #compose-count:not(:empty) { flex: 1 0 100%; }
+  .compose-foot .compose-wait { margin-inline-start: auto; }
 }
 /* ---- the card after the note is out ----
    The panel drops a banner because its composer is a modal that closes onto a whole app.
@@ -7371,7 +7442,7 @@ html .balances-hidden .wallet-balance.btc-joke::after { content: none; }
 .debug-log-error .item-label { color: var(--red); }
 .debug-log-warn .item-label { color: var(--gold); }
 
-/* Settings → Updates: link to the help guide's "What's new" release notes. */
+/* Settings → Updates: link to this version's release notes on sidecar.top. */
 .whats-new-link { display: inline-block; margin-bottom: 10px; font-size: 13px; color: var(--lav); text-decoration: none; }
 .whats-new-link:hover { text-decoration: underline; }
 

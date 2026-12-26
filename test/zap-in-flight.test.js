@@ -202,8 +202,8 @@ test('the modal closes only once nothing can fail back into the form', () => {
   const body = fn.slice(0, fn.indexOf('\n      });'));
   const begin = body.indexOf('beginFlight(');
   assert.ok(begin > body.indexOf('lnAddressToInvoice('), 'the modal closes before the address is resolved');
-  assert.ok(begin < body.indexOf('client.payInvoice('), 'the modal is still up while the payment runs');
-  assert.ok(body.indexOf('closeModal()', begin) < body.indexOf('client.payInvoice('),
+  assert.ok(begin < body.indexOf('payInvoiceSurely(client'), 'the modal is still up while the payment runs');
+  assert.ok(body.indexOf('closeModal()', begin) < body.indexOf('payInvoiceSurely(client'),
     'the modal has to be gone before the wallet call, not after it');
 });
 
@@ -242,7 +242,7 @@ test('a zap is in the bar from the press, before the invoice is asked for', () =
     'the zap bar waits for the invoice');
   assert.ok(zapBody.indexOf('zapAmountRefusal(') < zapBody.indexOf('beginPaymentFlight('),
     'an amount the address does not take reaches the bar instead of the form');
-  assert.ok(zapBody.indexOf('beginPaymentFlight(') < zapBody.indexOf('client.payInvoice('),
+  assert.ok(zapBody.indexOf('beginPaymentFlight(') < zapBody.indexOf('payInvoiceSurely(client'),
     'the zap bar starts before the wallet call');
 });
 
@@ -254,11 +254,11 @@ test('BOTH OUTCOMES SETTLE THE FLIGHT', () => {
   const payBody = pay.slice(0, pay.indexOf('\n      });'));
   assert.match(payBody, /flight\.settle\(\s*true,/, 'a settled payment leaves its flight on the bar forever');
   // `reason` is the error's message, with a word first when a wallet refused an amountless invoice.
-  assert.match(payBody, /if \(flight\) flight\.settle\(false, null, (e\.message|reason)\);/, 'a failed payment leaves its flight on the bar forever');
+  assert.match(payBody, /if \(flight\) flight\.settle\(false, payFailureLine\(e\), (e\.message|reason)\);/, 'a failed payment leaves its flight on the bar forever');
   const send = bare.indexOf("send.addEventListener('click'", bare.indexOf('const zapForm = h('));
   const zapBody = bare.slice(send, bare.indexOf('\n      });', send));
   assert.match(zapBody, /flight\.settle\(true, tSec\('Zapped \{\{amount\}\} sats'/, 'the zap bar settles with what it zapped');
-  assert.match(zapBody, /flight\.settle\(false, null, e\.message\);/);
+  assert.match(zapBody, /flight\.settle\(false, payFailureLine\(e\), e\.message\);/);
 });
 
 test('A FAILED PAYMENT REACHES SOMEONE ON ANOTHER SURFACE', () => {

@@ -51,8 +51,8 @@ straight from 1.8.0 to 1.10.0. Consequences worth holding onto:
   pending at once is fine: AMO serves the highest approved version, so a late
   approval of an older one cannot downgrade anybody.
 - **AMO release notes have to cover the versions Firefox skipped**, since that
-  store's users never saw them. In-app is already handled — `help.html#whats-new`
-  keeps every prior version's section.
+  store's users never saw them. The panel is already handled: its update
+  card opens sidecar.top/releases, which lists the earlier versions too.
 
 ## Shared vs. browser-specific
 

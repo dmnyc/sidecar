@@ -68,7 +68,7 @@ test('an AVIF, which shares the mif1 brand, is not mistaken for HEIC', async () 
 
 test('an ordinary image still uploads', async () => {
   const h = harness();
-  const gif = new File([Buffer.from('GIF89a')], 'a.gif', { type: 'image/gif' });
+  const gif = new File([Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64')], 'a.gif', { type: 'image/gif' });
   assert.equal(await h.uploadMedia(gif, PK), 'https://i.nostr.build/x.jpg');
 });
 
