@@ -9,7 +9,7 @@ release before either store ships the version. The newest heading is
 always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
 has entries, and that heading becomes the version heading when the release is cut.
 
-## [Unreleased]
+## [1.22.1] — 2026-12-26
 
 ### Added
 - **Meet Coaster,** Sidecar’s lighter sibling: a simple Nostr signer, out now. A card on the Accounts tab introduces it once.
@@ -23,10 +23,11 @@ has entries, and that heading becomes the version heading when the release is cu
 - **Video moves between the panel and a tab without a break.** One plays on until the other is ready, and the volume goes with it.
 - **The send countdown has its own button beside Post.** A clock shows how long you have to cancel, and a tap changes the time or turns it off. It was in the composer’s … menu.
 - **Sensitive and proof-of-work pills stay on one line.** Where there isn’t room, they fold to their icons.
-- **A shorter composer in the panel.** The character count sits at the end of the Write and Preview row instead of a line of its own.
+- **The character count sits at the end of the Write and Preview row,** in the panel and the full-size composer, instead of beside or above Post.
 - **The floating Post bar shows whole pictures.** When some don’t fit, the last one counts the rest. Post is wider, and the bar keeps to one row in a narrow window.
 - **A quieter lock screen.** “Enter your PIN to unlock” is gone, since the field already asks for it. The screen still says when an update or closing your browser locked Sidecar.
 - **Release notes are on sidecar.top.** The update card and Settings open this version’s notes there, with earlier versions below, and the guide no longer carries a copy.
+- **The composer opens where you last chose.** The corner button that moves a note to a tab, and the one that brings it back, now decide where the next one opens. They replace the “Always use the full-size composer” switches, and your choice carries over.
 - **The full-size composer counts down along a bar.** It fills the space beside Cancel and Post now, and the note gets the room the ring took.
 
 ### Fixed
@@ -38,6 +39,7 @@ has entries, and that heading becomes the version heading when the release is cu
 - **Only a wrong PIN counts toward the limit.** Any other trouble unlocking is said as what it is.
 - **Approval cards load a note’s pictures when you ask.** Tap Show image or Show video; a link stays a link.
 - **Starting with Rizful says you need an email address.**
+- **Sites can name Sidecar at sign-in** even when another wallet is installed beside it.
 - **Aurora Borealis keeps its scale in the panel.** Its peaks and curtains were squeezed narrow there. The panel now shows part of the scene a tab does, at the same size. Each time it opens or locks, it looks at a different part.
 - **The alt text field opens fully in view.** On a long note it could open under the full-size composer’s floating Post bar, or cut off at the bottom of the panel. Both now scroll to it, and its hint is shorter.
 - **Video moves between the panel and a tab while Sidecar is locked.** Watch in a tab did nothing on the lock screen, and Watch in the panel waited for your PIN before the video came back.

@@ -4868,12 +4868,7 @@ html.compose-booting .compose-brand { visibility: hidden; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .compose-sub { font-size: 12px; color: var(--muted); }
-.compose-count {
-  font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums;
-  /* Pushes Post to the right edge, leaving the status line the whole left half to say
-     something in. */
-  margin-inline-end: auto;
-}
+.compose-count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 /* Saved / Not saved, with a check or a warning, at the far end of the Write / Preview row in
    both composers (the slot the expand icon left in the panel). */
 .compose-saved {
@@ -4882,17 +4877,16 @@ html.compose-booting .compose-brand { visibility: hidden; }
 }
 .compose-saved svg { width: 13px; height: 13px; flex-shrink: 0; }
 .compose-saved.is-failed { color: var(--warn); }
-/* The panel's count, at the far end of the Write / Preview row, with the saved check just before
-   it. The word is there for assistive tech and the tooltip; a draft that could not be saved says
+/* The count, at the far end of the Write / Preview row, with the saved check just before it. The word is there for assistive tech and the tooltip; a draft that could not be saved says
    so in full, in the count's place. */
-.modal .compose-tabs > * { flex-shrink: 0; white-space: nowrap; }
-.modal .compose-tabs .compose-count { align-self: center; margin-inline: auto 2px; }
-.modal .compose-tabs .compose-saved:not(:empty) + .compose-count { margin-inline-start: 0; }
-.modal .compose-tabs .compose-saved.is-failed + .compose-count { display: none; }
-.modal .compose-tabs .compose-saved:not(.is-failed):has(+ .compose-count:not(:empty)) > span {
+.compose-tabs > * { flex-shrink: 0; white-space: nowrap; }
+.compose-tabs .compose-count { align-self: center; margin-inline: auto 2px; }
+.compose-tabs .compose-saved:not(:empty) + .compose-count { margin-inline-start: 0; }
+.compose-tabs .compose-saved.is-failed + .compose-count { display: none; }
+.compose-tabs .compose-saved:not(.is-failed):has(+ .compose-count:not(:empty)) > span {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
-.modal .compose-tabs .compose-saved:has(+ .compose-count:not(:empty)) { margin-inline-end: 2px; gap: 0; }
+.compose-tabs .compose-saved:has(+ .compose-count:not(:empty)) { margin-inline-end: 2px; gap: 0; }
 /* THE POINT OF THE PAGE. 17px over the panel's 14, with the line height to match: the
    panel's type is sized for a 360px column and reads as cramped the moment it is not in
    one. Nothing else about the editor changes. */
@@ -5007,9 +5001,7 @@ html.compose-booting .compose-brand { visibility: hidden; }
   .compose-dock.is-docked { -webkit-backdrop-filter: none; backdrop-filter: none; }
   .compose-dock.is-docked::before { opacity: 1; }
 }
-/* The setting and redundant character count step aside while docked; Post stays flush-right. */
-.compose-dock.is-docked .compose-default { display: none; }
-.compose-dock.is-docked #compose-count { display: none; }
+/* Post stays flush-right while docked. */
 .compose-dock.is-docked #compose-post { margin-inline-start: auto; }
 .compose-dock.is-docked .compose-wait { margin-inline-start: auto; }
 .compose-sheet:is(:not([data-mode]), [data-mode="note"]) .compose-dock.is-docked .compose-wait:not(.hidden) ~ #compose-post { margin-inline-start: 0; }
@@ -5354,7 +5346,6 @@ html.compose-overlay body::after {
   display: none !important;
 }
 html.compose-overlay .compose-topbar,
-html.compose-overlay .compose-default,
 html.compose-overlay #compose-drafts-btn {
   display: none !important;
 }
@@ -6061,12 +6052,6 @@ html.reduce-balance-motion.compose-overlay .compose-sheet { animation: none; }
 .relay-drafts-hint { margin: 0; }
 .relay-drafts-btn { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .relay-drafts-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
-/* Bottom left, at the status line's size: a preference about next time, so it sits with
-   the quiet things in the row and not with the two ways out of this one. */
-.compose-default { font-size: 12px; font-weight: 400; color: var(--muted); margin-bottom: 0; }
-/* Too narrow for one row: the switch takes a row of its own, so Cancel and Post stay
-   together rather than Post wrapping away from the word beside it. */
-@media (max-width: 560px) { .compose-default { flex-basis: 100%; } }
 /* NOT A BUTTON. Leaving is not an action with the same weight as publishing, and two
    filled controls side by side claim it is. A word that underlines when you reach for it
    is the whole affordance this needs. */
@@ -6077,26 +6062,25 @@ html.reduce-balance-motion.compose-overlay .compose-sheet { animation: none; }
 .compose-cancel:hover:not(:disabled) { color: var(--text); text-decoration: underline; }
 /* And the one that publishes is the biggest thing in the row, because it is the only
    thing on this page that cannot be taken back. Half the row, docked or not, up to 220px:
-   what the switch and the count leave it. A share rather than more padding, so the width is
+   what the row leaves it. A share rather than more padding, so the width is
    the same whatever the label says: it becomes Stop mining for as long as a mine runs, and
    a button that changes size when it changes job reads as two buttons. */
 .compose-post {
   font-size: 15px; padding: 12px 20px; border-radius: 12px;
   flex: 0 0 min(50%, 220px); min-width: max-content;
 }
+/* A note's clock and Post keep to the row's far end; the status line has the rest. An
+   article's length and a recipe's "Still needed" do the pushing in theirs. */
+.compose-foot .compose-wait, .compose-sheet:is(:not([data-mode]), [data-mode="note"]) .compose-foot #compose-post { margin-inline-start: auto; }
+.compose-sheet:is(:not([data-mode]), [data-mode="note"]) .compose-foot .compose-wait:not(.hidden) ~ #compose-post { margin-inline-start: 0; }
 /* Empty, it still took a gap on each side. */
 .compose-foot .compose-status:empty { display: none; }
-/* One line at full width: in a language where the switch's words are too long, they wrap
-   rather than sending Post down on its own. */
+/* One line at full width: Post never goes down on its own. */
 @media (min-width: 561px) {
   .compose-sheet:is(:not([data-mode]), [data-mode="note"]) .compose-foot { flex-wrap: nowrap; }
-  .compose-foot #compose-count { white-space: nowrap; }
 }
 @media (max-width: 560px) {
   .compose-post { padding-inline: 10px; }
-  /* The count on a line of its own, so the clock and Post share the last one. */
-  .compose-foot #compose-count:not(:empty) { flex: 1 0 100%; }
-  .compose-foot .compose-wait { margin-inline-start: auto; }
 }
 /* ---- the card after the note is out ----
    The panel drops a banner because its composer is a modal that closes onto a whole app.
@@ -9874,18 +9858,15 @@ a.thread-anc:hover { background: var(--hover-soft); color: var(--text); }
 /* The note's ALT row only: the article's and the recipe's own rows sit inside their forms. */
 .compose-sheet[data-mode]:not([data-mode="note"]) .compose-alt-row:not(.lf-form .compose-alt-row) { display: none; }
 @media (max-width: 560px) { .lf-details { grid-template-columns: 1fr; } }
-/* The article's word count stands in for the note's character count, and a recipe's
-   "Still needed" line for both, each taking the count's place before Post. */
+/* An article's word count and a recipe's "Still needed" line, before Post. */
 .lf-length, .lf-missing { font-size: 12px; color: var(--muted); margin-inline-end: auto; }
-.compose-sheet[data-mode="article"] #compose-count,
-.compose-sheet[data-mode="recipe"] #compose-count { display: none; }
 /* Images go into an article through the toolbar, at the caret; polls and note attachments
    are a note's. The recipe's own preview comes with publishing; until then no tabs. */
 .compose-sheet[data-mode="article"] #compose-actions,
 .compose-sheet[data-mode="article"] #compose-thumbs,
 .compose-sheet[data-mode="recipe"] #compose-tabs { display: none; }
 .lf-zc-logo { height: 15px; }
-/* A recipe's "Still needed" takes a line of its own above the toggle and Publish. */
+/* A recipe's "Still needed" takes a line of its own above Publish. */
 .compose-foot:has(.lf-missing:not(.hidden)) { flex-wrap: wrap; }
 .compose-foot .lf-missing { flex-basis: 100%; order: -1; margin: 0 0 2px; text-align: end; }
 .compose-sheet[data-mode="recipe"] .compose-post { margin-inline-start: auto; }
@@ -9954,7 +9935,8 @@ a.thread-anc:hover { background: var(--hover-soft); color: var(--text); }
 .compose-sheet:has(#compose-drafts-pane:not(.hidden)) .poll-editor,
 .compose-sheet:has(#compose-drafts-pane:not(.hidden)) .http-row,
 .compose-sheet:has(#compose-drafts-pane:not(.hidden)) #compose-err,
-.compose-sheet:has(#compose-drafts-pane:not(.hidden)) #compose-status { display: none; }
+.compose-sheet:has(#compose-drafts-pane:not(.hidden)) #compose-status,
+.compose-sheet:has(#compose-drafts-pane:not(.hidden)) .compose-foot { display: none; }
 .lf-saved-drafts { margin-top: 14px; }
 .lf-saved-head { margin: 0 0 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.03em; color: var(--muted); }
 
