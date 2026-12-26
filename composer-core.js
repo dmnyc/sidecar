@@ -8087,6 +8087,7 @@ window.SidecarCore = (function () {
     function paintStatus() {
       keepingFocus(chips, paintChips, () => (btn.isConnected ? btn : null));
     }
+    const chipLabel = (text) => h('span', { className: 'compose-opt-chip-label', textContent: text });
     function paintChips() {
       const sensitive = getSensitive();
       const pow = getPow();
@@ -8101,7 +8102,7 @@ window.SidecarCore = (function () {
         const chip = h('span', { className: 'compose-opt-chip is-nsfw' }, [
           h('button', { type: 'button', className: 'compose-opt-chip-main', onclick: () => open() }, [
             icon('eye-off'),
-            h('span', { textContent: t('Sensitive (NSFW)') }),
+            chipLabel(t('Sensitive (NSFW)')),
           ]),
           h('button', {
             type: 'button', className: 'compose-opt-chip-x',
@@ -8115,7 +8116,7 @@ window.SidecarCore = (function () {
         const chip = h('span', { className: 'compose-opt-chip is-pow' }, [
           h('button', { type: 'button', className: 'compose-opt-chip-main', onclick: () => open() }, [
             icon('pickaxe'),
-            h('span', { textContent: t('PoW {{bits}}b', { bits: I18N.fmtNum(pow.bits) }) }),
+            chipLabel(t('PoW {{bits}}b', { bits: I18N.fmtNum(pow.bits) })),
           ]),
           h('button', {
             type: 'button', className: 'compose-opt-chip-x',
@@ -8129,7 +8130,7 @@ window.SidecarCore = (function () {
         const chip = h('span', { className: 'compose-opt-chip is-schedule' }, [
           h('button', { type: 'button', className: 'compose-opt-chip-main', onclick: () => opts.scheduler.open() }, [
             icon('calendar'),
-            h('span', { textContent: formatScheduled(scheduledAt) }),
+            chipLabel(formatScheduled(scheduledAt)),
           ]),
           h('button', {
             type: 'button', className: 'compose-opt-chip-x',
@@ -8139,8 +8140,45 @@ window.SidecarCore = (function () {
         ]);
         list.push(chip);
       }
+      // Folded, a pill is its icon: the words stay as its name and its tooltip.
+      for (const chip of list) {
+        const main = chip.firstChild;
+        main.title = main.textContent;
+        main.setAttribute('aria-label', main.textContent);
+      }
       chips.replaceChildren(...list);
       chips.classList.toggle('hidden', !list.length);
+      fitChips();
+    }
+    // THE PILLS KEEP TO ONE LINE. A second one pushed everything under it down the page, so
+    // when they don't fit they give up their words, then their × (tapping the icon still opens
+    // the setting). Crowded is more than one line of pills, or, where they share the tools'
+    // row, pills under the tools.
+    function fitChips() {
+      delete chips.dataset.fold;
+      const list = [...chips.children];
+      if (!list.length || !chips.getClientRects().length) return; // not on screen: fitted once it is
+      const crowded = () => {
+        const first = list[0].getBoundingClientRect();
+        return list[list.length - 1].getBoundingClientRect().top >= first.bottom
+          || (btn.parentNode === chips.parentNode && first.top >= btn.getBoundingClientRect().bottom);
+      };
+      for (const fold of ['1', '2']) {
+        if (!crowded()) return;
+        chips.dataset.fold = fold;
+      }
+    }
+    // Again when the pills first show, and whenever the row they are in changes width.
+    if (window.ResizeObserver) {
+      let queued = false;
+      let row = null;
+      const ro = new ResizeObserver(() => {
+        if (chips.parentNode && chips.parentNode !== row) { row = chips.parentNode; ro.observe(row); }
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(() => { queued = false; fitChips(); });
+      });
+      ro.observe(chips);
     }
 
     function iosSwitch(checked, disabled, label, onToggle) {
