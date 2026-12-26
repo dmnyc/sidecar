@@ -3,9 +3,9 @@
 All notable changes to Sidecar. This project follows [Keep a Changelog](https://keepachangelog.com/)
 and [Semantic Versioning](https://semver.org/).
 
-Release practice: the latest release's highlights are also summarized in-app, in the help
-guide's **What's new** section (`help.html#whats-new`, linked from Settings → Updates).
-Update that section alongside this file as part of every release. The newest heading is
+Release practice: the panel's update card and Settings → Updates open this version's notes on
+https://sidecar.top/releases, which reads them from the GitHub release. Publish the GitHub
+release before either store ships the version. The newest heading is
 always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
 has entries, and that heading becomes the version heading when the release is cut.
 
@@ -25,6 +25,7 @@ has entries, and that heading becomes the version heading when the release is cu
 - **A shorter composer in the panel.** The character count sits at the end of the Write and Preview row instead of a line of its own.
 - **The floating Post bar shows whole pictures.** When some don’t fit, the last one counts the rest. Post is wider, and the bar keeps to one row in a narrow window.
 - **A quieter lock screen.** “Enter your PIN to unlock” is gone, since the field already asks for it. The screen still says when an update or closing your browser locked Sidecar.
+- **Release notes are on sidecar.top.** The update card and Settings open this version’s notes there, with earlier versions below, and the guide no longer carries a copy.
 
 ### Fixed
 - **A poll with a custom end date opens again** from its draft, with its date. It would not open before.

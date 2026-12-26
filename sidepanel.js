@@ -4574,11 +4574,10 @@
   $('help-btn').addEventListener('click', () => {
     openExtensionPage('help.html');
   });
-  // Release notes live in the help guide's "What's new" section — the guide is
-  // updated as part of every release (see the RELEASE PRACTICE note in help.html).
+  // Release notes live on sidecar.top, which reads them from the GitHub release.
   $('whats-new-link').addEventListener('click', (e) => {
     e.preventDefault();
-    openExtensionPage('help.html', '#whats-new');
+    openReleaseNotes(chrome.runtime.getManifest().version);
   });
 
   // ---- settings (gear icon ↔ overlay view) ----
@@ -4668,7 +4667,7 @@
         // Reading the notes IS acknowledging the update, so the card does not survive to
         // be dismissed a second time when they come back.
         done();
-        openExtensionPage('help.html', '#whats-new');
+        openReleaseNotes(versionCard.to);
       });
 
       const card = h('div', { id: 'version-card', className: 'switch-tip version-card' }, [
@@ -19121,11 +19120,12 @@
   //
   // The map lives in the panel's memory, so reopening the panel forgets it and the
   // next click opens a fresh tab — the old behavior, which is the right way to be
-  // wrong. `url` is re-set on focus so clicking What's new while the guide is already
+  // wrong. `url` is re-set on focus so asking for another section while the guide is already
   // open jumps to that section instead of appearing to do nothing.
   const ownPageTabs = {};
   const openExtensionPage = (page, hash) => openOwnTab(page, chrome.runtime.getURL(page) + (hash || ''));
   const openSiteList = (list) => openOwnTab(list, window.SidecarSite.listUrl(list));
+  const openReleaseNotes = (version) => openOwnTab('releases', window.SidecarSite.releaseUrl(version));
   function openOwnTab(page, url) {
     if (!(chrome.tabs && chrome.tabs.update)) {
       window.open(url, '_blank', 'noopener');
