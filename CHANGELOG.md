@@ -3,20 +3,33 @@
 All notable changes to Sidecar. This project follows [Keep a Changelog](https://keepachangelog.com/)
 and [Semantic Versioning](https://semver.org/).
 
-Release practice: the latest release's highlights are also summarized in-app, in the help
-guide's **What's new** section (`help.html#whats-new`, linked from Settings → Updates).
-Update that section alongside this file as part of every release. The newest heading is
+Release practice: the panel's update card and Settings → Updates open this version's notes on
+https://sidecar.top/releases, which reads them from the GitHub release. Publish the GitHub
+release before either store ships the version. The newest heading is
 always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
 has entries, and that heading becomes the version heading when the release is cut.
 
 ## [Unreleased]
 
+### Added
+- **Meet Coaster,** Sidecar’s lighter sibling: a simple Nostr signer, out now. A card on the Accounts tab introduces it once.
+- **A link in a quoted note shows as a card,** with the page’s title, description and picture, in the Quoting block and in Preview.
+
 ### Changed
+- **Drafts on your relays open faster the second time.** Each one is decrypted once until Sidecar locks or you switch accounts, not on every check.
 - **Reply and Zap are outlines in Notifications until you use them,** then fill in, as the heart does. The screen draws one lightning bolt throughout, and Reply on the thread page is an outline too.
 - **A finer lightning strike on zaps.** The bolt is thinner and paler, with a softer flash and glow, in the panel and over web pages.
 - **Video moves between the panel and a tab without a break.** One plays on until the other is ready, and the volume goes with it.
+- **The send countdown has its own button beside Post.** A clock shows how long you have to cancel, and a tap changes the time or turns it off. It was in the composer’s … menu.
+- **Sensitive and proof-of-work pills stay on one line.** Where there isn’t room, they fold to their icons.
+- **A shorter composer in the panel.** The character count sits at the end of the Write and Preview row instead of a line of its own.
+- **The floating Post bar shows whole pictures.** When some don’t fit, the last one counts the rest. Post is wider, and the bar keeps to one row in a narrow window.
+- **A quieter lock screen.** “Enter your PIN to unlock” is gone, since the field already asks for it. The screen still says when an update or closing your browser locked Sidecar.
+- **Release notes are on sidecar.top.** The update card and Settings open this version’s notes there, with earlier versions below, and the guide no longer carries a copy.
 
 ### Fixed
+- **A poll with a custom end date opens again** from its draft, with its date. It would not open before.
+- **Every picture and video loses its location and camera details before upload,** as JPEGs already did: PNG, WebP, AVIF, GIF, MP4, MOV and WebM. They look and play as before.
 - **A wallet that doesn’t answer is no longer called a failed payment.** Sidecar asks it what became of the payment, and if it can’t say, tells you to check its history before you try again.
 - **A double click can’t confirm a large send.**
 - **The alt text field opens fully in view.** On a long note it could open under the full-size composer’s floating Post bar, or cut off at the bottom of the panel. Both now scroll to it, and its hint is shorter.

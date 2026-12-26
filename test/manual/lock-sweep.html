@@ -11,7 +11,7 @@
 
   WHY IT EXISTS. The lock screen is where most themes put their decoration (Turnstile's
   station signs, the Departures clock and board, Sleepy Hollow's moon and leaves), placed
-  around content that moves: "Locked since your browser closed" runs to two lines, lifted
+  around content that moves: "Locked since your browser closed. Enter your PIN to unlock." ran to two lines, lifted
   the centered logo, and Turnstile's upper sign sat on it. The theme sweep draws no lock
   screen, so it could not see that.
 
@@ -19,7 +19,7 @@
   form, and no scrolling. The longer message is the default because it is the worst case.
 
   PARAMETERS (query string): w and h for the panel size (378×915 by default), zoom for the
-  panel zoom as a factor (1.2), lede for the message, dir=rtl to mirror the panel as a right-to-left language does. Worth a run at a short panel (h=700)
+  panel zoom as a factor (1.2), lede for the message (lede= for none, the usual lock screen), dir=rtl to mirror the panel as a right-to-left language does. Worth a run at a short panel (h=700)
   and at the zoom steps when a lock screen changed.
 -->
 <!doctype html>
@@ -37,14 +37,14 @@
 <script>
 const P = new URLSearchParams(location.search);
 const W = +(P.get('w') || 378), H = +(P.get('h') || 915);
-const LEDE = P.get('lede') || 'Locked since your browser closed. Enter your PIN to unlock.';
+const LEDE = P.has('lede') ? P.get('lede') : 'Locked since your browser closed.';
 const ROOT = P.get('root') || '../../';
 const ZOOM = P.get('zoom'); // panel zoom as a factor, e.g. 1.2
 const STUB = `<script>window.chrome={runtime:{id:'x',getURL:p=>p,sendMessage:(m,cb)=>{const r=m&&m.type==='SIDECAR_GET_STATE'?{initialized:true,locked:true,accounts:[]}:m&&m.type==='SIDECAR_GET_SETTINGS'?{autoLockMinutes:+(window.__AUTOLOCK||0),theme:window.__THEME}:null;const resp={ok:true,result:r};if(cb)setTimeout(()=>cb(resp),0);return Promise.resolve(resp);},onMessage:{addListener(){}},connect:()=>({onMessage:{addListener(){}},onDisconnect:{addListener(){}},postMessage(){}}),getManifest:()=>({version:'0'})},storage:{local:{get:(k,cb)=>{cb&&cb({});return Promise.resolve({})},set:()=>Promise.resolve()},session:{get:()=>Promise.resolve({}),set:()=>Promise.resolve()},onChanged:{addListener(){}}},i18n:{getMessage:()=>'',getUILanguage:()=>'en'},tabs:{query:()=>Promise.resolve([])},sidePanel:{}};<\/script>`;
 (async () => {
   const src = await (await fetch(ROOT + 'sidepanel.html')).text();
   const themes = [...src.matchAll(/href="themes\/([\w-]+)\.css"/g)].map((m) => m[1]).filter((t) => t !== 'patterns');
-  const frame = (t) => src.replace('<head>', `<head><base href="${new URL(ROOT, location.href).href}"><script>window.__AUTOLOCK=${P.get('lede') ? 15 : 0};window.__THEME=${JSON.stringify(t)};<\/script>` + STUB);
+  const frame = (t) => src.replace('<head>', `<head><base href="${new URL(ROOT, location.href).href}"><script>window.__AUTOLOCK=${P.has('lede') ? 15 : 0};window.__THEME=${JSON.stringify(t)};<\/script>` + STUB);
   const grid = document.getElementById('grid');
   const problems = [];
   for (const t of themes) {
@@ -67,7 +67,7 @@ const STUB = `<script>window.chrome={runtime:{id:'x',getURL:p=>p,sendMessage:(m,
     // Measured: any decoration that overlaps the logo, the message or the PIN form, and
     // anything that makes the page scroll.
     const box = (e) => e.getBoundingClientRect();
-    const content = [lock.querySelector('.brand-lg'), lede, d.getElementById('unlock-form')].filter(Boolean).map(box);
+    const content = [lock.querySelector('.brand-lg'), LEDE && lede, d.getElementById('unlock-form')].filter(Boolean).map(box);
     const deco = [...lock.querySelectorAll('.lock-sign, .lock-station, .lock-clock, .lock-board')]
       .filter((e) => { const s = getComputedStyle(e); return s.display !== 'none' && s.visibility !== 'hidden' && box(e).height > 0; });
     // Closer than 16px reads as touching, so it counts too.

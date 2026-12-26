@@ -63,7 +63,10 @@ function harness({ blossom = true, fail = () => false } = {}) {
 
 // A small picture: a PNG signature and a few bytes, under every size a recompress or a
 // downscale looks at (and with no createImageBitmap here, neither runs).
-const png = (name = 'cat.png', fill = 1) => new File([new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, fill, fill, fill])], name, { type: 'image/png' });
+// The least that is a PNG: the signature, three bytes of picture and the end.
+const png = (name = 'cat.png', fill = 1) => new File([new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+  0, 0, 0, 3, 0x49, 0x44, 0x41, 0x54, fill, fill, fill, 0, 0, 0, 0,
+  0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0, 0, 0, 0])], name, { type: 'image/png' });
 
 // ---- the downscale decision ----
 
@@ -368,7 +371,7 @@ test('a stored copy of the draft takes the URLs a finalized copy got', () => {
 
 test('a video still uploads the moment it is added', async () => {
   const { composer, state } = harness();
-  const video = new File([new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112])], 'clip.mp4', { type: 'video/mp4' });
+  const video = new File([fs.readFileSync(path.join(__dirname, 'fixtures', 'private-metadata', 'plain.mp4'))], 'clip.mp4', { type: 'video/mp4' });
   const url = await composer.uploadMedia(video, PK, { info: {} });
   assert.ok(url);
   assert.equal(state.uploads, 1);
