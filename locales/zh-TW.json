@@ -2936,5 +2936,7 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "已解除綁定。請在 {{host}} 切換到 {{name}}，或以該帳號登入。",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "用戶端會繼續使用您登入時的帳號。請在網站上切換帳號，或重新登入。有些網站只需重新載入。",
   "On {{host}}, switch to {{name}} or sign in with it.": "請在 {{host}} 切換到 {{name}}，或以該帳號登入。",
-  "Describe this for people who can’t see it.": "為看不到的人描述一下。"
+  "Describe this for people who can’t see it.": "為看不到的人描述一下。",
+  "No answer from the wallet": "錢包沒有回應",
+  "The payment may have gone through. Check your wallet’s history before you try again.": "付款可能已經成功，請先查看錢包的紀錄再重試。"
 }

@@ -3043,5 +3043,7 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Ayrıldı. {{host}} sitesinde {{name}} hesabına geçin veya o hesapla oturum açın.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "İstemciler, giriş yaptığınız hesabı kullanmaya devam eder. Sitede hesabı değiştirin veya orada yeniden oturum açın. Bazı siteler için yeniden yüklemek yeterlidir.",
   "On {{host}}, switch to {{name}} or sign in with it.": "{{host}} sitesinde {{name}} hesabına geçin veya o hesapla oturum açın.",
-  "Describe this for people who can’t see it.": "Bunu göremeyenler için açıklayın."
+  "Describe this for people who can’t see it.": "Bunu göremeyenler için açıklayın.",
+  "No answer from the wallet": "Cüzdandan yanıt gelmedi",
+  "The payment may have gone through. Check your wallet’s history before you try again.": "Ödeme gerçekleşmiş olabilir, bu yüzden tekrar denemeden önce cüzdanın geçmişine bakın."
 }

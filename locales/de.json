@@ -3043,5 +3043,7 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Getrennt. Wechsle auf {{host}} zu {{name}} oder melde dich damit an.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "Clients verwenden weiterhin das Konto, mit dem du dich angemeldet hast. Wechsle auf der Website das Konto oder melde dich dort neu an. Bei manchen Websites reicht es, sie neu zu laden.",
   "On {{host}}, switch to {{name}} or sign in with it.": "Wechsle auf {{host}} zu {{name}} oder melde dich damit an.",
-  "Describe this for people who can’t see it.": "Beschreibe dies für alle, die es nicht sehen können."
+  "Describe this for people who can’t see it.": "Beschreibe dies für alle, die es nicht sehen können.",
+  "No answer from the wallet": "Keine Antwort von der Wallet",
+  "The payment may have gone through. Check your wallet’s history before you try again.": "Die Zahlung ist möglicherweise durchgegangen. Prüfe den Verlauf der Wallet, bevor du es erneut versuchst."
 }

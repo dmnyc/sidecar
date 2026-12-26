@@ -3952,14 +3952,15 @@
           if (paying > 0) verifyInvoiceAmountMsat(bolt11, paying * 1000);
           offerPay.textContent = tSec('Paying…');
           flight = beginPaymentFlight(paying ? tSec('Paying {{amount}} sats', { amount: fmtSats(paying) }) : tSec('Paying'));
-          await client.payInvoice(bolt11);
+          await payInvoiceSurely(client, bolt11);
           if (flight) flight.settle(true, paying ? tSec('Paid {{amount}} sats', { amount: fmtSats(paying) }) : tSec('Paid'));
           lightningStrike();
           closeModal();
           return;
         } catch (e) {
-          if (flight) flight.settle(false, null, e.message || t('Could not pay that offer.'));
+          if (flight) flight.settle(false, payFailureLine(e), e.message || t('Could not pay that offer.'));
           offerErr.textContent = e.message || t('Could not pay that offer.');
+          if (e.unanswered) { offerPay.textContent = tSec('Pay'); return; } // stays off: a second press would pay a new invoice
         }
         offerPay.disabled = false;
         offerGate.paint();
@@ -4062,7 +4063,7 @@
             streamEvent: options?.streamEvent,
             event: options?.chatEvent,
           });
-          const res = await client.payInvoice(invoice);
+          const res = await payInvoiceSurely(client, invoice);
           // NWC history keeps the amount and nothing else, so an outgoing zap
           // rendered as a bare "Sent" with no counterparty. Both the other payment
           // paths already record this — the Send form keys the address and note by
@@ -4092,8 +4093,8 @@
           markNoteZap(chatId, 'fail', from);
           if (ownBolt) boltInFlight(zapBtn, false);
           // What was typed goes back into the folded form, so trying again is the bolt and
-          // Send, unless another amount has been started since.
-          if (!amount.value) {
+          // Send, unless another amount has been started since, or the zap may have landed.
+          if (!amount.value && !e.unanswered) {
             amount.value = String(sats);
             if (!note.value || note.value === defaultZapMessage) {
               note.value = message;
@@ -4103,7 +4104,7 @@
           }
           // The bar is the announcement. When another surface owns the panel the bar
           // would land unseen, so the failure toasts too (see surfacePaymentFailure).
-          flight.settle(false, null, e.message);
+          flight.settle(false, payFailureLine(e), e.message);
           surfacePaymentFailure(e.message);
         }
       });
@@ -12664,7 +12665,7 @@
             recipientPubkey: who,
             event: ev,
           });
-          const res = await client.payInvoice(invoice);
+          const res = await payInvoiceSurely(client, invoice);
           await savePayMeta(invoice, {
             zapPubkey: who,
             // The note the request's e tag names, so the details pane can link to it.
@@ -12680,12 +12681,13 @@
           lightningStrike();
         } catch (e2) {
           markNoteZap(ev && ev.id, 'fail', from);
-          flight.settle(false, null, e2.message);
+          flight.settle(false, payFailureLine(e2), e2.message);
           surfacePaymentFailure(e2.message);
           // Still on the row for whoever stayed, with what they typed put back so trying
-          // again is one press, unless they have started on another amount since.
+          // again is one press, unless they have started on another amount since, or the zap
+          // may have landed.
           err.textContent = e2.message;
-          if (!amount.value) {
+          if (!amount.value && !e2.unanswered) {
             amount.value = String(sats);
             if (!comment.value || comment.value === defaultZapMessage) {
               comment.value = message;
@@ -12838,7 +12840,7 @@
           flight = beginPaymentFlight(
             paySats != null ? tSec('Sending {{amount}} sats', { amount: fmtSats(paySats) }) : tSec('Sending payment')
           );
-          const res = await client.payInvoice(inv, amountMsat);
+          const res = await payInvoiceSurely(client, inv, amountMsat);
           const feeMsat = res && res.fees_paid;
           await savePayMeta(inv, {
             comment: decoded.description || '',
@@ -12872,7 +12874,7 @@
           const reason = !alreadyPaid && !expired && amountMsat && e2 && e2.walletDenied && !e2.overLimit
             ? tSec('Your wallet may not pay an invoice without an amount. Ask for one that states it.') + ' ' + e2.message
             : (e2 && e2.message ? e2.message : tSec('Payment failed'));
-          if (flight) flight.settle(false, null, reason);
+          if (flight) flight.settle(false, payFailureLine(e2), reason);
           surfacePaymentFailure(reason);
           if (expired) {
             ctl.markExpired();
@@ -12927,7 +12929,7 @@
             event: noteEv,
           });
           zapSent = true;
-          const res = await client.payInvoice(zapInv);
+          const res = await payInvoiceSurely(client, zapInv);
           await savePayMeta(zapInv, {
             zapPubkey: who,
             zapEvent: noteEv.id,
@@ -12949,7 +12951,7 @@
           if (zapStarted) markNoteZap(noteEv.id, 'fail', from);
           const reason = e2 && e2.message ? e2.message : t('They cannot be zapped.');
           if (flight) {
-            flight.settle(false, null, reason);
+            flight.settle(false, payFailureLine(e2), reason);
             surfacePaymentFailure(reason);
           }
           // An expired invoice's Pay stays off; any other card can try its invoice again.
@@ -12960,7 +12962,7 @@
           if (zapSent && !(e2 && e2.walletDenied)) {
             // Sent, but no definite answer: the zap may have gone through, and a second
             // tap would build a new invoice and pay again. Say so and offer nothing more.
-            ctl.setError(reason + ' ' + tSec("Sidecar can't tell whether the first attempt was paid. Check your wallet's history before trying again."));
+            ctl.setError(reason);
             hideZapFallback();
           } else if (e2 && e2.noFallbackRetry) {
             ctl.setError(reason);
@@ -30120,6 +30122,43 @@
     return nwc;
   }
 
+  // PAY, AND BE SURE BEFORE SAYING IT FAILED. Only the wallet's own refusal (walletDenied) proves
+  // the money stayed put. Silence, a dropped relay or an answer that could not be read does not,
+  // and paying a lightning address again makes a new invoice, so “failed” there invites paying
+  // twice. So ask the wallet what became of it, over a connection of its own since the first may
+  // be the thing that broke, and if it still cannot say, say that. (payAndConfirm in background.js
+  // does the same for a website's payment.)
+  const PAY_CHECK_FOR_MS = 12000;
+  const PAY_CHECK_EVERY_MS = 4000;
+  async function payInvoiceSurely(client, invoice, amountMsat) {
+    const connection = client === nwc ? nwcConn : null;
+    let failure;
+    try { return await client.payInvoice(invoice, amountMsat); } catch (e) { failure = e; }
+    if (failure && failure.walletDenied) throw failure;
+    const asker = connection ? window.SidecarNWC.makeClient(connection) : client;
+    // A lookup can wait out its own long timeout, so the clock is this function's.
+    const timeUp = new Promise((r) => setTimeout(r, PAY_CHECK_FOR_MS, 'over'));
+    try {
+      for (;;) {
+        // An early “not found” or a lost answer settles nothing: ask again.
+        const inv = await Promise.race([timeUp, asker.lookupInvoice({ invoice }).catch(() => null)]);
+        if (inv === 'over') break;
+        if (inv && (inv.settled_at || inv.state === 'settled')) return inv;
+        if (inv && inv.state === 'failed') throw Object.assign(new Error(t('Payment failed')), { walletDenied: true });
+        if (await Promise.race([timeUp, new Promise((r) => setTimeout(r, PAY_CHECK_EVERY_MS))]) === 'over') break;
+      }
+    } finally {
+      if (asker !== client) { try { asker.close(); } catch (_) {} }
+    }
+    // A relay or browser that can't connect is named too, since that is what to fix.
+    const cause = failure && (failure.relayDown || failure.localSocketFailure) ? failure.message + ' ' : '';
+    const e = new Error(cause + tSec('The payment may have gone through. Check your wallet’s history before you try again.'));
+    e.unanswered = true;
+    throw e;
+  }
+  // The bar's headline for a payment that ended without a yes: null is its own “Payment failed”.
+  const payFailureLine = (e) => (e && e.unanswered ? tSec('No answer from the wallet') : null);
+
   let walletRenderSeq = 0;
   // Which account the wallet view currently on screen was built for, or null when the
   // view is the connect screen rather than a wallet. Read by refresh() to decide whether
@@ -32137,8 +32176,10 @@
   // changing the amount, or leaving it, asks again.
   const LARGE_SEND_SATS = 5000;
   const LARGE_SEND_WINDOW_MS = 15000;
+  // The second press must be a decision. A double click's is not, and says nothing.
+  const LARGE_SEND_SOONEST_MS = 600;
   function largeSendGate(button, { sats, label, confirmLabel, refuse }) {
-    let armed = null; // { sats, timer }
+    let armed = null; // { sats, timer, at }
     const disarm = () => { if (armed) { clearTimeout(armed.timer); armed = null; } };
     const limit = () => (typeof largeSendSats === 'number' && largeSendSats >= 1 ? largeSendSats : LARGE_SEND_SATS);
     function paint() {
@@ -32165,8 +32206,9 @@
         return false;
       }
       const ok = !(n >= limit()) || !!(armed && armed.sats === n);
+      if (ok && armed && Date.now() - armed.at < LARGE_SEND_SOONEST_MS) return false;
       disarm();
-      if (!ok) armed = { sats: n, timer: setTimeout(() => { armed = null; paint(); }, LARGE_SEND_WINDOW_MS) };
+      if (!ok) armed = { sats: n, at: Date.now(), timer: setTimeout(() => { armed = null; paint(); }, LARGE_SEND_WINDOW_MS) };
       paint();
       return ok;
     }
@@ -32510,7 +32552,7 @@
           // to stand and the payment bar takes over.
           flight = beginFlight(paySats);
           closeModal();
-          const res = await client.payInvoice(invoice, amountMsat);
+          const res = await payInvoiceSurely(client, invoice, amountMsat);
           // Record what NWC history won't keep: who we paid, the note, the fee —
           // keyed by invoice so txRow can match it back.
           const feeMsat = res && res.fees_paid;
@@ -32544,7 +32586,7 @@
           const reason = amountMsat && e && e.walletDenied && !e.overLimit
             ? tSec('Your wallet may not pay an invoice without an amount. Ask for one that states it.') + ' ' + e.message
             : e.message;
-          if (flight) flight.settle(false, null, reason);
+          if (flight) flight.settle(false, payFailureLine(e), reason);
           surfacePaymentFailure(reason);
           err.textContent = reason;
           pay.disabled = false;
@@ -33478,13 +33520,14 @@
           if (!client) throw new Error(t('Wallet unavailable. Reconnect in the Wallet tab.'));
           const invoice = await lnAddressToInvoice(CREATOR_LN, sats * 1000, message.value.trim() || 'Sidecar zap');
           flight = beginPaymentFlight(tSec('Zapping {{amount}} sats', { amount: fmtSats(sats) }));
-          await client.payInvoice(invoice);
+          await payInvoiceSurely(client, invoice);
           flight.settle(true, tSec('Zapped {{amount}} sats', { amount: fmtSats(sats) }));
           closeModal();
           lightningStrike(); // only after the payment actually settles
         } catch (e) {
-          if (flight) flight.settle(false, null, e.message);
+          if (flight) flight.settle(false, payFailureLine(e), e.message);
           err.textContent = e.message;
+          if (e.unanswered) { send.textContent = tSec('Zap'); return; } // stays off: a second press would pay a new invoice
           send.disabled = false;
           creatorGate.paint();
         }

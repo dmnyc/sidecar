@@ -3043,5 +3043,7 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "جدا شد. در {{host}}، به {{name}} بروید یا با آن وارد شوید.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "کلاینت‌ها از حسابی که با آن وارد شده‌اید استفاده می‌کنند. در سایت حساب را عوض کنید یا آنجا دوباره وارد شوید. در بعضی سایت‌ها فقط بارگیری مجدد کافی است.",
   "On {{host}}, switch to {{name}} or sign in with it.": "در {{host}}، به {{name}} بروید یا با آن وارد شوید.",
-  "Describe this for people who can’t see it.": "این را برای کسانی که نمی‌توانند ببینند توصیف کنید."
+  "Describe this for people who can’t see it.": "این را برای کسانی که نمی‌توانند ببینند توصیف کنید.",
+  "No answer from the wallet": "کیف پول پاسخی نداد",
+  "The payment may have gone through. Check your wallet’s history before you try again.": "شاید پرداخت انجام شده باشد، پس پیش از تلاش دوباره تاریخچهٔ کیف پول را بررسی کنید."
 }

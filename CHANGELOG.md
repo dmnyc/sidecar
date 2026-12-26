@@ -17,6 +17,8 @@ has entries, and that heading becomes the version heading when the release is cu
 - **Video moves between the panel and a tab without a break.** One plays on until the other is ready, and the volume goes with it.
 
 ### Fixed
+- **A wallet that doesn’t answer is no longer called a failed payment.** Sidecar asks it what became of the payment, and if it can’t say, tells you to check its history before you try again.
+- **A double click can’t confirm a large send.**
 - **The alt text field opens fully in view.** On a long note it could open under the full-size composer’s floating Post bar, or cut off at the bottom of the panel. Both now scroll to it, and its hint is shorter.
 - **Video moves between the panel and a tab while Sidecar is locked.** Watch in a tab did nothing on the lock screen, and Watch in the panel waited for your PIN before the video came back.
 

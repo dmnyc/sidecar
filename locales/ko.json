@@ -2936,5 +2936,7 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "분리했어요. {{host}}에서 {{name}} 계정으로 전환하거나 그 계정으로 로그인하세요.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "클라이언트는 로그인했던 계정을 계속 사용해요. 사이트에서 계정을 전환하거나 다시 로그인하세요. 새로고침만 하면 되는 사이트도 있어요.",
   "On {{host}}, switch to {{name}} or sign in with it.": "{{host}}에서 {{name}} 계정으로 전환하거나 그 계정으로 로그인하세요.",
-  "Describe this for people who can’t see it.": "볼 수 없는 사람을 위해 설명하세요."
+  "Describe this for people who can’t see it.": "볼 수 없는 사람을 위해 설명하세요.",
+  "No answer from the wallet": "지갑에서 응답이 없어요",
+  "The payment may have gone through. Check your wallet’s history before you try again.": "결제가 이미 처리됐을 수 있으니 다시 시도하기 전에 지갑 내역을 확인하세요."
 }
