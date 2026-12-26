@@ -38,6 +38,7 @@ has entries, and that heading becomes the version heading when the release is cu
 - **Only a wrong PIN counts toward the limit.** Any other trouble unlocking is said as what it is.
 - **Approval cards load a note’s pictures when you ask.** Tap Show image or Show video; a link stays a link.
 - **Starting with Rizful says you need an email address.**
+- **Aurora Borealis keeps its scale in the panel.** Its peaks and curtains were squeezed narrow there. The panel now shows part of the scene a tab does, at the same size. Each time it opens or locks, it looks at a different part.
 - **The alt text field opens fully in view.** On a long note it could open under the full-size composer’s floating Post bar, or cut off at the bottom of the panel. Both now scroll to it, and its hint is shorter.
 - **Video moves between the panel and a tab while Sidecar is locked.** Watch in a tab did nothing on the lock screen, and Watch in the panel waited for your PIN before the video came back.
 

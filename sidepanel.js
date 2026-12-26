@@ -1806,6 +1806,21 @@
     mapLeg = (mapLeg + MAP_LEG_STEP) % 100;
     document.documentElement.style.setProperty('--map-leg', mapLeg + '%');
   }
+  // ---- where the panel looks at the Aurora Borealis scene ----
+  // The scene is as wide as a tab and the panel sees about a quarter of it, so each load
+  // and each lock looks somewhere else. Unlocking keeps the spot: the lock screen and the
+  // panel behind it are one place. The same 37% step as the map above, and the last spot
+  // is kept on this device, so a reload cannot land where it just was. Written for every
+  // theme, like --map-leg; only themes/patterns.css's borealis rules read it.
+  const AURORA_SPOT_KEY = 'sidecar_aurora_spot';
+  function moveAuroraSpot() {
+    let last = NaN;
+    try { last = parseInt(localStorage.getItem(AURORA_SPOT_KEY), 10); } catch (_) {}
+    const spot = last >= 0 && last < 100 ? (last + MAP_LEG_STEP) % 100 : Math.floor(Math.random() * 100);
+    try { localStorage.setItem(AURORA_SPOT_KEY, String(spot)); } catch (_) {}
+    document.documentElement.style.setProperty('--aurora-spot', spot + '%');
+  }
+  moveAuroraSpot();
   // True until the panel has shown the main view once, so the first render after a
   // load counts as an arrival and gets its own leg.
   let wasLocked = true;
@@ -2114,6 +2129,7 @@
       stopWalletMonitor();
       if (nwc) { try { nwc.close(); } catch (_) {} nwc = null; nwcPubkey = null; nwcConn = null; }
       balanceCache = { pubkey: null, sats: null };
+      if (!wasLocked) moveAuroraSpot(); // a new lock, not another refresh of this one
       wasLocked = true; // the next unlock is a new leg — see advanceMapLeg
       show($('view-lock'));
       startLockClock();

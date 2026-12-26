@@ -6,6 +6,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
+const fs = require('node:fs');
 const path = require('node:path');
 const ROOT = path.join(__dirname, '..');
 
@@ -31,11 +32,11 @@ spec = importlib.util.spec_from_file_location('borealis', root / 'scripts/gen-bo
 g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)
 `;
 
-test('the two decoded Aurora Borealis compositions match a fresh procedural render', (t) => {
+test('the decoded Aurora Borealis scene matches a fresh procedural render', (t) => {
   const result = python(t, LOAD + `
 report = {}
 for layout, (w, h) in g.SIZES.items():
-    name = 'borealis-night' + ('-wide' if layout == 'wide' else '') + '.avif'
+    name = 'borealis-night' + '-' + layout + '.avif'
     expected = np.asarray(g.render(w, h)).astype(np.int16)
     with Image.open(root / 'themes' / name) as image:
         actual = np.asarray(image.convert('RGB')).astype(np.int16)
@@ -48,12 +49,21 @@ for layout, (w, h) in g.SIZES.items():
 print(json.dumps(report))
 `);
   if (!result) return;
-  assert.equal(Object.keys(result).length, 2);
+  assert.equal(Object.keys(result).length, 1);
   for (const [name, row] of Object.entries(result)) {
     assert.ok(row.meanError < 2, `${name}: average encoding error ${row.meanError}`);
     assert.ok(row.largeErrorFraction < 0.001, `${name}: artwork moved beyond AVIF tolerance`);
     assert.ok(row.opaque, `${name}: terrain can expose the sky behind it`);
   }
+});
+
+test('the panel shows the tab’s scene at the tab’s scale, with its light masks on the same crop', () => {
+  const css = (f) => fs.readFileSync(path.join(ROOT, 'themes', f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const scenes = [...css('patterns.css').matchAll(/url\((borealis-[^)]+)\)/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(scenes)], ['borealis-night-wide.avif'], 'one drawing at every width');
+  assert.match(css('patterns.css'), /background-position: var\(--bo-x\) center;/);
+  const masks = [...css('borealis.css').matchAll(/mask: url\((borealis-[^)]+)\) ([^;]+);/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(masks, ['shimmer', 'water'].map((k) => [`borealis-${k}-wide.png`, 'var(--bo-x, 50%) center / cover no-repeat luminance']));
 });
 
 test('terrain fully occludes even an artificially bright sky', (t) => {
@@ -80,7 +90,7 @@ test('shimmer masks reproduce and leave terrain and water completely untouched',
   const result = python(t, LOAD + `
 report = {}
 for layout, (w, h) in g.SIZES.items():
-    name = 'borealis-shimmer' + ('-wide' if layout == 'wide' else '') + '.png'
+    name = 'borealis-shimmer' + '-' + layout + '.png'
     expected = np.asarray(g.shimmer_mask(w, h))
     with Image.open(root / 'themes' / name) as image:
         actual = np.asarray(image)
@@ -105,7 +115,7 @@ test('water light reproduces and cannot spill onto land or sky', (t) => {
   const result = python(t, LOAD + `
 report = {}
 for layout, (w, h) in g.SIZES.items():
-    name = 'borealis-water' + ('-wide' if layout == 'wide' else '') + '.png'
+    name = 'borealis-water' + '-' + layout + '.png'
     expected = np.asarray(g.water_mask(w, h))
     with Image.open(root / 'themes' / name) as image:
         actual = np.asarray(image)
