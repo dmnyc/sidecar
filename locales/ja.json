@@ -2937,5 +2937,8 @@
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "クライアントは、ログインしたアカウントを使い続けます。サイトでアカウントを切り替えるか、もう一度サインインしてください。再読み込みだけで済むサイトもあります。",
   "On {{host}}, switch to {{name}} or sign in with it.": "{{host}}で{{name}}に切り替えるか、そのアカウントでサインインしてください。",
   "Describe this for people who can’t see it.": "見えない人のために説明してください。",
+  "Meet Coaster": "Coasterのご紹介",
+  "What you love about Sidecar, only less of it.": "Sidecarの好きなところを、もっと少なく。",
+  "See Coaster": "Coasterを見る",
   "This video could not be read, so it was not uploaded.": "この動画を読み取れなかったため、アップロードしませんでした。"
 }
