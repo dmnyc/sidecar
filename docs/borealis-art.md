@@ -44,8 +44,9 @@ existing seasonal packaging rule excludes Aurora Borealis art from out-of-window
 - Each output is fully opaque. The reading-view wash darkens the complete image;
   reducing mountain opacity must never expose stars through rock.
 - `themes/patterns.css` crops the one scene to fit each page, so the panel shows it at the
-  scale of a tab beside it. Below 520px the crop sits 22% from the left (`--bo-x`), and the
-  lock screen's masks follow it. Gallery tiles crop to sky and mountaintops in the visible 175px preview
+  scale of a tab beside it. The panel looks at a new part on each load and each lock
+  (`--aurora-spot`); other pages sit 22% from the left below 520px and centered above it. The
+  lock screen's masks follow the same number (`--bo-x`). Gallery tiles crop to sky and mountaintops in the visible 175px preview
   band rather than the full iframe height, and sets distinct reading, composer and lock-screen washes.
   The composer can show a brighter scene because its prose sits on an opaque sheet.
 - The lock screen sweeps a translucent light field over seven seconds in each
