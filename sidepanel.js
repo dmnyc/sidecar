@@ -2162,6 +2162,7 @@
       maybeSayFarewell(settings);
       maybeShowSeasonCard(settings);
       maybeShowYuleCard(settings);
+      maybeShowCoasterCard(settings);
       takeZapRequest(); // a zap asked for in the watch tab, waiting for the panel
       takeComposeReturn(); // a note the full-size composer handed back
       takeMuteRequest(); // and a mute
@@ -4837,6 +4838,39 @@
         x,
       ]);
       const after = $('season-card') || $('version-card');
+      if (after) after.insertAdjacentElement('afterend', card);
+      else document.querySelector('#view-main .content').insertAdjacentElement('afterbegin', card);
+    });
+  }
+
+  // THE COASTER CARD. Sidecar's light sibling, introduced once at the top of the tab, under any
+  // other card. Either button puts it away for good on this device.
+  // Offered through this day (YYYY-MM-DD), as on the site (coaster.php there). Empty shows nothing.
+  const COASTER_CARD_UNTIL = '2027-03-31';
+  const COASTER_CARD_SEEN = 'coasterCardSeen';
+  const COASTER_SITE_URL = 'https://sidecar.top/coaster/';
+  function maybeShowCoasterCard(settings, until = COASTER_CARD_UNTIL) {
+    if (!until || !state.activePubkey || $('coaster-card')) return;
+    const now = SEASONS ? SEASONS.now(settings) : new Date();
+    if (now > new Date(until + 'T23:59:59')) return;
+    chrome.storage.local.get(COASTER_CARD_SEEN, (got) => {
+      if ($('coaster-card') || got[COASTER_CARD_SEEN]) return;
+      const done = () => {
+        chrome.storage.local.set({ [COASTER_CARD_SEEN]: true });
+        card.remove();
+      };
+      const see = h('button', { className: 'primary', textContent: t('See Coaster') });
+      const later = h('button', { className: 'secondary', textContent: t('Not now') });
+      see.addEventListener('click', () => { done(); chrome.tabs.create({ url: COASTER_SITE_URL }); });
+      later.addEventListener('click', done);
+      const card = h('div', { id: 'coaster-card', className: 'switch-tip season-card coaster-card' }, [
+        h('div', { className: 'switch-tip-title' }, [h('span', { textContent: t('Meet Coaster') })]),
+        // Its size is given, so the card does not grow as the picture loads. The title names it.
+        h('img', { className: 'coaster-card-art', src: 'icons/coaster-card.webp', alt: '', width: 880, height: 290 }),
+        h('p', { className: 'switch-tip-body', textContent: t('What you love about Sidecar, only less of it.') }),
+        h('div', { className: 'season-card-actions' }, [see, later]),
+      ]);
+      const after = $('yule-card') || $('season-card') || $('version-card');
       if (after) after.insertAdjacentElement('afterend', card);
       else document.querySelector('#view-main .content').insertAdjacentElement('afterbegin', card);
     });
