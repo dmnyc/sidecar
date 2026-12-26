@@ -22,10 +22,6 @@
   "Time": "Ώρα",
   "Destination": "Προορισμός",
   "Track": "Γραμμή",
-  "Locked since your browser closed. Enter your PIN to unlock…": "Κλειδώθηκε μετά το κλείσιμο του προγράμματος περιήγησης. Εισαγάγετε το PIN σας για ξεκλείδωμα…",
-  "Locked since your browser closed. Enter your PIN to unlock.": "Κλειδώθηκε μετά το κλείσιμο του προγράμματος περιήγησης. Εισαγάγετε το PIN σας για ξεκλείδωμα.",
-  "Enter your PIN to unlock…": "Εισαγάγετε το PIN σας για ξεκλείδωμα…",
-  "Enter your PIN to unlock.": "Εισαγάγετε το PIN σας για ξεκλείδωμα.",
   "Use at least {{count}} characters.": "Χρησιμοποιήστε τουλάχιστον {{count}} χαρακτήρες.",
   "Use at most {{count}} characters.": "Χρησιμοποιήστε το πολύ {{count}} χαρακτήρες.",
   "PINs do not match.": "Τα PIN δεν ταιριάζουν.",
@@ -2916,8 +2912,6 @@
   "Choose a stream in Sidecar’s panel, then Watch in a tab.": "Επιλέξτε μια ροή στο πλαίσιο του Sidecar και μετά «Παρακολούθηση σε καρτέλα».",
   "Could not open a tab. Try again.": "Δεν ήταν δυνατό το άνοιγμα καρτέλας. Δοκιμάστε ξανά.",
   "{{title}} · Sidecar": "{{title}} · Sidecar",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock…": "Το Sidecar ενημερώθηκε στην έκδοση {{version}}. Εισαγάγετε το PIN σας για ξεκλείδωμα…",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock.": "Το Sidecar ενημερώθηκε στην έκδοση {{version}}. Εισαγάγετε το PIN σας για ξεκλείδωμα.",
   "Switched accounts. Not muted.": "Έγινε αλλαγή λογαριασμού. Δεν έγινε σίγαση.",
   "You were on {{version}}.": "Η προηγούμενη έκδοση ήταν η {{version}}.",
   "Sidecar updated in the background.": "Το Sidecar ενημερώθηκε στο παρασκήνιο.",
@@ -3050,5 +3044,9 @@
   "Wait before posting": "Αναμονή πριν τη δημοσίευση",
   "You have {{seconds}}s to cancel.": "Έχετε {{seconds}} δ. για να ακυρώσετε.",
   "Send countdown: {{seconds}}s": "Αντίστροφη μέτρηση αποστολής: {{seconds}} δ.",
-  "Send countdown: off": "Αντίστροφη μέτρηση αποστολής: ανενεργή"
+  "Send countdown: off": "Αντίστροφη μέτρηση αποστολής: ανενεργή",
+  "Locked since your browser closed.": "Κλειδώθηκε μετά το κλείσιμο του προγράμματος περιήγησης.",
+  "Locked since your browser closed…": "Κλειδώθηκε μετά το κλείσιμο του προγράμματος περιήγησης…",
+  "Sidecar updated to {{version}}.": "Το Sidecar ενημερώθηκε στην έκδοση {{version}}.",
+  "Sidecar updated to {{version}}…": "Το Sidecar ενημερώθηκε στην έκδοση {{version}}…"
 }

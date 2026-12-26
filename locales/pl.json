@@ -22,10 +22,6 @@
   "Time": "Godzina",
   "Destination": "Cel podróży",
   "Track": "Tor",
-  "Locked since your browser closed. Enter your PIN to unlock…": "Zablokowano od zamknięcia przeglądarki. Wpisz PIN, aby odblokować…",
-  "Locked since your browser closed. Enter your PIN to unlock.": "Zablokowano od zamknięcia przeglądarki. Wpisz PIN, aby odblokować.",
-  "Enter your PIN to unlock…": "Wpisz PIN, aby odblokować…",
-  "Enter your PIN to unlock.": "Wpisz PIN, aby odblokować.",
   "Use at least {{count}} characters.": "Minimalna liczba znaków: {{count}}.",
   "Use at most {{count}} characters.": "Maksymalna liczba znaków: {{count}}.",
   "PINs do not match.": "PIN-y się nie zgadzają.",
@@ -3128,8 +3124,6 @@
   "Choose a stream in Sidecar’s panel, then Watch in a tab.": "Wybierz transmisję w panelu Sidecar, a potem „Oglądaj w karcie”.",
   "Could not open a tab. Try again.": "Nie udało się otworzyć karty. Spróbuj ponownie.",
   "{{title}} · Sidecar": "{{title}} · Sidecar",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock…": "Sidecar zaktualizowano do wersji {{version}}. Wpisz PIN, aby odblokować…",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock.": "Sidecar zaktualizowano do wersji {{version}}. Wpisz PIN, aby odblokować.",
   "Switched accounts. Not muted.": "Przełączono konto. Nie wyciszono.",
   "You were on {{version}}.": "Poprzednia wersja: {{version}}.",
   "Sidecar updated in the background.": "Sidecar zaktualizowano w tle.",
@@ -3264,5 +3258,9 @@
   "Wait before posting": "Czekaj przed publikacją",
   "You have {{seconds}}s to cancel.": "Masz {{seconds}} s na anulowanie.",
   "Send countdown: {{seconds}}s": "Odliczanie przed wysłaniem: {{seconds}} s",
-  "Send countdown: off": "Odliczanie przed wysłaniem: wyłączone"
+  "Send countdown: off": "Odliczanie przed wysłaniem: wyłączone",
+  "Locked since your browser closed.": "Zablokowano od zamknięcia przeglądarki.",
+  "Locked since your browser closed…": "Zablokowano od zamknięcia przeglądarki…",
+  "Sidecar updated to {{version}}.": "Sidecar zaktualizowano do wersji {{version}}.",
+  "Sidecar updated to {{version}}…": "Sidecar zaktualizowano do wersji {{version}}…"
 }

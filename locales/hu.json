@@ -22,10 +22,6 @@
   "Time": "Idő",
   "Destination": "Úti cél",
   "Track": "Vágány",
-  "Locked since your browser closed. Enter your PIN to unlock…": "A böngésző bezárása óta zárolva. A feloldáshoz adja meg a PIN-kódot…",
-  "Locked since your browser closed. Enter your PIN to unlock.": "A böngésző bezárása óta zárolva. A feloldáshoz adja meg a PIN-kódot.",
-  "Enter your PIN to unlock…": "A feloldáshoz adja meg a PIN-kódot…",
-  "Enter your PIN to unlock.": "A feloldáshoz adja meg a PIN-kódot.",
   "Use at least {{count}} characters.": "Legalább {{count}} karakter szükséges.",
   "Use at most {{count}} characters.": "Legfeljebb {{count}} karakter engedélyezett.",
   "PINs do not match.": "A PIN-kódok nem egyeznek.",
@@ -2916,8 +2912,6 @@
   "Choose a stream in Sidecar’s panel, then Watch in a tab.": "Válasszon egy közvetítést a Sidecar panelen, majd a „Megtekintés lapon” gombot.",
   "Could not open a tab. Try again.": "A lap nem nyitható meg. Próbálja újra.",
   "{{title}} · Sidecar": "{{title}} · Sidecar",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock…": "A Sidecar frissült: {{version}}. A feloldáshoz adja meg a PIN-kódot…",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock.": "A Sidecar frissült: {{version}}. A feloldáshoz adja meg a PIN-kódot.",
   "Switched accounts. Not muted.": "Fiók átváltva. A némítás nem történt meg.",
   "You were on {{version}}.": "Korábbi verzió: {{version}}.",
   "Sidecar updated in the background.": "A Sidecar a háttérben frissült.",
@@ -3050,5 +3044,9 @@
   "Wait before posting": "Várakozás közzététel előtt",
   "You have {{seconds}}s to cancel.": "{{seconds}} mp áll rendelkezésére a megszakításhoz.",
   "Send countdown: {{seconds}}s": "Küldési visszaszámlálás: {{seconds}} mp",
-  "Send countdown: off": "Küldési visszaszámlálás: kikapcsolva"
+  "Send countdown: off": "Küldési visszaszámlálás: kikapcsolva",
+  "Locked since your browser closed.": "A böngésző bezárása óta zárolva.",
+  "Locked since your browser closed…": "A böngésző bezárása óta zárolva…",
+  "Sidecar updated to {{version}}.": "A Sidecar frissült: {{version}}.",
+  "Sidecar updated to {{version}}…": "A Sidecar frissült: {{version}}…"
 }

@@ -22,10 +22,6 @@
   "Time": "时间",
   "Destination": "目的地",
   "Track": "站台",
-  "Locked since your browser closed. Enter your PIN to unlock…": "浏览器关闭后已锁定。输入 PIN 解锁……",
-  "Locked since your browser closed. Enter your PIN to unlock.": "浏览器关闭后已锁定。输入 PIN 解锁。",
-  "Enter your PIN to unlock…": "输入 PIN 解锁……",
-  "Enter your PIN to unlock.": "输入 PIN 解锁。",
   "Use at least {{count}} characters.": "至少使用 {{count}} 个字符。",
   "Use at most {{count}} characters.": "最多使用 {{count}} 个字符。",
   "PINs do not match.": "两次输入的 PIN 不一致。",
@@ -2810,8 +2806,6 @@
   "Choose a stream in Sidecar’s panel, then Watch in a tab.": "在 Sidecar 面板中选择直播，然后点“在标签页中观看”。",
   "Could not open a tab. Try again.": "无法打开标签页。请重试。",
   "{{title}} · Sidecar": "{{title}} · Sidecar",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock…": "Sidecar 已更新至 {{version}}。输入 PIN 解锁…",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock.": "Sidecar 已更新至 {{version}}。输入 PIN 解锁。",
   "Switched accounts. Not muted.": "已切换账户，未静音。",
   "You were on {{version}}.": "之前的版本是 {{version}}。",
   "Sidecar updated in the background.": "Sidecar 已在后台更新。",
@@ -2943,5 +2937,9 @@
   "Wait before posting": "发布前等待",
   "You have {{seconds}}s to cancel.": "您有 {{seconds}} 秒可以取消。",
   "Send countdown: {{seconds}}s": "发送倒计时：{{seconds}} 秒",
-  "Send countdown: off": "发送倒计时：关闭"
+  "Send countdown: off": "发送倒计时：关闭",
+  "Locked since your browser closed.": "浏览器关闭后已锁定。",
+  "Locked since your browser closed…": "浏览器关闭后已锁定…",
+  "Sidecar updated to {{version}}.": "Sidecar 已更新至 {{version}}。",
+  "Sidecar updated to {{version}}…": "Sidecar 已更新至 {{version}}…"
 }

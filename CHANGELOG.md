@@ -24,6 +24,7 @@ has entries, and that heading becomes the version heading when the release is cu
 - **Sensitive and proof-of-work pills stay on one line.** Where there isn’t room, they fold to their icons.
 - **A shorter composer in the panel.** The character count sits at the end of the Write and Preview row instead of a line of its own.
 - **The floating Post bar shows whole pictures.** When some don’t fit, the last one counts the rest. Post is wider, and the bar keeps to one row in a narrow window.
+- **A quieter lock screen.** “Enter your PIN to unlock” is gone, since the field already asks for it. The screen still says when an update or closing your browser locked Sidecar.
 
 ### Fixed
 - **A poll with a custom end date opens again** from its draft, with its date. It would not open before.

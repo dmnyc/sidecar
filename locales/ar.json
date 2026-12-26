@@ -22,10 +22,6 @@
   "Time": "الوقت",
   "Destination": "الوجهة",
   "Track": "رصيف",
-  "Locked since your browser closed. Enter your PIN to unlock…": "مقفل منذ إغلاق المتصفح. أدخل رمز PIN لفتح القفل…",
-  "Locked since your browser closed. Enter your PIN to unlock.": "مقفل منذ إغلاق المتصفح. أدخل رمز PIN لفتح القفل.",
-  "Enter your PIN to unlock…": "أدخل رمز PIN لفتح القفل…",
-  "Enter your PIN to unlock.": "أدخل رمز PIN لفتح القفل.",
   "Use at least {{count}} characters.": "الحد الأدنى لعدد الأحرف هو {{count}}.",
   "Use at most {{count}} characters.": "الحد الأقصى لعدد الأحرف هو {{count}}.",
   "PINs do not match.": "رمزا PIN غير متطابقين.",
@@ -3340,8 +3336,6 @@
   "Choose a stream in Sidecar’s panel, then Watch in a tab.": "اختر بثًا في لوحة Sidecar، ثم «مشاهدة في تبويب».",
   "Could not open a tab. Try again.": "تعذّر فتح تبويب. حاول مرة أخرى.",
   "{{title}} · Sidecar": "{{title}} · Sidecar",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock…": "تم تحديث Sidecar إلى {{version}}. أدخل رمز PIN لفتح القفل…",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock.": "تم تحديث Sidecar إلى {{version}}. أدخل رمز PIN لفتح القفل.",
   "Switched accounts. Not muted.": "تم تبديل الحساب. لم يتم الكتم.",
   "You were on {{version}}.": "كنت تستخدم الإصدار {{version}}.",
   "Sidecar updated in the background.": "تم تحديث Sidecar في الخلفية.",
@@ -3478,5 +3472,9 @@
   "Wait before posting": "الانتظار قبل النشر",
   "You have {{seconds}}s to cancel.": "لديك {{seconds}} ث للإلغاء.",
   "Send countdown: {{seconds}}s": "العد التنازلي للإرسال: {{seconds}} ث",
-  "Send countdown: off": "العد التنازلي للإرسال: متوقف"
+  "Send countdown: off": "العد التنازلي للإرسال: متوقف",
+  "Locked since your browser closed.": "مقفل منذ إغلاق المتصفح.",
+  "Locked since your browser closed…": "مقفل منذ إغلاق المتصفح…",
+  "Sidecar updated to {{version}}.": "تم تحديث Sidecar إلى {{version}}.",
+  "Sidecar updated to {{version}}…": "تم تحديث Sidecar إلى {{version}}…"
 }

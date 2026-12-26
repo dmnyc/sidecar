@@ -15,10 +15,6 @@
   "Time": "Hora",
   "Destination": "Destino",
   "Track": "Vía",
-  "Locked since your browser closed. Enter your PIN to unlock…": "Bloqueado desde que cerraste el navegador. Introduce tu PIN para desbloquear…",
-  "Locked since your browser closed. Enter your PIN to unlock.": "Bloqueado desde que cerraste el navegador. Introduce tu PIN para desbloquear.",
-  "Enter your PIN to unlock…": "Introduce tu PIN para desbloquear…",
-  "Enter your PIN to unlock.": "Introduce tu PIN para desbloquear.",
   "Use at least {{count}} characters.": "Usa al menos {{count}} caracteres.",
   "Use at most {{count}} characters.": "Usa como máximo {{count}} caracteres.",
   "PINs do not match.": "Los PIN no coinciden.",
@@ -3022,8 +3018,6 @@
   "Choose a stream in Sidecar’s panel, then Watch in a tab.": "Elige una transmisión en el panel de Sidecar y luego «Ver en una pestaña».",
   "Could not open a tab. Try again.": "No se pudo abrir una pestaña. Inténtalo de nuevo.",
   "{{title}} · Sidecar": "{{title}} · Sidecar",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock…": "Sidecar se actualizó a {{version}}. Introduce tu PIN para desbloquear…",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock.": "Sidecar se actualizó a {{version}}. Introduce tu PIN para desbloquear.",
   "Switched accounts. Not muted.": "Cambiaste de cuenta. No se silenció.",
   "You were on {{version}}.": "Tenías la {{version}}.",
   "Sidecar updated in the background.": "Sidecar se actualizó en segundo plano.",
@@ -3157,5 +3151,9 @@
   "Wait before posting": "Esperar antes de publicar",
   "You have {{seconds}}s to cancel.": "Tienes {{seconds}} s para cancelar.",
   "Send countdown: {{seconds}}s": "Cuenta regresiva de envío: {{seconds}} s",
-  "Send countdown: off": "Cuenta regresiva de envío: desactivada"
+  "Send countdown: off": "Cuenta regresiva de envío: desactivada",
+  "Locked since your browser closed.": "Bloqueado desde que cerraste el navegador.",
+  "Locked since your browser closed…": "Bloqueado desde que cerraste el navegador…",
+  "Sidecar updated to {{version}}.": "Sidecar se actualizó a {{version}}.",
+  "Sidecar updated to {{version}}…": "Sidecar se actualizó a {{version}}…"
 }

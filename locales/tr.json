@@ -22,10 +22,6 @@
   "Time": "Zaman",
   "Destination": "Hedef",
   "Track": "Peron",
-  "Locked since your browser closed. Enter your PIN to unlock…": "Tarayıcınız kapandığı için kilitlendi. Kilidi açmak için PIN’inizi girin…",
-  "Locked since your browser closed. Enter your PIN to unlock.": "Tarayıcınız kapandığı için kilitlendi. Kilidi açmak için PIN’inizi girin.",
-  "Enter your PIN to unlock…": "Kilidi açmak için PIN’inizi girin…",
-  "Enter your PIN to unlock.": "Kilidi açmak için PIN’inizi girin.",
   "Use at least {{count}} characters.": "En az {{count}} karakter kullanın.",
   "Use at most {{count}} characters.": "En fazla {{count}} karakter kullanın.",
   "PINs do not match.": "PIN’ler eşleşmiyor.",
@@ -2916,8 +2912,6 @@
   "Choose a stream in Sidecar’s panel, then Watch in a tab.": "Sidecar panelinde bir yayın seçin, ardından “Sekmede izle”ye basın.",
   "Could not open a tab. Try again.": "Sekme açılamadı. Tekrar deneyin.",
   "{{title}} · Sidecar": "{{title}} · Sidecar",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock…": "Sidecar {{version}} sürümüne güncellendi. Kilidi açmak için PIN’inizi girin…",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock.": "Sidecar {{version}} sürümüne güncellendi. Kilidi açmak için PIN’inizi girin.",
   "Switched accounts. Not muted.": "Hesap değiştirildi. Sessize alınmadı.",
   "You were on {{version}}.": "Önceki sürüm: {{version}}.",
   "Sidecar updated in the background.": "Sidecar arka planda güncellendi.",
@@ -3050,5 +3044,9 @@
   "Wait before posting": "Göndermeden önce bekle",
   "You have {{seconds}}s to cancel.": "İptal etmek için {{seconds}} sn süreniz var.",
   "Send countdown: {{seconds}}s": "Gönderim geri sayımı: {{seconds}} sn",
-  "Send countdown: off": "Gönderim geri sayımı: kapalı"
+  "Send countdown: off": "Gönderim geri sayımı: kapalı",
+  "Locked since your browser closed.": "Tarayıcınız kapandığı için kilitlendi.",
+  "Locked since your browser closed…": "Tarayıcınız kapandığı için kilitlendi…",
+  "Sidecar updated to {{version}}.": "Sidecar {{version}} sürümüne güncellendi.",
+  "Sidecar updated to {{version}}…": "Sidecar {{version}} sürümüne güncellendi…"
 }

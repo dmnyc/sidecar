@@ -22,10 +22,6 @@
   "Time": "時間",
   "Destination": "目的地",
   "Track": "月台",
-  "Locked since your browser closed. Enter your PIN to unlock…": "瀏覽器關閉後已鎖定。請輸入 PIN 碼以解鎖…",
-  "Locked since your browser closed. Enter your PIN to unlock.": "瀏覽器關閉後已鎖定。請輸入 PIN 碼以解鎖。",
-  "Enter your PIN to unlock…": "請輸入 PIN 碼以解鎖…",
-  "Enter your PIN to unlock.": "請輸入 PIN 碼以解鎖。",
   "Use at least {{count}} characters.": "請至少使用 {{count}} 個字元。",
   "Use at most {{count}} characters.": "請最多使用 {{count}} 個字元。",
   "PINs do not match.": "兩次輸入的 PIN 碼不一致。",
@@ -2810,8 +2806,6 @@
   "Choose a stream in Sidecar’s panel, then Watch in a tab.": "在 Sidecar 面板中選擇直播，然後點「在分頁中觀看」。",
   "Could not open a tab. Try again.": "無法開啟分頁。請再試一次。",
   "{{title}} · Sidecar": "{{title}} · Sidecar",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock…": "Sidecar 已更新至 {{version}}。請輸入 PIN 碼以解鎖…",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock.": "Sidecar 已更新至 {{version}}。請輸入 PIN 碼以解鎖。",
   "Switched accounts. Not muted.": "已切換帳號，未靜音。",
   "You were on {{version}}.": "先前的版本是 {{version}}。",
   "Sidecar updated in the background.": "Sidecar 已在背景更新。",
@@ -2943,5 +2937,9 @@
   "Wait before posting": "發布前等待",
   "You have {{seconds}}s to cancel.": "您有 {{seconds}} 秒可以取消。",
   "Send countdown: {{seconds}}s": "傳送倒數：{{seconds}} 秒",
-  "Send countdown: off": "傳送倒數：關閉"
+  "Send countdown: off": "傳送倒數：關閉",
+  "Locked since your browser closed.": "瀏覽器關閉後已鎖定。",
+  "Locked since your browser closed…": "瀏覽器關閉後已鎖定…",
+  "Sidecar updated to {{version}}.": "Sidecar 已更新至 {{version}}。",
+  "Sidecar updated to {{version}}…": "Sidecar 已更新至 {{version}}…"
 }

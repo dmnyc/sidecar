@@ -15,10 +15,6 @@
   "Time": "Zeit",
   "Destination": "Ziel",
   "Track": "Gleis",
-  "Locked since your browser closed. Enter your PIN to unlock…": "Seit dem Schließen deines Browsers gesperrt. Gib zum Entsperren deine PIN ein…",
-  "Locked since your browser closed. Enter your PIN to unlock.": "Seit dem Schließen deines Browsers gesperrt. Gib zum Entsperren deine PIN ein.",
-  "Enter your PIN to unlock…": "Gib zum Entsperren deine PIN ein…",
-  "Enter your PIN to unlock.": "Gib zum Entsperren deine PIN ein.",
   "Use at least {{count}} characters.": "Verwende mindestens {{count}} Zeichen.",
   "Use at most {{count}} characters.": "Verwende höchstens {{count}} Zeichen.",
   "PINs do not match.": "Die PINs stimmen nicht überein.",
@@ -2916,8 +2912,6 @@
   "Choose a stream in Sidecar’s panel, then Watch in a tab.": "Wähle einen Stream im Sidecar-Panel und dann „In einem Tab ansehen“.",
   "Could not open a tab. Try again.": "Tab konnte nicht geöffnet werden. Versuche es erneut.",
   "{{title}} · Sidecar": "{{title}} · Sidecar",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock…": "Sidecar wurde auf {{version}} aktualisiert. Gib zum Entsperren deine PIN ein…",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock.": "Sidecar wurde auf {{version}} aktualisiert. Gib zum Entsperren deine PIN ein.",
   "Switched accounts. Not muted.": "Konto gewechselt. Nicht stummgeschaltet.",
   "You were on {{version}}.": "Vorher: {{version}}.",
   "Sidecar updated in the background.": "Sidecar wurde im Hintergrund aktualisiert.",
@@ -3050,5 +3044,9 @@
   "Wait before posting": "Vor dem Veröffentlichen warten",
   "You have {{seconds}}s to cancel.": "Du hast {{seconds}} s zum Abbrechen.",
   "Send countdown: {{seconds}}s": "Countdown vor dem Senden: {{seconds}} s",
-  "Send countdown: off": "Countdown vor dem Senden: aus"
+  "Send countdown: off": "Countdown vor dem Senden: aus",
+  "Locked since your browser closed.": "Seit dem Schließen deines Browsers gesperrt.",
+  "Locked since your browser closed…": "Seit dem Schließen deines Browsers gesperrt…",
+  "Sidecar updated to {{version}}.": "Sidecar wurde auf {{version}} aktualisiert.",
+  "Sidecar updated to {{version}}…": "Sidecar wurde auf {{version}} aktualisiert…"
 }

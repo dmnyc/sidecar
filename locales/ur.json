@@ -22,10 +22,6 @@
   "Time": "وقت",
   "Destination": "منزل",
   "Track": "پلیٹ فارم",
-  "Locked since your browser closed. Enter your PIN to unlock…": "براؤزر بند ہونے کی وجہ سے مقفل ہے۔ ان لاک کرنے کے لیے اپنا PIN درج کریں…",
-  "Locked since your browser closed. Enter your PIN to unlock.": "براؤزر بند ہونے کی وجہ سے مقفل ہے۔ ان لاک کرنے کے لیے اپنا PIN درج کریں۔",
-  "Enter your PIN to unlock…": "ان لاک کرنے کے لیے اپنا PIN درج کریں…",
-  "Enter your PIN to unlock.": "ان لاک کرنے کے لیے اپنا PIN درج کریں۔",
   "Use at least {{count}} characters.": "کم از کم {{count}} حروف استعمال کریں۔",
   "Use at most {{count}} characters.": "زیادہ سے زیادہ {{count}} حروف استعمال کریں۔",
   "PINs do not match.": "PIN آپس میں نہیں ملتے۔",
@@ -2916,8 +2912,6 @@
   "Choose a stream in Sidecar’s panel, then Watch in a tab.": "Sidecar پینل میں ایک اسٹریم منتخب کریں، پھر ‘ٹیب میں دیکھیں’۔",
   "Could not open a tab. Try again.": "ٹیب نہیں کھل سکا۔ دوبارہ کوشش کریں۔",
   "{{title}} · Sidecar": "{{title}} · Sidecar",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock…": "Sidecar {{version}} پر اپ ڈیٹ ہو گیا۔ ان لاک کرنے کے لیے اپنا PIN درج کریں…",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock.": "Sidecar {{version}} پر اپ ڈیٹ ہو گیا۔ ان لاک کرنے کے لیے اپنا PIN درج کریں۔",
   "Switched accounts. Not muted.": "اکاؤنٹ بدل گیا۔ میوٹ نہیں کیا گیا۔",
   "You were on {{version}}.": "آپ پہلے {{version}} پر تھے۔",
   "Sidecar updated in the background.": "Sidecar پس منظر میں اپ ڈیٹ ہو گیا۔",
@@ -3050,5 +3044,9 @@
   "Wait before posting": "پوسٹ کرنے سے پہلے انتظار",
   "You have {{seconds}}s to cancel.": "منسوخ کرنے کے لیے آپ کے پاس {{seconds}} سیکنڈ ہیں۔",
   "Send countdown: {{seconds}}s": "بھیجنے سے پہلے کاؤنٹ ڈاؤن: {{seconds}} سیکنڈ",
-  "Send countdown: off": "بھیجنے سے پہلے کاؤنٹ ڈاؤن: بند"
+  "Send countdown: off": "بھیجنے سے پہلے کاؤنٹ ڈاؤن: بند",
+  "Locked since your browser closed.": "براؤزر بند ہونے کی وجہ سے مقفل ہے۔",
+  "Locked since your browser closed…": "براؤزر بند ہونے کی وجہ سے مقفل ہے…",
+  "Sidecar updated to {{version}}.": "Sidecar {{version}} پر اپ ڈیٹ ہو گیا۔",
+  "Sidecar updated to {{version}}…": "Sidecar {{version}} پر اپ ڈیٹ ہو گیا…"
 }
