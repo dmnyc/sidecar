@@ -274,6 +274,7 @@ function buildBellPage() {
   const lifted = [
     liftBetween(panelSrc, '  function satsInput(', '  const isLnInvoice'),
     liftBetween(panelSrc, '  const LARGE_SEND_SATS =', '  function clampLargeSendSats'),
+    liftBetween(panelSrc, '  const PAY_CHECK_FOR_MS =', '  let walletRenderSeq'),
     liftBetween(panelSrc, '  function cleanSnippet(', '  // ---- mute matching'),
     liftBetween(panelSrc, '    function isAlreadyPaidError(', '    openModal((modal) => {'),
   ].join('\n');
@@ -327,6 +328,7 @@ function buildBellPage() {
   const zapInvoice = async (args) => { zapRequests.push({ eventId: args.event && args.event.id, msats: args.msats }); return 'lnbc690n1browserzap'; };
   const markNoteZap = () => {};
 
+  const nwc = null, nwcConn = null; // the stand-in wallet is not the panel's own connection
   const paidStore = new Map();
   const paidCalls = [];
   const flights = [];
@@ -416,6 +418,7 @@ function buildBellPage() {
   largeBtn.click();
   await new Promise((r) => setTimeout(r, 20));
   out.largeArmed = { text: largeBtn.textContent.trim(), primary: largeBtn.classList.contains('primary'), paidCount: paidCalls.length };
+  await new Promise((r) => setTimeout(r, LARGE_SEND_SOONEST_MS)); // sooner is a double click, which pays nothing
   largeBtn.click();
   await new Promise((r) => setTimeout(r, 30));
   out.largePaid = {

@@ -50,10 +50,16 @@ async function withBrowser(fn, { login = true } = {}) {
     const sw = ctx.serviceWorkers()[0] || (await ctx.waitForEvent('serviceworker'));
     const extId = new URL(sw.url()).host;
     await sw.evaluate(async (pin) => {
-      // No auto-lock: a computer idle past it would lock Sidecar before the test does.
-      await sset({ sidecar_settings: { autoLockMinutes: 0, autoLockNoticeShown: true } });
       await KS.initialize(pin);
       await KS.generateAccount('Tester');
+      // No auto-lock: a computer idle past it would lock Sidecar before the test does. Said
+      // until it stays said, since Sidecar writes these settings itself as it starts.
+      for (let kept = 0; kept < 3;) {
+        const { sidecar_settings: now } = await sget('sidecar_settings');
+        if (now && now.autoLockMinutes === 0) kept++;
+        else { kept = 0; await sset({ sidecar_settings: { ...now, autoLockMinutes: 0, autoLockNoticeShown: true } }); }
+        await new Promise((r) => setTimeout(r, 100));
+      }
     }, PIN);
     const page = await ctx.newPage();
     await page.goto(`http://localhost:${site.address().port}/`);
