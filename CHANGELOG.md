@@ -16,6 +16,7 @@ has entries, and that heading becomes the version heading when the release is cu
 - **A finer lightning strike on zaps.** The bolt is thinner and paler, with a softer flash and glow, in the panel and over web pages.
 - **Video moves between the panel and a tab without a break.** One plays on until the other is ready, and the volume goes with it.
 - **The send countdown has its own button beside Post.** A clock shows how long you have to cancel, and a tap changes the time or turns it off. It was in the composer’s … menu.
+- **Sensitive and proof-of-work pills stay on one line.** Where there isn’t room, they fold to their icons.
 - **A shorter composer in the panel.** The character count sits at the end of the Write and Preview row instead of a line of its own.
 
 ### Fixed

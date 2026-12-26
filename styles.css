@@ -5057,6 +5057,13 @@ html.compose-booting .compose-brand { visibility: hidden; }
 }
 .compose-opt-chip-x:hover { color: var(--text); background: var(--mention-bg, rgba(255, 255, 255, 0.08)); }
 .compose-opt-chip-x svg { width: 12px; height: 12px; }
+/* Where they don't fit on one line (composer-core.js fitChips): icons, then icons without their ×. */
+.compose-opt-chip-label { white-space: nowrap; }
+.compose-opt-chips[data-fold] { gap: 4px; }
+.compose-opt-chips[data-fold] .compose-opt-chip-label { display: none; }
+.compose-opt-chips[data-fold="2"] { gap: 2px; }
+.compose-opt-chips[data-fold="2"] .compose-opt-chip-main { box-sizing: border-box; width: 26px; height: 26px; padding: 0; justify-content: center; }
+.compose-opt-chips[data-fold="2"] .compose-opt-chip-x { display: none; }
 
 /* The send countdown's button, beside Post: how long it will wait, and where that is set. A
    saved setting, so it is quiet next to the pills of this one post. */
