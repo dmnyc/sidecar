@@ -3,9 +3,9 @@
 All notable changes to Sidecar. This project follows [Keep a Changelog](https://keepachangelog.com/)
 and [Semantic Versioning](https://semver.org/).
 
-Release practice: the latest release's highlights are also summarized in-app, in the help
-guide's **What's new** section (`help.html#whats-new`, linked from Settings → Updates).
-Update that section alongside this file as part of every release. The newest heading is
+Release practice: the panel's update card and Settings → Updates open this version's notes on
+https://sidecar.top/releases, which reads them from the GitHub release. Publish the GitHub
+release before either store ships the version. The newest heading is
 always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
 has entries, and that heading becomes the version heading when the release is cut.
 
@@ -15,6 +15,7 @@ has entries, and that heading becomes the version heading when the release is cu
 - **Reply and Zap are outlines in Notifications until you use them,** then fill in, as the heart does. The screen draws one lightning bolt throughout, and Reply on the thread page is an outline too.
 - **A finer lightning strike on zaps.** The bolt is thinner and paler, with a softer flash and glow, in the panel and over web pages.
 - **Video moves between the panel and a tab without a break.** One plays on until the other is ready, and the volume goes with it.
+- **Release notes are on sidecar.top.** The update card and Settings open this version’s notes there, with earlier versions below, and the guide no longer carries a copy.
 
 ### Fixed
 - **The alt text field opens fully in view.** On a long note it could open under the full-size composer’s floating Post bar, or cut off at the bottom of the panel. Both now scroll to it, and its hint is shorter.
