@@ -243,18 +243,10 @@ window.SidecarCore = (function () {
     else if (state === 'failed') el.append(icon('alert'), h('span', { textContent: locked ? t('Not saved: Sidecar is locked') : t('Not saved') }));
   }
   // The character count, at the far end of both composers' Write / Preview row, empty until
-  // there is text. Longer words in some languages leave no room for the count's: then the
-  // number alone, with room kept for a saved check that is still to come.
-  function paintCharCount(bar, savedEl, countEl, n) {
-    const words = n ? tn('{{count}} character', '{{count}} characters', n) : '';
-    countEl.textContent = words;
-    countEl.title = '';
-    if (!n || !bar.clientWidth) return; // nothing to fit, or the row is not on screen
-    const used = [...bar.children].reduce((w, el) => w + el.offsetWidth + 4, savedEl.firstChild ? 0 : 20);
-    if (used > bar.clientWidth) {
-      countEl.textContent = I18N.fmtNum(n);
-      countEl.title = words;
-    }
+  // there is text. The number alone; what it counts is said when it is pointed at.
+  function paintCharCount(countEl, n) {
+    countEl.textContent = n ? I18N.fmtNum(n) : '';
+    countEl.title = n ? tn('{{count}} character', '{{count}} characters', n) : '';
   }
 
 

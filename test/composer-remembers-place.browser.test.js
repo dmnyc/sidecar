@@ -78,7 +78,7 @@ test('the pop-out and the pop-in decide where the next note opens, and nothing e
       await tab.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: 860, deviceScaleFactor: 1, mobile: false });
       await tab.evaluate(`(() => { document.querySelector('.compose-editor').focus(); document.execCommand('insertText', false, ' more'); })()`);
       await tab.waitFor(`!!document.querySelector('#compose-saved svg')`, 5000); await sleep(200);
-      const c = JSON.parse(await tab.evaluate(`JSON.stringify((() => { const b = document.getElementById('compose-tabs').getBoundingClientRect(), n = document.getElementById('compose-count'), r = n.getBoundingClientRect(), k = document.getElementById('compose-saved').getBoundingClientRect(); return { says: /^\\d+ characters$/.test(n.textContent), end: b.right - r.right < 8, after: k.right <= r.left, in: r.top >= b.top && r.bottom <= b.bottom }; })())`));
+      const c = JSON.parse(await tab.evaluate(`JSON.stringify((() => { const b = document.getElementById('compose-tabs').getBoundingClientRect(), n = document.getElementById('compose-count'), r = n.getBoundingClientRect(), k = document.getElementById('compose-saved').getBoundingClientRect(); return { says: /^\\d+$/.test(n.textContent) && n.title === n.textContent + ' characters', end: b.right - r.right < 8, after: k.right <= r.left, in: r.top >= b.top && r.bottom <= b.bottom }; })())`));
       if (process.env.SHOTS) fs.writeFileSync(`${process.env.SHOTS}/count-${w}.png`, Buffer.from((await tab.cdp('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
       assert.deepEqual(c, { says: true, end: true, after: true, in: true }, 'at ' + w);
     }

@@ -95,12 +95,12 @@ test('the clock beside Post shows and sets the countdown, in both composers and 
     // The character count is at the end of the Write / Preview row, after the saved check.
     await x.evaluate(`(() => { document.querySelector('#modal .compose-editor').focus(); document.execCommand('insertText', false, ' and more'); })()`);
     await until(() => x.evaluate(`!!document.querySelector('#modal .compose-saved svg')`), Boolean);
-    const count = await x.evaluate(`(() => { const bar = document.querySelector('#modal .compose-tabs'); const c = bar.lastElementChild; const b = bar.getBoundingClientRect(), r = c.getBoundingClientRect(), k = bar.querySelector('.compose-saved').getBoundingClientRect(); return { last: c.classList.contains('compose-count'), says: /^\\d+ characters$/.test(c.textContent), atEnd: b.right - r.right < 8, before: k.right <= r.left, one: document.querySelectorAll('#modal .compose-count').length }; })()`);
+    const count = await x.evaluate(`(() => { const bar = document.querySelector('#modal .compose-tabs'); const c = bar.lastElementChild; const b = bar.getBoundingClientRect(), r = c.getBoundingClientRect(), k = bar.querySelector('.compose-saved').getBoundingClientRect(); return { last: c.classList.contains('compose-count'), says: /^\\d+$/.test(c.textContent) && c.title === c.textContent + ' characters', atEnd: b.right - r.right < 8, before: k.right <= r.left, one: document.querySelectorAll('#modal .compose-count').length }; })()`);
     assert.deepEqual(count, { last: true, says: true, atEnd: true, before: true, one: 1 });
-    // Where a language's words leave no room for it, the number alone, and never past the edge.
+    // Longer words in some languages do not push it past the edge.
     await x.screenshot(require('node:path').join(require('node:os').tmpdir(), 'sidecar-countdown-panel.png')); // at the panel's own width from here
-    const tight = await x.evaluate(`(() => { const bar = document.querySelector('#modal .compose-tabs'); bar.children[1].textContent = 'Предпросмотр текста'; document.querySelector('#modal .compose-editor').focus(); document.execCommand('insertText', false, '!'); const c = bar.lastElementChild; return { says: /^\\d+$/.test(c.textContent), title: /^\\d+ characters$/.test(c.title), fits: bar.scrollWidth <= bar.clientWidth }; })()`);
-    assert.deepEqual(tight, { says: true, title: true, fits: true });
+    const tight = await x.evaluate(`(() => { const bar = document.querySelector('#modal .compose-tabs'); bar.children[1].textContent = 'Предпросмотр текста'; document.querySelector('#modal .compose-editor').focus(); document.execCommand('insertText', false, '!'); const c = bar.lastElementChild; return { says: /^\\d+$/.test(c.textContent), fits: bar.scrollWidth <= bar.clientWidth }; })()`);
+    assert.deepEqual(tight, { says: true, fits: true });
     // ••• has no countdown row.
     await x.evaluate(`document.querySelector('#modal .compose-more-btn').click()`);
     assert.equal((await x.evaluate(surface)).rows.includes('countdown'), false);

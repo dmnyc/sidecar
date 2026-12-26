@@ -20909,7 +20909,7 @@
       // The character count, at the far end of this row. Empty until there is text. The check
       // that says the draft is saved sits just before it, without its word, for want of room.
       const countEl = h('span', { className: 'compose-count' });
-      const paintCount = () => window.SidecarCore.paintCharCount(tabBar, savedEl, countEl, (draft.text || '').trim().length);
+      const paintCount = () => window.SidecarCore.paintCharCount(countEl, (draft.text || '').trim().length);
       savedEl = h('span', { className: 'compose-saved', role: 'status' });
       savedEl.setAttribute('aria-live', 'polite');
       savedState = '';

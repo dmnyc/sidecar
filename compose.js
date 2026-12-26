@@ -1658,8 +1658,7 @@
     toast(t('Now writing as {{name}}', { name: acct.name || shortNpub(acct.npub) || t('another account') }), 'success');
   }
 
-  const paintLength = () => SC.paintCharCount($('compose-tabs'), $('compose-saved'), $('compose-count'), (draft.text || '').trim().length);
-  window.addEventListener('resize', () => paintLength());
+  const paintLength = () => SC.paintCharCount($('compose-count'), (draft.text || '').trim().length);
   function paintCount() {
     paintPrompt();
     paintLength();
