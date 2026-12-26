@@ -1615,7 +1615,7 @@
     // unlock screen now. refresh() closes any open modal and routes to view-lock.
     // Only an idle-timeout lock (auto) toasts — the user didn't trigger it, so
     // explain the sudden jump; manual lock / reset already show their own message.
-    if (msg.event === 'locked') { refresh(); if (msg.auto) toast(t('Locked due to inactivity')); }
+    if (msg.event === 'locked') { relayDrafts.forgetOpened(); refresh(); if (msg.auto) toast(t('Locked due to inactivity')); }
     // A relax window was granted, revoked, or expired — refresh the banner.
     if (msg.event === 'relaxChanged' && state && !state.locked) syncRelax();
   });
@@ -1944,7 +1944,8 @@
   // The line on the lock screen. "Locked since your browser closed" is only true when nothing
   // else locked it: on Never, the browser closing is the one lock Sidecar does not announce,
   // and it leaves no reason behind because it clears session storage. A lock Sidecar did
-  // itself, the lock button above all, records one, and that reads as a plain prompt.
+  // itself, the lock button above all, records one, and then there is no line at all:
+  // the field under the logo already asks for the PIN.
   // Ben Day letters this line as a comic's "Meanwhile…" caption, which trails off rather
   // than stopping, so it has its own strings ending in an ellipsis. Strings, not CSS: a
   // stylesheet can add the dots but cannot take the period away, and a translation has to
@@ -1957,15 +1958,10 @@
   const UPDATED_UNLOCK_KEY = 'unlockAfterUpdate';
   function lockLede(settings, reason, updatedTo) {
     const caption = document.documentElement.getAttribute('data-theme') === 'ben-day';
-    if (updatedTo) {
-      return caption ? t('Sidecar updated to {{version}}. Enter your PIN to unlock…', { version: updatedTo })
-        : t('Sidecar updated to {{version}}. Enter your PIN to unlock.', { version: updatedTo });
-    }
+    if (updatedTo) return caption ? t('Sidecar updated to {{version}}…', { version: updatedTo }) : t('Sidecar updated to {{version}}.', { version: updatedTo });
     const browserClosed = !!settings && settings.autoLockMinutes === 0 && !reason;
-    return browserClosed
-      ? (caption ? t('Locked since your browser closed. Enter your PIN to unlock…')
-        : t('Locked since your browser closed. Enter your PIN to unlock.'))
-      : (caption ? t('Enter your PIN to unlock…') : t('Enter your PIN to unlock.'));
+    if (!browserClosed) return '';
+    return caption ? t('Locked since your browser closed…') : t('Locked since your browser closed.');
   }
 
   function startLockClock() {
@@ -2013,7 +2009,9 @@
       showApproval();
       return;
     }
+    const wasActive = state && state.activePubkey;
     state = await call({ type: 'SIDECAR_GET_STATE' });
+    if (wasActive && wasActive !== state.activePubkey) relayDrafts.forgetOpened();
     window.dispatchEvent(new CustomEvent('sidecar-chat-account'));
     const settings = await call({ type: 'SIDECAR_GET_SETTINGS' });
     // Re-init means a lock, an unlock or a reload, and a peek does not survive any of
@@ -2160,6 +2158,7 @@
       maybeSayFarewell(settings);
       maybeShowSeasonCard(settings);
       maybeShowYuleCard(settings);
+      maybeShowCoasterCard(settings);
       takeZapRequest(); // a zap asked for in the watch tab, waiting for the panel
       takeComposeReturn(); // a note the full-size composer handed back
       takeMuteRequest(); // and a mute
@@ -2534,6 +2533,19 @@
     renderBookmarks();
   });
 
+  // The clock beside Post follows the setting when Settings or the full-size composer changes it.
+  // Each composer opened here builds its own, so one that has closed stops listening.
+  function followCountdown(menu) {
+    let seated = false;
+    const onChanged = (changes, area) => {
+      if (area !== 'local' || !changes.sidecar_settings) return;
+      if (menu.waitBtn.isConnected) seated = true;
+      else if (seated) { chrome.storage.onChanged.removeListener(onChanged); return; }
+      menu.readCountdown();
+    };
+    chrome.storage.onChanged.addListener(onChanged);
+  }
+
   // In-progress comment text, keyed by account + target URL. Clicking the overlay
   // dismisses the modal, and losing a half-written comment to a stray click is
   // infuriating in a panel this narrow.
@@ -2686,7 +2698,11 @@
       };
 
       const heading = h('h3', { textContent: t('Comment on this page') });
-      const actions = h('div', { className: 'actions' }, [post, cancel]);
+      // The same setting as a note's, so the same clock beside it. Only that part of the menu:
+      // a comment has none of its other options.
+      const waitMenu = buildMoreOptionsMenu({ getCountdown: postCountdownSetting, setCountdown: savePostCountdownSetting });
+      followCountdown(waitMenu);
+      const actions = h('div', { className: 'actions' }, [h('div', { className: 'compose-post-row' }, [waitMenu.waitBtn, post]), cancel]);
 
       // The editor pane. Re-appending the same nodes is enough to come back from the
       // countdown, which clears the modal to take it over.
@@ -4834,6 +4850,39 @@
         x,
       ]);
       const after = $('season-card') || $('version-card');
+      if (after) after.insertAdjacentElement('afterend', card);
+      else document.querySelector('#view-main .content').insertAdjacentElement('afterbegin', card);
+    });
+  }
+
+  // THE COASTER CARD. Sidecar's light sibling, introduced once at the top of the tab, under any
+  // other card. Either button puts it away for good on this device.
+  // Offered through this day (YYYY-MM-DD), as on the site (coaster.php there). Empty shows nothing.
+  const COASTER_CARD_UNTIL = '2027-03-31';
+  const COASTER_CARD_SEEN = 'coasterCardSeen';
+  const COASTER_SITE_URL = 'https://sidecar.top/coaster/';
+  function maybeShowCoasterCard(settings, until = COASTER_CARD_UNTIL) {
+    if (!until || !state.activePubkey || $('coaster-card')) return;
+    const now = SEASONS ? SEASONS.now(settings) : new Date();
+    if (now > new Date(until + 'T23:59:59')) return;
+    chrome.storage.local.get(COASTER_CARD_SEEN, (got) => {
+      if ($('coaster-card') || got[COASTER_CARD_SEEN]) return;
+      const done = () => {
+        chrome.storage.local.set({ [COASTER_CARD_SEEN]: true });
+        card.remove();
+      };
+      const see = h('button', { className: 'primary', textContent: t('See Coaster') });
+      const later = h('button', { className: 'secondary', textContent: t('Not now') });
+      see.addEventListener('click', () => { done(); chrome.tabs.create({ url: COASTER_SITE_URL }); });
+      later.addEventListener('click', done);
+      const card = h('div', { id: 'coaster-card', className: 'switch-tip season-card coaster-card' }, [
+        h('div', { className: 'switch-tip-title' }, [h('span', { textContent: t('Meet Coaster') })]),
+        // Its size is given, so the card does not grow as the picture loads. The title names it.
+        h('img', { className: 'coaster-card-art', src: 'icons/coaster-card.webp', alt: '', width: 880, height: 290 }),
+        h('p', { className: 'switch-tip-body', textContent: t('What you love about Sidecar, only less of it.') }),
+        h('div', { className: 'season-card-actions' }, [see, later]),
+      ]);
+      const after = $('yule-card') || $('season-card') || $('version-card');
       if (after) after.insertAdjacentElement('afterend', card);
       else document.querySelector('#view-main .content').insertAdjacentElement('afterbegin', card);
     });
@@ -20144,6 +20193,7 @@
       if (next === savedState || !savedEl) return;
       savedState = next;
       window.SidecarCore.paintSavedState(savedEl, next, false);
+      savedEl.title = savedEl.textContent;
     }
     function persistDraft() {
       const seq = editSeq;
@@ -20838,17 +20888,26 @@
       const tabWrite = h('button', { className: 'compose-tab active', textContent: t('Write') });
       const tabPreview = h('button', { className: 'compose-tab', textContent: t('Preview') });
       const tabBar = h('div', { className: 'compose-tabs' }, [tabWrite, tabPreview]);
-      // The character count, as in the full-size composer: a quiet line of its own just above
-      // Post, because 300px has no room for it beside the button. Empty until there is text.
-      const countEl = h('div', { className: 'compose-count compose-count-line' });
+      // The character count, at the far end of this row. Empty until there is text. The check
+      // that says the draft is saved sits just before it, without its word, for want of room.
+      const countEl = h('span', { className: 'compose-count' });
       const paintCount = () => {
         const n = (draft.text || '').trim().length;
-        countEl.textContent = n ? tn('{{count}} character', '{{count}} characters', n) : '';
+        const words = n ? tn('{{count}} character', '{{count}} characters', n) : '';
+        countEl.textContent = words;
+        countEl.title = '';
+        // Longer words in some languages leave no room for the count's: then the number alone,
+        // with room kept for a saved check that is still to come.
+        const used = [...tabBar.children].reduce((w, el) => w + el.offsetWidth + 4, savedEl.firstChild ? 0 : 20);
+        if (n && used > tabBar.clientWidth) {
+          countEl.textContent = I18N.fmtNum(n);
+          countEl.title = words;
+        }
       };
       savedEl = h('span', { className: 'compose-saved', role: 'status' });
       savedEl.setAttribute('aria-live', 'polite');
       savedState = '';
-      tabBar.append(savedEl);
+      tabBar.append(savedEl, countEl);
 
       // Rich text box with @mention autocomplete, shared with the page-comment
       // modal. Edits flow back through onChange into the draft + Post button.
@@ -21450,7 +21509,7 @@
           : draft.poll ? t('Ask your question…') : t('What’s on your mind?');
       }
       paintPrompt();
-      // ---- More options (sensitive, proof of work, the countdown, the full-size composer) ----
+      // ---- More options (sensitive, proof of work, the full-size composer), and the countdown beside Post ----
       const moreMenu = buildMoreOptionsMenu({
         getSensitive: () => !!draft.sensitive,
         setSensitive: (on) => {
@@ -21471,6 +21530,7 @@
       });
       repaintPowBtn = () => moreMenu.paint();
       closeMoreMenu = moreMenu.close;
+      followCountdown(moreMenu);
       const paintPoll = pollEditor.paint;
       const paintEitherOr = pollEditor.paintEitherOr;
 
@@ -21663,9 +21723,8 @@
         gifPicker.wrap,
         emojiPicker.wrap,
         pollWrap,
-        countEl,
         err,
-        h('div', { className: 'actions' }, [post, cancel])
+        h('div', { className: 'actions' }, [h('div', { className: 'compose-post-row' }, [moreMenu.waitBtn, post]), cancel])
       );
       repaintPowBtn();
       paintPoll();
