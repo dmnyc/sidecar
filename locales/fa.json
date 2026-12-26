@@ -22,10 +22,6 @@
   "Time": "زمان",
   "Destination": "مقصد",
   "Track": "سکو",
-  "Locked since your browser closed. Enter your PIN to unlock…": "از زمان بسته شدن مرورگر قفل است. برای باز کردن قفل، PIN را وارد کنید…",
-  "Locked since your browser closed. Enter your PIN to unlock.": "از زمان بسته شدن مرورگر قفل است. برای باز کردن قفل، PIN را وارد کنید.",
-  "Enter your PIN to unlock…": "برای باز کردن قفل، PIN را وارد کنید…",
-  "Enter your PIN to unlock.": "برای باز کردن قفل، PIN را وارد کنید.",
   "Use at least {{count}} characters.": "دست‌کم {{count}} نویسه به کار ببرید.",
   "Use at most {{count}} characters.": "حداکثر {{count}} نویسه به کار ببرید.",
   "PINs do not match.": "PINها یکسان نیستند.",
@@ -2916,8 +2912,6 @@
   "Choose a stream in Sidecar’s panel, then Watch in a tab.": "یک پخش را در پنل Sidecar انتخاب کنید، سپس «تماشا در یک تب».",
   "Could not open a tab. Try again.": "تب باز نشد. دوباره تلاش کنید.",
   "{{title}} · Sidecar": "{{title}} · Sidecar",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock…": "Sidecar به {{version}} به‌روزرسانی شد. برای باز کردن قفل، PIN را وارد کنید…",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock.": "Sidecar به {{version}} به‌روزرسانی شد. برای باز کردن قفل، PIN را وارد کنید.",
   "Switched accounts. Not muted.": "حساب عوض شد. بی‌صدا نشد.",
   "You were on {{version}}.": "نسخهٔ قبلی: {{version}}.",
   "Sidecar updated in the background.": "Sidecar در پس‌زمینه به‌روزرسانی شد.",
@@ -3043,5 +3037,9 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "جدا شد. در {{host}}، به {{name}} بروید یا با آن وارد شوید.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "کلاینت‌ها از حسابی که با آن وارد شده‌اید استفاده می‌کنند. در سایت حساب را عوض کنید یا آنجا دوباره وارد شوید. در بعضی سایت‌ها فقط بارگیری مجدد کافی است.",
   "On {{host}}, switch to {{name}} or sign in with it.": "در {{host}}، به {{name}} بروید یا با آن وارد شوید.",
-  "Describe this for people who can’t see it.": "این را برای کسانی که نمی‌توانند ببینند توصیف کنید."
+  "Describe this for people who can’t see it.": "این را برای کسانی که نمی‌توانند ببینند توصیف کنید.",
+  "Locked since your browser closed.": "از زمان بسته شدن مرورگر قفل است.",
+  "Locked since your browser closed…": "از زمان بسته شدن مرورگر قفل است…",
+  "Sidecar updated to {{version}}.": "Sidecar به {{version}} به‌روزرسانی شد.",
+  "Sidecar updated to {{version}}…": "Sidecar به {{version}} به‌روزرسانی شد…"
 }

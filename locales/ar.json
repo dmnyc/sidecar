@@ -22,10 +22,6 @@
   "Time": "الوقت",
   "Destination": "الوجهة",
   "Track": "رصيف",
-  "Locked since your browser closed. Enter your PIN to unlock…": "مقفل منذ إغلاق المتصفح. أدخل رمز PIN لفتح القفل…",
-  "Locked since your browser closed. Enter your PIN to unlock.": "مقفل منذ إغلاق المتصفح. أدخل رمز PIN لفتح القفل.",
-  "Enter your PIN to unlock…": "أدخل رمز PIN لفتح القفل…",
-  "Enter your PIN to unlock.": "أدخل رمز PIN لفتح القفل.",
   "Use at least {{count}} characters.": "الحد الأدنى لعدد الأحرف هو {{count}}.",
   "Use at most {{count}} characters.": "الحد الأقصى لعدد الأحرف هو {{count}}.",
   "PINs do not match.": "رمزا PIN غير متطابقين.",
@@ -3340,8 +3336,6 @@
   "Choose a stream in Sidecar’s panel, then Watch in a tab.": "اختر بثًا في لوحة Sidecar، ثم «مشاهدة في تبويب».",
   "Could not open a tab. Try again.": "تعذّر فتح تبويب. حاول مرة أخرى.",
   "{{title}} · Sidecar": "{{title}} · Sidecar",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock…": "تم تحديث Sidecar إلى {{version}}. أدخل رمز PIN لفتح القفل…",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock.": "تم تحديث Sidecar إلى {{version}}. أدخل رمز PIN لفتح القفل.",
   "Switched accounts. Not muted.": "تم تبديل الحساب. لم يتم الكتم.",
   "You were on {{version}}.": "كنت تستخدم الإصدار {{version}}.",
   "Sidecar updated in the background.": "تم تحديث Sidecar في الخلفية.",
@@ -3471,5 +3465,9 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "تم إلغاء الربط. على {{host}}، بدّل إلى {{name}} أو سجّل الدخول به.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "تواصل التطبيقات استخدام الحساب الذي سجّلت الدخول به. بدّل الحساب في الموقع أو سجّل الدخول هناك من جديد. بعض المواقع تكفيها إعادة التحميل.",
   "On {{host}}, switch to {{name}} or sign in with it.": "على {{host}}، بدّل إلى {{name}} أو سجّل الدخول به.",
-  "Describe this for people who can’t see it.": "صِف هذا لمن لا يستطيعون رؤيته."
+  "Describe this for people who can’t see it.": "صِف هذا لمن لا يستطيعون رؤيته.",
+  "Locked since your browser closed.": "مقفل منذ إغلاق المتصفح.",
+  "Locked since your browser closed…": "مقفل منذ إغلاق المتصفح…",
+  "Sidecar updated to {{version}}.": "تم تحديث Sidecar إلى {{version}}.",
+  "Sidecar updated to {{version}}…": "تم تحديث Sidecar إلى {{version}}…"
 }

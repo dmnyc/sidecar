@@ -1944,7 +1944,8 @@
   // The line on the lock screen. "Locked since your browser closed" is only true when nothing
   // else locked it: on Never, the browser closing is the one lock Sidecar does not announce,
   // and it leaves no reason behind because it clears session storage. A lock Sidecar did
-  // itself, the lock button above all, records one, and that reads as a plain prompt.
+  // itself, the lock button above all, records one, and then there is no line at all:
+  // the field under the logo already asks for the PIN.
   // Ben Day letters this line as a comic's "Meanwhile…" caption, which trails off rather
   // than stopping, so it has its own strings ending in an ellipsis. Strings, not CSS: a
   // stylesheet can add the dots but cannot take the period away, and a translation has to
@@ -1957,15 +1958,10 @@
   const UPDATED_UNLOCK_KEY = 'unlockAfterUpdate';
   function lockLede(settings, reason, updatedTo) {
     const caption = document.documentElement.getAttribute('data-theme') === 'ben-day';
-    if (updatedTo) {
-      return caption ? t('Sidecar updated to {{version}}. Enter your PIN to unlock…', { version: updatedTo })
-        : t('Sidecar updated to {{version}}. Enter your PIN to unlock.', { version: updatedTo });
-    }
+    if (updatedTo) return caption ? t('Sidecar updated to {{version}}…', { version: updatedTo }) : t('Sidecar updated to {{version}}.', { version: updatedTo });
     const browserClosed = !!settings && settings.autoLockMinutes === 0 && !reason;
-    return browserClosed
-      ? (caption ? t('Locked since your browser closed. Enter your PIN to unlock…')
-        : t('Locked since your browser closed. Enter your PIN to unlock.'))
-      : (caption ? t('Enter your PIN to unlock…') : t('Enter your PIN to unlock.'));
+    if (!browserClosed) return '';
+    return caption ? t('Locked since your browser closed…') : t('Locked since your browser closed.');
   }
 
   function startLockClock() {

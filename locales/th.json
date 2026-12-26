@@ -22,10 +22,6 @@
   "Time": "เวลา",
   "Destination": "ปลายทาง",
   "Track": "ชานชาลา",
-  "Locked since your browser closed. Enter your PIN to unlock…": "ล็อกตั้งแต่ปิดเบราว์เซอร์ ใส่ PIN เพื่อปลดล็อก…",
-  "Locked since your browser closed. Enter your PIN to unlock.": "ล็อกตั้งแต่ปิดเบราว์เซอร์ ใส่ PIN เพื่อปลดล็อก",
-  "Enter your PIN to unlock…": "ใส่ PIN เพื่อปลดล็อก…",
-  "Enter your PIN to unlock.": "ใส่ PIN เพื่อปลดล็อก",
   "Use at least {{count}} characters.": "ใช้อย่างน้อย {{count}} ตัวอักษร",
   "Use at most {{count}} characters.": "ใช้ไม่เกิน {{count}} ตัวอักษร",
   "PINs do not match.": "PIN ไม่ตรงกัน",
@@ -2810,8 +2806,6 @@
   "Choose a stream in Sidecar’s panel, then Watch in a tab.": "เลือกสตรีมในแผง Sidecar แล้วกด “ดูในแท็บ”",
   "Could not open a tab. Try again.": "เปิดแท็บไม่ได้ ลองอีกครั้ง",
   "{{title}} · Sidecar": "{{title}} · Sidecar",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock…": "Sidecar อัปเดตเป็น {{version}} แล้ว ใส่ PIN เพื่อปลดล็อก…",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock.": "Sidecar อัปเดตเป็น {{version}} แล้ว ใส่ PIN เพื่อปลดล็อก",
   "Switched accounts. Not muted.": "สลับบัญชีแล้ว จึงไม่ได้ปิดเสียง",
   "You were on {{version}}.": "คุณใช้เวอร์ชัน {{version}} ก่อนหน้านี้",
   "Sidecar updated in the background.": "Sidecar อัปเดตในเบื้องหลังแล้ว",
@@ -2936,5 +2930,9 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "แยกออกแล้ว บน {{host}} ให้สลับไปที่ {{name}} หรือลงชื่อเข้าใช้ด้วยบัญชีนั้น",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "ไคลเอนต์จะใช้บัญชีที่ล็อกอินไว้ต่อไป สลับบัญชีบนไซต์หรือลงชื่อเข้าใช้ที่นั่นอีกครั้ง บางไซต์แค่โหลดใหม่ก็พอ",
   "On {{host}}, switch to {{name}} or sign in with it.": "บน {{host}} ให้สลับไปที่ {{name}} หรือลงชื่อเข้าใช้ด้วยบัญชีนั้น",
-  "Describe this for people who can’t see it.": "อธิบายสิ่งนี้สำหรับผู้ที่มองไม่เห็น"
+  "Describe this for people who can’t see it.": "อธิบายสิ่งนี้สำหรับผู้ที่มองไม่เห็น",
+  "Locked since your browser closed.": "ล็อกตั้งแต่ปิดเบราว์เซอร์",
+  "Locked since your browser closed…": "ล็อกตั้งแต่ปิดเบราว์เซอร์…",
+  "Sidecar updated to {{version}}.": "Sidecar อัปเดตเป็น {{version}} แล้ว",
+  "Sidecar updated to {{version}}…": "Sidecar อัปเดตเป็น {{version}} แล้ว…"
 }

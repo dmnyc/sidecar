@@ -22,10 +22,6 @@
   "Time": "Время",
   "Destination": "Направление",
   "Track": "Путь",
-  "Locked since your browser closed. Enter your PIN to unlock…": "Заблокировано после закрытия браузера. Введите PIN, чтобы разблокировать…",
-  "Locked since your browser closed. Enter your PIN to unlock.": "Заблокировано после закрытия браузера. Введите PIN, чтобы разблокировать.",
-  "Enter your PIN to unlock…": "Введите PIN, чтобы разблокировать…",
-  "Enter your PIN to unlock.": "Введите PIN, чтобы разблокировать.",
   "Use at least {{count}} characters.": "Используйте не менее {{count}} символов.",
   "Use at most {{count}} characters.": "Используйте не более {{count}} символов.",
   "PINs do not match.": "PIN-коды не совпадают.",
@@ -3128,8 +3124,6 @@
   "Choose a stream in Sidecar’s panel, then Watch in a tab.": "Выберите трансляцию в панели Sidecar, затем «Смотреть во вкладке».",
   "Could not open a tab. Try again.": "Не удалось открыть вкладку. Попробуйте ещё раз.",
   "{{title}} · Sidecar": "{{title}} · Sidecar",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock…": "Sidecar обновлён до {{version}}. Введите PIN, чтобы разблокировать…",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock.": "Sidecar обновлён до {{version}}. Введите PIN, чтобы разблокировать.",
   "Switched accounts. Not muted.": "Аккаунт переключён. Не добавлено в игнорируемые.",
   "You were on {{version}}.": "Предыдущая версия: {{version}}.",
   "Sidecar updated in the background.": "Sidecar обновлён в фоновом режиме.",
@@ -3257,5 +3251,9 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Отвязано. На {{host}} переключитесь на {{name}} или войдите с этим аккаунтом.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "Клиенты продолжают использовать аккаунт, с которым вы вошли. Смените аккаунт на сайте или войдите там снова. Некоторые сайты достаточно перезагрузить.",
   "On {{host}}, switch to {{name}} or sign in with it.": "На {{host}} переключитесь на {{name}} или войдите с этим аккаунтом.",
-  "Describe this for people who can’t see it.": "Опишите это для тех, кто не может это увидеть."
+  "Describe this for people who can’t see it.": "Опишите это для тех, кто не может это увидеть.",
+  "Locked since your browser closed.": "Заблокировано после закрытия браузера.",
+  "Locked since your browser closed…": "Заблокировано после закрытия браузера…",
+  "Sidecar updated to {{version}}.": "Sidecar обновлён до {{version}}.",
+  "Sidecar updated to {{version}}…": "Sidecar обновлён до {{version}}…"
 }

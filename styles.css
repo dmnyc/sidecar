@@ -214,6 +214,9 @@ button, input, select, textarea { font-family: inherit; }
   padding: 30px 24px;
 }
 .brand-lg { display: flex; align-items: center; margin-bottom: 18px; }
+/* The lock screen with nothing to explain: the logo stands over the PIN field. */
+#view-lock .lede:empty { display: none; }
+#view-lock .brand-lg:has(+ .lede:empty) { margin-bottom: 28px; }
 /* The language choice under the first-run form. A quiet row, not a form field: the label
    above a full-width select, with room around it so it is not read as part of the PIN form. */
 .ob-language { margin-top: 22px; display: flex; flex-direction: column; gap: 6px; }
@@ -865,8 +868,8 @@ html.reduce-balance-motion .nip65-suggest-toggle svg { transition: none; }
 #unlock-form .unlock-row > .unlock-go:active:not(:disabled) { transform: none; }
 #unlock-form .unlock-row > .unlock-go svg { width: 21px; height: 21px; display: block; }
 /* Under the field at its starting edge, as quiet as the placeholder: a way out, not a step. */
-.unlock-forgot { align-self: flex-start; margin-top: 16px; font-size: 13px; color: var(--placeholder, var(--faint)); text-decoration: none; text-align: start; }
-.unlock-forgot:hover { color: var(--lav); text-decoration: underline; }
+.unlock-forgot { align-self: flex-start; margin-top: 16px; font-size: 13px; color: var(--placeholder, var(--faint)); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-align: start; }
+.unlock-forgot:hover { color: var(--lav); }
 /* unlock cooldown: a small countdown ring (same style as the composer's, scaled down) */
 .unlock-cooldown { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 16px; }
 .unlock-cooldown .countdown-wrap { width: 56px; height: 56px; margin: 0; }

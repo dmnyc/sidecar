@@ -22,10 +22,6 @@
   "Time": "Zaman",
   "Destination": "Hedef",
   "Track": "Peron",
-  "Locked since your browser closed. Enter your PIN to unlock…": "Tarayıcınız kapandığı için kilitlendi. Kilidi açmak için PIN’inizi girin…",
-  "Locked since your browser closed. Enter your PIN to unlock.": "Tarayıcınız kapandığı için kilitlendi. Kilidi açmak için PIN’inizi girin.",
-  "Enter your PIN to unlock…": "Kilidi açmak için PIN’inizi girin…",
-  "Enter your PIN to unlock.": "Kilidi açmak için PIN’inizi girin.",
   "Use at least {{count}} characters.": "En az {{count}} karakter kullanın.",
   "Use at most {{count}} characters.": "En fazla {{count}} karakter kullanın.",
   "PINs do not match.": "PIN’ler eşleşmiyor.",
@@ -2916,8 +2912,6 @@
   "Choose a stream in Sidecar’s panel, then Watch in a tab.": "Sidecar panelinde bir yayın seçin, ardından “Sekmede izle”ye basın.",
   "Could not open a tab. Try again.": "Sekme açılamadı. Tekrar deneyin.",
   "{{title}} · Sidecar": "{{title}} · Sidecar",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock…": "Sidecar {{version}} sürümüne güncellendi. Kilidi açmak için PIN’inizi girin…",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock.": "Sidecar {{version}} sürümüne güncellendi. Kilidi açmak için PIN’inizi girin.",
   "Switched accounts. Not muted.": "Hesap değiştirildi. Sessize alınmadı.",
   "You were on {{version}}.": "Önceki sürüm: {{version}}.",
   "Sidecar updated in the background.": "Sidecar arka planda güncellendi.",
@@ -3043,5 +3037,9 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Ayrıldı. {{host}} sitesinde {{name}} hesabına geçin veya o hesapla oturum açın.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "İstemciler, giriş yaptığınız hesabı kullanmaya devam eder. Sitede hesabı değiştirin veya orada yeniden oturum açın. Bazı siteler için yeniden yüklemek yeterlidir.",
   "On {{host}}, switch to {{name}} or sign in with it.": "{{host}} sitesinde {{name}} hesabına geçin veya o hesapla oturum açın.",
-  "Describe this for people who can’t see it.": "Bunu göremeyenler için açıklayın."
+  "Describe this for people who can’t see it.": "Bunu göremeyenler için açıklayın.",
+  "Locked since your browser closed.": "Tarayıcınız kapandığı için kilitlendi.",
+  "Locked since your browser closed…": "Tarayıcınız kapandığı için kilitlendi…",
+  "Sidecar updated to {{version}}.": "Sidecar {{version}} sürümüne güncellendi.",
+  "Sidecar updated to {{version}}…": "Sidecar {{version}} sürümüne güncellendi…"
 }

@@ -22,10 +22,6 @@
   "Time": "שעה",
   "Destination": "יעד",
   "Track": "רציף",
-  "Locked since your browser closed. Enter your PIN to unlock…": "ננעל מאז סגירת הדפדפן. הזינו את קוד ה-PIN כדי לפתוח…",
-  "Locked since your browser closed. Enter your PIN to unlock.": "ננעל מאז סגירת הדפדפן. הזינו את קוד ה-PIN כדי לפתוח.",
-  "Enter your PIN to unlock…": "הזינו את קוד ה-PIN כדי לפתוח…",
-  "Enter your PIN to unlock.": "הזינו את קוד ה-PIN כדי לפתוח.",
   "Use at least {{count}} characters.": "השתמשו ב-{{count}} תווים לפחות.",
   "Use at most {{count}} characters.": "השתמשו ב-{{count}} תווים לכל היותר.",
   "PINs do not match.": "קודי ה-PIN אינם תואמים.",
@@ -3022,8 +3018,6 @@
   "Choose a stream in Sidecar’s panel, then Watch in a tab.": "בחרו שידור בלוח של Sidecar, ואז ״צפייה בלשונית״.",
   "Could not open a tab. Try again.": "לא ניתן היה לפתוח לשונית. נסו שוב.",
   "{{title}} · Sidecar": "{{title}} · Sidecar",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock…": "Sidecar עודכן לגרסה {{version}}. הזינו את קוד ה-PIN כדי לפתוח…",
-  "Sidecar updated to {{version}}. Enter your PIN to unlock.": "Sidecar עודכן לגרסה {{version}}. הזינו את קוד ה-PIN כדי לפתוח.",
   "Switched accounts. Not muted.": "החשבון הוחלף. לא הושתק.",
   "You were on {{version}}.": "הגרסה הקודמת: {{version}}.",
   "Sidecar updated in the background.": "Sidecar עודכן ברקע.",
@@ -3150,5 +3144,9 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "נותק. ב-{{host}}, עברו אל {{name}} או התחברו עם החשבון הזה.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "לקוחות ממשיכים להשתמש בחשבון שאיתו התחברתם. החליפו חשבון באתר או התחברו שם שוב. באתרים מסוימים מספיק לטעון מחדש.",
   "On {{host}}, switch to {{name}} or sign in with it.": "ב-{{host}}, עברו אל {{name}} או התחברו עם החשבון הזה.",
-  "Describe this for people who can’t see it.": "תארו את זה למי שלא יכול לראות."
+  "Describe this for people who can’t see it.": "תארו את זה למי שלא יכול לראות.",
+  "Locked since your browser closed.": "ננעל מאז סגירת הדפדפן.",
+  "Locked since your browser closed…": "ננעל מאז סגירת הדפדפן…",
+  "Sidecar updated to {{version}}.": "Sidecar עודכן לגרסה {{version}}.",
+  "Sidecar updated to {{version}}…": "Sidecar עודכן לגרסה {{version}}…"
 }
