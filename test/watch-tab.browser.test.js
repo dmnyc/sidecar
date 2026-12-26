@@ -99,9 +99,8 @@ test('Watch in a tab hands the panel’s video to watch.html, with its place', {
       const at = await tab.waitFor(`(() => { const v = document.getElementById('watch-video'); return v.currentTime > 6 && v.currentTime; })()`, 15000);
       assert.ok(at >= place - 1, 'the tab did not pick up where the panel was: ' + at);
     }
-    // The panel stopped: one thing plays at a time.
-    const panel = JSON.parse(await x.evaluate(`JSON.stringify({ dock: document.getElementById('stream-dock').hidden, src: document.getElementById('stream-video').getAttribute('src') })`));
-    assert.deepEqual(panel, { dock: true, src: null });
+    // The panel plays on only until the tab is playing, then stops: one thing plays at a time.
+    await x.waitFor(`document.getElementById('stream-dock').hidden && !document.getElementById('stream-video').getAttribute('src')`, 8000);
 
     // A second hand-over plays in the tab already open.
     const second = base + '?second';
