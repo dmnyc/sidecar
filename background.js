@@ -5831,7 +5831,9 @@ async function handleControl(message, sender, sendResponse) {
           chrome.runtime.sendMessage({ type: 'SIDECAR_EVENT', event: 'unlocked' }).catch(() => {});
           result = { status: 'ok', state };
         } catch (e) {
-          if (/not initialized/i.test(e.message || '')) { result = { status: 'error', error: e.message }; break; }
+          // Only a wrong PIN counts toward the erase. Anything else (no keystore, an account that
+          // can't be read) happens however right the PIN is.
+          if (!/incorrect (current )?pin/i.test(e.message || '')) { result = { status: 'error', error: e.message }; break; }
           const fails = guard.fails + 1;
           if (fails >= MAX_UNLOCK_FAILS) {
             // Final strike: erase everything (in-memory + all persisted data).
