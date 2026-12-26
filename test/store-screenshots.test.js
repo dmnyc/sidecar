@@ -4,8 +4,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
+const { tmpDir } = require('./helpers/tmp-dir');
 const vm = require('node:vm');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -184,7 +184,7 @@ async function makeVault(password, accounts) {
   const kdf = C.newKdf(1000);
   const key = await C.deriveKey(password, kdf);
   const enc = await C.encryptString(key, JSON.stringify({ accounts }));
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vault-test-')), 'v.json');
+  const file = path.join(tmpDir('vault-test-'), 'v.json');
   fs.writeFileSync(file, JSON.stringify({ version: 1, kdf, iv: enc.iv, ct: enc.ct }));
   return file;
 }
@@ -241,7 +241,7 @@ function writePng(file, { w = 40, h = 40, lit = 0 } = {}) {
 // A run's folder as run.js writes it: the five images, and the scenes in panels/.
 // `lit` gives a picture some white pixels, by its name relative to the folder.
 function fakeRun(lit = {}, { skip = [] } = {}) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'needed-run-'));
+  const dir = tmpDir('needed-run-');
   const scenes = [...new Set(manifest.images.flatMap((im) => im.panels))].map((p) => 'panels/' + p + '.png');
   for (const name of [...manifest.images.map((im) => im.file), ...scenes]) {
     if (!skip.includes(name)) writePng(path.join(dir, name), { lit: lit[name] || 0 });

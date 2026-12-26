@@ -4,8 +4,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
+const { tmpDir } = require('./helpers/tmp-dir');
 const { spawnSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -17,7 +17,7 @@ const secretKey = Uint8Array.from({ length: 32 }, (_, i) => i + 1);
 const pubkey = tools.getPublicKey(secretKey);
 
 function scratch() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'image-publish-'));
+  const dir = tmpDir('image-publish-');
   const file = path.join(dir, 'shot.png');
   fs.writeFileSync(file, png);
   return { dir, file, catalog: path.join(dir, 'data', 'uploads.jsonl') };

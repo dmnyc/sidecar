@@ -50,6 +50,8 @@ async function withBrowser(fn, { login = true } = {}) {
     const sw = ctx.serviceWorkers()[0] || (await ctx.waitForEvent('serviceworker'));
     const extId = new URL(sw.url()).host;
     await sw.evaluate(async (pin) => {
+      // No auto-lock: a computer idle past it would lock Sidecar before the test does.
+      await sset({ sidecar_settings: { autoLockMinutes: 0, autoLockNoticeShown: true } });
       await KS.initialize(pin);
       await KS.generateAccount('Tester');
     }, PIN);
