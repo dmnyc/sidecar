@@ -3048,5 +3048,7 @@
   "Locked since your browser closed.": "Κλειδώθηκε μετά το κλείσιμο του προγράμματος περιήγησης.",
   "Locked since your browser closed…": "Κλειδώθηκε μετά το κλείσιμο του προγράμματος περιήγησης…",
   "Sidecar updated to {{version}}.": "Το Sidecar ενημερώθηκε στην έκδοση {{version}}.",
-  "Sidecar updated to {{version}}…": "Το Sidecar ενημερώθηκε στην έκδοση {{version}}…"
+  "Sidecar updated to {{version}}…": "Το Sidecar ενημερώθηκε στην έκδοση {{version}}…",
+  "No answer from the wallet": "Καμία απάντηση από το πορτοφόλι",
+  "The payment may have gone through. Check your wallet’s history before you try again.": "Η πληρωμή μπορεί να έχει γίνει, γι’ αυτό ελέγξτε το ιστορικό του πορτοφολιού πριν δοκιμάσετε ξανά."
 }

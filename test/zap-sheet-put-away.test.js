@@ -70,7 +70,7 @@ test('the sheet is put away on the press, once the bar has the zap, before any w
   const flight = code.indexOf('const flight = beginPaymentFlight(');
   const away = code.indexOf('putAwayPaidSheet(zapForm);', flight);
   const invoice = code.indexOf('const invoice = await zapInvoice(', away);
-  const pay = code.indexOf('const res = await client.payInvoice(invoice);', invoice);
+  const pay = code.indexOf('const res = await payInvoiceSurely(client, invoice);', invoice);
   assert.ok(flight > 0 && away > flight && invoice > away && pay > invoice,
     'the payment bar flight, then put away, then zapInvoice, then payInvoice');
   assert.equal(code.split('putAwayPaidSheet(zapForm)').length - 1, 1, 'one call site, the stream and profile sheet');

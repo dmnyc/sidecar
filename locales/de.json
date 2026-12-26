@@ -3048,5 +3048,7 @@
   "Locked since your browser closed.": "Seit dem Schließen deines Browsers gesperrt.",
   "Locked since your browser closed…": "Seit dem Schließen deines Browsers gesperrt…",
   "Sidecar updated to {{version}}.": "Sidecar wurde auf {{version}} aktualisiert.",
-  "Sidecar updated to {{version}}…": "Sidecar wurde auf {{version}} aktualisiert…"
+  "Sidecar updated to {{version}}…": "Sidecar wurde auf {{version}} aktualisiert…",
+  "No answer from the wallet": "Keine Antwort von der Wallet",
+  "The payment may have gone through. Check your wallet’s history before you try again.": "Die Zahlung ist möglicherweise durchgegangen. Prüfe den Verlauf der Wallet, bevor du es erneut versuchst."
 }

@@ -3155,5 +3155,7 @@
   "Locked since your browser closed.": "Verrouillé depuis la fermeture du navigateur.",
   "Locked since your browser closed…": "Verrouillé depuis la fermeture du navigateur…",
   "Sidecar updated to {{version}}.": "Sidecar a été mis à jour vers {{version}}.",
-  "Sidecar updated to {{version}}…": "Sidecar a été mis à jour vers {{version}}…"
+  "Sidecar updated to {{version}}…": "Sidecar a été mis à jour vers {{version}}…",
+  "No answer from the wallet": "Aucune réponse du portefeuille",
+  "The payment may have gone through. Check your wallet’s history before you try again.": "Le paiement a peut-être été effectué : vérifiez l’historique du portefeuille avant de réessayer."
 }

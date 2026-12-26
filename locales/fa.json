@@ -3048,5 +3048,7 @@
   "Locked since your browser closed.": "از زمان بسته شدن مرورگر قفل است.",
   "Locked since your browser closed…": "از زمان بسته شدن مرورگر قفل است…",
   "Sidecar updated to {{version}}.": "Sidecar به {{version}} به‌روزرسانی شد.",
-  "Sidecar updated to {{version}}…": "Sidecar به {{version}} به‌روزرسانی شد…"
+  "Sidecar updated to {{version}}…": "Sidecar به {{version}} به‌روزرسانی شد…",
+  "No answer from the wallet": "کیف پول پاسخی نداد",
+  "The payment may have gone through. Check your wallet’s history before you try again.": "شاید پرداخت انجام شده باشد، پس پیش از تلاش دوباره تاریخچهٔ کیف پول را بررسی کنید."
 }

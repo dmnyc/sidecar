@@ -2941,5 +2941,7 @@
   "Locked since your browser closed.": "ブラウザを閉じたためロックされています。",
   "Locked since your browser closed…": "ブラウザを閉じたためロックされています…",
   "Sidecar updated to {{version}}.": "Sidecarが{{version}}に更新されました。",
-  "Sidecar updated to {{version}}…": "Sidecarが{{version}}に更新されました…"
+  "Sidecar updated to {{version}}…": "Sidecarが{{version}}に更新されました…",
+  "No answer from the wallet": "ウォレットから応答がありません",
+  "The payment may have gone through. Check your wallet’s history before you try again.": "支払いが完了している可能性があるため、もう一度試す前にウォレットの履歴を確認してください。"
 }

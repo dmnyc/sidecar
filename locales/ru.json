@@ -3262,5 +3262,7 @@
   "Locked since your browser closed.": "Заблокировано после закрытия браузера.",
   "Locked since your browser closed…": "Заблокировано после закрытия браузера…",
   "Sidecar updated to {{version}}.": "Sidecar обновлён до {{version}}.",
-  "Sidecar updated to {{version}}…": "Sidecar обновлён до {{version}}…"
+  "Sidecar updated to {{version}}…": "Sidecar обновлён до {{version}}…",
+  "No answer from the wallet": "Кошелёк не ответил",
+  "The payment may have gone through. Check your wallet’s history before you try again.": "Платёж мог пройти, поэтому проверьте историю кошелька, прежде чем повторять попытку."
 }

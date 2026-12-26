@@ -3155,5 +3155,7 @@
   "Locked since your browser closed.": "Bloqueado desde que o navegador foi fechado.",
   "Locked since your browser closed…": "Bloqueado desde que o navegador foi fechado…",
   "Sidecar updated to {{version}}.": "O Sidecar foi atualizado para {{version}}.",
-  "Sidecar updated to {{version}}…": "O Sidecar foi atualizado para {{version}}…"
+  "Sidecar updated to {{version}}…": "O Sidecar foi atualizado para {{version}}…",
+  "No answer from the wallet": "A carteira não respondeu",
+  "The payment may have gone through. Check your wallet’s history before you try again.": "O pagamento pode ter sido efetuado, por isso verifica o histórico da carteira antes de tentares novamente."
 }

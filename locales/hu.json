@@ -3048,5 +3048,7 @@
   "Locked since your browser closed.": "A böngésző bezárása óta zárolva.",
   "Locked since your browser closed…": "A böngésző bezárása óta zárolva…",
   "Sidecar updated to {{version}}.": "A Sidecar frissült: {{version}}.",
-  "Sidecar updated to {{version}}…": "A Sidecar frissült: {{version}}…"
+  "Sidecar updated to {{version}}…": "A Sidecar frissült: {{version}}…",
+  "No answer from the wallet": "A tárca nem válaszolt",
+  "The payment may have gone through. Check your wallet’s history before you try again.": "Lehet, hogy a fizetés végbement, ezért nézze meg a tárca előzményeit, mielőtt újra próbálja."
 }

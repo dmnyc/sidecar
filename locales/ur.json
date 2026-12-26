@@ -3048,5 +3048,7 @@
   "Locked since your browser closed.": "براؤزر بند ہونے کی وجہ سے مقفل ہے۔",
   "Locked since your browser closed…": "براؤزر بند ہونے کی وجہ سے مقفل ہے…",
   "Sidecar updated to {{version}}.": "Sidecar {{version}} پر اپ ڈیٹ ہو گیا۔",
-  "Sidecar updated to {{version}}…": "Sidecar {{version}} پر اپ ڈیٹ ہو گیا…"
+  "Sidecar updated to {{version}}…": "Sidecar {{version}} پر اپ ڈیٹ ہو گیا…",
+  "No answer from the wallet": "بٹوے سے کوئی جواب نہیں آیا",
+  "The payment may have gone through. Check your wallet’s history before you try again.": "ہو سکتا ہے ادائیگی ہو چکی ہو، اس لیے دوبارہ کوشش سے پہلے بٹوے کی ہسٹری دیکھیں۔"
 }

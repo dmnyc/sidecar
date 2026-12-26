@@ -3048,5 +3048,7 @@
   "Locked since your browser closed.": "Tarayıcınız kapandığı için kilitlendi.",
   "Locked since your browser closed…": "Tarayıcınız kapandığı için kilitlendi…",
   "Sidecar updated to {{version}}.": "Sidecar {{version}} sürümüne güncellendi.",
-  "Sidecar updated to {{version}}…": "Sidecar {{version}} sürümüne güncellendi…"
+  "Sidecar updated to {{version}}…": "Sidecar {{version}} sürümüne güncellendi…",
+  "No answer from the wallet": "Cüzdandan yanıt gelmedi",
+  "The payment may have gone through. Check your wallet’s history before you try again.": "Ödeme gerçekleşmiş olabilir, bu yüzden tekrar denemeden önce cüzdanın geçmişine bakın."
 }

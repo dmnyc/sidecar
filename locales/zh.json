@@ -2941,5 +2941,7 @@
   "Locked since your browser closed.": "浏览器关闭后已锁定。",
   "Locked since your browser closed…": "浏览器关闭后已锁定…",
   "Sidecar updated to {{version}}.": "Sidecar 已更新至 {{version}}。",
-  "Sidecar updated to {{version}}…": "Sidecar 已更新至 {{version}}…"
+  "Sidecar updated to {{version}}…": "Sidecar 已更新至 {{version}}…",
+  "No answer from the wallet": "钱包没有响应",
+  "The payment may have gone through. Check your wallet’s history before you try again.": "付款可能已经成功，请先查看钱包的历史记录再重试。"
 }

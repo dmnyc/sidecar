@@ -356,7 +356,7 @@ test('the wallet is checked before a stranger is asked for an invoice', () => {
   const body = fn.slice(0, fn.indexOf('\n      });'));
   assert.ok(body.indexOf('ensureNwc()') < body.indexOf('clink.requestInvoice'),
     'the invoice is requested before the wallet is known to exist');
-  assert.ok(body.indexOf('clink.requestInvoice') < body.indexOf('client.payInvoice'));
+  assert.ok(body.indexOf('clink.requestInvoice') < body.indexOf('payInvoiceSurely(client'));
   // Two labels, because asking and paying fail differently and one spinner for both
   // cannot tell a wallet that is offline from a relay that is.
   assert.match(body, /offerPay\.textContent = t\('Asking…'\)/);
