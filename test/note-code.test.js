@@ -114,7 +114,7 @@ test('BOTH RENDERERS DRAW IT, FROM ONE BUILDER', () => {
   assert.match(core, /function codeInlineEl\(raw\)/);
   const noteText = core.slice(core.indexOf('function renderNoteText('), core.indexOf('const PREVIEW_RE'));
   const preview = core.slice(core.indexOf('function renderNotePreview('));
-  for (const [name, src] of [['renderNoteText', noteText], ['renderNotePreview', preview.slice(0, 4000)]]) {
+  for (const [name, src] of [['renderNoteText', noteText], ['renderNotePreview', preview.slice(0, 5000)]]) {
     assert.match(src, /codeBlockEl\(m\[3\]\)/, name + ' does not render a fence');
     assert.match(src, /codeInlineEl\(m\[4\]\)/, name + ' does not render inline code');
   }

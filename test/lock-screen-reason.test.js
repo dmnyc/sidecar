@@ -64,8 +64,8 @@ function ledeFn(theme) {
   return ctx.lockLede;
 }
 
-const BROWSER = 'Locked since your browser closed. Enter your PIN to unlock.';
-const PLAIN = 'Enter your PIN to unlock.';
+const BROWSER = 'Locked since your browser closed.';
+const PLAIN = ''; // no line: the field already asks for the PIN
 
 test('the lock button records a manual lock before the panel is told', async () => {
   const { ctx, session, events } = lockHarness();
@@ -80,7 +80,7 @@ test('the idle timer records an auto lock', async () => {
   assert.equal(session.sidecar_lock_reason, 'auto');
 });
 
-test('on Never, a manual lock reads as a plain prompt, not as a browser close', () => {
+test('on Never, a manual lock says nothing, not as a browser close', () => {
   const lede = ledeFn('speakeasy');
   assert.equal(lede({ autoLockMinutes: 0 }, 'manual'), PLAIN);
   assert.equal(lede({ autoLockMinutes: 0 }, 'auto'), PLAIN);
@@ -99,6 +99,6 @@ test('a timed lock never claims the browser closed', () => {
 
 test('Ben Day’s caption picks the same way', () => {
   const lede = ledeFn('ben-day');
-  assert.equal(lede({ autoLockMinutes: 0 }, 'manual'), 'Enter your PIN to unlock…');
-  assert.equal(lede({ autoLockMinutes: 0 }, undefined), 'Locked since your browser closed. Enter your PIN to unlock…');
+  assert.equal(lede({ autoLockMinutes: 0 }, 'manual'), PLAIN);
+  assert.equal(lede({ autoLockMinutes: 0 }, undefined), 'Locked since your browser closed…');
 });

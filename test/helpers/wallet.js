@@ -26,12 +26,24 @@ function words(buf) {
   return out;
 }
 const tagged = (type, buf) => { const w = words(buf); return [type, w.length >> 5, w.length & 31, ...w]; };
-// Shaped like BOLT11 as far as Sidecar reads it. The signature and checksum are zeros.
+// The bech32 checksum, which the panel's own reader checks.
+function checksum(hrp, data) {
+  const G = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
+  let chk = 1;
+  for (const v of [...[...hrp].map((c) => c.charCodeAt(0) >>> 5), 0, ...[...hrp].map((c) => c.charCodeAt(0) & 31), ...data, 0, 0, 0, 0, 0, 0]) {
+    const top = chk >>> 25;
+    chk = ((chk & 0x1ffffff) << 5) ^ v;
+    for (let i = 0; i < 5; i++) if ((top >>> i) & 1) chk ^= G[i];
+  }
+  return Array.from({ length: 6 }, (_, i) => ((chk ^ 1) >>> (5 * (5 - i))) & 31);
+}
+// Shaped like BOLT11 as far as Sidecar reads it. The signature is zeros.
 function invoice(sats, memo = 'test') {
   const now = Math.floor(Date.now() / 1000);
   const time = Array.from({ length: 7 }, (_, i) => Math.floor(now / 32 ** (6 - i)) % 32);
-  const data = [...time, ...tagged(1, crypto.randomBytes(32)), ...tagged(13, Buffer.from(memo)), ...new Array(104 + 6).fill(0)];
-  return 'lnbc' + sats * 10 + 'n1' + data.map((w) => CHARS[w]).join('');
+  const data = [...time, ...tagged(1, crypto.randomBytes(32)), ...tagged(13, Buffer.from(memo)), ...new Array(104).fill(0)];
+  const hrp = 'lnbc' + sats * 10 + 'n';
+  return hrp + '1' + [...data, ...checksum(hrp, data)].map((w) => CHARS[w]).join('');
 }
 
 function pretendWallet(sk, { balance = 50000, behave = async () => ({}) } = {}) {
