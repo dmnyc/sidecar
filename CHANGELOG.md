@@ -16,6 +16,7 @@ has entries, and that heading becomes the version heading when the release is cu
 - **A finer lightning strike on zaps.** The bolt is thinner and paler, with a softer flash and glow, in the panel and over web pages.
 
 ### Fixed
+- **Every picture and video loses its location and camera details before upload,** as JPEGs already did: PNG, WebP, AVIF, GIF, MP4, MOV and WebM. They look and play as before.
 - **The alt text field opens fully in view.** On a long note it could open under the full-size composer’s floating Post bar, or cut off at the bottom of the panel. Both now scroll to it, and its hint is shorter.
 
 ## [1.22.0] — 2026-12-24

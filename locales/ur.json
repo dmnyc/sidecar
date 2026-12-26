@@ -3043,5 +3043,6 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "الگ ہو گیا۔ {{host}} پر {{name}} پر سوئچ کریں یا اس سے سائن اِن کریں۔",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "کلائنٹس اسی اکاؤنٹ کو استعمال کرتے رہتے ہیں جس سے آپ نے لاگ اِن کیا تھا۔ سائٹ پر اکاؤنٹ بدلیں یا وہاں دوبارہ سائن اِن کریں۔ کچھ سائٹس کو صرف ری لوڈ کرنا کافی ہے۔",
   "On {{host}}, switch to {{name}} or sign in with it.": "{{host}} پر {{name}} پر سوئچ کریں یا اس سے سائن اِن کریں۔",
-  "Describe this for people who can’t see it.": "جو اسے دیکھ نہیں سکتے، ان کے لیے بیان کریں۔"
+  "Describe this for people who can’t see it.": "جو اسے دیکھ نہیں سکتے، ان کے لیے بیان کریں۔",
+  "This video could not be read, so it was not uploaded.": "یہ ویڈیو پڑھی نہیں جا سکی، اس لیے اپ لوڈ نہیں ہوئی۔"
 }
