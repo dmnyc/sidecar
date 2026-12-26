@@ -71,7 +71,7 @@ test('an article publishes as NIP-23, clears its draft, and ends on a receipt', 
     // The review, always: the whole article, Publish and Back to editor, no countdown.
     await waitReview(tab);
     assert.deepEqual(await tab.evaluate(`[...document.querySelectorAll('#compose-countdown button')].map((b) => b.textContent)`), ['Publish', 'Back to editor']);
-    assert.equal(await tab.evaluate(`!!document.querySelector('#compose-countdown .countdown-ring')`), false, 'a timer on the review');
+    assert.equal(await tab.evaluate(`!!document.querySelector('#compose-countdown :is(.countdown-ring, .countdown-line)')`), false, 'a timer on the review');
     assert.equal(await tab.evaluate(`document.querySelector('#compose-countdown .lf-review h1').textContent`), 'Hello, Long Form!');
     assert.equal(await tab.evaluate(`!!document.querySelector('.lf-article .lf-title').offsetParent`), false, 'the form showed under the review');
     // Back to editor: nothing goes out, and the form is as it was.

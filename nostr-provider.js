@@ -149,6 +149,11 @@
     },
   };
 
+  // Which signer this is, so a site can name it at sign-in. The marker on window.webln
+  // cannot stand in for this one: another wallet may hold that slot while Sidecar signs.
+  // Non-enumerable, like that one.
+  try { Object.defineProperty(nostr, 'isSidecar', { value: true, enumerable: false }); } catch (_) {}
+
   // Define window.nostr as an ordinary property: writable and configurable, as most
   // NIP-07 extensions leave it. Login libraries put a wrapper in front of the extension
   // by assigning their own window.nostr and keeping ours behind it, and they do it in

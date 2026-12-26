@@ -371,6 +371,7 @@
    that changed; see paintCountdownNum). */
 [data-theme="departures"] .countdown-ring .ring-track { stroke: #232322; }
 [data-theme="departures"] .countdown-ring .ring-fill { stroke: #F5C400; }
+[data-theme="departures"] .countdown-line { --bar-track: #232322; --bar-fill: #F5C400; }
 [data-theme="departures"] .countdown-num { font-family: var(--font-display); font-weight: 600; color: #F2F1EA; gap: 0.04em; }
 
 /* The hidden-balance discs: round, in the UI face, rather than the flap face's bullet. */
@@ -560,6 +561,10 @@ html:not(.compose-overlay)[data-theme="departures"] body.compose-page .compose-s
 }
 @media (max-width: 899px), (max-height: 760px) {
   html:not(.compose-overlay)[data-theme="departures"] body.compose-page .compose-sheet::before { content: none; }
+}
+/* The larger card leaves the sign its room. */
+@media (min-width: 900px) and (min-height: 761px) {
+  html.compose-big:not(.compose-overlay)[data-theme="departures"] body.compose-page { --compose-gap-top: 108px; }
 }
 
 /* "Don't allow" on the destructive-event card (both approval UIs) is lettered white in

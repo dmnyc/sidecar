@@ -69,6 +69,7 @@
     'payPillAnywhere',
     'weblnTakeover',
     'composeInTab',
+    'composeLarge',
     'replyMode',
     'noteCountdown',
     'noteCountdownSecs',
@@ -260,7 +261,7 @@
       'fiatDisabled', 'hideBalances', 'autoHideBalances', 'pinBalanceBar', 'btcSweep',
       'overviewBalance', 'zapPictures',
       'reuseClientTab', 'showPayButton', 'payPillAnywhere', 'weblnTakeover',
-      'composeInTab', 'noteCountdown', 'showClientTag', 'videoImeta', 'imageBlurhash',
+      'composeInTab', 'composeLarge', 'noteCountdown', 'showClientTag', 'videoImeta', 'imageBlurhash',
       'muteReasonPrompt', 'liveVideoEnabled', 'confirmDataSync', 'relaxPerAccount',
     ]) {
       if (typeof appIn[bKey] === 'boolean') app[bKey] = appIn[bKey];

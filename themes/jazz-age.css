@@ -366,6 +366,8 @@
 /* ---- THE COUNTDOWN: a crimson arc on a dark ring. --------------------------------------- */
 [data-theme="jazz-age"] .countdown-ring .ring-track { stroke: rgba(243, 231, 207, 0.14); }
 [data-theme="jazz-age"] .countdown-ring .ring-fill { stroke: #E0324B; filter: drop-shadow(0 0 4px rgba(230, 40, 60, 0.7)); }
+[data-theme="jazz-age"] .countdown-line { --bar-track: rgba(243, 231, 207, 0.14); --bar-fill: #E0324B; }
+[data-theme="jazz-age"] .countdown-fill { filter: drop-shadow(0 0 4px rgba(230, 40, 60, 0.7)); }
 
 /* "Don't allow" on the destructive-event card (both approval UIs) is lettered white in
    the shared sheet, which is unreadable on the amber. Dark lettering instead. */

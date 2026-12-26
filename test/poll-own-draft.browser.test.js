@@ -139,3 +139,21 @@ test('the panel lists the poll draft, and opens it in the full-size composer\'s 
     assert.deepEqual(x.errors, []);
   } finally { x.close(); }
 });
+
+test('a poll draft with a custom end date opens with its question, options and date', opts, async (t) => {
+  let x;
+  try { x = await startExtension(); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+  try {
+    await x.reload();
+    const pk = (await x.message({ type: 'SIDECAR_GET_STATE' })).result.activePubkey;
+    const at = Math.floor(new Date(2031, 4, 6, 7, 8).getTime() / 1000);
+    const poll = { options: ['Tea', 'Coffee'], multiple: false, ends: { kind: 'at', at } };
+    await x.message({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: { [pk + '|p']: { text: 'Tea or coffee?', media: [], poll, savedAt: Date.now() } } });
+    const tab = await openCompose(x, '?poll=1');
+    if (!(await tab.evaluate(screen)).poll) await click(tab, 'Poll');
+    assert.equal(await tab.evaluate(editorText), 'Tea or coffee?');
+    assert.deepEqual(await tab.evaluate(options), ['Tea', 'Coffee']);
+    assert.deepEqual(await tab.evaluate(`(() => { const c = document.querySelector('.poll-ends-custom'); return [document.querySelector('.poll-ends-select').value, c.value, c.classList.contains('hidden')]; })()`), ['at', '2031-05-06T07:08', false]);
+    assert.deepEqual(x.errors, []);
+  } finally { x.close(); }
+});

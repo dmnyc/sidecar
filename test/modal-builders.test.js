@@ -104,7 +104,7 @@ test('THE WALLET SEND SHEET BUILDS, WHICH IT DID NOT IN 1.13.0', () => {
   // declared inside the Pay handler, so the builder threw a ReferenceError before
   // openModal could reveal the overlay, and Send did nothing at all for everyone.
   const src =
-    lift(/  const LARGE_SEND_SATS = \d+;\n  const LARGE_SEND_WINDOW_MS = \d+;\n  function largeSendGate\([\s\S]*?\n  \}\n/, 'largeSendGate') + '\n' +
+    lift(/  const LARGE_SEND_SATS = \d+;\n  const LARGE_SEND_WINDOW_MS = \d+;\n[\s\S]*?  const LARGE_SEND_SOONEST_MS = \d+;\n  function largeSendGate\([\s\S]*?\n  \}\n/, 'largeSendGate') + '\n' +
     lift(/  function satsInput\([\s\S]*?\n  \}\n/, 'satsInput') + '\n' +
     "const pinnedNeedsFetch = () => false; const state = { activePubkey: 'pk' }; const balanceCache = { pubkey: 'pk', sats: 21 }; const hideBalances = false;\n" +
     lift(/  let paintSendBalance = [\s\S]*?\n  \}\n/, 'sendBalanceLine') + '\n' +

@@ -239,12 +239,6 @@ html { scroll-behavior: smooth; }
 }
 .guide-section ul:not([class]) > li strong { color: var(--text); }
 
-/* ===== What's new (release-notes list; mirrors the CHANGELOG.md highlights) ===== */
-
-.guide-section .whatsnew-version { color: var(--gold); font-size: 15px; margin-bottom: 6px; }
-.whatsnew-list { margin: 0 0 22px; padding-inline-start: 22px; }
-.whatsnew-list li { font-size: 15px; color: var(--text-2); line-height: 1.6; margin: 8px 0; text-wrap: pretty; }
-
 /* ===== Resources grid (reuses welcome.css .card) ===== */
 
 .resources-grid { grid-template-columns: 1fr 1fr; }

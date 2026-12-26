@@ -18,7 +18,8 @@ from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[1]
 SEED = 20261207
-SIZES = {'portrait': (720, 1520), 'wide': (1920, 1200)}
+# One composition: the panel shows a crop of it at the same scale (themes/patterns.css).
+SIZES = {'wide': (1920, 1200)}
 
 
 def noise(x, y, seed=0):
@@ -255,7 +256,7 @@ def main():
     args.output_dir.mkdir(parents=True, exist_ok=True)
     for layout, (width, height) in SIZES.items():
         image = render(width, height)
-        suffix = '-wide' if layout == 'wide' else ''
+        suffix = f'-{layout}'
         save(image, f'borealis-night{suffix}.avif', args.output_dir)
         mask_path = args.output_dir / f'borealis-shimmer{suffix}.png'
         shimmer_mask(width, height).save(mask_path, optimize=True)

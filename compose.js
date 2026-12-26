@@ -37,6 +37,12 @@
   let overlayDismissed = false;
   let overlayReplyTarget = null;
 
+  // The card's size, and the copy compose-boot.js reads before the setting can arrive.
+  function setCardSize(big) {
+    document.documentElement.classList.toggle('compose-big', big);
+    try { localStorage.setItem('sidecar_compose_big', big ? '1' : '0'); } catch (_) {}
+  }
+
   const BG_TIMEOUT_MS = 15000;
 
   // Lifted from the panel unchanged. A page that talks to the worker needs exactly this
@@ -1605,7 +1611,7 @@
     if (postPubkey && !(state.accounts || []).some((a) => a.pubkey === postPubkey)) postPubkey = state.activePubkey;
     // The article and recipe forms (longform.js) keep a draft per account too.
     if (moved) document.dispatchEvent(new CustomEvent('sidecar-account', { detail: state.activePubkey }));
-    if (moved) postPubkey = state.activePubkey;
+    if (moved) { postPubkey = state.activePubkey; relayDrafts.forgetOpened(); }
     paintWho();
     paintLocked();
     if (!moved) return;
@@ -1659,6 +1665,13 @@
     // Media alone is a postable note, the same as in the panel: an image with no caption
     // is a thing people post. The button itself is decided in one place.
     paintPostButton();
+  }
+
+  // The clock beside Post follows the setting when Settings or the panel's composer changes it.
+  function followCountdown(menu) {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === 'local' && changes.sidecar_settings) menu.readCountdown();
+    });
   }
 
   // THE LAST LOOK BEFORE IT GOES OUT, if the account asked for one.
@@ -1733,7 +1746,7 @@
       // modal, editor and header and all, so nothing else on screen says who is posting.
       // Here the card's own header stays up: a second face and a second name six lines
       // below the first is the same sentence twice.
-      modal: pane, secs,
+      modal: pane, secs, bar: true,
       title: t('Posting your note'),
       preview,
       confirmLabel: t('Post now'),
@@ -2583,7 +2596,10 @@
     window.addEventListener('scroll', placeDock, { capture: true, passive: true });
     window.addEventListener('resize', placeDock);
     // Typing grows the note and moves the footer without any scroll at all.
-    if (window.ResizeObserver) new ResizeObserver(soon).observe(document.querySelector('.compose-sheet'));
+    if (window.ResizeObserver) {
+      new ResizeObserver(soon).observe(document.querySelector('.compose-sheet'));
+      new ResizeObserver(fitDockStrip).observe($('compose-dock-strip'));
+    }
     // THE LINE BEING WRITTEN STAYS ABOVE THE DOCK. The browser follows the caret to the
     // bottom of the window and no further (scroll-padding does not reach it), which is
     // exactly where the dock sits. After each move of the caret, the page is nudged up by
@@ -2613,6 +2629,21 @@
     if (!r.height) return;
     const limit = $('compose-dock').getBoundingClientRect().top - 12;
     if (r.bottom > limit) window.scrollBy(0, Math.ceil(r.bottom - limit));
+  }
+  // Only whole pictures: when some don't fit, the last that does is dimmed and says how many
+  // more there are. The strip's own width is all it depends on, so watching that covers the
+  // window, docking, and anything beside it changing size.
+  function fitDockStrip() {
+    const strip = $('compose-dock-strip');
+    const room = strip.clientWidth;
+    if (!room) return; // not docked, so not laid out
+    const tiles = [...strip.children];
+    const fits = Math.max(1, Math.floor((room + 6) / (44 + 6))); // 44px each, 6px between
+    tiles.forEach((tile, i) => {
+      tile.hidden = i >= fits;
+      if (i === fits - 1 && tiles.length > fits) tile.dataset.more = '+' + I18N.fmtNum(tiles.length - fits);
+      else delete tile.dataset.more;
+    });
   }
   // The strip the dock shows: every attachment at 56px, in the note's order. A tap takes
   // you to the full-size strip. Hidden from assistive tech, which has that strip already.
@@ -2644,6 +2675,7 @@
     }
     watchDock();
     placeDock();
+    fitDockStrip();
   }
 
   function renderThumbs() {
@@ -3035,6 +3067,8 @@
     repaintPow = () => moreMenu.paint();
     closeMoreMenu = moreMenu.close;
     moreMenu.chips.id = 'compose-opt-chips';
+    $('compose-post').before(moreMenu.waitBtn);
+    followCountdown(moreMenu);
     repaintPow();
 
     pollEditor = SC.buildPollEditor({
@@ -3209,6 +3243,7 @@
     const settings = await call({ type: 'SIDECAR_GET_SETTINGS' }).catch(() => ({}));
     if (state && state.activePubkey) applyTheme(settings, state.activePubkey);
     else applyTheme(settings, null);
+    if (!isOverlay && settings && typeof settings.composeLarge === 'boolean') setCardSize(settings.composeLarge);
     reduceMotion = !!(settings && settings.reduceBalanceMotion);
     if (reduceMotion) document.documentElement.classList.add('reduce-balance-motion');
 
@@ -3459,6 +3494,7 @@
       if (!msg || msg.type !== 'SIDECAR_EVENT') return;
       if (msg.event !== 'locked' && msg.event !== 'unlocked') return;
       if (state) state.locked = msg.event === 'locked';
+      if (msg.event === 'locked') relayDrafts.forgetOpened();
       paintLocked();
       if (msg.event === 'unlocked') {
         toast(t('Unlocked. Your draft is still here.'), 'success');
@@ -3514,12 +3550,42 @@
           .then(() => window.close(), () => { popin.disabled = false; });
       });
     }
+    // A LARGER CARD, until it is made smaller again: the setting composeLarge, which settings
+    // sync carries to other browsers. The class does the rest (styles.css), and the floating
+    // Post bar follows the card's size.
+    function wireSize() {
+      const btn = $('compose-size');
+      if (!btn || isOverlay) return;
+      const isBig = () => document.documentElement.classList.contains('compose-big');
+      const paint = () => {
+        btn.replaceChildren(icon(isBig() ? 'shrink' : 'grow'));
+        const label = isBig() ? t('Collapse') : t('Expand');
+        btn.title = label;
+        btn.setAttribute('aria-label', label);
+      };
+      btn.addEventListener('click', () => {
+        setCardSize(!isBig());
+        paint();
+        call({ type: 'SIDECAR_SET_SETTINGS', settings: { composeLarge: isBig() } }).catch(() => {});
+      });
+      // Changed in another composer tab, or by a sync from another browser.
+      chrome.storage.onChanged.addListener((changes, area) => {
+        if (area !== 'local' || !changes.sidecar_settings) return;
+        const now = (changes.sidecar_settings.newValue || {}).composeLarge;
+        if (typeof now !== 'boolean' || now === isBig()) return;
+        setCardSize(now);
+        paint();
+      });
+      paint();
+      btn.classList.remove('hidden');
+    }
     // Two ways out, the same way out. In overlay mode, xBtn and backdrop/Escape were
     // already wired before target resolution so a slow lookup can be cancelled immediately.
     const leave = () => { flushUnsaved().then(() => window.close()); };
     if (!isOverlay) {
       x.addEventListener('click', leave);
       wirePopin();
+      wireSize();
     } else {
       const popout = $('compose-popout');
       if (popout && replyTo) {

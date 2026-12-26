@@ -48,6 +48,7 @@ test('switching accounts ends every window by default, and keeps them with a tim
       message: { type: 'SIDECAR_SET_ACTIVE', pubkey: 'B' },
     };
     vm.createContext(ctx);
+    vm.runInContext(liftBlock('async function switchActive('), ctx);
     const body = liftBlock("case 'SIDECAR_SET_ACTIVE': {");
     const run = () => vm.runInContext(
       '(async () => { let result; switch (message.type) { ' + body + ' } return result; })()', ctx);
@@ -263,4 +264,11 @@ test('the bar names the active account, and +N opens a row for each other window
   vm.runInContext('relaxGrants = relaxGrants.slice(0, 1);', ctx); ctx.render();
   assert.ok($('relax-status-more')._cls.has('hidden'));
   assert.ok($('relax-status-list')._cls.has('hidden'));
+});
+
+test('EVERY WAY OF SWITCHING ENDS THEM: nothing in the worker changes the active account on its own', () => {
+  // The login card's pick and "Wrong account" used to call the keystore directly.
+  const code = src.replace(/^\s*\/\/.*$/gm, '');
+  assert.equal((code.match(/KS\.setActive\(/g) || []).length, 1, 'only switchActive may call KS.setActive');
+  assert.ok(liftBlock('async function switchActive(').includes('KS.setActive('));
 });

@@ -1,6 +1,6 @@
 # Aurora Borealis artwork
 
-Aurora Borealis's two still scenes are original procedural artwork. The generator does not
+Aurora Borealis's still scene is original procedural artwork. The generator does not
 load, sample, trace or embed reference photographs. The provided aurora photographs
 informed the composition: diffuse green/violet curtains, snowy coastal mountains
 and reflected light on water.
@@ -25,18 +25,12 @@ shipped theme directory. Do not package these PNG masters.
 
 | Asset | Dimensions | Bytes |
 | --- | --- | ---: |
-| `themes/borealis-night.avif` | 720 × 1520 | 35,567 |
 | `themes/borealis-night-wide.avif` | 1920 × 1200 | 95,378 |
-| `themes/borealis-shimmer.png` | 180 × 380 | 15,524 |
 | `themes/borealis-shimmer-wide.png` | 480 × 300 | 31,365 |
-| `themes/borealis-water.png` | 180 × 380 | 4,649 |
 | `themes/borealis-water-wide.png` | 480 × 300 | 8,293 |
 
-The two scenes use AVIF quality 72, speed 6, 4:4:4 chroma and one encoder thread. The scenes total
-130,945 bytes before ZIP overhead; lossless grayscale PNG emission and water masks add 59,831
-bytes, bringing all six assets to 190,776 bytes. The prior ten SVGs occupied about 31 KB zipped;
-the two detailed scenes cost about 100 KB more in a seasonal package, with roughly
-another 60 KB for the sky and water masks. The
+The scene uses AVIF quality 72, speed 6, 4:4:4 chroma and one encoder thread. With its
+lossless grayscale emission and water masks it comes to 135,036 bytes. The
 existing seasonal packaging rule excludes Aurora Borealis art from out-of-window releases.
 
 ## Rendering and integration
@@ -49,8 +43,10 @@ existing seasonal packaging rule excludes Aurora Borealis art from out-of-window
   higher, gentler ground while steep faces and lower slopes show rock. A shoreline and rippled reflection tie the land to the sky.
 - Each output is fully opaque. The reading-view wash darkens the complete image;
   reducing mountain opacity must never expose stars through rock.
-- `themes/patterns.css` chooses the portrait/wide composition, uses the wide scene
-  in gallery tiles, cropping to sky and mountaintops in the visible 175px preview
+- `themes/patterns.css` crops the one scene to fit each page, so the panel shows it at the
+  scale of a tab beside it. The panel looks at a new part on each load and each lock
+  (`--aurora-spot`); other pages sit 22% from the left below 520px and centered above it. The
+  lock screen's masks follow the same number (`--bo-x`). Gallery tiles crop to sky and mountaintops in the visible 175px preview
   band rather than the full iframe height, and sets distinct reading, composer and lock-screen washes.
   The composer can show a brighter scene because its prose sits on an opaque sheet.
 - The lock screen sweeps a translucent light field over seven seconds in each
@@ -75,7 +71,7 @@ existing seasonal packaging rule excludes Aurora Borealis art from out-of-window
   the readable digits stay fixed. Reduced motion stops the reflection. Gallery
   reflections remain still until selected. No ambient snow is added.
 
-The asset test regenerates both scenes and compares decoded pixels within AVIF
+The asset test regenerates the scene and compares decoded pixels within AVIF
 encoding tolerance. A second test replaces the sky with black and white fields and
 requires terrain pixels to remain identical. These checks establish reproducibility
 and occlusion, not subjective visual quality. A mask test also verifies regenerated
