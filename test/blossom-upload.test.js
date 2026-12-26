@@ -14,7 +14,7 @@ const OTHER_PK = 'b'.repeat(64);
 const SERVER = 'https://blossom.example';
 const FALLBACK = 'https://nostr.build/api/v2/upload/files';
 const list = (...servers) => ({ tags: servers.map(s => ['server', s]) });
-const file = () => new Blob(['test image'], { type: 'image/gif' });
+const file = () => new Blob([Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64')], { type: 'image/gif' });
 
 function harness() {
   let now = 1800000000000;
@@ -157,7 +157,11 @@ test('an empty account relay set does not query excluded bootstrap relays', asyn
   assert.deepEqual(h.state.relayRequests, [PK]);
 });
 
-const big = mb => new Blob([new Uint8Array(mb * 1024 * 1024)], { type: 'image/webp' });
+const big = mb => {
+  const b = Buffer.alloc(mb * 1024 * 1024);
+  b.write('RIFF'); b.writeUInt32LE(b.length - 8, 4); b.write('WEBPVP8 ', 8); b.writeUInt32LE(b.length - 20, 16);
+  return new Blob([b], { type: 'image/webp' });
+};
 
 test('a larger file gets more time on a server, up to a ceiling', async () => {
   // One flat 30 seconds aborted any image that could not cross a modest uplink in that time,

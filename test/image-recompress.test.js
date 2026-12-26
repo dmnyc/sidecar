@@ -17,7 +17,15 @@ const { webcrypto } = require('node:crypto');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'composer-core.js'), 'utf8');
 const MB = 1024 * 1024;
-const png = (bytes, name = 'image.png') => new File([new Uint8Array(bytes)], name, { type: 'image/png' });
+// A PNG of exactly this size: the signature, one block of picture data and the end.
+const png = (bytes, name = 'image.png') => {
+  const b = new Uint8Array(bytes);
+  b.set([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+  new DataView(b.buffer).setUint32(8, bytes - 32);
+  b.set(Buffer.from('IDAT'), 12);
+  b.set(Buffer.from('IEND'), bytes - 8);
+  return new File([b], name, { type: 'image/png' });
+};
 
 // A decoder and an encoder that behave as told, in a context of the real composer-core.
 function load({ width = 2000, height = 1500, alpha = false, jpegBytes = 100 * 1024, decodeThrows = false, decoder = true, probeRaw = true, pixel = 255 } = {}) {
@@ -128,7 +136,7 @@ test('the upload carries the recompressed file, and the original size limit stil
   const sent = calls.requests.find((r) => r.url.includes('nostr.build')).options.body.get('file');
   assert.equal(sent.type, 'image/jpeg', 'what is uploaded is the JPEG, not the PNG that was pasted');
   assert.equal(sent.size, 1 * MB);
-  await assert.rejects(() => installed.uploadMedia(new File([new Uint8Array(101 * MB)], 'big.png', { type: 'image/png' }), 'a'.repeat(64)), /too large/);
+  await assert.rejects(() => installed.uploadMedia(png(101 * MB, 'big.png'), 'a'.repeat(64)), /too large/);
 });
 
 test('the picture is drawn in Display P3, so a phone photo keeps its colors', async () => {

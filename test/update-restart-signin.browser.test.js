@@ -89,7 +89,7 @@ test('the first sign-in after an update waits for the unlock instead of telling 
       await sleep(150);
       lede = await lock.evaluate(`(() => { const v = document.getElementById('view-lock'); return v && !v.classList.contains('hidden') ? v.querySelector('.lede').textContent : ''; })()`);
     }
-    assert.equal(lede, `Sidecar updated to ${NEW_VERSION}. Enter your PIN to unlock.`);
+    assert.equal(lede, `Sidecar updated to ${NEW_VERSION}.`);
     await lock.close();
     await sleep(500);
 
