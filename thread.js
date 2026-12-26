@@ -433,7 +433,7 @@
     chips._for = ev.id;   // which comment's tally this box draws, for repainting one
     paintChips(chips, ev, ctx);
     const acts = h('div', { className: 'thread-acts' }, [
-      act(t('Reply'), icon('message-filled'), () => replyTo(ev), 'needs-composer'),
+      act(t('Reply'), icon('message-circle'), () => replyTo(ev), 'needs-composer'),
       act(t('React'), icon('heart'), (btn) => openReactPicker(btn, ev, ctx)),
     ]);
     if (focus) {

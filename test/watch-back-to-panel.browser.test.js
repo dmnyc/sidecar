@@ -112,6 +112,8 @@ test('Watch in the panel brings a video back to the panel at its place, and clos
   // Five seconds in, then back.
   await tab.evaluate(`(() => { const v = document.getElementById('watch-video'); v.currentTime = 5; return true; })()`);
   await tab.waitFor(`document.getElementById('watch-video').currentTime >= 5`, 5000);
+  // The panel is in view when it takes a video: Chrome pauses a silent one in a hidden page.
+  if (x.front) await x.front();
   await tab.evaluate(`document.getElementById('watch-to-panel').click()`);
   let left = 1;
   for (let i = 0; i < 50 && left; i++) { left = (await watchTabs(x)).length; if (left) await sleep(100); }
@@ -125,6 +127,43 @@ test('Watch in the panel brings a video back to the panel at its place, and clos
   assert.match(got.title, /Evening film/);
   const left2 = await x.evaluate(`chrome.storage.session.get('sidecar_watch_return').then((g) => !!g.sidecar_watch_return)`);
   assert.equal(left2, false, 'the handoff is taken once');
+}));
+
+// The video is public and needs no key, and it plays on when Sidecar locks. So both ways work on
+// the lock screen: out to the tab, and back above the PIN field, with Sidecar still locked.
+test('while Sidecar is locked, a video still moves to the tab and back above the lock screen', opts, (t) => withStream(t, async (x, cast, base) => {
+  await x.evaluate(playInPanel(base + '/vod.m3u8', 'Evening film'));
+  await x.waitFor(`!document.getElementById('stream-watch-tab').hidden && !document.getElementById('stream-video').paused`, 15000);
+  await x.message({ type: 'SIDECAR_LOCK' });
+  await x.waitFor(`!document.getElementById('view-lock').classList.contains('hidden')`, 8000);
+  assert.equal(await x.evaluate(`(() => { const b = document.getElementById('stream-watch-tab'); return !b.hidden && !b.disabled; })()`), true, 'the button is there to press');
+  const tab = await openTab(x);
+  await tab.waitFor(`(() => { const v = document.getElementById('watch-video'); return !v.paused && v.currentTime > 0.5; })()`, 15000);
+  await x.waitFor(`document.getElementById('stream-dock').hidden`, 5000);
+  await tab.evaluate(`(() => { const v = document.getElementById('watch-video'); v.currentTime = 5; return true; })()`);
+  await tab.waitFor(`document.getElementById('watch-video').currentTime >= 5`, 5000);
+  // The panel is in view when it takes a video: Chrome pauses a silent one in a hidden page.
+  if (x.front) await x.front();
+  await tab.evaluate(`document.getElementById('watch-to-panel').click()`);
+  await x.waitFor(`(() => { const v = document.getElementById('stream-video'); return !!v.currentSrc && v.currentTime >= 4.5; })()`, 15000);
+  const got = JSON.parse(await x.evaluate(`JSON.stringify((() => {
+    const q = (s) => document.querySelector(s);
+    const dock = q('#stream-dock').getBoundingClientRect(), lock = q('#view-lock').getBoundingClientRect();
+    return { locked: !q('#view-lock').classList.contains('hidden'), dock: !q('#stream-dock').hidden, tall: dock.height, above: dock.bottom <= lock.top + 1,
+      title: q('#stream-title').textContent, browse: q('#stream-entry').disabled, zap: q('#stream-zap').disabled };
+  })())`));
+  assert.equal(got.locked, true, 'playing the video does not unlock anything');
+  assert.equal(got.dock && got.tall > 100 && got.above, true, 'the player is above the lock screen: ' + JSON.stringify(got));
+  assert.match(got.title, /Evening film/);
+  assert.equal(got.browse && got.zap, true, 'browsing and zaps still wait for the PIN');
+  if (process.env.SHOT) await x.screenshot(process.env.SHOT);
+  // In a wide panel, Expand video works there too.
+  assert.equal(await x.evaluate(`(() => { const b = document.getElementById('stream-expand'); if (b.hidden) return 'narrow'; b.click(); return document.getElementById('stream-dock').classList.contains('stream-expanded'); })()`), process.env.SHOT ? 'narrow' : true);
+  // A panel that was closed opens on the lock screen, and takes the video there as well.
+  await x.evaluate(`location.href = 'help.html'`).catch(() => {});
+  await x.waitFor(`location.pathname === '/help.html' && document.readyState === 'complete'`, 8000);
+  await x.evaluate(`chrome.storage.session.set({ sidecar_watch_return: { id: 'again', url: ${JSON.stringify(base + '/vod.m3u8')}, kind: 'video', title: 'Second film', position: 4, address: '', relays: [], windowId: null, at: Date.now() } }).then(() => { setTimeout(() => { location.href = 'sidepanel.html'; }); return true; })`);
+  await x.waitFor(`(() => { const v = document.getElementById('stream-video'); return !document.getElementById('view-lock').classList.contains('hidden') && /Second film/.test(document.getElementById('stream-title').textContent) && v.currentTime >= 3.5 && !v.paused; })()`, 15000);
 }));
 
 test('once a live stream ends in the tab, the way back steps aside', opts, (t) => withStream(t, async (x, cast, base) => {

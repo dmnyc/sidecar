@@ -1,16 +1,12 @@
 {
   "canvas": { "width": 1280, "height": 800 },
-  "plate": "#2c1e53",
-  "fourPanels": { "x": [15, 332, 650, 967], "y": 22, "w": 298, "h": 756, "radius": 8 },
-  "twoUp": {
-    "page": { "x": 6, "y": 47, "w": 994, "h": 707, "radius": 6 },
-    "panel": { "x": 1006, "y": 61, "w": 267, "h": 678, "radius": 8 }
-  },
+  "panel": { "width": 360, "height": 740 },
   "images": [
-    { "file": "store-1-panels.png", "layout": "fourPanels", "panels": ["lock", "welcome", "accounts", "wallet"] },
-    { "file": "store-2-apps.png", "layout": "twoUp", "page": "apps", "panel": "welcome-clean" },
-    { "file": "store-3-wallets.png", "layout": "twoUp", "page": "wallets", "panel": "wallet-setup" },
-    { "file": "store-4-signin.png", "layout": "twoUp", "page": "client-login", "panel": "approve-login", "backdropFlag": "--backdrop-login" },
-    { "file": "store-5-pay.png", "layout": "twoUp", "page": "client-pay", "panel": "approve-pay", "backdropFlag": "--backdrop-pay" }
+    { "file": "store-1-accounts.png", "title": "A classy Nostr signer", "text": "Sign in to Nostr apps with a click. Your keys stay encrypted on your device.", "panels": ["accounts"] },
+    { "file": "store-2-approve.png", "title": "See it before you sign it", "text": "What a site is asking for, and which account would sign.", "panels": ["approve-login", "approve-note"] },
+    { "file": "store-3-compose.png", "title": "Post from any page", "text": "Write a note or a reply without leaving what you’re reading.", "panels": ["composer"] },
+    { "file": "store-4-wallet.png", "title": "A wallet for each account", "text": "Connect your own Lightning wallet. Sidecar never holds your money.", "panels": ["approve-pay", "wallet"] },
+    { "file": "store-5-themes.png", "title": "Dressed for any event", "text": "Pick a theme for each account.", "panels": ["theme-par-avion", "theme-jazz-age", "theme-brownstone"],
+      "wearers": { "theme-par-avion": "zelda", "theme-jazz-age": "langston", "theme-brownstone": "scott" } }
   ]
 }

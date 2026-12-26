@@ -1470,7 +1470,6 @@
   "Choose an image or video": "Выберите изображение или видео",
   "File too large (max 100MB)": "Файл слишком большой (макс. 100 МБ)",
   "This pasted HDR photo may lose definition. Attach the original file for best results.": "Это вставленное HDR-фото может потерять чёткость. Для лучшего результата прикрепите исходный файл.",
-  "Describe this image for anyone who may not be able to see it.": "Опишите это изображение для тех, кто не может его видеть.",
   "Remove the description": "Удалить описание",
   "What does the image show?": "Что показано на изображении?",
   "Reply to a note to create a kind 1111 comment.": "Ответьте на заметку, чтобы создать комментарий kind 1111.",
@@ -1926,7 +1925,6 @@
   "Delete backup": "Удалить резервную копию",
   "Delete requests are best effort, so some relays may keep a copy.": "Удаление выполняется без гарантий, поэтому некоторые релеи могут сохранить копию.",
   "Delete wallet backup?": "Удалить резервную копию кошелька?",
-  "Describe this video for anyone who may not be able to see it.": "Опишите это видео для тех, кто, возможно, не может его увидеть.",
   "Edit the video description": "Изменить описание видео",
   "HEIC is not a supported image type. Try pasting the image instead.": "HEIC — неподдерживаемый тип изображения. Попробуйте вместо этого вставить изображение.",
   "Loading the quoted note…": "Загрузка цитируемой заметки…",
@@ -3258,5 +3256,6 @@
   "Find a wallet": "Найти кошелёк",
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Отвязано. На {{host}} переключитесь на {{name}} или войдите с этим аккаунтом.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "Клиенты продолжают использовать аккаунт, с которым вы вошли. Смените аккаунт на сайте или войдите там снова. Некоторые сайты достаточно перезагрузить.",
-  "On {{host}}, switch to {{name}} or sign in with it.": "На {{host}} переключитесь на {{name}} или войдите с этим аккаунтом."
+  "On {{host}}, switch to {{name}} or sign in with it.": "На {{host}} переключитесь на {{name}} или войдите с этим аккаунтом.",
+  "Describe this for people who can’t see it.": "Опишите это для тех, кто не может это увидеть."
 }

@@ -9,8 +9,8 @@
 // picture-in-picture included.
 //
 // THE PANEL HANDS OVER THROUGH storage.session, not the URL: what is playing, its title and
-// host, and how far in a replay was (streams.js, watchInTab). The panel stops its own
-// player once it has handed over, so one thing plays at a time. A second hand-over while
+// host, and how far in a replay was (streams.js, watchInTab). The panel plays on
+// until this page has the video ready, then stops, so one thing is heard at a time. A second hand-over while
 // this tab is open plays here too, rather than opening another tab: the panel asks on a
 // BroadcastChannel whether a watch tab is open, and this one answers with its tab.
 //
@@ -156,6 +156,7 @@
     }
   }
 
+  const playingDate = () => (hls && hls.playingDate ? hls.playingDate.getTime() : 0);
   function play(req) {
     stop();
     const run = generation;
@@ -165,15 +166,18 @@
     video.loop = req.kind === 'yule';
     if (req.kind === 'yule' && yule) crackle = crackle || yule.createCrackle();
     // A replay or a video picks up where the panel was; a live stream joins at the live edge.
-    const resume = req.kind !== 'live' && Number.isFinite(req.position) && req.position > 1 ? req.position : 0;
-    if (resume) video.addEventListener('loadedmetadata', () => { if (run === generation) { try { video.currentTime = resume; } catch (_) {} } }, { once: true });
+    // The panel plays on until this page is ready to take over (stream-core.js, takeOver).
+    const take = () => SidecarStreams.takeOver({
+      id: req.id, video, live: req.kind === 'live', position: Number.isFinite(req.position) ? req.position : 0, date: playingDate, alive: () => run === generation,
+    });
     const begin = () => {
       if (run !== generation) return;
       video.play().then(() => { if (run === generation) message(''); })
         .catch(() => { if (run === generation) message(t('Press Play to start watching.')); });
     };
     const isHls = !/\.(mp4|webm|ogv)(?:[?#]|$)/i.test(req.url);
-    if (!isHls) { video.src = req.url; begin(); return; }
+    if (!isHls) { video.src = req.url; take(); begin(); return; }
+    take();
     loadHls().then((loaded) => {
       if (run !== generation) return;
       if (loaded && Hls.isSupported()) {
@@ -313,11 +317,13 @@
 
   // WATCH IN THE PANEL: the way back. The panel opens (asked for before anything is awaited,
   // since the browser allows it only in the click), the video goes to it in session storage
-  // as it came here, with its place if it has an end, and this tab closes, so one thing plays
-  // at a time. The panel takes it once, if it is under a minute old and for its own window
+  // as it came here, with its place if it has an end, and this tab plays on until the panel has
+  // it ready, then closes, so one thing is heard at a time. The panel takes it once, if it is under a minute old and for its own window
   // (streams.js, takeReturn).
+  let leaving = false;
   $('watch-to-panel').addEventListener('click', () => {
-    if (!current) return;
+    if (!current || leaving) return;
+    leaving = true;
     try {
       if (chrome.sidePanel && chrome.sidePanel.open && me && me.windowId != null) chrome.sidePanel.open({ windowId: me.windowId }).catch(() => {});
       else if (typeof browser !== 'undefined' && browser.sidebarAction) browser.sidebarAction.open().catch(() => {});
@@ -336,7 +342,9 @@
       if (me) chrome.tabs.remove(me.id, () => { void chrome.runtime.lastError; window.close(); });
       else window.close();
     };
-    chrome.storage.session.set({ [RETURN_KEY]: back }).then(done, done);
+    // Listening before the panel can ask.
+    SidecarStreams.handOver({ id: back.id, video, date: playingDate, release: stop }).then(done);
+    chrome.storage.session.set({ [RETURN_KEY]: back }).catch(done);
   });
 
   $('watch-x').addEventListener('click', () => {

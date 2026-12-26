@@ -88,9 +88,13 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '01-13': [
     { year: 1910, text: "Lee de Forest broadcast a live performance of Enrico Caruso from the Metropolitan Opera." }, // radio broadcast
+    // 1.22.0. The Mickey Mouse (comic strip) article ("The strip debuted on January 13, 1930").
+    { year: 1930, text: "Mickey Mouse got a daily newspaper strip, written by Walt Disney himself." }, // Wikipedia, Mickey Mouse (comic strip)
   ],
   '01-14': [
     { year: 1943, text: "Franklin Roosevelt and Winston Churchill met in secret at Casablanca to plan the Allied strategy." }, // Casablanca Conference
+    // 1.22.0. The Tosca article ("It premiered at the Teatro Costanzi in Rome on 14 January 1900").
+    { year: 1900, text: "Puccini's Tosca had its first performance, at the Teatro Costanzi in Rome." }, // Wikipedia, Tosca
   ],
   '01-15': [
     { year: 1759, text: "The British Museum opened in Bloomsbury, free to \"all studious and curious persons.\"" }, // Montagu House
@@ -103,12 +107,16 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '01-17': [
     { year: 1773, text: "HMS Resolution and Adventure crossed the Antarctic Circle, the first ships known to have done it." }, // Cook's second voyage
+    // 1.22.0. The Popeye article ("first appearing on January 17, 1929, in the daily King Features comic strip Thimble Theater").
+    { year: 1929, text: "Popeye turned up in the comic strip Thimble Theatre, as a minor character." }, // Wikipedia, Popeye
   ],
   '01-18': [
     { year: 1911, text: "Eugene Ely landed a biplane on the deck of the USS Pennsylvania anchored in San Francisco Bay." }, // first shipboard landing
   ],
   '01-19': [
     { year: 1915, text: "George Claude patented the neon discharge tube for use in advertising signs." }, // US 1,125,476
+    // 1.22.0. The Il trovatore article ("The premiere took place at the Teatro Apollo in Rome on 19 January 1853").
+    { year: 1853, text: "Verdi's Il trovatore had its first performance, at the Teatro Apollo in Rome." }, // Wikipedia, Il trovatore
   ],
   '01-20': [
     { year: 1937, text: "Franklin Roosevelt became the first president inaugurated on January 20 instead of March 4." }, // Twentieth Amendment

@@ -2591,6 +2591,11 @@
     // after the browser's own follow, and a background tab draws no frames.
     document.addEventListener('selectionchange', () => setTimeout(keepCaretClear, 0));
   }
+  // Down to where the footer sits, so it settles back into the card: the dock's Tools button,
+  // and opening a description.
+  function showFooterSpot() {
+    $('compose-dock-slot').scrollIntoView({ block: 'end', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
   function keepCaretClear() {
     if (!dock.on) return;
     const sel = getSelection();
@@ -2910,6 +2915,8 @@
         closeAltEditor();
         saveAltInto(i, value);
       },
+      // The row pushes the footer down, and on a long note the footer then floats over it.
+      reveal: showFooterSpot,
     });
     mediaDrawer.wrap.after(altRow);
   }
@@ -3058,9 +3065,7 @@
     // it is. styles.css shows it on the floating bar only.
     const dockTools = SC.composeToolBtn('chevron-down', t('Tools'));
     dockTools.classList.add('compose-dock-tools');
-    dockTools.addEventListener('click', () => {
-      $('compose-dock-slot').scrollIntoView({ block: 'end', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    });
+    dockTools.addEventListener('click', showFooterSpot);
     $('compose-dock-strip').before(dockTools);
     // Below the toolbar rather than inside it: the editor is a form, and the row is a
     // row of buttons.

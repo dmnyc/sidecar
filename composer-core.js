@@ -4174,7 +4174,7 @@ window.SidecarCore = (function () {
       else stagedSrc(opts.localId).then((src) => { if (src) im.src = src; });
       head.append(im);
     }
-    head.append(h('span', { className: 'compose-alt-hint', textContent: opts.isVideo ? t('Describe this video for anyone who may not be able to see it.') : t('Describe this image for anyone who may not be able to see it.') }));
+    head.append(h('span', { className: 'compose-alt-hint', textContent: t('Describe this for people who can’t see it.') }));
     if (initial) {
       const rm = h('button', { className: 'mini ghost compose-alt-remove', title: t('Remove the description'), type: 'button' });
       rm.append(icon('trash'));
@@ -4236,7 +4236,13 @@ window.SidecarCore = (function () {
     });
     // The caller appends the row the moment this returns; focus lands on the next
     // frame, once the row is actually in a document.
-    requestAnimationFrame(() => { if (row.isConnected) field.focus(); });
+    // A caller that brings the row into view itself passes `reveal`: focusing would first jump
+    // the page to the field, and the smooth scroll would be left with nothing to do.
+    requestAnimationFrame(() => {
+      if (!row.isConnected) return;
+      field.focus({ preventScroll: !!opts.reveal });
+      if (opts.reveal) opts.reveal(row);
+    });
     // A PENDING AUTOSAVE THE PAGE CAN FLUSH ON ITS OWN CLOSE PATHS. The row commits
     // on its three own exits, but pages close it for their own reasons — a chip
     // toggle, the review window starting, an account moving under the tab — and a

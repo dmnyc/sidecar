@@ -9,14 +9,33 @@ Update that section alongside this file as part of every release. The newest hea
 always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
 has entries, and that heading becomes the version heading when the release is cut.
 
-## [1.21.2] — 2026-12-23
+## [Unreleased]
+
+### Changed
+- **Reply and Zap are outlines in Notifications until you use them,** then fill in, as the heart does. The screen draws one lightning bolt throughout, and Reply on the thread page is an outline too.
+- **A finer lightning strike on zaps.** The bolt is thinner and paler, with a softer flash and glow, in the panel and over web pages.
+- **Video moves between the panel and a tab without a break.** One plays on until the other is ready, and the volume goes with it.
+
+### Fixed
+- **The alt text field opens fully in view.** On a long note it could open under the full-size composer’s floating Post bar, or cut off at the bottom of the panel. Both now scroll to it, and its hint is shorter.
+- **Video moves between the panel and a tab while Sidecar is locked.** Watch in a tab did nothing on the lock screen, and Watch in the panel waited for your PIN before the video came back.
+
+## [1.22.0] — 2026-12-24
 
 ### Added
+- **More options in the composer.** One … button holds the settings for a post: Mark as sensitive, Proof of work and Send countdown. In the panel it also opens the full-size composer for polls, articles and recipes. What is on shows as a pill with an × to turn it off, and a dot on the button.
+- **Mark a post as sensitive.** Notes, replies and polls can go out with a content warning (NIP-36), so apps can hide them until someone chooses to look. The mark stays with a draft, on your relays too.
+- **Adjust in Memeify,** in place of Color, matching Zap Cooking’s composer: brightness, contrast, saturation, warmth, vignette and sharpness, one-tap B&W and Invert, and the four sepia tones at a strength you pick. Double-click a slider to reset it. Pictures edited in the old Color tab keep their look.
+- **Expand Memeify from the panel.** A button in its corner moves the picture to the full-size composer with your edits, applied or not.
+- **Replace an article’s or recipe’s cover** with a button, or by dropping a new picture on it, and see the upload’s progress.
 - **Show or hide pictures on zaps.** Settings → Wallet & payments → Zap pictures, on by default, turns off the profile pictures in the wallet’s history.
 - **Your balance in Overview.** An optional row under Wallet, off by default. It follows Hide balances and steps aside while the balance is pinned.
 - **Your balance on the Send sheet,** in sats, under its title. It follows Hide balances.
 
 ### Changed
+- **The Nostr apps and wallets lists are on sidecar.top,** in the language you use in Sidecar, with a search for apps. Explore apps and Browse wallets open them there, so a listing can be added or fixed without waiting for a release. The download is about 0.5 MB smaller.
+- **Clearer advice for changing accounts on a site.** Switch to the account there or sign in with it, where Sidecar used to say to sign out first. Some sites only need a reload.
+- **A shorter welcome page,** with buttons for finding apps and a wallet.
 - **Deletions on a trusted site have a limit.** A trusted site can delete up to 10 things an hour without asking; after that, a card says how many it wants to delete. A Request to Vanish always asks.
 - **A plain-http site is its own site,** apart from the https one with the same name, so it has to be allowed again. Pages on your own computer are not affected. Pages with no address of their own can’t ask Sidecar for anything.
 - **Allow all shows each event in full** behind Show details. Logins, deletions and events with no text get their own cards.
@@ -24,6 +43,8 @@ has entries, and that heading becomes the version heading when the release is cu
 - **Sidecar asks before a site reads a wallet’s recovery phrase.** Some client sites have a Spark wallet built in and keep its phrase encrypted to your account. Spark wallets are not part of Sidecar, but those sites use it to read that phrase back, so a plain card now asks first, on trusted sites too, and Allow covers that one phrase. One in a public note, or going to or coming from someone else, gets the red warning.
 - **The clipboard is cleared only when you press the button.** After you copy a key, a card with Clear clipboard stays until you clear it or dismiss it. The timed clear could fail without saying so.
 - **Only what you do counts for auto-lock.** Requests a site makes on its own no longer keep Sidecar unlocked.
+- **The title of an article or a recipe has a box of its own,** like the other fields.
+- **The review countdown in the full-size composer** sits level with Cancel and Post now.
 - **A shorter search hint** that fits the bar in every language: “Name, npub, note, or #hashtag”.
 
 ### Fixed
@@ -40,6 +61,9 @@ has entries, and that heading becomes the version heading when the release is cu
 - **Activity keeps every entry** when several arrive at once.
 - **The approval window opens** when the page’s own window hangs off the edge of the screen.
 - **A link to a Settings section opens at its heading,** which could end up above the top of the panel.
+- **The poll form no longer shows over Saved drafts** in the full-size composer.
+- **Memeify’s Size buttons fill their rows.**
+- **“Review before it posts.” is translated** in the review countdown.
 - **The Overview’s wallet labels are translated,** and so are the names in a zap’s details.
 
 ### Documentation

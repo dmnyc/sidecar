@@ -1470,7 +1470,6 @@
   "Choose an image or video": "Wybierz obraz lub wideo",
   "File too large (max 100MB)": "Plik jest za duży (maks. 100 MB)",
   "This pasted HDR photo may lose definition. Attach the original file for best results.": "Wklejone zdjęcie HDR może stracić na szczegółowości. Dołącz oryginalny plik, aby uzyskać najlepszy efekt.",
-  "Describe this image for anyone who may not be able to see it.": "Opisz ten obraz dla osób, które mogą go nie widzieć.",
   "Remove the description": "Usuń opis",
   "What does the image show?": "Co przedstawia obraz?",
   "Reply to a note to create a kind 1111 comment.": "Odpowiedz na notatkę, aby utworzyć komentarz rodzaju 1111.",
@@ -1926,7 +1925,6 @@
   "Delete backup": "Usuń kopię zapasową",
   "Delete requests are best effort, so some relays may keep a copy.": "Żądania usunięcia nie gwarantują skutku, więc niektóre przekaźniki mogą zachować kopię.",
   "Delete wallet backup?": "Usunąć kopię zapasową portfela?",
-  "Describe this video for anyone who may not be able to see it.": "Opisz to wideo dla osób, które mogą go nie widzieć.",
   "Edit the video description": "Edytuj opis wideo",
   "HEIC is not a supported image type. Try pasting the image instead.": "HEIC nie jest obsługiwanym typem obrazu. Spróbuj zamiast tego wkleić obraz.",
   "Loading the quoted note…": "Wczytywanie cytowanej notatki…",
@@ -3258,5 +3256,6 @@
   "Find a wallet": "Znajdź portfel",
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Odłączono. W {{host}} przełącz się na {{name}} lub zaloguj się na to konto.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "Aplikacje klienckie nadal używają konta, na które się zalogowano. Przełącz konto w witrynie lub zaloguj się tam ponownie. Niektóre witryny wystarczy odświeżyć.",
-  "On {{host}}, switch to {{name}} or sign in with it.": "W {{host}} przełącz się na {{name}} lub zaloguj się na to konto."
+  "On {{host}}, switch to {{name}} or sign in with it.": "W {{host}} przełącz się na {{name}} lub zaloguj się na to konto.",
+  "Describe this for people who can’t see it.": "Opisz to dla osób, które tego nie widzą."
 }
