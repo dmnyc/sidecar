@@ -1,7 +1,7 @@
 'use strict';
 
-// THE COASTER CARD ON THE HOME TAB. Off with no last day set, and offered through that day when there is one:
-// shown once, under any other card, and either button puts it away for good. The
+// THE COASTER CARD ON THE ACCOUNTS TAB. Off with no last day set, and offered through that day when there is one:
+// shown once, on that tab alone, and either button puts it away for good. The
 // real maybeShowCoasterCard against a stub page, as the Yule card's test does it.
 
 const { test } = require('node:test');
@@ -16,7 +16,7 @@ const S = globalThis.SidecarSeasons;
 const src = fs.readFileSync(path.join(ROOT, 'sidepanel.js'), 'utf8');
 const fn = src.slice(src.indexOf("const COASTER_CARD_UNTIL = '"), src.indexOf('// THE CALENDAR TOOK IT OFF.'));
 
-function homePage({ until = '2027-03-31', day = '2027-01-10', store = {}, above = [], account = 'alice' } = {}) {
+function homePage({ until = '2027-03-31', day = '2027-01-10', store = {}, account = 'alice' } = {}) {
   const byId = new Map(), buttons = [], opened = [];
   class El {
     constructor(props = {}) { Object.assign(this, props); this.on = {}; this.kids = []; this.parent = null; }
@@ -29,12 +29,11 @@ function homePage({ until = '2027-03-31', day = '2027-01-10', store = {}, above 
     }
   }
   const content = new El();
-  for (const id of above.slice().reverse()) content.insertAdjacentElement('afterbegin', new El({ id }));
+  byId.set('tab-accounts', content);
   const ctx = {
     SEASONS: S, state: { activePubkey: account }, Date,
     $: (id) => byId.get(id) || null, t: (x) => x,
     h: (tag, props) => { const el = new El(props); if (tag === 'button') buttons.push(el); return el; },
-    document: { querySelector: () => content },
     chrome: { tabs: { create: ({ url }) => opened.push(url) },
       storage: { local: { get: (k, cb) => cb({ ...store }), set: (o) => Object.assign(store, o) } } },
   };
@@ -54,9 +53,7 @@ test('it is offered through its last day and not after', () => {
   assert.deepEqual(homePage({ day: '2027-04-01' }).ids(), []);
 });
 
-test('it stands under the other cards, and waits for an account', () => {
-  assert.deepEqual(homePage({ above: ['version-card', 'season-card', 'yule-card'] }).ids(),
-    ['version-card', 'season-card', 'yule-card', 'coaster-card']);
+test('it waits for an account', () => {
   assert.deepEqual(homePage({ account: '' }).ids(), []);
 });
 

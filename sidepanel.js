@@ -381,6 +381,9 @@
     // 1.22.0. Checked against the Project Gutenberg text of The Wonderful Wizard of Oz (eBook
     // 55), chapter 4, Dorothy to the Scarecrow. A writer the list did not already have.
     { text: 'There is no place like home.', who: 'L. Frank Baum, 1900' },
+    // 1.22.1. Checked against the Project Gutenberg text of She Stoops to Conquer (eBook 383),
+    // Mr. Hardcastle in Act I; the sentence goes on. A writer the list did not already have.
+    { text: 'I love everything that’s old: old friends, old times, old manners, old books, old wine.', who: 'Oliver Goldsmith, 1773' },
   ];
 
   // NEVER THE SAME ONE TWICE RUNNING. Independent draws from a short list collide often
@@ -4872,8 +4875,9 @@
     });
   }
 
-  // THE COASTER CARD. Sidecar's light sibling, introduced once at the top of the tab, under any
-  // other card. Either button puts it away for good on this device.
+  // THE COASTER CARD. Sidecar's light sibling, introduced once at the top of the Accounts tab and
+  // no other, so it never stands over the wallet. The other cards sit above the tabs, so it comes
+  // under them. Either button puts it away for good on this device.
   // Offered through this day (YYYY-MM-DD), as on the site (coaster.php there). Empty shows nothing.
   const COASTER_CARD_UNTIL = '2027-03-31';
   const COASTER_CARD_SEEN = 'coasterCardSeen';
@@ -4899,9 +4903,7 @@
         h('p', { className: 'switch-tip-body', textContent: t('What you love about Sidecar, only less of it.') }),
         h('div', { className: 'season-card-actions' }, [see, later]),
       ]);
-      const after = $('yule-card') || $('season-card') || $('version-card');
-      if (after) after.insertAdjacentElement('afterend', card);
-      else document.querySelector('#view-main .content').insertAdjacentElement('afterbegin', card);
+      $('tab-accounts').insertAdjacentElement('afterbegin', card);
     });
   }
 
