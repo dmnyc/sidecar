@@ -30443,7 +30443,7 @@
 
       modal.append(
         h('h3', { textContent: t('Start with Rizful') }),
-        h('p', { className: 'rizful-lede', textContent: t('A hosted Lightning wallet, ready in about a minute.') }),
+        h('p', { className: 'rizful-lede', textContent: t('A hosted Lightning wallet, ready in about a minute.') + ' ' + tSec('You need an email address to sign up.') }),
         signup,
         getCode,
         code,

@@ -3051,5 +3051,6 @@
   "Sidecar updated to {{version}}…": "Sidecar {{version}} में अपडेट हो गया…",
   "No answer from the wallet": "वॉलेट से कोई जवाब नहीं आया",
   "The payment may have gone through. Check your wallet’s history before you try again.": "हो सकता है भुगतान हो चुका हो, इसलिए दोबारा कोशिश करने से पहले वॉलेट का इतिहास देख लें।",
-  "Show video": "वीडियो दिखाएँ"
+  "Show video": "वीडियो दिखाएँ",
+  "You need an email address to sign up.": "साइन अप करने के लिए ईमेल पता चाहिए।"
 }

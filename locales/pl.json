@@ -3265,5 +3265,6 @@
   "Sidecar updated to {{version}}…": "Sidecar zaktualizowano do wersji {{version}}…",
   "No answer from the wallet": "Brak odpowiedzi z portfela",
   "The payment may have gone through. Check your wallet’s history before you try again.": "Płatność mogła dojść do skutku, więc przed ponowną próbą sprawdź historię portfela.",
-  "Show video": "Pokaż wideo"
+  "Show video": "Pokaż wideo",
+  "You need an email address to sign up.": "Do rejestracji potrzebny jest adres e-mail."
 }

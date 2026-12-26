@@ -2944,5 +2944,6 @@
   "Sidecar updated to {{version}}…": "Sidecar 已更新至 {{version}}…",
   "No answer from the wallet": "钱包没有响应",
   "The payment may have gone through. Check your wallet’s history before you try again.": "付款可能已经成功，请先查看钱包的历史记录再重试。",
-  "Show video": "显示视频"
+  "Show video": "显示视频",
+  "You need an email address to sign up.": "注册需要电子邮箱地址。"
 }

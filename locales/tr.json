@@ -3051,5 +3051,6 @@
   "Sidecar updated to {{version}}…": "Sidecar {{version}} sürümüne güncellendi…",
   "No answer from the wallet": "Cüzdandan yanıt gelmedi",
   "The payment may have gone through. Check your wallet’s history before you try again.": "Ödeme gerçekleşmiş olabilir, bu yüzden tekrar denemeden önce cüzdanın geçmişine bakın.",
-  "Show video": "Videoyu göster"
+  "Show video": "Videoyu göster",
+  "You need an email address to sign up.": "Kaydolmak için bir e-posta adresi gerekir."
 }

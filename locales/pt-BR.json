@@ -3158,5 +3158,6 @@
   "Sidecar updated to {{version}}…": "O Sidecar foi atualizado para {{version}}…",
   "No answer from the wallet": "A carteira não respondeu",
   "The payment may have gone through. Check your wallet’s history before you try again.": "O pagamento pode ter sido feito, então confira o histórico da carteira antes de tentar novamente.",
-  "Show video": "Mostrar vídeo"
+  "Show video": "Mostrar vídeo",
+  "You need an email address to sign up.": "É preciso um endereço de e-mail para se cadastrar."
 }

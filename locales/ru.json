@@ -3265,5 +3265,6 @@
   "Sidecar updated to {{version}}…": "Sidecar обновлён до {{version}}…",
   "No answer from the wallet": "Кошелёк не ответил",
   "The payment may have gone through. Check your wallet’s history before you try again.": "Платёж мог пройти, поэтому проверьте историю кошелька, прежде чем повторять попытку.",
-  "Show video": "Показать видео"
+  "Show video": "Показать видео",
+  "You need an email address to sign up.": "Для регистрации нужен адрес электронной почты."
 }

@@ -3051,5 +3051,6 @@
   "Sidecar updated to {{version}}…": "A Sidecar frissült: {{version}}…",
   "No answer from the wallet": "A tárca nem válaszolt",
   "The payment may have gone through. Check your wallet’s history before you try again.": "Lehet, hogy a fizetés végbement, ezért nézze meg a tárca előzményeit, mielőtt újra próbálja.",
-  "Show video": "Videó megjelenítése"
+  "Show video": "Videó megjelenítése",
+  "You need an email address to sign up.": "A regisztrációhoz e-mail-cím szükséges."
 }

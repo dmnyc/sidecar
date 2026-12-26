@@ -3051,5 +3051,6 @@
   "Sidecar updated to {{version}}…": "Το Sidecar ενημερώθηκε στην έκδοση {{version}}…",
   "No answer from the wallet": "Καμία απάντηση από το πορτοφόλι",
   "The payment may have gone through. Check your wallet’s history before you try again.": "Η πληρωμή μπορεί να έχει γίνει, γι’ αυτό ελέγξτε το ιστορικό του πορτοφολιού πριν δοκιμάσετε ξανά.",
-  "Show video": "Εμφάνιση βίντεο"
+  "Show video": "Εμφάνιση βίντεο",
+  "You need an email address to sign up.": "Χρειάζεστε μια διεύθυνση email για να εγγραφείτε."
 }

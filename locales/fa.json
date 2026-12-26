@@ -3051,5 +3051,6 @@
   "Sidecar updated to {{version}}…": "Sidecar به {{version}} به‌روزرسانی شد…",
   "No answer from the wallet": "کیف پول پاسخی نداد",
   "The payment may have gone through. Check your wallet’s history before you try again.": "شاید پرداخت انجام شده باشد، پس پیش از تلاش دوباره تاریخچهٔ کیف پول را بررسی کنید.",
-  "Show video": "نمایش ویدیو"
+  "Show video": "نمایش ویدیو",
+  "You need an email address to sign up.": "برای ثبت‌نام به یک نشانی ایمیل نیاز دارید."
 }
