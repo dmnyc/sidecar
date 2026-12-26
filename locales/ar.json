@@ -3478,5 +3478,6 @@
   "Sidecar updated to {{version}}.": "تم تحديث Sidecar إلى {{version}}.",
   "Sidecar updated to {{version}}…": "تم تحديث Sidecar إلى {{version}}…",
   "No answer from the wallet": "لم يصل رد من المحفظة",
-  "The payment may have gone through. Check your wallet’s history before you try again.": "ربما تمت الدفعة، لذا راجع سجل المحفظة قبل أن تحاول مرة أخرى."
+  "The payment may have gone through. Check your wallet’s history before you try again.": "ربما تمت الدفعة، لذا راجع سجل المحفظة قبل أن تحاول مرة أخرى.",
+  "Show video": "إظهار الفيديو"
 }

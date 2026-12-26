@@ -3157,5 +3157,6 @@
   "Sidecar updated to {{version}}.": "Sidecar עודכן לגרסה {{version}}.",
   "Sidecar updated to {{version}}…": "Sidecar עודכן לגרסה {{version}}…",
   "No answer from the wallet": "אין תשובה מהארנק",
-  "The payment may have gone through. Check your wallet’s history before you try again.": "ייתכן שהתשלום עבר, לכן בדקו את ההיסטוריה של הארנק לפני שתנסו שוב."
+  "The payment may have gone through. Check your wallet’s history before you try again.": "ייתכן שהתשלום עבר, לכן בדקו את ההיסטוריה של הארנק לפני שתנסו שוב.",
+  "Show video": "הצגת סרטון"
 }

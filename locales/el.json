@@ -3050,5 +3050,6 @@
   "Sidecar updated to {{version}}.": "Το Sidecar ενημερώθηκε στην έκδοση {{version}}.",
   "Sidecar updated to {{version}}…": "Το Sidecar ενημερώθηκε στην έκδοση {{version}}…",
   "No answer from the wallet": "Καμία απάντηση από το πορτοφόλι",
-  "The payment may have gone through. Check your wallet’s history before you try again.": "Η πληρωμή μπορεί να έχει γίνει, γι’ αυτό ελέγξτε το ιστορικό του πορτοφολιού πριν δοκιμάσετε ξανά."
+  "The payment may have gone through. Check your wallet’s history before you try again.": "Η πληρωμή μπορεί να έχει γίνει, γι’ αυτό ελέγξτε το ιστορικό του πορτοφολιού πριν δοκιμάσετε ξανά.",
+  "Show video": "Εμφάνιση βίντεο"
 }

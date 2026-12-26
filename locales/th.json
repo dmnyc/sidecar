@@ -2943,5 +2943,6 @@
   "Sidecar updated to {{version}}.": "Sidecar อัปเดตเป็น {{version}} แล้ว",
   "Sidecar updated to {{version}}…": "Sidecar อัปเดตเป็น {{version}} แล้ว…",
   "No answer from the wallet": "กระเป๋าเงินไม่ตอบกลับ",
-  "The payment may have gone through. Check your wallet’s history before you try again.": "การชำระเงินอาจสำเร็จไปแล้ว ตรวจสอบประวัติในกระเป๋าเงินก่อนลองอีกครั้ง"
+  "The payment may have gone through. Check your wallet’s history before you try again.": "การชำระเงินอาจสำเร็จไปแล้ว ตรวจสอบประวัติในกระเป๋าเงินก่อนลองอีกครั้ง",
+  "Show video": "แสดงวิดีโอ"
 }

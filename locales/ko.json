@@ -2943,5 +2943,6 @@
   "Sidecar updated to {{version}}.": "Sidecar가 {{version}} 버전으로 업데이트됐어요.",
   "Sidecar updated to {{version}}…": "Sidecar가 {{version}} 버전으로 업데이트됐어요…",
   "No answer from the wallet": "지갑에서 응답이 없어요",
-  "The payment may have gone through. Check your wallet’s history before you try again.": "결제가 이미 처리됐을 수 있으니 다시 시도하기 전에 지갑 내역을 확인하세요."
+  "The payment may have gone through. Check your wallet’s history before you try again.": "결제가 이미 처리됐을 수 있으니 다시 시도하기 전에 지갑 내역을 확인하세요.",
+  "Show video": "동영상 표시"
 }

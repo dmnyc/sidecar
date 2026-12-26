@@ -34,6 +34,7 @@ has entries, and that heading becomes the version heading when the release is cu
 - **A double click can’t confirm a large send.**
 - **Changing accounts from an approval card ends every 30-minute window,** as switching in the panel does.
 - **Only a wrong PIN counts toward the limit.** Any other trouble unlocking is said as what it is.
+- **Approval cards load a note’s pictures when you ask.** Tap Show image or Show video; a link stays a link.
 - **The alt text field opens fully in view.** On a long note it could open under the full-size composer’s floating Post bar, or cut off at the bottom of the panel. Both now scroll to it, and its hint is shorter.
 - **Video moves between the panel and a tab while Sidecar is locked.** Watch in a tab did nothing on the lock screen, and Watch in the panel waited for your PIN before the video came back.
 

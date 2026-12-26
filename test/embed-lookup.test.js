@@ -41,7 +41,7 @@ function build({ holders, own = ['wss://own.example'] }) {
   vm.createContext(ctx);
   vm.runInContext(
     (source.includes('const LOOKUP_FALLBACK_RELAYS') ? lift(/const LOOKUP_FALLBACK_RELAYS = [^;]+;/, 'fallbacks') + '\n' + lift(/const LOOKUP_STAGE_MS = [^;]+;/, 'stage') + '\n' + lift(/const foundEvents = new Map\(\);[\s\S]*?async function askRelaysFor\(ref\) \{[\s\S]*?\n  \}\n/, 'findEvent') : '') + '\n' +
-    lift(/async function resolveEmbeds\(embeds\) \{[\s\S]*?\n  \}\n/, 'resolveEmbeds') + '\nglobalThis.resolveEmbeds = resolveEmbeds;',
+    lift(/async function resolveEmbeds\(embeds, held\) \{[\s\S]*?\n  \}\n/, 'resolveEmbeds') + '\nglobalThis.resolveEmbeds = resolveEmbeds;',
     ctx
   );
   return { ctx, asked, rendered };

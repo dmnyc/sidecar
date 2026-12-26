@@ -3157,5 +3157,6 @@
   "Sidecar updated to {{version}}.": "Sidecar è stato aggiornato a {{version}}.",
   "Sidecar updated to {{version}}…": "Sidecar è stato aggiornato a {{version}}…",
   "No answer from the wallet": "Nessuna risposta dal wallet",
-  "The payment may have gone through. Check your wallet’s history before you try again.": "Il pagamento potrebbe essere andato a buon fine, quindi controlla la cronologia del wallet prima di riprovare."
+  "The payment may have gone through. Check your wallet’s history before you try again.": "Il pagamento potrebbe essere andato a buon fine, quindi controlla la cronologia del wallet prima di riprovare.",
+  "Show video": "Mostra video"
 }

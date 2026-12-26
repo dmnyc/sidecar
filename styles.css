@@ -4332,6 +4332,9 @@ html[dir="rtl"] :is(input, textarea)[dir="auto"]:placeholder-shown { direction: 
 .embed-body a { color: var(--lav); overflow-wrap: anywhere; }
 .embed-body .note-media { max-height: 220px; object-fit: contain; margin: 6px 0; }
 .note-media { display: block; max-width: 100%; border-radius: 10px; margin: 8px 0; border: 1px solid var(--border); }
+/* An approval card's picture or video, before it is asked for (heldMedia in composer-core.js; twin in prompt.html). */
+.note-media-held { display: flex; align-items: center; width: fit-content; min-height: 32px; padding: 0 12px; margin: 6px 0; border: 1px dashed var(--border-strong); border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+.note-media-held:hover, .note-media-held:focus-visible { color: var(--text); border-color: var(--muted); }
 /* embedded nostr event/profile preview card in the composer preview */
 .note-embed {
   margin: 8px 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px;
