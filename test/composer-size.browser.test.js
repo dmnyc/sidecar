@@ -92,6 +92,18 @@ test('the card grows both ways, comes back, and opens as it was left', opts, asy
     await shot(tab, 'big-preview');
     await tab.evaluate(`document.getElementById('tab-write').click()`);
 
+    // Saved drafts has no Post, and the switch at the foot of the card stays where it was.
+    const foot = `(() => { const s = document.querySelector('.compose-sheet').getBoundingClientRect(), d = document.querySelector('.compose-default').getBoundingClientRect(); return Math.round(s.bottom - d.bottom); })()`;
+    for (const at of ['large', 'small']) {
+      const was = await tab.evaluate(foot);
+      await tab.evaluate(`document.getElementById('compose-drafts-btn').click()`);
+      await tab.waitFor(`!document.getElementById('compose-drafts-pane').classList.contains('hidden')`, 5000);
+      await sleep(200);
+      assert.equal(await tab.evaluate(foot), was, `the switch holds still, ${at}`);
+      await tab.evaluate(`document.getElementById('tab-write').click()`); await sleep(200);
+      await tab.evaluate(toggle);
+    }
+
     // A long note: the floating Post bar is as wide as the card, before and after.
     await tab.evaluate(`(() => { const e = document.querySelector('.compose-editor'); e.focus(); document.execCommand('insertText', false, Array(60).fill('A line of the note').join('\\n')); scrollTo(0, 0); })()`);
     const bar = `(() => { const d = document.getElementById('compose-dock'); return d.classList.contains('is-docked') ? d.getBoundingClientRect().width : 0; })()`;

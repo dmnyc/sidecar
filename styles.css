@@ -4947,7 +4947,9 @@ html.compose-booting .compose-brand { visibility: hidden; }
    for its stripes, which would let the busy button be squeezed below its label. A row
    that cannot hold every label still wraps, as before. */
 .compose-sheet .compose-actions .compose-add { flex: 1 1 0; min-width: max-content; }
-.compose-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+/* As tall without Post as with it: Saved drafts hides Post, and the switch dropped as the row
+   closed up around it. */
+.compose-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; min-height: 44px; }
 /* THE DOCK (compose.js placeDock). At rest the slot and the dock are two plain columns that
    keep the card's rhythm: `gap: inherit` passes the sheet's 14px (11px on a short screen)
    down to the error line and the footer, which were the card's own children before. */
