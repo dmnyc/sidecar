@@ -11,7 +11,12 @@ has entries, and that heading becomes the version heading when the release is cu
 
 ## [Unreleased]
 
+### Added
+- **Meet Coaster,** Sidecar’s lighter sibling: a simple Nostr signer, out now. A card on the Accounts tab introduces it once.
+- **A link in a quoted note shows as a card,** with the page’s title, description and picture, in the Quoting block and in Preview.
+
 ### Changed
+- **Drafts on your relays open faster the second time.** Each one is decrypted once until Sidecar locks or you switch accounts, not on every check.
 - **Reply and Zap are outlines in Notifications until you use them,** then fill in, as the heart does. The screen draws one lightning bolt throughout, and Reply on the thread page is an outline too.
 - **A finer lightning strike on zaps.** The bolt is thinner and paler, with a softer flash and glow, in the panel and over web pages.
 - **Video moves between the panel and a tab without a break.** One plays on until the other is ready, and the volume goes with it.
@@ -20,6 +25,8 @@ has entries, and that heading becomes the version heading when the release is cu
 - **The floating Post bar shows whole pictures.** When some don’t fit, the last one counts the rest. Post is wider, and the bar keeps to one row in a narrow window.
 
 ### Fixed
+- **A poll with a custom end date opens again** from its draft, with its date. It would not open before.
+- **Every picture and video loses its location and camera details before upload,** as JPEGs already did: PNG, WebP, AVIF, GIF, MP4, MOV and WebM. They look and play as before.
 - **The alt text field opens fully in view.** On a long note it could open under the full-size composer’s floating Post bar, or cut off at the bottom of the panel. Both now scroll to it, and its hint is shorter.
 - **Video moves between the panel and a tab while Sidecar is locked.** Watch in a tab did nothing on the lock screen, and Watch in the panel waited for your PIN before the video came back.
 

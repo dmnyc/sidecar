@@ -1605,7 +1605,7 @@
     if (postPubkey && !(state.accounts || []).some((a) => a.pubkey === postPubkey)) postPubkey = state.activePubkey;
     // The article and recipe forms (longform.js) keep a draft per account too.
     if (moved) document.dispatchEvent(new CustomEvent('sidecar-account', { detail: state.activePubkey }));
-    if (moved) postPubkey = state.activePubkey;
+    if (moved) { postPubkey = state.activePubkey; relayDrafts.forgetOpened(); }
     paintWho();
     paintLocked();
     if (!moved) return;
@@ -3487,6 +3487,7 @@
       if (!msg || msg.type !== 'SIDECAR_EVENT') return;
       if (msg.event !== 'locked' && msg.event !== 'unlocked') return;
       if (state) state.locked = msg.event === 'locked';
+      if (msg.event === 'locked') relayDrafts.forgetOpened();
       paintLocked();
       if (msg.event === 'unlocked') {
         toast(t('Unlocked. Your draft is still here.'), 'success');

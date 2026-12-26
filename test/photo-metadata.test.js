@@ -96,7 +96,7 @@ test('a file that does not parse as a JPEG is refused, never sent unchecked', as
 
 test('other types are not touched here', async () => {
   const { core } = load();
-  for (const type of ['image/gif', 'image/webp', 'video/mp4']) {
+  for (const type of ['image/svg+xml', 'audio/mpeg']) {
     const f = new File([Buffer.from('Exif GPS')], 'x', { type });
     assert.equal(await core.stripPrivateMetadata(f), f);
   }
@@ -117,4 +117,97 @@ test('the profile picture uploader strips it too', () => {
   const panel = fs.readFileSync(path.join(__dirname, '..', 'sidepanel.js'), 'utf8');
   const fn = panel.slice(panel.indexOf('async function uploadImage('), panel.indexOf('tryBlossomFirst(file, forPk)', panel.indexOf('async function uploadImage(')));
   assert.match(fn, /file = await window\.SidecarCore\.stripPrivateMetadata\(file\);/);
+});
+
+// ---- the other pictures, and videos ----
+// Real files, each made with some of these planted in it: a camera name, a position, XMP, a title,
+// a date, and in the MOV a track of positions beside the picture and the sound.
+const FIXTURES = path.join(__dirname, 'fixtures', 'private-metadata');
+const TYPES = { png: 'image/png', webp: 'image/webp', avif: 'image/avif', gif: 'image/gif', mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm' };
+const fixture = (name, type) => new File([fs.readFileSync(path.join(FIXTURES, name))], name, { type: type || TYPES[name.split('.')[1]] });
+const PRIVATE = /SECRET|2026:12:25|xmpmeta/;
+
+for (const name of fs.readdirSync(FIXTURES)) {
+  test(`${name} is uploaded without its location, camera or XMP`, async () => {
+    const { core } = load();
+    const file = fixture(name);
+    assert.match((await bytes(file)).toString('latin1'), PRIVATE, 'the file does carry them');
+    const out = await core.stripPrivateMetadata(file);
+    assert.equal(out.name, name);
+    assert.equal(out.type, file.type);
+    assert.doesNotMatch((await bytes(out)).toString('latin1'), PRIVATE);
+    if (!name.startsWith('turned')) assert.equal(await core.stripPrivateMetadata(out).then((f) => f.size), out.size, 'and a second pass finds nothing');
+  });
+}
+
+test('a color profile stays in a PNG and a WebP', async () => {
+  const { core } = load();
+  for (const [name, tag] of [['still.png', 'iCCP'], ['still.webp', 'ICCP']]) {
+    assert.ok((await bytes(await core.stripPrivateMetadata(fixture(name)))).includes(tag));
+  }
+});
+
+test('a still picture stored sideways is redrawn upright in its own format; an animation keeps only its direction', async () => {
+  for (const ext of ['png', 'webp']) {
+    const { core, calls } = load();
+    assert.equal((await core.stripPrivateMetadata(fixture('turned.' + ext))).type, 'image/' + ext);
+    assert.equal(calls.redrawn, 1);
+    const out = await core.stripPrivateMetadata(fixture('moving.' + ext));
+    assert.equal(calls.redrawn, 1, 'a canvas would hold one frame of it');
+    assert.ok((await bytes(out)).includes(ext === 'png' ? 'eXIf' : 'EXIF'));
+  }
+});
+
+test('the kind is read from the file, not from what it is called', async () => {
+  const { core } = load();
+  const out = await core.stripPrivateMetadata(fixture('still.png', 'image/jpeg'));
+  assert.doesNotMatch((await bytes(out)).toString('latin1'), PRIVATE);
+});
+
+test('a file cut short or made up is not uploaded', async () => {
+  const { core } = load();
+  for (const name of ['still.png', 'still.webp', 'still.avif', 'moving.gif', 'plain.mp4', 'phone.mov', 'plain.webm']) {
+    const whole = fs.readFileSync(path.join(FIXTURES, name));
+    const type = TYPES[name.split('.')[1]];
+    for (const b of [whole.subarray(0, whole.length >> 1), Buffer.from('Exif GPS')]) {
+      await assert.rejects(() => core.stripPrivateMetadata(new File([b], name, { type })), /could not be read/, name);
+    }
+  }
+});
+
+// Every box of an MP4 or MOV, by its path.
+function boxesOf(b, from = 0, to = b.length, at = '') {
+  const out = [];
+  for (let p = from; p + 8 <= to;) {
+    const size = b.readUInt32BE(p) || to - p, type = b.toString('latin1', p + 4, p + 8), name = at + '/' + type;
+    out.push({ name, body: b.subarray(p + 8, p + size) });
+    if (['moov', 'trak', 'mdia'].includes(type)) out.push(...boxesOf(b, p + 8, p + size, name));
+    p += size;
+  }
+  return out;
+}
+
+test('a video keeps no date, and only the tracks that play', async () => {
+  const { core } = load();
+  for (const name of ['plain.mp4', 'phone.mov', 'pieces.mp4']) {
+    const was = await bytes(fixture(name)), b = await bytes(await core.stripPrivateMetadata(fixture(name)));
+    assert.equal(b.length, was.length, 'nothing moved');
+    const dated = (x) => boxesOf(x).filter((y) => /(mvhd|tkhd|mdhd)$/.test(y.name) && y.body.readUInt32BE(4) !== 0).length;
+    assert.ok(dated(was) > 0, name + ' has dates');
+    assert.equal(dated(b), 0, name);
+    const kinds = (x) => boxesOf(x).filter((y) => y.name === '/moov/trak/mdia/hdlr').map((y) => y.body.toString('latin1', 8, 12));
+    if (name !== 'pieces.mp4') assert.equal(kinds(was).length, 3);
+    assert.deepEqual(kinds(b), ['vide', 'soun'], name);
+  }
+});
+
+test('a camera’s own block after the last box is cut off', async () => {
+  const { core } = load();
+  const file = new File([await fixture('plain.mp4').arrayBuffer(), Buffer.from([0xFF, 0xFF, 0xFF, 0xFF]), Buffer.from('SECRETROUTE')], 'x.mp4', { type: 'video/mp4' });
+  assert.doesNotMatch((await bytes(await core.stripPrivateMetadata(file))).toString('latin1'), PRIVATE);
+});
+
+test('a GIF still loops', async () => {
+  const { core } = load();
+  assert.ok((await bytes(await core.stripPrivateMetadata(fixture('moving.gif')))).includes('NETSCAPE2.0'));
 });
