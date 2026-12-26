@@ -170,9 +170,11 @@ test('THE ACTIONS ARE ICONS, NOT LABELLED BUTTONS', () => {
     'the action buttons grew labels again');
   assert.match(f, /b\.setAttribute\('aria-label', label\)/, 'an icon-only button with no accessible name');
   assert.match(f, /title: label/, 'the icons carry no tooltip');
-  for (const [name, glyph] of [['Reply', "icon\\('message-filled'\\)"], ['React', "icon\\('heart'\\)"], ['Zap', 'boltIcon\\(\\)']]) {
+  for (const [name, glyph] of [['Reply', "icon\\('message-circle'\\)"], ['React', "icon\\('heart'\\)"], ['Zap', "icon\\('zap'\\)"]]) {
     assert.match(f, new RegExp("actBtn\\(t\\('" + name + "'\\), " + glyph + "\\)"), name + ' lost its glyph');
   }
+  // The heart, the bubble and the bolt are outlines until given, so a solid one always means it is yours.
+  assert.match(css, /\.notif-act\.reacted svg, \.notif-act\.replied svg, \.notif-act\.zapped svg \{ fill: currentColor; \}/, 'an answered button does not fill in');
   // 30px square: a tap target, not a shrunken button. Shrinking controls to fit is the
   // thing CLAUDE.md forbids outright.
   assert.match(css, /\.notif-act \{[^}]*width: 30px; height: 30px/, 'the action buttons are no longer tap-sized');

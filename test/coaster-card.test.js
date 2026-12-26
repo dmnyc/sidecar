@@ -1,7 +1,7 @@
 'use strict';
 
-// THE COASTER CARD ON THE HOME TAB. Off until a last day is set, which happens when Coaster is in a
-// store; then it is shown once, under any other card, and either button puts it away for good. The
+// THE COASTER CARD ON THE HOME TAB. Off with no last day set, and offered through that day when there is one:
+// shown once, under any other card, and either button puts it away for good. The
 // real maybeShowCoasterCard against a stub page, as the Yule card's test does it.
 
 const { test } = require('node:test');

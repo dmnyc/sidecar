@@ -1374,7 +1374,6 @@
   "Choose an image or video": "Επιλέξτε εικόνα ή βίντεο",
   "File too large (max 100MB)": "Το αρχείο είναι πολύ μεγάλο (μέγ. 100MB)",
   "This pasted HDR photo may lose definition. Attach the original file for best results.": "Αυτή η φωτογραφία HDR που επικολλήθηκε μπορεί να χάσει σε ευκρίνεια. Επισυνάψτε το αρχικό αρχείο για καλύτερα αποτελέσματα.",
-  "Describe this image for anyone who may not be able to see it.": "Περιγράψτε αυτή την εικόνα για όσους ίσως δεν μπορούν να τη δουν.",
   "Remove the description": "Αφαίρεση της περιγραφής",
   "What does the image show?": "Τι δείχνει η εικόνα;",
   "Reply to a note to create a kind 1111 comment.": "Απαντήστε σε μια σημείωση για να δημιουργήσετε σχόλιο είδους 1111.",
@@ -1796,7 +1795,6 @@
   "Delete backup": "Διαγραφή αντιγράφου ασφαλείας",
   "Delete requests are best effort, so some relays may keep a copy.": "Τα αιτήματα διαγραφής δεν είναι εγγυημένα, οπότε ορισμένα relay ενδέχεται να κρατήσουν αντίγραφο.",
   "Delete wallet backup?": "Διαγραφή του αντιγράφου ασφαλείας του πορτοφολιού;",
-  "Describe this video for anyone who may not be able to see it.": "Περιγράψτε αυτό το βίντεο για όσους ίσως δεν μπορούν να το δουν.",
   "Edit the video description": "Επεξεργασία της περιγραφής του βίντεο",
   "HEIC is not a supported image type. Try pasting the image instead.": "Το HEIC δεν είναι υποστηριζόμενος τύπος εικόνας. Δοκιμάστε να επικολλήσετε την εικόνα.",
   "Loading the quoted note…": "Φόρτωση της σημείωσης σε παράθεση…",
@@ -3045,6 +3043,7 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Αποδεσμεύτηκε. Στο {{host}}, αλλάξτε σε {{name}} ή συνδεθείτε με αυτόν τον λογαριασμό.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "Οι εφαρμογές-πελάτες συνεχίζουν να χρησιμοποιούν τον λογαριασμό με τον οποίο συνδεθήκατε. Αλλάξτε λογαριασμό στον ιστότοπο ή συνδεθείτε ξανά εκεί. Σε ορισμένους ιστοτόπους αρκεί μια επαναφόρτωση.",
   "On {{host}}, switch to {{name}} or sign in with it.": "Στο {{host}}, αλλάξτε σε {{name}} ή συνδεθείτε με αυτόν τον λογαριασμό.",
+  "Describe this for people who can’t see it.": "Περιγράψτε το για όσους δεν μπορούν να το δουν.",
   "Meet Coaster": "Γνωρίστε το Coaster",
   "What you love about Sidecar, only less of it.": "Ό,τι αγαπάτε στο Sidecar, απλώς λιγότερο.",
   "See Coaster": "Δείτε το"

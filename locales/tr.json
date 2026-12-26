@@ -1374,7 +1374,6 @@
   "Choose an image or video": "Bir görüntü veya video seçin",
   "File too large (max 100MB)": "Dosya çok büyük (en fazla 100 MB)",
   "This pasted HDR photo may lose definition. Attach the original file for best results.": "Yapıştırılan bu HDR fotoğraf netliğini kaybedebilir. En iyi sonuç için orijinal dosyayı ekleyin.",
-  "Describe this image for anyone who may not be able to see it.": "Bu görüntüyü göremeyebilecek kişiler için açıklayın.",
   "Remove the description": "Açıklamayı kaldır",
   "What does the image show?": "Görüntü ne gösteriyor?",
   "Reply to a note to create a kind 1111 comment.": "Tür 1111 yorum oluşturmak için bir nota yanıt verin.",
@@ -1796,7 +1795,6 @@
   "Delete backup": "Yedeği sil",
   "Delete requests are best effort, so some relays may keep a copy.": "Silme istekleri garanti değildir, bu yüzden bazı relay’ler bir kopya tutabilir.",
   "Delete wallet backup?": "Cüzdan yedeği silinsin mi?",
-  "Describe this video for anyone who may not be able to see it.": "Bu videoyu, göremeyecek olabilecek kişiler için açıklayın.",
   "Edit the video description": "Video açıklamasını düzenle",
   "HEIC is not a supported image type. Try pasting the image instead.": "HEIC desteklenen bir görüntü türü değil. Bunun yerine görüntüyü yapıştırmayı deneyin.",
   "Loading the quoted note…": "Alıntılanan not yükleniyor…",
@@ -3045,6 +3043,7 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Ayrıldı. {{host}} sitesinde {{name}} hesabına geçin veya o hesapla oturum açın.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "İstemciler, giriş yaptığınız hesabı kullanmaya devam eder. Sitede hesabı değiştirin veya orada yeniden oturum açın. Bazı siteler için yeniden yüklemek yeterlidir.",
   "On {{host}}, switch to {{name}} or sign in with it.": "{{host}} sitesinde {{name}} hesabına geçin veya o hesapla oturum açın.",
+  "Describe this for people who can’t see it.": "Bunu göremeyenler için açıklayın.",
   "Meet Coaster": "Coaster ile tanışın",
   "What you love about Sidecar, only less of it.": "Sidecar’da sevdiğiniz her şey, sadece daha azı.",
   "See Coaster": "Coaster’a bakın"

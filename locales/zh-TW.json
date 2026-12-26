@@ -1326,7 +1326,6 @@
   "Choose an image or video": "選擇圖片或影片",
   "File too large (max 100MB)": "檔案過大（上限 100MB）",
   "This pasted HDR photo may lose definition. Attach the original file for best results.": "這張貼上的 HDR 照片可能會損失細節。為獲得最佳效果，請附上原始檔案。",
-  "Describe this image for anyone who may not be able to see it.": "為可能看不到圖片的人描述這張圖片。",
   "Remove the description": "移除說明",
   "What does the image show?": "這張圖片呈現了什麼？",
   "Reply to a note to create a kind 1111 comment.": "回覆貼文以建立 kind 1111 留言。",
@@ -1731,7 +1730,6 @@
   "Delete backup": "刪除備份",
   "Delete requests are best effort, so some relays may keep a copy.": "刪除請求無法保證生效，因此部分中繼站可能仍保留副本。",
   "Delete wallet backup?": "要刪除錢包備份嗎？",
-  "Describe this video for anyone who may not be able to see it.": "為可能看不到此影片的人描述影片內容。",
   "Edit the video description": "編輯影片說明",
   "HEIC is not a supported image type. Try pasting the image instead.": "不支援 HEIC 圖片格式。請改為貼上圖片。",
   "Loading the quoted note…": "正在載入被引用的貼文…",
@@ -2938,6 +2936,7 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "已解除綁定。請在 {{host}} 切換到 {{name}}，或以該帳號登入。",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "用戶端會繼續使用您登入時的帳號。請在網站上切換帳號，或重新登入。有些網站只需重新載入。",
   "On {{host}}, switch to {{name}} or sign in with it.": "請在 {{host}} 切換到 {{name}}，或以該帳號登入。",
+  "Describe this for people who can’t see it.": "為看不到的人描述一下。",
   "Meet Coaster": "認識 Coaster",
   "What you love about Sidecar, only less of it.": "你喜歡 Sidecar 的地方，只是更少。",
   "See Coaster": "查看 Coaster"

@@ -1360,7 +1360,6 @@
   "All Blossom servers failed": "Todos los servidores Blossom fallaron",
   "Choose an image or video": "Elige una imagen o un video",
   "File too large (max 100MB)": "Archivo demasiado grande (máx. 100 MB)",
-  "Describe this image for anyone who may not be able to see it.": "Describe esta imagen para quienes no puedan verla.",
   "Remove the description": "Eliminar descripción",
   "What does the image show?": "¿Qué muestra la imagen?",
   "Reply to a note to create a kind 1111 comment.": "Responde a una nota para crear un comentario de tipo 1111.",
@@ -1861,7 +1860,6 @@
   "Delete backup": "Eliminar copia de seguridad",
   "Delete requests are best effort, so some relays may keep a copy.": "Las solicitudes de eliminación no están garantizadas, así que algunos relays podrían conservar una copia.",
   "Delete wallet backup?": "¿Eliminar la copia de seguridad de la billetera?",
-  "Describe this video for anyone who may not be able to see it.": "Describe este video para quienes no puedan verlo.",
   "Edit the video description": "Editar descripción del video",
   "HEIC is not a supported image type. Try pasting the image instead.": "HEIC no es un tipo de imagen compatible. Prueba a pegar la imagen en su lugar.",
   "Loading the quoted note…": "Cargando la nota citada…",
@@ -3152,6 +3150,7 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Desvinculado. En {{host}}, cambia a {{name}} o inicia sesión con esa cuenta.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "Los clientes siguen usando la cuenta con la que iniciaste sesión. Cambia de cuenta en el sitio o vuelve a iniciar sesión allí. En algunos sitios basta con recargar.",
   "On {{host}}, switch to {{name}} or sign in with it.": "En {{host}}, cambia a {{name}} o inicia sesión con esa cuenta.",
+  "Describe this for people who can’t see it.": "Descríbelo para quienes no puedan verlo.",
   "Meet Coaster": "Te presentamos Coaster",
   "What you love about Sidecar, only less of it.": "Lo que te encanta de Sidecar, pero en menos.",
   "See Coaster": "Ver Coaster"

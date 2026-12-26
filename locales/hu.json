@@ -1374,7 +1374,6 @@
   "Choose an image or video": "Válasszon képet vagy videót",
   "File too large (max 100MB)": "A fájl túl nagy (legfeljebb 100 MB)",
   "This pasted HDR photo may lose definition. Attach the original file for best results.": "A beillesztett HDR-fotó veszíthet a részletességéből. A legjobb eredményhez csatolja az eredeti fájlt.",
-  "Describe this image for anyone who may not be able to see it.": "Írja le a képet azoknak, akik esetleg nem látják.",
   "Remove the description": "Leírás eltávolítása",
   "What does the image show?": "Mit mutat a kép?",
   "Reply to a note to create a kind 1111 comment.": "Válaszoljon egy bejegyzésre 1111-es típusú hozzászólás létrehozásához.",
@@ -1796,7 +1795,6 @@
   "Delete backup": "Mentés törlése",
   "Delete requests are best effort, so some relays may keep a copy.": "A törlési kérések teljesülése nem garantált, ezért egyes relék megtarthatnak egy másolatot.",
   "Delete wallet backup?": "Törli a tárcamentést?",
-  "Describe this video for anyone who may not be able to see it.": "Írja le a videót azoknak, akik esetleg nem látják.",
   "Edit the video description": "Videóleírás szerkesztése",
   "HEIC is not a supported image type. Try pasting the image instead.": "A HEIC nem támogatott képformátum. Próbálja inkább beilleszteni a képet.",
   "Loading the quoted note…": "Az idézett bejegyzés betöltése…",
@@ -3045,6 +3043,7 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Leválasztva. Itt: {{host}} váltson erre: {{name}}, vagy jelentkezzen be vele.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "A kliensek továbbra is azt a fiókot használják, amellyel bejelentkezett. Váltson fiókot a webhelyen, vagy jelentkezzen be ott újra. Egyes webhelyeknél elég az újratöltés.",
   "On {{host}}, switch to {{name}} or sign in with it.": "Itt: {{host}} váltson erre: {{name}}, vagy jelentkezzen be vele.",
+  "Describe this for people who can’t see it.": "Írja le azoknak, akik nem látják.",
   "Meet Coaster": "Ismerje meg a Coastert",
   "What you love about Sidecar, only less of it.": "Amit a Sidecarban szeret, csak kevesebb belőle.",
   "See Coaster": "Megtekintés"

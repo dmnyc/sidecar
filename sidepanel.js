@@ -1199,24 +1199,25 @@
       const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
       path.setAttribute('class', 'lightning-bolt');
       path.setAttribute('d', d);
-      // One bolt in every theme: lemon yellow, the color of lightning, so a zap looks like the
-      // same event whichever theme is on and matches the strike on a web page. Each theme's
-      // own --gold used to color it, which on the light themes is a dark accent ink and drew
-      // the bolt brown, blue, green or black. Film Noir, which has no color in it at all,
-      // strikes in white. A thin white core runs down the middle of the yellow, the
-      // white-hot center a bolt has, so it reads as light on a pale page and a dark one.
-      const mono = document.documentElement.getAttribute('data-theme') === 'film-noir';
+      // One bolt in every theme: a fine yellow line, the color of lightning, so a zap looks like
+      // the same event whichever theme is on and matches the strike on a web page. Pale on the
+      // dark themes; the light ones keep the stronger lemon, since the pale one is lost on cream.
+      // Each theme's own --gold used to color it, which on the light themes is a dark accent ink
+      // and drew the bolt brown, blue, green or black. Film Noir, which has no color in it at
+      // all, strikes in white. A thin white core runs down the middle of the yellow, the
+      // white-hot center a bolt has.
+      const theme = document.documentElement.getAttribute('data-theme');
+      const mono = theme === 'film-noir';
       if (mono) svg.classList.add('mono');
-      // Never thinner than 2.6px: round the white core, a thinner yellow washed out.
-      const width = 2.6 + Math.random() * 1.2;
-      path.setAttribute('stroke', mono ? '#FFFFFF' : (Math.random() > 0.5 ? '#FFD600' : '#FFE234'));
+      const width = 1.8 + Math.random() * 0.4;
+      path.setAttribute('stroke', mono ? '#FFFFFF' : LIGHT_THEMES.has(theme) ? '#FFD600' : '#FFE763');
       path.setAttribute('stroke-width', width.toFixed(1));
       path.setAttribute('fill', 'none');
       svg.appendChild(path);
       if (!mono) {
         const core = path.cloneNode();
         core.setAttribute('stroke', '#FFFFFF');
-        core.setAttribute('stroke-width', Math.max(0.8, width * 0.35).toFixed(1));
+        core.setAttribute('stroke-width', (width * 0.35).toFixed(1));
         svg.appendChild(core);
       }
       host.appendChild(svg);
@@ -4842,9 +4843,8 @@
 
   // THE COASTER CARD. Sidecar's light sibling, introduced once at the top of the tab, under any
   // other card. Either button puts it away for good on this device.
-  // LAUNCH SWITCH: the last day it may be offered (YYYY-MM-DD). Empty until Coaster is in a store,
-  // and nothing shows; the site's own announcement ends 2027-03-31 (coaster.php there).
-  const COASTER_CARD_UNTIL = '';
+  // Offered through this day (YYYY-MM-DD), as on the site (coaster.php there). Empty shows nothing.
+  const COASTER_CARD_UNTIL = '2027-03-31';
   const COASTER_CARD_SEEN = 'coasterCardSeen';
   const COASTER_SITE_URL = 'https://sidecar.top/coaster/';
   function maybeShowCoasterCard(settings, until = COASTER_CARD_UNTIL) {
@@ -11380,7 +11380,7 @@
 
     const SERIES = {
       zaps: {
-        glyph: () => boltIcon(),
+        glyph: () => icon('zap'),
         count: (n, shown) => tn('{{count}} zap', '{{count}} zaps', n, shown ? { count: shown } : undefined),
       },
       notes: {
@@ -12174,15 +12174,15 @@
         textContent: notifAuthorName(zapSender(ev)),
       });
       authorEl.dataset.senderPubkey = zapSender(ev);
-      // Zap notifications use the crisp filled bolt (boltIcon, themed via
-      // currentColor) instead of the ⚡ emoji, which washes out on light themes.
+      // Zap notifications use a drawn, filled bolt instead of the ⚡ emoji, which washes out on
+      // light themes. It is the Zaps tab's bolt, filled: this sheet draws one bolt throughout.
       const glyphEl = h('span', { className: 'notif-glyph' });
       // Three kinds of mark, and the order matters. A bundled icon when the label
       // names one; the filled bolt for zaps, which has its own gold treatment; and
       // otherwise the literal character — which for a REACTION is the emoji the sender
       // actually chose, and must stay exactly as they wrote it.
       if (glyphIcon) glyphEl.appendChild(icon(glyphIcon));
-      else if (glyph === '⚡') glyphEl.appendChild(boltIcon());
+      else if (glyph === '⚡') glyphEl.appendChild(icon('zap-filled'));
       else if (emojiUrl) {
         // A third-party URL, so the same treatment every other remote image here gets: no
         // referrer, and a load failure falls back to the shortcode rather than to an empty
@@ -12477,7 +12477,7 @@
       // The two actions here that open the composer. Marked so a mine can make them
       // inert without touching react, repost, zap or bookmark, which have no quarrel
       // with a mine and should keep working while one runs.
-      const replyBtn = actBtn(t('Reply'), icon('message-filled'));
+      const replyBtn = actBtn(t('Reply'), icon('message-circle'));
       replyBtn.classList.add('needs-composer');
       // Lit once you have replied, and the repost button once you have reposted or quoted
       // (see markMyAnswer). Both stay buttons: another reply or repost is yours to send.
@@ -12562,7 +12562,7 @@
         openComposer('\n\nnostr:' + nevent, { returnTo: () => showNotifModal(a, place) });
       });
 
-      const zapBtn = actBtn(t('Zap'), boltIcon());
+      const zapBtn = actBtn(t('Zap'), icon('zap'));
       const zapForm = h('div', { className: 'notif-zap hidden' });
       watchZapBolt(zapBtn, ev && ev.id, zapForm);
       let zapBuilt = false;
@@ -21314,6 +21314,8 @@
             closeAltEditor();
             saveAltInto(i, value);
           },
+          // All of it in sight at the foot of the sheet, Save too.
+          reveal: (row) => row.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }),
         });
         mediaDrawer.wrap.after(altRow);
       }

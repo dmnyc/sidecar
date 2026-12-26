@@ -1374,7 +1374,6 @@
   "Choose an image or video": "इमेज या वीडियो चुनें",
   "File too large (max 100MB)": "फ़ाइल बहुत बड़ी है (अधिकतम 100MB)",
   "This pasted HDR photo may lose definition. Attach the original file for best results.": "पेस्ट की गई यह HDR फ़ोटो अपनी स्पष्टता खो सकती है। सबसे अच्छे नतीजे के लिए मूल फ़ाइल अटैच करें।",
-  "Describe this image for anyone who may not be able to see it.": "इस इमेज का वर्णन उन लोगों के लिए लिखें जो इसे देख नहीं सकते।",
   "Remove the description": "विवरण हटाएँ",
   "What does the image show?": "इमेज में क्या दिख रहा है?",
   "Reply to a note to create a kind 1111 comment.": "प्रकार 1111 कमेंट बनाने के लिए किसी नोट का जवाब दें।",
@@ -1796,7 +1795,6 @@
   "Delete backup": "बैकअप हटाएँ",
   "Delete requests are best effort, so some relays may keep a copy.": "हटाने के अनुरोध के पूरा होने की गारंटी नहीं है, इसलिए कुछ रिले एक कॉपी रख सकते हैं।",
   "Delete wallet backup?": "वॉलेट बैकअप हटाएँ?",
-  "Describe this video for anyone who may not be able to see it.": "इस वीडियो का वर्णन उन लोगों के लिए लिखें जो इसे देख नहीं सकते।",
   "Edit the video description": "वीडियो का विवरण संपादित करें",
   "HEIC is not a supported image type. Try pasting the image instead.": "HEIC समर्थित इमेज प्रकार नहीं है। इसकी जगह इमेज को पेस्ट करके देखें।",
   "Loading the quoted note…": "कोट किया गया नोट लोड हो रहा है…",
@@ -3045,6 +3043,7 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "अलग कर दिया गया। {{host}} पर {{name}} पर स्विच करें या उससे साइन इन करें।",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "क्लाइंट उसी अकाउंट का उपयोग करते रहते हैं जिससे आपने लॉग इन किया था। साइट पर अकाउंट बदलें या वहाँ दोबारा साइन इन करें। कुछ साइटों को सिर्फ़ रीलोड करना काफ़ी है।",
   "On {{host}}, switch to {{name}} or sign in with it.": "{{host}} पर {{name}} पर स्विच करें या उससे साइन इन करें।",
+  "Describe this for people who can’t see it.": "जो इसे देख नहीं सकते, उनके लिए इसका वर्णन करें।",
   "Meet Coaster": "Coaster से मिलिए",
   "What you love about Sidecar, only less of it.": "Sidecar में जो आपको पसंद है, बस थोड़ा कम।",
   "See Coaster": "Coaster देखें"

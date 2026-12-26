@@ -1326,7 +1326,6 @@
   "Choose an image or video": "이미지 또는 동영상 선택",
   "File too large (max 100MB)": "파일이 너무 커요 (최대 100MB)",
   "This pasted HDR photo may lose definition. Attach the original file for best results.": "붙여넣은 이 HDR 사진은 선명도가 떨어질 수 있어요. 최상의 결과를 위해 원본 파일을 첨부하세요.",
-  "Describe this image for anyone who may not be able to see it.": "볼 수 없는 사람을 위해 이 이미지를 설명하세요.",
   "Remove the description": "설명 제거",
   "What does the image show?": "이미지에 무엇이 보이나요?",
   "Reply to a note to create a kind 1111 comment.": "노트에 답글을 달면 kind 1111 댓글이 만들어져요.",
@@ -1731,7 +1730,6 @@
   "Delete backup": "백업 삭제",
   "Delete requests are best effort, so some relays may keep a copy.": "삭제 요청이 반드시 처리되는 것은 아니어서 일부 릴레이에 사본이 남을 수 있어요.",
   "Delete wallet backup?": "지갑 백업을 삭제할까요?",
-  "Describe this video for anyone who may not be able to see it.": "볼 수 없는 사람을 위해 이 동영상을 설명하세요.",
   "Edit the video description": "동영상 설명 편집",
   "HEIC is not a supported image type. Try pasting the image instead.": "HEIC는 지원하지 않는 이미지 형식이에요. 대신 이미지를 붙여넣어 보세요.",
   "Loading the quoted note…": "인용한 노트를 불러오는 중…",
@@ -2938,6 +2936,7 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "분리했어요. {{host}}에서 {{name}} 계정으로 전환하거나 그 계정으로 로그인하세요.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "클라이언트는 로그인했던 계정을 계속 사용해요. 사이트에서 계정을 전환하거나 다시 로그인하세요. 새로고침만 하면 되는 사이트도 있어요.",
   "On {{host}}, switch to {{name}} or sign in with it.": "{{host}}에서 {{name}} 계정으로 전환하거나 그 계정으로 로그인하세요.",
+  "Describe this for people who can’t see it.": "볼 수 없는 사람을 위해 설명하세요.",
   "Meet Coaster": "Coaster를 소개해요",
   "What you love about Sidecar, only less of it.": "Sidecar의 좋은 점은 그대로, 양만 줄였어요.",
   "See Coaster": "Coaster 보기"

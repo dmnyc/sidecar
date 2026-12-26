@@ -1360,7 +1360,6 @@
   "All Blossom servers failed": "Todos os servidores Blossom falharam",
   "Choose an image or video": "Escolha uma imagem ou um vídeo",
   "File too large (max 100MB)": "Arquivo muito grande (máx. 100 MB)",
-  "Describe this image for anyone who may not be able to see it.": "Descreva esta imagem para quem não puder vê-la.",
   "Remove the description": "Remover descrição",
   "What does the image show?": "O que a imagem mostra?",
   "Reply to a note to create a kind 1111 comment.": "Responda a uma nota para criar um comentário do tipo 1111.",
@@ -1861,7 +1860,6 @@
   "Delete backup": "Excluir backup",
   "Delete requests are best effort, so some relays may keep a copy.": "Os pedidos de exclusão não são garantidos, então alguns relays podem manter uma cópia.",
   "Delete wallet backup?": "Excluir o backup da carteira?",
-  "Describe this video for anyone who may not be able to see it.": "Descreva este vídeo para quem não puder vê-lo.",
   "Edit the video description": "Editar descrição do vídeo",
   "HEIC is not a supported image type. Try pasting the image instead.": "HEIC não é um tipo de imagem compatível. Tente colar a imagem em vez disso.",
   "Loading the quoted note…": "Carregando a nota citada…",
@@ -3152,6 +3150,7 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Desvinculado. Em {{host}}, troque para {{name}} ou entre com essa conta.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "Os clientes continuam usando a conta com a qual você entrou. Troque de conta no site ou entre novamente nele. Em alguns sites, basta recarregar.",
   "On {{host}}, switch to {{name}} or sign in with it.": "Em {{host}}, troque para {{name}} ou entre com essa conta.",
+  "Describe this for people who can’t see it.": "Descreva para quem não pode ver.",
   "Meet Coaster": "Conheça o Coaster",
   "What you love about Sidecar, only less of it.": "O que você ama no Sidecar, só que menos.",
   "See Coaster": "Ver o Coaster"

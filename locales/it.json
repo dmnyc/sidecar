@@ -1422,7 +1422,6 @@
   "Choose an image or video": "Scegli un’immagine o un video",
   "File too large (max 100MB)": "File troppo grande (max 100 MB)",
   "This pasted HDR photo may lose definition. Attach the original file for best results.": "Questa foto HDR incollata potrebbe perdere definizione. Allega il file originale per risultati migliori.",
-  "Describe this image for anyone who may not be able to see it.": "Descrivi questa immagine per chi potrebbe non riuscire a vederla.",
   "Remove the description": "Rimuovi la descrizione",
   "What does the image show?": "Cosa mostra l’immagine?",
   "Reply to a note to create a kind 1111 comment.": "Rispondi a una nota per creare un commento di tipo 1111.",
@@ -1861,7 +1860,6 @@
   "Delete backup": "Elimina il backup",
   "Delete requests are best effort, so some relays may keep a copy.": "Le richieste di eliminazione non sono garantite, quindi alcuni relay potrebbero conservarne una copia.",
   "Delete wallet backup?": "Eliminare il backup del wallet?",
-  "Describe this video for anyone who may not be able to see it.": "Descrivi questo video per chi potrebbe non riuscire a vederlo.",
   "Edit the video description": "Modifica la descrizione del video",
   "HEIC is not a supported image type. Try pasting the image instead.": "HEIC non è un formato immagine supportato. Prova invece a incollare l’immagine.",
   "Loading the quoted note…": "Caricamento della nota citata…",
@@ -3152,6 +3150,7 @@
   "Detached. On {{host}}, switch to {{name}} or sign in with it.": "Scollegato. Su {{host}}, passa a {{name}} o accedi con quell’account.",
   "Clients keep using the account you logged in with. Switch accounts on the site or sign in there again. Some sites only need a reload.": "I client continuano a usare l’account con cui hai effettuato l’accesso. Cambia account sul sito o accedi di nuovo lì. Per alcuni siti basta ricaricare la pagina.",
   "On {{host}}, switch to {{name}} or sign in with it.": "Su {{host}}, passa a {{name}} o accedi con quell’account.",
+  "Describe this for people who can’t see it.": "Descrivilo per chi non può vederlo.",
   "Meet Coaster": "Ti presentiamo Coaster",
   "What you love about Sidecar, only less of it.": "Quello che ami di Sidecar, solo un po’ meno.",
   "See Coaster": "Scopri Coaster"
