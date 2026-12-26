@@ -13,6 +13,7 @@ has entries, and that heading becomes the version heading when the release is cu
 
 ### Added
 - **Meet Coaster,** Sidecar’s lighter sibling: a simple Nostr signer, out now. A card on the Accounts tab introduces it once.
+- **A link in a quoted note shows as a card,** with the page’s title, description and picture, in the Quoting block and in Preview.
 
 ### Changed
 - **Reply and Zap are outlines in Notifications until you use them,** then fill in, as the heart does. The screen draws one lightning bolt throughout, and Reply on the thread page is an outline too.
