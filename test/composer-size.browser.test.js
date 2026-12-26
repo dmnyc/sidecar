@@ -121,7 +121,13 @@ test('the card grows both ways, comes back, and opens as it was left', opts, asy
     assert.equal(await tab.evaluate(shown), false, 'no button in a small window');
     await tab.clear('a small window');
 
-    // Remembered, and set before the first paint. A poll keeps its own height.
+    // Kept as a setting that settings sync carries. A poll keeps its own height.
+    const setting = async () => (await x.message({ type: 'SIDECAR_GET_SETTINGS' }));
+    const kept = async () => { const r = await setting(); return (r.result || r).composeLarge; };
+    assert.equal(await kept(), true);
+    assert.ok(await x.evaluate(`chrome.storage.local.get('sidecar_settings_sync').then((g) => (g.sidecar_settings_sync.appFieldAt || {}).composeLarge > 0)`), 'marked for sync');
+    // The setting decides, not the copy kept for the first paint: a browser it was synced to has none.
+    await tab.evaluate(`localStorage.removeItem('sidecar_compose_big')`);
     const next = await open('?poll');
     await size(next, 1400);
     await next.waitFor(booted, 15000); await sleep(400);
@@ -130,7 +136,14 @@ test('the card grows both ways, comes back, and opens as it was left', opts, asy
     assert.ok(poll.editor < 200, `a poll’s question stays short: ${poll.editor}`);
     await shot(next, 'big-poll');
     await next.evaluate(toggle);
-    assert.equal(await next.evaluate(`localStorage.getItem('sidecar_compose_big')`), '0');
+    await size(tab, 1400);
+    await tab.waitFor(`${label} === 'Expand'`, 5000); // the other open tab follows
+    assert.equal((await tab.read(box)).w, 720);
+    assert.equal(await kept(), false);
+    // From another browser: applied by settings sync, to a tab already open.
+    await x.message({ type: 'SIDECAR_APPLY_SYNCED_SETTINGS', pubkey: x.me, appPatch: { composeLarge: true } });
+    await tab.waitFor(`${label} === 'Collapse'`, 5000);
+    assert.equal((await tab.read(box)).w, 960);
 
     // The receipt is the size of what it says, not of the card that was written in.
     await tab.evaluate(`document.querySelector('.compose-sheet').classList.add('is-mining')`);
@@ -139,7 +152,6 @@ test('the card grows both ways, comes back, and opens as it was left', opts, asy
     await tab.evaluate(`document.querySelector('.compose-sheet').classList.remove('is-mining')`);
 
     if (process.env.SHOTS) {
-      await next.evaluate(`localStorage.setItem('sidecar_compose_big', '1')`);
       await tab.evaluate(`(() => { const e = document.querySelector('.compose-editor'); e.focus(); document.execCommand('selectAll'); document.execCommand('insertText', false, 'A short note'); })()`); await sleep(900);
       const th = await open();
       await size(th, 1400); await th.waitFor(booted, 15000);

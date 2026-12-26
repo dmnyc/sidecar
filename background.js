@@ -406,7 +406,7 @@ const SYNCED_APP_SETTING_KEYS = new Set([
   'language', 'seasonalOffers', 'reduceBalanceMotion', 'onThisDay', 'literaryQuotes', 'zapFlash',
   'fiatCurrency', 'fiatDisabled', 'hideBalances', 'autoHideBalances', 'pinBalanceBar',
   'overviewBalance', 'zapPictures', 'largeSendSats', 'btcSweep', 'customClients', 'reuseClientTab', 'showPayButton',
-  'payPillAnywhere', 'weblnTakeover', 'composeInTab', 'replyMode', 'replyInOverlay',
+  'payPillAnywhere', 'weblnTakeover', 'composeInTab', 'composeLarge', 'replyMode', 'replyInOverlay',
   'noteCountdown', 'noteCountdownSecs', 'showClientTag', 'videoImeta', 'imageBlurhash',
   'muteReasonPrompt', 'liveVideoEnabled', 'autoLockMinutes', 'confirmDataSync', 'relaxPerAccount',
   'nameSearch', 'nameSearchRelay',

@@ -37,6 +37,12 @@
   let overlayDismissed = false;
   let overlayReplyTarget = null;
 
+  // The card's size, and the copy compose-boot.js reads before the setting can arrive.
+  function setCardSize(big) {
+    document.documentElement.classList.toggle('compose-big', big);
+    try { localStorage.setItem('sidecar_compose_big', big ? '1' : '0'); } catch (_) {}
+  }
+
   const BG_TIMEOUT_MS = 15000;
 
   // Lifted from the panel unchanged. A page that talks to the worker needs exactly this
@@ -3209,6 +3215,7 @@
     const settings = await call({ type: 'SIDECAR_GET_SETTINGS' }).catch(() => ({}));
     if (state && state.activePubkey) applyTheme(settings, state.activePubkey);
     else applyTheme(settings, null);
+    if (!isOverlay && settings && typeof settings.composeLarge === 'boolean') setCardSize(settings.composeLarge);
     reduceMotion = !!(settings && settings.reduceBalanceMotion);
     if (reduceMotion) document.documentElement.classList.add('reduce-balance-motion');
 
@@ -3514,23 +3521,30 @@
           .then(() => window.close(), () => { popin.disabled = false; });
       });
     }
-    // A LARGER CARD, for as long as this device is told otherwise. Kept in the page's own
-    // storage beside the theme, so compose-boot.js can read it before the first paint. The
-    // class does the rest (styles.css), and the floating Post bar follows the card's size.
+    // A LARGER CARD, until it is made smaller again: the setting composeLarge, which settings
+    // sync carries to other browsers. The class does the rest (styles.css), and the floating
+    // Post bar follows the card's size.
     function wireSize() {
       const btn = $('compose-size');
       if (!btn || isOverlay) return;
-      const root = document.documentElement;
+      const isBig = () => document.documentElement.classList.contains('compose-big');
       const paint = () => {
-        const big = root.classList.contains('compose-big');
-        btn.replaceChildren(icon(big ? 'shrink' : 'grow'));
-        const label = big ? t('Collapse') : t('Expand');
+        btn.replaceChildren(icon(isBig() ? 'shrink' : 'grow'));
+        const label = isBig() ? t('Collapse') : t('Expand');
         btn.title = label;
         btn.setAttribute('aria-label', label);
       };
       btn.addEventListener('click', () => {
-        const big = root.classList.toggle('compose-big');
-        try { localStorage.setItem('sidecar_compose_big', big ? '1' : '0'); } catch (_) {}
+        setCardSize(!isBig());
+        paint();
+        call({ type: 'SIDECAR_SET_SETTINGS', settings: { composeLarge: isBig() } }).catch(() => {});
+      });
+      // Changed in another composer tab, or by a sync from another browser.
+      chrome.storage.onChanged.addListener((changes, area) => {
+        if (area !== 'local' || !changes.sidecar_settings) return;
+        const now = (changes.sidecar_settings.newValue || {}).composeLarge;
+        if (typeof now !== 'boolean' || now === isBig()) return;
+        setCardSize(now);
         paint();
       });
       paint();
