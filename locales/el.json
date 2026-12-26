@@ -3016,7 +3016,6 @@
   "Uploading cover photo…": "Μεταφόρτωση φωτογραφίας εξωφύλλου…",
   "Uploading photos…": "Μεταφόρτωση φωτογραφιών…",
   "Use link": "Χρήση συνδέσμου",
-  "Wait {{secs}}s before sending": "Αναμονή {{secs}} δ. πριν την αποστολή",
   "{{bits}} bits · {{cost}}": "{{bits}} bits · {{cost}}",
   "Upload or drop an image. It shows at the top of the article and in link previews.": "Μεταφορτώστε ή σύρετε εδώ μια εικόνα. Εμφανίζεται στην κορυφή του άρθρου και στις προεπισκοπήσεις συνδέσμων.",
   "Upload or drop a photo. It shows at the top of the recipe and in link previews.": "Μεταφορτώστε ή σύρετε εδώ μια φωτογραφία. Εμφανίζεται στην κορυφή της συνταγής και στις προεπισκοπήσεις συνδέσμων.",
@@ -3047,5 +3046,9 @@
   "Meet Coaster": "Γνωρίστε το Coaster",
   "What you love about Sidecar, only less of it.": "Ό,τι αγαπάτε στο Sidecar, απλώς λιγότερο.",
   "See Coaster": "Δείτε το",
-  "This video could not be read, so it was not uploaded.": "Δεν ήταν δυνατή η ανάγνωση αυτού του βίντεο, οπότε δεν μεταφορτώθηκε."
+  "This video could not be read, so it was not uploaded.": "Δεν ήταν δυνατή η ανάγνωση αυτού του βίντεο, οπότε δεν μεταφορτώθηκε.",
+  "Wait before posting": "Αναμονή πριν τη δημοσίευση",
+  "You have {{seconds}}s to cancel.": "Έχετε {{seconds}} δ. για να ακυρώσετε.",
+  "Send countdown: {{seconds}}s": "Αντίστροφη μέτρηση αποστολής: {{seconds}} δ.",
+  "Send countdown: off": "Αντίστροφη μέτρηση αποστολής: ανενεργή"
 }

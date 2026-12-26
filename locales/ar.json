@@ -3444,7 +3444,6 @@
   "Uploading cover photo…": "جارٍ رفع صورة الغلاف…",
   "Uploading photos…": "جارٍ رفع الصور…",
   "Use link": "استخدام الرابط",
-  "Wait {{secs}}s before sending": "الانتظار {{secs}} ث قبل الإرسال",
   "{{bits}} bits · {{cost}}": "{{bits}} بت · {{cost}}",
   "Upload or drop an image. It shows at the top of the article and in link previews.": "ارفع صورة أو أفلتها هنا. تظهر أعلى المقال وفي معاينات الروابط.",
   "Upload or drop a photo. It shows at the top of the recipe and in link previews.": "ارفع صورة أو أفلتها هنا. تظهر أعلى الوصفة وفي معاينات الروابط.",
@@ -3475,5 +3474,9 @@
   "Meet Coaster": "تعرّف على Coaster",
   "What you love about Sidecar, only less of it.": "كل ما تحبه في Sidecar، لكن أقل.",
   "See Coaster": "عرض Coaster",
-  "This video could not be read, so it was not uploaded.": "تعذّرت قراءة هذا الفيديو، لذا لم يُرفع."
+  "This video could not be read, so it was not uploaded.": "تعذّرت قراءة هذا الفيديو، لذا لم يُرفع.",
+  "Wait before posting": "الانتظار قبل النشر",
+  "You have {{seconds}}s to cancel.": "لديك {{seconds}} ث للإلغاء.",
+  "Send countdown: {{seconds}}s": "العد التنازلي للإرسال: {{seconds}} ث",
+  "Send countdown: off": "العد التنازلي للإرسال: متوقف"
 }

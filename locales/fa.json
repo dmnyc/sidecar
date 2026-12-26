@@ -3016,7 +3016,6 @@
   "Uploading cover photo…": "در حال بارگذاری عکس جلد…",
   "Uploading photos…": "در حال بارگذاری عکس‌ها…",
   "Use link": "استفاده از پیوند",
-  "Wait {{secs}}s before sending": "{{secs}} ثانیه انتظار پیش از ارسال",
   "{{bits}} bits · {{cost}}": "{{bits}} بیت · {{cost}}",
   "Upload or drop an image. It shows at the top of the article and in link previews.": "تصویری را بارگذاری کنید یا اینجا رها کنید. در بالای مقاله و در پیش‌نمایش پیوندها نمایش داده می‌شود.",
   "Upload or drop a photo. It shows at the top of the recipe and in link previews.": "عکسی را بارگذاری کنید یا اینجا رها کنید. در بالای دستور پخت و در پیش‌نمایش پیوندها نمایش داده می‌شود.",
@@ -3047,5 +3046,9 @@
   "Meet Coaster": "با Coaster آشنا شوید",
   "What you love about Sidecar, only less of it.": "همان چیزهایی که در Sidecar دوست دارید، فقط کمتر.",
   "See Coaster": "دیدن Coaster",
-  "This video could not be read, so it was not uploaded.": "این ویدیو خوانده نشد، بنابراین بارگذاری نشد."
+  "This video could not be read, so it was not uploaded.": "این ویدیو خوانده نشد، بنابراین بارگذاری نشد.",
+  "Wait before posting": "انتظار پیش از انتشار",
+  "You have {{seconds}}s to cancel.": "{{seconds}} ثانیه برای لغو فرصت دارید.",
+  "Send countdown: {{seconds}}s": "شمارش معکوس ارسال: {{seconds}} ثانیه",
+  "Send countdown: off": "شمارش معکوس ارسال: خاموش"
 }

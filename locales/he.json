@@ -3123,7 +3123,6 @@
   "Uploading cover photo…": "מעלה את תמונת השער…",
   "Uploading photos…": "מעלה את התמונות…",
   "Use link": "שימוש בקישור",
-  "Wait {{secs}}s before sending": "המתנה של {{secs}} שנ׳ לפני השליחה",
   "{{bits}} bits · {{cost}}": "{{bits}} ביטים · {{cost}}",
   "Upload or drop an image. It shows at the top of the article and in link previews.": "העלו או גררו לכאן תמונה. מוצגת בראש המאמר ובתצוגות מקדימות של קישורים.",
   "Upload or drop a photo. It shows at the top of the recipe and in link previews.": "העלו או גררו לכאן תמונה. מוצגת בראש המתכון ובתצוגות מקדימות של קישורים.",
@@ -3154,5 +3153,9 @@
   "Meet Coaster": "הכירו את Coaster",
   "What you love about Sidecar, only less of it.": "כל מה שאוהבים ב-Sidecar, רק פחות.",
   "See Coaster": "לצפייה",
-  "This video could not be read, so it was not uploaded.": "לא ניתן היה לקרוא את הסרטון הזה, ולכן הוא לא הועלה."
+  "This video could not be read, so it was not uploaded.": "לא ניתן היה לקרוא את הסרטון הזה, ולכן הוא לא הועלה.",
+  "Wait before posting": "המתנה לפני הפרסום",
+  "You have {{seconds}}s to cancel.": "יש לכם {{seconds}} שנ׳ לביטול.",
+  "Send countdown: {{seconds}}s": "ספירה לאחור לפני שליחה: {{seconds}} שנ׳",
+  "Send countdown: off": "ספירה לאחור לפני שליחה: כבוי"
 }

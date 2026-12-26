@@ -75,7 +75,7 @@
     moreMenu.close({ focusTrigger: false });
     document.querySelectorAll('.compose-more-layer').forEach((l) => l.remove());
     menu.style.cssText = 'position:static;width:100%;max-height:none;margin-top:10px';
-    menu.querySelector('[data-option="countdown"] .compose-ios-switch').classList.remove('is-on');
+    menu.querySelector('[data-option="sensitive"] .compose-ios-switch').classList.add('is-on');
     root.append(menu);
   }
   section('article cover', h('div', { className: 'lf-cover' }, [

@@ -3123,7 +3123,6 @@
   "Uploading cover photo…": "Enviando a foto de capa…",
   "Uploading photos…": "Enviando as fotos…",
   "Use link": "Usar link",
-  "Wait {{secs}}s before sending": "Esperar {{secs}} s antes de enviar",
   "{{bits}} bits · {{cost}}": "{{bits}} bits · {{cost}}",
   "Upload or drop an image. It shows at the top of the article and in link previews.": "Envie ou solte uma imagem. Aparece no topo do artigo e nas prévias de links.",
   "Upload or drop a photo. It shows at the top of the recipe and in link previews.": "Envie ou solte uma foto. Aparece no topo da receita e nas prévias de links.",
@@ -3154,5 +3153,9 @@
   "Meet Coaster": "Conheça o Coaster",
   "What you love about Sidecar, only less of it.": "O que você ama no Sidecar, só que menos.",
   "See Coaster": "Ver o Coaster",
-  "This video could not be read, so it was not uploaded.": "Não foi possível ler este vídeo, então ele não foi enviado."
+  "This video could not be read, so it was not uploaded.": "Não foi possível ler este vídeo, então ele não foi enviado.",
+  "Wait before posting": "Esperar antes de publicar",
+  "You have {{seconds}}s to cancel.": "Você tem {{seconds}} s para cancelar.",
+  "Send countdown: {{seconds}}s": "Contagem regressiva para enviar: {{seconds}} s",
+  "Send countdown: off": "Contagem regressiva para enviar: desativada"
 }

@@ -3230,7 +3230,6 @@
   "Uploading cover photo…": "Загрузка фото обложки…",
   "Uploading photos…": "Загрузка фото…",
   "Use link": "Использовать ссылку",
-  "Wait {{secs}}s before sending": "Ждать {{secs}} с перед отправкой",
   "{{bits}} bits · {{cost}}": "{{bits}} бит · {{cost}}",
   "Upload or drop an image. It shows at the top of the article and in link previews.": "Загрузите или перетащите изображение. Показывается вверху статьи и в превью ссылок.",
   "Upload or drop a photo. It shows at the top of the recipe and in link previews.": "Загрузите или перетащите фото. Показывается вверху рецепта и в превью ссылок.",
@@ -3261,5 +3260,9 @@
   "Meet Coaster": "Знакомьтесь: Coaster",
   "What you love about Sidecar, only less of it.": "Всё, что вы любите в Sidecar, только меньше.",
   "See Coaster": "Посмотреть",
-  "This video could not be read, so it was not uploaded.": "Это видео не удалось прочитать, поэтому оно не загружено."
+  "This video could not be read, so it was not uploaded.": "Это видео не удалось прочитать, поэтому оно не загружено.",
+  "Wait before posting": "Ждать перед публикацией",
+  "You have {{seconds}}s to cancel.": "У вас есть {{seconds}} с на отмену.",
+  "Send countdown: {{seconds}}s": "Обратный отсчёт перед отправкой: {{seconds}} с",
+  "Send countdown: off": "Обратный отсчёт перед отправкой: выкл."
 }

@@ -1661,6 +1661,13 @@
     paintPostButton();
   }
 
+  // The clock beside Post follows the setting when Settings or the panel's composer changes it.
+  function followCountdown(menu) {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === 'local' && changes.sidecar_settings) menu.readCountdown();
+    });
+  }
+
   // THE LAST LOOK BEFORE IT GOES OUT, if the account asked for one.
   //
   // noteCountdown defaults on and the panel has honored it since it existed. This page
@@ -3035,6 +3042,8 @@
     repaintPow = () => moreMenu.paint();
     closeMoreMenu = moreMenu.close;
     moreMenu.chips.id = 'compose-opt-chips';
+    $('compose-post').before(moreMenu.waitBtn);
+    followCountdown(moreMenu);
     repaintPow();
 
     pollEditor = SC.buildPollEditor({

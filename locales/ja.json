@@ -2909,7 +2909,6 @@
   "Uploading cover photo…": "カバー写真をアップロード中…",
   "Uploading photos…": "写真をアップロード中…",
   "Use link": "リンクを使う",
-  "Wait {{secs}}s before sending": "送信前に{{secs}}秒待つ",
   "{{bits}} bits · {{cost}}": "{{bits}}ビット・{{cost}}",
   "Upload or drop an image. It shows at the top of the article and in link previews.": "画像をアップロードまたはドロップ。記事の上部とリンクのプレビューに表示されます。",
   "Upload or drop a photo. It shows at the top of the recipe and in link previews.": "写真をアップロードまたはドロップ。レシピの上部とリンクのプレビューに表示されます。",
@@ -2940,5 +2939,9 @@
   "Meet Coaster": "Coasterのご紹介",
   "What you love about Sidecar, only less of it.": "Sidecarの好きなところを、もっと少なく。",
   "See Coaster": "Coasterを見る",
-  "This video could not be read, so it was not uploaded.": "この動画を読み取れなかったため、アップロードしませんでした。"
+  "This video could not be read, so it was not uploaded.": "この動画を読み取れなかったため、アップロードしませんでした。",
+  "Wait before posting": "投稿前に待つ",
+  "You have {{seconds}}s to cancel.": "{{seconds}}秒以内ならキャンセルできます。",
+  "Send countdown: {{seconds}}s": "送信前のカウントダウン：{{seconds}}秒",
+  "Send countdown: off": "送信前のカウントダウン：オフ"
 }

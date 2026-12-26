@@ -3016,7 +3016,6 @@
   "Uploading cover photo…": "Kapak fotoğrafı yükleniyor…",
   "Uploading photos…": "Fotoğraflar yükleniyor…",
   "Use link": "Bağlantıyı kullan",
-  "Wait {{secs}}s before sending": "Göndermeden önce {{secs}} sn bekle",
   "{{bits}} bits · {{cost}}": "{{bits}} bit · {{cost}}",
   "Upload or drop an image. It shows at the top of the article and in link previews.": "Bir görsel yükleyin veya buraya bırakın. Makalenin en üstünde ve bağlantı önizlemelerinde gösterilir.",
   "Upload or drop a photo. It shows at the top of the recipe and in link previews.": "Bir fotoğraf yükleyin veya buraya bırakın. Tarifin en üstünde ve bağlantı önizlemelerinde gösterilir.",
@@ -3047,5 +3046,9 @@
   "Meet Coaster": "Coaster ile tanışın",
   "What you love about Sidecar, only less of it.": "Sidecar’da sevdiğiniz her şey, sadece daha azı.",
   "See Coaster": "Coaster’a bakın",
-  "This video could not be read, so it was not uploaded.": "Bu video okunamadı, bu yüzden yüklenmedi."
+  "This video could not be read, so it was not uploaded.": "Bu video okunamadı, bu yüzden yüklenmedi.",
+  "Wait before posting": "Göndermeden önce bekle",
+  "You have {{seconds}}s to cancel.": "İptal etmek için {{seconds}} sn süreniz var.",
+  "Send countdown: {{seconds}}s": "Gönderim geri sayımı: {{seconds}} sn",
+  "Send countdown: off": "Gönderim geri sayımı: kapalı"
 }

@@ -3016,7 +3016,6 @@
   "Uploading cover photo…": "Borítókép feltöltése…",
   "Uploading photos…": "Fényképek feltöltése…",
   "Use link": "Hivatkozás használata",
-  "Wait {{secs}}s before sending": "{{secs}} mp várakozás küldés előtt",
   "{{bits}} bits · {{cost}}": "{{bits}} bit · {{cost}}",
   "Upload or drop an image. It shows at the top of the article and in link previews.": "Töltsön fel vagy húzzon ide egy képet. A cikk tetején és a hivatkozás-előnézetekben jelenik meg.",
   "Upload or drop a photo. It shows at the top of the recipe and in link previews.": "Töltsön fel vagy húzzon ide egy fényképet. A recept tetején és a hivatkozás-előnézetekben jelenik meg.",
@@ -3047,5 +3046,9 @@
   "Meet Coaster": "Ismerje meg a Coastert",
   "What you love about Sidecar, only less of it.": "Amit a Sidecarban szeret, csak kevesebb belőle.",
   "See Coaster": "Megtekintés",
-  "This video could not be read, so it was not uploaded.": "A videó nem olvasható, ezért nem lett feltöltve."
+  "This video could not be read, so it was not uploaded.": "A videó nem olvasható, ezért nem lett feltöltve.",
+  "Wait before posting": "Várakozás közzététel előtt",
+  "You have {{seconds}}s to cancel.": "{{seconds}} mp áll rendelkezésére a megszakításhoz.",
+  "Send countdown: {{seconds}}s": "Küldési visszaszámlálás: {{seconds}} mp",
+  "Send countdown: off": "Küldési visszaszámlálás: kikapcsolva"
 }

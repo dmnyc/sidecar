@@ -2537,6 +2537,19 @@
     renderBookmarks();
   });
 
+  // The clock beside Post follows the setting when Settings or the full-size composer changes it.
+  // Each composer opened here builds its own, so one that has closed stops listening.
+  function followCountdown(menu) {
+    let seated = false;
+    const onChanged = (changes, area) => {
+      if (area !== 'local' || !changes.sidecar_settings) return;
+      if (menu.waitBtn.isConnected) seated = true;
+      else if (seated) { chrome.storage.onChanged.removeListener(onChanged); return; }
+      menu.readCountdown();
+    };
+    chrome.storage.onChanged.addListener(onChanged);
+  }
+
   // In-progress comment text, keyed by account + target URL. Clicking the overlay
   // dismisses the modal, and losing a half-written comment to a stray click is
   // infuriating in a panel this narrow.
@@ -2689,7 +2702,11 @@
       };
 
       const heading = h('h3', { textContent: t('Comment on this page') });
-      const actions = h('div', { className: 'actions' }, [post, cancel]);
+      // The same setting as a note's, so the same clock beside it. Only that part of the menu:
+      // a comment has none of its other options.
+      const waitMenu = buildMoreOptionsMenu({ getCountdown: postCountdownSetting, setCountdown: savePostCountdownSetting });
+      followCountdown(waitMenu);
+      const actions = h('div', { className: 'actions' }, [h('div', { className: 'compose-post-row' }, [waitMenu.waitBtn, post]), cancel]);
 
       // The editor pane. Re-appending the same nodes is enough to come back from the
       // countdown, which clears the modal to take it over.
@@ -20180,6 +20197,7 @@
       if (next === savedState || !savedEl) return;
       savedState = next;
       window.SidecarCore.paintSavedState(savedEl, next, false);
+      savedEl.title = savedEl.textContent;
     }
     function persistDraft() {
       const seq = editSeq;
@@ -20874,17 +20892,26 @@
       const tabWrite = h('button', { className: 'compose-tab active', textContent: t('Write') });
       const tabPreview = h('button', { className: 'compose-tab', textContent: t('Preview') });
       const tabBar = h('div', { className: 'compose-tabs' }, [tabWrite, tabPreview]);
-      // The character count, as in the full-size composer: a quiet line of its own just above
-      // Post, because 300px has no room for it beside the button. Empty until there is text.
-      const countEl = h('div', { className: 'compose-count compose-count-line' });
+      // The character count, at the far end of this row. Empty until there is text. The check
+      // that says the draft is saved sits just before it, without its word, for want of room.
+      const countEl = h('span', { className: 'compose-count' });
       const paintCount = () => {
         const n = (draft.text || '').trim().length;
-        countEl.textContent = n ? tn('{{count}} character', '{{count}} characters', n) : '';
+        const words = n ? tn('{{count}} character', '{{count}} characters', n) : '';
+        countEl.textContent = words;
+        countEl.title = '';
+        // Longer words in some languages leave no room for the count's: then the number alone,
+        // with room kept for a saved check that is still to come.
+        const used = [...tabBar.children].reduce((w, el) => w + el.offsetWidth + 4, savedEl.firstChild ? 0 : 20);
+        if (n && used > tabBar.clientWidth) {
+          countEl.textContent = I18N.fmtNum(n);
+          countEl.title = words;
+        }
       };
       savedEl = h('span', { className: 'compose-saved', role: 'status' });
       savedEl.setAttribute('aria-live', 'polite');
       savedState = '';
-      tabBar.append(savedEl);
+      tabBar.append(savedEl, countEl);
 
       // Rich text box with @mention autocomplete, shared with the page-comment
       // modal. Edits flow back through onChange into the draft + Post button.
@@ -21486,7 +21513,7 @@
           : draft.poll ? t('Ask your question…') : t('What’s on your mind?');
       }
       paintPrompt();
-      // ---- More options (sensitive, proof of work, the countdown, the full-size composer) ----
+      // ---- More options (sensitive, proof of work, the full-size composer), and the countdown beside Post ----
       const moreMenu = buildMoreOptionsMenu({
         getSensitive: () => !!draft.sensitive,
         setSensitive: (on) => {
@@ -21507,6 +21534,7 @@
       });
       repaintPowBtn = () => moreMenu.paint();
       closeMoreMenu = moreMenu.close;
+      followCountdown(moreMenu);
       const paintPoll = pollEditor.paint;
       const paintEitherOr = pollEditor.paintEitherOr;
 
@@ -21699,9 +21727,8 @@
         gifPicker.wrap,
         emojiPicker.wrap,
         pollWrap,
-        countEl,
         err,
-        h('div', { className: 'actions' }, [post, cancel])
+        h('div', { className: 'actions' }, [h('div', { className: 'compose-post-row' }, [moreMenu.waitBtn, post]), cancel])
       );
       repaintPowBtn();
       paintPoll();
