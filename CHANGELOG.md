@@ -11,6 +11,9 @@ has entries, and that heading becomes the version heading when the release is cu
 
 ## [Unreleased]
 
+### Added
+- **A link in a quoted note shows as a card,** with the page’s title, description and picture, in the Quoting block and in Preview.
+
 ### Changed
 - **Reply and Zap are outlines in Notifications until you use them,** then fill in, as the heart does. The screen draws one lightning bolt throughout, and Reply on the thread page is an outline too.
 - **A finer lightning strike on zaps.** The bolt is thinner and paler, with a softer flash and glow, in the panel and over web pages.
