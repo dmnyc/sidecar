@@ -2986,7 +2986,7 @@ window.SidecarCore = (function () {
     return 1;
   }
 
-  async function redrawUpright(file) {
+  async function redrawUpright(file, type = 'image/jpeg') {
     if (typeof createImageBitmap !== 'function') return null;
     let bitmap = null;
     try {
@@ -3000,9 +3000,9 @@ window.SidecarCore = (function () {
       const ctx = canvas.getContext('2d', { colorSpace: 'display-p3' }) || canvas.getContext('2d');
       ctx.drawImage(bitmap, 0, 0);
       const blob = canvas.convertToBlob
-        ? await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 })
-        : await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.92));
-      return blob ? new File([blob], file.name || 'image.jpg', { type: 'image/jpeg' }) : null;
+        ? await canvas.convertToBlob({ type, quality: 0.92 })
+        : await new Promise((res) => canvas.toBlob(res, type, 0.92));
+      return blob && blob.type === type ? new File([blob], file.name || 'image' + EXT_FOR_TYPE[type], { type }) : null;
     } catch (_) {
       return null;
     } finally {
@@ -3012,13 +3012,428 @@ window.SidecarCore = (function () {
 
   const PRIVATE_SEGMENTS = new Set([0xE1, 0xED]); // APP1 (EXIF, XMP), APP13 (IPTC)
 
-  // Returns the file without its private metadata. FAILS CLOSED: a JPEG whose metadata cannot
+  // THE OTHER FORMATS CARRY THE SAME THINGS, each in a box of its own, so they are cleaned the
+  // same way: in the file's own bytes, with the picture, its transparency, its color and its
+  // animation untouched. What is kept is listed, not what is dropped, so a block nobody here
+  // has heard of does not go out. Each returns { parts, animated, orientation } with `parts`
+  // null when there was nothing to remove, or throws when the file cannot be read. The last two
+  // matter only where EXIF turns the picture.
+  const fourCC = (b, at) => String.fromCharCode(b[at], b[at + 1], b[at + 2], b[at + 3]);
+  const be32 = (b, at) => ((b[at] << 24) | (b[at + 1] << 16) | (b[at + 2] << 8) | b[at + 3]) >>> 0;
+  const le32 = (b, at) => (b[at] | (b[at + 1] << 8) | (b[at + 2] << 16) | (b[at + 3] << 24)) >>> 0;
+  const unreadablePhoto = () => new Error(t('This photo could not be read, so it was not uploaded.'));
+  const unreadableVideo = () => new Error(t('This video could not be read, so it was not uploaded.'));
+  // exifOrientation reads a JPEG segment, whose EXIF starts after four bytes of marker and length
+  // and says "Exif" first. PNG and WebP hold the same EXIF, usually without the word.
+  function bareExifOrientation(exif) {
+    const named = exif.length > 6 && fourCC(exif, 0) === 'Exif' ? exif.subarray(6) : exif;
+    const seg = new Uint8Array(10 + named.length);
+    seg.set([0, 0, 0, 0, 0x45, 0x78, 0x69, 0x66, 0, 0]);
+    seg.set(named, 10);
+    return exifOrientation(seg, { start: 0, end: seg.length });
+  }
+  // EXIF that says which way up the picture is and nothing else, for a picture that cannot be
+  // redrawn upright: an animation, or one too large for a canvas.
+  const orientationExif = (o) => new Uint8Array([0x49, 0x49, 42, 0, 8, 0, 0, 0, 1, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, o, 0, 0, 0, 0, 0, 0, 0]);
+
+  const PNG_SIGNATURE = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+  const PNG_KEEP = new Set(['IHDR', 'PLTE', 'IDAT', 'IEND', 'tRNS', 'iCCP', 'cICP', 'sRGB', 'gAMA', 'cHRM', 'mDCV', 'cLLI', 'mDCv', 'cLLi',
+    'sBIT', 'bKGD', 'pHYs', 'hIST', 'sPLT', 'acTL', 'fcTL', 'fdAT']);
+  function pngChunk(type, data) {
+    const out = new Uint8Array(12 + data.length);
+    const v = new DataView(out.buffer);
+    v.setUint32(0, data.length);
+    for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+    out.set(data, 8);
+    v.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)));
+    return out;
+  }
+  function cleanPng(bytes) {
+    const parts = [bytes.subarray(0, 8)];
+    let at = 8, animated = false, orientation = 1, dropped = false, ended = false;
+    while (!ended) {
+      if (at + 12 > bytes.length) throw unreadablePhoto();
+      const type = fourCC(bytes, at + 4);
+      const end = at + 12 + be32(bytes, at);
+      if (end > bytes.length) throw unreadablePhoto();
+      if (type === 'acTL') animated = true;
+      if (type === 'eXIf') orientation = bareExifOrientation(bytes.subarray(at + 8, end - 4));
+      if (PNG_KEEP.has(type)) parts.push(bytes.subarray(at, end)); else dropped = true;
+      ended = type === 'IEND';
+      at = end;
+    }
+    // Bytes after the end are never drawn, and have held the uncropped original.
+    if (at < bytes.length) dropped = true;
+    return { parts: dropped ? parts : null, animated, orientation, turn: (o) => [...parts.slice(0, 2), pngChunk('eXIf', orientationExif(o)), ...parts.slice(2)] };
+  }
+
+  const WEBP_KEEP = new Set(['VP8 ', 'VP8L', 'VP8X', 'ALPH', 'ANIM', 'ANMF', 'ICCP']);
+  function cleanWebp(bytes) {
+    const riffEnd = 8 + le32(bytes, 4);
+    if (riffEnd > bytes.length + 1 || riffEnd < 20) throw unreadablePhoto();
+    const kept = [];
+    let at = 12, animated = false, orientation = 1, dropped = riffEnd < bytes.length;
+    while (at + 8 <= Math.min(riffEnd, bytes.length)) {
+      const type = fourCC(bytes, at);
+      const size = le32(bytes, at + 4);
+      if (at + 8 + size > bytes.length) throw unreadablePhoto();
+      const end = Math.min(at + 8 + size + (size % 2), bytes.length);
+      if (type === 'ANIM' || type === 'ANMF') animated = true;
+      if (type === 'EXIF') orientation = bareExifOrientation(bytes.subarray(at + 8, at + 8 + size));
+      if (WEBP_KEEP.has(type)) kept.push({ type, body: bytes.subarray(at, end) }); else dropped = true;
+      at = end;
+    }
+    if (!kept.some((c) => c.type !== 'ICCP' && c.type !== 'VP8X')) throw unreadablePhoto();
+    // The header counts the bytes and says which of EXIF (8) and XMP (4) are inside.
+    const build = (exif) => {
+      const parts = kept.map((c) => {
+        if (c.type !== 'VP8X') return c.body;
+        const b = c.body.slice();
+        b[8] = (b[8] & ~0x0C) | (exif ? 0x08 : 0);
+        return b;
+      });
+      if (exif) parts.push(new Uint8Array([0x45, 0x58, 0x49, 0x46, exif.length, 0, 0, 0]), exif); // 26 bytes: even, no padding
+      const head = bytes.slice(0, 12);
+      new DataView(head.buffer).setUint32(4, 4 + parts.reduce((n, x) => n + x.length, 0), true);
+      return [head, ...parts];
+    };
+    return { parts: dropped ? build(null) : null, animated, orientation, turn: (o) => build(orientationExif(o)) };
+  }
+
+  // AVIF, HEIC, MP4 and MOV are all boxes inside boxes, and all point at their contents by
+  // position, so nothing may move: what is private is written over where it stands. `edit`
+  // changes `bytes` and remembers whether it did.
+  function boxEditor(bytes, unreadable) {
+    const edit = {
+      changed: false,
+      fill: (from, to, value = 0) => {
+        if (from < 0 || to > bytes.length || from > to) throw unreadable();
+        for (let i = from; i < to; i++) if (bytes[i] !== value) { bytes.fill(value, i, to); edit.changed = true; return; }
+      },
+      // The whole box becomes free space.
+      erase: (box) => {
+        if (box.type !== 'free') { bytes.set([0x66, 0x72, 0x65, 0x65], box.at + 4); edit.changed = true; }
+        edit.fill(box.body, box.end);
+      },
+      // `loose` ends the list at bytes that are no box, instead of refusing the file.
+      boxes: (start, end, loose) => {
+        const out = [];
+        for (let at = start; at < end;) {
+          let size = at + 8 <= end ? be32(bytes, at) : -1, head = 8;
+          if (size === 1) { head = 16; size = at + 16 <= end ? be32(bytes, at + 8) * 4294967296 + be32(bytes, at + 12) : -1; }
+          if (size === 0) size = end - at;
+          if (size < head || at + size > end) { if (loose) break; throw unreadable(); }
+          out.push({ type: fourCC(bytes, at + 4), at, body: at + head, end: at + size });
+          at += size;
+        }
+        return out;
+      },
+    };
+    return edit;
+  }
+
+  // AVIF: EXIF is replaced with an empty one and the rest with blanks. Which way up an AVIF is
+  // comes from its own boxes, never from EXIF, so nothing needs redrawing. HEIC is laid out
+  // the same way.
+  function cleanAvif(original) {
+    const bytes = original.slice();
+    const edit = boxEditor(bytes, unreadablePhoto);
+    const { boxes, erase } = edit;
+    const blank = (from, to, exif) => {
+      if (from < 0 || to > bytes.length || from > to) throw unreadablePhoto();
+      bytes.fill(exif ? 0 : 0x20, from, to);
+      if (exif && to - from >= 18) bytes.set([0x49, 0x49, 42, 0, 8, 0, 0, 0], from + 4); // no entries follow
+      edit.changed = true;
+    };
+    const meta = (box) => {
+      const inside = boxes(box.body + 4, box.end);
+      const one = (type) => inside.find((b) => b.type === type);
+      const iinf = one('iinf'), iloc = one('iloc'), idat = one('idat');
+      if (!iinf) return;
+      const priv = new Map(); // item id -> is it EXIF
+      const wide = bytes[iinf.body] !== 0;
+      for (const e of boxes(iinf.body + (wide ? 8 : 6), iinf.end)) {
+        const v = bytes[e.body];
+        if (e.type !== 'infe' || v < 2) continue;
+        const id = v === 2 ? be32(bytes, e.body + 4) >>> 16 : be32(bytes, e.body + 4);
+        const type = fourCC(bytes, e.body + (v === 2 ? 8 : 10));
+        if (type === 'Exif') priv.set(id, true);
+        else if (type === 'mime' || type === 'uri ') priv.set(id, false);
+      }
+      if (!priv.size) return;
+      if (!iloc) throw unreadablePhoto();
+      let at = iloc.body;
+      const read = (n) => { let x = 0; for (let i = 0; i < n; i++) { if (at >= iloc.end) throw unreadablePhoto(); x = x * 256 + bytes[at++]; } return x; };
+      const v = read(1); read(3);
+      const a = read(1), b = read(1);
+      const count = read(v < 2 ? 2 : 4);
+      for (let i = 0; i < count; i++) {
+        const id = read(v < 2 ? 2 : 4);
+        const method = v ? read(2) & 15 : 0;
+        read(2);
+        const base = read(b >> 4);
+        const extents = read(2);
+        for (let k = 0; k < extents; k++) {
+          if (v) read(b & 15);
+          const offset = read(a >> 4), length = read(a & 15);
+          if (!priv.has(id)) continue;
+          if (method > 1 || (method === 1 && !idat)) throw unreadablePhoto();
+          const from = (method === 1 ? idat.body : 0) + base + offset;
+          blank(from, length ? from + length : (method === 1 ? idat.end : bytes.length), priv.get(id) && extents === 1);
+        }
+      }
+    };
+    // An animated AVIF also has a movie box, whose tracks can carry their own.
+    const walk = (list) => {
+      for (const box of list) {
+        if (box.type === 'meta') meta(box);
+        else if (box.type === 'udta' || box.type === 'uuid') erase(box);
+        else if (box.type === 'moov' || box.type === 'trak') walk(boxes(box.body, box.end));
+      }
+    };
+    walk(boxes(0, bytes.length));
+    return { parts: edit.changed ? [bytes] : null };
+  }
+
+  // A GIF holds comments and, in application blocks, XMP. Kept: the pictures, their timing, the
+  // block that says how often to loop, and a color profile.
+  const GIF_APPS = new Set(['NETSCAPE2.0', 'ANIMEXTS1.0', 'ICCRGBG1012']);
+  function cleanGif(bytes) {
+    const table = (flags) => (flags & 0x80 ? 3 << ((flags & 7) + 1) : 0);
+    const parts = [];
+    let at = 13 + table(bytes[10]), from = 0, pictures = 0, dropped = false;
+    const blocks = () => {
+      while (at < bytes.length && bytes[at]) at += bytes[at] + 1;
+      if (at >= bytes.length) throw unreadablePhoto();
+      at++;
+    };
+    for (;;) {
+      const start = at;
+      if (bytes[at] === 0x2C) {
+        at += 10 + table(bytes[at + 9]) + 1;
+        blocks();
+        pictures++;
+      } else if (bytes[at] === 0x21) {
+        const label = bytes[at + 1];
+        const app = label === 0xFF ? String.fromCharCode(...bytes.subarray(at + 3, at + 14)) : '';
+        at += 2;
+        blocks();
+        if (label === 0xF9 || label === 0x01 || GIF_APPS.has(app)) continue;
+        parts.push(bytes.subarray(from, start));
+        from = at;
+        dropped = true;
+      } else {
+        // The end, or something no reader goes past: what follows it is never drawn.
+        if (!pictures) throw unreadablePhoto();
+        parts.push(bytes.subarray(from, at), new Uint8Array([0x3B]));
+        if (bytes[at] !== 0x3B || at + 1 < bytes.length) dropped = true;
+        return { parts: dropped ? parts : null };
+      }
+    }
+  }
+
+  // MP4 AND MOV say where and when they were filmed, and with what, in their own boxes, and
+  // some cameras record the whole route as a track beside the picture and the sound. Kept:
+  // what plays. Tracks that are neither picture nor sound go, with their samples; dates are
+  // set to none, and names are blanked. Which way up a video is stays with its track.
+  const MP4_KEEP = new Set(['ftyp', 'styp', 'moov', 'moof', 'mdat', 'mfra', 'sidx', 'ssix', 'pdin', 'wide']);
+  const MOOV_KEEP = new Set(['mvhd', 'trak', 'mvex', 'iods', 'pssh']);
+  const TRACK_KEEP = new Set(['vide', 'soun', 'auxv', 'clcp']); // the last two: depth or alpha, and closed captions
+  function cleanMp4(bytes) {
+    const edit = boxEditor(bytes, unreadableVideo);
+    const { boxes, erase, fill } = edit;
+    const inside = (box, skip = 0) => boxes(box.body + skip, box.end, true);
+    const find = (box, ...types) => types.reduce((b, type) => b && inside(b).find((x) => x.type === type), box);
+    const noDates = (box) => fill(box.body + 4, box.body + (bytes[box.body] === 1 ? 20 : 12));
+    const handler = (trak) => { const h = find(trak, 'mdia', 'hdlr'); return h ? fourCC(bytes, h.body + 8) : ''; };
+
+    // Where a track's samples are: chunks of so many samples each, at these positions.
+    const blankSamples = (trak) => {
+      const stbl = find(trak, 'mdia', 'minf', 'stbl');
+      const table = (...types) => { const b = stbl && inside(stbl).find((x) => types.includes(x.type)); if (!b) throw unreadableVideo(); return b; };
+      const need = (box, n) => { if (box.body + n > box.end) throw unreadableVideo(); };
+      const sizes = table('stsz', 'stz2'), runs = table('stsc'), chunks = table('stco', 'co64');
+      const wide = chunks.type === 'co64' ? 8 : 4;
+      const chunkCount = be32(bytes, chunks.body + 4), runCount = be32(bytes, runs.body + 4), sampleCount = be32(bytes, sizes.body + 8);
+      const bits = sizes.type === 'stz2' ? bytes[sizes.body + 7] : 32;
+      const same = sizes.type === 'stz2' ? 0 : be32(bytes, sizes.body + 4);
+      need(chunks, 8 + chunkCount * wide); need(runs, 8 + runCount * 12); need(sizes, 12 + (same ? 0 : Math.ceil(sampleCount * bits / 8)));
+      const sizeOf = (i) => {
+        if (same) return same;
+        const p = sizes.body + 12;
+        if (bits === 32) return be32(bytes, p + i * 4);
+        if (bits === 16) return bytes[p + i * 2] * 256 + bytes[p + i * 2 + 1];
+        return bits === 8 ? bytes[p + i] : (bytes[p + (i >> 1)] >> (i % 2 ? 0 : 4)) & 15;
+      };
+      let sample = 0, run = 0;
+      for (let c = 0; c < chunkCount && sample < sampleCount; c++) {
+        while (run + 1 < runCount && be32(bytes, runs.body + 8 + (run + 1) * 12) <= c + 1) run++;
+        if (!runCount) throw unreadableVideo();
+        const p = chunks.body + 8 + c * wide;
+        const start = wide === 8 ? be32(bytes, p) * 4294967296 + be32(bytes, p + 4) : be32(bytes, p);
+        let length = 0;
+        for (let k = be32(bytes, runs.body + 8 + run * 12 + 4); k > 0 && sample < sampleCount; k--) length += sizeOf(sample++);
+        fill(start, start + length);
+      }
+    };
+
+    const cleanInside = (box) => {
+      for (const b of inside(box)) {
+        if (b.type === 'udta' || b.type === 'meta' || b.type === 'uuid' || b.type === 'free' || b.type === 'skip') erase(b);
+        else if (b.type === 'mdhd') noDates(b);
+        else if (b.type === 'hdlr') fill(b.body + 24, b.end); // its name: an app, a camera or a file
+        else if (b.type === 'mdia' || b.type === 'minf' || b.type === 'stbl' || b.type === 'dinf' || b.type === 'traf') cleanInside(b);
+        else if (b.type === 'dref') { for (const r of inside(b, 8)) if (bytes[r.body + 3] & 1) fill(r.body + 4, r.end); } // where the file once was
+      }
+    };
+    const track = (trak) => {
+      cleanInside(trak);
+      for (const b of inside(trak)) {
+        if (b.type === 'tkhd') noDates(b);
+        // Ties to the tracks taken out: a time code, chapters.
+        else if (b.type === 'tref') { for (const r of inside(b)) if (/^(tmcd|chap|cdsc|text|subt)$/.test(r.type)) erase(r); }
+      }
+      // The encoder's maker and name, which can be a camera's.
+      const stsd = handler(trak) === 'vide' && find(trak, 'mdia', 'minf', 'stbl', 'stsd');
+      if (stsd) for (const e of inside(stsd, 8)) if (e.body + 74 <= e.end) { fill(e.body + 12, e.body + 16); fill(e.body + 42, e.body + 74); }
+    };
+
+    const top = boxes(0, bytes.length, true);
+    const moov = top.find((b) => b.type === 'moov');
+    if (!moov || !top.some((b) => b.type === 'mdat') || find(moov, 'cmov')) throw unreadableVideo();
+    const end = top[top.length - 1].end;
+    // Some cameras add their own block after the last box. A media box cut short is another
+    // matter: the file is not whole.
+    if (end + 8 <= bytes.length && MP4_KEEP.has(fourCC(bytes, end + 4))) throw unreadableVideo();
+    const other = boxes(moov.body, moov.end, true).filter((b) => b.type === 'trak' && !TRACK_KEEP.has(handler(b)));
+    // In a video sent in pieces a track's samples are spread over them, so it is not taken apart.
+    if (other.length && top.some((b) => b.type === 'moof')) throw unreadableVideo();
+    for (const trak of other) { blankSamples(trak); erase(trak); }
+    for (const box of top) {
+      if (!MP4_KEEP.has(box.type)) erase(box);
+      else if (box.type === 'moof') cleanInside(box);
+      else if (box.type === 'moov') {
+        for (const b of inside(box)) {
+          if (!MOOV_KEEP.has(b.type)) erase(b);
+          else if (b.type === 'mvhd') noDates(b);
+          else if (b.type === 'trak') track(b);
+        }
+      }
+    }
+    return { parts: edit.changed || end < bytes.length ? [bytes.subarray(0, end)] : null };
+  }
+
+  // WEBM AND MATROSKA: elements inside elements, found by position too, so what is private
+  // becomes empty space of the same length.
+  const EBML = { header: 0x1A45DFA3, segment: 0x18538067, seekHead: 0x114D9B74, seek: 0x4DBB, info: 0x1549A966, tracks: 0x1654AE6B, track: 0xAE, cluster: 0x1F43B675 };
+  // Tags, Attachments, Chapters; Title, DateUTC, SegmentFilename, PrevFilename, NextFilename;
+  // a track's Name; and the checksum of a part that has changed.
+  const EBML_DROP = new Set([0x1254C367, 0x1941A469, 0x1043A770, 0x7BA9, 0x4461, 0x7384, 0x3C83AB, 0x3E83BB, 0x536E, 0xBF]);
+  const EBML_APPS = new Set([0x4D80, 0x5741]); // the apps that made it: required, so blanked
+  function cleanWebm(bytes) {
+    const edit = boxEditor(bytes, unreadableVideo);
+    const element = (at, end) => {
+      const width = (b) => Math.clz32(b) - 23;
+      const n = at < end ? width(bytes[at]) : 9;
+      if (n > 4 || at + n >= end) throw unreadableVideo();
+      let id = 0; for (let i = 0; i < n; i++) id = id * 256 + bytes[at + i];
+      const m = width(bytes[at + n]);
+      const body = at + n + m;
+      if (m > 8 || body > end) throw unreadableVideo();
+      let size = bytes[at + n] & ((1 << (8 - m)) - 1), open = size === (1 << (8 - m)) - 1;
+      for (let i = 1; i < m; i++) { size = size * 256 + bytes[at + n + i]; open = open && bytes[at + n + i] === 0xFF; }
+      // A recording made live does not say how long it is: it runs to the end.
+      if (!open && body + size > end) throw unreadableVideo();
+      return { id, at, body, open, end: open ? end : body + size };
+    };
+    const empty = (e) => {
+      const n = e.end - e.at;
+      bytes[e.at] = 0xEC;
+      if (n <= 128) { bytes[e.at + 1] = 0x80 | (n - 2); bytes.fill(0, e.at + 2, e.end); } else {
+        bytes.fill(0, e.at + 1, e.end);
+        bytes[e.at + 1] = 0x01;
+        for (let i = 0, left = n - 9; i < 7; i++, left = Math.floor(left / 256)) bytes[e.at + 8 - i] = left % 256;
+      }
+      edit.changed = true;
+    };
+    const names = (seek) => { // does this entry of the index point at something taken out?
+      for (let at = seek.body; at < seek.end;) {
+        const e = element(at, seek.end);
+        if (e.id === 0x53AB) { let id = 0; for (let i = e.body; i < e.end; i++) id = id * 256 + bytes[i]; return EBML_DROP.has(id); }
+        at = e.end;
+      }
+      return false;
+    };
+    let media = false, tracks = false;
+    const walk = (from, to) => {
+      for (let at = from; at < to;) {
+        const e = element(at, to);
+        if (e.id === EBML.cluster) media = true;
+        if (e.id === EBML.tracks) tracks = true;
+        if (EBML_DROP.has(e.id) || (e.id === EBML.seek && names(e))) empty(e);
+        else if (e.id === 0xEC) edit.fill(e.body, e.end);
+        else if (EBML_APPS.has(e.id)) edit.fill(e.body, e.end);
+        else if (e.id === EBML.segment || e.id === EBML.seekHead || e.id === EBML.info || e.id === EBML.tracks || e.id === EBML.track) walk(e.body, e.end);
+        // A cluster of unknown length: what follows is read as if it stood beside it.
+        at = e.open && e.id === EBML.cluster ? e.body : e.end;
+      }
+    };
+    let at = 0;
+    while (at < bytes.length) {
+      // Past the segment nothing is played.
+      if (tracks && media) break;
+      const e = element(at, bytes.length);
+      if (e.id !== EBML.header && e.id !== EBML.segment && e.id !== 0xEC) throw unreadableVideo();
+      if (e.id !== EBML.header) walk(e.at, e.end);
+      at = e.end;
+    }
+    if (!tracks || !media) throw unreadableVideo();
+    return { parts: edit.changed || at < bytes.length ? [bytes.subarray(0, at)] : null };
+  }
+
+  // What the file is by its own first bytes: a name and a type can be wrong.
+  function mediaKind(b) {
+    if (b[0] === 0xFF && b[1] === 0xD8) return 'image/jpeg';
+    if (PNG_SIGNATURE.every((x, i) => b[i] === x)) return 'image/png';
+    if (b.length >= 12 && fourCC(b, 0) === 'RIFF' && fourCC(b, 8) === 'WEBP') return 'image/webp';
+    if (b.length >= 16 && fourCC(b, 4) === 'ftyp') {
+      const brands = [];
+      for (let at = 8; at + 4 <= Math.min(be32(b, 0), b.length); at += at === 8 ? 8 : 4) brands.push(fourCC(b, at));
+      if (brands.some((x) => /^avi[fs]$/.test(x))) return 'image/avif';
+      return brands.some((x) => HEIC_BRANDS.has(x) || x === 'mif1' || x === 'msf1') ? 'image/heic' : 'video/mp4';
+    }
+    if (/^GIF8[79]a$/.test(String.fromCharCode(...b.subarray(0, 6)))) return 'image/gif';
+    if (b.length >= 4 && be32(b, 0) === EBML.header) return 'video/webm';
+    // An older MOV starts with any of these.
+    if (b.length >= 8 && /^(moov|mdat|wide|free|skip|pnot)$/.test(fourCC(b, 4))) return 'video/mp4';
+    return '';
+  }
+  const CLEANERS = { 'image/png': cleanPng, 'image/webp': cleanWebp, 'image/avif': cleanAvif, 'image/heic': cleanAvif, 'image/gif': cleanGif,
+    'video/mp4': cleanMp4, 'video/webm': cleanWebm };
+  // Types that must turn out to be one of the above, or the file is not what it says.
+  const CHECKED_TYPE = /^(image\/(jpeg|png|webp|avif|gif)|video\/(mp4|quicktime|x-m4v|3gpp2?|webm|x-matroska))$/;
+
+  // Returns the file without its private metadata. FAILS CLOSED: a file whose metadata cannot
   // be removed is not sent at all, because sending the location was the bug.
   async function stripPrivateMetadata(file) {
-    if (!file || file.type !== 'image/jpeg') return file;
+    if (!file || !/^(image|video)\//.test(file.type || '')) return file;
+    const kind = mediaKind(new Uint8Array(await file.slice(0, 64).arrayBuffer()));
+    if (!kind) {
+      if (CHECKED_TYPE.test(file.type)) throw file.type.startsWith('video/') ? unreadableVideo() : unreadablePhoto();
+      return file;
+    }
+    if (kind !== 'image/jpeg') {
+      const clean = CLEANERS[kind](new Uint8Array(await file.arrayBuffer()));
+      if (!clean.parts) return file;
+      if (clean.orientation > 1 && clean.orientation <= 8) {
+        const upright = clean.animated ? null : await redrawUpright(file, kind);
+        return upright || new File(clean.turn(clean.orientation), file.name, { type: file.type });
+      }
+      return new File(clean.parts, file.name, { type: file.type });
+    }
     const bytes = new Uint8Array(await file.arrayBuffer());
     const segs = jpegSegments(bytes);
-    if (!segs) throw new Error(t('This photo could not be read, so it was not uploaded.'));
+    if (!segs) throw unreadablePhoto();
     const priv = segs.filter((s) => PRIVATE_SEGMENTS.has(s.marker));
     if (!priv.length) return file;
     const orientation = priv.filter((s) => s.marker === 0xE1).reduce((o, s) => (o !== 1 ? o : exifOrientation(bytes, s)), 1);
@@ -8113,11 +8528,11 @@ window.SidecarCore = (function () {
       if (d.poll().ends.kind === 'at' && d.poll().ends.at) {
         // datetime-local wants local wall time with no zone, which is what an author
         // picked in the first place; toISOString would shift it by the offset.
-        const d = new Date(d.poll().ends.at * 1000);
+        const when = new Date(d.poll().ends.at * 1000);
         const pad = (n) => String(n).padStart(2, '0');
         custom.value =
-          d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
-          'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+          when.getFullYear() + '-' + pad(when.getMonth() + 1) + '-' + pad(when.getDate()) +
+          'T' + pad(when.getHours()) + ':' + pad(when.getMinutes());
       }
       custom.addEventListener('change', () => {
         const at = custom.value ? Math.floor(new Date(custom.value).getTime() / 1000) : 0;
