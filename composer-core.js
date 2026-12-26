@@ -2390,7 +2390,23 @@ window.SidecarCore = (function () {
     });
   }
 
-  function renderNoteText(container, text, maxLen) {
+  // A picture or video the reader has not asked for: a button in its place, and nothing fetched
+  // until it is pressed. `shown` remembers what was opened, so a redraw keeps it open.
+  function heldMedia(url, isVideo, make, shown) {
+    if (shown.has(url)) return make();
+    const b = h('button', { className: 'note-media-held', type: 'button', textContent: isVideo ? t('Show video') : t('Show image'), title: url });
+    b.addEventListener('click', () => {
+      shown.add(url);
+      const el = make();
+      el.tabIndex = -1; // the button had the focus, and it is going
+      b.replaceWith(el);
+      el.focus({ preventScroll: true });
+    });
+    return b;
+  }
+
+  // `held`: see renderNotePreview.
+  function renderNoteText(container, text, maxLen, { held = null } = {}) {
     // The line and paragraph separators some apps write in place of a newline: Chrome draws
     // nothing for them, so the words either side ran together. For drawing only.
     text = String(text || '').replace(/[\u2028\u2029]/g, '\n');
@@ -2438,16 +2454,16 @@ window.SidecarCore = (function () {
           const im = document.createElement('img');
           im.className = 'note-media';
           im.referrerPolicy = 'no-referrer';
-          im.src = url;
-          pushBlock(im);
+          const load = () => { im.src = url; return im; };
+          pushBlock(held ? heldMedia(url, false, load, held) : load());
         } else if (VID_EXT.test(url)) {
           const v = document.createElement('video');
           v.className = 'note-media';
           v.controls = true;
           // Same host-privacy reason the img branch gives: no referrer to media hosts.
           v.referrerPolicy = 'no-referrer';
-          v.src = url;
-          pushBlock(v);
+          const load = () => { v.src = url; return v; };
+          pushBlock(held ? heldMedia(url, true, load, held) : load());
         } else {
           const a = document.createElement('a');
           a.href = url; a.target = '_blank'; a.rel = 'noreferrer noopener';
@@ -8907,7 +8923,10 @@ window.SidecarCore = (function () {
     return h('code', { className: 'note-code-inline', textContent: String(raw).slice(1, -1) });
   }
 
-  function renderNotePreview(container, text) {
+  // `held`, a Set, is for text somebody else wrote and nobody has agreed to yet (an approval
+  // card): fetching its pictures, or a preview of its links, would tell whoever wrote it that
+  // the card is open, and from where. Pictures wait behind a button and links stay links.
+  function renderNotePreview(container, text, { held = null } = {}) {
     text = String(text || '').replace(/[\u2028\u2029]/g, '\n'); // as renderNoteText
     const mentions = [];
     const embeds = [];
@@ -8954,22 +8973,23 @@ window.SidecarCore = (function () {
               if (src) { im.src = src; return; }
               im.replaceWith(h('p', { className: 'hint staged-missing', textContent: STAGED_MISSING_THUMB() }));
             });
-          } else im.src = url;
-          pushBlock(im);
+          }
+          const load = () => { im.src = url; return im; };
+          pushBlock(stagedId ? im : held ? heldMedia(url, false, load, held) : load());
         } else if (VID_EXT.test(url)) {
           const v = document.createElement('video');
           v.className = 'note-media';
           v.controls = true;
           // Same host-privacy reason the img branch gives: no referrer to media hosts.
           v.referrerPolicy = 'no-referrer';
-          v.src = url;
-          pushBlock(v);
+          const load = () => { v.src = url; return v; };
+          pushBlock(held ? heldMedia(url, true, load, held) : load());
         } else {
           const a = document.createElement('a');
           a.href = url; a.target = '_blank'; a.rel = 'noreferrer noopener';
           a.textContent = url;
           container.append(a);
-          if (url.startsWith('https://')) {
+          if (url.startsWith('https://') && !held) {
             const card = document.createElement('a');
             card.className = 'link-card loading';
             card.textContent = t('Loading preview…');
@@ -9008,7 +9028,7 @@ window.SidecarCore = (function () {
     }
     flushText(text.slice(last));
     resolveMentions(mentions);
-    resolveEmbeds(embeds);
+    resolveEmbeds(embeds, held);
   }
 
   function embedRef(d) {
@@ -9074,7 +9094,7 @@ window.SidecarCore = (function () {
     return rest.length ? ask(rest) : null;
   }
 
-  async function resolveEmbeds(embeds) {
+  async function resolveEmbeds(embeds, held) {
     for (const { el, ref } of embeds) {
       const ev = await findEvent(ref);
       if (!ev) {
@@ -9083,7 +9103,7 @@ window.SidecarCore = (function () {
         el.textContent = t('nostr event (not found)');
         continue;
       }
-      renderEmbedCard(el, ev);
+      renderEmbedCard(el, ev, held);
     }
   }
 
@@ -9124,7 +9144,7 @@ window.SidecarCore = (function () {
     return h('div', { className: 'article-face' + (compact ? ' is-compact' : '') }, kids);
   }
 
-  function renderEmbedCard(el, ev) {
+  function renderEmbedCard(el, ev, held) {
     el.classList.remove('loading');
     el.textContent = '';
     const av = h('span', { className: 'embed-av' });
@@ -9139,12 +9159,13 @@ window.SidecarCore = (function () {
     ]);
     const face = articleFace(ev);
     if (face) {
+      if (held) face.image = '';
       el.append(head, articleFaceEl(face, false));
     } else {
       const titleTag = (ev.tags || []).find((t) => t[0] === 'title');
       const text = (titleTag && titleTag[1]) || ev.content || '';
       const body = h('div', { className: 'embed-body' });
-      renderNoteText(body, text, 280);
+      renderNoteText(body, text, 280, { held });
       el.append(head, body);
     }
     deps.fetchPreviewProfile(ev.pubkey).then((p) => {

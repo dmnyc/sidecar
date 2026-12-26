@@ -34763,12 +34763,13 @@
     const LABEL = { formatted: t('Formatted'), raw: t('Raw'), json: 'JSON' };
     let mode = modes[0];
     let expanded = false;
+    const shownMedia = new Set(); // pictures load when asked for: see renderNotePreview
 
     const view = document.createElement('div');
     const paintView = () => {
       view.className = 'evpreview' + (expanded ? '' : ' clamped') + (mode === 'formatted' ? '' : ' mono') + (mode === 'formatted' && parsed ? ' ev-fields' : '') + (mode === 'formatted' && said ? ' ev-summary' : '') + (mode === 'formatted' && react ? ' ev-reaction' : '');
       view.innerHTML = '';
-      if (mode === 'formatted') { if (parsed) renderApprovalFields(view, parsed); else if (said) view.textContent = said; else if (react) renderReaction(view, react); else renderNotePreview(view, noteTextForEvent(ev)); }
+      if (mode === 'formatted') { if (parsed) renderApprovalFields(view, parsed); else if (said) view.textContent = said; else if (react) renderReaction(view, react); else renderNotePreview(view, noteTextForEvent(ev), { held: shownMedia }); }
       else if (mode === 'json') view.textContent = eventJson();
       else view.textContent = raw;
     };

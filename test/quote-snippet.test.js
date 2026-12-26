@@ -129,7 +129,7 @@ vm.runInContext(
   lift(/const IMG_EXT = [^;]+;/, 'IMG_EXT') + '\n' +
   lift(/const VID_EXT = [^;]+;/, 'VID_EXT') + '\n' +
   lift(/const PREVIEW_RE = [^;]+;/, 'PREVIEW_RE') + '\n' +
-  lift(/  function renderNoteText\(container, text, maxLen\) \{[\s\S]*?\n  \}/, 'renderNoteText') + '\n' +
+  lift(/  function renderNoteText\(container, text, maxLen, \{ held = null \} = \{\}\) \{[\s\S]*?\n  \}/, 'renderNoteText') + '\n' +
   'globalThis.renderNoteText = renderNoteText;',
   rctx
 );
