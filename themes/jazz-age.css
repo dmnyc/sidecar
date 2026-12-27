@@ -140,9 +140,6 @@
   --float-shadow-strong: rgba(0, 0, 0, 0.75);
 }
 
-[data-theme="jazz-age"] .sk {
-  background-image: linear-gradient(100deg, var(--velvet-1) 30%, var(--hover-medium) 50%, var(--velvet-1) 70%);
-}
 [data-theme="jazz-age"] ::selection {
   background: var(--mention-bg);
   color: var(--text);
@@ -286,6 +283,11 @@
   border-color: rgba(224, 50, 75, 0.7);
   box-shadow: 0 0 0 1px rgba(224, 50, 75, 0.35), 0 0 16px rgba(224, 50, 75, 0.25);
 }
+[data-theme="jazz-age"] .account-stats {
+  background: rgba(22, 16, 14, 0.92);
+  border-color: rgba(224, 50, 75, 0.7);
+  box-shadow: 0 0 0 1px rgba(224, 50, 75, 0.35), 0 0 16px rgba(224, 50, 75, 0.25);
+}
 [data-theme="jazz-age"] .wallet-card {
   background:
     radial-gradient(120% 90% at 50% 0%, rgba(224, 50, 75, 0.10), transparent 60%),
@@ -326,23 +328,16 @@
      never reach a neighbor's face (test/theme-glyph-shadows.test.js). */
   text-shadow: 0 0 18px rgba(255, 120, 70, 0.35);
 }
-/* The compact card and the pinned bar carry the same staff at their smaller figures:
+/* The compact card carries the same staff at its smaller figure:
    lines 5.5px apart in a 22px staff, and the same band behind each digit, in the color
    of the surface the figure sits on so the band cannot show. */
-[data-theme="jazz-age"] .wallet-card.compact .wallet-balance,
-[data-theme="jazz-age"] .pinned-balance-amt {
+[data-theme="jazz-age"] .wallet-card.compact .wallet-balance {
   padding: 0 0.5em;
   background:
     linear-gradient(rgba(243, 231, 207, 0.55), rgba(243, 231, 207, 0.55)) left center / 1.5px 22px no-repeat,
     linear-gradient(rgba(243, 231, 207, 0.55), rgba(243, 231, 207, 0.55)) right 4px center / 1.5px 22px no-repeat,
     linear-gradient(rgba(243, 231, 207, 0.55), rgba(243, 231, 207, 0.55)) right center / 2.5px 22px no-repeat,
     repeating-linear-gradient(180deg, rgba(243, 231, 207, 0.38) 0 1px, transparent 1px 5.25px) center / 100% 22px no-repeat;
-}
-[data-theme="jazz-age"] .pinned-balance { background: #16110F; }
-[data-theme="jazz-age"] .pinned-balance-amt .bal-glyph {
-  display: inline-block;
-  padding: 0 0.03em;
-  background: linear-gradient(#16110F, #16110F) center / 100% 0.6em no-repeat;
 }
 
 /* THE NEW BALANCE IS PLAYED: each digit jumps and lands, one after another, like notes

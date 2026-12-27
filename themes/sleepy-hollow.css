@@ -122,7 +122,6 @@
 
 /* The rules that set tabular figures of their own. Naming tabular-nums resets the figure
    style, so each restates lining alongside it. */
-[data-theme="sleepy-hollow"] .pinned-balance-amt,
 [data-theme="sleepy-hollow"] .relax-status-time {
   font-variant-numeric: lining-nums tabular-nums;
 }

@@ -404,8 +404,8 @@ function logActivity(entry) {
 const SETTINGS_SYNC_KEY = 'sidecar_settings_sync';
 const SYNCED_APP_SETTING_KEYS = new Set([
   'language', 'seasonalOffers', 'reduceBalanceMotion', 'onThisDay', 'literaryQuotes', 'zapFlash',
-  'fiatCurrency', 'fiatDisabled', 'hideBalances', 'autoHideBalances', 'pinBalanceBar',
-  'overviewBalance', 'zapPictures', 'largeSendSats', 'btcSweep', 'customClients', 'reuseClientTab', 'showPayButton',
+  'fiatCurrency', 'fiatDisabled', 'hideBalances', 'autoHideBalances',
+  'walletCard', 'zapPictures', 'largeSendSats', 'btcSweep', 'customClients', 'reuseClientTab', 'showPayButton',
   'payPillAnywhere', 'weblnTakeover', 'composeInTab', 'composeLarge', 'replyMode', 'replyInOverlay',
   'noteCountdown', 'noteCountdownSecs', 'showClientTag', 'videoImeta', 'imageBlurhash',
   'muteReasonPrompt', 'liveVideoEnabled', 'autoLockMinutes', 'confirmDataSync', 'relaxPerAccount',

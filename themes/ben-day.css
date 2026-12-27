@@ -154,10 +154,6 @@
   --float-shadow-strong: rgba(17, 17, 17, 0.30);
 }
 
-/* Skeleton shimmer is built for dark surfaces. */
-[data-theme="ben-day"] .sk {
-  background-image: linear-gradient(100deg, var(--bg-2) 30%, var(--hover-medium) 50%, var(--bg-2) 70%);
-}
 [data-theme="ben-day"] .tx-icon.out {
   color: var(--warn);
   background: rgba(var(--warn-rgb), 0.10);
@@ -194,9 +190,9 @@
 [data-theme="ben-day"] .relax-status-x:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .nip65-dot:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .relay-check-dot:not(.theme-card):not(.theme-card *),
-[data-theme="ben-day"] .wallet-pin:not(.theme-card):not(.theme-card *),
+[data-theme="ben-day"] .wallet-units-btn:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .wallet-chart-btn:not(.theme-card):not(.theme-card *),
-[data-theme="ben-day"] .pinned-balance-btn:not(.theme-card):not(.theme-card *),
+[data-theme="ben-day"] .account-wallet-btn:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .npub-qr-face:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .sk-avatar:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .profile-avatar:not(.theme-card):not(.theme-card *),
@@ -309,28 +305,6 @@
 [data-theme="ben-day"] .tabs {
   background: #FFFFFF;
   border-bottom: 2px solid #111111;
-}
-/* The pinned balance bar is a strip cut from the wallet card: the same splash art, its
-   middle band showing at this height, the buttons as white discs with the keyline, and
-   the figure lettered the way the card's is. */
-[data-theme="ben-day"] .pinned-balance {
-  background: #FFB31E url(ben-day-card.svg) center / cover no-repeat;
-  border-bottom: 3px solid #111111;
-  box-shadow: none;
-}
-[data-theme="ben-day"] .pinned-balance-btn {
-  background: #FFFFFF;
-  border: 2px solid #111111;
-  color: #111111;
-}
-[data-theme="ben-day"] .pinned-balance-btn:hover { background: #FFD400; color: #111111; }
-[data-theme="ben-day"] .pinned-balance-amt {
-  color: #FFFFFF;
-  letter-spacing: 0.04em;
-  filter:
-    drop-shadow(0.07em 0 0 #111111) drop-shadow(-0.07em 0 0 #111111)
-    drop-shadow(0 0.07em 0 #111111) drop-shadow(0 -0.07em 0 #111111)
-    drop-shadow(0.09em 0.09em 0 #C8102E);
 }
 /* The activity log's kind icon: a small tile, keylined like every panel, with its icon
    in the blue plate on the white-into-cream placeholder (5.68:1 at the cream end). */
@@ -508,7 +482,7 @@
 }
 [data-theme="ben-day"] .wallet-card .wallet-eye,
 [data-theme="ben-day"] .wallet-card .wallet-refresh,
-[data-theme="ben-day"] .wallet-card .wallet-pin,
+[data-theme="ben-day"] .wallet-card .wallet-units-btn,
 [data-theme="ben-day"] .wallet-card .wallet-chart-btn {
   color: #111111;
   background: #FFFFFF;
@@ -516,7 +490,7 @@
 }
 [data-theme="ben-day"] .wallet-card .wallet-eye:hover,
 [data-theme="ben-day"] .wallet-card .wallet-refresh:hover,
-[data-theme="ben-day"] .wallet-card .wallet-pin:hover,
+[data-theme="ben-day"] .wallet-card .wallet-units-btn:hover,
 [data-theme="ben-day"] .wallet-card .wallet-chart-btn:hover {
   color: #111111;
   background: #FFD400;
@@ -527,8 +501,7 @@
    slanted oval. Here they are true circles, "●" in the UI face, at a size that sits in
    the figure's line; they keep the figure's lettering (white, outline, red offset),
    since that comes from the filter on the element they belong to. */
-[data-theme="ben-day"] .balances-hidden .wallet-balance::after,
-[data-theme="ben-day"] .balances-hidden .pinned-balance-amt::after {
+[data-theme="ben-day"] .balances-hidden .wallet-balance::after {
   content: '●●●●';
   font-family: var(--font-ui);
   font-size: 0.62em;
@@ -893,11 +866,19 @@
    as panels of their own with heavy black gutters between them, the way a page is
    ruled. Counts in Bangers, their labels in the caption hand, the icons over them in
    the red plate. */
+/* The active account's card goes on: the row's cream and its red plate carry down through the
+   wallet to the black strip, and the figures below are white. */
+[data-theme="ben-day"] .item.item-active:has(+ .account-stats) { border-bottom: 0; } /* the border above sets all four */
 [data-theme="ben-day"] .account-stats {
   background: #FFFFFF;
-  border: 2.5px solid #111111;
-  box-shadow: 4px 4px 0 #111111;
+  border: 3px solid #111111;
+  border-top: 0;
+  box-shadow: 4px 0 0 #C8102E, 4px 4px 0 #C8102E;
 }
+[data-theme="ben-day"] .account-wallet { margin-inline: 0; padding-inline: 13px; background: #FFF4C2; border-top: 2px solid #111111; }
+[data-theme="ben-day"] .account-wallet-btn { background: #FFFFFF; border: 2px solid #111111; color: #111111; }
+[data-theme="ben-day"] .account-wallet-btn:hover { background: #FFD400; color: #111111; }
+[data-theme="ben-day"] .account-stats-head { margin-inline: 0; border-top: 0; }
 [data-theme="ben-day"] .account-stats-toggle {
   padding: 7px 12px 5px;
   /* Black with yellow lettering, not yellow: the active account row directly above it
@@ -910,20 +891,12 @@
   letter-spacing: 0.04em;
 }
 /* The rule under the strip belongs to the whole strip, not the title in it: on the title it
-   made the title 2px taller only while open, and the refresh beside it, centered on that
-   height, dropped a pixel every time Overview opened. */
+   made the title 2px taller only while open. */
 [data-theme="ben-day"] .account-stats:not(.collapsed) .account-stats-head {
   border-bottom: 2.5px solid #111111;
 }
 [data-theme="ben-day"] .account-stats-toggle:hover { color: #FFFFFF; background: #111111; }
-/* The refresh beside the title sits in the same black strip, lettered yellow like the title,
-   not on a white chip of panel at the strip's end. Its keyboard ring is yellow and drawn
-   inside the button, since a black ring vanishes on the strip and one outside it boxes the
-   button off from the strip it belongs to. */
 [data-theme="ben-day"] .account-stats-head { background: #111111; }
-[data-theme="ben-day"] .account-stats-refresh { color: #FFD400; }
-[data-theme="ben-day"] .account-stats-refresh:hover { color: #FFFFFF; }
-[data-theme="ben-day"] .account-stats-refresh:focus-visible { outline-color: #FFD400; outline-offset: -3px; }
 [data-theme="ben-day"] .account-stats-body { padding-top: 10px; }
 [data-theme="ben-day"] .account-stat-grid {
   gap: 2.5px;
@@ -949,15 +922,11 @@
 }
 [data-theme="ben-day"] .account-stat-id { border-top-color: rgba(17, 17, 17, 0.25); }
 [data-theme="ben-day"] .account-stat-ic { color: #111111; }
-[data-theme="ben-day"] .account-stats-link {
-  width: fit-content;
-  margin: 8px auto 6px;
-  padding: 5px 12px;
-  background: #FFF4C2;
-  border: 2px solid #111111;
-  color: #111111;
-}
-[data-theme="ben-day"] .account-stats-link:hover { background: #FFD400; }
+/* On the black strip with the title, in white to its yellow. The ring is drawn inside it, since
+   a black one vanishes there. */
+[data-theme="ben-day"] .account-stats-link { padding-inline-end: 12px; color: #FFFFFF; }
+[data-theme="ben-day"] .account-stats-link:hover { color: #FFD400; }
+[data-theme="ben-day"] .account-stats-link:focus-visible { outline-color: #FFD400; outline-offset: -3px; }
 
 /* ---- THE REST OF THE FIELD --------------------------------------------------------
    Found by sweeping every page for text whose nearest opaque surface was the body: each
@@ -1220,7 +1189,7 @@
 [data-theme="ben-day"] .ln-recipient-tag,
 [data-theme="ben-day"] .wallet-quickstart,
 [data-theme="ben-day"] .rizful-code,
-[data-theme="ben-day"] .wallet-backup-card,
+[data-theme="ben-day"] .wallet-manage-row,
 [data-theme="ben-day"] .preset-chip,
 [data-theme="ben-day"] .reload-banner-x,
 [data-theme="ben-day"] .secret-box,

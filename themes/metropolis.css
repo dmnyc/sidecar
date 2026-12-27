@@ -50,7 +50,7 @@
 
   /* How far this theme's display face has to move to sit optically centered, in em.
      A property of the FACE, not of any one widget: read by the relax countdown ring
-     and by the pinned balance bar, both of which center a figure set at line-height 1
+     and by the wallet balance, both of which center a figure set at line-height 1
      and so center the box rather than the ink.
 
      MEASURED, not guessed: the digits' ink box against the em box at line-height 1,
@@ -221,10 +221,6 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
     inset 0 0 0 1px var(--btn-lav-ring),
     0 8px 22px var(--btn-lav-shadow);
-}
-/* longhand background-image keeps the shimmer's background-size intact */
-[data-theme="metropolis"] .sk {
-  background-image: linear-gradient(100deg, var(--velvet-1) 30%, rgba(168, 132, 60, 0.16) 50%, var(--velvet-1) 70%);
 }
 [data-theme="metropolis"] input,
 [data-theme="metropolis"] textarea {

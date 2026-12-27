@@ -347,8 +347,7 @@ html[data-theme="brownstone"] body.compose-page {
    See --airmail-field in themes/par-avion.css.
 
    The band is var(--airmail-band) from themes/par-avion.css, the same declaration the
-   wallet card, the pinned bar and the picker card wear. Four consumers now, one
-   printing. The bottom edge is deliberately bare: it is where the map runs off.
+   wallet card and the picker card wear. Three consumers, one printing. The bottom edge is deliberately bare: it is where the map runs off.
 
    THE MAP RUNS FROM THE TOP BAR TO THE FLOOR. `auto calc(100% - var(--top-chrome))`
    sizes it against the viewport minus the height of the bar, so both of its own edges

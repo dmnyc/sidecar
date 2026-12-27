@@ -101,6 +101,7 @@ const one = (root, cls) => root.querySelector('.' + cls);
 function drawerHarness(over = {}) {
   const s = {
     unseen: 0,
+    now: Date.now(),
     nip65: { read: ['wss://r1'], write: [] },
     only: false,
     bootstrap: ['wss://b1', 'wss://b2'],
@@ -133,7 +134,6 @@ function drawerHarness(over = {}) {
     seedBaseline: () => {},
     poolQueryAnswered: async (...a) => { asked.push('follows'); return s.followRead(...a); },
     readRelayUrls: async () => ['wss://x'],
-    accountStatsOpen: () => true,
     notifUnseenCount: () => s.unseen,
     getNip65: async (_pk, opts) => { nip65Calls.push(opts || {}); return s.nip65; },
     nip65OnlyFor: async () => s.only,
@@ -146,17 +146,19 @@ function drawerHarness(over = {}) {
     nwcBackupState: () => s.backup(),
     NWC_BACKUP_LABEL: { unknown: () => 'Couldn’t check' },
     openExtensionPage: () => {},
-    overviewBalance: false,
-    pinBalanceBar: false,
-    paintOverviewBalance: () => {},
     accountStatsSync: null,
     overviewOnline: null,
+    overviewTick: null,
+    overviewSyncedAt: new Map(),
+    OVERVIEW_SYNC_MS: 5 * 60 * 1000,
+    Date: { now: () => s.now },
     statsCollapsedForPlayer: false,
     accountStatsExpanded: null,
     PK,
   };
   const names = Object.keys(deps);
   const body = [
+    'const accountStatsOpen = () => accountStatsExpanded !== false;',
     'const _reg = (() => {',
     registryChunk,
     'return { registerFollowRepainter, repaintFollowCounts, followCountRepainters };',
@@ -165,15 +167,16 @@ function drawerHarness(over = {}) {
     lift(/function setWaiting\(el, text, waiting\) \{[\s\S]*?\n  \}/, 'setWaiting'),
     liftFn('async function getFollowCount('),
     liftFn('function buildAccountStats('),
-    'return { drawer: buildAccountStats(PK), repaintFollowCounts };',
+    'return { drawer: buildAccountStats(PK), repaintFollowCounts, tick: () => overviewTick && overviewTick() };',
   ].join('\n');
   // eslint-disable-next-line no-new-func
   const out = new Function(...names, body)(...names.map((n) => deps[n]));
   root.append(out.drawer);
-  return { drawer: out.drawer, s, asked, nip65Calls, cache: deps.followCountCache, root, one: (c) => one(out.drawer, c), repaint: out.repaintFollowCounts };
+  return { drawer: out.drawer, s, asked, nip65Calls, cache: deps.followCountCache, root, one: (c) => one(out.drawer, c), doc, tick: out.tick, repaint: out.repaintFollowCounts };
 }
 
-const refreshBtn = (d) => one(d.drawer, 'account-stats-refresh');
+const toggle = (d) => one(d.drawer, 'account-stats-toggle').click();
+const reopen = async (d) => { await toggle(d); return toggle(d); };
 
 test('HARNESS: the drawer builds and loads its three numbers', async () => {
   const d = drawerHarness();
@@ -192,11 +195,81 @@ test('THE REFRESH REACHES THE RELAYS, NOT THE FIVE-MINUTE CACHE', async () => {
     answered: true,
     events: [{ pubkey: PK, created_at: 2, tags: [['p', 'b'.repeat(64)], ['p', 'c'.repeat(64)], ['p', 'd'.repeat(64)]] }],
   });
-  await refreshBtn(d).click();
+  await reopen(d);
   await settle();
-  assert.deepEqual(d.asked, ['follows', 'follows'], 'pressing refresh asks the relays again');
+  assert.deepEqual(d.asked, ['follows', 'follows'], 'opening again asks the relays again');
   const num = d.drawer.querySelectorAll('account-stat-num')[0];
   assert.equal(num.textContent, '3', 'and the figure moves to what they said');
+});
+
+test('OPENING BY HAND ASKS THE RELAYS AGAIN, CLOSING DOES NOT', async () => {
+  const d = drawerHarness();
+  await settle();
+  assert.equal(d.asked.length, 1, 'drawn open, it reads once');
+  await toggle(d);
+  await settle();
+  assert.equal(d.asked.length, 1, 'closing reads nothing');
+  await toggle(d);
+  await settle();
+  assert.equal(d.asked.length, 2, 'opening reads again');
+  assert.equal(d.nip65Calls.at(-1).force, true, 'past the cache');
+});
+
+test('OPEN AND IN VIEW, IT READS AGAIN EVERY FIVE MINUTES; FOLDED OR HIDDEN, NEVER', async () => {
+  const MIN = 60 * 1000;
+  const d = drawerHarness();
+  await settle();
+  const later = async (ms) => { d.s.now += ms; await d.tick(); await settle(); return d.asked.length; };
+  assert.equal(await later(4 * MIN), 1, 'not before the time');
+  assert.equal(await later(MIN), 2);
+  assert.equal(await later(MIN), 2, 'and then waits again');
+  await toggle(d);
+  assert.equal(await later(20 * MIN), 2, 'folded, it asks for nothing');
+  await toggle(d); await settle();
+  assert.equal(d.asked.length, 3);
+  d.doc.visibilityState = 'hidden';
+  assert.equal(await later(20 * MIN), 3, 'nor while the panel is hidden');
+  d.doc.visibilityState = 'visible';
+  assert.equal(await later(0), 4, 'back in view, it catches up');
+  d.drawer.offsetParent = null;
+  assert.equal(await later(20 * MIN), 4, 'nor from another tab');
+});
+
+test('EVERY VALUE PULSES UNTIL IT ARRIVES, AND NONE WAITS FOR ANOTHER', async () => {
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const d = drawerHarness({ nwc: { has: true }, profile: { content: { lud16: 'me@example.org' } }, followRead: () => gate.then(() => ({ answered: true, events: [] })) });
+  const waits = () => d.drawer.querySelectorAll('wait-bar').length;
+  assert.ok(waits() >= 5, 'a cell was left blank: ' + waits());
+  await settle();
+  assert.equal(waits(), 1, 'only the count is still out');
+  assert.equal(d.drawer.querySelectorAll('account-stat-id-val')[1].textContent, 'me@example.org');
+  release();
+  await settle();
+  assert.equal(waits(), 0);
+});
+
+test('READING AGAIN BLANKS NOTHING, AND A FAILED READ TAKES NOTHING AWAY', async () => {
+  const d = drawerHarness({ nwc: { has: true }, profile: { content: { lud16: 'me@example.org' } } });
+  await settle();
+  const lud = d.drawer.querySelectorAll('account-stat-id-val')[1];
+  const wallet = d.one('wallet-status');
+  const before = [lud.textContent, wallet.textContent];
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  d.s.profileFn = () => gate.then(() => null);
+  d.s.backup = async () => { await gate; return { state: 'missing' }; };
+  await reopen(d);
+  await settle();
+  assert.deepEqual([lud.textContent, wallet.textContent], before, 'while it reads');
+  release();
+  await settle();
+  assert.equal(lud.textContent, 'me@example.org', 'no answer is not an empty answer');
+  assert.equal(wallet.textContent, 'Not backed up', 'a real change is painted');
+  d.s.backup = async () => ({ state: 'current' });
+  await reopen(d);
+  await settle();
+  assert.equal(wallet.textContent, 'Backed up to relays');
 });
 
 test('ALERTS: a dimmed zero does not stay dim once there is something unseen', async () => {
@@ -205,7 +278,7 @@ test('ALERTS: a dimmed zero does not stay dim once there is something unseen', a
   const notif = d.drawer.querySelectorAll('account-stat-num')[1];
   assert.ok(notif.classList.contains('account-stat-dim'), 'zero unseen reads dim');
   d.s.unseen = 4;
-  await refreshBtn(d).click();
+  await reopen(d);
   await settle();
   assert.equal(notif.textContent, '4');
   assert.ok(!notif.classList.contains('account-stat-dim'), 'four unseen must not be dimmed');
@@ -220,7 +293,7 @@ test('RELAYS: a flagged or dimmed count is cleared when the next read has neithe
   // The user publishes a relay list; the refresh reads a healthy account.
   d.s.nip65 = { read: ['wss://r1', 'wss://r2'], write: ['wss://r1'] };
   d.s.only = false;
-  await refreshBtn(d).click();
+  await reopen(d);
   await settle();
   assert.equal(relays().textContent, '2');
   assert.ok(!relays().classList.contains('account-stat-warn'), 'a healthy count must not keep the warning color');
@@ -234,56 +307,61 @@ test('RELAYS: the tooltip of a past state does not outlive it', async () => {
   const block = d.drawer.querySelectorAll('account-stat-block')[2];
   assert.match(block.title, /bootstrap relays/i, 'the bootstrap run explains itself');
   d.s.nip65 = { read: ['wss://r1'], write: [] };
-  await refreshBtn(d).click();
+  await reopen(d);
   await settle();
   assert.ok(!block.title, 'a declared list must not keep the bootstrap explanation');
 });
 
-test('WALLET: two runs in flight leave one set of badges', async () => {
+test('WALLET: two runs in flight leave one badge', async () => {
   let release;
   const gate = new Promise((r) => { release = r; });
   const d = drawerHarness({ nwc: { has: true }, backup: async () => { await gate; return { state: 'current' }; } });
   await settle();
   // The first run is parked on its backup read; a second begins and parks too.
-  await refreshBtn(d).click();
+  await reopen(d);
   await settle();
   release();
   await settle();
   const wallet = d.drawer.querySelectorAll('wallet-status')[0];
   const badges = wallet.querySelectorAll('wallet-badge');
-  assert.equal(badges.length, 2, 'Connected + Backed up, once each: ' + wallet.textContent);
+  assert.equal(badges.length, 1, wallet.textContent);
+  assert.equal(wallet.textContent, 'Backed up to relays');
 });
 
 test('WALLET: refreshing a settled drawer repaints the cell, never appends', async () => {
   const d = drawerHarness({ nwc: { has: true } });
   await settle();
-  await refreshBtn(d).click();
+  await reopen(d);
   await settle();
-  await refreshBtn(d).click();
+  await reopen(d);
   await settle();
   const wallet = d.drawer.querySelectorAll('wallet-status')[0];
-  assert.equal(wallet.querySelectorAll('wallet-badge').length, 2, wallet.textContent);
+  assert.equal(wallet.querySelectorAll('wallet-badge').length, 1, wallet.textContent);
 });
 
-test('THE SPINNER CLEARS EVEN WHEN THE RE-RUN THROWS', async () => {
+test('A READ THAT THROWS DOES NOT STOP THE NEXT ONE', async () => {
   const d = drawerHarness();
   await settle();
   d.s.followRead = async () => { throw new Error('boom'); };
-  d.cache.clear();
-  await refreshBtn(d).click();
+  await reopen(d);
   await settle();
-  assert.ok(!refreshBtn(d).classList.contains('spinning'), 'the spinner is gone');
+  const before = d.asked.length;
+  await reopen(d);
+  assert.equal(d.asked.length - before, 1);
 });
 
-test('TWO PRESSES RACING RUN ONE RE-READ', async () => {
+test('OPENED TWICE WHILE THE FIRST READ IS STILL OUT, IT READS ONCE', async () => {
   const d = drawerHarness();
   await settle();
   const before = d.asked.length;
-  const a = refreshBtn(d).click();
-  const b = refreshBtn(d).click();
-  await Promise.all([a, b]);
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  d.s.followRead = async () => { await gate; return { answered: true, events: [] }; };
+  const presses = [toggle(d), toggle(d), toggle(d), toggle(d)]; // closed, open, closed, open
   await settle();
-  assert.equal(d.asked.length - before, 1, 'the second press while the first is in flight is ignored');
+  assert.equal(d.asked.length - before, 1);
+  release();
+  await Promise.all(presses);
 });
 
 test('IDENTITY: a slow read from an earlier run does not overwrite a newer one', async () => {
@@ -295,8 +373,8 @@ test('IDENTITY: a slow read from an earlier run does not overwrite a newer one',
   d.s.profileFn = () => (++n === 1
     ? gate.then(() => ({ content: { lud16: 'stale@example.org' } }))
     : Promise.resolve({ content: { lud16: 'fresh@example.org' } }));
-  await refreshBtn(d).click(); // run 1: its profile read is parked
-  await refreshBtn(d).click(); // run 2: answers at once
+  await reopen(d); // run 1: its profile read is parked
+  await reopen(d); // run 2: answers at once
   await settle();
   release();
   await settle();
@@ -304,13 +382,13 @@ test('IDENTITY: a slow read from an earlier run does not overwrite a newer one',
   assert.equal(lud.textContent, 'fresh@example.org', 'the late answer from the older run is discarded');
 });
 
-test('RELAYS: pressing refresh forces a live NIP-65 lookup instead of reading the cache', async () => {
+test('RELAYS: opening by hand forces a live NIP-65 lookup instead of reading the cache', async () => {
   const d = drawerHarness({ nip65: { read: ['wss://r1'], write: ['wss://r1'] } });
   await settle();
   assert.equal(d.nip65Calls.length, 1);
   assert.ok(!d.nip65Calls[0].force, 'initial open uses the normal cache');
-  await refreshBtn(d).click();
+  await reopen(d);
   await settle();
   assert.equal(d.nip65Calls.length, 2);
-  assert.equal(d.nip65Calls[1].force, true, 'manual refresh forces a relay re-read');
+  assert.equal(d.nip65Calls[1].force, true, 'opening by hand forces a relay re-read');
 });

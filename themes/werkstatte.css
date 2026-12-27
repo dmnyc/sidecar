@@ -86,7 +86,7 @@
 
   /* Rules are the ink thinned, never a shadow. Hoffmann draws an edge; he does not
      imply one. --border-rgb is the near-black so every hairline in the shared sheet —
-     the relax track, the skeleton shimmer, every divider — comes out of the same pot. */
+     the relax track, every divider — comes out of the same pot. */
   --border: rgba(21, 23, 28, 0.15);
   --border-strong: rgba(21, 23, 28, 0.30);
   --border-rgb: 21, 23, 28;
@@ -325,9 +325,9 @@
    buttons read as tiles when squared, and a status dot reads as a pixel. */
 [data-theme="werkstatte"] .nip65-dot:not(.theme-card):not(.theme-card *),
 [data-theme="werkstatte"] .relay-check-dot:not(.theme-card):not(.theme-card *),
-[data-theme="werkstatte"] .wallet-pin:not(.theme-card):not(.theme-card *),
+[data-theme="werkstatte"] .wallet-units-btn:not(.theme-card):not(.theme-card *),
 [data-theme="werkstatte"] .wallet-chart-btn:not(.theme-card):not(.theme-card *),
-[data-theme="werkstatte"] .pinned-balance-btn:not(.theme-card):not(.theme-card *),
+[data-theme="werkstatte"] .account-wallet-btn:not(.theme-card):not(.theme-card *),
 /* And the face in the middle of the npub QR. It is a face, and the round mask is also
    what separates it from the code's modules. */
 [data-theme="werkstatte"] .npub-qr-face:not(.theme-card):not(.theme-card *),

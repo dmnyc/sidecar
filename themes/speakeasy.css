@@ -15,7 +15,7 @@
 
   /* How far this theme's display face has to move to sit optically centered, in em.
      A property of the FACE, not of any one widget: read by the relax countdown ring
-     and by the pinned balance bar, both of which center a figure set at line-height 1
+     and by the wallet balance, both of which center a figure set at line-height 1
      and so center the box rather than the ink. See the note above the rule in
      styles.css for how the value is measured. */
   --display-ink-nudge: -0.04em;

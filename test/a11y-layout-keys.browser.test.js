@@ -140,7 +140,7 @@ test('at 320px wide the composer keeps every tab on screen, and help does not sc
   } finally { x.close(); }
 });
 
-test('with reduced motion, loading shimmer, the loading balance and the spinners stand still', opts, async (t) => {
+test('with reduced motion, loading shapes, the loading balance and the spinners stand still', opts, async (t) => {
   const x = await start(t);
   if (!x) return;
   try {
@@ -150,9 +150,9 @@ test('with reduced motion, loading shimmer, the loading balance and the spinners
     await sleep(200);
     const moving = await tab.evaluate(`(() => {
       const host = document.createElement('div');
-      host.innerHTML = '<div class="sk"></div><div class="wallet-balance loading">1</div><span class="recv-spinner"></span><span class="ac-spinner"></span>';
+      host.innerHTML = '<div class="sk"></div><div class="sk sk-avatar"></div><span class="wait-bar">…</span><div class="wallet-balance loading">1</div><span class="recv-spinner"></span><span class="ac-spinner"></span>';
       document.body.append(host);
-      const out = [...host.children].filter((el) => getComputedStyle(el).animationName !== 'none').map((el) => el.className);
+      const out = [...host.children].filter((el) => [null, '::before'].some((p) => getComputedStyle(el, p).animationName !== 'none')).map((el) => el.className);
       host.remove();
       return out;
     })()`);

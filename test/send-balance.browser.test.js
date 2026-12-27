@@ -9,6 +9,13 @@ const assert = require('node:assert/strict');
 const { startWithSites, sleep } = require('./helpers/sites.js');
 const { pretendWallet } = require('./helpers/wallet.js');
 
+// A bitcoin price without the network, for the figure in dollars.
+const answerPrices = `(() => {
+  const real = window.fetch;
+  window.fetch = async (url, init) => /price/.test(String(url)) && !String(url).startsWith('chrome-extension')
+    ? new Response(JSON.stringify({ USD: 100000, data: { amount: '100000' } }), { status: 200, headers: { 'content-type': 'application/json' } })
+    : real(url, init);
+})()`;
 const LINE = `document.querySelector('#modal .send-balance')`;
 const shown = `(!!${LINE} && ${LINE}.offsetParent !== null)`;
 const says = (n) => `${shown} && ${LINE}.textContent.replace(/\\D/g, '') === '${n}'`;
@@ -52,6 +59,16 @@ test('the Send sheet says what there is to send', { timeout: 120000 }, async (t)
     await sleep(400);
     await x.evaluate(`document.querySelector('.wallet-eye').click()`);
 
+    // The two-arrow button steps through the units, back to where it began.
+    const unit = `document.querySelector('.wallet-unit').textContent`;
+    await x.evaluate(`document.querySelector('.wallet-units-btn').click()`);
+    await x.waitFor(`${unit} === 'BTC'`, 5000);
+    await x.evaluate(answerPrices);
+    await x.evaluate(`document.querySelector('.wallet-units-btn').click()`);
+    await x.waitFor(`${unit} === 'USD'`, 5000);
+    await x.evaluate(`document.querySelector('.wallet-units-btn').click()`);
+    await x.waitFor(`${unit} === 'sats'`, 5000);
+
     // In BTC on the wallet card, still sats here, where the amounts are typed in sats.
     await x.evaluate(`document.querySelector('.wallet-balance').click()`);
     await x.waitFor(`document.querySelector('.wallet-unit').textContent === 'BTC'`, 5000);
@@ -59,14 +76,13 @@ test('the Send sheet says what there is to send', { timeout: 120000 }, async (t)
     assert.match(await x.evaluate(`${LINE}.textContent`), /^Balance: 60,000 sats$/);
     await x.evaluate(cancel);
 
-    // From the pinned bar, on another tab, before this wallet has ever answered: no figure, and
+    // From the active account's card, before this wallet has ever answered: no figure, and
     // no dash left behind once it is clear none is coming.
     w.silent = true;
-    await x.message({ type: 'SIDECAR_SET_SETTINGS', settings: { pinBalanceBar: true } });
     await x.reload();
     await x.evaluate(`document.querySelector('.tab[data-tab="accounts"]').click()`);
-    await x.waitFor(`document.getElementById('pinned-send').offsetParent`, 10000);
-    await x.evaluate(`document.getElementById('pinned-send').click()`);
+    await x.waitFor(`(document.querySelector('.account-wallet-btn') || {}).offsetParent`, 10000);
+    await x.evaluate(`document.querySelector('.account-wallet-btn').click()`);
     assert.match(await x.evaluate(`${LINE}.textContent`), /···/);
     w.silent = false;
     await x.waitFor(`!${shown} || ${says(60000)}`, 45000);

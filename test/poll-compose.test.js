@@ -317,52 +317,31 @@ test('TURNING A NOTE INTO A POLL RE-ASKS WHETHER IT CAN BE POSTED', () => {
 
 test('the waiting line reads as work, and cannot drift from its own shadow', () => {
   const css = fs.readFileSync(path.join(ROOT, 'styles.css'), 'utf8');
-  // ::before paints itself from attr(data-text), so the attribute has to exist and has to
-  // say what the element says. One writer sets both from the same argument, which is the
-  // only way the two can never disagree. h() cannot do it: Object.assign would make
-  // data-text a JS expando and attr() would find nothing.
   assert.match(bare, /function setWaiting\(el, text, waiting\)/);
   const fn = bare.slice(bare.indexOf('function setWaiting'));
   const set = fn.slice(0, fn.indexOf('\n  }'));
   assert.match(set, /el\.textContent = text;/);
-  assert.match(set, /el\.classList\.toggle\('t-shimmer', !!waiting\);/);
-  assert.match(set, /if \(waiting\) el\.dataset\.text = text;/);
-  assert.match(set, /else delete el\.dataset\.text;/, 'a landed value must stop sweeping');
-  assert.match(css, /content: attr\(data-text\)/);
+  assert.match(set, /el\.classList\.toggle\('wait-bar', !!waiting\);/);
 
   // THE RULE IS BY SHAPE, NOT BY SURFACE. A region with room for a line gets the shared
-  // spinner row; a value waiting in place, where a spinner does not fit beside it, shimmers.
+  // spinner row; a value waiting in place, where a spinner does not fit beside it, pulses.
   // These three are regions, so they take the row, and the row is what bookmarks uses too.
   for (const label of ['Looking for your polls…', 'Counting votes…', 'Fetching the poll…']) {
     assert.doesNotMatch(bare, new RegExp("textContent: '" + label + "'"), label + ' needs an indicator');
     assert.ok(bare.includes("waitingRow(t('" + label + "'))"), label + ' must use the shared row');
   }
-  // The count cell shimmers only while it is unknown, and is cleared when the value lands.
+  // The count cell pulses only while it is unknown, and is cleared when the value lands.
   //
   // `shown` rather than `known`, because the cell carries two different values now: a
   // running poll shows its vote total, a finished one shows the winner's share. One
   // setWaiting covers both, which is the point. A second call for the finished case would
-  // be a second thing to remember to turn off, and the shimmer guard in
+  // be a second thing to remember to turn off, and the guard in
   // loading-indicators.test.js would have been loosened to let it through.
   assert.match(bare, /const known = counts\.get\(ev\.id\);/);
   assert.match(bare, /const shown = past && win \? win\.share : known;/);
   assert.match(bare, /setWaiting\(h\('span', \{ className: 'poll-row-count' \}\), shown \|\| '…', !shown\)/);
-  assert.match(bare, /setWaiting\(cell, fresh\.get\(ev\.id\), false\)/, 'the landed count must stop sweeping');
-  assert.match(bare, /setWaiting\(cell, win\.share, false\)/, 'a late result must stop sweeping too');
-
-  // THE COLORS BELONG ON THE ELEMENT, NOT ON :root. A var() inside a custom property
-  // resolves against the element the property is declared on, and :root is where the themes
-  // set --muted and --text, so hoisting these would shimmer all twelve themes in whatever
-  // palette :root happened to hold.
-  const rule = css.slice(css.indexOf('.t-shimmer {'), css.indexOf('.t-shimmer::before'));
-  assert.match(rule, /--shimmer-base: var\(--muted\);/, 'the base color must inherit');
-  assert.match(rule, /--shimmer-highlight: var\(--text\);/, 'and so must the band');
-  const root = css.slice(css.indexOf(':root {'), css.indexOf('}', css.indexOf(':root {')));
-  assert.doesNotMatch(root, /--shimmer-/, 'no shimmer token may sit on :root');
-
-  // Required by the skill and by every other animation in this sheet.
-  const guard = css.slice(css.indexOf('.t-shimmer::before'));
-  assert.match(guard.slice(0, 900), /prefers-reduced-motion: reduce/);
+  assert.match(bare, /setWaiting\(cell, fresh\.get\(ev\.id\), false\)/, 'the landed count must stop pulsing');
+  assert.match(bare, /setWaiting\(cell, win\.share, false\)/, 'a late result must stop pulsing too');
 });
 
 test('A POLL YOU JUST POSTED IS ONE OF YOUR POLLS IMMEDIATELY', () => {

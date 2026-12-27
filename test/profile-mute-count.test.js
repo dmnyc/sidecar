@@ -38,7 +38,7 @@ function lift(decl) {
 function el() {
   const node = { textContent: '', attrs: {}, classes: new Set(), dataset: {} };
   node.removeAttribute = (k) => { delete node.attrs[k]; };
-  // setWaiting shimmers the number while it is unknown and clears that when it lands, so
+  // setWaiting pulses over the number while it is unknown and clears that when it lands, so
   // the stub has to carry a classList and a dataset for it to write to.
   node.classList = {
     toggle: (c, on) => (on ? node.classes.add(c) : node.classes.delete(c)),
@@ -57,7 +57,7 @@ function painter(muteSet) {
     readRelayUrls: async () => ['wss://one'],
   });
   vm.createContext(ctx);
-  // The real setWaiting, lifted rather than stubbed: whether the number stops shimmering
+  // The real setWaiting, lifted rather than stubbed: whether the number stops pulsing
   // when it lands is part of what this painter is responsible for.
   vm.runInContext(
     lift('function setWaiting(') + '\n' +
@@ -115,7 +115,7 @@ test('relays that say nothing leave a dash rather than a wrong zero', async () =
   );
   await ctx.out('me', num, label);
   assert.equal(num.textContent, '—', 'a failed fetch reports zero muted, which is a lie');
-  assert.equal(num.classList.contains('t-shimmer'), false, 'a dash is an answer and must stop sweeping');
+  assert.equal(num.classList.contains('wait-bar'), false, 'a dash is an answer and must stop pulsing');
 });
 
 test('thousands are grouped, like the follow count', async () => {

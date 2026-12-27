@@ -351,7 +351,7 @@ function buildBellPage() {
   const surfacePaymentFailure = () => {};
   const lightningStrike = () => {};
   const renderWallet = () => {};
-  const renderPinnedBalanceBar = () => {};
+  const accountWallet = { check() {}, paint() {} };
 
   ${lifted}
 

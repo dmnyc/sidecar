@@ -10,6 +10,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const { startExtension, CHROME } = require('./helpers/real-extension');
+const { pretendWallet } = require('./helpers/wallet.js');
 
 const opts = { skip: CHROME ? false : 'no Chrome found', timeout: 180000 };
 // Bech32 data only: its alphabet has no '1', so the last '1' is the separator.
@@ -41,12 +42,12 @@ const POPUP = { ask: '#ask', preview: '#preview', allow: '#allow', account: '#ac
 test('a 1 BTC invoice is refused: the page is told, nothing reaches the wallet, and a card says why', opts, async (t) => {
   const site = http.createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end('<!doctype html><p>shop'); });
   await new Promise((r) => site.listen(0, '127.0.0.1', r));
-  const walletRequests = [];
+  const w = pretendWallet('0a'.repeat(32));
   let x;
-  try { x = await startExtension({ relayOptions: { onEvent: (ev) => { if (ev && ev.kind === 23194) walletRequests.push(ev); } } }); } catch (e) { site.close(); if (e.skip) return t.skip(e.message); throw e; }
+  try { x = await startExtension({ relayOptions: { onEvent: (ev, relay) => w.onEvent(ev, relay) } }); } catch (e) { site.close(); if (e.skip) return t.skip(e.message); throw e; }
   try {
     await x.reload();
-    await x.message({ type: 'SIDECAR_SET_NWC', pubkey: x.me, connection: 'nostr+walletconnect://' + 'ab'.repeat(32) + '?relay=' + encodeURIComponent(x.relay.url) + '&secret=' + 'cd'.repeat(32) });
+    await x.message({ type: 'SIDECAR_SET_NWC', pubkey: x.me, connection: w.connection(x.relay.url, 'cd'.repeat(32)) });
     const page = await x.openPage(`http://127.0.0.1:${site.address().port}/`);
     await page.evaluate('new Promise((r) => { const t = setInterval(() => { if (window.webln) { clearInterval(t); r(true); } }, 50); })');
     const cardUp = () => x.waitFor(`!document.getElementById('view-approval').classList.contains('hidden')`, 10000);
@@ -54,7 +55,6 @@ test('a 1 BTC invoice is refused: the page is told, nothing reaches the wallet, 
     // Enable (no card once a wallet is connected), then ask for 1 BTC.
     await page.evaluate(`window.__r = []; window.webln.enable().then(() => window.__r.push('enabled'), (e) => window.__r.push('enable: ' + e.message))`, { wait: false });
     await until(async () => page.evaluate(`window.__r.includes('enabled')`));
-    walletRequests.length = 0;
     await page.evaluate(`window.webln.sendPayment('lnbc11${DATA}').then(() => window.__r.push('paid'), (e) => window.__r.push('pay: ' + e.message))`, { wait: false });
 
     // The page is told no at once, before anyone presses anything.
@@ -81,10 +81,12 @@ test('a 1 BTC invoice is refused: the page is told, nothing reaches the wallet, 
     assert.equal(pop.reject, 'Close');
     await popup.close().catch(() => {});
 
-    // Close puts it away. Nothing was asked of the wallet.
+    // Close puts it away. The wallet was asked for its balance, which the Accounts tab shows, and
+    // never to pay.
     await x.evaluate(`document.getElementById('approval-reject').click()`);
     await x.waitFor(`document.getElementById('view-approval').classList.contains('hidden')`, 8000);
-    assert.equal(walletRequests.length, 0, 'a request reached the wallet');
+    assert.ok(w.asked > 0, 'this wallet never heard from Sidecar, so it proves nothing');
+    assert.equal(w.paid.length, 0, 'a payment reached the wallet');
 
     // The next payment card is whole again on the reused card.
     await page.evaluate(`window.webln.sendPayment('lnbc2120n1${DATA}').then(() => 0, () => 0)`, { wait: false });

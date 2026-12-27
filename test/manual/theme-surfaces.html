@@ -121,7 +121,7 @@
     h('div', { className: 'wallet-balance', textContent: '21,000' }),
     h('div', { className: 'wallet-unit', textContent: 'sats' }),
   ]);
-  for (const [cls, ic] of [['wallet-refresh', 'refresh'], ['wallet-eye', 'eye'], ['wallet-pin', 'pin'], ['wallet-chart-btn', 'chart']]) {
+  for (const [cls, ic] of [['wallet-refresh', 'refresh'], ['wallet-eye', 'eye'], ['wallet-units-btn', 'arrows-swap'], ['wallet-chart-btn', 'chart']]) {
     const b = h('button', { className: cls, type: 'button', title: ic }); b.append(icon(ic)); card.append(b);
   }
   const tx = h('div', { className: 'item tx-row' }, [h('div', { className: 'tx-head' }, [
@@ -210,17 +210,13 @@
     h('p', { className: 'otd-text', textContent: 'The first issue of Life went on sale, with Margaret Bourke-White’s photograph of the Fort Peck Dam on the cover.' })])]);
   section('1.19', fold, spamRow, payCard, foot, otd);
 
-  // ---- 1.21.2: Overview's balance row, the Send sheet's balance and the clipboard card ----
-  const balRow = h('div', { className: 'account-stat-id' }, [h('div', { className: 'account-stat-id-val' }, [h('button', { type: 'button', className: 'overview-balance' }, [
-    h('span', { className: 'overview-balance-amt', textContent: '21,000' }), h('span', { className: 'overview-balance-unit', textContent: 'sats' })])])]);
-  balRow.prepend(icon('coins'), h('span', { textContent: 'Balance' }));
-  balRow.firstChild.classList.add('account-stat-ic');
+  // ---- 1.21.2: the Send sheet's balance and the clipboard card ----
   const sendBal = h('p', { className: 'send-balance', textContent: 'Balance: ' });
   sendBal.append(h('strong', { textContent: '21,000' }), ' sats');
   const clip = h('div', { className: 'toast settings-sync-notice clipboard-card show', role: 'status' }, [
     h('div', { className: 'settings-sync-notice-head' }, [icon('copy'), h('span', { className: 'settings-sync-notice-title', textContent: 'Secret key copied. Clear your clipboard after pasting.' })]),
     h('div', { className: 'settings-sync-notice-actions' }, [btn('ghost', 'Dismiss'), btn('secondary', 'Clear clipboard')])]);
-  section('1.21.2', balRow, sendBal, clip);
+  section('1.21.2', sendBal, clip);
 
   // ---- checks ----
   const SQUARE = ['werkstatte', 'ben-day', 'turnstile'];
@@ -233,7 +229,7 @@
     const probe = ['button.primary', 'button.secondary', 'button.danger', 'button.mini', '.compose-add', '.setting input[type=text]',
       '.setting select', '.item', '.wallet-card', '.wallet-refresh', '.emoji-picker', '.emoji-cell', '.compose-editor',
       '.bm-item', '.bm-delete-box', '.bm-title-menu', '.bm-unseen', '.stream-directory-actions .ghost', '.stream-directory-actions .icon-btn',
-      '.account-list-more', '.card', '.clipboard-card', '.overview-balance'];
+      '.account-list-more', '.card', '.clipboard-card'];
     for (const sel of probe) {
       for (const el of document.querySelectorAll(sel)) {
         const r = getComputedStyle(el).borderTopLeftRadius;

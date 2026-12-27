@@ -27,8 +27,8 @@ test('in German, the wallet badges are German and From holds only the name', opt
     await x.evaluate(tab('accounts'));
     await x.waitFor(`!!document.querySelector('.account-stats')`, 15000);
     if (await x.evaluate(`document.querySelector('.account-stats').classList.contains('collapsed')`)) await x.evaluate(`document.querySelector('.account-stats-toggle').click()`);
-    await x.waitFor(`document.querySelectorAll('.wallet-badge').length === 2`, 25000);
-    assert.deepEqual(await x.evaluate(`[...document.querySelectorAll('.wallet-badge')].map((b) => b.textContent)`), ['Verbunden', 'Nicht gesichert']);
+    await x.waitFor(`document.querySelectorAll('.wallet-badge').length === 1`, 25000);
+    assert.deepEqual(await x.evaluate(`[...document.querySelectorAll('.wallet-badge')].map((b) => b.textContent)`), ['Nicht gesichert']);
 
     await x.evaluate(tab('wallet'));
     await x.waitFor(`(document.querySelector('.tx-row .tx-name') || {}).textContent === 'Zap von daisy'`, 25000);

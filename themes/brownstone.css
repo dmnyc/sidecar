@@ -13,7 +13,7 @@
 
   /* How far this theme's display face has to move to sit optically centered, in em.
      A property of the FACE, not of any one widget: read by the relax countdown ring
-     and by the pinned balance bar, both of which center a figure set at line-height 1
+     and by the wallet balance, both of which center a figure set at line-height 1
      and so center the box rather than the ink. See the note above the rule in
      styles.css for how the value is measured. */
   --display-ink-nudge: 0.04em;
@@ -136,7 +136,6 @@ html[data-theme="brownstone"] .fab:not(:disabled):active {
 /* Raised brass numerals, with the regular serif outline preserved at every size.
    The numeral finish stays on glyph spans, independent of the privacy mask. */
 html[data-theme="brownstone"] .wallet-balance,
-html[data-theme="brownstone"] .pinned-balance-amt,
 html[data-theme="brownstone"] .countdown-num {
   font-family: 'Libre Caslon Display', 'Bitter', Georgia, serif;
   font-weight: 400;
@@ -145,12 +144,10 @@ html[data-theme="brownstone"] .countdown-num {
 html[data-theme="brownstone"] .wallet-balance {
   letter-spacing: 0.03em;
 }
-html[data-theme="brownstone"] .wallet-card.compact .wallet-balance,
-html[data-theme="brownstone"] .pinned-balance-amt {
+html[data-theme="brownstone"] .wallet-card.compact .wallet-balance {
   letter-spacing: 0.02em;
 }
 html[data-theme="brownstone"] .wallet-balance .bal-glyph,
-html[data-theme="brownstone"] .pinned-balance-amt .bal-glyph,
 html[data-theme="brownstone"] .countdown-num .bal-glyph {
   color: #d8b777;
   /* One highlight crosses the figure; --i places each glyph along the pass.
@@ -168,20 +165,17 @@ html[data-theme="brownstone"] .countdown-num .bal-glyph {
   margin: -0.1em 0 -0.3em;
 }
 html[data-theme="brownstone"] .wallet-balance,
-html[data-theme="brownstone"] .pinned-balance-amt,
 html[data-theme="brownstone"] .countdown-num {
   filter: drop-shadow(0.6px 1.3px 0.2px #17110b) drop-shadow(0 3px 2px #0008);
 }
-html[data-theme="brownstone"] .wallet-balance:hover,
-html[data-theme="brownstone"] .pinned-balance-amt:hover {
+html[data-theme="brownstone"] .wallet-balance:hover {
   filter: brightness(1.12) drop-shadow(0.6px 1.3px 0.2px #17110b) drop-shadow(0 3px 2px #0008);
 }
 
 /* Four static brass studs. Only wallet balance masks take this finish; transaction
    amounts and PIN fields keep their existing treatment. The hidden digits remain
    visibility:hidden beneath the separately painted, fixed-length mask. */
-html[data-theme="brownstone"] .balances-hidden .wallet-balance::after,
-html[data-theme="brownstone"] .balances-hidden .pinned-balance-amt::after {
+html[data-theme="brownstone"] .balances-hidden .wallet-balance::after {
   color: #d8b777;
   background: linear-gradient(180deg, #efd7a0 28%, #b38b4e 46%, #e8cb91 53%, #9b703e 72%);
   -webkit-background-clip: text;

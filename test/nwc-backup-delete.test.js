@@ -178,7 +178,7 @@ test('the confirmation warns, leads with the destructive button, and acts only o
   };
   vm.createContext(ctx);
   vm.runInContext(
-    lift(/function confirmDeleteNwcBackup\(onConfirm\)\s*\{[\s\S]*?\n  \}/, 'confirmDeleteNwcBackup') + '\nglobalThis.f = confirmDeleteNwcBackup;',
+    lift(/function confirmDeleteNwcBackup\(onConfirm, onCancel\)\s*\{[\s\S]*?\n  \}/, 'confirmDeleteNwcBackup') + '\nglobalThis.f = confirmDeleteNwcBackup;',
     ctx
   );
   ctx.f(() => { confirmed++; });

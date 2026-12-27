@@ -272,65 +272,6 @@ button, input, select, textarea { font-family: inherit; }
    three different apps. */
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* Shimmer text (transitions.dev #15), for a label waiting on relays. Two layers: the text
-   renders normally, and ::before duplicates it through attr(data-text), clips a sweeping
-   gradient to the same glyphs, and animates that gradient's position. Pure CSS, so there
-   is no state to toggle and nothing to clean up when the label is replaced.
-
-   The two colors are declared HERE rather than on :root, where the snippet puts them,
-   because :root is also where the themes set --muted and --text. A var() inside a custom
-   property resolves against the element the property is declared on, so hoisting these
-   would pin all twelve themes to whatever :root happened to hold. On the element they
-   inherit, which is also why this needs no per-theme rule to keep in step.
-
-   inline-block is what makes the box hug the glyphs, so the label is shrink-to-fit rather
-   than the full width of its row. */
-/* DOUBLED ON PURPOSE. A single class is (0,1,0) and loses to any rule that adds an
-   element, such as `.profile-stat strong` at (0,1,1). When it lost, the base colour stayed
-   at --text while the sweeping highlight is also --text: a bright band travelling across
-   an equally bright base, which is exactly as visible as nothing. Doubling the class makes
-   it (0,2,0) and wins without reaching for !important, and a utility that silently does
-   nothing on some surfaces is worse than one that is not there. */
-.t-shimmer.t-shimmer {
-  --shimmer-dur: 2000ms;
-  --shimmer-base: var(--muted);
-  --shimmer-highlight: var(--text);
-  --shimmer-band: 400%;
-  --shimmer-ease: linear;
-  position: relative;
-  display: inline-block;
-  color: var(--shimmer-base);
-}
-.t-shimmer.t-shimmer::before {
-  content: attr(data-text);
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image: linear-gradient(
-    90deg,
-    transparent          0%,
-    transparent         40%,
-    var(--shimmer-highlight) 50%,
-    transparent         60%,
-    transparent        100%
-  );
-  background-size: var(--shimmer-band) 100%;
-  background-repeat: no-repeat;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  animation: t-shimmer var(--shimmer-dur) var(--shimmer-ease) infinite;
-}
-@keyframes t-shimmer {
-  0%   { background-position: 100% 0; }
-  100% { background-position: 0% 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .t-shimmer.t-shimmer::before { animation: none !important; }
-}
-
 label { color: var(--muted); }
 
 input, select, textarea {
@@ -462,24 +403,32 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline-of
 .primary[aria-disabled="true"], .secondary[aria-disabled="true"] { opacity: 0.4; cursor: default; box-shadow: none; filter: none; }
 
 /* ===== profile (active account) ===== */
+/* SOMETHING ON ITS WAY, one look for all of it: a flat shape in the theme's own muted ink,
+   pulsing where the thing will be. .sk is a block of a page (the Profile skeleton below);
+   .wait-bar is a figure or a word in place, over its own "…", so it holds the line its text
+   will take and nothing moves when that arrives. It waits a moment before it shows, so a
+   quick answer does not blink. */
+.sk::before, .wait-bar::before {
+  background: color-mix(in srgb, var(--muted) 40%, transparent);
+  opacity: 0; animation: balance-pulse 1.2s ease-in-out 0.15s infinite;
+}
+/* Solid under its pulse, so neither the page's pattern nor the banner shows through. */
+.sk { position: relative; overflow: hidden; border-radius: 8px; background: var(--bg); }
+.sk::before { content: ''; position: absolute; inset: 0; }
+/* Doubled, to outrank a rule like .profile-stat strong and keep the "…" out of sight. */
+.wait-bar.wait-bar {
+  position: relative; display: inline-block; width: 28px; max-width: 100%;
+  color: transparent; -webkit-text-fill-color: transparent;
+}
+.wait-bar::before {
+  content: ''; position: absolute; inset-inline: 0; top: calc(50% - 4.5px); height: 9px; border-radius: 5px;
+}
+/* Still, with reduced motion: the shapes alone say it. */
+@media (prefers-reduced-motion: reduce) {
+  .sk::before, .wait-bar::before { animation: none; opacity: 0.7; }
+}
 /* profile loading skeleton (mirrors the centered layout) */
 .profile-skeleton { display: flex; flex-direction: column; align-items: center; }
-.sk {
-  /* The sweep was a hardcoded lavender — Speakeasy's, with no token behind it — so
-     every theme that did not override .sk by hand shimmered purple. Brownstone and
-     Nixie were the two that never did, which is a warm brown theme and a cold blue one
-     both sweeping violet. --border-rgb is the fix rather than a new token: :root holds
-     167, 139, 250 exactly, so Speakeasy is byte-identical, and every other theme
-     already declares its own. The remaining per-theme .sk rules still win where they
-     exist; they change the BASE as well as the sweep, so they are left alone. */
-  background: linear-gradient(100deg, var(--velvet-1) 30%, rgba(var(--border-rgb), 0.14) 50%, var(--velvet-1) 70%);
-  background-size: 200% 100%;
-  animation: sk-shimmer 1.3s ease-in-out infinite;
-  border-radius: 8px;
-}
-@keyframes sk-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
-/* Still, with reduced motion: the gray shapes alone say something is on its way. */
-@media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
 .sk-banner { width: 100%; height: 104px; border-radius: 14px; }
 .sk-avatar { width: 68px; height: 68px; border-radius: 50%; margin-top: -34px; border: 3px solid var(--bg); }
 .sk-line { height: 13px; margin-top: 10px; }
@@ -1135,11 +1084,6 @@ body.panel-narrow .theme-special-cards {
   grid-auto-flow: row;
   grid-auto-columns: 1fr;
 }
-/* The wallet backup card: the Back up / Restore pair floors at its own min-content
-   and wrapped their labels across lines. Stacked, with a notch of card padding given
-   back so the export link keeps its one line. */
-body.panel-narrow .wallet-backup-card { padding: 10px; }
-body.panel-narrow .wallet-backup-actions { flex-direction: column; align-items: stretch; }
 /* Budget rows go column-style like transaction rows: host, then the full-width
    sentence, then edit and revoke right-aligned — instead of three cramped columns
    that wrapped the sentence onto three lines. */
@@ -1751,6 +1695,13 @@ html[dir="rtl"] .modal-sheet > .modal-eyebrow { letter-spacing: 0; }
    more light themes; a quarter of --text clears 4.5 in all of them (theme-contrast
    test) and still reads as lavender, so the card stays apart from the gold switch tip.
    That mix is --news-ink's default; a theme with its own --news names its own ink. */
+/* One line where both fit, reaching the card's edge since the X is above it. A language too
+   long for that puts the link on a line of its own. */
+.version-card-row {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px;
+  margin-inline-end: -17px;
+}
+.version-card-row .switch-tip-link { margin-top: 0; }
 .version-card .switch-tip-title,
 .version-card .switch-tip-link { color: var(--news-ink); }
 /* THE SPECIAL-EDITION CARD (sidepanel.js maybeShowSeasonCard): a switch tip in the
@@ -1848,7 +1799,8 @@ html[dir="rtl"] .modal-sheet > .modal-eyebrow { letter-spacing: 0; }
    rows. Pseudo-elements reach into the gap via negative margin so the bar reads
    as "insert here" between items, not as a border on one item's edge. */
 .item.drag-over-top::before,
-.item.drag-over-bottom::after {
+.item.drag-over-bottom::after,
+.account-stats.drag-over-bottom::after {
   content: '';
   position: absolute;
   inset-inline-start: 6px; inset-inline-end: 6px;
@@ -1858,7 +1810,7 @@ html[dir="rtl"] .modal-sheet > .modal-eyebrow { letter-spacing: 0; }
   box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.6);
 }
 .item.drag-over-top::before { top: -6px; }
-.item.drag-over-bottom::after { bottom: -6px; }
+.item.drag-over-bottom::after, .account-stats.drag-over-bottom::after { bottom: -6px; }
 .item { position: relative; }
 /* Room under the active account, and its overview header, when the panel scrolls it into
    view (revealActiveAccount): the compose button floats 18px up and is 54px tall. */
@@ -1888,24 +1840,56 @@ html[dir="rtl"] .modal-sheet > .modal-eyebrow { letter-spacing: 0; }
 .account-list-more[aria-expanded="true"] .account-list-more-chev { transform: rotate(180deg); }
 .active-check { width: 18px; height: 18px; color: var(--gold); flex-shrink: 0; }
 
-/* Collapsible stats drawer beneath the active account row */
-.account-stats {
-  margin: -2px 0 8px 0;
-  border-radius: 12px;
-  overflow: hidden;
-  background:
-    radial-gradient(120% 100% at 50% 0%, rgba(var(--accent-rgb), 0.08), transparent 65%),
-    linear-gradient(180deg, var(--velvet-1), var(--velvet-2));
-  border: 1px solid var(--gold-soft);
-  box-shadow: var(--sheen);
-  transition: border-color 0.15s;
+/* THE ACTIVE ACCOUNT IS ONE CARD: its row, its wallet, and its Overview, which folds. The row
+   and the rest are siblings in the list (only the row is dragged), so each draws its own
+   three sides and the clip-paths cut the shadow of either off at the seam. */
+.item-active:has(+ .account-stats) {
+  border-bottom: 0;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  clip-path: inset(-24px -24px 0 -24px);
 }
+.account-stats {
+  position: relative;
+  margin-top: -9px; /* the list's own gap */
+  border-radius: 0 0 12px 12px;
+  background: var(--velvet-2); /* where the row's own shade ends */
+  border: 1px solid var(--gold-soft);
+  border-top: 0;
+  box-shadow: 0 0 0 1px var(--gold-soft), var(--shadow);
+  clip-path: inset(0 -24px -24px -24px);
+}
+.item.dragging + .account-stats { opacity: 0.4; }
+/* What is under the row starts with a rule, inset so it reads as one card and not two. */
+.account-wallet, .account-stats-head { margin-inline: 13px; border-top: 1px solid var(--border); }
+/* A figure too long to sit beside the buttons sends them to a line of their own: an amount is
+   never cut, broken or drawn over. */
+.account-wallet { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-block: 8px; }
+.account-wallet[hidden] { display: none; }
+.account-wallet-open {
+  flex: 1 0 auto; max-width: 100%; min-height: 30px;
+  display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 0 5px;
+  padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer;
+}
+.account-wallet-open:hover { color: var(--gold); }
+/* At least as wide as the four discs that stand in for it while balances are hidden. */
+.account-wallet-amt { min-width: 2.6em; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.account-wallet-unit { color: var(--muted); font-size: 12px; }
+.account-wallet .wallet-eye { position: static; flex: none; margin-inline-start: auto; }
+.account-wallet-btn {
+  flex: none; width: 34px; height: 34px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--hover-soft); border: 1px solid var(--border-strong); border-radius: 50%; color: var(--text); cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+.account-wallet-btn svg { width: 16px; height: 16px; }
+.account-wallet-btn:hover { color: var(--lav); background: var(--hover-medium); }
 .account-stats-toggle {
   display: flex;
   align-items: center;
   gap: 6px;
   width: 100%;
-  padding: 9px 14px;
+  padding: 9px 0;
   border: none;
   background: transparent;
   color: var(--muted);
@@ -1914,19 +1898,17 @@ html[dir="rtl"] .modal-sheet > .modal-eyebrow { letter-spacing: 0; }
   cursor: pointer;
 }
 .account-stats-toggle:hover { color: var(--text); }
-/* The header row wraps the toggle so a refresh can sit beside it without
-   living inside the button it sits beside. */
 .account-stats-head { display: flex; align-items: center; }
 .account-stats-head .account-stats-toggle { flex: 1; min-width: 0; }
-.account-stats-refresh {
-  flex-shrink: 0; width: 26px; height: 26px; margin-right: 10px; padding: 0;
-  display: inline-flex; align-items: center; justify-content: center;
-  background: none; border: none; border-radius: 8px; color: var(--muted); cursor: pointer;
+/* Quieter than the title it sits opposite. */
+.account-stats-link {
+  display: flex; align-items: center; gap: 4px; flex: none;
+  padding: 9px 0; padding-inline-start: 10px;
+  border: 0; background: none; color: var(--muted);
+  font-size: 11.5px; font-weight: 500; white-space: nowrap; cursor: pointer;
 }
-.account-stats-refresh:hover { color: var(--text); }
-.account-stats-refresh svg { width: 14px; height: 14px; }
-.account-stats-refresh.spinning svg { animation: spin 0.8s linear infinite; }
-@media (prefers-reduced-motion: reduce) { .account-stats-refresh.spinning svg { animation: none; opacity: 0.5; } }
+.account-stats-link svg { width: 11px; height: 11px; }
+.account-stats-link:hover { color: var(--text); }
 .account-stats-chevron {
   width: 14px; height: 14px;
   transition: transform 0.2s ease;
@@ -1964,9 +1946,7 @@ html[dir="rtl"] .modal-sheet > .modal-eyebrow { letter-spacing: 0; }
   line-height: 1;
   color: var(--text);
 }
-.account-stat-loading {
-  color: var(--muted);
-}
+.account-stat-id-val .wait-bar { width: 84px; }
 .account-stat-block-label {
   font-size: 10px;
   color: var(--muted);
@@ -2028,33 +2008,10 @@ html[dir="rtl"] .modal-sheet > .modal-eyebrow { letter-spacing: 0; }
    which is the panel's rule for prose in a row. The full value is its title. */
 .account-stat-id-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account-stat-id-val .nip05-badge svg { width: 12px; height: 12px; }
-/* The balance row: a button in the value's own type, opening the wallet. The figure's box is
-   at least as wide as the four discs that stand in for it while balances are hidden. */
-.overview-balance {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-}
-.overview-balance:hover { color: var(--gold); }
-.overview-balance-amt { min-width: 2.6em; text-align: end; font-variant-numeric: tabular-nums; }
-.overview-balance-unit { color: var(--muted); font-weight: 400; }
-/* Wallet status badges with colored check/X */
-.wallet-status {
-  gap: 2px 10px;
-  white-space: normal;
-  /* Two badges that do not fit side by side stack, each whole, rather than one breaking
-     mid-phrase ("Backed" / "up") and the other being clipped. */
-  flex-wrap: wrap;
-}
+/* The wallet row's backup status, with a colored check or X */
+/* A long answer in a narrow panel takes a second line rather than losing its mark. */
 .wallet-badge {
-  white-space: nowrap;
+  min-width: 0; white-space: normal; text-align: end;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -2069,27 +2026,6 @@ html[dir="rtl"] .modal-sheet > .modal-eyebrow { letter-spacing: 0; }
 /* A zero that IS a fault (NIP-65 only on, nothing declared) — keeps the bold weight
    a dimmed zero drops, so it reads as a problem rather than an empty count. */
 .account-stat-warn { color: var(--warn) !important; }
-
-/* Profile link */
-.account-stats-link {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  width: calc(100% - 20px);
-  margin: 6px 10px 4px;
-  padding: 7px;
-  border: none;
-  background: transparent;
-  color: var(--gold);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  border-radius: 8px;
-  transition: background 0.15s;
-}
-.account-stats-link svg { width: 12px; height: 12px; }
-.account-stats-link:hover { background: rgba(var(--accent-rgb), 0.1); }
 
 /* notification bell button + unread badge */
 .notif-bell { position: relative; }
@@ -3481,7 +3417,6 @@ a.notif-clickable:hover .notif-link { color: var(--lav); }
 /* A backup that exists but holds a different wallet — the reassuring gold ✓ would
    be exactly wrong here, so it reads as a warning instead. */
 .backup-status.warn { color: var(--warn); }
-.backup-stale-note { margin: -6px 0 12px; color: var(--warn); }
 .export-block { margin-top: 14px; }
 .export-block .hint { margin-bottom: 10px; }
 .export-block .secondary { display: block; width: 100%; margin-bottom: 8px; }
@@ -6380,12 +6315,8 @@ html.reduce-balance-motion .countdown-fill { transition: none; }
    taste — a theme that swaps its display face inherits the wrong nudge.
 
    The values live on --display-ink-nudge in each theme file rather than in a table
-   here, because the ring is not the only place they apply. The pinned balance bar
-   centers a 24px figure at line-height 1 between two 30px buttons and had the same
-   error, up to 2px of it — Art Deco riding high, Nixie riding low — which is what
-   made the fact worth naming once instead of tabulating per widget. Measured at
-   24px, the two surfaces agree in sign on six of eight themes and are within half a
-   pixel on the other two, so one value serves both. */
+   here, because the ring is not the only place they apply: the wallet card's balance
+   takes the same correction. */
 .countdown-num { transform: translateY(var(--display-ink-nudge, 0)); }
 /* Nixie alone also needs an x nudge: its letter-spacing trails the last glyph, so a
    centered figure sits a hair left. The y half still comes from the token. */
@@ -6423,16 +6354,14 @@ html.reduce-balance-motion .countdown-fill { transition: none; }
    open on a browser that doesn't support it. */
 .balances-hidden .wallet-balance,
 .balances-hidden .tx-amt,
-.balances-hidden .pinned-balance-amt,
-.balances-hidden .overview-balance-amt,
+.balances-hidden .account-wallet-amt,
 .balances-hidden .btc-sweep-amt {
   position: relative;
   visibility: hidden;
 }
 .balances-hidden .wallet-balance::after,
 .balances-hidden .tx-amt::after,
-.balances-hidden .pinned-balance-amt::after,
-.balances-hidden .overview-balance-amt::after,
+.balances-hidden .account-wallet-amt::after,
 .balances-hidden .btc-sweep-amt::after {
   content: '••••';
   visibility: visible;
@@ -6444,70 +6373,24 @@ html.reduce-balance-motion .countdown-fill { transition: none; }
   letter-spacing: 0.12em;
   pointer-events: none;
 }
-.balances-hidden .wallet-fiat-sym,
-.balances-hidden .pinned-fiat-sym { display: none; }
+.balances-hidden .wallet-fiat-sym { display: none; }
 /* The Reduce motion setting (sidepanel.js) stops the balance from being painted as
    per-glyph spans, which turns off every theme's arrival animation at the source.
    The hidden-balance discs are the exception: their strike comes from the ::after
    existing at all, so there is no paint call to gate and it has to be turned off
    here. Type selector included so this outranks the theme rule that sets it. */
-html.reduce-balance-motion .balances-hidden .wallet-balance::after,
-html.reduce-balance-motion .balances-hidden .pinned-balance-amt::after { animation: none; }
+html.reduce-balance-motion .balances-hidden .wallet-balance::after { animation: none; }
 
-/* Pinned wallet balance bar — above the nav on every tab when enabled. Left:
-   Send/Receive (open the wallet's own modals); center: balance; right: hide
-   balances + unpin. flex-shrink:0 keeps it pinned above the scrolling content. */
-.pinned-balance {
-  flex-shrink: 0; display: flex; align-items: center; gap: 8px;
-  padding: 7px 12px; border-bottom: 1px solid var(--border);
-  background: linear-gradient(180deg, var(--velvet-2), var(--velvet-1));
-  position: relative; z-index: 6; /* above scrolling content so the shadow lands on it */
-  box-shadow: 0 4px 8px -5px rgba(0, 0, 0, 0.22);
-}
-/* film-noir's velvet-1 is its darker shade (inverse of the other themes), so its
-   underhang keeps the default gradient direction — which already reads recessed. */
-[data-theme="film-noir"] .pinned-balance {
-  background: linear-gradient(180deg, var(--velvet-1), var(--velvet-2));
-}
-.pinned-balance-actions, .pinned-balance-tools { display: flex; align-items: center; gap: 6px; }
-.pinned-balance-amt-wrap { flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: center; gap: 5px; }
-/* Same optical correction the countdown ring takes, and for the same reason: this is a
-   figure at line-height 1 centered against two 30px buttons, so the flex centers its box
-   and the face decides where the ink sits in it. Untouched, the error ran to ~2px either
-   way — Art Deco riding high, Nixie low. The currency symbol is a child of this element,
-   so it travels with the number and the pair stays aligned. Transform applies because a
-   flex item is blockified; on a bare inline span it would be ignored. */
-.pinned-balance-amt {
-  font-family: var(--font-display); font-weight: 700; font-size: calc(24px * var(--display-scale, 1)); color: var(--balance-ink);
-  font-variant-numeric: tabular-nums; line-height: 1;
-  transform: translateY(var(--display-ink-nudge, 0));
-}
-.pinned-balance-btn {
-  width: 30px; height: 30px; flex-shrink: 0; padding: 0; border-radius: 50%; cursor: pointer;
-  background: var(--hover-soft); border: 1px solid var(--border-strong); color: var(--muted);
-  display: inline-flex; align-items: center; justify-content: center; transition: color 0.15s, background 0.15s;
-}
-.pinned-balance-btn svg { width: 15px; height: 15px; }
-.pinned-balance-btn:hover { color: var(--lav); background: var(--hover-medium); }
-
-/* When the balance bar is pinned, the wallet screen hides its own big balance
-   card (and the scroll-collapsed mini — same element): the pinned bar already
-   shows the balance, so this avoids a double display. */
-#tab-wallet.wallet-pinned .wallet-card,
-#tab-wallet.wallet-pinned .wallet-sentinel,
-#tab-wallet.wallet-pinned .wallet-spacer { display: none; }
-
-/* Pin toggle on the balance card (bottom-right). Only visible while the bar is
-   unpinned — the card hides once pinned — so it's a one-way "pin" affordance. */
-.wallet-pin {
+/* The units button on the balance card (bottom corner): sats, BTC, local currency. */
+.wallet-units-btn {
   position: absolute; bottom: 8px; inset-inline-end: 10px; width: 30px; height: 30px; padding: 0;
   border-radius: 50%; cursor: pointer; background: transparent; border: 1px solid var(--border);
   color: var(--muted); display: inline-flex; align-items: center; justify-content: center;
 }
-.wallet-pin svg { width: 15px; height: 15px; }
-.wallet-pin:hover { border-color: var(--gold-soft); color: var(--gold); }
+.wallet-units-btn svg { width: 15px; height: 15px; }
+.wallet-units-btn:hover { border-color: var(--gold-soft); color: var(--gold); }
 
-/* Price-chart toggle — mirrors .wallet-pin on the opposite corner. */
+/* Price-chart toggle — mirrors .wallet-units-btn on the opposite corner. */
 .wallet-chart-btn {
   position: absolute; bottom: 8px; inset-inline-start: 10px; width: 30px; height: 30px; padding: 0;
   border-radius: 50%; cursor: pointer; background: transparent; border: 1px solid var(--border);
@@ -6654,7 +6537,7 @@ html.reduce-balance-motion .balances-hidden .pinned-balance-amt::after { animati
 .wallet-card.compact .wallet-unit,
 .wallet-card.compact .wallet-eye,
 .wallet-card.compact .wallet-refresh,
-.wallet-card.compact .wallet-pin { display: none; }
+.wallet-card.compact .wallet-units-btn { display: none; }
 .wallet-card.compact .wallet-balance { font-size: 24px; margin: 0; line-height: 1; }
 /* z-index: the balance can paint OVER these buttons. The figure carries a
    transform (optical centering below) which puts it in the positioned painting
@@ -6689,7 +6572,7 @@ html.reduce-balance-motion .balances-hidden .pinned-balance-amt::after { animati
 .wallet-balance {
   font-family: var(--font-display); font-weight: 700; font-size: calc(40px * var(--display-scale, 1)); line-height: 1; color: var(--balance-ink);
   margin: 6px 0 4px; transition: font-size 0.2s ease;
-  /* The same per-face optical nudge the countdown ring and the pinned bar take.
+  /* The same per-face optical nudge the countdown ring takes.
      This was a hardcoded -0.08em, written to lift Playfair's oldstyle figures so their
      descenders (3/4/7…) didn't make the number look like it sags — correct for
      Speakeasy, and inherited by all seven other themes that do not have Playfair's
@@ -6723,8 +6606,8 @@ html .balances-hidden .wallet-balance.btc-joke { visibility: visible; }
 html .balances-hidden .wallet-balance.btc-joke::after { content: none; }
 /* Both balance displays cycle sats → BTC → fiat on tap. Subtle affordance only —
    a full button treatment would fight the card's typography. */
-.wallet-balance, .pinned-balance-amt { cursor: pointer; user-select: none; }
-.wallet-balance:hover, .pinned-balance-amt:hover { filter: brightness(1.12); }
+.wallet-balance { cursor: pointer; user-select: none; }
+.wallet-balance:hover { filter: brightness(1.12); }
 /* A figure reads left to right on a right-to-left page. splitGlyphs deals every
    character into its own inline-block span, and the bidi algorithm treats an
    inline-block as an opaque object, so under dir="rtl" the row laid itself out from the
@@ -6734,7 +6617,7 @@ html .balances-hidden .wallet-balance.btc-joke::after { content: none; }
    it, keeps the order whatever the page's direction is; text-align and the flex centering
    around it are untouched, so the card still mirrors. Not the "1 BTC = 1 BTC" line:
    that is a translated sentence and follows the page. */
-.wallet-balance:not(.btc-joke), .pinned-balance-amt, .countdown-num, .tx-amt,
+.wallet-balance:not(.btc-joke), .countdown-num, .tx-amt,
 .wallet-chart-lowhigh, .wallet-chart-price {
   direction: ltr; unicode-bidi: isolate;
 }
@@ -6748,12 +6631,11 @@ html .balances-hidden .wallet-balance.btc-joke::after { content: none; }
    it defaults to the balance's own ink at 0.72. Both halves are themeable, because
    that default is not safe everywhere: it is a MUTE, and muting an ink that was
    already chosen to just clear the large-text bar drops it under the small-text one.
-   The pinned bar renders this at 0.7em of 24px = 16.8px/600, which is not WCAG large
-   text, so it answers to 4.5:1 and not 3.0:1 — measured per theme, that is where the
+   The compact card renders this at 0.62em of 24px, which is not WCAG large text, so it answers to 4.5:1 and not 3.0:1 — measured per theme, that is where the
    default fails. A theme sets --fiat-sym-opacity to stop muting, and --fiat-sym-ink
    when full strength alone is not enough and the symbol needs a different ink from
    the number it qualifies. */
-.wallet-fiat-sym, .pinned-fiat-sym {
+.wallet-fiat-sym {
   font-family: var(--font-ui);
   font-weight: 600;
   color: var(--fiat-sym-ink, currentColor);
@@ -6763,7 +6645,6 @@ html .balances-hidden .wallet-balance.btc-joke::after { content: none; }
   display: inline-block;
 }
 .wallet-fiat-sym { font-size: 0.62em; transform: translateY(-0.20em); }
-.pinned-fiat-sym { font-size: 0.7em; transform: translateY(-0.08em); }
 @keyframes balance-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
 /* Glow pulse when balance increases (incoming payment). text-shadow avoids
    conflict with wallet-balance's existing translateY transform. */
@@ -6779,7 +6660,6 @@ html .balances-hidden .wallet-balance.btc-joke::after { content: none; }
 .wallet-unit { font-size: 13px; color: var(--muted); }
 .wallet-actions { display: flex; gap: 10px; margin-bottom: 20px; }
 .wallet-actions button { flex: 1; }
-.wallet-disconnect { display: block; margin: 8px auto 0; }
 /* Sits under the balance, only when a connection-shaped failure put it there. Small
    and centered: it is a way out of a broken state, not a primary action. */
 .wallet-reset { display: block; margin: 10px auto 0; font-size: 13px; }
@@ -7109,35 +6989,27 @@ html .balances-hidden .wallet-balance.btc-joke::after { content: none; }
   border-top: 1px solid var(--border);
 }
 
-/* wallet backup card: label + status on top, full-width buttons below */
-.wallet-backup-card {
+/* Manage wallet: the row on the Wallet tab, and the same row for what its sheet opens. */
+.wallet-manage { margin-top: 20px; }
+.wallet-manage-row {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 13px 14px;
   background: linear-gradient(180deg, var(--velvet-1), var(--velvet-2));
-  border: 1px solid var(--border); border-radius: 12px; padding: 14px;
-  box-shadow: var(--sheen);
+  border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--sheen);
+  color: var(--text); font-size: 14px; font-weight: 600; text-align: start; cursor: pointer;
 }
-.wallet-backup-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
-.wallet-backup-head .item-label { font-size: 14px; }
-.wallet-backup-head .backup-status { margin-top: 0; flex-shrink: 0; }
-.wallet-backup-actions { display: flex; gap: 8px; }
-.wallet-backup-actions button { flex: 1; }
-.wallet-export-link {
-  display: flex; align-items: center; justify-content: center; gap: 6px;
-  width: 100%; margin-top: 10px; padding: 7px;
-  background: transparent; border: none; border-radius: 8px;
-  color: var(--muted); font-size: 12.5px; cursor: pointer;
-}
-.wallet-export-link:hover { color: var(--text); background: var(--hover-faint); }
-.wallet-export-link svg { width: 13px; height: 13px; }
-/* same row as the export link, in the destructive color */
-.wallet-delete-link {
-  display: flex; align-items: center; justify-content: center; gap: 6px;
-  width: 100%; margin-top: 4px; padding: 7px;
-  background: transparent; border: none; border-radius: 8px;
-  color: var(--red); font-size: 12.5px; cursor: pointer;
-}
-.wallet-delete-link:hover { background: rgba(240, 86, 107, 0.12); }
-.wallet-delete-link:disabled { opacity: 0.5; cursor: default; }
-.wallet-delete-link svg { width: 13px; height: 13px; }
+.wallet-manage-row:hover:not(:disabled) { border-color: var(--gold-soft); }
+.wallet-manage-row:disabled { opacity: 0.5; cursor: default; }
+.wallet-manage-row svg { flex-shrink: 0; width: 16px; height: 16px; color: var(--muted); }
+html[dir="rtl"] .wallet-manage-row svg:last-child { transform: scaleX(-1); }
+.wallet-manage-label { flex: 1; min-width: 0; }
+.wallet-manage-row .backup-status { flex-shrink: 0; margin-top: 0; font-size: 12.5px; font-weight: 500; }
+.wallet-manage-state { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; font-size: 14px; line-height: 1.45; color: var(--text); }
+.wallet-manage-state svg { flex-shrink: 0; width: 17px; height: 17px; margin-top: 2px; }
+.wallet-manage-state.done svg { color: var(--success); }
+.wallet-manage-state.warn svg { color: var(--warn); }
+.wallet-manage-actions, .wallet-manage-links { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.wallet-manage-actions:empty { display: none; }
+.wallet-manage-links { margin: 18px 0 8px; }
 
 /* amount preset chips (receive) */
 .amount-presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; }
@@ -7201,7 +7073,6 @@ html .balances-hidden .wallet-balance.btc-joke::after { content: none; }
 .recv-check svg { width: 30px; height: 30px; }
 .recv-success-title { font-family: var(--font-display); line-height: 27px; font-size: calc(18px * var(--display-scale, 1)); color: var(--text); }
 .recv-success-amt { font-family: var(--font-mono); font-size: 15px; font-weight: 600; color: var(--success); }
-.wallet-backup { margin-top: 20px; }
 
 /* "your note is live" banner */
 .post-banner {
@@ -8493,7 +8364,7 @@ html:has(#view-main:not(.hidden) > #relax-status:not(.hidden)) .relax-status-lis
      14.1px tall at that size. */
   line-height: 20px;
   letter-spacing: 0.01em;
-  /* The same optical correction the balance, the pinned bar and the countdown ring take,
+  /* The same optical correction the balance and the countdown ring take,
      and it belongs here for the identical reason: the card centers with align-items,
      which centers the line BOX, and each face puts its ink somewhere different inside
      that box. Reported as Art Deco and Par Avion sitting high — those two are the worst

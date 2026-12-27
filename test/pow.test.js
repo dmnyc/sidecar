@@ -560,8 +560,8 @@ test('THE BAR IS TOLD APART FROM THE RELAX BAR WITHOUT A SECOND ANIMATION', () =
   // a dark surface vanish on a light theme, and every theme redefines this one.
   assert.ok(!/rgba\(\d+, *\d+, *\d+/.test(rule), 'a hardcoded color will disappear on the light themes');
   // And the line itself stays still.
-  assert.ok(!/t-shimmer/.test(css.slice(css.indexOf('.mining-status-line'), css.indexOf('.mining-status-who'))),
-    'the mining line shimmers as well as pulsing');
+  assert.ok(!/wait-bar/.test(css.slice(css.indexOf('.mining-status-line'), css.indexOf('.mining-status-who'))),
+    'the mining line pulses twice');
 });
 
 test('A MINE DISABLES THE WAYS IN, IT DOES NOT REFUSE AT THE DOOR', () => {

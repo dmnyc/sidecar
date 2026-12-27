@@ -25,7 +25,7 @@
 
   /* How far this theme's display face has to move to sit optically centered, in em.
      A property of the FACE, not of any one widget: read by the relax countdown ring
-     and by the pinned balance bar, both of which center a figure set at line-height 1
+     and by the wallet balance, both of which center a figure set at line-height 1
      and so center the box rather than the ink. See the note above the rule in
      styles.css for how the value is measured. Measured on lining figures, which is
      what every surface now sets (above): 84231 wants 0.006em at 40px and none at 24. */
@@ -118,7 +118,6 @@
 /* The two display-face rules that set tabular figures of their own. Naming tabular-nums
    resets the figure style to the face's default, which here is old-style, so each
    restates lining alongside it. */
-[data-theme="constellation"] .pinned-balance-amt,
 [data-theme="constellation"] .relax-status-time {
   font-variant-numeric: lining-nums tabular-nums;
 }

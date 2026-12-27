@@ -67,6 +67,4 @@ test('every successful read clears it, including one whose figure did not change
   const gate = fn.indexOf('if (changed || force)');
   assert.ok(clear !== -1, 'the live refresh no longer clears a recovered failure');
   assert.ok(clear < gate, 'cleared only when the figure changed, so an unchanged balance keeps the stale caption');
-  const pinned = lift('async function renderPinnedBalanceBar(');
-  assert.match(pinned, /clearBalanceError\(balanceCache\.sats\);/, 'a recovery the pinned bar sees is not passed on to the card');
 });

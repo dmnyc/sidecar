@@ -50,7 +50,7 @@
 
   /* How far this theme's display face has to move to sit optically centered, in em.
      A property of the FACE, not of any one widget: read by the relax countdown ring
-     and by the pinned balance bar, both of which center a figure set at line-height 1
+     and by the wallet balance, both of which center a figure set at line-height 1
      and so center the box rather than the ink. See the note above the rule in
      styles.css for how the value is measured. */
   --display-ink-nudge: 0.02em;
@@ -133,7 +133,7 @@
   /* The currency symbol is the same kind of mark as the separator — it qualifies the
      number without being part of it — so it takes the same blue, and full strength with
      it. The shared 0.72 mute renders #0057FF as an effective #4786FF (3.43:1): fine for
-     the wallet card's 24.8px, under the 4.5 the pinned bar's 16.8px needs. At full it is
+     the wallet card's 24.8px, under the 4.5 the compact card's small one needs. At full it is
      5.52 / 5.14 and clears both. Inheriting the orange instead would give #E98566, or
      2.62:1, which fails at either size. */
   --fiat-sym-ink: #0057FF;
@@ -361,11 +361,6 @@
 
 [data-theme="bauhaus"] .add-account-badge {
   color: var(--velvet-1);
-}
-
-/* Skeleton shimmer is built for dark surfaces. */
-[data-theme="bauhaus"] .sk {
-  background-image: linear-gradient(100deg, var(--bg-2) 30%, var(--hover-medium) 50%, var(--bg-2) 70%);
 }
 
 /* Outgoing transactions in the theme's red. Direction is carried by the arrow glyph as

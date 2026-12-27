@@ -58,8 +58,7 @@
     'fiatDisabled',
     'hideBalances',
     'autoHideBalances',
-    'pinBalanceBar',
-    'overviewBalance',
+    'walletCard',
     'zapPictures',
     'largeSendSats',
     'btcSweep',
@@ -258,8 +257,8 @@
     }
     for (const bKey of [
       'seasonalOffers', 'reduceBalanceMotion', 'onThisDay', 'literaryQuotes', 'zapFlash',
-      'fiatDisabled', 'hideBalances', 'autoHideBalances', 'pinBalanceBar', 'btcSweep',
-      'overviewBalance', 'zapPictures',
+      'fiatDisabled', 'hideBalances', 'autoHideBalances', 'btcSweep',
+      'walletCard', 'zapPictures',
       'reuseClientTab', 'showPayButton', 'payPillAnywhere', 'weblnTakeover',
       'composeInTab', 'composeLarge', 'noteCountdown', 'showClientTag', 'videoImeta', 'imageBlurhash',
       'muteReasonPrompt', 'liveVideoEnabled', 'confirmDataSync', 'relaxPerAccount',

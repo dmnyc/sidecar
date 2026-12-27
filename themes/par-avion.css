@@ -64,7 +64,7 @@
 
   /* How far this theme's display face has to move to sit optically centered, in em.
      A property of the FACE, not of any one widget: read by the relax countdown ring
-     and by the pinned balance bar, both of which center a figure set at line-height 1
+     and by the wallet balance, both of which center a figure set at line-height 1
      and so center the box rather than the ink.
 
      The largest correction in the set, and it is a metrics fact rather than a taste
@@ -260,9 +260,9 @@
   /* ---- the chevron edge -----------------------------------------------------------
      THE ONE ORNAMENT IN THE THEME, and the thing the whole design is named after: the
      red-and-blue barber stripe printed around an airmail envelope. It is declared once
-     here and spent in four places — the panel's own top and side edges (themes/
-     patterns.css), the wallet card, the pinned balance bar, and this theme's picker
-     card — so all four are the same printing rather than four near-agreements.
+     here and spent in three places — the panel's own top and side edges (themes/
+     patterns.css), the wallet card, and this theme's picker
+     card — so all three are the same printing rather than four near-agreements.
 
      Full strength everywhere, and only ever as an EDGE. An earlier pass laid the same
      figure across the whole field at 7% as texture; it measured correctly against the
@@ -365,11 +365,6 @@
   color: var(--velvet-1);
 }
 
-/* Skeleton shimmer is built for dark surfaces. */
-[data-theme="par-avion"] .sk {
-  background-image: linear-gradient(100deg, var(--bg-2) 30%, var(--hover-medium) 50%, var(--bg-2) 70%);
-}
-
 /* Outgoing transactions in the oxblood. Direction is carried by the arrow glyph as well
    as the color — both this and the incoming green are dark inks on paper, and at 12px
    two dark inks separate by hue alone, which is not enough on its own. */
@@ -406,17 +401,6 @@
   background:
     radial-gradient(120% 120% at 50% 0%, var(--card-wash), transparent 60%) padding-box,
     linear-gradient(160deg, var(--velvet-1), var(--velvet-2)) padding-box,
-    var(--airmail-band) border-box;
-}
-
-/* The pinned bar takes the same edge on its underside only — its other three borders
-   are 0, so the band shows as a 3px printed strip under the figure and nowhere else.
-   This is the bar the wallet card collapses INTO when you scroll, so the two carrying
-   one edge is what keeps the collapse reading as the same object. */
-[data-theme="par-avion"] .pinned-balance {
-  border-bottom: 3px solid transparent;
-  background:
-    linear-gradient(180deg, var(--velvet-2), var(--velvet-1)) padding-box,
     var(--airmail-band) border-box;
 }
 
@@ -541,9 +525,6 @@
   position: relative;
   z-index: 2;
 }
-
-
-
 
 /* ---- a warning is red here, and the urgent one is the destructive red -----------
    .error, .hint.warn, .kind-warn and friends all read --red or --warn, and both of

@@ -76,7 +76,7 @@ function run() {
       // The trailing newline is load-bearing: this line ends in a // comment, and without
       // it the next lifted chunk is concatenated onto the same line and commented out.
       + lift(/  const paintedSats = new Map\(\); \/\/ slot -> \{ pubkey, key \}\n/, 'paintedSats record')
-      + lift(/  function balanceSlot\(el\) \{[\s\S]*?\n  \}\n/, 'balanceSlot')
+      + lift(/  const BALANCE_SLOT = 'wallet';\n/, 'BALANCE_SLOT')
       + lift(/  function splitGlyphs\(el, text, strike\) \{[\s\S]*?\n  \}\n/, 'splitGlyphs')
       + lift(/  function paintBalanceEl\(el, parts, symClass\) \{[\s\S]*?\n  \}\n/, 'paintBalanceEl'),
     ctx

@@ -448,7 +448,7 @@
   // text, and in one place nothing at all but the word "Loading". A loading indicator is a
   // promise that the app is working, and three dialects of it read as three different
   // apps. The rule now is by SHAPE, not by surface: a region with room gets this; a value
-  // waiting in place, like a count inside a row, shimmers instead, because a spinner does
+  // waiting in place, like a count inside a row, pulses instead, because a spinner does
   // not fit beside a number.
   function waitingRow(label) {
     return h('div', { className: 'recv-waiting' }, [
@@ -1324,11 +1324,12 @@
   let hideBalancesPref = false;  // what the user chose; a peek does not move this
   let autoHideBalances = false;  // opt-in: does a reveal expire, or last until masked?
   let _balancePeekTimer = null;
-  let pinBalanceBar = false;
-  // Settings → Wallet & payments → Balance in Overview. Off unless turned on. The open
-  // Overview registers its painter here, and every new balance or unit runs it.
-  let overviewBalance = false;
-  let paintOverviewBalance = () => {};
+  // Settings → Wallet & payments → Wallet on the Accounts tab. On unless turned off. The line
+  // on the active account's card registers here: `paint` shows the cached figure again, and
+  // `check` first asks whether the account has a wallet and reads a figure that is old.
+  let walletCard = true;
+  let accountWallet = { paint: () => {}, check: () => {} };
+  const accountHasWallet = new Map(); // pubkey -> the last answer, so a redraw does not blink
   // Settings → Wallet & payments → Zap pictures. On unless turned off.
   let zapPictures = true;
   // Off by default: the balance animations are part of what each theme IS, so they
@@ -1611,8 +1612,10 @@
           const now = document.querySelector('.tab.active');
           if (now && now.dataset.tab === 'wallet') { refreshWalletBalance(); refreshTransactionList(); }
         }, 4000);
+      } else if (!nwcQuiet && balanceOnScreen()) {
+        refreshWalletBalance(); // the figure on the active account's card
       }
-      renderPinnedBalanceBar(); // refresh the pinned bar on any tab
+      accountWallet.check();
     }
     // Auto-lock (or a lock from elsewhere) fired in the background — drop to the
     // unlock screen now. refresh() closes any open modal and routes to view-lock.
@@ -2038,8 +2041,7 @@
     hideBalancesPref = !!(settings && settings.hideBalances);
     hideBalances = hideBalancesPref;
     autoHideBalances = !!(settings && settings.autoHideBalances);
-    pinBalanceBar = !!(settings && settings.pinBalanceBar);
-    overviewBalance = !!(settings && settings.overviewBalance);
+    walletCard = !(settings && settings.walletCard === false);
     zapPictures = !(settings && settings.zapPictures === false);
     repaintZapFaces();
     btcSweepOn = !!(settings && settings.btcSweep);
@@ -2165,7 +2167,6 @@
       if (wasLocked) {
         advanceMapLeg();
         forgetBalancePaint('wallet');
-        forgetBalancePaint('pinned');
       }
       wasLocked = false;
       show($('view-main'));
@@ -4695,7 +4696,7 @@
           icon('sparkle'),
           h('span', { textContent: t('Updated to {{version}}', { version: versionCard.to }) }),
         ]),
-        h('p', {
+        h('div', { className: 'version-card-row' }, [h('p', {
           className: 'switch-tip-body',
           // The version somebody came FROM is only worth saying when it is not the one
           // just before: a jump of several releases explains why so much looks different,
@@ -4703,8 +4704,7 @@
           textContent: versionCard.from
             ? t('You were on {{version}}.', { version: versionCard.from })
             : t('Sidecar updated in the background.'),
-        }),
-        link,
+        }), link]),
         x,
       ]);
       document.querySelector('#view-main .content').insertAdjacentElement('afterbegin', card);
@@ -5875,7 +5875,7 @@
       show($('tab-' + name));
       // Every tab shares ONE scroll container, so the offset from the tab you just
       // left carries into the tab you arrive at. With a long account list that is
-      // very visible: scroll down, tap "View full profile" (which clicks this tab
+      // very visible: scroll down, tap "Full profile" (which clicks this tab
       // for you), and the Profile screen opens partway down — at Relays, or
       // wherever that pixel height happens to land — with no indication that
       // anything is above it.
@@ -5901,7 +5901,7 @@
       // wallet disconnected on the Wallet tab still read "Connected" here until
       // some unrelated action re-rendered the panel.
       else if (name === 'accounts') { renderMain(); revealActiveAccount(); }
-      renderPinnedBalanceBar(); // show on non-wallet tabs, hide on Wallet
+      accountWallet.check();
     });
   });
 
@@ -6590,6 +6590,14 @@
   // over detached drawers for as long as the panel stayed online.
   let overviewOnline = null;
   window.addEventListener('online', () => { if (overviewOnline) overviewOnline(); });
+  // While the overview is open and in view it reads everything again every five minutes, and
+  // as soon as the panel is back in view if that has passed. Folded, it asks for nothing.
+  // Kept per account, not per drawer: a tab redrawn just before the time must not restart it.
+  const OVERVIEW_SYNC_MS = PROFILE_TTL;
+  const overviewSyncedAt = new Map(); // pubkey -> epoch ms
+  let overviewTick = null;
+  setInterval(() => { if (overviewTick) overviewTick(); }, 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (overviewTick) overviewTick(); });
   // A miss is held for much less time than a hit. The read below can't tell "this
   // pubkey has no kind:0" from "every relay was too slow to say", and holding the
   // second for five minutes pinned "Not set" on an identity that was fine.
@@ -6728,6 +6736,8 @@
         // caller renders "couldn't load", not "Not set".
         if (res === PROFILE_TIMED_OUT || !res.answered) return null;
         const ev = res.ev;
+        // Asked again, and the relays that answered this time don't have it: not a sign it is gone.
+        if (!ev && hit && Object.keys(hit.content).length) return hit;
         if (!ev) {
           const miss = cacheProfile(pubkey, {});
           miss.expiresAt = Date.now() + PROFILE_MISS_TTL;
@@ -12932,7 +12942,7 @@
           );
           lightningStrike();
           renderWallet();
-          renderPinnedBalanceBar();
+          accountWallet.check();
         } catch (e2) {
           paying = false;
           const alreadyPaid = isAlreadyPaidError(e2);
@@ -13011,7 +13021,7 @@
           flight.settle(true, tSec('Zapped {{amount}} sats', { amount: fmtSats(sats) }));
           lightningStrike();
           renderWallet();
-          renderPinnedBalanceBar();
+          accountWallet.check();
         } catch (e2) {
           paying = false;
           if (zapStarted) markNoteZap(noteEv.id, 'fail', from);
@@ -14055,8 +14065,7 @@
   }
 
   function renderMain() {
-    // renderMain clears and rebuilds the header and the account list, and re-runs the
-    // pinned balance bar. Behind an open modal that tear-down is visible as a flicker
+    // renderMain clears and rebuilds the header and the account list. Behind an open modal that tear-down is visible as a flicker
     // through the overlay — reported while reading the notifications panel.
     //
     // The trigger is a loop: renderMain kicks off a profile backfill for any account
@@ -14152,7 +14161,7 @@
     refreshBell();
     refreshFabDrafts();
     syncRelax();
-    renderPinnedBalanceBar();
+    accountWallet.check();
 
     // The active account already shows in the header chip and is marked (check +
     // highlight) in the list below, so the big "booth" card was a third copy.
@@ -14208,10 +14217,13 @@
       const row = accountRow(a);
       if (folded) row.draggable = false;
       list.appendChild(row);
-      // Stats drawer sits right beneath the active account row, inside the
-      // list but not draggable (no .item class, no draggable attr).
+      // The rest of the active account's card: its wallet and its Overview. Drawn as one
+      // piece with the row, but a sibling of it, so only the row is the drag handle
+      // (no .item class, no draggable attr).
       if (a.pubkey === state.activePubkey) {
-        list.appendChild(buildAccountStats(a.pubkey));
+        const drawer = buildAccountStats(a.pubkey);
+        drawer.prepend(accountWalletLine(a.pubkey));
+        list.appendChild(drawer);
       }
     });
     makeSortable(list);
@@ -14287,6 +14299,19 @@
       return [...listEl.querySelectorAll('.item[draggable]')].filter((el) => el !== dragged);
     }
 
+    // The active row carries the rest of its card beneath it. The two are one thing to drop
+    // beside: "after" is after both, and the bar shows under the card, not through it.
+    const drawerOf = (row) => {
+      const el = row.nextElementSibling;
+      return el && el.classList.contains('account-stats') ? el : null;
+    };
+    const span = (row) => {
+      const top = row.getBoundingClientRect().top;
+      const bottom = (drawerOf(row) || row).getBoundingClientRect().bottom;
+      return { top, bottom, mid: (top + bottom) / 2 };
+    };
+    const markAfter = (row) => (drawerOf(row) || row).classList.add('drag-over-bottom');
+
     // Clear every drop indicator, then show one on the element the cursor is over.
     // Returns the target + 'before'|'after', or null when there's nowhere to drop.
     function highlightAt(clientY) {
@@ -14298,7 +14323,7 @@
 
       // The cursor is ABOVE the first item → drop before it.
       const first = items[0];
-      if (clientY < first.getBoundingClientRect().top + first.getBoundingClientRect().height / 2) {
+      if (clientY < span(first).mid) {
         first.classList.add('drag-over-top');
         return { target: first, pos: 'before' };
       }
@@ -14308,18 +14333,17 @@
       // item, so e.target.closest('.item[draggable]') returned null and nothing
       // happened — the item snapped back with no feedback.
       const last = items[items.length - 1];
-      if (clientY >= last.getBoundingClientRect().top + last.getBoundingClientRect().height / 2) {
-        last.classList.add('drag-over-bottom');
+      if (clientY >= span(last).mid) {
+        markAfter(last);
         return { target: last, pos: 'after' };
       }
 
       // Som in the middle — find whichever item the cursor is over.
       for (const el of items) {
-        const r = el.getBoundingClientRect();
+        const r = span(el);
         if (clientY >= r.top && clientY < r.bottom) {
-          const mid = r.top + r.height / 2;
-          if (clientY < mid) { el.classList.add('drag-over-top'); return { target: el, pos: 'before' }; }
-          el.classList.add('drag-over-bottom'); return { target: el, pos: 'after' };
+          if (clientY < r.mid) { el.classList.add('drag-over-top'); return { target: el, pos: 'before' }; }
+          markAfter(el); return { target: el, pos: 'after' };
         }
       }
       return null;
@@ -14348,13 +14372,12 @@
       e.preventDefault();
       if (!dragged) return;
       // Capture the stats drawer before moving the row, so it follows on reorder.
-      const drawer = dragged.nextElementSibling;
-      const hasDrawer = drawer && drawer.classList.contains('account-stats');
+      const drawer = drawerOf(dragged);
       const drop = highlightAt(e.clientY);
       if (drop) {
         if (drop.pos === 'before') listEl.insertBefore(dragged, drop.target);
-        else listEl.insertBefore(dragged, drop.target.nextSibling);
-        if (hasDrawer) listEl.insertBefore(drawer, dragged.nextSibling);
+        else listEl.insertBefore(dragged, (drawerOf(drop.target) || drop.target).nextSibling);
+        if (drawer) listEl.insertBefore(drawer, dragged.nextSibling);
       }
       listEl.querySelectorAll('.drag-over-top,.drag-over-bottom').forEach((el) => {
         el.classList.remove('drag-over-top', 'drag-over-bottom');
@@ -14456,6 +14479,67 @@
     return row;
   }
 
+  // THE ACTIVE ACCOUNT'S WALLET, on its own card, so there is no doubt whose money it is: the
+  // balance (which opens the Wallet tab), the eye, Send and Receive. Only for an account with a
+  // wallet.
+  function accountWalletLine(pubkey) {
+    const amt = h('span', { className: 'account-wallet-amt' });
+    const unit = h('span', { className: 'account-wallet-unit' });
+    const open = h('button', { type: 'button', className: 'account-wallet-open', title: t('Open wallet') }, [amt, unit]);
+    open.addEventListener('click', () => {
+      const tab = document.querySelector('.tab[data-tab="wallet"]');
+      if (tab) tab.click();
+    });
+    const button = (cls, iconName, label, onclick) => {
+      const b = h('button', { type: 'button', className: cls, title: label }, [icon(iconName)]);
+      b.setAttribute('aria-label', label);
+      b.addEventListener('click', onclick);
+      return b;
+    };
+    const line = h('div', { className: 'account-wallet' }, [
+      open,
+      button('wallet-eye', hideBalances ? 'eye-off' : 'eye', hideBalances ? t('Show balances') : t('Hide balances'), onBalanceEye),
+      button('account-wallet-btn', 'arrow-up-right', t('Send'), () => sendModal()),
+      button('account-wallet-btn', 'arrow-down-left', t('Receive'), () => receiveModal()),
+    ]);
+    line.setAttribute('role', 'group');
+    line.setAttribute('aria-label', t('Wallet'));
+
+    // `asked`: a read has been tried, so a figure still missing is a dash and not on its way.
+    let asked = false;
+    let reading = false;
+    const current = () => line.isConnected && !!state && state.activePubkey === pubkey;
+    const paint = () => {
+      line.hidden = !(walletCard && accountHasWallet.get(pubkey));
+      const sats = balanceCache && balanceCache.pubkey === pubkey ? balanceCache.sats : null;
+      const parts = denomParts(sats);
+      setWaiting(amt, sats == null ? (asked ? '—' : '…') : parts.sym + parts.text, sats == null && !asked);
+      unit.textContent = sats == null ? '' : parts.unit;
+    };
+    // Read when there is nothing in hand, or it is a minute old. A wallet that wakes
+    // a phone for every request is not asked from here at all; the Wallet tab asks it.
+    const check = async () => {
+      if (!current() || state.locked) return;
+      try { accountHasWallet.set(pubkey, !!(await call({ type: 'SIDECAR_HAS_NWC' })).has); } catch (_) {}
+      if (!current()) return;
+      paint();
+      const have = balanceCache && balanceCache.pubkey === pubkey && balanceCache.sats != null;
+      if (line.hidden || reading || (have && !balanceNeedsFetch(true, balanceCache.ts))) return;
+      reading = true;
+      try {
+        const { connection } = await call({ type: 'SIDECAR_GET_NWC' });
+        if (current() && connection && !window.SidecarNWC.wakesByPush(connection)) await refreshWalletBalance();
+      } catch (_) {}
+      reading = false;
+      asked = true;
+      if (current()) paint();
+    };
+    accountWallet = { paint: () => { if (current()) paint(); }, check };
+    paint();
+    setTimeout(check); // once the line is in the page
+    return line;
+  }
+
   // Collapsible stats drawer that sits beneath the active account row. A
   // prominent numeric top row (Following, Notifications, Relays) sits above
   // full-width identity rows (NIP-05, Lightning, Wallet) so long values have
@@ -14465,11 +14549,7 @@
     const open = accountStatsOpen();
     drawer.className = 'account-stats' + (open ? '' : ' collapsed');
 
-    // The header row: the toggle (chevron + Overview) opens and closes, and
-    // beside it a refresh re-reads the stats in place — the manual half of the
-    // staleness contract, since another client can move these numbers without
-    // anything in the panel announcing it. The spinner covers the follow read,
-    // the slowest of the three.
+    // The header row opens and closes it. Opening by hand reads everything again.
     const head = document.createElement('div');
     head.className = 'account-stats-head';
     const header = document.createElement('button');
@@ -14489,40 +14569,41 @@
     header.addEventListener('click', () => {
       accountStatsExpanded = drawer.classList.contains('collapsed');
       statsCollapsedForPlayer = false;
+      // Opened by hand, it asks the relays again. Not when it is only redrawn, or comes back
+      // after the video player: those would ask on every rebuild of the tab.
+      if (!accountStatsExpanded) return applyOpen();
+      drawer.dataset.loaded = '1';
       applyOpen();
+      return syncStats();
     });
-    const refreshBtn = document.createElement('button');
-    refreshBtn.className = 'account-stats-refresh';
-    refreshBtn.title = t('Refresh');
-    refreshBtn.setAttribute('aria-label', t('Refresh'));
-    refreshBtn.appendChild(icon('refresh'));
-    let refreshingStats = false;
-    refreshBtn.addEventListener('click', async () => {
-      if (refreshingStats) return;
-      refreshingStats = true;
-      refreshBtn.classList.add('spinning');
-      // force: the follow count is cached for five minutes, and a refresh that is
-      // handed the cache has refreshed nothing.
+    let syncing = false;
+    async function syncStats() {
+      if (syncing) return;
+      syncing = true;
       try { await loadStats(true); } catch (_) {}
-      refreshBtn.classList.remove('spinning');
-      refreshingStats = false;
+      syncing = false;
+    }
+    // Opposite the title, and there while the drawer is folded too.
+    const profileLink = h('button', { className: 'account-stats-link' }, [
+      document.createTextNode(t('Full profile')),
+      icon('arrow-up-right'),
+    ]);
+    profileLink.addEventListener('click', () => {
+      const tab = document.querySelector('.tab[data-tab="profile"]');
+      if (tab) tab.click();
     });
-    head.append(header, refreshBtn);
+    head.append(header, profileLink);
 
     const body = document.createElement('div');
     body.className = 'account-stats-body';
 
-    function placeholder() {
-      const dots = document.createElement('span');
-      dots.className = 'account-stat-loading';
-      dots.textContent = '…';
-      return dots;
-    }
+    const waitBar = () => setWaiting(h('span'), '…', true);
+    const statNum = () => h('span', { className: 'account-stat-num' }, [waitBar()]);
 
     // Top row: three numeric stat blocks, each with its own icon.
-    const followNum = placeholder();
-    const notifNum = placeholder();
-    const relayNum = placeholder();
+    const followNum = statNum();
+    const notifNum = statNum();
+    const relayNum = statNum();
     // The relay label is variable, unlike the other two: the number is meaningless
     // without saying WHICH set it counts, so loadStats() rewrites it below.
     const relayLabel = h('span', { className: 'account-stat-block-label', textContent: t('Relays') });
@@ -14578,16 +14659,15 @@
     // Following: a dash when no relay answered (getFollowCount returns null and caches
     // nothing), which the retry above turns back into a number once the relays reply.
     // A refresh leaves the number it already shows in place until the new one arrives, and
-    // keeps it if the relays don't answer: the dots are for the first read only.
+    // keeps it if the relays don't answer: the bar is for the first read only.
     let shownFollows = null;
     function loadFollows(force) {
       if (force) followCountCache.delete(pubkey);
-      if (shownFollows == null) setWaiting(followNum, '…', true);
+      if (shownFollows == null) followNum.replaceChildren(waitBar());
       return getFollowCount(pubkey).then((n) => {
         followsFailed = n == null;
         if (n != null) shownFollows = n;
-        setWaiting(followNum, shownFollows == null ? '—' : I18N.fmtNum(shownFollows), false);
-        followNum.classList.add('account-stat-num');
+        followNum.textContent = shownFollows == null ? '—' : I18N.fmtNum(shownFollows);
       });
     }
 
@@ -14596,7 +14676,7 @@
     registerFollowRepainter(drawer, () => {
       if (!drawer.dataset.loaded) return;
       const n = followCountCache.get(pubkey);
-      if (n && Date.now() - n.at < FOLLOW_COUNT_TTL && n.v != null) { shownFollows = n.v; setWaiting(followNum, I18N.fmtNum(n.v), false); }
+      if (n && Date.now() - n.at < FOLLOW_COUNT_TTL && n.v != null) { shownFollows = n.v; followNum.textContent = I18N.fmtNum(n.v); }
     });
 
     // Same shape as notSetLink, for a read that failed rather than came back empty.
@@ -14609,73 +14689,18 @@
       return btn;
     }
 
-    const nip05Val = h('div', { className: 'account-stat-id-val' });
-    const lud16Val = h('div', { className: 'account-stat-id-val' });
-    // Wallet row holds two mini status badges (connected / backed up).
-    const walletVal = h('div', { className: 'account-stat-id-val wallet-status' });
-
-    // THE BALANCE, WHEN ASKED FOR. Hidden until the wallet is known to be connected, and while
-    // the pinned bar shows the same figure a few lines up. The figure is the one every other
-    // surface shows (balanceCache), in the unit they show, masked with them.
-    const balAmt = h('span', { className: 'overview-balance-amt', textContent: '···' });
-    const balUnit = h('span', { className: 'overview-balance-unit' });
-    const balBtn = h('button', { type: 'button', className: 'overview-balance', title: t('Open wallet') }, [balAmt, balUnit]);
-    balBtn.addEventListener('click', () => {
-      const tab = document.querySelector('.tab[data-tab="wallet"]');
-      if (tab) tab.click();
-    });
-    const balRow = idRow('coins', t('Balance'), h('div', { className: 'account-stat-id-val' }, [balBtn]));
-    balRow.hidden = true;
-    let walletConnected = false;
-    const cachedSats = () => (balanceCache && balanceCache.pubkey === pubkey ? balanceCache.sats : null);
-    // `asked`: a read has been tried, so a figure still missing is a dash and not on its way.
-    let balAsked = false;
-    const showBalance = () => {
-      const sats = cachedSats();
-      const parts = denomParts(sats);
-      balAmt.textContent = sats == null ? (balAsked ? '—' : '···') : parts.sym + parts.text;
-      balUnit.textContent = sats == null ? '' : parts.unit;
-    };
-    function paintBalance() {
-      balRow.hidden = !(overviewBalance && walletConnected && !pinBalanceBar);
-      if (balRow.hidden) return;
-      showBalance();
-    }
-    // Read under the pinned bar's rule: nothing in hand, or a minute old. A wallet that wakes
-    // a phone for every request is not asked from here at all; the Wallet tab asks it.
-    let balReading = false;
-    async function readBalance(force = false) {
-      if (balRow.hidden || balReading || drawer.classList.contains('collapsed')) return;
-      const have = cachedSats() != null;
-      if (have && !force && !pinnedNeedsFetch(true, balanceCache.ts)) return;
-      balReading = true;
-      try {
-        const { connection } = await call({ type: 'SIDECAR_GET_NWC' });
-        if (connection && !window.SidecarNWC.wakesByPush(connection)) await refreshWalletBalance();
-      } catch (_) {}
-      balReading = false;
-      balAsked = true;
-      paintBalance();
-    }
+    const nip05Val = h('div', { className: 'account-stat-id-val' }, [waitBar()]);
+    const lud16Val = h('div', { className: 'account-stat-id-val' }, [waitBar()]);
+    // The wallet row says whether it is backed up.
+    const walletVal = h('div', { className: 'account-stat-id-val wallet-status' }, [waitBar()]);
 
     const idSection = h('div', { className: 'account-stat-ids' }, [
       idRow('badge-check', 'NIP-05', nip05Val),
       idRow('zap', t('Lightning'), lud16Val),
       idRow('wallet', t('Wallet'), walletVal),
-      balRow,
     ]);
 
-    // Profile link.
-    const profileLink = h('button', { className: 'account-stats-link' }, [
-      document.createTextNode(t('View full profile')),
-      icon('arrow-up-right'),
-    ]);
-    profileLink.addEventListener('click', () => {
-      const tab = document.querySelector('.tab[data-tab="profile"]');
-      if (tab) tab.click();
-    });
-
-    body.append(topRow, idSection, profileLink);
+    body.append(topRow, idSection);
     drawer.append(head, body);
 
     // Identity rows — need the profile. A null record is a read that got no answer
@@ -14686,17 +14711,21 @@
     // retry link — and each paints into the same cells. A run that finds a newer one
     // has started drops its answer: the older read can land AFTER the newer one, and
     // would otherwise be the one left on screen.
+    // What is on screen stays there while it is read again, and if the read fails.
     let identityRun = 0;
-    async function loadIdentity() {
+    let shownIdentity = null;
+    async function loadIdentity(force) {
       const run = ++identityRun;
-      // A word, not the stats' "…": the shimmer needs something to sweep across, and a
-      // row can take up to the 8s backstop, long enough that a static mark looks stuck.
-      nip05Val.textContent = '';
-      lud16Val.textContent = '';
-      const idWait = [nip05Val, lud16Val].map((v) => v.appendChild(setWaiting(h('span'), t('Loading…'), true)));
-      const rec = await getProfile(pubkey);
+      if (shownIdentity != null) {
+        const again = await getProfile(pubkey, { refresh: !!force });
+        if (run !== identityRun) return;
+        identityFailed = !again;
+        if (again) paintIdentity(again.content || {});
+        return;
+      }
+      for (const v of [nip05Val, lud16Val]) v.replaceChildren(waitBar());
+      const rec = await getProfile(pubkey, { refresh: !!force });
       if (run !== identityRun) return;
-      idWait.forEach((w) => setWaiting(w, '', false));
       nip05Val.textContent = '';
       lud16Val.textContent = '';
       identityFailed = !rec;
@@ -14705,8 +14734,14 @@
         lud16Val.appendChild(retryLink());
         return;
       }
-      const content = rec.content || {};
-
+      paintIdentity(rec.content || {});
+    }
+    function paintIdentity(content) {
+      const now = JSON.stringify([content.nip05 || '', content.lud16 || '']);
+      if (now === shownIdentity) return;
+      shownIdentity = now;
+      nip05Val.textContent = '';
+      lud16Val.textContent = '';
       if (content.nip05) {
         // Per NIP-05, a local part of "_" means the user is verified at the
         // domain without exposing a handle. Display the bare domain.
@@ -14768,7 +14803,6 @@
           }
         }
         relayNum.textContent = String(count);
-        relayNum.classList.add('account-stat-num');
         // Every state is set from this run's answer: a refresh paints into the same
         // elements, so a warning, a dim or an explanation left by an earlier run
         // would outlive the condition that earned it.
@@ -14785,39 +14819,40 @@
     // clear happens before the backup read and the badge after it, so two overlapping
     // runs each cleared once and then each appended a badge.
     let walletRun = 0;
+    let walletShown = false;
     async function loadStats(force = false) {
       const run = ++walletRun;
       drawer.dataset.loaded = '1';
       overviewOnline = () => { if (drawer.isConnected) retryFailed(); };
+      if (force || !overviewSyncedAt.has(pubkey)) overviewSyncedAt.set(pubkey, Date.now());
+      overviewTick = () => {
+        if (document.visibilityState === 'hidden' || !drawer.isConnected || drawer.offsetParent === null) return;
+        if (drawer.classList.contains('collapsed') || Date.now() - overviewSyncedAt.get(pubkey) < OVERVIEW_SYNC_MS) return;
+        return syncStats();
+      };
 
-      // Numeric stats. The header's refresh button awaits this read before
-      // clearing its spinner; alerts and relays repaint when their own reads
-      // land.
-      await loadFollows(force);
+      // Side by side: nothing below needs the count, and it can take eight seconds to come.
+      const follows = loadFollows(force);
 
       const unseen = notifUnseenCount(pubkey);
       notifNum.textContent = unseen > 0 ? String(unseen) : '0';
-      notifNum.classList.add('account-stat-num');
       // toggle, not add: a refresh that finds something unseen must undo the dim
       // an earlier zero put there.
       notifNum.classList.toggle('account-stat-dim', !unseen);
 
       paintRelays(force);
 
-      loadIdentity();
+      loadIdentity(force);
 
-      // Wallet: two mini badges — connected and backed up — each with a
-      // colored check or X so the state reads at a glance.
+      // Wallet: whether its connection is backed up, with a colored check or X. That there is
+      // one goes without saying: the balance is on the card above.
       call({ type: 'SIDECAR_NWC_META' }).then(async ({ has }) => {
         if (run !== walletRun) return;
-        // The header's refresh re-runs this paint into the same cell — clear it
-        // first, or badges and "Add wallet" links pile up one per refresh.
-        walletVal.replaceChildren();
+        // Read again, the badge on screen stays until the new answer is whole.
+        const again = has && walletShown;
+        walletShown = !!has;
+        if (!again) walletVal.replaceChildren(...(has ? [waitBar()] : []));
         walletVal.classList.remove('account-stat-dim');
-        walletConnected = !!has;
-        paintOverviewBalance = () => { if (drawer.isConnected) { paintBalance(); readBalance(); } };
-        paintBalance();
-        readBalance(force);
         if (!has) {
           const link = h('button', { className: 'account-stat-add-link', textContent: t('Add wallet →') });
           link.addEventListener('click', () => {
@@ -14827,10 +14862,6 @@
           walletVal.appendChild(link);
           return;
         }
-        // Connected gets a green check.
-        const connIc = icon('check');
-        connIc.classList.add('stat-mini-ok');
-        walletVal.appendChild(h('span', { className: 'wallet-badge' }, [connIc, document.createTextNode(t('Connected'))]));
         // Backup status — green check if current, orange X if missing/stale, and a
         // plain "Couldn't check" when it could not tell. That last used to fall in with
         // the X, so a slow read at startup told you a backed-up wallet was not, while
@@ -14845,22 +14876,25 @@
           if (backupState !== 'unknown') break;
         }
         const backupOk = backupState === 'current' ? true : backupState === 'unknown' ? null : false;
+        if (backupOk === null && again && walletVal.querySelector('.wallet-badge')) return; // what it said before still stands
+        walletVal.replaceChildren();
         if (backupOk === null) {
           walletVal.appendChild(h('span', { className: 'wallet-badge account-stat-dim', textContent: NWC_BACKUP_LABEL.unknown() }));
         } else if (backupOk === true) {
           const ic = icon('check');
           ic.classList.add('stat-mini-ok');
-          walletVal.appendChild(h('span', { className: 'wallet-badge' }, [ic, document.createTextNode(t('Backed up'))]));
+          walletVal.appendChild(h('span', { className: 'wallet-badge' }, [ic, document.createTextNode(t('Backed up to relays'))]));
         } else if (backupOk === false) {
           const ic = icon('x');
           ic.classList.add('stat-mini-no');
           walletVal.appendChild(h('span', { className: 'wallet-badge' }, [ic, document.createTextNode(t('Not backed up'))]));
         }
       }).catch(() => {
-        if (run !== walletRun) return;
+        if (run !== walletRun || walletShown) return;
         walletVal.textContent = '—';
         walletVal.classList.add('account-stat-dim');
       });
+      await follows;
     }
 
     if (open) loadStats();
@@ -15056,20 +15090,12 @@
   });
 
 
-  // A LABEL THAT IS WAITING ON THE NETWORK, shimmered for as long as it is.
-  //
-  // .t-shimmer's ::before layer paints itself from attr(data-text), so the attribute has to
-  // mirror the text exactly. Writing both here is what stops the two drifting, which is the
-  // one failure that snippet warns about, and h() cannot do it: it runs Object.assign, so a
-  // data-text prop would set a JS expando and attr() would find nothing.
-  //
-  // Passing waiting=false clears the class AND the attribute, or a number that has landed
-  // would go on sweeping as though it were still being counted.
+  // A VALUE THAT IS WAITING ON THE NETWORK: a bar pulses over its "…" for as long as it is
+  // (.wait-bar in styles.css). One writer for both states, so a value that lands cannot keep
+  // pulsing.
   function setWaiting(el, text, waiting) {
     el.textContent = text;
-    el.classList.toggle('t-shimmer', !!waiting);
-    if (waiting) el.dataset.text = text;
-    else delete el.dataset.text;
+    el.classList.toggle('wait-bar', !!waiting);
     return el;
   }
 
@@ -16908,8 +16934,7 @@
     paintNameSearchSetting(settings);
     $('livevideo-toggle').checked = settings.liveVideoEnabled !== false;
     $('musicstatus-toggle').checked = settings.musicStatusEnabled === true;
-    $('pinbalance-toggle').checked = settings.pinBalanceBar === true; // default off
-    $('overviewbalance-toggle').checked = settings.overviewBalance === true; // default off
+    $('walletcard-toggle').checked = settings.walletCard !== false; // default on
     $('zappictures-toggle').checked = settings.zapPictures !== false; // default on
     $('btc-sweep-toggle').checked = settings.btcSweep === true; // default off — nothing is looked up until it is on
     $('large-send-sats').value = String(resolveLargeSendSats(settings));
@@ -18562,7 +18587,7 @@
         labelEl.title = t('Also muted: {{list}}. Only people are counted here.', { list: extras.join(', ') });
       }
     } catch (_) {
-      setWaiting(numEl, '—', false); // a dash is an answer, and must not keep sweeping
+      setWaiting(numEl, '—', false); // a dash is an answer, and must not keep pulsing
     }
   }
 
@@ -21363,7 +21388,7 @@
         err.textContent = '';
         // STRIPES ONLY FOR AN UPLOAD. A picture is prepared here in a moment and kept in
         // this browser, so the button stays as it is; a video goes up now, and the whole
-        // button sweeps while it does (styles.css): it has no word to shimmer.
+        // button sweeps while it does (styles.css): it has no word to pulse.
         const uploading = !file.type.startsWith('image/');
         if (uploading) {
           addBtn.disabled = true;
@@ -22720,11 +22745,11 @@
           folds.push(head.apply);
         }
         // The row's own waiting state: a cached count paints as itself, an unknown one
-        // shimmers until the vote query answers for it.
+        // pulses until the vote query answers for it.
         const known = counts.get(ev.id);
         const win = wins && wins.get(ev.id);
         // A finished poll puts its share here instead of its vote total, so the one
-        // setWaiting covers both: whichever value this row is for, it shimmers until it
+        // setWaiting covers both: whichever value this row is for, it pulses until it
         // has it. A second call would be a second thing to remember to turn off.
         const shown = past && win ? win.share : known;
         const count = setWaiting(h('span', { className: 'poll-row-count' }), shown || '…', !shown);
@@ -22873,7 +22898,7 @@
         if (cell) setWaiting(cell, win.share, false);
         return;
       }
-      if (cell) setWaiting(cell, fresh.get(ev.id), false); // landed: stop sweeping
+      if (cell) setWaiting(cell, fresh.get(ev.id), false); // landed: stop pulsing
     });
   }
 
@@ -25102,8 +25127,8 @@
   // 'stale' and 'none' share a headline on purpose. If the stored copy isn't this
   // wallet then this wallet isn't backed up, and that's the claim the user needs;
   // describing the backup instead ("Out of date") reads as if the CONNECTION were
-  // old, since the pill sits beside a "Wallet connection" label. What separates the
-  // two is the warn color and the line underneath — don't "fix" the duplication.
+  // old, since the pill sits beside a "Manage wallet" label. What separates the
+  // two is the sentence inside the sheet — don't "fix" the duplication.
   const NWC_BACKUP_LABEL = {
     current: () => t('Backed up ✓'),
     stale: () => t('Not backed up'),
@@ -25310,8 +25335,7 @@
     hideBalancesPref = !!settings.hideBalances;
     hideBalances = hideBalancesPref;
     autoHideBalances = !!settings.autoHideBalances;
-    pinBalanceBar = !!settings.pinBalanceBar;
-    overviewBalance = !!settings.overviewBalance;
+    walletCard = settings.walletCard !== false;
     zapPictures = settings.zapPictures !== false;
     repaintZapFaces();
     btcSweepOn = !!settings.btcSweep;
@@ -28819,7 +28843,7 @@
   const msatToSat = (m) => Math.floor((m || 0) / 1000);
 
   // ---- balance denomination (sats → BTC → fiat, cycled by tapping the balance) ----
-  // Only the two balance DISPLAYS cycle (the pinned bar and the wallet card). Amounts
+  // Only the two balance DISPLAYS cycle (the wallet card and the active account's card). Amounts
   // you're about to act on — invoices, budgets, transaction rows — stay in sats, so a
   // stale exchange rate can never misrepresent what's being paid.
   const DENOM_ORDER = ['sats', 'btc', 'fiat'];
@@ -28833,7 +28857,7 @@
   // SEPARATELY from the digits: at the balance's 40px Playfair, a currency glyph set
   // in the same face swamps the number — worse for the currencies Intl renders as a
   // three-letter code ("CHF", "NGN"). The caller sets the symbol in the UI font at a
-  // smaller size (see .wallet-fiat-sym / .pinned-fiat-sym).
+  // smaller size (see .wallet-fiat-sym).
   function fmtFiatParts(value, currency) {
     try {
       const parts = new Intl.NumberFormat(I18N.numberLocale(), { style: 'currency', currency }).formatToParts(value);
@@ -29335,8 +29359,7 @@
   // KEYED BY SLOT, NOT BY ELEMENT, and that is the fix for a real bug rather than a
   // tidy-up. This was a WeakMap on the node, which quietly made "has this figure
   // changed?" mean "is this the same DOM node?" — so every rebuild of the wallet card
-  // struck a balance that had not moved. The pinned bar was never affected: its node
-  // lives for the life of the panel, so its record always survived.
+  // struck a balance that had not moved.
   //
   // What rebuilds the card is not rare. refreshApproval() calls refresh() as soon as
   // the queue empties, and refresh() re-renders the active tab — so signing anything
@@ -29349,11 +29372,9 @@
   // same balance would switch between each other in silence.
   const paintedSats = new Map(); // slot -> { pubkey, key }
 
-  // Which of the two balance surfaces an element is. Only these two exist — every
-  // paintBalanceEl caller passes #pinned-balance-amt or the card's .wallet-balance.
-  function balanceSlot(el) {
-    return el.id === 'pinned-balance-amt' ? 'pinned' : 'wallet';
-  }
+  // The one surface that strikes: the Wallet tab's card. The active account's card shows the
+  // same figure as plain text (accountWalletLine).
+  const BALANCE_SLOT = 'wallet';
 
   // Make a surface strike on its next paint whatever it is already showing. Used where
   // the numerals genuinely are arriving for the first time (entering the Wallet tab) or
@@ -29368,7 +29389,7 @@
   function paintBalanceEl(el, parts, symClass) {
     if (!el) return;
     const key = parts.sats == null ? null : String(parts.sats);
-    const slot = balanceSlot(el);
+    const slot = BALANCE_SLOT;
     const pubkey = (state && state.activePubkey) || null;
     const rec = paintedSats.get(slot);
     const prev = rec && rec.pubkey === pubkey ? rec.key : undefined;
@@ -29382,7 +29403,7 @@
     //
     // The content is re-read from the DOM rather than trusted from the record,
     // because other code writes these elements directly: the error path sets '—'
-    // and the pinned bar sets the '···' placeholder. Without that check, a figure
+    // and a card still loading shows the '···' placeholder. Without that check, a figure
     // that went to a placeholder and back to the SAME balance would match the
     // record and never be repainted.
     if (prev === key && el.textContent === (parts.sym || '') + parts.text) return;
@@ -29602,19 +29623,18 @@
   // Reduce motion (settings) keeps the figure plain, and the OS-level
   // prefers-reduced-motion overrides in each theme file are the second gate.
 
-  // Force both balance surfaces to strike on their next paint, whatever figure they
-  // are already showing. Hiding or revealing balances changes what the tube
+  // Force the wallet card's balance to strike on its next paint, whatever figure it
+  // is already showing. Hiding or revealing balances changes what the tube
   // DISPLAYS without changing the balance, and a tube re-strikes on any change of
   // what it shows — so the guard that suppresses a repeat of the same number gets
   // cleared deliberately here rather than loosened for everyone.
   function restrikeBalances() {
-    forgetBalancePaint('pinned');
     forgetBalancePaint('wallet');
     repaintBalances();
   }
 
   // Advance the cycle, persist nothing (it's a view preference, not a setting), warm
-  // the price if we're landing on fiat, then repaint both balance surfaces.
+  // the price if we're landing on fiat, then repaint every balance on screen.
   //
   // If no rate can be had, skip the fiat leg entirely rather than landing on a step
   // that silently renders as sats — otherwise the tap looks like it did nothing, and
@@ -29638,7 +29658,7 @@
 
   // Apply a currency change from either picker: persist it, drop the now-wrong
   // cached rate (it's per-currency), refetch if fiat is showing, repaint, and keep
-  // the other picker in sync — same shape as syncPinControls/syncHideControls.
+  // the other picker in sync — same shape as syncHideControls.
   async function setFiatCurrency(code) {
     fiatCurrency = code || 'USD';
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { fiatCurrency } });
@@ -29770,7 +29790,7 @@
     if (!el) return;
     if (btcJokeShowing(el)) { endBtcJoke(true); return; }
     endBtcJoke(false);
-    const slot = balanceSlot(el);
+    const slot = BALANCE_SLOT;
     btcJoke = {
       el, unit, label,
       rec: paintedSats.get(slot),
@@ -29802,7 +29822,7 @@
     el.classList.remove('btc-joke');
     el.style.height = '';
     if (label) label.textContent = labelText;
-    const slot = balanceSlot(el);
+    const slot = BALANCE_SLOT;
     if (rec) paintedSats.set(slot, rec); else forgetBalancePaint(slot);
     if (unit && isBalanceErrorUnit(unit)) unit.textContent = unitText;
     if (repaint) repaintBalances();
@@ -29813,8 +29833,7 @@
     paintSendBalance();
     const sats = balanceCache && balanceCache.pubkey === (state && state.activePubkey) ? balanceCache.sats : null;
     const parts = denomParts(sats);
-    paintBalanceEl($('pinned-balance-amt'), parts, 'pinned-fiat-sym');
-    paintOverviewBalance();
+    accountWallet.paint();
     const cardBal = document.querySelector('.wallet-balance');
     if (btcJokeShowing(cardBal)) return; // the joke's own timer repaints the card
     paintBalanceEl(cardBal, parts, 'wallet-fiat-sym');
@@ -29822,61 +29841,13 @@
     if (cardUnit && !isBalanceErrorUnit(cardUnit)) cardUnit.textContent = parts.unit;
   }
 
-  // Optional pinned balance bar — compact balance + Send/Receive under the nav,
-  // on every tab except Wallet (which has the full display). Only renders when
-  // the setting is on, an account is active, and a wallet is connected. Paints
-  // the shared balanceCache instantly, then fetches fresh if it's empty or stale
-  // (>60s) for this account.
   // A figure on screen is refetched once it is a minute old, except for a wallet that wakes a
   // phone per request: that one is read only when there is nothing to show.
-  function pinnedNeedsFetch(cached, ts) {
+  function balanceNeedsFetch(cached, ts) {
     return !cached || (!nwcQuiet && (!ts || Date.now() - ts > 60000));
   }
 
-  async function renderPinnedBalanceBar() {
-    const bar = $('pinned-balance');
-    if (!bar) return;
-    if (!pinBalanceBar || !state || !state.activePubkey) { hide(bar); return; }
-    let has = false;
-    try { has = !!(await call({ type: 'SIDECAR_HAS_NWC' })).has; } catch (_) {}
-    if (!has) { hide(bar); return; } // no wallet for this account — Wallet tab owns onboarding
-    show(bar);
-    const hideBtn = $('pinned-hide');
-    if (hideBtn) { hideBtn.innerHTML = ''; hideBtn.appendChild(icon(hideBalances ? 'eye-off' : 'eye')); hideBtn.title = hideBalances ? t('Show balances') : t('Hide balances'); }
-    const amt = $('pinned-balance-amt');
-    if (!amt) return;
-    // Tap the amount to cycle sats → BTC → fiat. Bound once (renderPinnedBalanceBar
-    // runs on every tab switch), hence onclick rather than addEventListener.
-    amt.onclick = cycleDenom;
-    amt.title = t('Tap to change units');
-    const cached = balanceCache && balanceCache.pubkey === state.activePubkey && balanceCache.sats != null;
-    if (cached) paintBalanceEl(amt, denomParts(balanceCache.sats), 'pinned-fiat-sym');
-    else amt.textContent = '···';
-    if (pinnedNeedsFetch(cached, balanceCache && balanceCache.ts)) {
-      try {
-        const client = await ensureNwc();
-        if (client) {
-          const b = await client.getBalance();
-          balanceCache = { pubkey: state.activePubkey, sats: msatToSat(b && b.balance), ts: Date.now() };
-          paintBalanceEl(amt, denomParts(balanceCache.sats), 'pinned-fiat-sym');
-          clearBalanceError(balanceCache.sats);
-        }
-      } catch (_) {}
-    }
-  }
-
-  // Keep the three pin affordances (settings checkbox, wallet-card pin icon, the
-  // bar itself) in sync after any of them toggles pinBalanceBar.
-  function syncPinControls() {
-    const cb = $('pinbalance-toggle');
-    if (cb) cb.checked = pinBalanceBar;
-    const wt = $('tab-wallet');
-    if (wt) wt.classList.toggle('wallet-pinned', pinBalanceBar); // hide/show the wallet's own balance card
-    renderPinnedBalanceBar();
-    paintOverviewBalance();
-  }
-
-  // Keep the two hide-balances affordances (bar eye + wallet-card eye) in sync.
+  // Keep every hide-balances eye and the Settings row in sync.
   function syncHideControls() {
     applyHideBalances();
     // Both ends of the toggle are a change point for the tube: the discs re-strike
@@ -29884,8 +29855,7 @@
     // its paint record cleared or the reveal would repaint the same number and
     // suppress the strike. Harmless in the other five themes, which never strike.
     restrikeBalances();
-    const setEye = (btn) => { if (!btn) return; btn.innerHTML = ''; btn.appendChild(icon(hideBalances ? 'eye-off' : 'eye')); btn.title = hideBalances ? t('Show balances') : t('Hide balances'); };
-    setEye($('pinned-hide'));
+    const setEye = (btn) => { if (!btn) return; btn.innerHTML = ''; btn.appendChild(icon(hideBalances ? 'eye-off' : 'eye')); btn.title = hideBalances ? t('Show balances') : t('Hide balances'); btn.setAttribute('aria-label', btn.title); };
     document.querySelectorAll('.wallet-eye').forEach(setEye);
     const cb = $('hidebalance-toggle');
     if (cb) cb.checked = hideBalancesPref; // the row tracks the PREFERENCE, not the peek
@@ -29948,7 +29918,7 @@
     syncHideControls();
   }
 
-  // Both eyes — the wallet card's and the pinned bar's — are this.
+  // The wallet card's eye.
   //
   // Revealing is the only branch autoHideBalances changes, and it is worth being exact
   // about why. Off, a reveal is a decision and is written down like one. On, a reveal is
@@ -30086,15 +30056,12 @@
       const changed = !balanceCache || balanceCache.sats !== newSats;
       balanceCache = { pubkey: state.activePubkey, sats: newSats, ts: Date.now() };
       clearBalanceError(newSats);
-      paintOverviewBalance();
+      accountWallet.paint();
       paintSendBalance();
       if (changed || force) {
         // Paint in the active denomination, so a live update doesn't silently snap
         // the display back to sats while the user is reading BTC or fiat.
         const parts = denomParts(newSats);
-        // Update pinned bar in place
-        const pinAmt = $('pinned-balance-amt');
-        paintBalanceEl(pinAmt, parts, 'pinned-fiat-sym');
         // Update wallet card balance in place (avoid full re-render)
         const cardBal = document.querySelector('.wallet-balance');
         if (cardBal) { cardBal.classList.remove('loading'); paintBalanceEl(cardBal, parts, 'wallet-fiat-sym'); }
@@ -30102,7 +30069,7 @@
         if (cardUnit && !isBalanceErrorUnit(cardUnit)) cardUnit.textContent = parts.unit;
         // Glow pulse when balance increases
         if (prevSats != null && newSats > prevSats) {
-          [pinAmt, cardBal].forEach((el) => {
+          [cardBal].forEach((el) => {
             if (!el) return;
             el.classList.remove('balance-bump');
             void el.offsetWidth; // force reflow to restart animation
@@ -30122,15 +30089,13 @@
     if (nwcPollTimer) { clearInterval(nwcPollTimer); nwcPollTimer = null; }
   }
 
-  // Whether a balance is in front of the user: the panel is showing, and the Wallet tab, the
-  // pinned bar or the Overview's balance row is. A poll for a figure nobody can see is a request for nothing.
+  // Whether a balance is in front of the user: the panel is showing, and the Wallet tab or
+  // the active account's card is. A poll for a figure nobody can see is a request for nothing.
   function balanceOnScreen() {
     if (document.visibilityState !== 'visible') return false;
     const tab = document.querySelector('.tab.active');
     if (tab && tab.dataset.tab === 'wallet') return true;
-    const bar = $('pinned-balance');
-    if (bar && !bar.classList.contains('hidden')) return true;
-    const row = document.querySelector('.overview-balance');
+    const row = document.querySelector('.account-wallet-open');
     return !!row && row.offsetParent !== null;
   }
 
@@ -30584,15 +30549,6 @@
   }
 
   async function renderWalletConnected(view) {
-    // When the balance bar is pinned, hide this screen's own big balance card —
-    // the pinned bar already shows it (avoids a double display).
-    $('tab-wallet').classList.toggle('wallet-pinned', pinBalanceBar);
-    // ...and since the card is now hidden, make sure the bar is actually showing
-    // the balance. This is the choke point for a freshly connected/restored
-    // wallet, and SIDECAR_SET_NWC doesn't broadcast walletChanged, so without
-    // this the bar stays hidden (nothing was connected when it last rendered) —
-    // leaving the balance invisible on the Wallet screen until a tab switch.
-    if (pinBalanceBar) renderPinnedBalanceBar();
     // Balance card — show the last-known balance instantly, refresh below.
     const cached = balanceCache.pubkey === state.activePubkey && balanceCache.sats != null;
     // Sentinel above the card; its visibility (not scrollTop) drives the collapse.
@@ -30643,18 +30599,12 @@
     const eye = h('button', { className: 'wallet-eye', title: hideBalances ? t('Show balances') : t('Hide balances') });
     eye.appendChild(icon(hideBalances ? 'eye-off' : 'eye'));
     eye.addEventListener('click', onBalanceEye);
-    // Pin the balance bar from the card's corner. Only reachable while the bar is
-    // unpinned (the card hides once pinned), so this is a one-way "pin" affordance.
-    const pin = h('button', { className: 'wallet-pin', title: t('Pin balance bar') });
-    pin.appendChild(icon('pin'));
-    pin.addEventListener('click', async () => {
-      pinBalanceBar = true;
-      await call({ type: 'SIDECAR_SET_SETTINGS', settings: { pinBalanceBar: true } });
-      syncPinControls();
-    });
-    // Price chart toggle, bottom-left corner (mirroring the pin at bottom-right).
+    // What tapping the figure does, where it can be seen: sats, BTC, the local currency.
+    const units = h('button', { className: 'wallet-units-btn', title: t('Tap to change units') }, [icon('arrows-swap')]);
+    units.setAttribute('aria-label', units.title);
+    units.addEventListener('click', cycleDenom);
+    // Price chart toggle, bottom-left corner (mirroring the units at bottom-right).
     // Expands the card to reveal a 24h BTC price chart in the chosen currency.
-    // Wallet screen only — the pinned bar stays compact by design.
     const chartBtn = h('button', { className: 'wallet-chart-btn', title: chartBtnTitle() });
     chartBtn.appendChild(icon('chart'));
     const chartSlot = h('div', { className: 'wallet-chart-slot' });
@@ -30718,7 +30668,7 @@
       }
       await paintChart();
     });
-    card.append(eye, refresh, h('div', { className: 'wallet-bal-label', textContent: t('Balance') }), bal, unit, chartSlot, chartBtn, pin);
+    card.append(eye, refresh, h('div', { className: 'wallet-bal-label', textContent: t('Balance') }), bal, unit, chartSlot, chartBtn, units);
     view.append(card);
 
     // Actions
@@ -30730,7 +30680,7 @@
     actions.append(sendBtn, recvBtn);
     view.append(actions);
 
-    // Backup nudge. The Backup card is far below the transaction list, so after
+    // Backup nudge. Manage wallet is far below the transaction list, so after
     // connecting a wallet nothing on the first screen says it isn't saved — and a
     // stale backup used to read as "Backed up" down there. One line, dismissible:
     // some people deliberately never put a connection string on relays.
@@ -30751,7 +30701,7 @@
       }
     };
     nudgeBtn.addEventListener('click', () => {
-      // Same guard as the Backup card: from here the nudge only ever shows for
+      // Same guard as in Manage wallet: from here the nudge only ever shows for
       // 'none' or 'stale', so this asks exactly when a stored wallet is at risk.
       if (nudgeStateName === 'stale') {
         confirmOverwriteNwcBackup('stale', doNudgeBackup);
@@ -30856,8 +30806,9 @@
     txWrap.append(txList);
     view.append(txWrap);
 
-    // Backup to relays (detection mirrors zap.cooking)
-    view.append(renderWalletBackup(backupState));
+    // Backup, export and disconnect, behind one row (detection mirrors zap.cooking). A wallet
+    // backed up from there has no more use for the nudge.
+    view.append(renderWalletManage(backupState, (st) => { if (st === 'current') hide(nudge); }));
 
     // Per-site WebLN spending budgets
     view.append(renderSitePayments());
@@ -30866,11 +30817,6 @@
     // is where you're looking when you tap the balance and want a different currency.
     view.append(renderFiatPicker());
     syncFiatControls();
-
-    // Disconnect
-    const disc = h('button', { className: 'ghost wallet-disconnect', textContent: t('Disconnect wallet') });
-    disc.addEventListener('click', () => disconnectModal());
-    view.append(disc);
 
     // On-chain balance (opt-in; Settings → Wallet & payments). Sits at the foot
     // of the Wallet tab, above the disclaimer it is morally adjacent to.
@@ -31873,7 +31819,7 @@
   // Backup the NWC connection to relays, with detection of an existing backup.
   // Export the raw NWC connection string — PIN-gated step-up, then a copyable
   // reveal that auto-hides (mirrors the nsec reveal).
-  function exportNwcModal() {
+  function exportNwcModal(onCancel) {
     if (!state.activePubkey) { toast(tSec('No active account'), 'error'); return; }
     openModal((modal) => {
       const pin = h('input', { type: 'password', maxLength: 32 });
@@ -31896,7 +31842,7 @@
         }
       });
       const cancel = h('button', { className: 'ghost', textContent: tSec('Cancel') });
-      cancel.addEventListener('click', closeModal);
+      cancel.addEventListener('click', onCancel || closeModal);
       modal.append(
         h('h3', { textContent: tSec('Export wallet connection') }),
         h('p', { className: 'hint', textContent: tSec('Enter your PIN to reveal the NWC connection string for this account.') }),
@@ -31946,7 +31892,7 @@
   // Deliberately does NOT say "export it first": Export reveals the CONNECTED
   // wallet, which is the new one. Saving the old string means restoring it first,
   // so that's what this points at.
-  function confirmOverwriteNwcBackup(backupState, onConfirm) {
+  function confirmOverwriteNwcBackup(backupState, onConfirm, onCancel) {
     openModal((modal) => {
       const body = h('p', { className: 'hint' });
       body.append(
@@ -31958,7 +31904,7 @@
         h('strong', { textContent: t('Restore it first if you still need it.') })
       );
       const cancel = h('button', { className: 'ghost', textContent: t('Cancel') });
-      cancel.addEventListener('click', closeModal);
+      cancel.addEventListener('click', onCancel || closeModal);
       // Action first, Cancel last — matching disconnectModal, the other wallet
       // confirm. 'danger' not 'primary': this discards a stored wallet, so it
       // shouldn't wear the color reserved for the encouraged choice.
@@ -31973,7 +31919,7 @@
   }
 
   // Restore replaces the connected wallet. Say what is lost, in one line.
-  function confirmRestoreNwc(backupState, onConfirm) {
+  function confirmRestoreNwc(backupState, onConfirm, onCancel) {
     openModal((modal) => {
       const body = h('p', { className: 'hint' });
       body.append(
@@ -31985,7 +31931,7 @@
         h('strong', { textContent: t('The wallet you have connected now will be replaced.') })
       );
       const cancel = h('button', { className: 'ghost', textContent: t('Cancel') });
-      cancel.addEventListener('click', closeModal);
+      cancel.addEventListener('click', onCancel || closeModal);
       const go = h('button', { className: 'danger', textContent: t('Replace it') });
       go.addEventListener('click', () => { closeModal(); onConfirm(); });
       modal.append(
@@ -31998,7 +31944,7 @@
 
   // Deleting the backup leaves the connected wallet alone; what goes is the copy that
   // restores it on another device. Action first, Cancel last, in the destructive color.
-  function confirmDeleteNwcBackup(onConfirm) {
+  function confirmDeleteNwcBackup(onConfirm, onCancel) {
     openModal((modal) => {
       const body = h('p', { className: 'hint' });
       body.append(
@@ -32006,7 +31952,7 @@
         document.createTextNode(t('Delete requests are best effort, so some relays may keep a copy.'))
       );
       const cancel = h('button', { className: 'ghost', textContent: t('Cancel') });
-      cancel.addEventListener('click', closeModal);
+      cancel.addEventListener('click', onCancel || closeModal);
       const go = h('button', { className: 'danger', textContent: t('Delete backup') });
       go.addEventListener('click', () => { closeModal(); onConfirm(); });
       modal.append(
@@ -32017,124 +31963,128 @@
     });
   }
 
+  // MANAGE WALLET, as in Coaster: one row under the transactions that says whether the wallet
+  // is backed up, and a sheet behind it with everything done to the connection itself.
   // `statePromise` is shared with the nudge in renderWalletConnected so the relay
   // fetch + decrypt happens once per wallet render, not once per consumer.
-  function renderWalletBackup(statePromise) {
-    const wrap = h('div', { className: 'setting wallet-backup' });
-    wrap.append(h('h3', { textContent: t('Backup') }));
-    wrap.append(h('p', { className: 'hint', textContent: t('Encrypt your wallet connection to your own key and store it on your relays (NIP-78). Restore it on another device or after a reset.') }));
-
-    let backupState = 'unknown';
-    const status = h('span', { className: 'backup-status', textContent: t('Checking…') });
-    // Only shown for 'stale', where the pill alone can't say what's wrong.
-    const staleNote = h('p', { className: 'hint backup-stale-note hidden', textContent: t('The backup is a different wallet.') });
-    const back = h('button', { className: 'secondary', textContent: t('Back up') });
-    const restore = h('button', { className: 'secondary', textContent: t('Restore') });
-    const doBackup = async () => {
-      back.disabled = true;
-      deleteBtn.disabled = true; // one change to the relay copy at a time
-      back.textContent = t('Backing up…');
-      try {
-        await backupNwcToRelays();
-        showBackupState('current');
-        toast(t('Wallet backed up'), 'success');
-      } catch (e) {
-        toast(e.message, 'error');
-      }
-      back.disabled = false;
-      deleteBtn.disabled = false;
-      back.textContent = t('Back up');
-    };
-    back.addEventListener('click', () => {
-      // Only when there's something to lose. 'none' has no stored wallet and
-      // 'current' would rewrite the same string.
-      if (backupState === 'stale' || backupState === 'unknown') {
-        confirmOverwriteNwcBackup(backupState, doBackup);
-        return;
-      }
-      doBackup();
-    });
-    const doRestore = async () => {
-      restore.disabled = true;
-      deleteBtn.disabled = true;
-      restore.textContent = t('Restoring…');
-      try {
-        await restoreNwcFromRelays();
-        toast(t('Wallet restored'), 'success');
-        renderWallet();
-      } catch (e) {
-        toast(e.message, 'error');
-        restore.disabled = false;
-        deleteBtn.disabled = false;
-        restore.textContent = t('Restore');
-      }
-    };
-    restore.addEventListener('click', () => {
-      // Restore overwrites the connected wallet via SIDECAR_SET_NWC. When the
-      // backup is a different wallet, that silently discards the string in use —
-      // and it's the case where someone reaching for Restore is most likely to be
-      // guessing. Confirm first; 'current' is a no-op so it doesn't ask.
-      if (backupState === 'stale' || backupState === 'unknown') {
-        confirmRestoreNwc(backupState, doRestore);
-        return;
-      }
-      doRestore();
-    });
-    const exportBtn = h('button', { className: 'wallet-export-link', textContent: t('Export connection string') });
-    exportBtn.append(icon('key'));
-    exportBtn.addEventListener('click', exportNwcModal);
-    hide(exportBtn); // shown only when a connection exists for the active account
-    // Shown unless the relays are known to hold nothing: "couldn't check" may still be a backup.
-    const deleteBtn = h('button', { className: 'wallet-delete-link', textContent: t('Delete backup') });
-    deleteBtn.prepend(icon('trash'));
-    hide(deleteBtn);
-    const showBackupState = (st) => {
-      backupState = st;
-      status.textContent = (NWC_BACKUP_LABEL[st] || NWC_BACKUP_LABEL.unknown)();
-      status.classList.toggle('done', st === 'current');
-      status.classList.toggle('warn', st === 'stale');
-      staleNote.classList.toggle('hidden', st !== 'stale');
-      deleteBtn.classList.toggle('hidden', st === 'none');
-    };
-    const doDelete = async () => {
-      // A Back up or Restore started now would race the deletion, and a backup landing
-      // after it would bring the record back.
-      deleteBtn.disabled = back.disabled = restore.disabled = true;
-      try {
-        const { remaining } = await deleteNwcBackup();
-        if (remaining) {
-          toast(tn('{{count}} relay still holds the backup.', '{{count}} relays still hold the backup.', remaining), 'error');
-        } else {
-          showBackupState('none');
-          toast(t('Backup deleted'), 'success');
-        }
-      } catch (e) {
-        toast(e.message, 'error');
-      }
-      deleteBtn.disabled = back.disabled = restore.disabled = false;
-    };
-    deleteBtn.addEventListener('click', () => confirmDeleteNwcBackup(doDelete));
-
-    const card = h('div', { className: 'wallet-backup-card' }, [
-      h('div', { className: 'wallet-backup-head' }, [
-        h('span', { className: 'item-label', textContent: t('Wallet connection') }),
-        status,
-      ]),
-      staleNote,
-      h('div', { className: 'wallet-backup-actions' }, [back, restore]),
-      exportBtn,
-      deleteBtn,
+  function renderWalletManage(statePromise, onState) {
+    const held = { state: null, waiting: statePromise }; // what the relays hold, once they have said
+    const status = h('span', { className: 'backup-status' });
+    const row = h('button', { type: 'button', className: 'wallet-manage-row' }, [
+      h('span', { className: 'wallet-manage-label', textContent: t('Manage wallet') }), status, icon('chevron-right'),
     ]);
-    wrap.append(card);
+    held.paint = () => {
+      status.textContent = held.state ? (NWC_BACKUP_LABEL[held.state] || NWC_BACKUP_LABEL.unknown)() : t('Checking…');
+      status.classList.toggle('done', held.state === 'current');
+      status.classList.toggle('warn', held.state === 'none' || held.state === 'stale');
+      onState(held.state);
+    };
+    held.paint();
+    waitForNwcBackup(held).then(held.paint);
+    row.addEventListener('click', () => manageWalletModal(held));
+    return h('div', { className: 'setting wallet-manage' }, [row]);
+  }
+  async function waitForNwcBackup(held) {
+    const asked = held.waiting;
+    let state = 'unknown';
+    try { state = ((await asked) || {}).state || 'unknown'; } catch (_) {}
+    if (held.waiting === asked && held.state === null) held.state = state; // else a backup or a newer look answered first
+  }
 
-    (statePromise || nwcBackupState())
-      .then((r) => showBackupState((r && r.state) || 'unknown'))
-      .catch(() => showBackupState('unknown'));
-    // Only offer export when this account actually has a connection saved.
-    call({ type: 'SIDECAR_HAS_NWC', pubkey: state.activePubkey })
-      .then((r) => { if (r && r.has) show(exportBtn); })
-      .catch(() => {});
-    return wrap;
+  // `start` is what to begin with at once: a question asked in a dialog of its own ('save',
+  // 'restore' or 'remove') comes back here with its answer.
+  function manageWalletModal(held, start) {
+    openModal((modal) => {
+      const body = h('div', { className: 'wallet-manage-body' });
+      const close = h('button', { className: 'ghost', textContent: t('Close') });
+      close.addEventListener('click', closeModal);
+      modal.append(h('h3', { textContent: t('Manage wallet') }), body, h('div', { className: 'actions' }, [close]));
+      let busy = ''; // one change to the relay copy at a time: a backup landing after a deletion would undo it
+      const set = (state) => { held.state = state; held.paint(); };
+      const look = async () => {
+        if (held.state === null) await waitForNwcBackup(held);
+        held.paint();
+        draw();
+      };
+      const jobs = {
+        // The relays are asked again first: another device may have saved a different wallet
+        // since. Not after the question, which was about replacing just that.
+        save: async (asked) => {
+          if (!asked) {
+            const now = (await nwcBackupState()).state;
+            if (now === 'stale' || now === 'unknown') { set(now); return; }
+          }
+          await backupNwcToRelays();
+          set('current');
+          toast(t('Wallet backed up'), 'success');
+        },
+        restore: async () => {
+          await restoreNwcFromRelays();
+          if (body.isConnected) closeModal();
+          toast(t('Wallet restored'), 'success');
+          renderWallet();
+        },
+        remove: async () => {
+          const { remaining } = await deleteNwcBackup();
+          if (remaining) {
+            toast(tn('{{count}} relay still holds the backup.', '{{count}} relays still hold the backup.', remaining), 'error');
+            return;
+          }
+          set('none');
+          toast(t('Backup deleted'), 'success');
+        },
+      };
+      const run = async (job, asked) => {
+        busy = job;
+        draw();
+        try { await jobs[job](asked); } catch (e) { toast(e.message, 'error'); }
+        busy = '';
+        draw();
+      };
+      const back = () => manageWalletModal(held);
+      const act = (className, label, go) => {
+        const b = h('button', { className, textContent: label, disabled: !!busy });
+        b.addEventListener('click', go);
+        return b;
+      };
+      const link = (sign, label, go) => {
+        const b = h('button', { type: 'button', className: 'wallet-manage-row', disabled: !!busy }, [icon(sign), h('span', { className: 'wallet-manage-label', textContent: label }), icon('chevron-right')]);
+        b.addEventListener('click', go);
+        return b;
+      };
+      function draw() {
+        const { state: st } = held;
+        const risky = st === 'stale' || st === 'unknown';
+        const says = {
+          current: () => t('This wallet is backed up.'),
+          none: () => t('This wallet is not backed up.'),
+          stale: () => t('This wallet is not backed up. Your relays hold a different one.'),
+          unknown: () => t('Couldn’t check what your relays hold.'),
+        }[st];
+        const line = !says ? waitingRow(t('Checking your relays…'))
+          : h('p', { className: 'wallet-manage-state ' + (st === 'current' ? 'done' : 'warn'), role: 'status' }, [icon(st === 'current' ? 'check' : 'alert'), h('span', { textContent: says() })]);
+        const buttons = !says ? [] : [
+          act(st === 'current' ? 'secondary' : 'primary', busy === 'save' ? t('Backing up…') : t('Back up'),
+            () => (risky ? confirmOverwriteNwcBackup(st, () => manageWalletModal(held, 'save'), back) : run('save'))),
+          // Only where it would change something: the wallet here is already the one backed up,
+          // or there is nothing of Sidecar's to restore.
+          risky ? act('secondary', busy === 'restore' ? t('Restoring…') : t('Restore'),
+            () => confirmRestoreNwc(st, () => manageWalletModal(held, 'restore'), back)) : null,
+          st === 'unknown' ? act('secondary', t('Check again'), () => { held.state = null; held.waiting = nwcBackupState(); held.paint(); draw(); look(); }) : null,
+          st !== 'none' ? act('secondary', t('Delete backup'), () => confirmDeleteNwcBackup(() => manageWalletModal(held, 'remove'), back)) : null,
+        ].filter(Boolean);
+        body.replaceChildren(
+          line,
+          h('p', { className: 'hint', textContent: t('The connection is encrypted with this account’s key and kept on its relays. Sidecar and Coaster can both restore it.') }),
+          h('div', { className: 'wallet-manage-actions' }, buttons),
+          h('div', { className: 'wallet-manage-links' }, [
+            link('key', tSec('Export wallet connection'), () => exportNwcModal(back)),
+            link('wallet', t('Disconnect wallet'), () => disconnectModal(back)),
+          ])
+        );
+      }
+      if (start) run(start, true); else { draw(); if (held.state === null) look(); }
+    });
   }
 
   // Per-site WebLN spending budgets: sites allowed to pay from the wallet without
@@ -32308,7 +32258,7 @@
     const [before, after] = tSec('Balance: {{amount}} sats').split('{{amount}}');
     line.append(before, amt, after);
     const cached = () => (balanceCache && balanceCache.pubkey === pubkey ? balanceCache.sats : null);
-    let asking = pinnedNeedsFetch(cached() != null, balanceCache && balanceCache.ts);
+    let asking = balanceNeedsFetch(cached() != null, balanceCache && balanceCache.ts);
     const paint = () => {
       const sats = cached();
       line.classList.toggle('hidden', hideBalances || (sats == null && !asking));
@@ -32642,7 +32592,7 @@
           );
           lightningStrike(); // only after the payment actually settles
           renderWallet();
-          renderPinnedBalanceBar();
+          accountWallet.check();
         } catch (e) {
           // The bar is the only way a failure reaches anyone once the modal has gone,
           // which it has for everything after beginFlight — unless another surface
@@ -32795,7 +32745,7 @@
                   stopPoll();
                   showReceiveSuccess(body, sats);
                   renderWallet();
-                  renderPinnedBalanceBar();
+                  accountWallet.check();
                   return;
                 }
               } catch (_) {}
@@ -32962,7 +32912,7 @@
         if (result === 'settled') {
           showReceiveSuccess(body, Math.floor(attempt.amountMsat / 1000));
           renderWallet();
-          renderPinnedBalanceBar();
+          accountWallet.check();
         } else if (result === 'failed') {
           showWithdrawProblem(req, tSec("{{domain}}'s payment didn't go through.", { domain: req.domain }),
             { label: tSec('Try again'), run: () => showWithdrawCard(req) });
@@ -32994,7 +32944,7 @@
         if (outcome.state === 'settled') {
           showReceiveSuccess(body, Math.floor(outcome.attempt.amountMsat / 1000));
           renderWallet();
-          renderPinnedBalanceBar();
+          accountWallet.check();
           return;
         }
         waitForWithdrawal(req, outcome.attempt);
@@ -33097,11 +33047,11 @@
     container.append(out);
   }
 
-  function disconnectModal() {
+  function disconnectModal(onCancel) {
     openModal((modal) => {
       const go = h('button', { className: 'danger', textContent: tSec('Disconnect') });
       const cancel = h('button', { className: 'ghost', textContent: tSec('Cancel') });
-      cancel.addEventListener('click', closeModal);
+      cancel.addEventListener('click', onCancel || closeModal);
       go.addEventListener('click', async () => {
         await call({ type: 'SIDECAR_CLEAR_NWC' });
         stopWalletMonitor();
@@ -33855,16 +33805,10 @@
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { musicStatusEnabled: e.target.checked } });
   });
 
-  $('pinbalance-toggle').addEventListener('change', async (e) => {
-    pinBalanceBar = e.target.checked;
-    await call({ type: 'SIDECAR_SET_SETTINGS', settings: { pinBalanceBar: e.target.checked } });
-    syncPinControls();
-  });
-
-  $('overviewbalance-toggle').addEventListener('change', async (e) => {
-    overviewBalance = e.target.checked;
-    await call({ type: 'SIDECAR_SET_SETTINGS', settings: { overviewBalance } });
-    paintOverviewBalance();
+  $('walletcard-toggle').addEventListener('change', async (e) => {
+    walletCard = e.target.checked;
+    await call({ type: 'SIDECAR_SET_SETTINGS', settings: { walletCard } });
+    accountWallet.check();
   });
   $('zappictures-toggle').addEventListener('change', async (e) => {
     zapPictures = e.target.checked;
@@ -33976,20 +33920,6 @@
     hide($('view-settings'));
     show($('view-main'));
     tab.click();
-  });
-
-  // Pinned balance bar — left: Send/Receive (wallet modals); right: hide balances
-  // + unpin. The bar only renders when a wallet is connected.
-  $('pinned-send').append(icon('arrow-up-right'));
-  $('pinned-receive').append(icon('arrow-down-left'));
-  $('pinned-unpin').append(icon('x'));
-  $('pinned-send').addEventListener('click', () => sendModal());
-  $('pinned-receive').addEventListener('click', () => receiveModal());
-  $('pinned-hide').addEventListener('click', onBalanceEye);
-  $('pinned-unpin').addEventListener('click', async () => {
-    pinBalanceBar = false;
-    await call({ type: 'SIDECAR_SET_SETTINGS', settings: { pinBalanceBar: false } });
-    syncPinControls();
   });
 
   // The bits and the cost, under the chips. The chips carry a name each because four

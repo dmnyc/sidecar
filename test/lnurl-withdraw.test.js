@@ -430,7 +430,7 @@ function openReceive({ methods, routes, lookups, makeError, opts, address, walle
     ensureNwc: async () => { if (gate) await gate; return wallet; },
     getLightningAddress: address || (async () => null),
     copyPlain: async () => {},
-    renderWallet: () => { log.refreshed++; }, renderPinnedBalanceBar() {},
+    renderWallet: () => { log.refreshed++; }, accountWallet: { check() {}, paint() {} },
   };
   ctx.window.SidecarLnurlWithdraw = undefined;
   ctx.self = ctx;

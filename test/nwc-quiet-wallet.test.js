@@ -3,7 +3,7 @@
 // A wallet that wakes a phone per request (Blitz) raises a lock-screen alert for every one,
 // a balance read included. Sidecar polled get_balance every 30s whenever the panel was
 // unlocked, so one open panel meant an alert every half minute. These run the real
-// wakesByPush, startWalletMonitor and pinnedNeedsFetch, and assert the requests that go out.
+// wakesByPush, startWalletMonitor and balanceNeedsFetch, and assert the requests that go out.
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -56,7 +56,7 @@ test('other wallets are not mistaken for it', () => {
   }
 });
 
-function monitorHarness({ visible = 'visible', activeTab = 'wallet', pinnedHidden = true, overviewRow = null } = {}) {
+function monitorHarness({ visible = 'visible', activeTab = 'wallet', cardLine = null } = {}) {
   const intervals = [];
   const refreshes = [];
   const ctx = {
@@ -65,9 +65,8 @@ function monitorHarness({ visible = 'visible', activeTab = 'wallet', pinnedHidde
     state: { locked: false },
     document: {
       visibilityState: visible,
-      querySelector: (q) => (q === '.overview-balance' ? overviewRow : { dataset: { tab: activeTab } }),
+      querySelector: (q) => (q === '.account-wallet-open' ? cardLine : { dataset: { tab: activeTab } }),
     },
-    $: () => ({ classList: { contains: (c) => c === 'hidden' && pinnedHidden } }),
     setInterval: (fn, ms) => { intervals.push({ fn, ms }); return intervals.length; },
     clearInterval: () => {},
     refreshWalletBalance: () => refreshes.push('balance'),
@@ -82,8 +81,8 @@ function monitorHarness({ visible = 'visible', activeTab = 'wallet', pinnedHidde
     'var NWC_POLL_MS = 60000;' +
     lift(/  function stopWalletMonitor\(\)\s*\{[\s\S]*?\n  \}/, 'stopWalletMonitor') + '\n' +
     lift(/  function startWalletMonitor\(client, connection\)\s*\{[\s\S]*?\n  \}\n/, 'startWalletMonitor') + '\n' +
-    lift(/  function pinnedNeedsFetch\(cached, ts\)\s*\{[\s\S]*?\n  \}/, 'pinnedNeedsFetch') + '\n' +
-    'globalThis.startWalletMonitor = startWalletMonitor; globalThis.pinnedNeedsFetch = pinnedNeedsFetch;',
+    lift(/  function balanceNeedsFetch\(cached, ts\)\s*\{[\s\S]*?\n  \}/, 'balanceNeedsFetch') + '\n' +
+    'globalThis.startWalletMonitor = startWalletMonitor; globalThis.balanceNeedsFetch = balanceNeedsFetch;',
     ctx
   );
   const client = { subscribeNotifications: () => ({ close() {} }) };
@@ -111,10 +110,9 @@ test('a tick refreshes only while a balance is on screen', () => {
     return h.refreshes.length;
   };
   assert.equal(tick({}), 1, 'the Wallet tab is open');
-  assert.equal(tick({ activeTab: 'activity', pinnedHidden: false }), 1, 'the pinned bar is showing');
-  assert.equal(tick({ activeTab: 'activity', pinnedHidden: true }), 0, 'nothing shows a balance');
-  assert.equal(tick({ activeTab: 'accounts', overviewRow: { offsetParent: {} } }), 1, 'the Overview shows it');
-  assert.equal(tick({ activeTab: 'activity', overviewRow: { offsetParent: null } }), 0, 'the Overview is out of sight');
+  assert.equal(tick({ activeTab: 'activity' }), 0, 'nothing shows a balance');
+  assert.equal(tick({ activeTab: 'accounts', cardLine: { offsetParent: {} } }), 1, 'the active account shows it');
+  assert.equal(tick({ activeTab: 'activity', cardLine: { offsetParent: null } }), 0, 'the active account is out of sight');
   assert.equal(tick({ visible: 'hidden' }), 0, 'the panel is hidden');
 });
 
@@ -126,15 +124,15 @@ test('a locked panel never polls', () => {
   assert.equal(h.refreshes.length, 0);
 });
 
-test('the pinned bar re-reads a minute-old figure, except for a push-woken wallet', () => {
+test('a minute-old figure is read again, except for a push-woken wallet', () => {
   const old = Date.now() - 120000;
   const normal = monitorHarness();
   normal.ctx.startWalletMonitor(normal.client, ALBY);
-  assert.equal(normal.ctx.pinnedNeedsFetch(true, old), true);
-  assert.equal(normal.ctx.pinnedNeedsFetch(true, Date.now()), false);
+  assert.equal(normal.ctx.balanceNeedsFetch(true, old), true);
+  assert.equal(normal.ctx.balanceNeedsFetch(true, Date.now()), false);
 
   const quiet = monitorHarness();
   quiet.ctx.startWalletMonitor(quiet.client, BLITZ);
-  assert.equal(quiet.ctx.pinnedNeedsFetch(true, old), false, 'an old number is still a number');
-  assert.equal(quiet.ctx.pinnedNeedsFetch(false, null), true, 'but an empty bar is filled once');
+  assert.equal(quiet.ctx.balanceNeedsFetch(true, old), false, 'an old number is still a number');
+  assert.equal(quiet.ctx.balanceNeedsFetch(false, null), true, 'but an empty line is filled once');
 });
