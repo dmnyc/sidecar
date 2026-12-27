@@ -6,7 +6,10 @@ and [Semantic Versioning](https://semver.org/).
 Release practice: the panel's update card and Settings → Updates open this version's notes on
 https://sidecar.top/releases, which reads them from the GitHub release. Publish the GitHub
 release before either store ships the version. The newest heading is
-always a shipped release: work in progress gets an `## [1.22.1] — 2026-12-26
+always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
+has entries, and that heading becomes the version heading when the release is cut.
+
+## [1.22.1] — 2026-12-26
 
 ### Added
 - **Meet Coaster,** Sidecar’s lighter sibling: a simple Nostr signer, out now. A card on the Accounts tab introduces it once.
