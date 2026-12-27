@@ -218,8 +218,9 @@
     return !methods.length || methods.includes('make_invoice');
   }
 
-  // Did lookup_invoice say the invoice was paid? Wallets differ in which field they fill.
-  const isSettled = (inv) => !!(inv && (inv.settled_at || inv.preimage || inv.state === 'settled'));
+  // Did lookup_invoice say the money came in? Wallets differ in which field they fill. A preimage
+  // does not count: some wallets give the one of an invoice they made before anyone has paid it.
+  const isSettled = (inv) => !!(inv && (inv.settled_at || inv.state === 'settled'));
 
   // ---- claiming -----------------------------------------------------------------------
 

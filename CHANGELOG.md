@@ -37,6 +37,7 @@ always a shipped release: work in progress gets an `## [1.22.1] — 2026-12-26
 
 ### Fixed
 - **A poll with a custom end date opens again** from its draft, with its date. It would not open before.
+- **“Payment received” waits for the payment.** With some wallets, Receive and Withdraw could say it as soon as the invoice was made.
 - **Every picture and video loses its location and camera details before upload,** as JPEGs already did: PNG, WebP, AVIF, GIF, MP4, MOV and WebM. They look and play as before.
 - **A wallet that doesn’t answer is no longer called a failed payment.** Sidecar asks it what became of the payment, and if it can’t say, tells you to check its history before you try again.
 - **A double click can’t confirm a large send.**

@@ -3722,7 +3722,9 @@ async function tryZapAutopay(invoiceRaw, host, originWindowId, tabId) {
 // reason the response was missed), so poll briefly rather than taking one "not yet"
 // as a no. An explicit 'failed' is authoritative and stops early.
 const naptime = (ms) => new Promise((r) => setTimeout(r, ms));
-const invSettled = (inv) => !!(inv && (inv.settled_at || inv.preimage || inv.state === 'settled'));
+// Holding the preimage proves a payment out. For one coming in it proves nothing: some wallets
+// give the preimage of an invoice they made before anyone has paid it.
+const invSettled = (inv) => !!(inv && (inv.settled_at || inv.state === 'settled' || (inv.preimage && inv.type !== 'incoming')));
 const invFailed = (inv) => !!(inv && (inv.state === 'failed' || inv.state === 'expired'));
 
 // The unix second a BOLT11 invoice stops being payable: its 35-bit timestamp plus its expiry tag

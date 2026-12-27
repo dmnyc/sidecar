@@ -32741,7 +32741,7 @@
             const pollOnce = async () => {
               try {
                 const inv = await client.lookupInvoice(lookupArg);
-                if (inv && (inv.settled_at || inv.preimage || inv.state === 'settled')) {
+                if (window.SidecarLnurlWithdraw.isSettled(inv)) {
                   stopPoll();
                   showReceiveSuccess(body, sats);
                   renderWallet();
