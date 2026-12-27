@@ -1,8 +1,9 @@
 'use strict';
 
-// "WRITE IN A TAB BY DEFAULT".
+// THE COMPOSER OPENS WHERE IT WAS LAST PUT: composeInTab, set by the panel's pop-out and
+// cleared by the tab's pop-in.
 //
-// The setting only decides which composer opens first. Both read and write the one slot
+// The choice only decides which composer opens first. Both read and write the one slot
 // in the encrypted draft store, so nothing is copied and nothing can be stranded: the
 // risk here is not data, it is the routes that reach openComposer with something already
 // in hand, and the one thing the tab cannot do.
@@ -14,7 +15,6 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
 const panel = fs.readFileSync(path.join(ROOT, 'sidepanel.js'), 'utf8');
-const html = fs.readFileSync(path.join(ROOT, 'sidepanel.html'), 'utf8');
 const bare = panel.replace(/^\s*\/\/.*$/gm, '');
 
 const composer = (() => {
@@ -27,12 +27,16 @@ const composer = (() => {
   throw new Error('unbalanced');
 })();
 
-test('IT IS OFF UNTIL TURNED ON', () => {
-  // The panel is where this app lives; a setting that moves you into a browser tab is
-  // one to opt into rather than out of.
-  assert.match(bare, /\$\('compose-tab-toggle'\)\.checked = settings\.composeInTab === true;/);
-  assert.match(bare, /settings: \{ composeInTab: e\.target\.checked \}/);
-  assert.match(html, /id="compose-tab-toggle"/);
+test('ONLY THE TWO CORNER BUTTONS CHOOSE', () => {
+  // Popping out sets it, popping in clears it, and nothing else writes it: there is no
+  // switch for them to disagree with. Unset, the panel opens (=== true).
+  const page = fs.readFileSync(path.join(ROOT, 'compose.js'), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+  const writes = (src) => src.match(/composeInTab: \w+/g) || [];
+  assert.deepEqual(writes(bare), ['composeInTab: true']);
+  assert.deepEqual(writes(page), ['composeInTab: false']);
+  for (const f of ['sidepanel.html', 'compose.html', 'reply-overlay.html']) {
+    assert.ok(!/compose-tab-toggle|compose-default|Always use the full-size composer/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), f + ' still has the switch');
+  }
 });
 
 test('DECIDED ONCE, NOT AT EACH CALL SITE', () => {
@@ -42,9 +46,8 @@ test('DECIDED ONCE, NOT AT EACH CALL SITE', () => {
   assert.match(composer, /composeInTab === true/);
   const calls = (bare.match(/openComposer\(/g) || []).length - 1; // minus the declaration
   assert.ok(calls >= 4, 'expected several entry routes, found ' + calls);
-  // Lines that only mirror the setting into the Settings switch do not route anything,
-  // and that switch follows storage now that the tab's footer can flip it too.
-  const routing = bare.split('\n').filter((l) => /composeInTab/.test(l) && !/compose-tab-toggle|e\.target\.checked/.test(l));
+  // The pop-out's write (composeInTab: true) is not a read.
+  const routing = bare.split('\n').filter((l) => /composeInTab(?!: true)/.test(l));
   assert.equal(routing.length, 1,
     'the setting is read in more than one place, so a route can disagree with another');
 });
@@ -57,9 +60,6 @@ test('A POLL IS NO LONGER AN EXCEPTION', () => {
   assert.match(page, /SC\.buildPollEditor\(\{/, 'the tab lost its poll editor, so the exception has to come back');
   assert.ok(!/This draft has a poll, so it opens in the panel/.test(panel),
     'the setting still refuses a poll draft');
-  // And the hint no longer promises polls stay in the panel.
-  assert.ok(!/Polls stay here/.test(html));
-  assert.match(html, /Open notes, replies and polls in a tab/);
 });
 
 test('TEXT PASSED IN IS SEEDED BEFORE THE TAB OPENS', () => {
@@ -97,15 +97,4 @@ test('a settings read that fails leaves you in the panel', () => {
   // send somebody to a tab they did not ask for and cannot easily get back from.
   assert.match(composer, /let inTab = false;/);
   assert.match(composer, /catch \(_\) \{\}/);
-});
-
-test('THE TAB CAN TURN ITS OWN DEFAULT ON AND OFF', () => {
-  // The same setting as Settings, from the tab's footer, and each follows the other.
-  const page = fs.readFileSync(path.join(ROOT, 'compose.js'), 'utf8');
-  const tabHtml = fs.readFileSync(path.join(ROOT, 'compose.html'), 'utf8');
-  assert.match(tabHtml, /id="compose-default-toggle"/);
-  assert.match(tabHtml, /data-i18n="Always use the full-size composer"/);
-  assert.match(page, /settings: \{ composeInTab: tabDefault\.checked \}/);
-  assert.match(page, /changes\.sidecar_settings\.newValue \|\| \{\}\)\.composeInTab === true/);
-  assert.match(bare, /const nv = changes\.sidecar_settings\.newValue \|\| \{\};\s*\$\('compose-tab-toggle'\)\.checked = nv\.composeInTab === true;/);
 });

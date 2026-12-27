@@ -6,7 +6,7 @@
 // background refreshing happens.
 //
 // Cause: renderMain() clears and rebuilds the header AND the account list
-// (head.innerHTML = ''; list.innerHTML = '') and re-runs the pinned balance bar.
+// (head.innerHTML = ''; list.innerHTML = '') and checks the wallet line.
 // Behind an open modal that tear-down shows through the overlay.
 //
 // And it isn't a one-off — it's a loop. renderMain kicks off a profile backfill for

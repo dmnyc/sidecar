@@ -191,7 +191,7 @@ function openSheet({ now = SIGNED_AT + 10, payStore = {}, payInvoice } = {}) {
     lnAddressToInvoice: async () => { throw new Error('not in these tests'); },
     getPayMeta: async () => payStore,
     savePayMeta: async (inv, meta) => { payStore[inv] = Object.assign({ ts: clock.now * 1000 }, meta); },
-    lightningStrike() {}, renderWallet() {}, renderPinnedBalanceBar() {},
+    lightningStrike() {}, renderWallet() {}, accountWallet: { check() {}, paint() {} },
     // A pasted withdraw link is handed to Receive's Withdraw tab (see lnurl-withdraw.test.js).
     window: { SidecarLnurlWithdraw: WITHDRAW },
     receiveModal: (o) => handedOver.push(o),

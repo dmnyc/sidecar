@@ -92,15 +92,16 @@ test('the card grows both ways, comes back, and opens as it was left', opts, asy
     await shot(tab, 'big-preview');
     await tab.evaluate(`document.getElementById('tab-write').click()`);
 
-    // Saved drafts has no Post, and the switch at the foot of the card stays where it was.
-    const foot = `(() => { const s = document.querySelector('.compose-sheet').getBoundingClientRect(), d = document.querySelector('.compose-default').getBoundingClientRect(); return Math.round(s.bottom - d.bottom); })()`;
+    // Saved drafts has no Post, so no foot; it comes back where it was.
+    const foot = `(() => { const s = document.querySelector('.compose-sheet').getBoundingClientRect(), d = document.querySelector('.compose-foot').getBoundingClientRect(); return Math.round(s.bottom - d.bottom); })()`;
     for (const at of ['large', 'small']) {
       const was = await tab.evaluate(foot);
       await tab.evaluate(`document.getElementById('compose-drafts-btn').click()`);
       await tab.waitFor(`!document.getElementById('compose-drafts-pane').classList.contains('hidden')`, 5000);
       await sleep(200);
-      assert.equal(await tab.evaluate(foot), was, `the switch holds still, ${at}`);
+      assert.equal(await tab.evaluate(`getComputedStyle(document.querySelector('.compose-foot')).display`), 'none', `no empty foot under the list, ${at}`);
       await tab.evaluate(`document.getElementById('tab-write').click()`); await sleep(200);
+      assert.equal(await tab.evaluate(foot), was, `the foot comes back where it was, ${at}`);
       await tab.evaluate(toggle);
     }
 

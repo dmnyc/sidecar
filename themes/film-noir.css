@@ -25,7 +25,7 @@
 
   /* How far this theme's display face has to move to sit optically centered, in em.
      A property of the FACE, not of any one widget: read by the relax countdown ring
-     and by the pinned balance bar, both of which center a figure set at line-height 1
+     and by the wallet balance, both of which center a figure set at line-height 1
      and so center the box rather than the ink. See the note above the rule in
      styles.css for how the value is measured. */
   --display-ink-nudge: -0.03em;
@@ -61,8 +61,8 @@
   /* the balloon's hover steps lighter than the silver rest, not four points away */
   --balloon-bg-hover: #d0d0d0;
   --gold: #c0c0c0;
-  /* Full strength: the shared 0.72 mute drops the symbol to 3.83:1 on the pinned bar,
-     where 16.8px/600 answers to 4.5. Unmuted it is 5.98. */
+  /* Full strength: the shared 0.72 mute drops the symbol to 3.83:1, and on the
+     compact card it is small text, which answers to 4.5. Unmuted it is 5.98. */
   --fiat-sym-opacity: 1;
   --gold-soft: rgba(192, 192, 192, 0.4);
   /* Every translucent accent wash (row highlights, hover fills, tip cards) is drawn from
@@ -173,10 +173,6 @@
   color: #111111;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 22px rgba(0, 0, 0, 0.4);
 }
-/* longhand background-image keeps the shimmer's background-size intact */
-[data-theme="film-noir"] .sk {
-  background-image: linear-gradient(100deg, var(--velvet-1) 30%, rgba(192, 192, 192, 0.18) 50%, var(--velvet-1) 70%);
-}
 [data-theme="film-noir"] input,
 [data-theme="film-noir"] textarea {
   background: var(--bg-2);
@@ -189,8 +185,7 @@
 /* The balance is the brightest figure on the screen, a shade under pure white so the
    lamp's flare in the animation below still has somewhere to go. It was gold, the one
    warm thing in the theme; the theme is black and white now. */
-[data-theme="film-noir"] .wallet-balance,
-[data-theme="film-noir"] .pinned-balance-amt {
+[data-theme="film-noir"] .wallet-balance {
   color: #f5f5f5;
 }
 
@@ -199,8 +194,7 @@
    letter in white, and under it a solid shadow a few pixels long, falling down and to
    the left and darkening as it goes. The view titles and the wallet's balance take it,
    the two places this panel sets type the way a title card does, and both are in the
-   title face (above). Section heads and the pinned bar do not: at 16px an extrusion is
-   noise, and the bar has no depth to give it.
+   title face (above). Section heads do not: at 16px an extrusion is noise.
    One pixel a layer, so the extrusion is solid rather than a stack of offset copies.
    text-shadow inherits, so the balance's glyph spans carry it through the projector
    animation below, which touches only their opacity, brightness and position: the
@@ -208,8 +202,7 @@
 [data-theme="film-noir"] .tabview h2,
 [data-theme="film-noir"] #view-settings > .content > h2,
 [data-theme="film-noir"] .welcome-title,
-[data-theme="film-noir"] .wallet-balance,
-[data-theme="film-noir"] .pinned-balance-amt {
+[data-theme="film-noir"] .wallet-balance {
   font-family: var(--font-title);
 }
 [data-theme="film-noir"] .tabview h2,

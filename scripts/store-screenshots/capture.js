@@ -139,6 +139,8 @@ async function capturePanels({ outDir, vaultAccounts, log = () => {} }) {
     await networkBarGone();
     // The first-post hint is said once, to a new account, and is about none of these pictures.
     await x.evaluate(`(() => { const b = document.getElementById('first-post-balloon'); if (b) b.classList.add('hidden'); if (document.activeElement) document.activeElement.blur(); })()`);
+    // Coaster's card is news to someone once, and these pictures are about Sidecar.
+    await x.evaluate(`(async () => { await chrome.storage.local.set({ coasterCardSeen: true }); const c = document.getElementById('coaster-card'); if (c) c.remove(); })()`);
     // Par Avion's map starts somewhere else at every load. Held over Europe, so two runs match.
     await x.evaluate(`document.documentElement.style.setProperty('--map-leg', '61%')`);
     await x.evaluate(FADE_VERSION);
@@ -192,7 +194,7 @@ async function capturePanels({ outDir, vaultAccounts, log = () => {} }) {
     const accounts = async (name, p) => {
       await tab(x, 'accounts');
       await x.waitFor(`new RegExp('${p.following}\\\\D+\\\\d+\\\\D+\\\\d+').test((document.querySelector('.account-stat-grid') || {}).textContent || '')`, 20000);
-      await x.waitFor(`/Connected.*Backed up/.test((document.querySelector('.wallet-status') || {}).textContent || '')`, 20000);
+      await x.waitFor(`/Backed up to relays/.test((document.querySelector('.wallet-status') || {}).textContent || '')`, 20000);
       await shot(name);
     };
     await accounts('accounts', personas.scott);

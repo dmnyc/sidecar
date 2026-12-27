@@ -310,24 +310,6 @@
     </div>
 
 
-    <!-- Pinned wallet balance bar — under the nav on every tab when "Pin balance
-         bar" is on and a wallet is connected (the wallet screen hides its own big
-         balance card while pinned). Left: Send/Receive; center: balance; right:
-         hide balances + unpin. -->
-    <div id="pinned-balance" class="pinned-balance hidden">
-      <div class="pinned-balance-actions">
-        <button type="button" id="pinned-send" class="pinned-balance-btn" title="Send" aria-label="Send" data-i18n-title="Send" data-i18n-aria-label="Send"></button>
-        <button type="button" id="pinned-receive" class="pinned-balance-btn" title="Receive" aria-label="Receive" data-i18n-title="Receive" data-i18n-aria-label="Receive"></button>
-      </div>
-      <div class="pinned-balance-amt-wrap">
-        <span id="pinned-balance-amt" class="pinned-balance-amt">…</span>
-      </div>
-      <div class="pinned-balance-tools">
-        <button type="button" id="pinned-hide" class="pinned-balance-btn" title="Hide balances" aria-label="Hide balances" data-i18n-title="Hide balances" data-i18n-aria-label="Hide balances"></button>
-        <button type="button" id="pinned-unpin" class="pinned-balance-btn" title="Unpin balance bar" aria-label="Unpin balance bar" data-i18n-title="Unpin balance bar" data-i18n-aria-label="Unpin balance bar"></button>
-      </div>
-    </div>
-
     <!-- Firefox lets the user decline/revoke site access (host permissions); without
          it there is no window.nostr anywhere and the signer looks dead. Chrome grants
          at install, so this only shows there if the user restricted site access. -->
@@ -776,12 +758,6 @@
                one opens first. Both composers build the same editors out of
                composer-core, so there is nothing one can do that the other cannot. -->
           <div class="setting">
-            <h4 data-i18n="Where to write">Where to write</h4>
-            <p class="hint" data-i18n="Open notes, replies and polls in a tab instead of the panel. Same draft either way.">Open notes, replies and polls in a tab instead of the panel. Same draft either way.</p>
-            <label class="toggle-row"><input type="checkbox" id="compose-tab-toggle" /> <span data-i18n="Always use the full-size composer">Always use the full-size composer</span></label>
-          </div>
-
-          <div class="setting">
             <h4 id="reply-mode-label" data-i18n="Reply with Sidecar">Reply with Sidecar</h4>
             <p class="hint" data-i18n="Right-click a post on a Nostr client to reply as your active account. Drafts save to Sidecar either way.">Right-click a post on a Nostr client to reply as your active account. Drafts save to Sidecar either way.</p>
             <select id="reply-mode-select" aria-labelledby="reply-mode-label">
@@ -967,15 +943,9 @@
           </div>
 
           <div class="setting">
-            <h4 data-i18n="Pin balance bar">Pin balance bar</h4>
-            <p class="hint" data-i18n="Your balance under the navigation on every tab, with Send and Receive.">Your balance under the navigation on every tab, with Send and Receive.</p>
-            <label class="toggle-row"><input type="checkbox" id="pinbalance-toggle" /> <span data-i18n="Pin balance bar across tabs">Pin balance bar across tabs</span></label>
-          </div>
-
-          <div class="setting">
-            <h4 data-i18n="Balance in Overview">Balance in Overview</h4>
-            <p class="hint" data-i18n="Your balance in the account's Overview, when it is not pinned.">Your balance in the account's Overview, when it is not pinned.</p>
-            <label class="toggle-row"><input type="checkbox" id="overviewbalance-toggle" /> <span data-i18n="Show balance in Overview">Show balance in Overview</span></label>
+            <h4 data-i18n="Wallet on the Accounts tab">Wallet on the Accounts tab</h4>
+            <p class="hint" data-i18n="The balance, Send and Receive.">The balance, Send and Receive.</p>
+            <label class="toggle-row"><input type="checkbox" id="walletcard-toggle" /> <span data-i18n="Show on the active account">Show on the active account</span></label>
           </div>
 
           <div class="setting">
@@ -1447,6 +1417,7 @@
   <script src="bitcoin.js"></script>
   <script src="qrcode-generator.js"></script>
   <script src="qr.js"></script>
+  <script src="qr-mark.js"></script>
   <!-- after qrcode-generator: pdf-backup draws the QR from its module matrix -->
   <script src="pdf-backup.js"></script>
   <script src="nwc-client.js"></script>

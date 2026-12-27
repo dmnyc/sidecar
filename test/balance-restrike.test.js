@@ -9,9 +9,7 @@
 // Cause: `paintedSats` was a WeakMap keyed on the balance ELEMENT, so "has this figure
 // changed?" was really asking "is this the same DOM node?". Any rebuild of the wallet
 // card produced a fresh node with no record, `prev` came back undefined, and `animate`
-// was trivially true. The pinned bar never showed the bug because its node lives for the
-// life of the panel, which is also why this went unnoticed for so long — the surface that
-// is visible on most tabs was the one surface that behaved.
+// was trivially true.
 //
 // And the card is rebuilt constantly. refreshApproval() calls refresh() the moment the
 // approval queue empties, and refresh() re-renders whatever tab is active; every wallet
@@ -69,7 +67,7 @@ function run(pubkey) {
     lift(/  const STRIKE_DELAY_MOD_MS[\s\S]*?\n  \};\n/, 'glyphBeat')
       + lift(/  \/\/ The strike dice[\s\S]*?\n  \}\n/, 'ironDiceStyle')
       + lift(/  const paintedSats = new Map\(\); \/\/ slot -> \{ pubkey, key \}\n/, 'paintedSats record')
-      + lift(/  function balanceSlot\(el\) \{[\s\S]*?\n  \}\n/, 'balanceSlot')
+      + lift(/  const BALANCE_SLOT = 'wallet';\n/, 'BALANCE_SLOT')
       + lift(/  function forgetBalancePaint\(slot\) \{[\s\S]*?\n  \}\n/, 'forgetBalancePaint')
       + lift(/  function splitGlyphs\(el, text, strike\) \{[\s\S]*?\n  \}\n/, 'splitGlyphs')
       + lift(/  function paintBalanceEl\(el, parts, symClass\) \{[\s\S]*?\n  \}\n/, 'paintBalanceEl'),
@@ -103,20 +101,6 @@ test('a rebuilt card still strikes when the balance actually moved', () => {
   const rebuilt = makeEl();
   ctx.paintBalanceEl(rebuilt, MORE, 'wallet-fiat-sym');
   assert.ok(struck(rebuilt), 'a real change is exactly what the animation is for');
-});
-
-test('the two surfaces keep separate records', () => {
-  const ctx = run();
-  const card = makeEl();
-  const pinned = makeEl('pinned-balance-amt');
-  ctx.paintBalanceEl(card, SATS, 'wallet-fiat-sym');
-  ctx.paintBalanceEl(pinned, SATS, 'pinned-fiat-sym');
-  assert.ok(struck(pinned), 'the pinned bar has its own first paint to strike for');
-
-  // Repaint the card only; the pinned record must not have been consumed by it.
-  const rebuilt = makeEl();
-  ctx.paintBalanceEl(rebuilt, SATS, 'wallet-fiat-sym');
-  assert.ok(!struck(rebuilt));
 });
 
 test('switching accounts strikes, even onto an identical figure', () => {
@@ -206,18 +190,12 @@ test('the list refresh loads the first page when there is nothing to add to', ()
   assert.match(fn.slice(0, 600), /if \(offset === 0\) return loadPage\(\);/);
 });
 
-test('arriving from the lock screen clears both balance slots', () => {
+test('arriving from the lock screen clears the balance slot', () => {
   // Scoped to the wasLocked branch on purpose. The same refresh() runs when an approval
   // settles, and forgetting unconditionally would restore the very bug #248 fixed.
   const m = panel.match(/if \(wasLocked\) \{([\s\S]*?)\n      \}/);
   assert.ok(m, 'could not find the wasLocked branch in refresh()');
-  for (const slot of ['wallet', 'pinned']) {
-    assert.match(
-      m[1],
-      new RegExp("forgetBalancePaint\\('" + slot + "'\\)"),
-      `unlocking is a first showing, so the ${slot} balance should strike`
-    );
-  }
+  assert.match(m[1], /forgetBalancePaint\('wallet'\)/, 'unlocking is a first showing, so the balance should strike');
   const unconditional = /wasLocked = false;\s*\n\s*forgetBalancePaint/.test(panel);
   assert.ok(!unconditional, 'forgetting outside the wasLocked branch re-breaks bug B');
 });

@@ -61,7 +61,7 @@ test('NIP-65 external edits refresh from the editor, overview refresh, and backg
     assert.ok(await x.evaluate(click('.tab[data-tab=accounts]')));
     await x.waitFor(`document.querySelectorAll('.account-stat-num')[2]?.textContent === '2'`, 15000);
 
-    // External edit (v3): three relays -> Overview drawer's Refresh button forces a live lookup.
+    // External edit (v3): three relays -> folding and opening the Overview forces a live lookup.
     x.put({
       kind: 10002,
       created_at: t0 + 20,
@@ -72,7 +72,7 @@ test('NIP-65 external edits refresh from the editor, overview refresh, and backg
       ],
       content: '',
     }, 'me');
-    assert.ok(await x.evaluate(click('.account-stats-refresh')));
+    for (let i = 0; i < 2; i++) assert.ok(await x.evaluate(click('.account-stats-toggle')));
     await x.waitFor(`document.querySelectorAll('.account-stat-num')[2]?.textContent === '3'`, 15000);
 
     // External edit (v4): opening the Profile tab fetches fresh without reloading the panel.

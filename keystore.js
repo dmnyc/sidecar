@@ -188,6 +188,13 @@
     return dek === null;
   }
 
+  // The accounts as the list shows them: in the person's order, then any it doesn't name.
+  function inListOrder(store) {
+    const all = Object.keys(store.accounts);
+    const order = store.order || all;
+    return order.filter(pk => store.accounts[pk]).concat(all.filter(pk => !order.includes(pk)));
+  }
+
   // Safe metadata for the UI — works locked or unlocked, never exposes secrets.
   async function getState() {
     const store = await loadStore();
@@ -199,13 +206,7 @@
       }
       if (dirty) await set({ [STORE_KEY]: store });
     }
-    const order = store && store.order ? store.order : (store ? Object.keys(store.accounts) : []);
-    const sorted = store
-      ? order.filter(pk => store.accounts[pk]).concat(
-          Object.keys(store.accounts).filter(pk => !order.includes(pk))
-        )
-      : [];
-    const accounts = sorted.map((pk) => {
+    const accounts = (store ? inListOrder(store) : []).map((pk) => {
       const a = store.accounts[pk];
       return {
         pubkey: a.pubkey,
@@ -489,10 +490,10 @@
     // Drop the account's encrypted NWC connection too.
     const nwc = await loadNwcStore();
     if (nwc[pubkey]) { delete nwc[pubkey]; await set({ [NWC_KEY]: nwc }); }
-    // Reassign active if we just removed it.
+    // Reassign active if we just removed it: the first one in the list, as the person ordered it.
     const active = (await get(ACTIVE_KEY))[ACTIVE_KEY] || null;
     if (active === pubkey) {
-      const next = Object.keys(store.accounts)[0] || null;
+      const next = inListOrder(store)[0] || null;
       await set({ [ACTIVE_KEY]: next });
     }
     return getState();

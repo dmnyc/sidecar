@@ -566,9 +566,9 @@ test('full-size composer + themes + narrow 320px + RTL: Memeify works and fits w
     await sleep(300);
     await x.front();
 
-    // Check RTL (Arabic) in panel at 360px
+    // Check RTL (Arabic) in panel at 360px (composeInTab off again: the pop-out above chose the tab)
     await x.message({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: {} });
-    await x.message({ type: 'SIDECAR_SET_SETTINGS', settings: { language: 'ar', theme: 'speakeasy' } });
+    await x.message({ type: 'SIDECAR_SET_SETTINGS', settings: { language: 'ar', theme: 'speakeasy', composeInTab: false } });
     await x.reload();
     await x.evaluate(STUB);
     await x.waitFor(`document.documentElement.dir === 'rtl' && !!document.querySelector('#compose-note-btn')`);

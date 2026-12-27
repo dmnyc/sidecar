@@ -73,6 +73,8 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '01-09': [
     { year: 1793, text: "Jean-Pierre Blanchard flew a balloon out of Philadelphia while George Washington watched." }, // first manned flight in North America
+    // 1.22.1. The Income tax article ("The inception date of the modern income tax is typically accepted as 9 January 1799").
+    { year: 1799, text: "Britain passed its first income tax, to help pay for the war with France." }, // Wikipedia, Income tax
   ],
   '01-10': [
     { year: 1863, text: "The first underground railway opened in London, between Paddington and Farringdon." }, // Metropolitan Railway
@@ -112,6 +114,8 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '01-18': [
     { year: 1911, text: "Eugene Ely landed a biplane on the deck of the USS Pennsylvania anchored in San Francisco Bay." }, // first shipboard landing
+    // 1.22.1. The James Cook article ("became the first recorded Europeans to see the Hawaiian Islands, on 18 January 1778").
+    { year: 1778, text: "James Cook and his crew sighted Hawaii, the first Europeans on record to see the islands." }, // Wikipedia, James Cook
   ],
   '01-19': [
     { year: 1915, text: "George Claude patented the neon discharge tube for use in advertising signs." }, // US 1,125,476

@@ -11,7 +11,8 @@
 // The rule is by SHAPE, not by surface:
 //   a control you clicked        the control's own icon spins in place
 //   a region with room for a line  the shared spinner row (waitingRow)
-//   a value waiting in place       shimmer, because a spinner does not fit beside a number
+//   a value waiting in place       a pulsing bar, because a spinner does not fit beside a number
+//   a page of blocks               the same pulse, in the blocks' shapes (the Profile skeleton)
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -70,7 +71,7 @@ test('nothing builds that row by hand any more', () => {
   assert.equal(inline, 1, 'the row is built in exactly one place, found ' + inline);
 });
 
-test('shimmer is for values waiting in place, and nothing else', () => {
+test('the pulsing bar is for values waiting in place, and nothing else', () => {
   // A count inside a row has no room for a spinner beside it, which is the whole reason
   // this idiom survives. Every other use moved to the row.
   // Whole lines, not just arguments: some call sites build the element inline, so the name
@@ -82,17 +83,12 @@ test('shimmer is for values waiting in place, and nothing else', () => {
   // Everything left is a number sitting in a line of prose: a poll's vote count, and the
   // following and muted counts on the profile. None of them has room for a spinner beside
   // it, which is the whole reason this idiom survives.
-  //
-  // `idWait` is the account Overview's NIP-05 and lightning values, added 2026-09-27 under
-  // the same rule: each is a value in a row's right-hand slot, beside its label, with no
-  // room for a spinner. It shimmers "Loading…" because a read can take up to its 8s
-  // backstop, and a lone "…" gives the sweep nothing to travel across.
   for (const c of calls) {
-    assert.match(c, /poll-row-count|cell|followNum|muteNum|numEl|h\('strong'\)|idWait/,
+    assert.match(c, /poll-row-count|cell|followNum|muteNum|numEl|h\('strong'\)|waitBar|amt/,
       'setWaiting outside an in-place value: ' + c.slice(0, 60));
   }
 
-  // And every one of them has a landing that turns it off, or a settled number sweeps for
+  // And every one of them has a landing that turns it off, or a settled number pulses for
   // ever. Counted rather than named, so a new counter cannot be added without one.
   const armed = calls.filter((c) => /, true\)?$/.test(c.trim()));
   const settled = calls.filter((c) => /, false\)?$/.test(c.trim()));
@@ -108,23 +104,20 @@ test('no surface claims to be loading without showing it', () => {
   assert.match(bare, /wallet-chart-loading' \}, \[waitingRow\(/);
 });
 
-test('THE SHIMMER OUTRANKS THE RULES IT LANDS ON', () => {
-  // It works by sweeping a bright band across a dimmer base. A single class is (0,1,0) and
-  // loses to anything that adds an element: `.profile-stat strong` is (0,1,1), so the base
-  // stayed at --text while the highlight is also --text, and a bright band crossing an
-  // equally bright base is exactly as visible as nothing. It shipped that way and looked
-  // like the change had not been applied at all.
-  assert.match(cssCode, /\.t-shimmer\.t-shimmer \{/, 'the utility must outrank descendant rules');
-  assert.match(cssCode, /\.t-shimmer\.t-shimmer::before \{/, 'and so must the band it paints');
-  assert.doesNotMatch(cssCode, /\n\.t-shimmer \{/, 'a single class silently loses on some surfaces');
-
-  // Won without !important, which would have taken the reduced-motion guard with it.
-  const rule = cssCode.slice(cssCode.indexOf('.t-shimmer.t-shimmer {'));
-  assert.doesNotMatch(rule.slice(0, rule.indexOf('}')), /!important/);
-
-  // The base and the highlight must stay different, or there is no band to see.
-  assert.match(cssCode, /--shimmer-base: var\(--muted\)/);
-  assert.match(cssCode, /--shimmer-highlight: var\(--text\)/);
+test('EVERYTHING ON ITS WAY LOOKS THE SAME: ONE INK, ONE PULSE, NO THEME WITH ITS OWN', () => {
+  // The Profile skeleton swept, the counts shimmered and the Overview pulsed.
+  const shared = cssCode.match(/\.sk::before, \.wait-bar::before \{([^}]*)\}/g);
+  assert.equal(shared.length, 2, 'the look, and the same shapes standing still with reduced motion');
+  assert.match(shared[0], /background: color-mix\(in srgb, var\(--muted\)/);
+  assert.match(shared[0], /animation: balance-pulse/);
+  assert.match(shared[1], /animation: none; opacity: 0\.7/);
+  assert.doesNotMatch(cssCode, /shimmer/, 'the sweep is back');
+  for (const theme of fs.readdirSync(path.join(ROOT, 'themes')).filter((n) => n.endsWith('.css'))) {
+    const own = fs.readFileSync(path.join(ROOT, 'themes', theme), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.doesNotMatch(own, /\.sk \{|\.wait-bar/, theme + ' draws its own');
+  }
+  // `.profile-stat strong` is (0,1,1), and would paint the "…" over its bar.
+  assert.match(cssCode, /\.wait-bar\.wait-bar \{[^}]*color: transparent/);
 });
 
 test('A RANGE SWITCH KEEPS THE CHART ON SCREEN WHILE THE NEW ONE LOADS', () => {

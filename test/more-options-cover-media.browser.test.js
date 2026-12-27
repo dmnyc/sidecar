@@ -144,7 +144,7 @@ test('More options popover, mobile sheet, NSFW & PoW chips, and Poll row filteri
     assert.ok(pollLabels.includes('Mark as sensitive'));
     assert.ok(pollLabels.includes('Proof of work'));
 
-    // Docked bar hides #compose-count while keeping #compose-post flush-right (not next to the left chevron).
+    // The count is up in the Write / Preview row, never in the docked bar, which keeps #compose-post flush-right (not next to the left chevron).
     await tab.evaluate(`document.querySelector('.compose-more-btn').click()`);
     await sleep(100);
     await tab.viewport({ width: 1100, height: 420, scale: 1 });
@@ -157,13 +157,13 @@ test('More options popover, mobile sheet, NSFW & PoW chips, and Poll row filteri
       const pr = post.getBoundingClientRect();
       return {
         isDocked: dock.classList.contains('is-docked'),
-        countDisplay: getComputedStyle(count).display,
+        countInDock: dock.contains(count),
         rightInset: Math.round(dr.right - pr.right),
         leftGap: Math.round(pr.left - dr.left),
       };
     })()`);
     assert.equal(docked.isDocked, true, 'short viewport should dock the Post bar');
-    assert.equal(docked.countDisplay, 'none', 'docked bar should hide redundant #compose-count');
+    assert.equal(docked.countInDock, false, 'the character count is not in the docked bar');
     assert.ok(docked.rightInset <= 32, `docked Post button should sit flush-right (rightInset=${docked.rightInset})`);
     assert.ok(docked.leftGap > 200, `docked Post button should not sit on the left side (leftGap=${docked.leftGap})`);
 

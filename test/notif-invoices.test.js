@@ -189,7 +189,7 @@ function buildHarness(opts = {}) {
   const zapMarkCalls = [];
   let strikes = 0;
   let walletRenders = 0;
-  let barRenders = 0;
+  let cardChecks = 0;
   let nowMs = opts.nowMs || Date.now();
   const RealDate = Date;
   class FakeDate extends RealDate {
@@ -260,7 +260,7 @@ function buildHarness(opts = {}) {
     surfacePaymentFailure: (reason) => failures.push(reason),
     lightningStrike: () => { strikes++; },
     renderWallet: () => { walletRenders++; },
-    renderPinnedBalanceBar: () => { barRenders++; },
+    accountWallet: { check: () => { cardChecks++; }, paint() {} },
     IMG_RE: /never-img/g,
     AV_RE: /never-av/g,
     NT: { nip19: { decode: () => { throw new Error('unused'); } } },
@@ -297,7 +297,7 @@ function buildHarness(opts = {}) {
     failures,
     zapInvoiceCalls,
     zapMarkCalls,
-    getStats: () => ({ strikes, walletRenders, barRenders }),
+    getStats: () => ({ strikes, walletRenders, cardChecks }),
     setNowMs: (ms) => { nowMs = ms; },
     markPaidExternally: (inv) => { paidStore.set(inv.toLowerCase(), { paid: true }); },
   };
@@ -382,7 +382,7 @@ test('small fixed-amount bell invoice pays in one tap, records paymeta, settles 
   assert.equal(flights[0].settled.ok, true);
   assert.match(flights[0].settled.msg, /Sent 69 sats/);
   assert.match(flights[0].settled.msg, /fee 1 sat/);
-  assert.deepEqual(getStats(), { strikes: 1, walletRenders: 1, barRenders: 1 });
+  assert.deepEqual(getStats(), { strikes: 1, walletRenders: 1, cardChecks: 1 });
 
   // Both copies of the same invoice inside the bell sheet are marked paid.
   for (const c of [card1, card2]) {
@@ -651,7 +651,7 @@ test('already-paid bell invoice offers Zap N sats instead and zaps the note the 
   assert.equal(wrap.querySelector('.ln-badge').textContent, 'Zapped ✓');
   assert.equal(wrap.querySelector('.ln-pay-btn').disabled, true);
   assert.match(wrap.querySelector('.ln-pay-btn').textContent, /Zapped/);
-  assert.deepEqual(getStats(), { strikes: 1, walletRenders: 1, barRenders: 1 });
+  assert.deepEqual(getStats(), { strikes: 1, walletRenders: 1, cardChecks: 1 });
 });
 
 test('large already-paid invoice (>= 5,000 sats) requires double-confirm before zapping instead', async () => {

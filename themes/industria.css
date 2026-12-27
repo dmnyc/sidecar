@@ -18,7 +18,7 @@
 
   /* How far this theme's display face has to move to sit optically centered, in em.
      A property of the FACE, not of any one widget: read by the relax countdown ring
-     and by the pinned balance bar, both of which center a figure set at line-height 1
+     and by the wallet balance, both of which center a figure set at line-height 1
      and so center the box rather than the ink. See the note above the rule in
      styles.css for how the value is measured. */
   --display-ink-nudge: 0.10em;
@@ -200,7 +200,6 @@
   color: #FFFFFF;
 }
 
-
 /* styles.css hardcodes speakeasy's lavender/purple for these (so speakeasy stays
    pixel-identical to the original); re-theme them for Industria. */
 [data-theme="industria"] .lav-btn {
@@ -208,9 +207,6 @@
   color: #2a2a2a;
   border: 1px solid var(--border-strong);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 4px 14px rgba(139, 115, 85, 0.18);
-}
-[data-theme="industria"] .sk {
-  background-image: linear-gradient(100deg, var(--velvet-1) 30%, rgba(197, 160, 89, 0.18) 50%, var(--velvet-1) 70%);
 }
 [data-theme="industria"] input,
 [data-theme="industria"] textarea {
@@ -226,17 +222,15 @@
 [data-theme="industria"] .add-account-badge {
   color: var(--bg);
 }
-/* The two balance displays were different colors, and both were washed out on the
-   light eggshell: the wallet card used --orange (#B8860B, 2.70:1) and the pinned bar
-   used --gold (#C5A059, 2.04:1). WCAG wants 3.0:1 even at display sizes, so both were
-   under the floor — the pinned one badly. One bronze for both: 4.16:1 on the eggshell
+/* The balance was washed out on the light eggshell, at --orange (#B8860B, 2.70:1) and
+   at --gold (#C5A059, 2.04:1). WCAG wants 3.0:1 even at display sizes, so both are
+   under the floor. This bronze is 4.16:1 on the eggshell
    and 3.68:1 on the card, comfortably over the floor while staying gold rather than
    brown. Going lighter runs out of room fast — the next step down is 3.24:1 on the
    card and the one after that fails, because the card is the tighter surface.
    The "sent" tx icon below has the same origin and keeps --orange, which is fine on
    an icon at that size against its own tinted chip. */
-[data-theme="industria"] .wallet-balance,
-[data-theme="industria"] .pinned-balance-amt {
+[data-theme="industria"] .wallet-balance {
   color: #8C6A1F;
 }
 [data-theme="industria"] .tx-icon.out {
@@ -257,8 +251,7 @@
 
    There is no clip, and there was: clip-path applies in the element's own
    coordinate space, so it travels WITH the transform and hides nothing. Clipping
-   the parent instead would trim ascenders and, in the pinned bar, the figure
-   itself. So the travel is short enough not to collide with the unit label below,
+   the parent instead would trim ascenders. So the travel is short enough not to collide with the unit label below,
    and the opacity ramp runs late — the glyph is still faint while it is furthest
    from home, which does the same job the clip was meant to do.
 

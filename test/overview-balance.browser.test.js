@@ -1,7 +1,8 @@
 'use strict';
 
-// The two wallet display settings, in the real extension with a pretend wallet: the balance in
-// the Overview (off unless asked for) and the profile pictures on zaps (on unless turned off).
+// The two wallet display settings, in the real extension with a pretend wallet: the balance, Send
+// and Receive on the active account's card, and the profile pictures on zaps. Both are on unless
+// turned off. SHOTS=<dir> also draws the card in every theme.
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -11,7 +12,7 @@ const { pretendWallet, zapRequest, pubOf, signProfile } = require('./helpers/wal
 const opts = { timeout: 120000 };
 const PIC = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 const tab = (n) => `document.querySelector('.tab[data-tab="${n}"]').click()`;
-const ROW = `document.querySelector('.overview-balance')`;
+const ROW = `document.querySelector('.account-wallet-open')`;
 const shown = `(!!${ROW} && ${ROW}.offsetParent !== null)`;
 
 async function start(t, { connection, history } = {}) {
@@ -40,41 +41,71 @@ async function flip(x, id) {
   await x.waitFor(`!document.getElementById('view-main').classList.contains('hidden')`, 5000);
 }
 
-test('the balance is in the Overview only when asked for, masked with the rest, and gone while pinned', opts, async (t) => {
+test('the active account shows its balance, Send and Receive, masked with the rest, and not while pinned', opts, async (t) => {
   const s = await start(t); if (!s) return;
-  const { x, w } = s;
+  const { x } = s;
+  const reads = `${shown} && ${ROW}.textContent.replace(/\\D/g, '') === '54321'`;
   try {
-    assert.equal(await x.evaluate(shown), false, 'shown without being asked for');
-    assert.equal(w.asked, 0, 'the wallet was asked for a balance nobody shows');
-
-    await flip(x, 'overviewbalance-toggle');
-    await x.waitFor(`${shown} && ${ROW}.textContent.replace(/\\D/g, '') === '54321'`, 15000);
+    await x.waitFor(reads, 20000);
     assert.match(await x.evaluate(`${ROW}.textContent`), /sats$/);
-    assert.equal((await x.ok({ type: 'SIDECAR_GET_SETTINGS' })).overviewBalance, true);
 
-    // It is still there after the panel is opened again.
-    await x.reload();
-    await x.evaluate(tab('accounts'));
-    await x.waitFor(`${shown} && ${ROW}.textContent.replace(/\\D/g, '') === '54321'`, 20000);
-    assert.ok(await x.evaluate(`document.querySelector('.account-stats-body').scrollWidth <= document.querySelector('.account-stats-body').clientWidth`));
-    if (process.env.SHOT) await x.screenshot(process.env.SHOT);
+    // One card: the row and what is under it touch, at the same width, and nothing sticks out.
+    const seam = await x.evaluate(`(() => {
+      const row = document.querySelector('.item-active').getBoundingClientRect(), rest = document.querySelector('.account-stats').getBoundingClientRect();
+      const el = document.querySelector('.account-stats');
+      return { gap: Math.abs(rest.top - row.bottom), left: Math.abs(rest.left - row.left), right: Math.abs(rest.right - row.right), wide: el.scrollWidth - el.clientWidth };
+    })()`);
+    assert.ok(seam.gap < 0.6 && seam.left < 0.6 && seam.right < 0.6 && seam.wide <= 0, JSON.stringify(seam));
 
-    // Hide balances covers it.
-    const figure = `getComputedStyle(${ROW}.querySelector('.overview-balance-amt')).visibility`;
+    // Folding the Overview leaves the wallet where it is.
+    await x.evaluate(`document.querySelector('.account-stats-toggle').click()`);
+    assert.equal(await x.evaluate(`document.querySelector('.account-stats-body').offsetParent === null`), true);
+    assert.equal(await x.evaluate(shown), true, 'the wallet folded away with the Overview');
+    await x.evaluate(`document.querySelector('.account-stats-toggle').click()`);
+
+    // Send and Receive open their sheets.
+    for (const n of [0, 1]) {
+      await x.evaluate(`document.querySelectorAll('.account-wallet-btn')[${n}].click()`);
+      await x.waitFor(`document.querySelector('#modal h3') && document.querySelector('#modal h3').textContent.startsWith(document.querySelectorAll('.account-wallet-btn')[${n}].title)`, 8000);
+      await x.evaluate(`document.querySelector('#modal .modal-x, #modal .ghost').click()`);
+      await x.waitFor(`document.querySelector('#modal').closest('.hidden') !== null`, 5000);
+    }
+
+    // The eye covers it here, and Settings knows.
+    const figure = `getComputedStyle(${ROW}.querySelector('.account-wallet-amt')).visibility`;
     assert.equal(await x.evaluate(figure), 'visible');
-    await flip(x, 'hidebalance-toggle');
-    await x.waitFor(`${figure} === 'hidden'`, 5000);
-    await flip(x, 'hidebalance-toggle');
+    await x.evaluate(`document.querySelector('.account-wallet .wallet-eye').click()`);
+    await x.waitFor(`${figure} === 'hidden' && document.getElementById('hidebalance-toggle').checked`, 5000);
+    await x.evaluate(`document.querySelector('.account-wallet .wallet-eye').click()`);
     await x.waitFor(`${figure} === 'visible'`, 5000);
 
-    // The pinned bar shows the same figure, so the row steps aside for it.
-    await flip(x, 'pinbalance-toggle');
+    if (process.env.SHOTS) {
+      const themes = (process.env.THEMES || '').split(',').filter(Boolean);
+      for (const th of themes) {
+        await x.evaluate(`document.documentElement.setAttribute('data-theme', '${th}')`);
+        await sleep(500);
+        await x.screenshot(process.env.SHOTS + '/' + th + '.png', { width: +process.env.WIDTH || 360, height: 620 });
+      }
+    }
+
+    // Turned off, it stays off when the panel is opened again.
+    await flip(x, 'walletcard-toggle');
     await x.waitFor(`!${shown}`, 5000);
-    await flip(x, 'pinbalance-toggle');
-    await x.waitFor(shown, 5000);
+    await x.reload();
+    await x.evaluate(tab('accounts'));
+    await x.waitFor(`!!document.querySelector('.account-stats')`, 15000);
+    await sleep(1500);
+    assert.equal(await x.evaluate(shown), false, 'it came back on its own');
+    await flip(x, 'walletcard-toggle');
+    await x.waitFor(reads, 15000);
 
     await x.evaluate(`${ROW}.click()`);
     assert.equal(await x.evaluate(`document.querySelector('.tab.active').dataset.tab`), 'wallet');
+
+    // No wallet, no line.
+    await x.message({ type: 'SIDECAR_CLEAR_NWC', pubkey: x.me });
+    await x.evaluate(tab('accounts'));
+    await x.waitFor(`!${shown}`, 5000);
     assert.deepEqual(x.errors, []);
   } finally { x.close(); }
 });

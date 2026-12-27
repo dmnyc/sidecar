@@ -53,12 +53,12 @@ const scrubLeft = `(() => {
   plot.dispatchEvent(new PointerEvent('pointermove', { clientX: r.left + 1, clientY: r.top + 10, bubbles: true }));
   return [...document.querySelector('.wallet-chart-scrub').children].map((e) => e.textContent).slice(0, 2);
 })()`;
-// Where the sats line sits: inside the card, and clear of the chart and pin buttons.
+// Where the sats line sits: inside the card, and clear of the chart and units buttons.
 const placement = `(() => {
   const box = (e) => e.getBoundingClientRect();
   const card = box(document.querySelector('.wallet-card'));
   const spans = [...document.querySelectorAll('.wallet-chart-sats > span')].map(box);
-  const buttons = [...document.querySelectorAll('.wallet-card > .wallet-chart-btn, .wallet-card > .wallet-pin')].map(box);
+  const buttons = [...document.querySelectorAll('.wallet-card > .wallet-chart-btn, .wallet-card > .wallet-units-btn')].map(box);
   const meet = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
   return {
     inside: spans.every((s) => s.bottom <= card.bottom - 4 && s.left >= card.left && s.right <= card.right),

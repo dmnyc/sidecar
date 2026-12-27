@@ -123,7 +123,7 @@ function jokeRig() {
   vm.createContext(ctx);
   vm.runInContext([
     source.match(/const paintedSats = new Map\(\);/)[0],
-    liftFn('function balanceSlot('),
+    "  const BALANCE_SLOT = 'wallet';\n",
     liftFn('function forgetBalancePaint('),
     source.match(/const isBalanceErrorUnit = [^\n]+/)[0],
     source.match(/const BTC_JOKE_MS = \d+;/)[0],

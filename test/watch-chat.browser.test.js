@@ -212,13 +212,15 @@ test('the watch tab’s chat mutes through the panel, keeps its buttons off the 
     assert.ok(place.actionsBottom <= place.wordsTop + 3 || place.actionsTop >= place.wordsBottom - 3, 'the buttons cover the message: ' + JSON.stringify(place));
 
     // Mute, twice tapped: the panel writes cal to the mute list, and cal's messages go.
+    // The request is written down as it passes: a panel in the tab's own window takes it within milliseconds.
+    await x.evaluate(`chrome.storage.onChanged.addListener((c, area) => { if (area === 'session' && c.sidecar_mute_request?.newValue) window.__muteRequest ||= c.sidecar_mute_request.newValue; })`);
     await page.evaluate(`(() => { const r = ${rowOf('from-cal.png')}; r.querySelector('.stream-chat-mute').click(); r.querySelector('.stream-chat-mute').click(); return true; })()`);
     // The tab asks the panel of its own window; the test's panel is a tab in another one, so the
     // request is passed on with no window, as test/watch-chat-zaps.browser.test.js does.
-    const req = await until(() => x.evaluate(`chrome.storage.session.get('sidecar_mute_request').then((o) => o.sidecar_mute_request && JSON.stringify(o.sidecar_mute_request))`));
+    const req = await until(() => x.evaluate(`window.__muteRequest && JSON.stringify(window.__muteRequest)`));
     assert.ok(req, 'the tab never asked the panel to mute');
     assert.equal(JSON.parse(req).pubkey, x.cal);
-    await x.evaluate(`chrome.storage.session.set({ sidecar_mute_request: { ...${req}, windowId: null } })`);
+    if (!x.relay.events.some((e) => e.kind === 10000 && e.pubkey === x.me)) await x.evaluate(`chrome.storage.session.set({ sidecar_mute_request: { ...${req}, windowId: null } })`);
     const list = await until(() => x.relay.events.find((e) => e.kind === 10000 && e.pubkey === x.me));
     assert.ok(list, 'the panel never wrote the mute list');
     // On the list in the open or in its private part, which the panel encrypts to the account.

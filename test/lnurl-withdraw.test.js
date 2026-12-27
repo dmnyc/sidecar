@@ -319,7 +319,8 @@ test('an expired or failed invoice is reported, and closing the sheet stops the 
 
 test('every wallet\'s way of saying "paid" counts', () => {
   assert.ok(W.isSettled({ settled_at: 1 }));
-  assert.ok(W.isSettled({ preimage: 'ab' }));
+  assert.ok(!W.isSettled({ preimage: 'ab' }), 'some wallets give the preimage before anyone has paid');
+  assert.ok(!W.isSettled({ type: 'incoming', preimage: 'ab', state: 'pending' }));
   assert.ok(W.isSettled({ state: 'settled' }));
   assert.ok(!W.isSettled({ state: 'pending' }));
   assert.ok(!W.isSettled(null));
@@ -424,13 +425,13 @@ function openReceive({ methods, routes, lookups, makeError, opts, address, walle
     icon: () => el('svg'),
     MAX_SATS: 2100000000000000,
     fmtSats: (n) => String(n),
-    window: { SidecarQR: { draw() {} } },
+    window: { SidecarQR: { draw() {}, drawMarked() {} } },
     closeModal: () => { log.closed++; ctx.onClose && ctx.onClose(); },
     openModal: (build, onClose) => { ctx.onClose = onClose; build(el('div')); },
     ensureNwc: async () => { if (gate) await gate; return wallet; },
     getLightningAddress: address || (async () => null),
     copyPlain: async () => {},
-    renderWallet: () => { log.refreshed++; }, renderPinnedBalanceBar() {},
+    renderWallet: () => { log.refreshed++; }, accountWallet: { check() {}, paint() {} },
   };
   ctx.window.SidecarLnurlWithdraw = undefined;
   ctx.self = ctx;

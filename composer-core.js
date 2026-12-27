@@ -118,6 +118,7 @@ window.SidecarCore = (function () {
     // hide, and these are not hidden, only silenced.
     'volume-2': '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>',
     'volume-x': '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line>',
+    'arrows-swap': '<path d="M8 3 4 7l4 4"></path><path d="M4 7h16"></path><path d="m16 21 4-4-4-4"></path><path d="M20 17H4"></path>',
     pin: '<path d="M12 17v5"></path><path d="M9 10.76V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v6.76a2 2 0 0 0 .59 1.42l1.12 1.12A2 2 0 0 1 18 14.59V16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-1.41a2 2 0 0 1 .29-1.29l1.12-1.12A2 2 0 0 0 9 10.76Z"></path>',
     // Bare price line for the chart toggle on the wallet balance card — no axes (the
     // right angle read as boxy at 15px) and no arrowhead, which would imply a rising
@@ -241,6 +242,12 @@ window.SidecarCore = (function () {
     el.classList.toggle('is-failed', state === 'failed');
     if (state === 'saved') el.append(icon('check'), h('span', { textContent: t('Saved') }));
     else if (state === 'failed') el.append(icon('alert'), h('span', { textContent: locked ? t('Not saved: Sidecar is locked') : t('Not saved') }));
+  }
+  // The character count, at the far end of both composers' Write / Preview row, empty until
+  // there is text. The number alone; what it counts is said when it is pointed at.
+  function paintCharCount(countEl, n) {
+    countEl.textContent = n ? I18N.fmtNum(n) : '';
+    countEl.title = n ? tn('{{count}} character', '{{count}} characters', n) : '';
   }
 
 
@@ -6278,7 +6285,7 @@ window.SidecarCore = (function () {
   // ---- polls, shared by both composers -------------------------------------------
   //
   // Moved here from sidepanel.js so the expanded tab can compose one too. Until it
-  // could, the always-expanded setting had to refuse a poll draft outright, since a tab
+  // could, the remembered choice of the tab had to refuse a poll draft outright, since a tab
   // with no poll editor shows the question and the options as nothing and then publishes
   // a plain note over the top of them.
   const POLL_KIND = 1068;
@@ -6384,7 +6391,7 @@ window.SidecarCore = (function () {
   // THE POLL EDITOR, built here so both composers have one.
   //
   // It used to live inside openComposer, which is why the expanded tab had no polls at
-  // all and the always-expanded setting had to refuse a poll draft: a tab with no editor
+  // all and the remembered choice of the tab had to refuse a poll draft: a tab with no editor
   // shows the question and the options as nothing, then publishes a plain note over the
   // top of them.
   //
@@ -11000,6 +11007,7 @@ window.SidecarCore = (function () {
     showComposeTab,
     NB_PLANS_URL, uploadErrorParts,
     paintSavedState,
+    paintCharCount,
     TRACKING_PARAMS, TRACKING_PREFIXES, HOST_TRACKING_PARAMS, isTrackingParam,
     hostTrackingParams, cleanTrackedUrl, trimUrlTail, findTrackedUrls,
     LIGHT_THEMES, COMPOSE_DARK_BAR_THEMES, PANEL_DARK_BAR_THEMES, logoSrcFor, avatarPhSrc, buildUrlRow, relTime, longformDraftItems, countLocalDrafts, buildLongformDraftList,

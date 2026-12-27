@@ -41,7 +41,7 @@
   --font-faience: 'Crimson Pro', Georgia, serif;
   --display-ink-nudge: 0.02em;
   /* The red tablet's figures are set larger than the shared balance, so the tesserae in
-     them read as tiles: 48px on the card, 29px in the pinned bar. */
+     them read as tiles: 48px on the card, 29px once it is compact. */
   --display-scale: 1.2;
 
   --bg: #F3F0E7;
@@ -141,9 +141,6 @@
   --float-shadow-strong: rgba(21, 26, 30, 0.32);
 }
 
-[data-theme="turnstile"] .sk {
-  background-image: linear-gradient(100deg, var(--velvet-1) 30%, var(--hover-medium) 50%, var(--velvet-1) 70%);
-}
 [data-theme="turnstile"] ::selection {
   background: var(--mention-bg);
   color: var(--text);
@@ -176,9 +173,9 @@
 [data-theme="turnstile"] .relax-status-x:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .nip65-dot:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .relay-check-dot:not(.theme-card):not(.theme-card *),
-[data-theme="turnstile"] .wallet-pin:not(.theme-card):not(.theme-card *),
+[data-theme="turnstile"] .wallet-units-btn:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .wallet-chart-btn:not(.theme-card):not(.theme-card *),
-[data-theme="turnstile"] .pinned-balance-btn:not(.theme-card):not(.theme-card *),
+[data-theme="turnstile"] .account-wallet-btn:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .npub-qr-face:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .sk-avatar:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .profile-avatar:not(.theme-card):not(.theme-card *),
@@ -553,6 +550,14 @@
 [data-theme="turnstile"] .item.item-pending {
   box-shadow: inset 0 0 0 3px #FAF8F2, inset 0 0 0 5px #1F4A3B, 0 1px 0 rgba(21, 26, 30, 0.18);
 }
+/* The green line goes round the whole of the active account's card, so its row leaves the foot
+   open and what is under it leaves the head open. */
+[data-theme="turnstile"] .item.item-active:has(+ .account-stats) {
+  box-shadow: inset 0 3px #FAF8F2, inset 3px 0 #FAF8F2, inset -3px 0 #FAF8F2, inset 0 5px #1F4A3B, inset 5px 0 #1F4A3B, inset -5px 0 #1F4A3B;
+}
+[data-theme="turnstile"] .account-stats {
+  box-shadow: inset 0 -3px #FAF8F2, inset 3px 0 #FAF8F2, inset -3px 0 #FAF8F2, inset 0 -5px #1F4A3B, inset 5px 0 #1F4A3B, inset -5px 0 #1F4A3B, 0 1px 0 rgba(21, 26, 30, 0.18);
+}
 [data-theme="turnstile"] .toast-progress { background: #FAF8F2; color: #151A1E; }
 
 /* ---- THE BALANCE: THE RED TABLET -------------------------------------------------------
@@ -582,8 +587,7 @@
   background: #F8F6EF;
   box-shadow: 0 0 0 1px #D2CBBB;
 }
-[data-theme="turnstile"] .wallet-balance,
-[data-theme="turnstile"] .pinned-balance-amt {
+[data-theme="turnstile"] .wallet-balance {
   font-family: var(--font-faience);
   font-weight: 600;
   /* For anything not split into tesserae (the loading dots, a figure painted as plain
@@ -591,9 +595,7 @@
   color: #F1EBDA;
 }
 [data-theme="turnstile"] .wallet-balance .bal-glyph,
-[data-theme="turnstile"] .wallet-balance .wallet-fiat-sym,
-[data-theme="turnstile"] .pinned-balance-amt .bal-glyph,
-[data-theme="turnstile"] .pinned-balance-amt .pinned-fiat-sym {
+[data-theme="turnstile"] .wallet-balance .wallet-fiat-sym {
   display: inline-block;
   color: transparent;
   background: url(turnstile-rust-ink.svg) 0 0 / 28px 28px;
@@ -610,7 +612,7 @@
 }
 [data-theme="turnstile"] .wallet-card .wallet-eye,
 [data-theme="turnstile"] .wallet-card .wallet-refresh,
-[data-theme="turnstile"] .wallet-card .wallet-pin,
+[data-theme="turnstile"] .wallet-card .wallet-units-btn,
 [data-theme="turnstile"] .wallet-card .wallet-chart-btn {
   color: #F1EBDA;
   border-color: rgba(241, 235, 218, 0.5);
@@ -629,32 +631,26 @@
    shared chart gives up to its sats line: the line goes on the plate, and the card grows. */
 [data-theme="turnstile"] .wallet-card.chart-open:not(.compact) .wallet-chart-slot { margin-bottom: 30px; }
 [data-theme="turnstile"] .wallet-card.compact .wallet-balance { font-size: 29px; }
-/* The pinned bar is a strip of the red tablet. */
-[data-theme="turnstile"] .pinned-balance { background: url(turnstile-rust-field.svg) 0 0 / 28px 28px, #7E2A22; color: #F1EBDA; box-shadow: 0 2px 0 rgba(21, 26, 30, 0.25); }
-[data-theme="turnstile"] .pinned-balance-btn { color: #F1EBDA; border-color: rgba(241, 235, 218, 0.5); }
 
 /* The hidden-balance discs, in the mosaic cream. */
-[data-theme="turnstile"] .balances-hidden .wallet-balance::after,
-[data-theme="turnstile"] .balances-hidden .pinned-balance-amt::after { color: #F1EBDA; }
+[data-theme="turnstile"] .balances-hidden .wallet-balance::after { color: #F1EBDA; }
 
 /* THE TESSERAE ARE SET: a new digit is laid in from the bottom, a course at a time, the
    way a mosaicist sets a figure row by row. Only on an arrival (.bal-in, the strike
    contract in splitGlyphs), and only on figures laid in tile on a tile field: the wallet
-   card, the pinned bar and the countdown's medallion. On plain ink a figure set course by
+   card and the countdown's medallion. On plain ink a figure set course by
    course reads as a glitch. */
 @keyframes turnstile-set {
   0% { clip-path: inset(100% 0 0 0); }
   100% { clip-path: inset(0 0 0 0); }
 }
 [data-theme="turnstile"] .wallet-balance .bal-glyph.bal-in,
-[data-theme="turnstile"] .pinned-balance-amt .bal-glyph.bal-in,
 [data-theme="turnstile"] .countdown-num .bal-glyph.bal-in {
   animation: turnstile-set 700ms steps(7, end) both;
   animation-delay: calc(var(--i) * min(120ms, 360ms / max(var(--n) - 1, 1)));
 }
 @media (prefers-reduced-motion: reduce) {
   [data-theme="turnstile"] .wallet-balance .bal-glyph.bal-in,
-  [data-theme="turnstile"] .pinned-balance-amt .bal-glyph.bal-in,
   [data-theme="turnstile"] .countdown-num .bal-glyph.bal-in { animation: none; }
 }
 

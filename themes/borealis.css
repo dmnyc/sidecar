@@ -193,16 +193,16 @@
 
 /* The waterline sits beneath the large balance only. Pseudo-elements have empty
    alternative text, so reflections never duplicate the spoken/copied amount. */
-html[data-theme="borealis"] .wallet-balance .bal-glyph,
-html[data-theme="borealis"] .pinned-balance-amt .bal-glyph {
+html[data-theme="borealis"] .wallet-balance .bal-glyph {
   position: relative;
   background: linear-gradient(180deg, #8FF0C4 5%, #83DCCF 26%, #A17BDC 59%, #8453CF 88%);
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
-html[data-theme="borealis"] .wallet-card:not(.compact) .wallet-balance:not(.btc-joke) {
+html[data-theme="borealis"] .wallet-card:not(.compact) .wallet-balance {
   /* Center the numeral ink, independently of the absolute reflection below it.
-     Transfer space from below the number to above without enlarging the card. */
+     Transfer space from below the number to above without enlarging the card.
+     The Bitcoin-only card keeps it too, or the card changes height while that shows. */
   margin: 24px 0 9px;
 }
 html[data-theme="borealis"] .wallet-card:not(.compact) .wallet-unit { transform: translateY(8px); }
@@ -218,8 +218,7 @@ html[data-tile][data-theme="borealis"] .wallet-card .wallet-balance:not(.btc-jok
   margin: 0;
   transform: translateY(0.09em);
 }
-html[data-theme="borealis"] .wallet-card:not(.compact) .wallet-balance:not(.btc-joke) .bal-glyph::after,
-html[data-theme="borealis"] .pinned-balance-amt .bal-glyph::after {
+html[data-theme="borealis"] .wallet-card:not(.compact) .wallet-balance .bal-glyph::after {
   content: attr(data-glyph) / "";
   position: absolute;
   inset: 0;
@@ -236,8 +235,7 @@ html[data-theme="borealis"] .pinned-balance-amt .bal-glyph::after {
 }
 /* Follow the existing balance-change trigger. Denomination changes and idle
    gallery tiles retain a still reflection; a fresh balance settles in 3.2s. */
-html[data-theme="borealis"] .wallet-card:not(.compact) .wallet-balance:not(.btc-joke) .bal-glyph.bal-in::after,
-html[data-theme="borealis"] .pinned-balance-amt .bal-glyph.bal-in::after {
+html[data-theme="borealis"] .wallet-card:not(.compact) .wallet-balance .bal-glyph.bal-in::after {
   animation: borealis-number-water 3.2s ease-out 1;
 }
 @keyframes borealis-number-water {
@@ -248,8 +246,9 @@ html[data-theme="borealis"] .pinned-balance-amt .bal-glyph.bal-in::after {
   85% { opacity: .755; transform: translateY(-0.3005em) scaleY(calc(-0.848 * var(--bo-water-depth, 1))); }
   100% { opacity: .75; transform: translateY(-0.30em) scaleY(calc(-0.85 * var(--bo-water-depth, 1))); }
 }
-/* Explicitly suppress the decorative copy when balances are concealed. */
-html[data-theme="borealis"] .balances-hidden .wallet-balance .bal-glyph::after { display: none; }
+/* Explicitly suppress the decorative copy when balances are concealed. The Bitcoin-only
+   line still shows then and says nothing about the balance, so it keeps its own. */
+html[data-theme="borealis"] .balances-hidden .wallet-balance:not(.btc-joke) .bal-glyph::after { display: none; }
 
 /* Emission masks generated from the very same curtains keep light off the
    mountains. Only the light fields move; the masks and scene stay fixed.
@@ -296,11 +295,11 @@ html[data-theme="borealis"] #view-lock:not(.hidden)::after {
 }
 html[data-theme="borealis"] .lock-leaves { display: none; }
 html.reduce-balance-motion[data-theme="borealis"] .bal-glyph.bal-in { animation: none; }
-html.reduce-balance-motion[data-theme="borealis"] .wallet-card:not(.compact) .wallet-balance:not(.btc-joke) .bal-glyph::after { animation: none !important; animation-play-state: paused !important; }
+html.reduce-balance-motion[data-theme="borealis"] .wallet-card:not(.compact) .wallet-balance .bal-glyph::after { animation: none !important; animation-play-state: paused !important; }
 html.reduce-balance-motion[data-theme="borealis"] #view-lock::before,
 html.reduce-balance-motion[data-theme="borealis"] #view-lock::after { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  html[data-theme="borealis"] .wallet-card:not(.compact) .wallet-balance:not(.btc-joke) .bal-glyph::after { animation: none !important; animation-play-state: paused !important; }
+  html[data-theme="borealis"] .wallet-card:not(.compact) .wallet-balance .bal-glyph::after { animation: none !important; animation-play-state: paused !important; }
   html[data-theme="borealis"] #view-lock::before,
   html[data-theme="borealis"] #view-lock::after { display: none; }
 }
@@ -314,12 +313,3 @@ html[data-theme="borealis"] #unlock-forgot {
   text-shadow: 0 1px 3px #040914, 0 0 8px #040914;
 }
 html[data-theme="borealis"] #unlock-forgot { color: var(--muted); }
-
-/* The pinned bar uses a separate amount class. Center Josefin's numeral ink,
-   leaving its absolute reflection out of the flex layout. */
-html[data-theme="borealis"] .pinned-balance-amt { transform: translateY(0.10em); --bo-water-depth: 0.7; }
-html[data-theme="borealis"] .balances-hidden .pinned-balance-amt .bal-glyph::after { display: none; }
-html.reduce-balance-motion[data-theme="borealis"] .pinned-balance-amt .bal-glyph::after { animation: none !important; }
-@media (prefers-reduced-motion: reduce) {
-  html[data-theme="borealis"] .pinned-balance-amt .bal-glyph::after { animation: none !important; }
-}

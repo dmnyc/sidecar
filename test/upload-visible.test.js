@@ -39,6 +39,6 @@ test('the Media button is an icon, so an upload cannot reach for a label that is
     const src = read(f).split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
     assert.doesNotMatch(src, /addBtn\.querySelector\('span'\)/, f + ' still looks for the Media label');
     assert.doesNotMatch(src, /setWaiting\(lbl,/, f + ' still shimmers the Media label');
-    assert.doesNotMatch(src, /lbl\.classList\.(add|remove)\('t-shimmer'\)/, f + ' still shimmers the Media label');
+    assert.doesNotMatch(src, /lbl\.classList\.(add|remove)\('wait-bar'\)/, f + ' still shimmers the Media label');
   }
 });

@@ -329,14 +329,13 @@ test('RELAY RIDER IGNORES PANEL ZOOM', () => {
   assert.match(css, /\.rider-overlay \{[^}]*zoom: calc\(1 \/ var\(--panel-zoom, 1\)\)/);
 });
 
-test('OVERVIEW VALUES SHRINK AT THE END, AND THE WALLET BADGES STACK WHOLE', () => {
+test('OVERVIEW VALUES SHRINK AT THE END, AND THE WALLET BADGE WRAPS', () => {
   const css = fs.readFileSync(path.join(ROOT, 'styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   // A bare text node in the right-aligned flex row spilled off the left edge: "el@sidecar.top".
   assert.match(css, /\.account-stat-id-text \{[^}]*min-width: 0[^}]*text-overflow: ellipsis[^}]*white-space: nowrap/);
   assert.match(bare, /h\('span', \{ className: 'account-stat-id-text', textContent: nip05, title: nip05 \}\)/);
   assert.match(bare, /h\('span', \{ className: 'account-stat-id-text', textContent: content\.lud16, title: content\.lud16 \}\)/);
-  assert.match(css, /\.wallet-status \{[^}]*flex-wrap: wrap/);
-  assert.match(css, /\.wallet-badge \{[^}]*white-space: nowrap/);
+  assert.match(css, /\.wallet-badge \{[^}]*white-space: normal/);
 });
 
 test('A SIGNING ROW\u2019S HOST AND AGE WRAP AS PIECES, AND THE WALLET RANGE AS FIGURES', () => {
@@ -404,10 +403,6 @@ test('THE COLLAPSE STACKS ON GROUP BOUNDARIES, IT DOES NOT SHRINK', () => {
   assert.match(rules, /body\.panel-narrow \.wallet-actions \{ flex-direction: column; align-items: stretch; \}/);
   assert.match(rules, /body\.panel-narrow \.modal-tabs \{ flex-wrap: wrap; \}/, 'the Activity sub-tabs wrap');
   assert.match(rules, /body\.panel-narrow \.modal-tab \{ flex: 1 1 45%; \}/, 'same two-per-row treatment');
-  // The wallet backup pair floors at min-content too (Back up broke across lines).
-  assert.match(rules, /body\.panel-narrow \.wallet-backup-card \{ padding: 10px; \}/,
-    'the card gives back a notch so the export link keeps one line');
-  assert.match(rules, /body\.panel-narrow \.wallet-backup-actions \{ flex-direction: column; align-items: stretch; \}/);
   // Budget rows stack like transaction rows instead of cramming three columns.
   assert.match(rules, /body\.panel-narrow \.wallet-budgets \.item \{ flex-direction: column; align-items: stretch; \}/);
   assert.match(rules, /body\.panel-narrow \.wallet-budgets \.item-actions \{ justify-content: flex-end; \}/);

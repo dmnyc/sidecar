@@ -153,7 +153,7 @@
       <!-- screenshot: the Accounts tab listing accounts, the active one checkmarked -->
       <figure class="shot">
         <div class="shot-frame">
-          <img src="screenshots/account-switcher.webp" width="716" height="640" alt="The Accounts tab listing two accounts, Gatsby (active, with a checkmark and his Overview folded beneath) and Amelia, plus an Add account button">
+          <img src="screenshots/account-switcher.webp" width="720" height="738" alt="The Accounts tab listing two accounts: Scott, active, with a checkmark, his balance with Send and Receive, and his Overview folded beneath, then Zelda, plus an Add account button">
         </div>
         <figcaption>Your accounts on the Accounts tab. The checkmark marks the active one; click another to switch, or add more.</figcaption>
       </figure>
@@ -623,7 +623,7 @@
 
       <figure class="shot">
         <div class="shot-frame">
-          <img src="screenshots/reply-from-tab.webp" width="720" height="588" alt="The Sidecar compose menu open above the compose button with its draft indicator dot: Compose a note, Open saved drafts with count 2, Reply to this post, and Comment on this page">
+          <img src="screenshots/reply-from-tab.webp" width="720" height="590" alt="The Sidecar compose menu open above the compose button with its draft indicator dot: Compose a note, Open saved drafts with count 1, Reply to this post, and Comment on this page">
         </div>
         <figcaption>With a post open in the active tab, Reply to this post appears right in the compose menu.</figcaption>
       </figure>
@@ -786,7 +786,7 @@
       it), or <strong>More options</strong> and then <strong>Polls, articles and
       recipes</strong>, to open the full-size composer in its own tab,
       and the same mark pointing in, beside its Close, takes a note or a reply back to the
-      panel. Where the window has room, the four arrows beside it make the card larger, and back.
+      panel. Sidecar remembers the one you used last and opens notes, replies and polls there. Where the window has room, the four arrows beside it make the card larger, and back.
       Alongside notes and polls, it
       writes long-form <strong>articles</strong> (NIP-23) in a word-processor editor and
       <strong>recipes</strong> in Zap Cooking's format so they open there cleanly. Both
@@ -1067,9 +1067,9 @@
       custodial to self-custodial.</p>
       <figure class="shot">
         <div class="shot-frame">
-          <img src="screenshots/wallet.webp" width="720" height="1214" alt="The Sidecar Wallet tab showing a balance of 206,845 sats, Send and Receive buttons, the Lightning address gatsby@sidecar.top, and Recent transactions listing an incoming zap from Nick, an outgoing zap to Amelia, and an incoming invoice payment">
+          <img src="screenshots/wallet.webp" width="720" height="1344" alt="The Sidecar Wallet tab showing a balance of 206,845 sats, Send and Receive buttons, the Lightning address scott@sidecar.top, Recent transactions listing an incoming zap from Langston, an outgoing zap to Zelda and an incoming invoice payment, and a Manage wallet row reading Backed up">
         </div>
-        <figcaption>Balance, Send and Receive, your Lightning address, and recent zaps and payments.</figcaption>
+        <figcaption>Balance, Send and Receive, your Lightning address, recent zaps and payments, and Manage wallet.</figcaption>
       </figure>
 
       <h3>Sending and receiving</h3>
@@ -1086,8 +1086,8 @@
       under a limit per zap and per day that you set, capped at 1,000 sats a zap and
       100,000 a day.</p>
       <p><strong>Zap pictures</strong> (Settings &rarr; Wallet &amp; payments) turns the profile
-      pictures on zaps in the history on or off. <strong>Balance in Overview</strong>, in the same place, adds
-      your balance to the account&rsquo;s Overview.</p>
+      pictures on zaps in the history on or off. <strong>Wallet on the Accounts tab</strong>, in the same
+      place, shows or hides the balance, Send and Receive on the active account.</p>
 
       <h3>Paying on websites</h3>
       <p>A site that asks for a payment gets an approval card, like a signature. To stop
@@ -1104,12 +1104,13 @@
       profile. These are recorded as profile zaps.</p>
 
       <h3>Backing up the connection</h3>
-      <p>The Backup card on the Wallet tab encrypts your wallet connection to your own
+      <p><em>Manage wallet</em>, below your transactions on the Wallet tab, says whether this
+      wallet is backed up. <em>Back up</em> encrypts the wallet connection to your own
       key and stores it on your relays, so you can restore it on another device or after
       a reset — and Sidecar can also restore an encrypted wallet backup that Wisp or
       Zap Cooking saved for the same account. <em>Delete backup</em> replaces that copy
       with an empty one and asks your relays to forget it; the wallet itself stays
-      connected.</p>
+      connected. Exporting the connection and disconnecting the wallet are there too.</p>
 
       <h3>When another wallet extension is installed</h3>
       <p>Sidecar offers <code>window.webln</code> to pages only when no other Lightning

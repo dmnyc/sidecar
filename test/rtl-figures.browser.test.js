@@ -33,7 +33,6 @@ const PAGE = (dir, theme) => `<!doctype html><html dir="${dir}" data-theme="${th
 <link rel="stylesheet" href="file://${ROOT}/themes/patterns.css">
 </head><body style="width:360px">
 <div class="wallet-card"><div class="wallet-balance" id="wallet"></div></div>
-<div class="pinned-balance"><div class="pinned-balance-amt-wrap"><span class="pinned-balance-amt" id="pinned"></span></div></div>
 <div class="countdown-wrap"><div class="countdown-num" id="count"></div></div>
 <div><div class="tx-amt in" id="tx">+21,000</div></div>
 <div class="wallet-chart-meta"><span class="wallet-chart-lowhigh" id="range">$87,000 – $91,000</span></div>
@@ -49,7 +48,6 @@ function glyphs(el, text) {
   });
 }
 glyphs(document.getElementById('wallet'), '48,422');
-glyphs(document.getElementById('pinned'), '48,422');
 glyphs(document.getElementById('count'), '30');
 // Painted order of the glyph spans, left to right. Reading each one's left edge is enough
 // because a figure's glyphs sit side by side.
@@ -63,7 +61,7 @@ const ends = (id) => {
   return a < b ? 'start-left' : 'start-right';
 };
 const out = document.createElement('pre'); out.id = 'result';
-out.textContent = JSON.stringify({ wallet: painted('wallet'), pinned: painted('pinned'), count: painted('count'), tx: ends('tx'), range: ends('range') });
+out.textContent = JSON.stringify({ wallet: painted('wallet'), count: painted('count'), tx: ends('tx'), range: ends('range') });
 document.body.append(out);
 </script></body></html>`;
 
@@ -91,7 +89,6 @@ for (const theme of ['speakeasy', 'cast-iron', 'nixie']) {
   test(`${theme}: figures keep their order on a right-to-left page`, { skip: CHROME ? false : 'no Chrome found', timeout: 90000 }, () => {
     const rtl = measure('rtl', theme);
     assert.equal(rtl.wallet, '48,422', 'wallet card balance');
-    assert.equal(rtl.pinned, '48,422', 'pinned balance bar');
     assert.equal(rtl.count, '30', 'countdown digits');
     assert.equal(rtl.tx, 'start-left', 'the sign leads a transaction amount');
     assert.equal(rtl.range, 'start-left', 'the chart range reads low to high');

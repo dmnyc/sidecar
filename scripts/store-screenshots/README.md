@@ -32,12 +32,12 @@ Read the headlines too. They have to stay true, which is why none of them carrie
 On the release commit, with a clean tree:
 
 ```sh
-node scripts/store-screenshots/run.js --release 1.22.0
+node scripts/store-screenshots/run.js --release 1.22.1
 ```
 
 It asks once for the demo vault's export password, at a hidden prompt (or takes it from
 `SIDECAR_DEMO_VAULT_PASSWORD`), and writes the five images and
-`capture-info.json` to `store/screenshots-1.22.0/`, saying which are new since the last set there. It
+`capture-info.json` to `store/screenshots-1.22.1/`, saying which are new since the last set there. It
 takes about a minute and a half. `store/` is gitignored, so the set stays local until you upload it. Look
 at every image before you do.
 

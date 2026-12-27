@@ -9,7 +9,7 @@ release before either store ships the version. The newest heading is
 always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
 has entries, and that heading becomes the version heading when the release is cut.
 
-## [Unreleased]
+## [1.22.1] — 2026-12-26
 
 ### Added
 - **Meet Coaster,** Sidecar’s lighter sibling: a simple Nostr signer, out now. A card on the Accounts tab introduces it once.
@@ -17,28 +17,42 @@ has entries, and that heading becomes the version heading when the release is cu
 - **A larger full-size composer.** Four arrows in its corner make the card wider and taller, and back. It stays as you leave it, and settings sync carries it to your other browsers.
 
 ### Changed
+- **Your balance, Send and Receive on the active account,** with its Overview attached below, folding as before. This replaces the optional balance row in Overview. Turn it off in Settings → Wallet & payments.
+- **Overview keeps itself up to date.** It refreshes when you open it, and every five minutes while it is open, so its refresh button is gone. Full profile sits opposite its title, folded or open. Its Wallet row now says only whether the wallet is backed up to your relays. Each figure pulses in its place until it arrives, and none waits for another. Profile and the counts elsewhere load with the same pulse.
+- **Manage wallet, on the Wallet tab.** One row below your transactions says whether the wallet is backed up. Behind it: back up, restore, export and disconnect. (As in Coaster.)
+- **A button for the balance’s units.** Two arrows in the corner of the wallet card switch between sats, BTC and your currency, as tapping the figure does.
+- **An orange slice on your Lightning address’s QR code,** wherever Sidecar shows one. Invoice codes stay plain, since they hold more. (As in Coaster.)
+- **A shorter update card.** The link to what’s new sits beside the version you came from.
 - **Drafts on your relays open faster the second time.** Each one is decrypted once until Sidecar locks or you switch accounts, not on every check.
 - **Reply and Zap are outlines in Notifications until you use them,** then fill in, as the heart does. The screen draws one lightning bolt throughout, and Reply on the thread page is an outline too.
 - **A finer lightning strike on zaps.** The bolt is thinner and paler, with a softer flash and glow, in the panel and over web pages.
 - **Video moves between the panel and a tab without a break.** One plays on until the other is ready, and the volume goes with it.
 - **The send countdown has its own button beside Post.** A clock shows how long you have to cancel, and a tap changes the time or turns it off. It was in the composer’s … menu.
 - **Sensitive and proof-of-work pills stay on one line.** Where there isn’t room, they fold to their icons.
-- **A shorter composer in the panel.** The character count sits at the end of the Write and Preview row instead of a line of its own.
+- **The character count sits at the end of the Write and Preview row,** in the panel and the full-size composer, instead of beside or above Post. It is just the number.
 - **The floating Post bar shows whole pictures.** When some don’t fit, the last one counts the rest. Post is wider, and the bar keeps to one row in a narrow window.
 - **A quieter lock screen.** “Enter your PIN to unlock” is gone, since the field already asks for it. The screen still says when an update or closing your browser locked Sidecar.
 - **Release notes are on sidecar.top.** The update card and Settings open this version’s notes there, with earlier versions below, and the guide no longer carries a copy.
+- **The composer opens where you last chose.** The corner button that moves a note to a tab, and the one that brings it back, now decide where the next one opens. They replace the “Always use the full-size composer” switches, and your choice carries over.
 - **The full-size composer counts down along a bar.** It fills the space beside Cancel and Post now, and the note gets the room the ring took.
 
+### Removed
+- **The pinned balance bar.** The active account shows your balance, Send and Receive.
+
 ### Fixed
+- **“Payment received” waits for the payment.** With some wallets, Receive and Withdraw could say it as soon as the invoice was made.
 - **A poll with a custom end date opens again** from its draft, with its date. It would not open before.
 - **Every picture and video loses its location and camera details before upload,** as JPEGs already did: PNG, WebP, AVIF, GIF, MP4, MOV and WebM. They look and play as before.
 - **A wallet that doesn’t answer is no longer called a failed payment.** Sidecar asks it what became of the payment, and if it can’t say, tells you to check its history before you try again.
 - **A double click can’t confirm a large send.**
 - **Changing accounts from an approval card ends every 30-minute window,** as switching in the panel does.
 - **Only a wrong PIN counts toward the limit.** Any other trouble unlocking is said as what it is.
+- **Removing the active account moves you to the first one in your list,** in the order you dragged them into. It used to go to the one added first.
 - **Approval cards load a note’s pictures when you ask.** Tap Show image or Show video; a link stays a link.
 - **Starting with Rizful says you need an email address.**
+- **Sites can name Sidecar at sign-in** even when another wallet is installed beside it.
 - **Aurora Borealis keeps its scale in the panel.** Its peaks and curtains were squeezed narrow there. The panel now shows part of the scene a tab does, at the same size. Each time it opens or locks, it looks at a different part.
+- **Aurora Borealis: Bitcoin only matches the balance.** The wallet card keeps its height, and the figure has its reflection.
 - **The alt text field opens fully in view.** On a long note it could open under the full-size composer’s floating Post bar, or cut off at the bottom of the panel. Both now scroll to it, and its hint is shorter.
 - **Video moves between the panel and a tab while Sidecar is locked.** Watch in a tab did nothing on the lock screen, and Watch in the panel waited for your PIN before the video came back.
 

@@ -80,6 +80,7 @@
         <!-- Whether the draft is safely written on this device, at the row's far end as in the
              panel. Announced only when it changes. -->
         <span class="compose-saved" id="compose-saved" role="status" aria-live="polite"></span>
+        <span class="compose-count" id="compose-count"></span>
       </div>
 
       <div id="compose-slot"></div>
@@ -103,18 +104,7 @@
       <p class="error" id="compose-err" role="alert"></p>
 
       <footer class="compose-foot">
-        <!-- The same setting as Settings → Posting → Where to write, offered where the
-             question answers itself: someone writing in the tab is deciding whether they
-             want to start here next time. Same words, so the two read as one switch. -->
-        <label class="switch-label compose-default">
-          <span class="switch">
-            <input type="checkbox" id="compose-default-toggle" />
-            <span class="switch-track"></span>
-          </span>
-          <span data-i18n="Always use the full-size composer">Always use the full-size composer</span>
-        </label>
         <span class="compose-status" id="compose-status"></span>
-        <span class="compose-count" id="compose-count"></span>
         <!-- No Cancel beside Post. The × on the bar is the way out, and it keeps the draft;
              a "Cancel" here read as throwing the draft away, which nothing does. -->
         <button type="button" class="primary compose-post" id="compose-post" disabled data-i18n="Post">Post</button>

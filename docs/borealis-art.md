@@ -57,14 +57,13 @@ existing seasonal packaging rule excludes Aurora Borealis art from out-of-window
   mountains. Its light sweep follows the sky’s timing, with traveling horizontal
   ripple highlights. Neither mask moves, so the shoreline remains fixed.
   Both OS reduced motion and the app’s Reduce motion setting hide both light layers.
-- Wallet and pinned mini-wallet digits blend mint into violet; straight inverted CSS copies fade
+- Wallet digits blend mint into violet; straight inverted CSS copies fade
   through an SVG refraction filter. Anisotropic fractal noise displaces the light
   sideways. A separate horizontally stretched noise field creates transparent
   troughs between irregular highlights, without periodic stripe masks. The filter definitions live in the panel and theme-tile documents. Empty alternative text keeps those decorative
   copies out of spoken content. Reflections are positioned outside the text flow;
   the wallet centers the numeral ink, not the combined number and reflection. The reflection disappears for hidden balances,
-  compact cards and the Bitcoin-only joke. The pinned bar uses a shallower
-  reflection to fit its existing height, with the numeral ink optically centered. It does not appear on countdowns.
+  compact cards and the Bitcoin-only joke. It does not appear on countdowns.
   On a balance change, the reflected digits gently stretch and shimmer through
   the irregular surface for 3.2 seconds, with diminishing movement that settles
   into the still reflection;

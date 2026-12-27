@@ -1780,7 +1780,7 @@
 
   const tabs = $('compose-tabs');
   tabs.before(h('div', { className: 'lf-mode-row' }, [modes]), articleForm, recipeForm);
-  $('compose-count').before(lengthNote, missingNote, savedNote);
+  $('compose-post').before(lengthNote, missingNote, savedNote);
   $('compose-err').before(confirmRow, httpOffer.row);
   setMode('note');
 

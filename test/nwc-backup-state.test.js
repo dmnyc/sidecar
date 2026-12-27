@@ -196,7 +196,7 @@ test('every state has a label, and none is long enough to ellipsize in the sideb
     const label = ctx.NWC_BACKUP_LABEL[s];
     assert.ok(label, 'missing label for ' + s);
     // .backup-status is nowrap + ellipsis in a ~360px panel; these sit beside
-    // "Wallet connection" on one row, so they have to stay short.
+    // "Manage wallet" on one row, so they have to stay short.
     assert.ok(label.length <= 16, s + ' label too long: ' + label);
   }
 });

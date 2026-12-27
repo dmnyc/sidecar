@@ -63,7 +63,7 @@ function explainer(clientFor, now) {
   const ctx = vm.createContext({
     BECH32_CHARS: CHARS, REFUSAL_LOOKUP_MS: 25, Date, Error, Promise, setTimeout, clearTimeout, RegExp,
     dlog() {}, bolt11PaymentHash: () => 'ab'.repeat(32),
-    invSettled: (inv) => !!(inv && (inv.settled_at || inv.preimage || inv.state === 'settled')),
+    invSettled: vm.runInNewContext(src.match(/const invSettled = ([^\n]+);/)[1]),
   });
   vm.runInContext([lift('function invoiceExpiresAt('), lift('async function explainRefusal('), 'this.f = explainRefusal;'].join('\n'), ctx);
   const wrapped = { lookupInvoice: async (arg) => { looked.push(arg); return clientFor(arg); } };
