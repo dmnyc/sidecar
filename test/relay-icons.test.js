@@ -15,7 +15,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const ROOT = path.join(__dirname, '..');
-const source = fs.readFileSync(path.join(ROOT, 'sidepanel.js'), 'utf8');
+const source = fs.readFileSync(path.join(ROOT, 'nip05.js'), 'utf8') + fs.readFileSync(path.join(ROOT, 'sidepanel.js'), 'utf8');
 
 function lift(decl) {
   const at = source.indexOf(decl);

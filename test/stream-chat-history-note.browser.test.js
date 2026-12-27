@@ -42,7 +42,7 @@ window.WebSocket = class {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const host = 'a'.repeat(64);
   const item = { key: '30311:' + host + ':show', relays: [], host };
-  const core = window.SidecarCore.installComposer(new Proxy({}, { get: () => () => {} }));
+  const core = window.SidecarCore.installComposer(new Proxy({}, { get: (_, k) => (k === 'nip05' ? undefined : () => {}) }));
   window.SidecarStreamChatAccount = {
     identity: () => ({ pubkey: 'b'.repeat(64), name: 'Dani' }), readable: () => true,
     prepare: async () => {}, muted: () => false, cachedProfiles: () => new Map(),

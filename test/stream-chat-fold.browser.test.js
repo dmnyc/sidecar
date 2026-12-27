@@ -54,7 +54,7 @@ window.__msgs.push(msg('friend', 'first, from a friend', 50), msg('spammer', 'jo
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const item = { key: '30311:' + 'a'.repeat(64) + ':show', relays: [], host: 'a'.repeat(64) };
   const spammer = NostrTools.getPublicKey(keys.spammer), mutedPk = NostrTools.getPublicKey(keys.muted);
-  const core = window.SidecarCore.installComposer(new Proxy({}, { get: () => () => {} }));
+  const core = window.SidecarCore.installComposer(new Proxy({}, { get: (_, k) => (k === 'nip05' ? undefined : () => {}) }));
   out.muteCalls = [];
   window.SidecarStreamChatAccount = {
     identity: () => ({ pubkey: 'b'.repeat(64), name: 'Dani' }), readable: () => true,

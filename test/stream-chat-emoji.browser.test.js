@@ -34,7 +34,7 @@ function page() {
   const author = 'a'.repeat(64);
   let signedIn = true;
   // The editor's collaborators belong to the panel; this test hands it ones that do nothing.
-  const core = window.SidecarCore.installComposer(new Proxy({}, { get: () => () => {} }));
+  const core = window.SidecarCore.installComposer(new Proxy({}, { get: (_, k) => (k === 'nip05' ? undefined : () => {}) }));
   window.SidecarStreamChatAccount = {
     identity: () => (signedIn ? { pubkey: 'b'.repeat(64), name: 'Dani' } : null),
     prepare: async () => {}, muted: () => false, cachedProfiles: () => new Map(),

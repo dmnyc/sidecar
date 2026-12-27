@@ -9,6 +9,9 @@
   // straight back into this scope: every existing h() and icon() call site is unchanged,
   // and the only thing that moved is where they are written down.
   const { show, hide, ICONS, FILLED_ICONS, icon, h, confirmAt } = window.SidecarCore;
+  // NIP-05 checks and hosts' icons (nip05.js), shared with the composer pages.
+  const NIP05 = window.SidecarNip05;
+  const { verifyNip05, nip05FaviconEl, relayIconCache, FAVICON_PATHS, loadRelayIcons, rememberRelayIcon } = NIP05;
   // Translation and locale formatting (i18n.js; see docs/i18n-design.md). Loaded before
   // this file. Keys are the English text, so t('Copy') is "Copy" until a locale says
   // otherwise; tn() carries a plural's English "other" form inline.
@@ -4412,12 +4415,18 @@
     if (searchIndex >= items.length) searchIndex = items.length - 1;
     box.classList.remove('hidden');
     box.innerHTML = '';
+    const addrs = [];
     items.forEach((c, i) => {
       const item = h('div', { className: 'ac-item' + (i === searchIndex ? ' active' : '') });
       const av = h('span', { className: 'ac-item-av' });
       applyAvatar(av, c.picture ? { picture: c.picture } : {});
       const nameEl = h('span', { className: 'ac-item-name', textContent: c.name });
-      item.append(av, nameEl);
+      // The name, and under it the address they claim (nip05.js): plain text until the domain
+      // vouches for this key, then with the domain's mark and a check.
+      const addr = NIP05.addressLine(c.nip05, c.pubkey);
+      const who = h('span', { className: 'ac-item-who' }, addr ? [nameEl, addr.el] : [nameEl]);
+      if (addr) addrs.push(addr);
+      item.append(av, who);
       // Only ever a positive claim. Tier 0 gets nothing rather than "unknown":
       // absence of a vouch is not evidence, and labelling it would read as an
       // accusation the panel cannot support.
@@ -4430,7 +4439,7 @@
           : c.tier === 3 ? t('Yours')
           : c.tier === 2 ? t('Following')
           : c.tier === 1 ? t('Your network') : '';
-        if (label) nameEl.after(h('span', { className: 'ac-item-trust', textContent: label }));
+        if (label) who.after(h('span', { className: 'ac-item-trust', textContent: label }));
       };
       paintTrust();
       if (state.activePubkey && !((state && state.accounts) || []).some((a) => a.pubkey === c.pubkey)) item.append(personActions(c, { onTier: paintTrust }));
@@ -4446,7 +4455,9 @@
     // Above the results, same as the composer dropdown: this box caps and scrolls
     // too, and an appended ask vanished under the fold once matches rendered.
     if (askEl) box.prepend(askEl);
+    checkSearchAddresses(box, loading ? [] : addrs);
   }
+  const checkSearchAddresses = NIP05.addressChecker();
 
   // The one row a hashtag gets: the tag, drawn like a saved hashtag (a # where the avatar
   // goes), opening in your client. Enter opens it too, through runSearch.
@@ -4514,6 +4525,8 @@
     const cached = (followListCache && followListPubkey === state.activePubkey) ? followListCache : null;
     if (cached) { follows = cached; locals = matchLocal(cached); followsReady = true; }
     paint();
+    const networkRead = readKeptWot();
+    if (networkRead) networkRead.then(paint);
     if (!cached) {
       getFollowList().then((list) => {
         if (seq !== searchAcSeq) return;
@@ -5133,6 +5146,18 @@
     renderWotStatus();
     wotLog('info', wotWho(pubkey) + ': kept network read back, ' + _wotSet.size + ' people, built ' + Math.round((Date.now() - saved.ts) / 60000) + ' min ago');
     return _wotSet;
+  }
+
+  // For the lists of people (search, the @ list): the kept network, read back if it is not in
+  // hand, never built. Null when there is nothing to wait for, else a promise. Without this the
+  // marks were missing until the bell had read it, and always with its filter off.
+  let _wotReadBack = { pubkey: null, at: 0 };
+  function readKeptWot() {
+    const pubkey = state && state.activePubkey;
+    if (!pubkey || (_wotSet && _wotPubkey === pubkey) || _wotInflight) return null;
+    if (_wotReadBack.pubkey === pubkey && Date.now() - _wotReadBack.at < 60000) return null;
+    _wotReadBack = { pubkey, at: Date.now() };
+    return adoptKeptWot(pubkey).catch(() => null);
   }
 
   async function getWotSet(force) {
@@ -17974,71 +17999,8 @@
   // the first place. A host that omits the header still answers us. That is why there is
   // no 'cors' status here — from this context it is not a distinct outcome, and in a page
   // context it would be indistinguishable from being offline anyway.
-  const NIP05_TIMEOUT = 6000;
-  const NIP05_TTL = 10 * 60 * 1000;
-  // A failure we could not explain expires fast: someone on a train should not carry a
-  // stale "unreachable" for ten minutes after their connection comes back.
-  const NIP05_TTL_UNKNOWN = 30 * 1000;
-  const _nip05Cache = new Map(); // nip05|pubkey -> { res, expiresAt }
-
-  async function checkNip05(nip05, pubkey) {
-    const at = nip05.indexOf('@');
-    const name = at === -1 ? '_' : nip05.slice(0, at);
-    const domain = at === -1 ? nip05 : nip05.slice(at + 1);
-    if (!domain || !name) return { status: 'malformed', ok: false, known: true };
-    let res;
-    try {
-      res = await fetch(
-        'https://' + domain + '/.well-known/nostr.json?name=' + encodeURIComponent(name),
-        // no-cache REVALIDATES before serving: some hosts (nodestrich.com, for one)
-        // send their list with a 48-hour max-age, so a handle added to it after the
-        // browser first cached the file read as "the domain doesn't list this name"
-        // for two days — across every panel reload, since the HTTP cache outlives
-        // the page. The in-memory cache below still rate-limits disclosures; this
-        // only stops the HTTP cache from answering a check that has to be a check.
-        { signal: AbortSignal.timeout(NIP05_TIMEOUT), cache: 'no-cache' }
-      );
-    } catch (_) {
-      // Offline, DNS failure, TLS failure, or a timeout. We did not reach the domain, so
-      // we know nothing about the identifier — which is NOT the same as it being wrong.
-      return { status: 'unreachable', ok: false, known: false };
-    }
-    if (!res.ok) return { status: 'http', ok: false, known: false, code: res.status };
-    let data;
-    try {
-      data = await res.json();
-    } catch (_) {
-      return { status: 'malformed', ok: false, known: false };
-    }
-    const names = data && data.names;
-    if (!names || typeof names !== 'object') return { status: 'malformed', ok: false, known: false };
-    const key = Object.keys(names).find((k) => k.toLowerCase() === name.toLowerCase());
-    // Checked, and the domain does not list this name at all.
-    if (!key) return { status: 'absent', ok: false, known: true };
-    // Checked, and it points somewhere else. The loud one.
-    if (names[key] !== pubkey) return { status: 'mismatch', ok: false, known: true, found: names[key] };
-    return { status: 'ok', ok: true, known: true };
-  }
-
-  // CACHED, because the overview drawer is expanded by default: every render of the
-  // Accounts tab used to fire a request at a third party, telling that host when the user
-  // is active and how often. Same answer, far fewer disclosures.
-  // Cached, with force as the way around it: the in-memory TTL rate-limits
-  // disclosures to the domain, but the badge is also the refresh affordance — a
-  // tap must mean a real check, not a re-read of the last one.
-  async function verifyNip05(nip05, pubkey, opts) {
-    const cacheKey = nip05 + '|' + pubkey;
-    if (!(opts && opts.force)) {
-      const hit = _nip05Cache.get(cacheKey);
-      if (hit && hit.expiresAt > Date.now()) return hit.res;
-    }
-    const res = await checkNip05(nip05, pubkey);
-    _nip05Cache.set(cacheKey, {
-      res,
-      expiresAt: Date.now() + (res.known ? NIP05_TTL : NIP05_TTL_UNKNOWN),
-    });
-    return res;
-  }
+  // The check itself, its cache and the domain's mark are in nip05.js, which the composer pages
+  // load too: one checker, whoever asks.
 
   // SEVERITY FOLLOWS CERTAINTY, not just failure. A verdict against you is colored like
   // one; not having reached the host is neutral and shaped differently, so it cannot be
@@ -18063,66 +18025,6 @@
       badge.style.cursor = 'pointer';
       badge.addEventListener('click', recheck);
     }
-  }
-
-  // ---- the domain's own mark, beside a NIP-05 that verified ---------------------------
-  //
-  // ONLY WHEN IT VERIFIED, which is the whole design rather than a refinement of it. A
-  // favicon beside a name is borrowed credibility, and beside an identifier that has just
-  // FAILED to verify it would be borrowed from the very domain that declined to vouch for
-  // it. "satoshi@bitcoin.org" wearing bitcoin.org's mark is a better lie than the same
-  // text on its own, so a verdict of anything but ok paints nothing.
-  //
-  // PRIVACY: this costs no disclosure that has not already happened. Verification fetches
-  // /.well-known/nostr.json from this exact host moments earlier, so the host has already
-  // seen a request attributable to the same person at the same moment; the image adds no
-  // new party and carries no referrer and no credentials. Gating on the verdict also means
-  // a domain we could not reach is not asked a second time. Noted in PRIVACY.md.
-  //
-  // The host -> icon store is shared with the relay rows (declared further down, with
-  // them). A host's favicon does not depend on why we wanted it, and a relay that is also
-  // somebody's NIP-05 domain should cost one lookup rather than two.
-  function nip05Domain(nip05) {
-    const s = String(nip05 || '').trim();
-    const at = s.indexOf('@');
-    const domain = at === -1 ? s : s.slice(at + 1);
-    // A BARE DOMAIN OR NOTHING. This value comes from a stranger's kind 0 and is about to
-    // be interpolated into a URL, so anything carrying a scheme, a path, a port, a query
-    // or credentials is refused rather than cleaned up: "evil.com/a@x" must not become a
-    // fetch of evil.com, and "localhost" must not become a request to the user's machine.
-    return /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,}$/i
-      .test(domain) ? domain.toLowerCase() : '';
-  }
-
-  function nip05FaviconEl(nip05) {
-    const domain = nip05Domain(nip05);
-    if (!domain) return null;
-    const img = h('img', {
-      className: 'nip05-favicon', alt: '', loading: 'lazy', referrerPolicy: 'no-referrer',
-    });
-    let candidates = [];
-    let i = 0;
-    img.addEventListener('error', () => {
-      if (++i < candidates.length) { img.src = candidates[i]; return; }
-      // Exhausted. Remembered as having none, or every repaint walks four 404s again for
-      // exactly the domains that will never answer.
-      img.remove();
-      rememberRelayIcon(domain, '');
-    });
-    img.addEventListener('load', () => {
-      img.classList.add('ok');
-      rememberRelayIcon(domain, candidates[i]);
-    });
-    loadRelayIcons().then(() => {
-      if (!img.isConnected) return;
-      const known = relayIconCache.get(domain);
-      // has(), not get(): '' is a real answer meaning "checked, has none", and it is
-      // falsy, so the two must not be conflated.
-      if (relayIconCache.has(domain) && !known) { img.remove(); return; }
-      candidates = known ? [known] : FAVICON_PATHS.map((path) => 'https://' + domain + path);
-      img.src = candidates[0];
-    }, () => {});
-    return img;
   }
 
   // Idempotent, because the badge beside it is also the recheck affordance: a second
@@ -18678,7 +18580,7 @@
       return results.map((r) => {
         let name = r.name;
         if (!name) { try { name = shortNpub(NT.nip19.npubEncode(r.pubkey)); } catch (_) { name = r.pubkey.slice(0, 10) + '…'; } }
-        return { pubkey: r.pubkey, name, picture: r.picture, aka: Array.isArray(r.aka) ? r.aka : [] };
+        return { pubkey: r.pubkey, name, picture: r.picture, aka: Array.isArray(r.aka) ? r.aka : [], nip05: r.nip05 || '' };
       });
     } catch (_) { return []; }
   }
@@ -18703,6 +18605,7 @@
       const name = prof && (prof.display_name || prof.name);
       if (typeof name === 'string' && name) { c.name = name; if (!c.picture && typeof prof.picture === 'string') c.picture = prof.picture; }
       c.aka = window.SidecarCore.personAka(prof);
+      c.nip05 = window.SidecarCore.personNip05(prof);
     });
   }
 
@@ -18740,7 +18643,7 @@
       // In batches: one filter naming every follow is cut short by the relay's cap.
       const byPk = Object.fromEntries(await window.SidecarCore.queryProfilesBatched(poolQuerySync, relays, pubkeys, { maxWait: 10000 }));
       const list = pubkeys.map((pk) => {
-        let name = null, picture = null, aka = [];
+        let name = null, picture = null, aka = [], nip05 = '';
         const prof = byPk[pk];
         if (prof) {
           try {
@@ -18748,6 +18651,7 @@
             name = c.display_name || c.name || null;
             picture = c.picture || null;
             aka = window.SidecarCore.personAka(c);
+            nip05 = window.SidecarCore.personNip05(c);
             cacheProfile(pk, c); // share with profile previews + @-mention resolution
           } catch (_) {}
         }
@@ -18758,7 +18662,7 @@
         if (!name) {
           try { name = shortNpub(NT.nip19.npubEncode(pk)); } catch (_) { name = pk.slice(0, 10) + '…'; }
         }
-        return { pubkey: pk, name, picture, aka };
+        return { pubkey: pk, name, picture, aka, nip05 };
       });
       keep(list);
       // Background: fill names the relays didn't return from the aggregator, so
@@ -19423,6 +19327,10 @@
       // Upload decisions into the bug menu’s Debug log (unpacked builds only).
       devLog: (level, msg, data) => { call({ type: 'SIDECAR_UPLOAD_LOG', level, msg, data }).catch(() => {}); },
       naAskEl, naAvailable, naDecide, naSetting, naSuggest, noteActivity, shortNpub,
+      // Who the @ list may mark “Your network”: the set the search box ranks by, only if warm.
+      inNetwork: (pubkey) => !!(_wotSet && _wotPubkey === state.activePubkey && _wotSet.size && self.SidecarWot.inNetwork(_wotSet, pubkey)),
+      loadNetwork: readKeptWot,
+      nip05: NIP05,
       // The synchronous half of getFollowList: the already-loaded list for the account
       // that is active right now, or null. Kept as a function rather than a value because
       // both halves change under the editor while it is open.
@@ -26238,13 +26146,6 @@
   // its web host. Both go to hosts already named in the account's own relay list, the
   // image carries no referrer and no credentials, and results are cached for a month.
   // Noted in PRIVACY.md.
-  const RELAY_ICON_STORE = 'sidecar_relay_icons';
-  const RELAY_ICON_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-  const relayIconCache = new Map(); // host -> url ('' = known to have none)
-
-  // Jumble's list, in Jumble's order — most to least common.
-  const FAVICON_PATHS = ['/favicon.ico', '/favicon.svg', '/favicon.png', '/apple-touch-icon.png'];
-
   // Pure, so it can be tested without a DOM: the ordered list of URLs to try.
   function relayIconCandidates(relayUrl, declared) {
     let origin;
@@ -26259,38 +26160,6 @@
     if (declared && /^https:\/\//i.test(declared)) out.push(declared);
     FAVICON_PATHS.forEach((path) => out.push(origin + path));
     return [...new Set(out)];
-  }
-
-  async function loadRelayIcons() {
-    if (relayIconCache.size) return;
-    try {
-      const all = await new Promise((res) => {
-        chrome.storage.local.get(RELAY_ICON_STORE, (o) => {
-          if (chrome.runtime.lastError) return res(null);
-          res(o && o[RELAY_ICON_STORE]);
-        });
-      });
-      const now = Date.now();
-      Object.entries(all || {}).forEach(([host, rec]) => {
-        if (rec && now - (rec.at || 0) < RELAY_ICON_TTL_MS) relayIconCache.set(host, rec.icon || '');
-      });
-    } catch (_) {}
-  }
-
-  let relayIconWrites = Promise.resolve(); // same read-modify-write hazard as the NIP-65 store
-  function rememberRelayIcon(host, iconUrl) {
-    if (relayIconCache.get(host) === iconUrl) return relayIconWrites;
-    relayIconCache.set(host, iconUrl);
-    relayIconWrites = relayIconWrites.then(async () => {
-      try {
-        const all = await new Promise((res) => {
-          chrome.storage.local.get(RELAY_ICON_STORE, (o) => res((o && o[RELAY_ICON_STORE]) || {}));
-        });
-        all[host] = { icon: iconUrl, at: Date.now() };
-        await new Promise((res) => chrome.storage.local.set({ [RELAY_ICON_STORE]: all }, () => res()));
-      } catch (_) {}
-    });
-    return relayIconWrites;
   }
 
   // host -> in-flight NIP-11 read. Deduped because a repaint rebuilds every row, and

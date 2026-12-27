@@ -31,7 +31,7 @@ function page() {
   const out = {};
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const author = 'a'.repeat(64);
-  const core = window.SidecarCore.installComposer(new Proxy({}, { get: () => () => {} }));
+  const core = window.SidecarCore.installComposer(new Proxy({}, { get: (_, k) => (k === 'nip05' ? undefined : () => {}) }));
   window.SidecarStreamChatAccount = {
     identity: () => ({ pubkey: 'b'.repeat(64), name: 'Dani' }),
     prepare: async () => {}, muted: () => false, cachedProfiles: () => new Map(),

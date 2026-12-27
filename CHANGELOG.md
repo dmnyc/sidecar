@@ -11,8 +11,17 @@ has entries, and that heading becomes the version heading when the release is cu
 
 ## [Unreleased]
 
+### Added
+- **Nostr addresses in search and when you tag someone.** Each person’s address (NIP-05) shows under their name, with a check and the domain’s icon once the domain confirms it.
+
 ### Changed
 - **Every QR code is the same size, with a brightness slider and a button that enlarges it.** The brightness you pick is kept on this device. (As in Coaster.)
+- **People in your network come first when you tag someone,** and are marked, as in the panel’s search.
+- **Address checks no longer follow redirects,** as NIP-05 asks. An address whose domain redirects can’t be confirmed until its owner fixes that.
+
+### Fixed
+- **The domain’s icon beside a confirmed address** shows in Chrome.
+- **Tagging in the full-size composer finds everyone the panel’s search does.** It looked for your follow list and your search relays on Settings’ relays only, and now asks the relays your account lists too.
 
 ## [1.22.1] — 2026-12-26
 

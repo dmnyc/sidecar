@@ -116,6 +116,8 @@
   const clamp = (s, n) => (s.length > n ? s.slice(0, n) : s);
   const plainName = (v) => (typeof v === 'string' ? clamp(v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim(), 80) : '');
   const imageUrl = (v) => (typeof v === 'string' && v.length <= 2048 && /^https?:\/\/[^\s]+$/i.test(v) ? v : null);
+  // The address as written, for display and checking (nip05.js decides whether it is one).
+  const plainAddress = (v) => (typeof v === 'string' && v.length <= 320 ? v.replace(/[\u0000-\u001f\u007f]/g, '').trim() : '');
   const MAX_VERIFY = 64;
   const MAX_EVENTS = 256;
   const ADDRESS_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -166,7 +168,7 @@
     return best;
   }
 
-  // Search answers as [{ pubkey, name, picture, aka }], in the order the relay ranked them.
+  // Search answers as [{ pubkey, name, picture, aka, nip05 }], in the order the relay ranked them.
   // Only a kind 0 that verifies and names a real key counts, one profile per key (the newest),
   // and at most LIMIT: a relay is not obliged to honor the limit it was sent. When `query` is
   // provided, direct name/handle matches (e.g. official accounts Brainstorm appends after
@@ -191,7 +193,7 @@
       let c = {};
       try { const v = JSON.parse(newest.get(pk).content); if (v && typeof v === 'object') c = v; } catch (_) { /* a profile with no readable content */ }
       const name = plainName(c.display_name) || plainName(c.displayName) || plainName(c.name) || null;
-      return { pubkey: pk, name, picture: imageUrl(c.picture), aka: akaOf(c) };
+      return { pubkey: pk, name, picture: imageUrl(c.picture), aka: akaOf(c), nip05: plainAddress(c.nip05) };
     });
     const q = typeof query === 'string' ? query.trim().toLowerCase() : '';
     if (!q) return items.slice(0, LIMIT);
