@@ -425,7 +425,7 @@ function openReceive({ methods, routes, lookups, makeError, opts, address, walle
     icon: () => el('svg'),
     MAX_SATS: 2100000000000000,
     fmtSats: (n) => String(n),
-    window: { SidecarQR: { draw() {}, drawMarked() {} } },
+    window: { SidecarQR: { view: () => ({}) } },
     closeModal: () => { log.closed++; ctx.onClose && ctx.onClose(); },
     openModal: (build, onClose) => { ctx.onClose = onClose; build(el('div')); },
     ensureNwc: async () => { if (gate) await gate; return wallet; },

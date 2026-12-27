@@ -3153,9 +3153,7 @@
       modal.append(xClose, h('h3', { textContent: label }));
 
       const out = h('div', { className: 'recv-out' });
-      const canvas = document.createElement('canvas');
-      canvas.className = 'recv-qr';
-      try { window.SidecarQR.drawMarked(canvas, 'lightning:' + value, 200); } catch (_) {}
+      const code = addressQr(value);
       // The value IS the button, the way the pay block's is: the thing you want to copy
       // and the thing you press should be the same object. It wraps rather than
       // truncating here, because this is the one place the whole string is readable.
@@ -3166,7 +3164,7 @@
           confirmAt(copy, { label: t('Copied ✓'), say: t('Copied') });
         } catch (_) {}
       });
-      out.append(canvas, copy, h('p', { className: 'hint', textContent: tSec('Scan or copy to pay from any wallet.') }));
+      out.append(code, copy, h('p', { className: 'hint', textContent: tSec('Scan or copy to pay from any wallet.') }));
       modal.append(out);
     });
   }
@@ -3701,12 +3699,7 @@
         const value = options.value || addr;
         const label = options.label || addr;
         const wrap = h('div', { className: 'recv-out peek-zap-pay hidden' });
-        const canvas = document.createElement('canvas');
-        canvas.className = 'recv-qr';
-        // A noffer is several times an address, so the QR needs more modules to hold it.
-        // Bigger canvas rather than weaker correction: the payload is a payment address
-        // and a misread one is not a failure anybody would notice at the right moment.
-        try { window.SidecarQR.drawMarked(canvas, 'lightning:' + value, options.qrSize || 200); } catch (_) {}
+        const code = addressQr(value);
         const copy = h('button', {
           className: 'secondary peek-zap-addr',
           textContent: label,
@@ -3733,7 +3726,7 @@
           if (tab) tab.click();
         });
         wrap.append(
-          canvas,
+          code,
           copy,
           // PAY, not zap. A lightning: address QR is LNURL-pay in whatever wallet reads it:
           // no zap request is attached, so the provider publishes no receipt and it lands
@@ -3760,9 +3753,6 @@
           value: raw,
           label: raw.length > 28 ? raw.slice(0, 18) + '…' + raw.slice(-6) : raw,
           copyTitle: t('Copy this CLINK offer'),
-          // 240 rather than 200: an offer is a longer payload, so the same canvas would
-          // pack more modules into the same square and a phone camera has to resolve them.
-          qrSize: 240,
           hint: tSec('Scan or copy to pay from any CLINK wallet.'),
         }, extra || {}));
       }
@@ -15863,26 +15853,30 @@
   // that depends on what the other person is holding, not a setting about this account.
   let _npubQrScheme = 'nostr';
 
+  // A Lightning address, or a CLINK offer, as something to scan.
+  const addressQr = (value) => window.SidecarQR.view('lightning:' + value, { mark: window.SidecarQR.SLICE });
+
   function npubQrModal(a) {
     const npub = a.npub;
     openModal((modal) => {
-      const canvas = document.createElement('canvas');
-      canvas.className = 'npub-qr';
       const value = h('button', { className: 'secondary npub-qr-value', title: t('Copy') });
       const valueText = h('span');
       value.append(valueText);
 
       const encoded = () => (_npubQrScheme === 'nostr' ? 'nostr:' + npub : npub);
 
-      // 'H', NOT the 'M' a plain code uses, and the face is the reason.
-      // A picture in the middle covers modules; H recovers up to ~30% of the code against
-      // M's ~15%, which is what buys the room to cover any at all. The cost is a denser
-      // grid for the same 69 characters, which at 220px is still comfortable — verified
-      // by decoding the drawn code back with the face composited over it.
+      // The face sits OVER the code as an element rather than being drawn into it, so the
+      // avatar keeps applyAvatar's own loading and error handling. Only when there IS a
+      // picture: the placeholder would cover the same part of the code and say nothing.
+      let face = null;
+      if (a && a.picture) {
+        face = h('div', { className: 'npub-qr-face' });
+        applyAvatar(face, a);
+      }
+      const code = window.SidecarQR.view(encoded(), { label: t('QR code of this npub'), over: face });
       function paint() {
-        const v = encoded();
-        try { window.SidecarQR.draw(canvas, v, 220, 'H'); } catch (_) {}
-        valueText.textContent = v;
+        code.show(encoded());
+        valueText.textContent = encoded();
       }
 
       const chips = h('div', { className: 'npub-qr-modes' });
@@ -15912,24 +15906,9 @@
       const done = h('button', { className: 'ghost', textContent: t('Done') });
       done.addEventListener('click', closeModal);
 
-      // The face sits OVER the code as an element rather than being drawn into it. Two
-      // reasons: a remote picture drawn onto a canvas taints it, and stacking costs
-      // nothing here — the avatar keeps applyAvatar's own loading and error handling
-      // instead of this modal reimplementing it.
-      //
-      // Only when there IS a picture. The placeholder garnish would cover the same
-      // modules while telling the scanner nothing, and an unnecessary hole in a code is
-      // just a worse code.
-      const stack = h('div', { className: 'npub-qr-stack' }, [canvas]);
-      if (a && a.picture) {
-        const face = h('div', { className: 'npub-qr-face' });
-        applyAvatar(face, a);
-        stack.append(face);
-      }
-
       modal.append(
         h('h3', { textContent: displayName(a) || t('Your npub') }),
-        h('div', { className: 'npub-qr-wrap' }, [stack, chips, value]),
+        h('div', { className: 'npub-qr-wrap' }, [code, chips, value]),
         h('div', { className: 'actions' }, [done])
       );
       paint();
@@ -16056,11 +16035,11 @@
     // generated only on click, and carries its OWN visible countdown that hides
     // just the QR when it lapses — while it's open the text auto-hide is paused.
     // Case-sensitive bech32/URI, so encode as-is (byte mode).
-    const qrCanvasWrap = h('div', { className: 'qr-reveal hidden' });
+    const qrCodeWrap = h('div', { className: 'qr-reveal hidden' });
     const qrHint = h('p', { className: 'hint hidden', textContent: opts.qrHint || tSec('Scan to sign in on a mobile client that supports QR login.') });
     const qrCountdown = h('p', { className: 'hint hidden' });
     const showQr = h('button', { className: 'secondary qr-reveal-btn' });
-    let qrShown = false, qrCanvas = null, qrRemaining = QR_REVEAL_TIMEOUT_S, qrTimer = null;
+    let qrShown = false, qrCode = null, qrRemaining = QR_REVEAL_TIMEOUT_S, qrTimer = null;
     const qrMsg = (s) => t('QR code hiding in {{seconds}}s.', { seconds: I18N.fmtNum(s) });
     const setQrLabel = () => {
       showQr.innerHTML = '';
@@ -16070,7 +16049,7 @@
     function hideQr() {
       qrShown = false;
       stopQr();
-      qrCanvasWrap.classList.add('hidden');
+      qrCodeWrap.classList.add('hidden');
       qrHint.classList.add('hidden');
       qrCountdown.classList.add('hidden');
       if (qrExclusive) { box.classList.remove('hidden'); copy.classList.remove('hidden'); }
@@ -16079,14 +16058,12 @@
     }
     function openQr() {
       qrShown = true;
-      if (!qrCanvas) {
-        qrCanvas = document.createElement('canvas');
-        qrCanvas.className = 'recv-qr modal-qr';
-        try { window.SidecarQR.draw(qrCanvas, secret, 220, qrLevel); } catch (_) {}
-        qrCanvasWrap.append(qrCanvas);
+      if (!qrCode) {
+        qrCode = window.SidecarQR.view(secret, { level: qrLevel });
+        qrCodeWrap.append(qrCode);
       }
       if (qrExclusive) { box.classList.add('hidden'); copy.classList.add('hidden'); }
-      qrCanvasWrap.classList.remove('hidden');
+      qrCodeWrap.classList.remove('hidden');
       qrHint.classList.remove('hidden');
       stopMain();
       countdown.classList.add('hidden'); // the paused text countdown would be a frozen distraction
@@ -16116,7 +16093,7 @@
       box,
       copy,
       showQr,
-      qrCanvasWrap,
+      qrCodeWrap,
       qrHint,
       qrCountdown, // sits with the QR so its timer is always in view while scanning
       h('p', {
@@ -30786,10 +30763,7 @@
       qrToggle.addEventListener('click', () => {
         if (!built) {
           built = true;
-          const canvas = document.createElement('canvas');
-          canvas.className = 'recv-qr';
-          try { window.SidecarQR.drawMarked(canvas, 'lightning:' + lud16, 200); } catch (_) {}
-          qrBox.append(canvas);
+          qrBox.append(addressQr(lud16));
         }
         const showing = qrBox.classList.toggle('hidden');
         qrToggle.classList.toggle('active', !showing);
@@ -32775,9 +32749,6 @@
         stopPoll();
         body.innerHTML = '';
         const out = h('div', { className: 'recv-out' });
-        const canvas = document.createElement('canvas');
-        canvas.className = 'recv-qr';
-        try { window.SidecarQR.drawMarked(canvas, 'lightning:' + lud16, 220); } catch (_) {}
         // Truncate to one line if it overflows — the full address is still copied.
         const copy = h('button', { className: 'secondary recv-addr', title: tSec('Copy address') });
         const addrText = h('span', { textContent: lud16 });
@@ -32788,7 +32759,7 @@
             confirmAt(copy, { target: addrText, label: tSec('Copied ✓'), say: tSec('Copied') });
           } catch (_) {}
         });
-        out.append(canvas, copy, h('p', { className: 'hint', textContent: tSec('Your reusable lightning address — anyone can pay it any amount.') }));
+        out.append(addressQr(lud16), copy, h('p', { className: 'hint', textContent: tSec('Your reusable lightning address — anyone can pay it any amount.') }));
         body.append(out);
       }
 
@@ -33018,11 +32989,6 @@
   function showInvoice(container, invoice) {
     container.innerHTML = '';
     const out = h('div', { className: 'recv-out' });
-    const canvas = document.createElement('canvas');
-    canvas.className = 'recv-qr';
-    try {
-      window.SidecarQR.draw(canvas, invoice.toUpperCase(), 220, 'M');
-    } catch (_) {}
     // Show a short middle-ellipsis of the invoice; the full string is on Copy.
     const short = invoice.length > 36 ? invoice.slice(0, 22) + '…' + invoice.slice(-10) : invoice;
     const copy = h('button', { className: 'secondary recv-copy', textContent: tSec('Copy invoice') });
@@ -33043,7 +33009,7 @@
       e.clipboardData.setData('text/plain', invoice);
     });
     const waiting = waitingRow(tSec('Waiting for payment…'));
-    out.append(canvas, bolt, copy, waiting);
+    out.append(window.SidecarQR.view(invoice.toUpperCase(), { label: t('QR code of this invoice') }), bolt, copy, waiting);
     container.append(out);
   }
 
@@ -33500,9 +33466,6 @@
       modal.append(xClose, h('h3', {}, [document.createTextNode(t('Zap the creator') + ' '), boltIcon()]));
 
       const qr = h('div', { className: 'recv-out' });
-      const canvas = document.createElement('canvas');
-      canvas.className = 'recv-qr';
-      try { window.SidecarQR.drawMarked(canvas, 'lightning:' + CREATOR_LN, 200); } catch (_) {}
       const copy = h('button', { className: 'secondary', textContent: CREATOR_LN });
       copy.addEventListener('click', async () => {
         try {
@@ -33510,7 +33473,7 @@
           confirmAt(copy, { label: t('Copied ✓'), say: t('Copied') });
         } catch (_) {}
       });
-      qr.append(canvas, copy, h('p', { className: 'hint', textContent: t('Scan to zap from any wallet.') }));
+      qr.append(addressQr(CREATOR_LN), copy, h('p', { className: 'hint', textContent: t('Scan to zap from any wallet.') }));
       modal.append(qr);
 
       // No connected wallet: leave the QR/address only, with a gentle nudge.

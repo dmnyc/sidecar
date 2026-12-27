@@ -3046,5 +3046,11 @@
   "The balance, Send and Receive.": "बैलेंस, भेजें और प्राप्त करें।",
   "Show on the active account": "सक्रिय खाते पर दिखाएँ",
   "Full profile": "पूरी प्रोफ़ाइल",
-  "Backed up to relays": "रिले पर बैकअप है"
+  "Backed up to relays": "रिले पर बैकअप है",
+  "QR code": "QR कोड",
+  "QR code brightness": "QR कोड की चमक",
+  "Enlarge QR code": "QR कोड बड़ा करें",
+  "Shrink QR code": "QR कोड छोटा करें",
+  "QR code of this npub": "इस npub का QR कोड",
+  "QR code of this invoice": "इस इनवॉइस का QR कोड"
 }

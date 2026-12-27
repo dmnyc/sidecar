@@ -88,7 +88,8 @@ test('BOTH BRANCHES SIT BEHIND THE SAME ZAP BUTTON', () => {
   // `value` rather than `addr` since the block took a second caller: a CLINK offer goes
   // into the same lightning: URI, which is what ShockWallet and Zeus read. An address
   // passed alone still becomes the value, so this branch is unchanged.
-  assert.match(block, /SidecarQR\.drawMarked\(canvas, 'lightning:' \+ value/, 'the QR is gone or is not a lightning URI');
+  assert.match(block, /addressQr\(value\)/, 'the QR is gone');
+  assert.match(panel, /addressQr = \(value\) => window\.SidecarQR\.view\('lightning:' \+ value/, 'the QR is not a lightning URI');
   assert.match(block, /const value = options\.value \|\| addr;/, 'an address alone must still work');
   // The address IS the button. A label above a button is two things where one will do, and
   // the small dim line that used to carry it is exactly what nobody found.

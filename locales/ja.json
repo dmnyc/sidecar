@@ -2939,5 +2939,11 @@
   "The balance, Send and Receive.": "残高と「送る」「受け取る」を表示します。",
   "Show on the active account": "アクティブなアカウントに表示",
   "Full profile": "プロフィール全体",
-  "Backed up to relays": "リレーにバックアップ済み"
+  "Backed up to relays": "リレーにバックアップ済み",
+  "QR code": "QRコード",
+  "QR code brightness": "QRコードの明るさ",
+  "Enlarge QR code": "QRコードを拡大",
+  "Shrink QR code": "QRコードを縮小",
+  "QR code of this npub": "このnpubのQRコード",
+  "QR code of this invoice": "このインボイスのQRコード"
 }

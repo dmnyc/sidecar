@@ -3260,5 +3260,11 @@
   "The balance, Send and Receive.": "Баланс и кнопки «Отправить» и «Получить».",
   "Show on the active account": "Показывать у активного аккаунта",
   "Full profile": "Полный профиль",
-  "Backed up to relays": "Копия на релеях"
+  "Backed up to relays": "Копия на релеях",
+  "QR code": "QR-код",
+  "QR code brightness": "Яркость QR-кода",
+  "Enlarge QR code": "Увеличить QR-код",
+  "Shrink QR code": "Уменьшить QR-код",
+  "QR code of this npub": "QR-код этого npub",
+  "QR code of this invoice": "QR-код этого инвойса"
 }

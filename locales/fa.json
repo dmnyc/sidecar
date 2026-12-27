@@ -3046,5 +3046,11 @@
   "The balance, Send and Receive.": "موجودی، ارسال و دریافت.",
   "Show on the active account": "نمایش در حساب فعال",
   "Full profile": "نمایهٔ کامل",
-  "Backed up to relays": "پشتیبان روی ریلی‌ها"
+  "Backed up to relays": "پشتیبان روی ریلی‌ها",
+  "QR code": "کد QR",
+  "QR code brightness": "روشنایی کد QR",
+  "Enlarge QR code": "بزرگ کردن کد QR",
+  "Shrink QR code": "کوچک کردن کد QR",
+  "QR code of this npub": "کد QR این npub",
+  "QR code of this invoice": "کد QR این فاکتور"
 }

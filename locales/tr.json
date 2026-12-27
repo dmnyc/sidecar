@@ -3046,5 +3046,11 @@
   "The balance, Send and Receive.": "Bakiye, Gönder ve Al.",
   "Show on the active account": "Etkin hesapta göster",
   "Full profile": "Tam profil",
-  "Backed up to relays": "Relay’lere yedeklendi"
+  "Backed up to relays": "Relay’lere yedeklendi",
+  "QR code": "QR kodu",
+  "QR code brightness": "QR kodunun parlaklığı",
+  "Enlarge QR code": "QR kodunu büyüt",
+  "Shrink QR code": "QR kodunu küçült",
+  "QR code of this npub": "Bu npub’un QR kodu",
+  "QR code of this invoice": "Bu faturanın QR kodu"
 }

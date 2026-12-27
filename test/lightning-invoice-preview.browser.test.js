@@ -116,22 +116,14 @@ function buildPage() {
   out.copied = copied.slice();
   out.copyOk = copyBtn.classList.contains('ok');
 
-  // 3. QR button toggles inline QR and draws real black+white modules onto the 192x192 canvas.
+  // 3. QR button toggles inline QR and draws the code.
   const qrBtn = active.querySelectorAll('.ln-icon-btn')[1];
   const qrInline = active.querySelector('.ln-qr-inline');
   out.qrHiddenInitially = qrInline.classList.contains('hidden');
   qrBtn.click();
   out.qrOpenAfterClick = !qrInline.classList.contains('hidden');
   out.qrBtnActive = qrBtn.classList.contains('ln-icon-btn--active');
-  const canvas = active.querySelector('.ln-qr-canvas');
-  const ctx = canvas.getContext('2d');
-  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-  let dark = 0, light = 0;
-  for (let i = 0; i < pixels.length; i += 4) {
-    if (pixels[i] < 32) dark++;
-    else if (pixels[i] > 220) light++;
-  }
-  out.qrPixels = { width: canvas.width, height: canvas.height, dark, light };
+  out.qr = [active.querySelectorAll('.ln-qr-inline .qr-view').length, active.querySelector('.qr-code path').getAttribute('d').length > 2000];
 
   // 4. Layout overflow check across dark (speakeasy), light (wabi-sabi), and RTL at 320px width.
   const checkOverflow = () => {
@@ -236,9 +228,7 @@ test('Lightning invoice preview cards render, copy, toggle QR, handle onPay, and
     assert.equal(out.qrHiddenInitially, true);
     assert.equal(out.qrOpenAfterClick, true);
     assert.equal(out.qrBtnActive, true);
-    assert.equal(out.qrPixels.width, 192);
-    assert.equal(out.qrPixels.height, 192);
-    assert.ok(out.qrPixels.dark > 2000 && out.qrPixels.light > 2000, 'QR canvas contains real dark and light modules');
+    assert.deepEqual(out.qr, [1, true], 'no code, or more than one');
     assert.equal(out.qrClosedAfterSecondClick, true);
 
     assert.equal(out.overflowDark, false, 'zero horizontal overflow at 320px dark');

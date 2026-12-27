@@ -6252,10 +6252,7 @@ window.SidecarCore = (function () {
 
     // Inline QR (toggled by QR button, rendered lazily on first open)
     const qrInline = h('div', { className: 'ln-qr-inline hidden' });
-    const qrInner = h('div', { className: 'ln-qr-inner' });
-    const qrCanvas = h('canvas', { className: 'ln-qr-canvas', width: 192, height: 192 });
-    qrInner.append(qrCanvas);
-    qrInline.append(qrInner, h('p', { className: 'ln-qr-hint', textContent: t('Scan to pay') }));
+    qrInline.append(h('p', { className: 'ln-qr-hint', textContent: t('Scan to pay') }));
     card.append(qrInline);
 
     let qrDrawn = false;
@@ -6268,9 +6265,7 @@ window.SidecarCore = (function () {
       if (open && !qrDrawn) {
         qrDrawn = true;
         try {
-          if (window.SidecarQR && typeof window.SidecarQR.draw === 'function') {
-            window.SidecarQR.draw(qrCanvas, inv.toUpperCase(), 192, 'M');
-          }
+          if (window.SidecarQR) qrInline.prepend(window.SidecarQR.view(inv.toUpperCase(), { label: t('QR code of this invoice') }));
         } catch (_) {}
       }
     });
