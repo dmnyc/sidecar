@@ -3155,7 +3155,7 @@
       const out = h('div', { className: 'recv-out' });
       const canvas = document.createElement('canvas');
       canvas.className = 'recv-qr';
-      try { window.SidecarQR.draw(canvas, 'lightning:' + value, 200, 'M'); } catch (_) {}
+      try { window.SidecarQR.drawMarked(canvas, 'lightning:' + value, 200); } catch (_) {}
       // The value IS the button, the way the pay block's is: the thing you want to copy
       // and the thing you press should be the same object. It wraps rather than
       // truncating here, because this is the one place the whole string is readable.
@@ -3706,7 +3706,7 @@
         // A noffer is several times an address, so the QR needs more modules to hold it.
         // Bigger canvas rather than weaker correction: the payload is a payment address
         // and a misread one is not a failure anybody would notice at the right moment.
-        try { window.SidecarQR.draw(canvas, 'lightning:' + value, options.qrSize || 200, 'M'); } catch (_) {}
+        try { window.SidecarQR.drawMarked(canvas, 'lightning:' + value, options.qrSize || 200); } catch (_) {}
         const copy = h('button', {
           className: 'secondary peek-zap-addr',
           textContent: label,
@@ -15874,7 +15874,7 @@
 
       const encoded = () => (_npubQrScheme === 'nostr' ? 'nostr:' + npub : npub);
 
-      // 'H', NOT the 'M' every other QR in the panel uses, and the face is the reason.
+      // 'H', NOT the 'M' a plain code uses, and the face is the reason.
       // A picture in the middle covers modules; H recovers up to ~30% of the code against
       // M's ~15%, which is what buys the room to cover any at all. The cost is a denser
       // grid for the same 69 characters, which at 220px is still comfortable — verified
@@ -30788,7 +30788,7 @@
           built = true;
           const canvas = document.createElement('canvas');
           canvas.className = 'recv-qr';
-          try { window.SidecarQR.draw(canvas, 'lightning:' + lud16, 200, 'M'); } catch (_) {}
+          try { window.SidecarQR.drawMarked(canvas, 'lightning:' + lud16, 200); } catch (_) {}
           qrBox.append(canvas);
         }
         const showing = qrBox.classList.toggle('hidden');
@@ -32777,7 +32777,7 @@
         const out = h('div', { className: 'recv-out' });
         const canvas = document.createElement('canvas');
         canvas.className = 'recv-qr';
-        try { window.SidecarQR.draw(canvas, 'lightning:' + lud16, 220, 'M'); } catch (_) {}
+        try { window.SidecarQR.drawMarked(canvas, 'lightning:' + lud16, 220); } catch (_) {}
         // Truncate to one line if it overflows — the full address is still copied.
         const copy = h('button', { className: 'secondary recv-addr', title: tSec('Copy address') });
         const addrText = h('span', { textContent: lud16 });
@@ -33502,7 +33502,7 @@
       const qr = h('div', { className: 'recv-out' });
       const canvas = document.createElement('canvas');
       canvas.className = 'recv-qr';
-      try { window.SidecarQR.draw(canvas, 'lightning:' + CREATOR_LN, 200, 'M'); } catch (_) {}
+      try { window.SidecarQR.drawMarked(canvas, 'lightning:' + CREATOR_LN, 200); } catch (_) {}
       const copy = h('button', { className: 'secondary', textContent: CREATOR_LN });
       copy.addEventListener('click', async () => {
         try {

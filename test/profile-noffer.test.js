@@ -162,7 +162,7 @@ test('the code is a lightning URI, for an offer as much as an address', () => {
   const fn = lift(/function openPayQr\(value, label\) \{[\s\S]*?\n  \}/, 'openPayQr');
   // What ShockWallet and Zeus read. The pay block in the profile sheet builds its QR the
   // same way, so the two cannot disagree about what a scanner receives.
-  assert.match(fn, /SidecarQR\.draw\(canvas, 'lightning:' \+ value/);
+  assert.match(fn, /SidecarQR\.drawMarked\(canvas, 'lightning:' \+ value/);
   assert.match(fn, /copyPlain\(value\)/, 'the value in the modal cannot be copied');
   assert.match(fn, /Copied ✓/);
   assert.match(fn, /className: 'modal-x'/, 'the modal cannot be closed');

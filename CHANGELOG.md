@@ -18,6 +18,7 @@ always a shipped release: work in progress gets an `## [1.22.1] — 2026-12-26
 - **Overview keeps itself up to date.** It refreshes when you open it, and every five minutes while it is open, so its refresh button is gone. Full profile sits opposite its title, folded or open. Its Wallet row now says only whether the wallet is backed up to your relays. Each figure pulses in its place until it arrives, and none waits for another. Profile and the counts elsewhere load with the same pulse.
 - **Manage wallet, on the Wallet tab.** One row below your transactions says whether the wallet is backed up. Behind it: back up, restore, export and disconnect. (As in Coaster.)
 - **A button for the balance’s units.** Two arrows in the corner of the wallet card switch between sats, BTC and your currency, as tapping the figure does.
+- **An orange slice on your Lightning address’s QR code,** wherever Sidecar shows one. Invoice codes stay plain, since they hold more. (As in Coaster.)
 - **A shorter update card.** The link to what’s new sits beside the version you came from.
 - **Drafts on your relays open faster the second time.** Each one is decrypted once until Sidecar locks or you switch accounts, not on every check.
 - **Reply and Zap are outlines in Notifications until you use them,** then fill in, as the heart does. The screen draws one lightning bolt throughout, and Reply on the thread page is an outline too.
@@ -36,8 +37,8 @@ always a shipped release: work in progress gets an `## [1.22.1] — 2026-12-26
 - **The pinned balance bar.** The active account shows your balance, Send and Receive.
 
 ### Fixed
-- **A poll with a custom end date opens again** from its draft, with its date. It would not open before.
 - **“Payment received” waits for the payment.** With some wallets, Receive and Withdraw could say it as soon as the invoice was made.
+- **A poll with a custom end date opens again** from its draft, with its date. It would not open before.
 - **Every picture and video loses its location and camera details before upload,** as JPEGs already did: PNG, WebP, AVIF, GIF, MP4, MOV and WebM. They look and play as before.
 - **A wallet that doesn’t answer is no longer called a failed payment.** Sidecar asks it what became of the payment, and if it can’t say, tells you to check its history before you try again.
 - **A double click can’t confirm a large send.**
