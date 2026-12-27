@@ -53,8 +53,8 @@ function build() {
   const document = { createElement: (tag) => new El(tag) };
   const h = (tag, props, kids) => { const el = new El(tag); Object.assign(el, props || {}); (kids || []).forEach((k) => el.append(k)); return el; };
   const ctx = {
-    document, h, tSec: (s) => s,
-    window: { SidecarQR: { draw: () => {}, drawMarked() {} } },
+    document, h, t: (s) => s, tSec: (s) => s,
+    window: { SidecarQR: { view: () => ({}) } },
     copyPlain: async (v) => { copied.push(v); }, waitingRow: () => new El('div'),
     // The button's own moment is confirmAt's, with its own browser test; here, that it is asked for.
     confirmAt: (el, o) => confirmed.push([el, o]),

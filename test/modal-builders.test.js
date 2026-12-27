@@ -140,7 +140,7 @@ test('the receive sheet builds too', () => {
     lift(/  function receiveModal\(opts\) \{[\s\S]*?\n  \}\n/, 'receiveModal');
   const { threw, built } = runBuilder(src, 'receiveModal', {
     window: { SidecarLnurlWithdraw: {} },
-    SidecarQR: { draw() {}, drawMarked() {} },
+    SidecarQR: { view: () => ({}) },
     copyPlain: async () => {},
     // Real functions in the panel; stubbed here because the harness only lifts the
     // builder. A name that is genuinely missing shows up as a ReferenceError instead,

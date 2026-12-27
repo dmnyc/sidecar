@@ -2939,5 +2939,11 @@
   "The balance, Send and Receive.": "잔액, 보내기, 받기를 표시해요.",
   "Show on the active account": "활성 계정에 표시",
   "Full profile": "전체 프로필",
-  "Backed up to relays": "릴레이에 백업됨"
+  "Backed up to relays": "릴레이에 백업됨",
+  "QR code": "QR 코드",
+  "QR code brightness": "QR 코드 밝기",
+  "Enlarge QR code": "QR 코드 확대",
+  "Shrink QR code": "QR 코드 축소",
+  "QR code of this npub": "이 npub의 QR 코드",
+  "QR code of this invoice": "이 인보이스의 QR 코드"
 }

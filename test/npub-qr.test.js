@@ -12,7 +12,7 @@
 // address codes and the invoice all carry their scheme) and it is the form a client can
 // act on rather than merely read.
 //
-// The drawing itself is verified in a browser rather than here — the rendered canvas is
+// The drawing itself is verified in a browser (npub-qr.browser.test.js) — a picture of it is
 // decoded back with jsQR and compared to the string on screen, for both modes.
 
 const { test } = require('node:test');
@@ -22,7 +22,6 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
 const panel = fs.readFileSync(path.join(ROOT, 'sidepanel.js'), 'utf8');
-const css = fs.readFileSync(path.join(ROOT, 'styles.css'), 'utf8');
 
 function modalSource() {
   const start = panel.indexOf('  function npubQrModal(a) {');
@@ -78,37 +77,29 @@ test('the copy chip keeps its one meaning', () => {
   assert.doesNotMatch(chip.slice(0, chip.indexOf('\n  }')), /npubQrModal/);
 });
 
-test('the code is drawn light-on-dark-proof', () => {
-  // A QR that inherits a dark theme is a QR that does not scan. The quiet zone is forced
-  // white regardless of palette, which is why this is a hardcoded color and not a token.
-  assert.match(css, /\.npub-qr \{[^}]*background: #fff;/);
-  assert.match(css, /\.npub-qr \{[^}]*padding: 10px;/, 'and it needs a quiet zone around it');
-});
+const qrCss = fs.readFileSync(path.join(ROOT, 'qr.css'), 'utf8');
+const qrJs = fs.readFileSync(path.join(ROOT, 'qr.js'), 'utf8');
 
-test('the face forces a higher error-correction level', () => {
-  // Every other QR in the panel uses 'M'. This one carries a picture over its middle,
-  // which covers modules — H recovers ~30% of a code against M's ~15%, and that margin is
-  // the only reason covering any of it is safe. Dropping back to M to match the others
-  // would look tidy and quietly break scanning.
-  assert.match(modal, /SidecarQR\.draw\(canvas, v, 220, 'H'\)/);
+test('the code is drawn light-on-dark-proof', () => {
+  // A QR that inherits a dark theme is a QR that does not scan, so the paper is a hardcoded color.
+  const paper = qrCss.match(/\.qr-paper \{[^}]*\}/)[0];
+  assert.match(paper, /background: #fff;/);
+  assert.match(paper, /padding: 14px;/, 'and it needs a quiet zone around it');
 });
 
 test('the face is an overlay, and only when there is one', () => {
-  // Drawn INTO the canvas it would taint it (a remote picture), and it would mean
-  // reimplementing applyAvatar's loading and fallback. Stacked, it costs nothing.
-  assert.match(modal, /className: 'npub-qr-stack'/);
   assert.match(modal, /if \(a && a\.picture\) \{/, 'no picture, no hole punched in the code');
   assert.match(modal, /applyAvatar\(face, a\);/);
+  assert.match(modal, /over: face/);
   // The placeholder garnish would cover the same modules while telling a scanner nothing.
   assert.doesNotMatch(modal, /avatarEl\(/);
 });
 
-test('the face is small enough to be recoverable, with a clean boundary', () => {
-  // ~19% of the code's width against H's ~30% recovery. Verified by decoding the drawn
-  // code with the face composited over it; a control run showed decoding survives to
-  // ~40% occlusion and fails at 50%, so the check is sensitive rather than trivially green.
-  const face = css.match(/\.npub-qr-face \{[^}]*\}/)[0];
-  const w = Number(face.match(/width: (\d+)px/)[1]);
-  assert.ok(w > 0 && w <= 48, 'face is ' + w + 'px on a 220px code — too large stops it scanning');
-  assert.match(face, /border: 3px solid #fff/, 'the ring separates picture from modules');
+test('whatever covers the middle is small enough to be recoverable, with a clean boundary', () => {
+  // The cleared disc is 28% of the code's width, about 6% of its area, against the ~30% that H
+  // recovers; the picture sits inside it, which leaves the ring that separates it from the code.
+  assert.match(qrJs, /hole \? 'H'/, 'a covered code needs the most spare data');
+  const disc = 2 * Number(qrJs.match(/const HOLE = ([\d.]+);/)[1]);
+  const face = Number(qrCss.match(/\.qr-over \{[^}]*width: ([\d.]+)%/)[1]) / 100 * 220 / (220 - 28);
+  assert.ok(disc <= 0.3 && face < disc - 0.02, face + ' in ' + disc);
 });

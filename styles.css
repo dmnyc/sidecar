@@ -610,20 +610,10 @@ html.reduce-balance-motion .nip65-suggest-toggle svg { transition: none; }
 .profile-npub-qr { flex-shrink: 0; color: var(--muted); }
 .profile-npub-qr:hover { color: var(--text); }
 .npub-qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 4px 0 2px; }
-.npub-qr-stack { position: relative; display: inline-flex; }
-/* The face covers modules, which is why the code is drawn at error-correction H. Kept to
-   ~19% of the code's width: enough to read, well inside what H can recover. The white
-   ring is not decoration — it separates the picture from the modules so a scanner sees a
-   clean boundary rather than dark pixels bleeding into dark ones. */
-.npub-qr-face {
-  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-  width: 42px; height: 42px; border-radius: 50%;
-  overflow: hidden; background: #fff; border: 3px solid #fff;
-}
+/* Its place and size are .qr-over's, in qr.css. */
+.npub-qr-face { overflow: hidden; background: #fff; }
 .npub-qr-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .npub-qr-face.avatar-ph img { width: 62%; height: 62%; margin: 19%; object-fit: contain; }
-/* White quiet zone regardless of theme: a dark-themed QR is a QR that does not scan. */
-.npub-qr { width: 220px; height: 220px; background: #fff; border-radius: 8px; padding: 10px; box-sizing: content-box; }
 /* Two encodings, because the clients that draw these do not agree — see npubQrModal. */
 .npub-qr-modes { display: inline-flex; gap: 4px; padding: 3px; background: var(--velvet-2); border-radius: 999px; }
 .npub-qr-mode {
@@ -2784,22 +2774,6 @@ pre.note-code code {
   gap: 8px;
   padding-top: 12px;
   border-top: 1px solid var(--border);
-}
-.ln-qr-inner {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: #ffffff;
-  border-radius: 12px;
-  padding: 10px;
-  max-width: 100%;
-  box-sizing: border-box;
-}
-.ln-qr-canvas {
-  display: block;
-  width: 192px;
-  max-width: 100%;
-  height: auto;
 }
 .ln-qr-hint {
   margin: 0;
@@ -6774,8 +6748,6 @@ html .balances-hidden .wallet-balance.btc-joke::after { content: none; }
   border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px;
 }
 .recv-out { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 16px; }
-.recv-qr { background: #fff; border-radius: 12px; padding: 10px; width: 220px; height: 220px; }
-.modal-qr { display: block; margin: 4px auto 2px; }
 /* receive lightning address: single line, truncates if it overflows (still copyable) */
 .recv-addr { width: 100%; }
 .recv-addr span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

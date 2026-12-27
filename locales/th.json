@@ -2939,5 +2939,11 @@
   "The balance, Send and Receive.": "ยอดคงเหลือ ปุ่มส่ง และปุ่มรับ",
   "Show on the active account": "แสดงที่บัญชีที่ใช้งานอยู่",
   "Full profile": "โปรไฟล์ทั้งหมด",
-  "Backed up to relays": "สำรองไว้บนรีเลย์แล้ว"
+  "Backed up to relays": "สำรองไว้บนรีเลย์แล้ว",
+  "QR code": "QR code",
+  "QR code brightness": "ความสว่างของ QR code",
+  "Enlarge QR code": "ขยาย QR code",
+  "Shrink QR code": "ย่อ QR code",
+  "QR code of this npub": "QR code ของ npub นี้",
+  "QR code of this invoice": "QR code ของใบแจ้งหนี้นี้"
 }

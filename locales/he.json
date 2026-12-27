@@ -3153,5 +3153,11 @@
   "The balance, Send and Receive.": "היתרה, שליחה וקבלה.",
   "Show on the active account": "הצגה בחשבון הפעיל",
   "Full profile": "הפרופיל המלא",
-  "Backed up to relays": "מגובה בריליים"
+  "Backed up to relays": "מגובה בריליים",
+  "QR code": "קוד QR",
+  "QR code brightness": "בהירות קוד ה-QR",
+  "Enlarge QR code": "הגדלת קוד ה-QR",
+  "Shrink QR code": "הקטנת קוד ה-QR",
+  "QR code of this npub": "קוד QR של ה-npub הזה",
+  "QR code of this invoice": "קוד QR של החשבונית הזו"
 }

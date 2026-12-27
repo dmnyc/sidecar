@@ -3046,5 +3046,11 @@
   "The balance, Send and Receive.": "Το υπόλοιπο, η Αποστολή και η Λήψη.",
   "Show on the active account": "Εμφάνιση στον ενεργό λογαριασμό",
   "Full profile": "Πλήρες προφίλ",
-  "Backed up to relays": "Αντίγραφο στα relay"
+  "Backed up to relays": "Αντίγραφο στα relay",
+  "QR code": "Κωδικός QR",
+  "QR code brightness": "Φωτεινότητα κωδικού QR",
+  "Enlarge QR code": "Μεγέθυνση κωδικού QR",
+  "Shrink QR code": "Σμίκρυνση κωδικού QR",
+  "QR code of this npub": "Κωδικός QR αυτού του npub",
+  "QR code of this invoice": "Κωδικός QR αυτού του τιμολογίου"
 }

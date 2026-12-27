@@ -1,0 +1,36 @@
+/* A QR code on its paper, with its controls (qr.js). Shared with Coaster: the only colors it takes
+   from the page are --muted and --text. The paper is white in every theme and mode, because a
+   camera reads that best; the slider is there for whoever wants it dimmer. */
+.qr-view:not([hidden]) { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; min-width: 0; }
+.qr-paper {
+  position: relative; box-sizing: border-box; width: 220px; max-width: 100%; padding: 14px;
+  border-radius: 10px; background: #fff; filter: var(--qr-light, none);
+  transition: width .18s ease-out;
+}
+.qr-view.large .qr-paper { width: 360px; }
+.qr-paper .qr-code { display: block; width: 100%; height: auto; }
+/* An avatar over the disc that qr.js clears, which leaves a white ring around it. */
+.qr-paper .qr-over {
+  position: absolute; inset: 0; margin: auto; width: 21.5%; height: auto; aspect-ratio: 1;
+  border: 0; border-radius: 50%; transform: none;
+}
+.qr-tools { display: flex; align-items: center; gap: 10px; width: 220px; max-width: 100%; color: var(--muted); }
+.qr-tools svg { display: block; flex: none; width: 16px; height: 16px; }
+.qr-tools .qr-size {
+  display: grid; place-items: center; flex: none; width: 32px; height: 32px; min-width: 0; min-height: 0;
+  margin: 0; margin-inline-end: -8px; padding: 0; border: 0; border-radius: 8px;
+  background: none; box-shadow: none; color: inherit; cursor: pointer;
+}
+.qr-tools .qr-size:hover { color: var(--text); background: none; }
+.qr-tools input.qr-light {
+  -webkit-appearance: none; appearance: none; flex: 1; width: auto; min-width: 0; height: 32px; min-height: 0;
+  margin: 0; padding: 0; border: 0; border-radius: 8px; background: none; box-shadow: none; color: inherit; cursor: pointer;
+  --track: linear-gradient(to right, currentColor var(--qr-at), color-mix(in srgb, currentColor 28%, transparent) var(--qr-at));
+}
+:root[dir="rtl"] .qr-tools input.qr-light { --track: linear-gradient(to left, currentColor var(--qr-at), color-mix(in srgb, currentColor 28%, transparent) var(--qr-at)); }
+.qr-light::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--track); }
+.qr-light::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 16px; height: 16px; margin-top: -6px; border: 0; border-radius: 50%; background: currentColor; }
+.qr-light::-moz-range-track { height: 4px; border-radius: 2px; background: var(--track); }
+.qr-light::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: currentColor; }
+.qr-tools :is(.qr-size, .qr-light):focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .qr-paper { transition: none; } }

@@ -3153,5 +3153,11 @@
   "The balance, Send and Receive.": "Le solde, Envoyer et Recevoir.",
   "Show on the active account": "Afficher sur le compte actif",
   "Full profile": "Profil complet",
-  "Backed up to relays": "Copie sur les relais"
+  "Backed up to relays": "Copie sur les relais",
+  "QR code": "QR code",
+  "QR code brightness": "Luminosité du QR code",
+  "Enlarge QR code": "Agrandir le QR code",
+  "Shrink QR code": "Réduire le QR code",
+  "QR code of this npub": "QR code de ce npub",
+  "QR code of this invoice": "QR code de cette facture"
 }

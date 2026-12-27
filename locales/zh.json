@@ -2939,5 +2939,11 @@
   "The balance, Send and Receive.": "显示余额、发送和接收。",
   "Show on the active account": "在当前账号上显示",
   "Full profile": "完整个人资料",
-  "Backed up to relays": "已备份到 relay"
+  "Backed up to relays": "已备份到 relay",
+  "QR code": "二维码",
+  "QR code brightness": "二维码亮度",
+  "Enlarge QR code": "放大二维码",
+  "Shrink QR code": "缩小二维码",
+  "QR code of this npub": "此 npub 的二维码",
+  "QR code of this invoice": "此发票的二维码"
 }

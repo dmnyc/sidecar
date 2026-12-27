@@ -23,7 +23,7 @@ test('a Lightning address’s code reads with the orange slice on it', { timeout
   const scan = async (name) => {
     // Taken twice: the first sets the panel's size, and the code is then brought to its middle.
     await picture();
-    await x.evaluate(`[...document.querySelectorAll('canvas.recv-qr')].pop().scrollIntoView({ block: 'center' })`);
+    await x.evaluate(`[...document.querySelectorAll('.qr-paper')].pop().scrollIntoView({ block: 'center' })`);
     await sleep(500);
     await picture();
     if (process.env.SHOTS) fs.copyFileSync(file, path.join(process.env.SHOTS, name + '.png'));
@@ -35,8 +35,8 @@ test('a Lightning address’s code reads with the orange slice on it', { timeout
       const r = jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height); return r && r.data;
     })()`);
   };
-  // White disc, black rind: what is drawn at the middle of a code.
-  const middle = (q) => x.evaluate(`(() => { const c = document.querySelector('${q}'), g = c.getContext('2d'), at = (x, y) => g.getImageData(x, y, 1, 1).data[0]; return c.width === 440 && at(252, 252) === 0 && at(200, 200) === 255 && at(220, 170) === 255; })()`);
+  // The code, and the slice over the disc cleared for it.
+  const middle = (q) => x.evaluate(`(() => { const c = document.querySelector('${q}'); return c.querySelectorAll('path').length === 2 && !!c.querySelector('circle'); })()`);
 
   for (const address of ['me@pay.test', 'a.much.longer.name.than.most.people.have@wallet.example-lightning.test']) {
     await t.test(address.length + ' characters', async () => {
@@ -46,21 +46,54 @@ test('a Lightning address’s code reads with the orange slice on it', { timeout
       await x.waitFor(`!!document.querySelector('.address-qr-toggle')`, 15000);
       await x.waitFor(`document.querySelector('#wallet-view').innerText.includes('No transactions yet.')`, 15000);
       await x.evaluate(`document.querySelector('.address-qr-toggle').click()`);
-      assert.equal(await middle('.address-qr canvas'), true, 'no orange slice on the Wallet tab');
+      assert.equal(await middle('.address-qr .qr-code'), true, 'no orange slice on the Wallet tab');
       assert.equal(await scan('wallet-' + address.length), 'lightning:' + address);
 
       await x.evaluate(`[...document.querySelectorAll('#wallet-view button')].find((b) => b.textContent.trim() === 'Receive').click()`);
       await x.waitFor(`[...document.querySelectorAll('#modal .compose-tab')].some((b) => b.textContent === 'Address')`, 15000);
       await x.evaluate(`[...document.querySelectorAll('#modal .compose-tab')].find((b) => b.textContent === 'Address').click()`);
-      assert.equal(await middle('#modal canvas.recv-qr'), true, 'no orange slice in Receive');
+      assert.equal(await middle('#modal .qr-code'), true, 'no orange slice in Receive');
       assert.equal(await scan('receive-' + address.length), 'lightning:' + address);
     });
   }
 
   await t.test('a CLINK offer is too long for one, and stays plain', async () => {
     const offer = 'lightning:noffer1' + 'q9x8gf2tvdw0s3jn'.repeat(12);
-    await x.evaluate(`SidecarQR.drawMarked(document.querySelector('#modal canvas.recv-qr'), '${offer}', 240)`);
-    assert.equal(await x.evaluate(`document.querySelector('#modal canvas.recv-qr').width`), 240);
+    await x.evaluate(`document.querySelector('#modal .qr-view').show('${offer}')`);
+    assert.equal(await middle('#modal .qr-code'), false);
     assert.equal(await scan('offer'), offer);
+  });
+
+  await t.test('the paper is full white in every mode, until someone dims it; the code can be made larger', async () => {
+    const address = 'lightning:a.much.longer.name.than.most.people.have@wallet.example-lightning.test';
+    const openTab = async () => {
+      await x.evaluate(`document.querySelector('.tab[data-tab="wallet"]').click()`);
+      await x.waitFor(`!!document.querySelector('.address-qr-toggle')`, 15000);
+      await x.evaluate(`document.querySelector('.address-qr-toggle').click()`);
+    };
+    await x.reload();
+    await openTab();
+    const q = (what) => x.evaluate(`(() => { const v = [...document.querySelectorAll('.address-qr .qr-view')].pop(); ${what} })()`);
+    const look = () => q(`const p = v.querySelector('.qr-paper'), s = getComputedStyle(p); return [s.backgroundColor, s.filter, Math.round(p.getBoundingClientRect().width)]`);
+    const slide = (n) => q(`const i = v.querySelector('.qr-light'); i.value = ${n}; i.dispatchEvent(new Event('input'))`);
+    for (const mode of ['classic', 'film-noir', 'cast-iron']) {
+      await x.evaluate(`document.documentElement.dataset.theme = '${mode}'`);
+      assert.deepEqual(await look(), ['rgb(255, 255, 255)', 'none', 220], mode);
+    }
+    await slide(55);
+    assert.equal((await look())[1], 'brightness(0.55)');
+    assert.equal(await scan('dimmest'), address, 'dimmed');
+    await q(`v.querySelector('.qr-size').click()`);
+    await sleep(400);
+    const [, , wide] = await look();
+    assert.ok(wide > 260 && wide <= 328, 'enlarged to ' + wide);
+    assert.equal(await q(`return v.querySelector('.qr-size').title`), 'Shrink QR code');
+    assert.equal(await scan('enlarged'), address, 'enlarged');
+    await x.reload();
+    await openTab();
+    assert.deepEqual(await look(), ['rgb(255, 255, 255)', 'brightness(0.55)', 220], 'the brightness is kept, the size is not');
+    assert.equal(await q(`return v.querySelector('.qr-light').value`), '55');
+    await slide(100);
+    assert.equal((await look())[1], 'none');
   });
 });

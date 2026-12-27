@@ -473,7 +473,6 @@ test('NO WALLET IS NOT NO WAY TO PAY', () => {
   // whole string is copied even though the label is ellipsized.
   assert.match(bare, /window\.SidecarCLINK\.stripNostrPrefix\(offer\.raw \|\| ''\)/);
   assert.match(bare, /raw\.slice\(0, 18\) \+ '…' \+ raw\.slice\(-6\)/);
-  assert.match(bare, /qrSize: 240/, 'a longer payload packs more modules into the same square');
   // profileOffer carries the raw string for exactly this: a wallet that is not this one
   // wants the offer as its owner wrote it.
   assert.match(bare, /Object\.assign\(window\.SidecarCLINK\.decodeNoffer\(raw\), \{ raw \}\)/);

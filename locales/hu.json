@@ -3046,5 +3046,11 @@
   "The balance, Send and Receive.": "Egyenleg, Küldés és Fogadás.",
   "Show on the active account": "Megjelenítés az aktív fióknál",
   "Full profile": "Teljes profil",
-  "Backed up to relays": "Mentve a relékre"
+  "Backed up to relays": "Mentve a relékre",
+  "QR code": "QR-kód",
+  "QR code brightness": "A QR-kód fényereje",
+  "Enlarge QR code": "QR-kód nagyítása",
+  "Shrink QR code": "QR-kód kicsinyítése",
+  "QR code of this npub": "Az npub QR-kódja",
+  "QR code of this invoice": "A számla QR-kódja"
 }

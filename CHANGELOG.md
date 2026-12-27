@@ -9,6 +9,11 @@ release before either store ships the version. The newest heading is
 always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
 has entries, and that heading becomes the version heading when the release is cut.
 
+## [Unreleased]
+
+### Changed
+- **Every QR code is the same size, with a brightness slider and a button that enlarges it.** The brightness you pick is kept on this device. (As in Coaster.)
+
 ## [1.22.1] — 2026-12-26
 
 ### Added
