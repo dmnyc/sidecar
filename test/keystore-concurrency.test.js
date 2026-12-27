@@ -172,3 +172,15 @@ test('a failed write does not poison the queue for later writes', async () => {
 test('callers still see their own rejection', async () => {
   await assert.rejects(() => KS.setProfile('f'.repeat(64), { picture: 'x' }), /No such account/);
 });
+
+test('removing the active account moves to the first one in the list, as it was ordered', async () => {
+  await KS.reorderAccounts([pks[2], pks[1], pks[0]]);
+  await KS.setActive(pks[1]);
+  let s = await KS.removeAccount(pks[1]);
+  assert.equal(s.activePubkey, pks[2], 'not the one added first');
+  assert.equal(s.activePubkey, s.accounts[0].pubkey);
+  // One that isn't active changes nothing, and the last leaves none.
+  s = await KS.removeAccount(pks[0]);
+  assert.equal(s.activePubkey, pks[2]);
+  assert.equal((await KS.removeAccount(pks[2])).activePubkey, null);
+});
