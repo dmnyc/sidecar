@@ -59,7 +59,7 @@ window.WebSocket = class {
   window.__message = NostrTools.finalizeEvent({ kind: 1311, created_at: Math.floor(Date.now() / 1000) - 5, tags: [['a', item.key]], content: 'hello from the room' }, sk);
 
   let signedIn = false, unlocked = true;
-  const core = window.SidecarCore.installComposer(new Proxy({}, { get: () => () => {} }));
+  const core = window.SidecarCore.installComposer(new Proxy({}, { get: (_, k) => (k === 'nip05' ? undefined : () => {}) }));
   window.SidecarStreamChatAccount = {
     identity: () => (signedIn && unlocked ? { pubkey: 'b'.repeat(64), name: 'Dani' } : null),
     readable: () => unlocked,

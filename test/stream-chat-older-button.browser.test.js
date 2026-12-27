@@ -61,7 +61,7 @@ window.WebSocket = class {
       tags: [['A', address], ['K', '36787'], ['P', host], ['a', address], ['k', '36787'], ['p', host]] }, sk));
   }
   const item = { key: address, relays: [], host };
-  const core = window.SidecarCore.installComposer(new Proxy({}, { get: () => () => {} }));
+  const core = window.SidecarCore.installComposer(new Proxy({}, { get: (_, k) => (k === 'nip05' ? undefined : () => {}) }));
   window.SidecarStreamChatAccount = {
     identity: () => ({ pubkey: 'b'.repeat(64), name: 'Dani' }), readable: () => true,
     prepare: async () => {}, muted: () => false, cachedProfiles: () => new Map(),

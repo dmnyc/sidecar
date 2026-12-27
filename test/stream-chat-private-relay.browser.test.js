@@ -41,7 +41,7 @@ ${withCheck ? "globalThis.SidecarAllowRelay = (url) => !self.SidecarRelayPolicy.
 (async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const item = { key: '30311:' + 'a'.repeat(64) + ':show', relays: ['ws://192.168.1.5:7777', 'wss://chat.example.com'], host: 'a'.repeat(64) };
-  const core = window.SidecarCore.installComposer(new Proxy({}, { get: () => () => {} }));
+  const core = window.SidecarCore.installComposer(new Proxy({}, { get: (_, k) => (k === 'nip05' ? undefined : () => {}) }));
   window.SidecarStreamChatAccount = {
     identity: () => null, readable: () => true, prepare: async () => {}, muted: () => false, cachedProfiles: () => new Map(),
     createMentionEditor: (o) => core.createMentionEditor(o), profile: () => {}, zap: () => {}, send: async (t) => t, showAccounts: () => {},
