@@ -351,6 +351,17 @@
     return Object.keys(map || {}).filter((u) => (writableOnly ? map[u].write !== false : true));
   }
 
+  // WHERE AN ACCOUNT'S OWN LISTS ARE READ FROM: its follow list and its search relays. As the
+  // panel does (readRelayUrls in sidepanel.js): the relays the account declares, the public
+  // indexers, and Settings' relays unless the account turned those off, which the worker's map
+  // already leaves out. Settings' relays alone missed both lists for an account that keeps them
+  // on its own, so a person the panel's search finds could not be mentioned here.
+  async function accountReadRelays(pubkey) {
+    const map = await call({ type: 'SIDECAR_GET_ACCOUNT_RELAYS', pubkey }).catch(() => ({}));
+    const indexers = (typeof self !== 'undefined' && self.SidecarRelayPolicy && self.SidecarRelayPolicy.INDEXER_RELAYS) || ['wss://purplepag.es'];
+    return [...new Set([...Object.keys(map || {}), ...indexers])];
+  }
+
   // ---- drafts on relays (NIP-37), this page's end ----
   //
   // The rules are composer-core's; this hands it the tab's own pool. The private relay
@@ -569,7 +580,7 @@
     const pubkey = state.activePubkey;
     const load = followLoad = (async () => {
       try {
-        const relays = await relayUrls(false);
+        const relays = await accountReadRelays(pubkey);
         const ev = await pool().get(relays, { kinds: [3], authors: [pubkey] });
         if (!ev) return [];   // not found is not cached: the next @ asks again
         const pubkeys = [...new Set(ev.tags.filter((t) => t[0] === 'p' && isHex64(t[1])).map((t) => t[1].toLowerCase()))];
@@ -587,7 +598,7 @@
         return keep(pubkeys.map((pk) => {
           let meta = {};
           try { meta = JSON.parse((byKey.get(pk) || {}).content || '{}') || {}; } catch (_) {}
-          const entry = { pubkey: pk, name: metaName(meta), picture: meta.picture || null, aka: SC.personAka(meta), content: meta };
+          const entry = { pubkey: pk, name: metaName(meta), picture: meta.picture || null, aka: SC.personAka(meta), nip05: SC.personNip05(meta), content: meta };
           if (entry.name) profileCache.set(pk, entry);
           return entry;
         }).filter((c) => c.name));
@@ -595,6 +606,35 @@
     })();
     return load;
   }
+
+  // THE NETWORK THE PANEL KEEPS for this account (wot.js), read back and never built here, so the
+  // @ list can put the people your follows know ahead of strangers with the same name.
+  // loadNetwork answers null when it is already in hand, or a promise for when it is.
+  const W = window.SidecarWot;
+  let network = { pubkey: null, set: null, until: 0 };
+  let networkRead = null;
+  function loadNetwork() {
+    const pubkey = state && state.activePubkey;
+    if (!W || !pubkey || (network.pubkey === pubkey && Date.now() < network.until)) return null;
+    if (networkRead && networkRead.pubkey === pubkey) return networkRead.promise;
+    const read = networkRead = { pubkey };
+    read.promise = new Promise((resolve) => chrome.storage.local.get(W.STORE, (got) => {
+      const kept = W.keptEntry(got && got[W.STORE], pubkey);
+      if (networkRead === read) {
+        // None kept: looked for again when the store changes, or in a minute.
+        network = { pubkey, set: kept ? new Set(kept.keys) : null, until: kept ? kept.ts + W.TTL_MS : Date.now() + 60000 };
+        networkRead = null;
+      }
+      resolve();
+    }));
+    return read.promise;
+  }
+  function inNetwork(pubkey) {
+    return !!(network.set && network.set.size && network.pubkey === state.activePubkey && Date.now() < network.until && W.inNetwork(network.set, pubkey));
+  }
+  if (W) chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes[W.STORE]) { network = { pubkey: null, set: null, until: 0 }; networkRead = null; }
+  });
 
   // ---- the global name search, at full parity with the panel ----
   //
@@ -634,7 +674,7 @@
   async function naPlan() {
     const pubkey = state && state.activePubkey;
     const plan = await NS.resolve(await naSettings(), {
-      pool: () => pool(), pubkey, readRelays: () => relayUrls(false),
+      pool: () => pool(), pubkey, readRelays: () => accountReadRelays(pubkey),
     });
     naOffer = plan.offer;
     return plan;
@@ -690,13 +730,13 @@
     try {
       const pubkey = state && state.activePubkey;
       const { results, failed } = await NS.search(query, {
-        plan, pool: pool(), verify: NT.verifyEvent, pubkey, readRelays: () => relayUrls(false),
+        plan, pool: pool(), verify: NT.verifyEvent, pubkey, readRelays: () => accountReadRelays(pubkey),
       });
       if (failed) naBackoff(30);
       return results.map((r) => {
         let name = r.name;
         if (!name) { try { name = shortNpub(NT.nip19.npubEncode(r.pubkey)); } catch (_) { name = r.pubkey.slice(0, 10) + '…'; } }
-        return { pubkey: r.pubkey, name, picture: r.picture, aka: Array.isArray(r.aka) ? r.aka : [] };
+        return { pubkey: r.pubkey, name, picture: r.picture, aka: Array.isArray(r.aka) ? r.aka : [], nip05: r.nip05 || '' };
       });
     } catch (_) { return []; }
   }
@@ -755,6 +795,9 @@
     naDecide: na.decide,
     naSetting: na.setting,
     naSuggest: na.suggest,
+    loadNetwork,
+    inNetwork,
+    nip05: window.SidecarNip05,
     noteActivity: () => { chrome.runtime.sendMessage({ type: 'SIDECAR_ACTIVITY' }).catch(() => {}); },
     shortNpub,
   });
@@ -3314,6 +3357,7 @@
     }
 
     document.dispatchEvent(new CustomEvent('sidecar-account', { detail: state.activePubkey }));
+    loadNetwork();
     naPlan().catch(() => {}); // reads the account's search relays now, so the first @ does not wait for them
 
     // #poll is the panel's marker for this load, not part of the address to keep.

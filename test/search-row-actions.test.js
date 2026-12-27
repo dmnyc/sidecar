@@ -423,7 +423,7 @@ test('a second tap while the first is still in flight does nothing', async () =>
 test('results mount the buttons for other people only, and the layout keeps them at the right edge', () => {
   assert.match(source, /if \(state\.activePubkey && !\(\(state && state\.accounts\) \|\| \[\]\)\.some\(\(a\) => a\.pubkey === c\.pubkey\)\) item\.append\(personActions\(c, \{ onTier: paintTrust \}\)\);/);
   assert.match(css, /^\.ac-item-actions \{[^}]*flex-shrink: 0/m, 'the buttons keep their size and the name truncates');
-  assert.match(css, /^\.ac-item-name \+ \.ac-item-actions \{ margin-inline-start: auto; \}/m, 'right edge when there is no trust mark');
+  assert.match(css, /^\.ac-item-who \+ \.ac-item-actions \{ margin-inline-start: auto; \}/m, 'right edge when there is no trust mark');
 });
 
 // ---- the same buttons on the profile card a result opens ----
@@ -706,6 +706,7 @@ function renderWorld() {
     applyAvatar: () => {},
     personActions: (c, opts) => { const a = node('span'); a.className = 'ac-item-actions'; a.opts = opts; rows[c.pubkey] = a; return a; },
     closeSearch: () => {}, openProfileSheet: () => {},
+    NIP05: { addressLine: () => null }, checkSearchAddresses: () => {},
   });
   vm.createContext(ctx);
   vm.runInContext(lift(/  function renderSearchResults\(items, loading, askEl\) \{[\s\S]*?\n  \}\n/, 'renderSearchResults') + '\nglobalThis.render = renderSearchResults;', ctx);
@@ -736,15 +737,15 @@ test('the mark sits between the name and the buttons, and is redrawn in place wh
   ctx.render([c], false, null);
   const row = box.children[0];
   const order = () => row.children.map((x) => classes(x).find((k) => /^ac-item-/.test(k)));
-  assert.deepEqual(order(), ['ac-item-av', 'ac-item-name', 'ac-item-actions']);
+  assert.deepEqual(order(), ['ac-item-av', 'ac-item-who', 'ac-item-actions']);
   c.tier = 2; rows[BOB].opts.onTier();
-  assert.deepEqual(order(), ['ac-item-av', 'ac-item-name', 'ac-item-trust', 'ac-item-actions']);
+  assert.deepEqual(order(), ['ac-item-av', 'ac-item-who', 'ac-item-trust', 'ac-item-actions']);
   assert.equal(row.children[2].textContent, 'Following');
   c.tier = 1; rows[BOB].opts.onTier();
   assert.equal(row.children.filter((x) => classes(x).includes('ac-item-trust')).length, 1, 'one mark, never two');
   assert.equal(row.children[2].textContent, 'Your network');
   c.tier = 0; rows[BOB].opts.onTier();
-  assert.deepEqual(order(), ['ac-item-av', 'ac-item-name', 'ac-item-actions'], 'gone again on unfollow');
+  assert.deepEqual(order(), ['ac-item-av', 'ac-item-who', 'ac-item-actions'], 'gone again on unfollow');
 });
 
 test('the link out opens the profile in a tab and leaves the card open', () => {

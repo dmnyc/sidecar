@@ -4146,6 +4146,12 @@ html[dir="rtl"] :is(input, textarea)[dir="auto"]:placeholder-shown { direction: 
 /* A hashtag's row: a # where the avatar goes, as a saved hashtag draws it (.bm-av-glyph). */
 .ac-item-av.ac-item-glyph { display: grid; place-items: center; font-size: 13px; font-weight: 700; color: var(--muted); }
 .ac-item-name { font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* The name over the address they claim. The column gives way; what sits beside it does not. */
+.ac-item-who { display: flex; flex-direction: column; min-width: 0; }
+.ac-item-addr { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 11.5px; line-height: 1.35; color: var(--muted); }
+.ac-item-addr-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ac-item-addr .nip05-badge { flex-shrink: 0; }
+.ac-item-addr .nip05-favicon.ok, .ac-item-addr .nip05-badge svg { width: 12px; height: 12px; }
 /* The trust mark keeps its metrics and the NAME does the truncating (CLAUDE.md):
    in a ~360px dropdown the mark is the part that distinguishes six identical rows,
    so it is the last thing that should be allowed to shrink. */
@@ -4155,7 +4161,7 @@ html[dir="rtl"] :is(input, textarea)[dir="auto"]:placeholder-shown { direction: 
 }
 .ac-item-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
 /* At the right edge when there is no trust mark to push it there. */
-.ac-item-name + .ac-item-actions { margin-inline-start: auto; }
+.ac-item-who + .ac-item-actions { margin-inline-start: auto; }
 /* On the profile card: centered under the follower line, not on the card's own sheet
    when it is opened to zap a stream comment (the card is a payment there). */
 .peek-person-actions { justify-content: center; gap: 10px; margin: 14px 0 2px; }

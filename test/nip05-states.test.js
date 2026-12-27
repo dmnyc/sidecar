@@ -21,7 +21,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const ROOT = path.join(__dirname, '..');
-const panel = fs.readFileSync(path.join(ROOT, 'sidepanel.js'), 'utf8');
+// The checker and the mark are in nip05.js; the badge and the profiles that wear them, in the panel.
+const panel = fs.readFileSync(path.join(ROOT, 'nip05.js'), 'utf8') + fs.readFileSync(path.join(ROOT, 'sidepanel.js'), 'utf8');
 const css = fs.readFileSync(path.join(ROOT, 'styles.css'), 'utf8');
 
 function lift(pattern, label) {
@@ -38,12 +39,15 @@ function harness(responder) {
   const ctx = {
     fetch: responder,
     AbortSignal: { timeout: () => ({}) },
-    Map, Date, Object, Error, JSON, Promise, encodeURIComponent,
+    Map, Date, Object, Error, JSON, Promise, String, encodeURIComponent,
   };
+  ctx.root = ctx; ctx.self = ctx;
   vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'private-host.js'), 'utf8'), ctx);
   vm.runInContext(
     '(function () {\n' +
       lift(/  const NIP05_TIMEOUT = \d+;[\s\S]*?\n  async function checkNip05\(nip05, pubkey\) \{[\s\S]*?\n  \}/, 'checkNip05') +
+      '\n' + lift(/  function nip05Domain\(nip05\) \{[\s\S]*?\n  \}/, 'nip05Domain') + '\n' + lift(/  function publicDomain\(nip05\) \{[\s\S]*?\n  \}/, 'publicDomain') +
       '\n' +
       lift(/  async function verifyNip05\(nip05, pubkey, opts\) \{[\s\S]*?\n  \}/, 'verifyNip05') +
       '\nthis.check = checkNip05; this.verify = verifyNip05; this.cache = _nip05Cache;\n}).call(this)',
@@ -210,4 +214,33 @@ test('the badge is the refresh, and resolution revalidates too', () => {
   // must revalidate: a stale answer there is not a wrong badge, it is the wrong
   // person.
   assert.equal((panel.match(/cache: 'no-cache'/g) || []).length, 2);
+});
+
+test('ONLY A PUBLIC DOMAIN IS EVER ASKED: search checks addresses strangers wrote', async () => {
+  let asked = 0;
+  const c = harness(async () => { asked++; return { ok: true, status: 200, json: async () => ({ names: { alice: ME } }) }; });
+  for (const bad of ['alice@evil.com/path', 'alice@localhost', 'alice@host:8080', 'alice@evil.com:8080', 'alice@127.0.0.1',
+    'alice@nas.local', 'alice@metadata.google.internal', 'alice@x@evil.com', 'alice@evil.com?x=', '@', '', null, 42]) {
+    const r = await c.check(bad, ME);
+    assert.equal(r.status, 'malformed', String(bad));
+    assert.equal(r.ok, false);
+  }
+  assert.equal(asked, 0, 'a request was made');
+});
+
+test('a redirect is refused, as NIP-05 asks', async () => {
+  let seen;
+  const c = harness(async (_u, o) => { seen = o; throw new TypeError('redirected'); });
+  assert.equal((await c.check('alice@example.com', ME)).status, 'unreachable');
+  assert.equal(seen.redirect, 'error');
+});
+
+test('two askers at once share one request', async () => {
+  let calls = 0; let answer;
+  const c = harness(() => { calls++; return new Promise((r) => { answer = () => r({ ok: true, status: 200, json: async () => ({ names: { alice: ME } }) }); }); });
+  const both = Promise.all([c.verify('alice@example.com', ME), c.verify('alice@example.com', ME)]);
+  await new Promise((r) => setTimeout(r, 5));
+  answer();
+  assert.deepEqual((await both).map((r) => r.status), ['ok', 'ok']);
+  assert.equal(calls, 1);
 });

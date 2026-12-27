@@ -1406,7 +1406,7 @@ window.SidecarCore = (function () {
     // and keeps the dropdown open even when there are no local matches yet.
     // `askEl` is the one-time name-search ask standing in for that footer
     // while the setting is unset (see the NA block).
-    function renderAcResults(items, ctx, loading, askEl) {
+    function renderAcResults(items, ctx, loading, askEl, markOf) {
       acResults = items;
       if (!acResults.length && !loading && !askEl) { closeAcDropdown(); return; }
       acIndex = Math.max(0, Math.min(acIndex, Math.max(0, acResults.length - 1)));
@@ -1416,11 +1416,20 @@ window.SidecarCore = (function () {
       }
       positionAcDropdown();
       acDropdown.innerHTML = '';
+      const addrs = [];
       acResults.forEach((c, i) => {
         const item = h('div', { className: 'ac-item' + (i === acIndex ? ' active' : '') });
         const av = h('span', { className: 'ac-item-av' });
         deps.applyAvatar(av, c.picture ? { picture: c.picture } : {});
-        item.append(av, h('span', { className: 'ac-item-name', textContent: '@' + c.name }));
+        // Under the name, the address they claim, and beside it what they are to you: with many
+        // people of one name and picture, these say which is the one you mean.
+        const addr = deps.nip05 ? deps.nip05.addressLine(c.nip05, c.pubkey) : null;
+        if (addr) addrs.push(addr);
+        const who = h('span', { className: 'ac-item-who' }, [h('span', { className: 'ac-item-name', textContent: '@' + c.name })]);
+        if (addr) who.append(addr.el);
+        item.append(av, who);
+        const mark = markOf ? markOf(c.pubkey) : '';
+        if (mark) item.append(h('span', { className: 'ac-item-trust', textContent: mark }));
         item.addEventListener('mousedown', (e) => {
           e.preventDefault();
           const fresh = getCaretContext();
@@ -1442,7 +1451,9 @@ window.SidecarCore = (function () {
       // appended last it landed below the fold as soon as matches rendered —
       // withdrawn from view exactly when results populated, unread.
       if (askEl) acDropdown.prepend(askEl);
+      if (checkAddresses) checkAddresses(acDropdown, loading ? [] : addrs);
     }
+    const checkAddresses = deps.nip05 ? deps.nip05.addressChecker() : null;
 
     // Two async sources feed the dropdown: your follow list (instant from
     // cache, else a slow first relay load) and a global Nostr search. NEVER
@@ -1462,7 +1473,7 @@ window.SidecarCore = (function () {
       // someone you do not follow: left to the follows and a global search, typing their
       // name offered strangers with similar names and never them.
       const threadPks = replyThreadPubkeys(opts?.replyTarget?.(), deps.activePubkey ? deps.activePubkey() : null);
-      const threadRank = new Map(threadPks.map((pk, i) => [pk, i === 0 && threadPks.isAuthor ? 4 : 3]));
+      const threadRank = new Map(threadPks.map((pk, i) => [pk, i === 0 && threadPks.isAuthor ? 5 : 4]));
       const threadList = () => threadPks.map((pk) => threadCandidate(pk, deps.cachedProfile(pk))).filter(Boolean);
       const matchFollows = (list) => mergeCandidates(threadList(), opts?.candidates?.() || [], ownList, list).filter((c) => c.name && personMatches(c, q));
       let followMatches = matchFollows([]);
@@ -1478,7 +1489,13 @@ window.SidecarCore = (function () {
         if (seq !== acSeq) return;
         const ownSet = new Set(ownList.map((c) => c.pubkey));
         const localByPk = new Map(followMatches.map((c) => [c.pubkey, c]));
-        const tierOf = (c) => threadRank.get(c.pubkey) || (ownSet.has(c.pubkey) ? 2 : localByPk.has(c.pubkey) ? 1 : 0);
+        // Your network (people at least ten of your follows follow) ahead of strangers of the
+        // same name, as in the panel's search. Without a network read yet, nobody is marked.
+        const inNetwork = (pk) => !!(deps.inNetwork && deps.inNetwork(pk));
+        const tierOf = (c) => threadRank.get(c.pubkey) || (ownSet.has(c.pubkey) ? 3 : localByPk.has(c.pubkey) ? 2 : inNetwork(c.pubkey) ? 1 : 0);
+        const followed = new Set(followList.map((c) => c.pubkey));
+        const me = deps.activePubkey ? deps.activePubkey() : null;
+        const markOf = (pk) => (pk === me ? t('You') : ownSet.has(pk) ? t('Yours') : followed.has(pk) ? t('Following') : inNetwork(pk) ? t('Your network') : '');
         // Thread matches ahead of every other match, however close the other's name is.
         const rank = (list) => {
           const r = rankPersonCandidates(list, q, tierOf);
@@ -1494,7 +1511,7 @@ window.SidecarCore = (function () {
           }
         }
         const ask = askEl || (reAsk && followsReady && !merged.length && !reAskDismissed ? reAsk : null);
-        renderAcResults(rank(merged), ctx, globalPending, ask);
+        renderAcResults(rank(merged), ctx, globalPending, ask, markOf);
       };
 
       // Follows: use the cache synchronously if present; otherwise load in the
@@ -1509,6 +1526,9 @@ window.SidecarCore = (function () {
       let followList = cached || [];
       if (cached) { followMatches = matchFollows(cached); followsReady = true; }
       paint(); // instant feedback: local matches (maybe none)
+      // A page that keeps the network in storage reads it once, and says when it has it.
+      const networkRead = deps.loadNetwork ? deps.loadNetwork() : null;
+      if (networkRead) networkRead.then(paint);
       if (!cached) {
         deps.getFollowList().then((list) => { if (seq === acSeq) { followList = list || []; followMatches = matchFollows(followList); followsReady = true; paint(); } }).catch(() => { if (seq === acSeq) { followsReady = true; paint(); } });
       }
@@ -10792,6 +10812,11 @@ window.SidecarCore = (function () {
     }
     return out;
   }
+  // The NIP-05 a profile claims, as written, or ''. Kept apart from `aka`, which mixes names and
+  // both kinds of address in lower case.
+  function personNip05(meta) {
+    return meta && typeof meta.nip05 === 'string' && meta.nip05.length <= 320 ? meta.nip05.trim() : '';
+  }
   const ADDRESS_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
   const WORD_CHAR_RE = /[\p{L}\p{N}]/u;
   function scorePersonText(text, q, raw) {
@@ -10918,7 +10943,7 @@ window.SidecarCore = (function () {
   function threadCandidate(pubkey, prof) {
     if (!prof || typeof prof.name !== 'string' || !prof.name.trim()) return null;
     const meta = prof.content && typeof prof.content === 'object' ? prof.content : null;
-    return { pubkey, name: prof.name.trim(), picture: prof.picture || null, aka: meta ? personAka(meta) : [] };
+    return { pubkey, name: prof.name.trim(), picture: prof.picture || null, aka: meta ? personAka(meta) : [], nip05: personNip05(meta) };
   }
 
   // Your own Sidecar accounts as local search / @-mention candidates, enriched with any
@@ -10941,7 +10966,7 @@ window.SidecarCore = (function () {
         || (prof && typeof prof.picture === 'string' && prof.picture)
         || null;
       const aka = meta ? personAka(meta) : [];
-      out.push({ pubkey: a.pubkey, name, picture, aka });
+      out.push({ pubkey: a.pubkey, name, picture, aka, nip05: personNip05(meta) });
     }
     return out;
   }
@@ -10963,6 +10988,7 @@ window.SidecarCore = (function () {
             name: prev.name || c.name,
             picture: prev.picture || c.picture,
             aka,
+            nip05: prev.nip05 || c.nip05 || '',
           });
         }
       }
@@ -11053,7 +11079,7 @@ window.SidecarCore = (function () {
     queryAnswered, installRelayDrafts, buildRelayDraftsPane,
     publishFailed, publishRefusal, publishToRelays, groupRefusals, PUBLISH_CAP_MS,
     refusalLines, acceptedLine, relayReportNode, CHECK_CAP_MS, checkPublishedEvent, relayCheckNode,
-    personAka, replyThreadPubkeys, queryProfilesBatched, personMatchScore, personMatchBand, personMatches, rankPersonCandidates, ownAccountCandidates, mergeCandidates,
+    personAka, personNip05, replyThreadPubkeys, queryProfilesBatched, personMatchScore, personMatchBand, personMatches, rankPersonCandidates, ownAccountCandidates, mergeCandidates,
     bolt11Sats, decodeBolt11, bech32WordsToText, extractBolt11Invoices, stripBolt11Invoices, lightningInvoiceEl,
   };
 })();

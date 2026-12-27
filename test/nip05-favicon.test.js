@@ -20,7 +20,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const ROOT = path.join(__dirname, '..');
-const panel = fs.readFileSync(path.join(ROOT, 'sidepanel.js'), 'utf8');
+// The checker and the mark are in nip05.js; the badge and the profiles that wear them, in the panel.
+const panel = fs.readFileSync(path.join(ROOT, 'nip05.js'), 'utf8') + fs.readFileSync(path.join(ROOT, 'sidepanel.js'), 'utf8');
 const bare = panel.replace(/^\s*\/\/.*$/gm, '');
 
 // ---- the parser, lifted and run ----

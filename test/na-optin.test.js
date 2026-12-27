@@ -62,6 +62,7 @@ function build(file, { enabled, legacy, pool, custom, list }) {
     pool: () => pool,
     readRelayUrls: async () => (list ? ['wss://mine.example'] : []),
     relayUrls: async () => (list ? ['wss://mine.example'] : []),
+    accountReadRelays: async () => (list ? ['wss://mine.example'] : []),
     chrome: {
       storage: {
         local: { get: (key, cb) => cb({ sidecar_settings: settings }) },

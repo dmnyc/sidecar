@@ -120,6 +120,12 @@ Sidecar only talks to services **you choose**:
   a plain image request with no referrer and no credentials, made to hosts
   already named in your relay list. Successful icons are cached locally for a
   month so the request is not repeated.
+- **NIP-05 address checks** — to confirm the address a profile claims, Sidecar asks
+  that address's domain for its `/.well-known/nostr.json`. It does so on profiles you
+  open, and for the people you can see in search results and in the list that opens
+  when you type @. The domain sees the name being checked and your IP address, not
+  who you are or what you typed. Answers are kept in memory for ten minutes so the
+  same check is not repeated.
 - **NIP-05 domain marks** — a verified NIP-05 shows its domain's favicon beside
   it. Sidecar loads that image from the domain's own web host, trying the usual
   favicon paths. It is a plain image request with no referrer and no credentials,
