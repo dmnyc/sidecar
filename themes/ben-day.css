@@ -283,7 +283,6 @@
   box-shadow: 4px 4px 0 #C8102E;
 }
 [data-theme="ben-day"] .item.item-active .item-sub { color: var(--text-2); }
-[data-theme="ben-day"] .item.item-active .active-check { color: #111111; }
 [data-theme="ben-day"] .item.item-pending {
   background: #FFFFFF;
   border-color: #111111;

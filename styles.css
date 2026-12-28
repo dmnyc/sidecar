@@ -579,6 +579,10 @@ html.reduce-balance-motion .nip65-suggest-toggle svg { transition: none; }
   flex-shrink: 0; object-fit: contain; }
 .nip05-favicon.ok { display: inline-block; }
 .account-stat-id-val .nip05-favicon.ok { width: 12px; height: 12px; }
+/* In Overview the icon alone says the address is confirmed: it is drawn only for one that is.
+   Until it loads, or where the domain has none, the check shows. */
+.nip05-favicon.nip05-stands-in { cursor: pointer; }
+.nip05-favicon.nip05-stands-in.ok ~ .nip05-badge.nip05-ok { display: none; }
 .nip05-badge svg { width: 13px; height: 13px; }
 .nip05-badge.nip05-ok { color: var(--success); }
 .nip05-badge.nip05-bad { color: var(--warn); }
@@ -1828,7 +1832,6 @@ html[dir="rtl"] .modal-sheet > .modal-eyebrow { letter-spacing: 0; }
 }
 .account-list-more-chev { width: 16px; height: 16px; flex-shrink: 0; transition: transform 0.15s; }
 .account-list-more[aria-expanded="true"] .account-list-more-chev { transform: rotate(180deg); }
-.active-check { width: 18px; height: 18px; color: var(--gold); flex-shrink: 0; }
 
 /* THE ACTIVE ACCOUNT IS ONE CARD: its row, its wallet, and its Overview, which folds. The row
    and the rest are siblings in the list (only the row is dragged), so each draws its own
@@ -1998,7 +2001,7 @@ html[dir="rtl"] .modal-sheet > .modal-eyebrow { letter-spacing: 0; }
    which is the panel's rule for prose in a row. The full value is its title. */
 .account-stat-id-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account-stat-id-val .nip05-badge svg { width: 12px; height: 12px; }
-/* The wallet row's backup status, with a colored check or X */
+/* The wallet row's backup status, with an X when it is not */
 /* A long answer in a narrow panel takes a second line rather than losing its mark. */
 .wallet-badge {
   min-width: 0; white-space: normal; text-align: end;
@@ -2009,9 +2012,8 @@ html[dir="rtl"] .modal-sheet > .modal-eyebrow { letter-spacing: 0; }
   font-weight: 500;
 }
 .wallet-badge svg { width: 11px; height: 11px; flex-shrink: 0; }
-.stat-mini-ok { color: var(--success); }
 .stat-mini-no { color: var(--warn); }
-.stat-mini-ok, .stat-mini-no { width: 11px; height: 11px; flex-shrink: 0; }
+.stat-mini-no { width: 11px; height: 11px; flex-shrink: 0; }
 .account-stat-dim { color: var(--muted) !important; font-weight: 400 !important; }
 /* A zero that IS a fault (NIP-65 only on, nothing declared) — keeps the bold weight
    a dimmed zero drops, so it reads as a problem rather than an empty count. */
@@ -4598,10 +4600,10 @@ html.reduce-balance-motion .compose-media-upload.is-busy { animation: none; opac
 .compose-media-toggle-label.is-uploading,
 .attach-group-toggle .is-uploading { color: var(--lav); }
 /* A picture going up from the attachments list: its thumbnail takes the Media button's moving
-   stripes over a scrim, so the picture itself says it is busy. Clicks pass through to its
-   buttons; with motion reduced, the stripes hold still. */
+   stripes over a scrim, across its lower third, so it says it is busy and can still be seen.
+   Clicks pass through to its buttons; with motion reduced, the stripes hold still. */
 .compose-thumb.is-uploading::after {
-  content: ''; position: absolute; inset: 0; pointer-events: none;
+  content: ''; position: absolute; inset: auto 0 0; height: calc(100% / 3); pointer-events: none;
   background:
     repeating-linear-gradient(-45deg, rgba(var(--accent-rgb), 0.5) 0 8px, transparent 8px 16px),
     rgba(0, 0, 0, 0.35);

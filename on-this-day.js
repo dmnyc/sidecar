@@ -127,6 +127,8 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '01-21': [
     { year: 1793, text: "King Louis XVI of France was executed by guillotine in Paris." }, // Place de la Revolution
+    // 1.22.2. The Around the World in Seventy-Two Days article ("she arrived in San Francisco on the White Star liner Oceanic on January 21").
+    { year: 1890, text: "Nellie Bly landed in San Francisco, four days from finishing her trip around the world in seventy-two." }, // Wikipedia, Around the World in Seventy-Two Days
   ],
   '01-22': [
     { year: 1901, text: "Queen Victoria died on the Isle of Wight after a reign of nearly sixty-four years." }, // Osborne House
@@ -146,6 +148,8 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '01-27': [
     { year: 1756, text: "Wolfgang Amadeus Mozart was born in Salzburg." },
+    // 1.22.2. The National Geographic Society article ("the National Geographic Society was incorporated two weeks later on January 27").
+    { year: 1888, text: "The National Geographic Society was incorporated in Washington, two weeks after its founders first met." }, // Wikipedia, National Geographic Society
   ],
   '01-28': [
     { year: 1813, text: "Pride and Prejudice was published, credited only to \"the author of Sense and Sensibility.\"" },
