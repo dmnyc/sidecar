@@ -18002,7 +18002,7 @@
   // one; not having reached the host is neutral and shaped differently, so it cannot be
   // mistaken for a finding about the identifier.
   const NIP05_BADGE = {
-    ok:          { cls: 'nip05-ok',      glyph: 'check', title: () => t('Verified') },
+    ok:          { cls: 'nip05-ok',      glyph: 'verified', title: () => t('Verified') },
     mismatch:    { cls: 'nip05-alarm',   glyph: 'alert', title: () => t('This address points to a different key') },
     absent:      { cls: 'nip05-bad',     glyph: 'alert', title: () => t('This domain doesn’t list this name') },
     http:        { cls: 'nip05-unknown', glyph: 'help',  title: () => t('The domain didn’t serve its nostr.json') },

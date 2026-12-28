@@ -9,6 +9,14 @@ release before either store ships the version. The newest heading is
 always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
 has entries, and that heading becomes the version heading when the release is cut.
 
+## [Unreleased]
+
+### Changed
+- **A verified badge for confirmed Nostr addresses.** Once a domain confirms an address (NIP-05), a badge in your theme’s accent color follows it, where a green check did.
+
+### Fixed
+- **Room above the relay list on your Profile tab.** The line saying where the list came from sat against the box.
+
 ## [1.22.2] — 2026-12-27
 
 ### Added

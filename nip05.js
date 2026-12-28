@@ -210,7 +210,7 @@
   //
   // Many people share a name and a picture, and an address anybody can type into a profile
   // proves nothing. So it is plain text until its domain has named this key, and only then
-  // wears the domain's mark and a check. A failed check draws nothing: no accusation in a list.
+  // wears the domain's mark and the verified badge. A failed check draws nothing: no accusation in a list.
   //
   // Only something shaped like an address is shown. The field is free text, and "Verified ✓"
   // under a name would be the badge this line exists to withhold.
@@ -238,7 +238,7 @@
       const mark = nip05FaviconEl(id);
       if (mark) el.prepend(mark);
       const badge = h('span', { className: 'nip05-badge nip05-ok', title: root.SidecarI18n.t('Verified') });
-      badge.append(root.SidecarCore.icon('check'));
+      badge.append(root.SidecarCore.icon('verified'));
       el.append(badge);
     };
     const known = knownNip05(id, pubkey);
