@@ -324,5 +324,5 @@ test('starter relays: a stable per-account pick, one widely read, never the larg
     const share = (seen.get(u) || 0) / N;
     assert.ok(share > 0.12 && share < 0.6, u + ' ticked for ' + Math.round(share * 100) + '% of accounts');
   }
-  assert.equal(combos.size, 9);
+  assert.equal(combos.size, 6);
 });

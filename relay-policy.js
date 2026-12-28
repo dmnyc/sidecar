@@ -55,15 +55,14 @@
     'wss://relay.primal.net',
     'wss://relay.ditto.pub',
     'wss://relay.damus.io',
-    'wss://nostr.bitcoiner.social',
     'wss://relay.coinos.io',
   ]);
   // Who gets ticked. The first relay, always. One of the next STARTER_REACH: the most read
   // relays that are not the largest, so a new account's first posts land somewhere people
   // already look, even in apps that never read a relay list. Then one more from anything not
   // in STARTER_LARGE. Measured 2026-12-06 against 7,288 published relay lists: data.haus,
-  // snort and nostr.net were named by 82-287 of them; bitcoiner.social and coinos by 20-47;
-  // Primal and Ditto by 993 and 392. Damus, among the largest for years, joined the large
+  // snort and nostr.net were named by 82-287 of them, coinos by 20, Primal and Ditto by 993
+  // and 392. Damus, among the largest for years, joined the large
   // set on 2026-12-07 when offchain.pub stopped answering.
   const STARTER_REACH = 3;
   const STARTER_LARGE = Object.freeze(['wss://relay.primal.net', 'wss://relay.ditto.pub', 'wss://relay.damus.io']);
@@ -97,7 +96,7 @@
   // Returned in pool order.
   function starterRelaysFor(pubkey) {
     const hex = String(pubkey || '').toLowerCase().replace(/[^0-9a-f]/g, '');
-    // FNV-1a over the key, then a small xorshift stream: plenty to choose among nine relays.
+    // FNV-1a over the key, then a small xorshift stream: plenty to choose among eight relays.
     let x = 0x811c9dc5;
     for (let i = 0; i < hex.length; i++) { x ^= hex.charCodeAt(i); x = Math.imul(x, 0x01000193) >>> 0; }
     const next = (n) => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x % n; };

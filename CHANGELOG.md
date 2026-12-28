@@ -9,15 +9,20 @@ release before either store ships the version. The newest heading is
 always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
 has entries, and that heading becomes the version heading when the release is cut.
 
-## [Unreleased]
+## [1.22.2] — 2026-12-27
 
 ### Added
 - **Nostr addresses in search and when you tag someone.** Each person’s address (NIP-05) shows under their name, with a check and the domain’s icon once the domain confirms it.
 
 ### Changed
 - **Every QR code is the same size, with a brightness slider and a button that enlarges it.** The brightness you pick is kept on this device. (As in Coaster.)
+- **Fewer check marks on the active account.** Its outline already says which one it is, and its Lightning address and wallet backup say so in words. In Overview, the domain’s icon stands for a confirmed Nostr address, with a check where the domain has none.
+- **Upload stripes cover only the lower third of a picture,** so you can still see it.
 - **People in your network come first when you tag someone,** and are marked, as in the panel’s search.
 - **Address checks no longer follow redirects,** as NIP-05 asks. An address whose domain redirects can’t be confirmed until its owner fixes that.
+
+### Removed
+- **nostr.bitcoiner.social is no longer suggested,** to new accounts or in Profile. It stopped answering. If it’s on your list, it stays until you remove it.
 
 ### Fixed
 - **The domain’s icon beside a confirmed address** shows in Chrome.

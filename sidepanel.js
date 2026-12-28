@@ -387,6 +387,9 @@
     // 1.22.1. Checked against the Project Gutenberg text of She Stoops to Conquer (eBook 383),
     // Mr. Hardcastle in Act I; the sentence goes on. A writer the list did not already have.
     { text: 'I love everything that’s old: old friends, old times, old manners, old books, old wine.', who: 'Oliver Goldsmith, 1773' },
+    // 1.22.2. Checked against the Project Gutenberg text of Peter and Wendy (eBook 16), chapter 4,
+    // the way to the Neverland. A writer the list did not already have.
+    { text: 'Second to the right, and straight on till morning.', who: 'J. M. Barrie, 1911' },
   ];
 
   // NEVER THE SAME ONE TWICE RUNNING. Independent draws from a short list collide often
@@ -14427,11 +14430,8 @@
     // swaps what is in it and needs the button to exist.
     const actions = document.createElement('div');
     actions.className = 'item-actions';
-    if (isActive) {
-      const check = icon('check');
-      check.classList.add('active-check');
-      actions.appendChild(check);
-    }
+    // Its border, balance and Overview show which account is active; this says it to a screen reader.
+    if (isActive) row.setAttribute('aria-current', 'true');
     const moreBtn = iconButton(t('Account options'), 'more', () => accountMenuModal(a));
     actions.appendChild(moreBtn);
 
@@ -14766,20 +14766,18 @@
         const paint = () => verifyNip05(content.nip05, pubkey, { force: true }).then((res) => {
           badge.innerHTML = '';
           paintNip05Badge(badge, res, paint);
-          paintNip05Favicon(nip05Val, content.nip05, res);
+          paintNip05Favicon(nip05Val, content.nip05, res, paint);
         });
         verifyNip05(content.nip05, pubkey).then((res) => {
           paintNip05Badge(badge, res, paint);
-          paintNip05Favicon(nip05Val, content.nip05, res);
+          paintNip05Favicon(nip05Val, content.nip05, res, paint);
         });
       } else {
         nip05Val.appendChild(notSetLink(t('What is a NIP-05?'), '#nip05'));
       }
 
       if (content.lud16) {
-        const ok = icon('check');
-        ok.classList.add('stat-mini-ok');
-        lud16Val.append(ok, h('span', { className: 'account-stat-id-text', textContent: content.lud16, title: content.lud16 }));
+        lud16Val.append(h('span', { className: 'account-stat-id-text', textContent: content.lud16, title: content.lud16 }));
       } else {
         lud16Val.appendChild(notSetLink(t('What is a Lightning address?'), '#lightning-address'));
       }
@@ -14877,7 +14875,7 @@
           walletVal.appendChild(link);
           return;
         }
-        // Backup status — green check if current, orange X if missing/stale, and a
+        // Backup status — words alone if current, orange X if missing/stale, and a
         // plain "Couldn't check" when it could not tell. That last used to fall in with
         // the X, so a slow read at startup told you a backed-up wallet was not, while
         // the Wallet tab said it was. One retry first: the overview loads while the
@@ -14896,9 +14894,7 @@
         if (backupOk === null) {
           walletVal.appendChild(h('span', { className: 'wallet-badge account-stat-dim', textContent: NWC_BACKUP_LABEL.unknown() }));
         } else if (backupOk === true) {
-          const ic = icon('check');
-          ic.classList.add('stat-mini-ok');
-          walletVal.appendChild(h('span', { className: 'wallet-badge' }, [ic, document.createTextNode(t('Backed up to relays'))]));
+          walletVal.appendChild(h('span', { className: 'wallet-badge', textContent: t('Backed up to relays') }));
         } else if (backupOk === false) {
           const ic = icon('x');
           ic.classList.add('stat-mini-no');
@@ -18029,13 +18025,22 @@
 
   // Idempotent, because the badge beside it is also the recheck affordance: a second
   // verdict arriving on the same row must replace the mark rather than add one.
-  function paintNip05Favicon(row, nip05, res) {
+  // Given a recheck, the icon stands in for the check once it loads (styles.css), so it takes over
+  // the check's words and its tap.
+  function paintNip05Favicon(row, nip05, res, recheck) {
     if (!row) return;
     const existing = row.querySelector('.nip05-favicon');
     if (existing) existing.remove();
     if (!res || !res.ok) return;
     const fav = nip05FaviconEl(nip05);
-    if (fav) row.insertBefore(fav, row.firstChild);
+    if (!fav) return;
+    if (recheck) {
+      fav.classList.add('nip05-stands-in');
+      fav.alt = NIP05_BADGE.ok.title();
+      fav.title = t('{{verdict}} Tap to check again.', { verdict: NIP05_BADGE.ok.title() });
+      fav.addEventListener('click', recheck);
+    }
+    row.insertBefore(fav, row.firstChild);
   }
 
   // Set by Settings → Relays → Edit relay list; consumed by the next renderProfile.

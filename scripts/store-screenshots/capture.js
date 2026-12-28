@@ -122,7 +122,9 @@ async function capturePanels({ outDir, vaultAccounts, log = () => {} }) {
   const personas = personasFor({ NT, vaultAccounts });
   const now = Math.floor(Date.now() / 1000);
   const { rows, payMeta } = historyFor({ NT, personas, now });
-  const wallet = createWallet({ NT, secretKeyHex: 'a1'.repeat(32), balanceSats: 206845, transactions: rows });
+  // Each person's wallet connection has its own key, and its own balance.
+  const balances = Object.fromEntries(Object.values(personas).filter((p) => p.sats).map((p) => [NT.getPublicKey(Uint8Array.from(Buffer.from(p.walletSecretHex, 'hex'))), p.sats]));
+  const wallet = createWallet({ NT, secretKeyHex: 'a1'.repeat(32), balanceSats: personas.scott.sats, balances, transactions: rows });
   const hosts = [...DEFAULT_RELAY_HOSTS, WALLET_HOST, SITE, AVATAR_HOST];
   const shots = {};
   const x = await startExtension({
@@ -172,16 +174,16 @@ async function capturePanels({ outDir, vaultAccounts, log = () => {} }) {
     // dismissed as a person would, with its ×.
     const connectWallet = async (p) => {
       await must({ type: 'SIDECAR_SET_ACTIVE', pubkey: p.pubkey });
-      await must({ type: 'SIDECAR_SET_NWC', pubkey: p.pubkey, connection: wallet.connectionString('wss://' + WALLET_HOST, 'b2'.repeat(32)) });
+      await must({ type: 'SIDECAR_SET_NWC', pubkey: p.pubkey, connection: wallet.connectionString('wss://' + WALLET_HOST, p.walletSecretHex) });
       await x.reload();
       await tab(x, 'wallet');
-      await x.waitFor(`document.body.innerText.includes('206,845')`, 20000);
+      await x.waitFor(`document.body.innerText.includes('${p.sats.toLocaleString('en-US')}')`, 20000);
       await x.sleep(1500);
       await x.waitFor(`!!document.querySelector('.wallet-backup-nudge:not(.hidden) .explore-link')`, 15000);
       await x.evaluate(`document.querySelector('.wallet-backup-nudge .explore-link').click()`);
       await x.waitFor(`document.body.innerText.includes('Wallet backed up')`, 15000);
       await x.waitFor(`!document.body.innerText.includes('Wallet backed up')`, 15000);
-      await x.waitFor(`document.body.innerText.includes('206,845')`, 20000);
+      await x.waitFor(`document.body.innerText.includes('${p.sats.toLocaleString('en-US')}')`, 20000);
       await x.sleep(1500);
       await x.evaluate(`for (const n of document.querySelectorAll('.wallet-nudge-x')) if (n.offsetParent) n.click()`);
       await x.sleep(600);

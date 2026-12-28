@@ -205,6 +205,10 @@ test('in the panel: nothing uploads until Post, a removed picture never does, an
     await x.waitFor(`document.querySelectorAll('#modal .compose-thumb.is-uploading').length === 1`);
     assert.deepEqual(await x.evaluate(uploadLook('#modal')), UPLOADING_LOOK, 'Post’s upload looks different from the row’s own');
     if (SHOTS) await x.screenshot(path.join(SHOTS, 'panel-uploading-from-post.png'));
+    // The stripes keep to the picture's lower third.
+    const band = await x.evaluate(`(() => { const e = document.querySelector('#modal .compose-thumb.is-uploading'); const s = getComputedStyle(e, '::after'); return { share: parseFloat(s.height) / e.clientHeight, bottom: s.bottom, left: s.left, right: s.right }; })()`);
+    assert.ok(Math.abs(band.share - 1 / 3) < 0.02, 'the stripes cover ' + band.share + ' of the picture');
+    assert.deepEqual([band.bottom, band.left, band.right], ['0px', '0px', '0px']);
     // FOLDED, THE LINE UNDER THE THUMBNAILS SAYS IT. Open, the row says "Uploading…" and the
     // line keeps its count; folded, the stripes were the only sign, so the line takes the word.
     const line = `(() => { const l = document.querySelector('#modal .compose-media-toggle-label'); return [l.textContent, l.classList.contains('is-uploading')]; })()`;
@@ -443,6 +447,7 @@ test('in the full-size composer: no stripes for a picture, and Post uploads befo
     await tab.evaluate(`(() => { window.__hold = new Promise((r) => { window.__release = r; }); return true; })()`);
     await tab.evaluate(`document.getElementById('compose-post').click()`);
     await until(() => tab.evaluate(`document.querySelectorAll('#compose-thumbs .compose-thumb.is-uploading').length === 1`));
+    if (SHOTS) await tab.screenshot(path.join(SHOTS, 'tab-uploading.png'));
     assert.deepEqual(await tab.evaluate(uploadLook('body')), UPLOADING_LOOK, 'Post’s upload looks different from the row’s own');
     await tab.evaluate(`(() => { window.__hold = null; window.__release(); return true; })()`);
     await until(() => tab.evaluate(`!!document.querySelector('#compose-countdown:not(.hidden) .countdown-line')`));

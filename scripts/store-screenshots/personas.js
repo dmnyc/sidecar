@@ -38,10 +38,10 @@ function personasFor({ NT, vaultAccounts }) {
     };
   };
   return {
-    scott: make('scott', 'Scott', 0x31, { lud16: 'scott@sidecar.top', following: 101 }),
-    zelda: make('zelda', 'Zelda', 0x32, { lud16: 'zelda@sidecar.top', following: 87 }),
+    scott: make('scott', 'Scott', 0x31, { lud16: 'scott@sidecar.top', following: 101, sats: 206845, walletSecretHex: hex(0xb2) }),
+    zelda: make('zelda', 'Zelda', 0x32, { lud16: 'zelda@sidecar.top', following: 87, sats: 61920, walletSecretHex: hex(0xb3) }),
     dorothy: make('dorothy', 'Dorothy', 0x33),
-    langston: make('langston', 'Langston', 0x34, { lud16: 'langston@sidecar.top', following: 214 }),
+    langston: make('langston', 'Langston', 0x34, { lud16: 'langston@sidecar.top', following: 214, sats: 438175, walletSecretHex: hex(0xb4) }),
   };
 }
 

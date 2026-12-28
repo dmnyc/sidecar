@@ -7,7 +7,8 @@
 // kind 23194 request addressed to the wallet's key, an encrypted kind 23195 answer that
 // names the request. Nothing in the panel is changed or faked; only the far end is.
 
-function createWallet({ NT, secretKeyHex, balanceSats, transactions }) {
+// `balances`: { client public key: sats }, for clients that show a balance of their own.
+function createWallet({ NT, secretKeyHex, balanceSats, balances = {}, transactions }) {
   const sk = Uint8Array.from(secretKeyHex.match(/../g).map((h) => parseInt(h, 16)));
   const pubkey = NT.getPublicKey(sk);
   const METHODS = ['pay_invoice', 'get_balance', 'get_info', 'make_invoice', 'lookup_invoice', 'list_transactions'];
@@ -15,11 +16,11 @@ function createWallet({ NT, secretKeyHex, balanceSats, transactions }) {
   const result = (method, body) => ({ result_type: method, result: body });
   const error = (method, code, message) => ({ result_type: method, error: { code, message } });
 
-  function answer(method, params) {
+  function answer(method, params, client) {
     if (method === 'get_info') {
       return result(method, { alias: 'Demo wallet', color: '#f0a040', pubkey, network: 'mainnet', block_height: 1, block_hash: '0'.repeat(64), methods: METHODS });
     }
-    if (method === 'get_balance') return result(method, { balance: balanceSats * 1000 });
+    if (method === 'get_balance') return result(method, { balance: (balances[client] ?? balanceSats) * 1000 });
     if (method === 'list_transactions') {
       const limit = (params && params.limit) || 20;
       const list = [...transactions].sort((a, b) => b.settled_at - a.settled_at).slice(0, limit);
@@ -44,7 +45,7 @@ function createWallet({ NT, secretKeyHex, balanceSats, transactions }) {
       if (!ev.tags.some((t) => t[0] === 'p' && t[1] === pubkey)) return;
       let req;
       try { req = JSON.parse(await NT.nip04.decrypt(sk, ev.pubkey, ev.content)); } catch (_) { return; }
-      const body = answer(req.method, req.params);
+      const body = answer(req.method, req.params, ev.pubkey);
       const content = await NT.nip04.encrypt(sk, ev.pubkey, JSON.stringify(body));
       push(NT.finalizeEvent({ kind: 23195, created_at: Math.floor(Date.now() / 1000), tags: [['p', ev.pubkey], ['e', ev.id]], content }, sk));
     },

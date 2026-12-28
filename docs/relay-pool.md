@@ -40,7 +40,6 @@ Reach is the number of sampled relay lists that name the relay as a read relay. 
 | relay.primal.net | Largest; offered, never ticked by default | 663–993 |
 | relay.ditto.pub | Large; offered, never ticked by default | 392–534 |
 | relay.damus.io | Large; offered, never ticked by default. Added 2026-12-07 in place of offchain.pub | not sampled |
-| nostr.bitcoiner.social | Open, takes a new key | 20–47 |
 | relay.coinos.io | Open, takes a new key | 7–20 |
 
 ## Left out, and why
@@ -48,6 +47,7 @@ Reach is the number of sampled relay lists that name the relay as a read relay. 
 | Relay | Why not (as of 2026-12-06) |
 | --- | --- |
 | offchain.pub | Stopped accepting connections (2026-12-07) |
+| nostr.bitcoiner.social | Asked for sign-in (2026-12-22), then refused connections (2026-12-27) |
 | nos.lol, nostr.mom, nostr.oxtr.dev | Connection timeouts |
 | nostr-pub.wellorder.net, relay.nostr.bg, relay.mostr.pub, relay.0xchat.com | Refused connections |
 | relay.nostrplebs.com | Turns away keys without its own NIP-05 |

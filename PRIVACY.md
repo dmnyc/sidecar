@@ -1,6 +1,6 @@
 # Sidecar Privacy Policy
 
-_Last updated: 2026-12-23_
+_Last updated: 2026-12-27_
 
 Sidecar is a browser extension that acts as a Nostr signer (NIP-07) and a
 Lightning wallet client (Nostr Wallet Connect / NIP-47). It is designed so that
@@ -82,10 +82,10 @@ Sidecar only talks to services **you choose**:
   **nostr.data.haus** (read and write), plus **relay.nos.social** (read-only).
   During new-account setup, Sidecar offers a starter NIP-65 (`kind:10002`)
   relay list so other Nostr apps can find your profile and deliver replies. It
-  offers a pool of nine open read/write relays (**relay.btcforplebs.com**,
+  offers a pool of eight open read/write relays (**relay.btcforplebs.com**,
   **nostr.data.haus**, **relay.snort.social**, **relay.nostr.net**,
-  **relay.primal.net**, **relay.ditto.pub**, **relay.damus.io**,
-  **nostr.bitcoiner.social** and **relay.coinos.io**) and ticks three of them,
+  **relay.primal.net**, **relay.ditto.pub**, **relay.damus.io**
+  and **relay.coinos.io**) and ticks three of them,
   chosen from your public key so new accounts spread across them; you choose
   two to four. Nothing is published until you tap Publish, and from then on
   Sidecar posts for that account to its own relays instead of the bootstrap
