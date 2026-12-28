@@ -3292,6 +3292,9 @@ a.notif-clickable:hover .notif-link { color: var(--lav); }
 @media (prefers-reduced-motion: reduce) {
   .nip65-refresh.spinning svg { animation: none; opacity: 0.5; }
 }
+/* Its own room above the list: .hint.compact's :last-of-type margin never reaches it, because the
+   section's (usually empty) warning is a later paragraph. */
+.hint.nip65-status { margin: 6px 0 12px; }
 .nip65-status { color: var(--muted); } /* read, not decoration: --faint was under 3:1 in two themes */
 .nip65-status.done { color: var(--gold); }
 .nip65-warn:empty { display: none; }
@@ -3381,7 +3384,7 @@ a.notif-clickable:hover .notif-link { color: var(--lav); }
 .nip65-check-note { margin: 8px 0 0; }
 /* Full-width on its own row rather than beside the status line: it carries words, and
    the panel is too narrow to seat a label and a button together (see CLAUDE.md). */
-.nip65-retry-row { margin-top: 10px; }
+.nip65-retry-row { margin-top: 10px; margin-bottom: 12px; }
 .nip65-retry-row .secondary { width: 100%; }
 .nip65-status.warn { color: var(--warn); }
 .nip65-publish { margin-top: 18px; }
