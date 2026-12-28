@@ -580,11 +580,12 @@ html.reduce-balance-motion .nip65-suggest-toggle svg { transition: none; }
 .nip05-favicon.ok { display: inline-block; }
 .account-stat-id-val .nip05-favicon.ok { width: 12px; height: 12px; }
 /* In Overview the icon alone says the address is confirmed: it is drawn only for one that is.
-   Until it loads, or where the domain has none, the check shows. */
+   Until it loads, or where the domain has none, the badge shows. */
 .nip05-favicon.nip05-stands-in { cursor: pointer; }
 .nip05-favicon.nip05-stands-in.ok ~ .nip05-badge.nip05-ok { display: none; }
 .nip05-badge svg { width: 13px; height: 13px; }
-.nip05-badge.nip05-ok { color: var(--success); }
+.nip05-badge.nip05-ok { color: var(--gold); }
+.nip05-badge.nip05-ok svg { width: 15px; height: 15px; }
 .nip05-badge.nip05-bad { color: var(--warn); }
 /* A VERDICT AGAINST YOU, not a failure to check. "This address points at someone else"
    is the one state here worth interrupting a person over — they lost the handle, the host
@@ -2001,6 +2002,7 @@ html[dir="rtl"] .modal-sheet > .modal-eyebrow { letter-spacing: 0; }
    which is the panel's rule for prose in a row. The full value is its title. */
 .account-stat-id-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account-stat-id-val .nip05-badge svg { width: 12px; height: 12px; }
+.account-stat-id-val .nip05-badge.nip05-ok svg { width: 14px; height: 14px; }
 /* The wallet row's backup status, with an X when it is not */
 /* A long answer in a narrow panel takes a second line rather than losing its mark. */
 .wallet-badge {
@@ -4154,6 +4156,7 @@ html[dir="rtl"] :is(input, textarea)[dir="auto"]:placeholder-shown { direction: 
 .ac-item-addr-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .ac-item-addr .nip05-badge { flex-shrink: 0; }
 .ac-item-addr .nip05-favicon.ok, .ac-item-addr .nip05-badge svg { width: 12px; height: 12px; }
+.ac-item-addr .nip05-badge.nip05-ok svg { width: 14px; height: 14px; }
 /* The trust mark keeps its metrics and the NAME does the truncating (CLAUDE.md):
    in a ~360px dropdown the mark is the part that distinguishes six identical rows,
    so it is the last thing that should be allowed to shrink. */

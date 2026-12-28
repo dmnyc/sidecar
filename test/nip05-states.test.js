@@ -153,13 +153,13 @@ test('severity follows certainty, not just failure', () => {
   for (const s of ['http', 'malformed', 'unreachable']) {
     assert.ok(new RegExp(s + ":\\s*\\{\\s*cls: 'nip05-unknown',\\s*glyph: 'help'").test(map), s + ' must be neutral');
   }
-  assert.match(map, /\bok:\s*\{\s*cls: 'nip05-ok',\s*glyph: 'check'/);
+  assert.match(map, /\bok:\s*\{\s*cls: 'nip05-ok',\s*glyph: 'verified'/);
 });
 
 test('the three severities are visually distinct, and themeable', () => {
   assert.match(css, /\.nip05-badge\.nip05-alarm \{ color: var\(--red\); \}/);
   assert.match(css, /\.nip05-badge\.nip05-unknown \{ color: var\(--muted\); \}/);
-  assert.match(css, /\.nip05-badge\.nip05-ok \{ color: var\(--success\); \}/);
+  assert.match(css, /\.nip05-badge\.nip05-ok \{ color: var\(--gold\); \}/);
 });
 
 test('no caller decides the badge for itself any more', () => {
