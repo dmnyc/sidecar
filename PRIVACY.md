@@ -292,11 +292,13 @@ Sidecar requests only the permissions it needs to function:
 - **Notifications** — to confirm payment results.
 - **Scripting** — to reconnect tabs that were already open when Sidecar updated or
   restarted, by adding its own bundled script back to them, so a client you keep
-  open doesn't stop signing. It adds nothing else and reads no page content.
+  open doesn't stop signing. It adds nothing else.
 - **Host access (all sites)** — to provide the Nostr signer
   (`window.nostr`/`window.webln`) to whatever Nostr web client you visit. Sidecar
-  only acts when a page requests signing/payment and you approve; it does not
-  read or collect page content.
+  signs or pays only as you have approved, in its own prompt or by a permission
+  you set. It also looks for a Lightning invoice shown or copied on the page, so
+  it can offer to pay it. This happens on your device, and no page content is
+  collected.
 
 ## Remote code
 
