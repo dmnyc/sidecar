@@ -2522,7 +2522,7 @@
     }
   });
 
-  function showReplyOverlay(token) {
+  function showReplyOverlay(token, quote) {
     if (retired || typeof token !== 'string' || !/^[0-9a-f]{32}$/.test(token)) return false;
     hideReplyOverlay();
     replyOverlayPrevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -2547,7 +2547,7 @@
     // Wildcard allowlist is required with manifest use_dynamic_url:true because Chromium
     // resolves frame.src (dynamic GUID origin) to the static extension origin on load.
     frame.setAttribute('allow', 'clipboard-read *; clipboard-write *');
-    frame.setAttribute('title', 'Sidecar Reply');
+    frame.setAttribute('title', quote ? 'Sidecar Quote' : 'Sidecar Reply');
     frame.src = chrome.runtime.getURL('reply-overlay.html') + '?overlay=1&token=' + token;
     frame.addEventListener('load', () => {
       frame.classList.add('is-ready');
@@ -2567,7 +2567,7 @@
     // still connected to the extension can hear it, which is the whole question.
     if (msg && msg.type === 'SIDECAR_PING') { sendResponse(true); return; }
     if (msg && msg.type === 'SIDECAR_SHOW_REPLY_OVERLAY') {
-      const ok = showReplyOverlay(msg.token);
+      const ok = showReplyOverlay(msg.token, msg.quote === true);
       sendResponse({ ok });
       return;
     }

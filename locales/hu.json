@@ -2884,7 +2884,6 @@
   "Now playing status": "„Most szól” állapot",
   "Shows what you play in Music and Radio as your public Nostr status. Stopping clears it; if the panel closes first, it expires on its own.": "Nyilvános Nostr-állapotként mutatja, mit hallgat a Zene és a Rádió részben. A leállítás törli; ha a panel előbb bezárul, magától lejár.",
   "Share what I’m playing": "Megosztom, mit hallgatok",
-  "Right-click a post on a Nostr client to reply as your active account. Drafts save to Sidecar either way.": "Kattintson jobb gombbal egy bejegyzésre egy Nostr-kliensben, hogy az aktív fiókjával válaszoljon. A piszkozatok így is, úgy is a Sidecarba mentődnek.",
   "Over the page": "Az oldal fölött",
   "In the side panel": "Az oldalpanelen",
   "Off": "Ki",
@@ -3052,5 +3051,14 @@
   "Enlarge QR code": "QR-kód nagyítása",
   "Shrink QR code": "QR-kód kicsinyítése",
   "QR code of this npub": "Az npub QR-kódja",
-  "QR code of this invoice": "A számla QR-kódja"
+  "QR code of this invoice": "A számla QR-kódja",
+  "Quote with Sidecar": "Idézés a Sidecarral",
+  "That isn’t a post you can quote.": "Ez nem olyan bejegyzés, amelyet idézni lehet.",
+  "Open Sidecar and unlock it to quote.": "Nyissa meg a Sidecart, és oldja fel az idézéshez.",
+  "Your quote opens as soon as the post in progress is out.": "Az idézeted megnyílik, amint a folyamatban lévő bejegyzés kimegy.",
+  "Finish the note open in the side panel first.": "Előbb fejezze be az oldalpanelen megnyitott jegyzetet.",
+  "Reply and quote": "Válasz és idézés",
+  "Right-click a post on a Nostr client to reply to it or quote it as your active account. Drafts save to Sidecar either way.": "Kattintson jobb gombbal egy bejegyzésre egy Nostr-kliensben, hogy az aktív fiókjával válaszoljon rá vagy idézze. A piszkozatok így is, úgy is a Sidecarba mentődnek.",
+  "Quote instead": "Inkább idézés",
+  "Reply instead": "Inkább válasz"
 }

@@ -23,7 +23,7 @@ const core = fs.readFileSync(path.join(ROOT, 'composer-core.js'), 'utf8');
 const css = fs.readFileSync(path.join(ROOT, 'styles.css'), 'utf8');
 const bare = panel.replace(/^\s*\/\/.*$/gm, '');
 
-const fn = bare.slice(bare.indexOf('function buildReplyBlock()'));
+const fn = bare.slice(bare.indexOf('function buildReplyBlock('));
 const body = fn.slice(0, fn.indexOf('\n    }\n'));
 
 test('BOTH CAPS LIFT, NOT JUST THE CSS ONE', () => {

@@ -2990,7 +2990,6 @@
   "Now playing status": "סטטוס “מתנגן עכשיו”",
   "Shows what you play in Music and Radio as your public Nostr status. Stopping clears it; if the panel closes first, it expires on its own.": "מציג את מה שאתם מנגנים במוזיקה וברדיו כסטטוס ה-Nostr הציבורי שלכם. עצירה מנקה אותו; אם הלוח נסגר קודם, תוקפו פג מעצמו.",
   "Share what I’m playing": "שיתוף מה שאני מנגן",
-  "Right-click a post on a Nostr client to reply as your active account. Drafts save to Sidecar either way.": "לחצו לחיצה ימנית על פוסט בלקוח Nostr כדי להשיב מהחשבון הפעיל שלכם. הטיוטות נשמרות ב-Sidecar בכל מקרה.",
   "Over the page": "מעל הדף",
   "In the side panel": "בלוח הצד",
   "Off": "כבוי",
@@ -3159,5 +3158,14 @@
   "Enlarge QR code": "הגדלת קוד ה-QR",
   "Shrink QR code": "הקטנת קוד ה-QR",
   "QR code of this npub": "קוד QR של ה-npub הזה",
-  "QR code of this invoice": "קוד QR של החשבונית הזו"
+  "QR code of this invoice": "קוד QR של החשבונית הזו",
+  "Quote with Sidecar": "ציטוט עם Sidecar",
+  "That isn’t a post you can quote.": "זה לא פוסט שאפשר לצטט.",
+  "Open Sidecar and unlock it to quote.": "פתחו את Sidecar ובטלו את נעילתו כדי לצטט.",
+  "Your quote opens as soon as the post in progress is out.": "הציטוט שלך ייפתח ברגע שהפוסט שבדרך יישלח.",
+  "Finish the note open in the side panel first.": "סיימו קודם את הפתק הפתוח בלוח הצד.",
+  "Reply and quote": "תגובה וציטוט",
+  "Right-click a post on a Nostr client to reply to it or quote it as your active account. Drafts save to Sidecar either way.": "לחצו לחיצה ימנית על פוסט בלקוח Nostr כדי להשיב עליו או לצטט אותו מהחשבון הפעיל שלכם. הטיוטות נשמרות ב-Sidecar בכל מקרה.",
+  "Quote instead": "ציטוט במקום",
+  "Reply instead": "תגובה במקום"
 }

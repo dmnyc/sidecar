@@ -2404,6 +2404,28 @@ html[dir="rtl"] .zap-activity-title { letter-spacing: 0; }
   color: var(--gold);
   margin-bottom: 6px;
 }
+/* "Replying to" and "Quoting" are the switch between the two: the label's own type with a small
+   chevron, and the other choice in a small menu under it. */
+.mode-switch { position: relative; display: inline-flex; min-width: 0; }
+.mode-switch-btn {
+  display: inline-flex; align-items: center; gap: 3px; padding: 4px 4px 4px 0; margin: -4px 0; min-width: 0;
+  background: none; border: none; border-radius: 6px; cursor: pointer; color: inherit; white-space: nowrap;
+  font: inherit; letter-spacing: inherit; text-transform: inherit;
+}
+.mode-switch-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
+.mode-switch-btn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mode-switch-btn svg { width: 13px; height: 13px; flex-shrink: 0; }
+.mode-switch-menu {
+  position: absolute; inset-block-start: calc(100% + 6px); inset-inline-start: 0; z-index: 20; padding: 4px;
+  background: var(--velvet-1, #181421); border: 1px solid var(--border-strong); border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.mode-switch-item {
+  display: block; padding: 8px 12px; background: none; border: none; border-radius: 7px; cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 500; letter-spacing: normal; text-transform: none; text-align: start;
+  white-space: nowrap; color: var(--text);
+}
+.mode-switch-item:hover, .mode-switch-item:focus-visible { background: var(--hover-soft); }
 /* Which kind the reply goes out as: the right end of the label row, in the same caps. */
 .reply-target-kind {
   font-weight: 500;
@@ -4532,13 +4554,16 @@ body:not(.compose-page) .compose-thumb:has(.compose-thumb-move.left):has(.compos
 .quote-block .reply-target-label { align-items: center; }
 /* The kind rides between the label and the action icons: pushed right as a
    pair with the icons, the way the reply view's KIND sits at its row's end. */
-.quote-block .reply-target-kind { margin-inline-start: auto; }
+.quote-block .reply-target-kind {
+  margin-inline-start: auto; flex-shrink: 1000; min-width: 0; /* gives way before the label does */
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 /* The pictures' label beside a quote: the quote block's label, without its gold rule. */
 .compose-thumbs .attach-group-label {
   flex: 0 0 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; box-sizing: border-box; min-width: 0; max-width: 100%;
   font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold); margin: 6px 0 0;
 }
-.quote-block-actions { display: inline-flex; align-items: center; gap: 2px; }
+.quote-block-actions { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; }
 .quote-block-btn {
   display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0;
   background: none; border: none; border-radius: 6px; cursor: pointer; color: var(--muted);
@@ -4644,6 +4669,9 @@ html.reduce-balance-motion .compose-thumb.is-uploading::after { animation: none;
 .compose-sheet.is-reviewing .compose-thumbs,
 .compose-sheet.is-reviewing .compose-media-note,
 .compose-sheet.is-reviewing .compose-dock-slot { display: none; }
+/* Reviewing, the post is settled: the label is only a label. */
+.compose-sheet.is-reviewing .mode-switch-btn { pointer-events: none; }
+.compose-sheet.is-reviewing .mode-switch-btn svg { display: none; }
 /* THE COMPOSER'S THREE ADD BUTTONS, ON ONE ROW. Media, Poll and PoW are peers, so they
    read as a toolbar rather than as three stacked decisions, and three short labels fit
    across the sheet where three sentences did not.

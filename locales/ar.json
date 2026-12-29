@@ -3308,7 +3308,6 @@
   "Now playing status": "حالة «يُشغَّل الآن»",
   "Shows what you play in Music and Radio as your public Nostr status. Stopping clears it; if the panel closes first, it expires on its own.": "يعرض ما تشغّله في الموسيقى والراديو كحالتك العامة على Nostr. الإيقاف يمسحها؛ وإذا أُغلقت اللوحة أولًا، تنتهي من تلقاء نفسها.",
   "Share what I’m playing": "مشاركة ما أشغّله",
-  "Right-click a post on a Nostr client to reply as your active account. Drafts save to Sidecar either way.": "انقر بزر الماوس الأيمن على منشور في عميل Nostr للرد بحسابك النشط. تُحفظ المسودات في Sidecar في الحالتين.",
   "Over the page": "فوق الصفحة",
   "In the side panel": "في الشريط الجانبي",
   "Off": "إيقاف",
@@ -3480,5 +3479,14 @@
   "Enlarge QR code": "تكبير رمز QR",
   "Shrink QR code": "تصغير رمز QR",
   "QR code of this npub": "رمز QR لمفتاح npub هذا",
-  "QR code of this invoice": "رمز QR لهذه الفاتورة"
+  "QR code of this invoice": "رمز QR لهذه الفاتورة",
+  "Quote with Sidecar": "الاقتباس عبر Sidecar",
+  "That isn’t a post you can quote.": "هذا ليس منشورًا يمكنك اقتباسه.",
+  "Open Sidecar and unlock it to quote.": "افتح Sidecar وافتح قفله للاقتباس.",
+  "Your quote opens as soon as the post in progress is out.": "سيُفتح اقتباسك فور نشر المنشور الجاري.",
+  "Finish the note open in the side panel first.": "أكمل أولًا الملاحظة المفتوحة في الشريط الجانبي.",
+  "Reply and quote": "الرد والاقتباس",
+  "Right-click a post on a Nostr client to reply to it or quote it as your active account. Drafts save to Sidecar either way.": "انقر بزر الماوس الأيمن على منشور في عميل Nostr للرد عليه أو اقتباسه بحسابك النشط. تُحفظ المسودات في Sidecar في الحالتين.",
+  "Quote instead": "اقتباس بدلًا من ذلك",
+  "Reply instead": "رد بدلًا من ذلك"
 }

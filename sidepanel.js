@@ -7549,7 +7549,7 @@
         if (s && !state) state = s;
       }
       await chrome.storage.session.remove(REPLY_REQUEST_KEY).catch(() => {});
-      await replyToPost(String(req.text || ''), { event: req.event || null, fromPage: !!req.fromPage });
+      await replyToPost(String(req.text || ''), { event: req.event || null, fromPage: !!req.fromPage, quote: !!req.quote });
     } finally {
       replyRequestBusy = false;
     }
@@ -7592,7 +7592,8 @@
     const mini = $('modal').querySelector('.mining-mini');
     if (mini && !miningStatus) mini.click();
     waitingReply = { text, opts: opts || {} };
-    toast(t('Your reply opens as soon as the post in progress is out.'), 'info');
+    toast(opts && opts.quote ? t('Your quote opens as soon as the post in progress is out.')
+      : t('Your reply opens as soon as the post in progress is out.'), 'info');
     if (waitingReplyTimer) return;
     waitingReplyTimer = setInterval(() => {
       if (postInProgress()) return;
@@ -7630,11 +7631,21 @@
     return null;
   }
 
-  async function openHandedReply(handed) {
-    if (!isReplyablePost(handed)) { toast(t('That isn’t a post you can reply to.'), 'error'); return false; }
+  // The post that was found, opened as what was asked for: a reply to it or, from Quote with
+  // Sidecar, a new note with it attached, handed over as the bell's Quote button does it.
+  function openFoundPost(ev, quote) {
+    const post = { id: ev.id, pubkey: ev.pubkey, kind: ev.kind, tags: ev.tags, content: ev.content };
+    // The post goes with it, so the quote can be made a reply from its own label.
+    if (quote) return openComposer('nostr:' + window.SidecarCore.replyTargetEntity(ev, NT.nip19), { quotePost: post });
+    return openComposer('', { replyTo: post });
+  }
+  const notAPost = (quote) => (quote ? t('That isn’t a post you can quote.') : t('That isn’t a post you can reply to.'));
+
+  async function openHandedReply(handed, quote) {
+    if (!isReplyablePost(handed)) { toast(notAPost(quote), 'error'); return false; }
     if (!$('modal-overlay').classList.contains('hidden')) closeModal();
     replyLoadingSheet = null;
-    await openComposer('', { replyTo: { id: handed.id, pubkey: handed.pubkey, kind: handed.kind, tags: handed.tags, content: handed.content } });
+    await openFoundPost(handed, quote);
     return true;
   }
 
@@ -7642,7 +7653,8 @@
     if (!(state && state.activePubkey)) { toast(t('Add an account first'), 'error'); return false; }
     if (postInProgress()) { replyAfterPost(text, opts); return false; }
     const handed = verifyHandedEvent(opts && opts.event);
-    if (handed) return openHandedReply(handed);
+    const quote = !!(opts && opts.quote);
+    if (handed) return openHandedReply(handed, quote);
     const trimmed = String(text || '').trim();
     const ref = window.SidecarCore.findPostRef(trimmed, NT)
       || (/^[0-9a-f]{64}$/i.test(trimmed) ? { id: trimmed.toLowerCase(), relays: [], author: null } : null);
@@ -7660,7 +7672,7 @@
     openModal((modal) => {
       modal.classList.add('compose-modal');
       modal.append(
-        h('h3', { textContent: t('Reply') }),
+        h('h3', { textContent: quote ? t('Quote') : t('Reply') }),
         h('div', { className: 'reply-target reply-loading', role: 'status' }, [line]),
         h('div', { className: 'actions' }, [close]),
       );
@@ -7677,13 +7689,13 @@
     // note (a client's feed page is addressed by its feed's own event), and a reply to one
     // of those is a comment on something nobody reads as a thread.
     if (!isReplyablePost(ev)) {
-      line.textContent = t('That isn’t a post you can reply to.');
+      line.textContent = notAPost(quote);
       close.textContent = t('Close');
       return false;
     }
     replyLoadingSheet = null;
     // The composer opens in the same sheet, in place, with no second opening.
-    await openComposer('', { replyTo: { id: ev.id, pubkey: ev.pubkey, kind: ev.kind, tags: ev.tags, content: ev.content } });
+    await openFoundPost(ev, quote);
     // Written in a tab instead (a preference), or held back: the sheet has nothing left to show.
     if ($('modal').querySelector('.reply-loading')) closeModal();
     return true;
@@ -19832,13 +19844,14 @@
   // WHAT A PREFILL BECOMES. The Quote button hands in the note's reference on a line of its
   // own; as a block under the field it shows the note being quoted rather than a line of
   // bech32, the same as a pasted one. Any other prefill is the words it always was.
-  function seedFrom(text) {
-    const quotes = quoteEntriesFromPaste(text, []);
+  // `post` is the quoted post itself, from Quote with Sidecar (core quoteEntryFor).
+  function seedFrom(text, post) {
+    const quotes = quoteEntriesFromPaste(text, []).map((m) => (post ? window.SidecarCore.quoteEntryFor(m.quote, post) : m));
     return quotes.length ? { text: '', media: quotes } : { text: text || '', media: [] };
   }
   // The quote a prefill carries, if it is one (the Quote button's), else null.
-  function quoteFrom(text) {
-    return seedFrom(text).media.find((m) => m && m.quote) || null;
+  function quoteFrom(text, post) {
+    return seedFrom(text, post).media.find((m) => m && m.quote) || null;
   }
 
   async function openComposer(initialText, opts) {
@@ -19878,8 +19891,8 @@
         // A Quote tap is handed over too, so the tab opens the note in a fresh draft and
         // sets aside the one it had (takeQuote), instead of the tap being lost behind
         // "already open"; the tab says what it did.
-        const quote = quoteFrom(initialText);
-        if (quote) chrome.runtime.sendMessage({ type: 'SIDECAR_COMPOSE_QUOTE', ref: quote.quote }).catch(() => {});
+        const quote = quoteFrom(initialText, opts && opts.quotePost);
+        if (quote) chrome.runtime.sendMessage({ type: 'SIDECAR_COMPOSE_QUOTE', ref: quote.quote, post: quote.post }).catch(() => {});
         // The Saved drafts shortcut: the tab shows its list, so it is a different thing to say.
         const wantList = !!(opts && opts.showDrafts);
         if (wantList) chrome.runtime.sendMessage({ type: 'SIDECAR_COMPOSE_OPEN', replyId: wantId, showDrafts: true }).catch(() => {});
@@ -19924,7 +19937,7 @@
         // EXCEPT A QUOTE, which is an explicit choice of note: it opens in a fresh note,
         // and the one in progress is set aside under Saved drafts (shelveNoteDraft) rather
         // than having the quote dropped into it or the tap dropped without a word.
-        const quote = quoteFrom(initialText);
+        const quote = quoteFrom(initialText, opts && opts.quotePost);
         if (quote && !(opts && opts.replyTo)) {
           const kept = draftHasWork(slot) ? shelveNoteDraft(all, dk, Date.now()) : null;
           all[dk] = { text: '', media: [quote], savedAt: Date.now() };
@@ -19989,7 +20002,7 @@
     // The end time is stored as a DURATION rather than a timestamp, because a draft
     // written on Monday and posted on Thursday should still run its full duration instead
     // of arriving three days spent. See pollEndsAtFor.
-    let draft = { ...seedFrom(initialText), replyTo, poll: null, sensitive: false };
+    let draft = { ...seedFrom(initialText, opts && opts.quotePost), replyTo, poll: null, sensitive: false };
     // EDITS COUNTED, WRITES COUNTED (see scheduleSave). Text handed in to start with (a share,
     // a quote) is not in the store yet, so it counts as an edit; a draft resumed from the
     // store does not.
@@ -20443,6 +20456,8 @@
         const slot = unshelveNoteDraft(all, pubkey, entry.key, Date.now());
         if (!slot) return;
         await call({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: all });
+        // A quote still open over a page is this same draft: it closes, or it would save its own copy back.
+        call({ type: 'SIDECAR_CLOSE_REPLY_OVERLAY_FOR_SLOT', note: entry.key.split('|n:')[1] }).catch(() => {});
         if (slot !== pubkey) { openLongformInTab('poll'); return; }
         target = null;
       }
@@ -20451,6 +20466,44 @@
       closeModal();
       if (wasReply) toast(t('Your reply is saved.'), 'info');
       openComposer('', { replyTo: target, resumeSaved: true });
+    }
+
+    // THE REPLY MADE A QUOTE, OR THE QUOTE A REPLY, from the label above the post. The draft
+    // moves to the slot of what it has become, and this composer closes for the one on that
+    // slot, the way picking a draft does. Not into a slot a tab is writing: its next autosave
+    // would write over what was moved in.
+    let closeAltEditorNow = () => {}; // the open editor's, set by showEditor
+    let switchingMode = false;
+    async function switchMode() {
+      if (switchingMode || postingNow) return;
+      switchingMode = true;
+      try {
+        const SC = window.SidecarCore;
+        closeAltEditorNow(); // its tail belongs to the draft that is moving
+        const post = SC.switchablePost(replyTo || (draft.media.find((m) => m && m.quote && m.post) || {}).post);
+        if (!post) return;
+        const toQuote = !!replyTo;
+        const open = await liveComposeTab();
+        if (open && !open.done && composeTabSlot(open, pubkey) === (toQuote ? pubkey : draftKey(pubkey, post))) {
+          toast(t('Your draft is already open in a tab'), 'info');
+          return;
+        }
+        await flushDraftNow();
+        // One left open over a page on the same reply would save its own copy back.
+        if (!toQuote) await call({ type: 'SIDECAR_CLOSE_REPLY_OVERLAY_FOR_SLOT', replyId: post.id }).catch(() => {});
+        const all = (await call({ type: 'SIDECAR_SECRET_GET', store: 'drafts' })) || {};
+        const res = toQuote
+          ? SC.replyToQuote(all, pubkey, draft, post, 'nostr:' + SC.replyTargetEntity(post, NT.nip19), Date.now())
+          : SC.quoteToReply(all, pubkey, dkey, draft, Date.now());
+        if (!res) return;
+        await call({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: all });
+        switchingDraft = true;
+        closeModal();
+        if (res.shelved) toast(t('Your draft is in Saved drafts.'), 'success');
+        await openComposer('', { replyTo: res.replyTo || null, resumeSaved: true, inPanel: true, returnTo: opts && opts.returnTo });
+      } catch (e) {
+        toast((e && e.message) || t('Something went wrong.'), 'error');
+      } finally { switchingMode = false; }
     }
 
     // What is being answered. Built fresh on each call rather than held as one node,
@@ -20468,7 +20521,7 @@
       const kind = isDevBuild() && (devKindEnabled || devKindForced) && devKind ? devKind : window.SidecarCore.replyKind(replyTo);
       replyKindEl.textContent = t('kind {{kind}}', { kind });
     }
-    function buildReplyBlock() {
+    function buildReplyBlock(canSwitch) {
       if (!replyTo) return null;
       const block = h('div', { className: 'reply-target' });
       // The picture has to come from _profileCache: _notifProfiles is NAME ONLY (see its
@@ -20505,7 +20558,11 @@
       makeMediaExpandable(block, body);
       replyKindEl = h('span', { className: 'reply-target-kind' });
       paintReplyKind();
-      block.append(h('div', { className: 'reply-target-label' }, [h('span', { textContent: t('Replying to') }), replyKindEl]), who, body);
+      block.append(h('div', { className: 'reply-target-label' }, [
+        canSwitch && window.SidecarCore.switchablePost(replyTo) && window.SidecarCore.replyTargetEntity(replyTo, NT.nip19)
+          ? window.SidecarCore.buildModeSwitch(t('Replying to'), t('Quote instead'), () => switchMode())
+          : h('span', { textContent: t('Replying to') }),
+        replyKindEl]), who, body);
 
       // READING THE REST OF WHAT YOU ARE ANSWERING.
       //
@@ -20987,6 +21044,7 @@
         return buildQuoteBlock(m.quote, {
           canUp: i > 0,
           canDown: i < draft.media.length - 1,
+          onReply: !replyTo && !draft.poll && window.SidecarCore.switchablePost(m.post) ? () => switchMode() : null,
           onUp: () => moveTo(-1),
           onDown: () => moveTo(1),
           onRemove: () => {
@@ -21256,6 +21314,7 @@
       // the tab gets the same one.
       let altRow = null;
       let altIndex = -1; // the slot the open row edits, so its own chip toggles it shut
+      closeAltEditorNow = () => closeAltEditor();
       function closeAltEditor(flush) {
         if (altRow) {
           // THE TAIL OF THE DESCRIPTION RIDES ALONG, unless the caller says the slot
@@ -21674,7 +21733,7 @@
       modal.append(
         h('h3', { textContent: replyTo ? t('Reply') : t('New note') }),
         author,
-        ...(replyTo ? [buildReplyBlock()] : []),
+        ...(replyTo ? [buildReplyBlock(true)] : []),
         ...(isDevBuild() && devKindEnabled ? [buildDevKindSelector()] : []),
         ...(isDevBuild() && devSilentEnabled ? [buildDevSilentTags()] : []),
         ...(isDevBuild() && devReplyEnabled && !replyTo ? [buildDevReplyTo()] : []),
@@ -21899,7 +21958,7 @@
         // The target you ARRIVED with, not the saved one: the Reply just tapped stays.
         postPubkey = pubkey;
         replyTo = (opts && opts.replyTo) || null;
-        draft = { ...seedFrom(initialText), replyTo, poll: null, sensitive: false };
+        draft = { ...seedFrom(initialText, opts && opts.quotePost), replyTo, poll: null, sensitive: false };
         if (window.SidecarCore.draftHasContent(draft)) editSeq++; // handed in, not yet stored
         showEditor();
       });

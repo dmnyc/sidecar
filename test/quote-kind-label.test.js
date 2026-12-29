@@ -125,5 +125,5 @@ test('a failed lookup leaves the kind empty, like the name', async () => {
 });
 
 test('the kind pairs with the icons at the row end, in css', () => {
-  assert.match(css, /\.quote-block \.reply-target-kind \{ margin-inline-start: auto; \}/);
+  assert.match(css, /\.quote-block \.reply-target-kind \{\s*margin-inline-start: auto;/);
 });

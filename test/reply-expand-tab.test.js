@@ -196,16 +196,16 @@ test('AN OPEN TAB IS TOLD TO SWITCH, BECAUSE IT CANNOT BE NAVIGATED', () => {
   // Validated on arrival as well as in the URL: a message is another way in.
   assert.match(page, /msg\.type === 'SIDECAR_COMPOSE_OPEN'\) \{\s*handleComposeOpen\(msg\);/);
   const handler = page.slice(page.indexOf('function handleComposeOpen('));
-  assert.match(handler.slice(0, 900), /\/\^\[0-9a-f\]\{64\}\$\/i\.test\(msg\.replyId\)/);
+  assert.match(handler.slice(0, 1700), /\/\^\[0-9a-f\]\{64\}\$\/i\.test\(msg\.replyId\)/);
   // The open draft is written back before the key moves, or the text on screen lands in
   // the slot it was not typed in.
   // Through switchToDraft, the one path a draft chip takes too.
-  assert.match(handler.slice(0, 900), /switchToDraft\(want\)/);
+  assert.match(handler.slice(0, 1700), /switchToDraft\(want\)/);
   const sw = page.slice(page.indexOf('async function switchToDraft'));
   assert.match(sw.slice(0, 900), /await flushDraft\(\);\s*replyId = want;[\s\S]*await reopenDraft\((?:\{ keepAccount \})?\);/);
   // And a message naming the draft already open does nothing.
   // (A tab on the poll's own draft is not on the note, so it switches.)
-  assert.match(handler.slice(0, 900), /if \(want === replyId && !pollSlot\) return;/);
+  assert.match(handler.slice(0, 1700), /if \(want === replyId && !pollSlot\) return;/);
 
   // replyId has to be reassignable for any of that to work.
   assert.match(page, /let replyId = \(\(\) => \{/);

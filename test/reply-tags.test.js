@@ -292,7 +292,7 @@ test('the reply context sits above the tabs, not inside a view', () => {
   const at = source.indexOf("h('h3', { textContent: replyTo ? t('Reply') : t('New note') })");
   assert.ok(at !== -1, 'the composer heading moved');
   const block = source.slice(at, at + 400);
-  const ctx = block.indexOf('buildReplyBlock()');
+  const ctx = block.indexOf('buildReplyBlock(true)');
   const tabs = block.indexOf('tabBar');
   assert.ok(ctx !== -1 && tabs !== -1, 'the append order moved');
   assert.ok(ctx < tabs, 'context must be appended before the tab bar');
@@ -315,7 +315,7 @@ test('the reply block is built fresh, not held as one node', () => {
   // of the editor and into the countdown, so going back would leave the editor bare.
   const fn = lift('function buildReplyBlock(');
   assert.match(fn, /const block = h\('div', \{ className: 'reply-target' \}\)/, 'a new node each call');
-  const editor = source.indexOf('...(replyTo ? [buildReplyBlock()] : [])');
+  const editor = source.indexOf('...(replyTo ? [buildReplyBlock(true)] : [])');
   assert.ok(editor !== -1, 'the editor pane must call the builder too');
 });
 
@@ -351,7 +351,7 @@ test('the reply block is built fresh, not held as one node', () => {
   // A DOM element lives in exactly one place. Reusing a single node would move it out
   // of the editor into the countdown, leaving the editor bare on the way back.
   assert.match(lift('function buildReplyBlock('), /const block = h\('div', \{ className: 'reply-target' \}\)/);
-  assert.ok(source.includes('...(replyTo ? [buildReplyBlock()] : [])'), 'the editor calls it too');
+  assert.ok(source.includes('...(replyTo ? [buildReplyBlock(true)] : [])'), 'the editor calls it too');
 });
 
 test('the review preview cannot be squashed to nothing', () => {

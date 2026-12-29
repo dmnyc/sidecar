@@ -2778,7 +2778,6 @@
   "Now playing status": "지금 재생 중 상태",
   "Shows what you play in Music and Radio as your public Nostr status. Stopping clears it; if the panel closes first, it expires on its own.": "음악과 라디오에서 재생 중인 항목을 공개 Nostr 상태로 보여 줘요. 중지하면 지워지고, 패널이 먼저 닫히면 저절로 만료돼요.",
   "Share what I’m playing": "재생 중인 항목 공유",
-  "Right-click a post on a Nostr client to reply as your active account. Drafts save to Sidecar either way.": "Nostr 클라이언트에서 게시물을 오른쪽 클릭하면 활성 계정으로 답글을 달 수 있어요. 어느 쪽이든 초안은 Sidecar에 저장돼요.",
   "Over the page": "페이지 위에",
   "In the side panel": "사이드 패널에서",
   "Off": "끄기",
@@ -2945,5 +2944,14 @@
   "Enlarge QR code": "QR 코드 확대",
   "Shrink QR code": "QR 코드 축소",
   "QR code of this npub": "이 npub의 QR 코드",
-  "QR code of this invoice": "이 인보이스의 QR 코드"
+  "QR code of this invoice": "이 인보이스의 QR 코드",
+  "Quote with Sidecar": "Sidecar로 인용",
+  "That isn’t a post you can quote.": "인용할 수 있는 게시물이 아닙니다.",
+  "Open Sidecar and unlock it to quote.": "인용하려면 Sidecar를 열고 잠금을 해제하세요.",
+  "Your quote opens as soon as the post in progress is out.": "진행 중인 게시물이 올라가는 대로 인용이 열립니다.",
+  "Finish the note open in the side panel first.": "먼저 사이드 패널에 열려 있는 노트를 마무리하세요.",
+  "Reply and quote": "답글 및 인용",
+  "Right-click a post on a Nostr client to reply to it or quote it as your active account. Drafts save to Sidecar either way.": "Nostr 클라이언트에서 게시물을 오른쪽 클릭하면 활성 계정으로 답글을 달거나 인용할 수 있어요. 어느 쪽이든 초안은 Sidecar에 저장돼요.",
+  "Quote instead": "대신 인용",
+  "Reply instead": "대신 답글"
 }

@@ -11,6 +11,10 @@ has entries, and that heading becomes the version heading when the release is cu
 
 ## [Unreleased]
 
+### Added
+- **Quote with Sidecar.** Under Reply with Sidecar in the right-click menu: it opens a new note with that post attached, over the page or in the side panel, whichever you chose for replies.
+- **Switch between a reply and a quote.** Tap “Replying to” or “Quoting” above the post to change one into the other. Your text, pictures and content warning stay.
+
 ### Changed
 - **A verified badge for confirmed Nostr addresses.** Once a domain confirms an address (NIP-05), a badge in your theme’s accent color follows it, where a green check did.
 

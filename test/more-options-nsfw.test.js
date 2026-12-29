@@ -38,7 +38,7 @@ test('both composers persist draft.sensitive across drafts and reset it on clear
     'sidepanel.js must persist draft.sensitive in saved drafts');
   assert.match(panel, /sensitive: !!saved\.sensitive/,
     'sidepanel.js must restore draft.sensitive on resumeFrom');
-  assert.match(panel, /let draft = \{ \.\.\.seedFrom\(initialText\), replyTo, poll: null, sensitive: false \};/,
+  assert.match(panel, /let draft = \{ \.\.\.seedFrom\(initialText, opts && opts\.quotePost\), replyTo, poll: null, sensitive: false \};/,
     'sidepanel.js must default draft.sensitive to false');
 });
 

@@ -2884,7 +2884,6 @@
   "Now playing status": "Şimdi çalıyor durumu",
   "Shows what you play in Music and Radio as your public Nostr status. Stopping clears it; if the panel closes first, it expires on its own.": "Müzik ve Radyo’da çaldığınız şeyi herkese açık Nostr durumunuz olarak gösterir. Durdurmak onu temizler; panel önce kapanırsa kendiliğinden sona erer.",
   "Share what I’m playing": "Çaldığım şeyi paylaş",
-  "Right-click a post on a Nostr client to reply as your active account. Drafts save to Sidecar either way.": "Etkin hesabınızla yanıtlamak için bir Nostr istemcisindeki gönderiye sağ tıklayın. Taslaklar her iki durumda da Sidecar’a kaydedilir.",
   "Over the page": "Sayfanın üzerinde",
   "In the side panel": "Yan panelde",
   "Off": "Kapalı",
@@ -3052,5 +3051,14 @@
   "Enlarge QR code": "QR kodunu büyüt",
   "Shrink QR code": "QR kodunu küçült",
   "QR code of this npub": "Bu npub’un QR kodu",
-  "QR code of this invoice": "Bu faturanın QR kodu"
+  "QR code of this invoice": "Bu faturanın QR kodu",
+  "Quote with Sidecar": "Sidecar ile alıntıla",
+  "That isn’t a post you can quote.": "Bu, alıntılayabileceğin bir gönderi değil.",
+  "Open Sidecar and unlock it to quote.": "Alıntılamak için Sidecar’ı açıp kilidini açın.",
+  "Your quote opens as soon as the post in progress is out.": "Alıntın, süren gönderi çıkar çıkmaz açılır.",
+  "Finish the note open in the side panel first.": "Önce yan panelde açık olan notu bitirin.",
+  "Reply and quote": "Yanıtla ve alıntıla",
+  "Right-click a post on a Nostr client to reply to it or quote it as your active account. Drafts save to Sidecar either way.": "Etkin hesabınızla yanıtlamak veya alıntılamak için bir Nostr istemcisindeki gönderiye sağ tıklayın. Taslaklar her iki durumda da Sidecar’a kaydedilir.",
+  "Quote instead": "Bunun yerine alıntıla",
+  "Reply instead": "Bunun yerine yanıtla"
 }

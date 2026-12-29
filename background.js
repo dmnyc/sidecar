@@ -4830,7 +4830,10 @@ function syncReplyLinkMenuForUrl(url, patternsPromise) {
     if (visible === _replyLinkMenuVisible) return;
     _replyLinkMenuVisible = visible;
     try {
-      chrome.contextMenus.update('sidecar-reply-link', { visible }, () => void chrome.runtime.lastError);
+      // Quote with Sidecar sits under Reply and is offered in the same places.
+      for (const id of ['sidecar-reply-link', 'sidecar-quote-link']) {
+        chrome.contextMenus.update(id, { visible }, () => void chrome.runtime.lastError);
+      }
     } catch (_) {}
   };
   if (!patternsPromise && typeof _replyPagePatternsCache !== 'undefined' && Array.isArray(_replyPagePatternsCache)) {
@@ -4860,7 +4863,9 @@ function refreshReplyPageMenu() {
   p.then((patterns) => {
     if (replyModePref === 'off') return;
     try {
-      chrome.contextMenus.update('sidecar-reply-page', { documentUrlPatterns: patterns }, () => void chrome.runtime.lastError);
+      for (const id of ['sidecar-reply-page', 'sidecar-quote-page']) {
+        chrome.contextMenus.update(id, { documentUrlPatterns: patterns }, () => void chrome.runtime.lastError);
+      }
     } catch (_) {}
     syncReplyLinkMenuForActiveTab(Promise.resolve(patterns));
   }).catch(() => {});
@@ -5024,6 +5029,10 @@ function sendTabTopMessage(tabId, msg, cb) {
     if (typeof cb === 'function') cb(undefined);
   }
 }
+// The slot of a note set aside, by its time (composer-core shelveNoteDraft): digits or nothing.
+function noteStamp(v) {
+  return typeof v === 'string' && /^\d{1,16}$/.test(v) ? v : null;
+}
 function hideOverlayInTab(tabId) {
   if (tabId == null) return;
   void overlayFrameDelete(tabId);
@@ -5035,6 +5044,9 @@ function hideOverlayInTab(tabId) {
 // sidebar only before anything is awaited. On an http(s) tab with the reply overlay
 // enabled, we resolve the clicked post and mount the overlay right above the open tab
 // (prompting to unlock first if Sidecar is locked, then opening the overlay right away).
+//
+// QUOTE WITH SIDECAR takes the same road with `quote` set: the post is found the same way, and
+// the composer opens a new note with it attached instead of a reply to it.
 function startReply(info, tab) {
   if (replyModePref === 'off') return;
   const openPanel = () => {
@@ -5043,7 +5055,9 @@ function startReply(info, tab) {
       else if (typeof browser !== 'undefined' && browser.sidebarAction) browser.sidebarAction.open().catch(() => {});
     } catch (_) {}
   };
-  const fromPage = info && info.menuItemId === 'sidecar-reply-page';
+  const item = String((info && info.menuItemId) || '');
+  const fromPage = item === 'sidecar-reply-page' || item === 'sidecar-quote-page';
+  const quote = item === 'sidecar-quote-page' || item === 'sidecar-quote-link';
   const linkUrl = String((info && info.linkUrl) || '');
   const mediaUrl = String((info && info.srcUrl) || '');
   const windowId = tab && tab.windowId != null ? tab.windowId : null;
@@ -5060,7 +5074,7 @@ function startReply(info, tab) {
   if (!wantOverlay) openPanel();
 
   const deliver = (text, event) => {
-    const request = { text: String(text || ''), event: event || null, fromPage, windowId, at: Date.now() };
+    const request = { text: String(text || ''), event: event || null, fromPage, quote, windowId, at: Date.now() };
     chrome.storage.session.set({ sidecar_reply_request: request }).then(() => {
       if (panelPort) { try { panelPort.postMessage({ type: 'SIDECAR_REPLY_REQUEST' }); } catch (_) {} }
     }).catch(() => {});
@@ -5114,10 +5128,10 @@ function startReply(info, tab) {
         return;
       }
       const token = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
-      await overlayPut(token, { tabId: tab.id, windowId, text: String(text || ''), event: event || null, fromPage, at: Date.now() });
+      await overlayPut(token, { tabId: tab.id, windowId, text: String(text || ''), event: event || null, fromPage, quote, at: Date.now() });
       const shown = await new Promise((resolve) => {
         const tmr = setTimeout(() => resolve(false), 1200);
-        sendTabTopMessage(tab.id, { type: 'SIDECAR_SHOW_REPLY_OVERLAY', token }, (resp) => {
+        sendTabTopMessage(tab.id, { type: 'SIDECAR_SHOW_REPLY_OVERLAY', token, quote }, (resp) => {
           const err = chrome.runtime.lastError;
           clearTimeout(tmr);
           resolve(!err && !!(resp && resp.ok));
@@ -5199,6 +5213,10 @@ function createPayMenu() {
         { id: 'sidecar-reply-link', title: t('Reply with Sidecar'), contexts: ['link'], targetUrlPatterns: REPLY_URL_PATTERNS },
         () => create({ id: 'sidecar-reply-link', title: t('Reply with Sidecar'), contexts: ['link'] })
       );
+      create(
+        { id: 'sidecar-quote-link', title: t('Quote with Sidecar'), contexts: ['link'], targetUrlPatterns: REPLY_URL_PATTERNS },
+        () => create({ id: 'sidecar-quote-link', title: t('Quote with Sidecar'), contexts: ['link'] })
+      );
       // Anywhere on a Nostr client page (feed cards, comments, replies, photos, videos,
       // selections) — scoped by documentUrlPatterns to known, paired, custom, and observed
       // Nostr client hosts so non-Nostr sites stay clean.
@@ -5211,6 +5229,12 @@ function createPayMenu() {
           create({
             id: 'sidecar-reply-page',
             title: t('Reply with Sidecar'),
+            contexts: ['page', 'link', 'image', 'video', 'selection'],
+            documentUrlPatterns: patterns,
+          });
+          create({
+            id: 'sidecar-quote-page',
+            title: t('Quote with Sidecar'),
             contexts: ['page', 'link', 'image', 'video', 'selection'],
             documentUrlPatterns: patterns,
           });
@@ -5325,19 +5349,25 @@ chrome.runtime.onStartup && chrome.runtime.onStartup.addListener(createPayMenu);
 // Firefox exposes contextMenus.onShown + refresh() for exact per-menu deduplication;
 // Chrome hides sidecar-reply-link whenever the active tab is already a Nostr client host
 // (where sidecar-reply-page covers page, link, image, video, and selection as one item).
+// Quote with Sidecar has the same two items and is hidden and shown with them.
 let _replyLinkHiddenByOnShown = false;
 function installReplyMenuDedup() {
   if (FIREFOX_MENUS) {
+    const showLinkItems = (visible) => {
+      for (const id of ['sidecar-reply-link', 'sidecar-quote-link']) {
+        try { Promise.resolve(FIREFOX_MENUS.update(id, { visible })).catch(() => {}); } catch (_) {}
+      }
+    };
     FIREFOX_MENUS.onShown.addListener((info) => {
       if (replyModePref === 'off') return;
       const ids = Array.isArray(info && info.menuIds) ? info.menuIds : [];
       if (ids.includes('sidecar-reply-page') && ids.includes('sidecar-reply-link')) {
         _replyLinkHiddenByOnShown = true;
-        try { Promise.resolve(FIREFOX_MENUS.update('sidecar-reply-link', { visible: false })).catch(() => {}); } catch (_) {}
+        showLinkItems(false);
         try { Promise.resolve(FIREFOX_MENUS.refresh()).catch(() => {}); } catch (_) {}
       } else if (_replyLinkHiddenByOnShown && !ids.includes('sidecar-reply-page')) {
         _replyLinkHiddenByOnShown = false;
-        try { Promise.resolve(FIREFOX_MENUS.update('sidecar-reply-link', { visible: true })).catch(() => {}); } catch (_) {}
+        showLinkItems(true);
         try { Promise.resolve(FIREFOX_MENUS.refresh()).catch(() => {}); } catch (_) {}
       }
     });
@@ -5345,7 +5375,7 @@ function installReplyMenuDedup() {
       FIREFOX_MENUS.onHidden.addListener(() => {
         if (replyModePref === 'off' || !_replyLinkHiddenByOnShown) return;
         _replyLinkHiddenByOnShown = false;
-        try { Promise.resolve(FIREFOX_MENUS.update('sidecar-reply-link', { visible: true })).catch(() => {}); } catch (_) {}
+        showLinkItems(true);
       });
     }
     return;
@@ -5397,7 +5427,7 @@ chrome.contextMenus &&
       startHighlight(info, tab);
       return;
     }
-    if (info.menuItemId === 'sidecar-reply-link' || info.menuItemId === 'sidecar-reply-page') {
+    if (['sidecar-reply-link', 'sidecar-reply-page', 'sidecar-quote-link', 'sidecar-quote-page'].includes(info.menuItemId)) {
       startReply(info, tab);
       return;
     }
@@ -6724,9 +6754,10 @@ async function handleControl(message, sender, sendResponse) {
           frameId: sender.frameId || 0,
           documentId: sender.documentId || null,
           replyId: null,
+          note: null,
           at: Date.now(),
         });
-        result = { text: rec.text || '', event: rec.event || null, fromPage: !!rec.fromPage };
+        result = { text: rec.text || '', event: rec.event || null, fromPage: !!rec.fromPage, quote: !!rec.quote };
         break;
       }
       case 'SIDECAR_REGISTER_REPLY_OVERLAY_SLOT': {
@@ -6737,6 +6768,7 @@ async function handleControl(message, sender, sendResponse) {
           ? message.replyId.toLowerCase() : null;
         if (entry && entry.frameId === (sender.frameId || 0)) {
           entry.replyId = rid;
+          entry.note = noteStamp(message.note);
           await overlayFramesSave();
         }
         result = true;
@@ -6756,7 +6788,10 @@ async function handleControl(message, sender, sendResponse) {
         const rid = typeof message.replyId === 'string' && /^[0-9a-f]{64}$/i.test(message.replyId)
           ? message.replyId.toLowerCase() : null;
         const showDrafts = message.showDrafts === true;
-        const url = chrome.runtime.getURL('compose.html') + (showDrafts ? '#drafts' : rid ? '?reply=' + rid : '');
+        // A quote written over the page is a note set aside; the tab brings it into the note slot.
+        const note = noteStamp(message.note);
+        const url = chrome.runtime.getURL('compose.html')
+          + (showDrafts ? '#drafts' : rid ? '?reply=' + rid : note ? '?note=' + note : '');
         let opened = false;
         if (chrome.runtime && typeof chrome.runtime.getContexts === 'function') {
           const base = chrome.runtime.getURL('compose.html');
@@ -6779,7 +6814,7 @@ async function handleControl(message, sender, sendResponse) {
             if (into != null && chrome.windows && chrome.windows.update) {
               try { await chrome.windows.update(into, { focused: true }); } catch (_) {}
             }
-            try { chrome.runtime.sendMessage({ type: 'SIDECAR_COMPOSE_OPEN', replyId: rid, showDrafts, reload: true }, () => void chrome.runtime.lastError); } catch (_) {}
+            try { chrome.runtime.sendMessage({ type: 'SIDECAR_COMPOSE_OPEN', replyId: rid, note, showDrafts, reload: true }, () => void chrome.runtime.lastError); } catch (_) {}
             opened = true;
           }
         }
@@ -6795,10 +6830,11 @@ async function handleControl(message, sender, sendResponse) {
       case 'SIDECAR_CLOSE_REPLY_OVERLAY_FOR_SLOT': {
         const want = typeof message.replyId === 'string' && /^[0-9a-f]{64}$/i.test(message.replyId)
           ? message.replyId.toLowerCase() : null;
-        if (want) {
+        const wantNote = noteStamp(message.note);
+        if (want || wantNote) {
           if (!overlayFramesHydrated) await overlayFramesLoad();
           for (const [tid, entry] of [...activeOverlayFrames.entries()]) {
-            if (entry && entry.replyId === want) hideOverlayInTab(tid);
+            if (entry && ((want && entry.replyId === want) || (wantNote && entry.note === wantNote))) hideOverlayInTab(tid);
           }
         }
         result = true;
