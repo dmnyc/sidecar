@@ -14,6 +14,7 @@ has entries, and that heading becomes the version heading when the release is cu
 ### Added
 - **Quote with Sidecar.** Under Reply with Sidecar in the right-click menu: it opens a new note with that post attached, over the page or in the side panel, whichever you chose for replies.
 - **Switch between a reply and a quote.** Tap Quote instead or Reply instead under the post to change one into the other. Your text, pictures and content warning stay.
+- **Say thanks for a zap.** Zaps in the bell have a heart now: pick an emoji and the person who zapped you gets it as a reaction, like any other. Not on anonymous zaps.
 
 ### Changed
 - **A verified badge for confirmed Nostr addresses.** Once a domain confirms an address (NIP-05), a badge in your theme’s accent color follows it, where a green check did.

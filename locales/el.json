@@ -3060,5 +3060,6 @@
   "Reply and quote": "Απάντηση και παράθεση",
   "Right-click a post on a Nostr client to reply to it or quote it as your active account. Drafts save to Sidecar either way.": "Κάντε δεξί κλικ σε μια ανάρτηση σε μια εφαρμογή-πελάτη Nostr για να απαντήσετε ή να την παραθέσετε με τον ενεργό λογαριασμό σας. Τα πρόχειρα αποθηκεύονται στο Sidecar σε κάθε περίπτωση.",
   "Quote instead": "Παράθεση αντ’ αυτού",
-  "Reply instead": "Απάντηση αντ’ αυτού"
+  "Reply instead": "Απάντηση αντ’ αυτού",
+  "reacted to your zap": "αντέδρασε στο zap σας"
 }

@@ -3060,5 +3060,6 @@
   "Reply and quote": "Antworten und zitieren",
   "Right-click a post on a Nostr client to reply to it or quote it as your active account. Drafts save to Sidecar either way.": "Klicke in einem Nostr-Client mit der rechten Maustaste auf einen Beitrag, um mit deinem aktiven Konto darauf zu antworten oder ihn zu zitieren. Entwürfe werden in jedem Fall in Sidecar gespeichert.",
   "Quote instead": "Stattdessen zitieren",
-  "Reply instead": "Stattdessen antworten"
+  "Reply instead": "Stattdessen antworten",
+  "reacted to your zap": "hat auf deinen Zap reagiert"
 }

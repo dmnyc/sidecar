@@ -3488,5 +3488,6 @@
   "Reply and quote": "الرد والاقتباس",
   "Right-click a post on a Nostr client to reply to it or quote it as your active account. Drafts save to Sidecar either way.": "انقر بزر الماوس الأيمن على منشور في عميل Nostr للرد عليه أو اقتباسه بحسابك النشط. تُحفظ المسودات في Sidecar في الحالتين.",
   "Quote instead": "اقتباس بدلًا من ذلك",
-  "Reply instead": "رد بدلًا من ذلك"
+  "Reply instead": "رد بدلًا من ذلك",
+  "reacted to your zap": "تفاعل مع الـ Zap الخاص بك"
 }

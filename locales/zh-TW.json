@@ -2953,5 +2953,6 @@
   "Reply and quote": "回覆與引用",
   "Right-click a post on a Nostr client to reply to it or quote it as your active account. Drafts save to Sidecar either way.": "在 Nostr 用戶端的貼文上按一下右鍵，即可以使用中的帳號回覆或引用。無論哪種方式，草稿都會儲存到 Sidecar。",
   "Quote instead": "改為引用",
-  "Reply instead": "改為回覆"
+  "Reply instead": "改為回覆",
+  "reacted to your zap": "對您的 Zap 做出了回應"
 }

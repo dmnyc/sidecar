@@ -11,7 +11,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'sidepanel.js'), 'utf8');
-const start = source.indexOf("      const wrap = h('div', { className: 'notif-act-wrap' }");
+const start = source.indexOf("      const wrap = h('div', { className: 'notif-act-wrap' }", source.indexOf('function buildActions('));
 const tail = source.slice(start, source.indexOf('return wrap;', start) + 'return wrap;'.length);
 
 function build() {
