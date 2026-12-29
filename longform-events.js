@@ -203,6 +203,34 @@
   const oneLine = (v) => text(v).replace(/\s*\n\s*/g, ' ');
   const isHttp = (v) => /^https?:\/\/\S+$/i.test(v || '');
 
+  // WHAT ANOTHER APP PUT IN ITS DRAFT THAT NO FIELD HERE HOLDS (`keep`, from longformDraft) goes
+  // back as it came: which published recipe it updates, the exact copy of the text Zap Cooking
+  // reads first, anything added since this was written.
+  function withKept(ev, keep) {
+    if (!keep) return ev;
+    const urls = new Set(ev.tags.filter((tg) => tg[0] === 'imeta').flatMap((tg) => tg.slice(1)).filter((x) => /^url /.test(x)));
+    const tags = (keep.tags || []).filter((tg) => tg[0] !== 'imeta' || !tg.some((x) => urls.has(x)));
+    return { ...ev, ...(keep.pubkey ? { pubkey: keep.pubkey } : {}), tags: [...ev.tags, ...tags] };
+  }
+  // The text as the other app wrote it, while the form still says the same. Written again from
+  // the form it would lose where a section stood that has no field here.
+  function keptContent(rec, content) {
+    if (typeof content !== 'string') return null;
+    const s = recipeSections(content);
+    const list = (v) => (v || []).map(oneLine).filter(Boolean).join('\n');
+    const same = text(rec.summary) === s.summary && text(rec.notes) === s.notes
+      && list(rec.ingredients) === list(s.ingredients) && list(rec.directions) === list(s.directions)
+      && ['prep', 'cook', 'servings'].every((k) => !s[k] || text(rec[k]) === s[k])
+      && (!s.source || sourceUrl(rec.source) === sourceUrl(s.source));
+    return same ? content : null;
+  }
+  // A draft that updates a recipe Zap Cooking already published: `d` is its address. The form
+  // here only publishes new ones.
+  function updatesPublished(rec) {
+    const has = (name) => ((rec && rec.keep && rec.keep.tags) || []).some((tg) => tg[0] === name && tg[1]);
+    return has('d') && (has('published_at') || has('zapcooking-exact'));
+  }
+
   function recipeDraftEvent(rec, now, extra) {
     const parts = [];
     if (text(rec.summary)) parts.push(text(rec.summary), '');
@@ -220,7 +248,8 @@
     if (text(rec.prep)) tags.push(['preptime', text(rec.prep)]);
     if (text(rec.cook)) tags.push(['cooktime', text(rec.cook)]);
     if (text(rec.servings)) tags.push(['servings', text(rec.servings)]);
-    return { kind: KIND, created_at: now, tags: [...tags, ...(extra || [])], content: parts.join('\n') };
+    const kept = keptContent(rec, rec.keep && rec.keep.content);
+    return withKept({ kind: KIND, created_at: now, tags: [...tags, ...(extra || [])], content: kept == null ? parts.join('\n') : kept }, rec.keep);
   }
 
   // An article being edited keeps the address it replaces and its first date, so continuing it
@@ -232,7 +261,7 @@
     if ((art.cover || [])[0]) tags.push(['image', art.cover[0].url]);
     for (const x of art.topics || []) if (text(x)) tags.push(['t', text(x)]);
     if (art.editOf) tags.push(['d', art.editOf], ['published_at', String(art.editPublishedAt || '')]);
-    return { kind: KIND, created_at: now, tags: [...tags, ...(extra || [])], content: String(art.body || '') };
+    return withKept({ kind: KIND, created_at: now, tags: [...tags, ...(extra || [])], content: String(art.body || '') }, art.keep);
   }
 
   // The pictures named by `image` tags, each with what its imeta says of it.
@@ -304,10 +333,20 @@
     const recipe = type === 'recipe' || (type !== 'article'
       && (topics.some((x) => CAT.test(x) || x === RECIPE_TAG || x === 'nostrcooking') || /^##\s+ingredients/im.test(ev.content)));
     const pics = picturesOf(tags);
+    // The tags no field below reads (withKept). `client` is whoever saves it.
+    const keepOf = (known, usedTopic) => {
+      const rest = ev.tags.filter((tg) => Array.isArray(tg) && tg.length && tg.every((x) => typeof x === 'string')
+        && !(tg[0] === 't' ? usedTopic(tg[1] || '')
+          : tg[0] === 'imeta' ? pics.some((p) => tg.includes('url ' + p.url))
+            : ['title', 'summary', 'image', 'client', ...known].includes(tg[0])));
+      const pubkey = rest.some((tg) => tg[0] === 'd') && /^[0-9a-f]{64}$/.test(ev.pubkey || '') ? ev.pubkey : '';
+      return { ...(rest.length ? { tags: rest } : {}), ...(pubkey ? { pubkey } : {}) };
+    };
+    const kept = (draft, keep) => (Object.keys(keep).length ? { ...draft, keep } : draft);
     if (recipe) {
       const s = recipeSections(ev.content);
       const title = one('title');
-      return { kind: 'recipe', draft: {
+      const draft = {
         title, summary: s.summary || one('summary'), photos: pics, notes: s.notes,
         prep: one('preptime') || s.prep, cook: one('cooktime') || s.cook, servings: one('servings') || s.servings,
         ingredients: s.ingredients, directions: s.directions,
@@ -315,14 +354,17 @@
         categories: [...new Set(topics.filter((x) => CAT.test(x)).map((x) => x.replace(CAT, '').trim())
           .filter((x) => x && (tagSlug(x) !== tagSlug(title) || !topics.includes(RECIPE_TAG))))],
         source: sourceUrl(one('r')) || sourceUrl(s.source),
-      } };
+      };
+      const keep = keepOf(['preptime', 'cooktime', 'servings', ...(sourceUrl(one('r')) ? ['r'] : [])], (x) => CAT.test(x));
+      if (recipeDraftEvent(draft, 0).content !== ev.content) keep.content = ev.content;
+      return { kind: 'recipe', draft: kept(draft, keep) };
     }
     const editOf = one('published_at') ? one('d') : '';
-    return { kind: 'article', draft: {
+    return { kind: 'article', draft: kept({
       title: one('title'), summary: one('summary'), cover: pics.slice(0, 1),
       topics: [...new Set(topics.filter((x) => x !== 'zapreads'))], body: ev.content,
       editOf, editPublishedAt: editOf ? one('published_at') : '',
-    } };
+    }, keepOf(editOf ? ['d', 'published_at'] : [], (x) => x !== 'zapreads')) };
   }
 
   function longformHasContent(d) {
@@ -331,7 +373,7 @@
   }
 
   const api = {
-    recipeDraftEvent, articleDraftEvent, longformDraft, longformHasContent,
+    recipeDraftEvent, articleDraftEvent, longformDraft, longformHasContent, updatesPublished,
     KIND, RECIPE_TAG, articleIdentifier, recipeIdentifier, tagSlug, recipeTag, sourceUrl, recipeMarkdown,
     articleTemplate, recipeTemplate, eventBytes, nextIdentifier, articleFromEvent,
   };

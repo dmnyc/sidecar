@@ -205,3 +205,49 @@ test('a note written back as a recipe by another app opens as a note, and saving
     assert.deepEqual(x.errors, []);
   } finally { x.close(); }
 });
+
+test('a draft that updates a published recipe says so, cannot go out as a second one, and keeps its address', opts, async (t) => {
+  const s = await start(t);
+  if (!s) return;
+  const { x, enc, dec, stored, latest } = s;
+  try {
+    const now = Math.floor(Date.now() / 1000);
+    const theirs = [['published_at', '1700000000'], ['d', 'plum-cake-x1'], ['zapcooking-exact', '{"otherSections":[]}', 'ab'.repeat(32)]];
+    x.put({ kind: 31234, created_at: now - 50, tags: [['d', 'draft_pub'], ['k', '30023'], ['draft-type', 'recipe']],
+      content: enc(JSON.stringify({ kind: 30023, pubkey: x.me, created_at: now, content: 'Quick.\n\n## Ingredients\n- plums\n\n## Directions\n1. Bake.\n',
+        tags: [...theirs, ['title', 'Plum Cake'], ['image', 'https://example.com/p.jpg'], ['t', 'zapcooking-cake']] })) }, 'me');
+    const tab = await openCompose(x);
+    const note = `(() => { const n = document.querySelector('.lf-rec-note'); return !!n && n.offsetHeight > 0; })()`;
+    const post = `document.getElementById('compose-post').disabled`;
+    await until(() => tab.evaluate(click('.compose-drafts-btn:not(.hidden)')));
+    await until(() => tab.evaluate(click('#compose-drafts-pane .relay-drafts-btn')));
+    await until(() => tab.evaluate(`!!${row('.relay-drafts', 'Plum Cake')}`));
+    await tab.evaluate(`${row('.relay-drafts', 'Plum Cake')}.querySelector('.saved-draft-open').click()`);
+    await until(async () => (await tab.evaluate(titleNow)) === 'Plum Cake');
+    await until(() => tab.evaluate(note));
+    assert.equal(await tab.evaluate(`document.querySelector('.lf-missing') ? document.querySelector('.lf-missing').offsetHeight : 0`), 0, 'nothing else is what holds it');
+    assert.equal(await tab.evaluate(post), true);
+    if (SHOTS) for (const width of [320, 390, 1280]) await tab.screenshot(path.join(SHOTS, `published-${width}.png`), { width, height: 800 });
+
+    // Written on, saved by the form, then to the relays: the details go back with it.
+    await tab.evaluate(`(() => { const e = document.querySelector('.lf-recipe .lf-title'); e.focus(); e.select(); document.execCommand('insertText', false, 'Plum Cake, better'); })()`);
+    await until(async () => (await stored()).recipe.title === 'Plum Cake, better');
+    assert.deepEqual((await stored()).recipe.keep.tags, theirs);
+    assert.deepEqual([await tab.evaluate(note), await tab.evaluate(post)], [true, true]);
+    await tab.evaluate(click('.compose-drafts-btn'));
+    await until(() => tab.evaluate(`!!${row('.lf-saved-drafts', 'Plum Cake, better')}`));
+    const before = latest('draft_pub').created_at;
+    await tab.evaluate(`${row('.lf-saved-drafts', 'Plum Cake, better')}.querySelector('.saved-draft-cloud').click()`);
+    const inner = JSON.parse(dec((await until(() => { const e = latest('draft_pub'); return e.created_at > before && e; })).content));
+    for (const tg of theirs) assert.ok(inner.tags.some((y) => JSON.stringify(y) === JSON.stringify(tg)), tg[0]);
+    assert.equal(inner.pubkey, x.me);
+
+    // Another recipe in the form is not held back by it.
+    await tab.evaluate(`${row('.lf-saved-drafts', 'Creamy Parmesan Dip')}.querySelector('.saved-draft-open').click()`);
+    await until(async () => (await tab.evaluate(titleNow)) === 'Creamy Parmesan Dip');
+    assert.equal(await tab.evaluate(note), false);
+    assert.equal((await stored()).recipe.keep, undefined);
+    await tab.close();
+    assert.deepEqual(x.errors, []);
+  } finally { x.close(); }
+});

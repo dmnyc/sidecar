@@ -3061,5 +3061,6 @@
   "Right-click a post on a Nostr client to reply to it or quote it as your active account. Drafts save to Sidecar either way.": "Kattintson jobb gombbal egy bejegyzésre egy Nostr-kliensben, hogy az aktív fiókjával válaszoljon rá vagy idézze. A piszkozatok így is, úgy is a Sidecarba mentődnek.",
   "Quote instead": "Inkább idézés",
   "Reply instead": "Inkább válasz",
-  "reacted to your zap": "reagált a zapjára"
+  "reacted to your zap": "reagált a zapjára",
+  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Ez a recept már megjelent. Mentsd ezt a piszkozatot a reléidre, majd frissítsd a receptet a Zap Cookingban."
 }

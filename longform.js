@@ -1256,7 +1256,13 @@
   recWriteTab.addEventListener('click', () => { showRecipeTab(false); recTitle.focus(); });
   recPreviewTab.addEventListener('click', () => showRecipeTab(true));
 
+  // Over the form while its draft updates a recipe that is already out (EV.updatesPublished):
+  // published from here it would be a second copy, so Review stays off.
+  const recElsewhere = () => EV.updatesPublished(kept.recipe);
+  const recNote = h('div', { className: 'lf-edit-note lf-rec-note hidden' }, [
+    h('p', { className: 'lf-edit-text', textContent: t('This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.') })]);
   const recWrite = h('div', { className: 'lf-recipe-write' }, [
+    recNote,
     recTitle,
     recPhotos.el,
     field(t('Summary'), recSummary),
@@ -1319,6 +1325,7 @@
   function updateMissing() {
     const miss = state.mode === 'recipe' ? recipeMissing() : state.mode === 'article' ? articleMissing()
       : [];
+    recNote.classList.toggle('hidden', !recElsewhere());
     missingNote.classList.toggle('hidden', !miss.length);
     missingNote.textContent = miss.length ? t('Still needed: {{list}}', { list: listOf(miss) }) : '';
     if (typeof labelPost === 'function') labelPost();
@@ -1369,7 +1376,9 @@
     const now = Date.now();
     // A draft's time moves only when it is the one being written.
     const was = all[owner] || {};
-    const relay = (k) => (was[k] && was[k].relay && !unpoint.has(k) ? { relay: was[k].relay } : {});
+    // What came with a draft from another app stays with it as well (`keep`, longform-events.js).
+    const relay = (k) => (was[k] && !unpoint.has(k)
+      ? { ...(was[k].relay ? { relay: was[k].relay } : {}), ...(was[k].keep ? { keep: was[k].keep } : {}) } : {});
     if (hasArticle()) mine.article = { ...plain(art), ...relay('article'), savedAt: state.mode === 'article' || !art.savedAt ? (art.savedAt = now) : art.savedAt };
     if (hasRecipe()) mine.recipe = { ...plain(rec), ...relay('recipe'), savedAt: state.mode === 'recipe' || !rec.savedAt ? (rec.savedAt = now) : rec.savedAt };
     // A thread's draft from a build that wrote threads (dev/threads) is kept as it was, for
@@ -1380,6 +1389,7 @@
     await call({ type: 'SIDECAR_SECRET_SET', store: 'longform', value: all });
     unpoint.clear();
     kept = mine;
+    updateMissing();
   }
   function paintSaved(st, locked) { SC.paintSavedState(savedNote, st, !!locked); }
   // The http link offer (formTexts, below): built before anything can call scheduleSave.
@@ -1587,7 +1597,7 @@
   const EV = window.SidecarLongformEvents;
   const P = () => window.SidecarComposePublish;
   let publishing = false;
-  const ready = () => (state.mode === 'article' ? !articleMissing().length : state.mode === 'recipe' ? !recipeMissing().length
+  const ready = () => (state.mode === 'article' ? !articleMissing().length : state.mode === 'recipe' ? !recipeMissing().length && !recElsewhere()
     : false);
   function labelPost() {
     if (state.mode === 'note') return;

@@ -2954,5 +2954,6 @@
   "Right-click a post on a Nostr client to reply to it or quote it as your active account. Drafts save to Sidecar either way.": "Nostrクライアントで投稿を右クリックすると、アクティブなアカウントで返信や引用ができます。どの方法でも下書きはSidecarに保存されます。",
   "Quote instead": "代わりに引用",
   "Reply instead": "代わりに返信",
-  "reacted to your zap": "あなたのZapにリアクションしました"
+  "reacted to your zap": "あなたのZapにリアクションしました",
+  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "このレシピはすでに公開されています。この下書きをリレーに保存してから、Zap Cookingで更新してください。"
 }
