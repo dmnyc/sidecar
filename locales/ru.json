@@ -3274,5 +3274,6 @@
   "Reply and quote": "Ответы и цитаты",
   "Right-click a post on a Nostr client to reply to it or quote it as your active account. Drafts save to Sidecar either way.": "Щёлкните правой кнопкой по публикации в клиенте Nostr, чтобы ответить на неё или процитировать её от имени активного аккаунта. Черновики в любом случае сохраняются в Sidecar.",
   "Quote instead": "Лучше процитировать",
-  "Reply instead": "Лучше ответить"
+  "Reply instead": "Лучше ответить",
+  "reacted to your zap": "реакция на ваш zap"
 }

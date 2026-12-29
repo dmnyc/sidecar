@@ -135,7 +135,7 @@ test('the store is capped, dropping the least used and never the one just sent',
 test('the React flow counts on the tap and takes it back if the reaction fails', () => {
   const at = source.indexOf('async function reactToEvent(');
   const block = source.slice(at, source.indexOf('// A REPOST (NIP-18)', at));
-  assert.match(block, /const quickRow = rankQuickReactions\(await loadReactionUse\(state\.activePubkey\)\);/);
+  assert.match(block, /const ranked = rankQuickReactions\(await loadReactionUse\(state\.activePubkey\)\);/);
   const counted = block.indexOf('const counted = noteReactionUse(who, ch);');
   const sent = block.indexOf('await publishReaction(ev, ch);');
   assert.ok(counted > 0 && sent > counted, 'counted before the publish, so the next picker has it');

@@ -254,7 +254,7 @@ test('reply is offered on notes and comments only', () => {
   assert.match(block, /const isNoteLike = ev\.kind === 1 \|\| ev\.kind === WEB_COMMENT_KIND;/);
   assert.match(block, /if \(isNoteLike\) \{\s*const stopAct/,
     'the reply/react/zap row is no longer gated on the kind');
-  assert.match(block, /const targetId = isNoteLike \? '' : notifTargetId\(ev\)/,
+  assert.match(block, /const targetId = isNoteLike \? '' : isZapThanks\(ev\) \? '' : notifTargetId\(ev\)/,
     'a reaction, repost or zap no longer resolves the note it is about');
 });
 
@@ -267,7 +267,9 @@ test('NOTHING IN AN EXPANDED ROW ALSO FOLLOWS THE ROW LINK', () => {
   assert.match(fn, /const stop = \(e\) => \{ e\.preventDefault\(\); e\.stopPropagation\(\); \};/,
     'the one-shot click guard for expanded controls is gone');
   const actions = lift('function buildActions(');
-  for (const control of ['replyBtn', 'reactBtn', 'zapBtn']) {
+  assert.match(lift('function buildReactBtn('), /reactBtn\.addEventListener\('click', \(e\) => \{\s*e\.preventDefault\(\);\s*e\.stopPropagation\(\);/,
+    'reactBtn does not stop the row link');
+  for (const control of ['replyBtn', 'zapBtn']) {
     const at = actions.indexOf(control + ".addEventListener('click'");
     assert.ok(at !== -1, control + ' lost its handler');
     assert.match(actions.slice(at, at + 120), /stop\(e\)/, control + ' does not stop the row link');

@@ -8883,7 +8883,7 @@
       // What a reaction draws is decided in reactionDisplay, shared with the
       // your-reactions chip so the two surfaces cannot drift apart.
       const d = reactionDisplay(ev);
-      return { glyph: d.glyph, text: t('reacted to your note'), emojiUrl: d.emojiUrl || '' };
+      return { glyph: d.glyph, text: isZapThanks(ev) ? t('reacted to your zap') : t('reacted to your note'), emojiUrl: d.emojiUrl || '' };
     }
     // Direct replies belong to the parent author, even when someone else owns
     // the root thread. Extra p tags can be mentions, so prefer the parent event
@@ -8962,6 +8962,30 @@
     return NT.nip19.naddrEncode({ kind, pubkey: pk, identifier: rest.join(':'), relays });
   }
 
+  // THANKS FOR A ZAP: a reaction to its receipt. Who it is for: the zapper, never the
+  // receipt's own author, which is a wallet service. '' where there is nobody to thank: a zap
+  // of your own, one sent anonymously (its request is signed by a throwaway key), or a
+  // receipt whose request cannot be read.
+  function zapThanksTo(ev, own) {
+    if (!ev || ev.kind !== 9735) return '';
+    let req = null;
+    try { req = JSON.parse((ev.tags.find((tg) => tg[0] === 'description') || [])[1]); } catch (_) { return ''; }
+    if (!req || !Array.isArray(req.tags) || req.tags.some((tg) => tg && tg[0] === 'anon')) return '';
+    const who = zapSender(ev);
+    return /^[0-9a-f]{64}$/.test(who || '') && who !== ev.pubkey && who !== own ? who : '';
+  }
+  // The other end of it: someone's reaction to a zap you sent.
+  const isZapThanks = (ev) => !!ev && ev.kind === 7 && (ev.tags || []).some((tg) => tg[0] === 'k' && tg[1] === '9735');
+  // Where a receipt can be found: the relays its request asked for, one this account reads
+  // first, since that is where it came from. A client cannot show thanks for a zap it cannot find.
+  async function zapReceiptHint(ev) {
+    let asked = [];
+    try { asked = JSON.parse(ev.tags.find((tg) => tg[0] === 'description')[1]).tags.find((tg) => tg[0] === 'relays').slice(1); } catch (_) { /* names none */ }
+    asked = asked.filter((u) => typeof u === 'string' && /^wss:\/\/[^\s"'<>\\]{1,200}$/i.test(u));
+    const mine = new Set(await inboxRelays(state.activePubkey).catch(() => []));
+    return asked.find((u) => mine.has(normalizeRelay(u))) || asked[0] || [...mine].find((u) => /^wss:/.test(u)) || '';
+  }
+
   // Resolve where a notification should open, as a full client URL — always
   // something the client can actually render. A reply/mention opens the note
   // itself; a reaction/repost/zap opens the note (or article) it refers to.
@@ -8978,6 +9002,9 @@
       if (ev.kind === 1 || ev.kind === WEB_COMMENT_KIND) {
         return client.url(NT.nip19.neventEncode({ id: ev.id, author: ev.pubkey, relays: [] }));
       }
+
+      // Thanks for a zap points at a receipt, which no client opens as a post: the person.
+      if (isZapThanks(ev)) return client.profile(NT.nip19.npubEncode(ev.pubkey));
 
       let tags = ev.tags;
       let zapper = '';
@@ -9191,6 +9218,7 @@
   // A short row of the ones people actually reach for, above the grid. Same idea as the
   // zap presets: most reactions are one of a handful, and making those a single tap is
   // worth more than making them findable.
+  const ZAP_THANKS = ['🙏', '🧡', '⚡'];
   const QUICK_REACTIONS = ['❤️', '🔥', '👍', '😂', '🙌', '🤙', '😮', '🫡'];
 
   // THE ROW LEARNS. Those eight are where everyone starts; after that, every reaction you
@@ -9414,11 +9442,17 @@
   // is being reacted to and whose it is; k carries the target's kind, which lets a
   // client filter reactions without fetching the note.
   // NIP-25 asks for a relay hint and the author on the e tag, and a relay hint on the p.
+  //
+  // A ZAP RECEIPT is the exception: its author is a wallet service, so the p tag names the
+  // zapper, whose thanks this is, and the e tag's relay is one that holds the receipt.
   async function publishReaction(target, emoji) {
-    const hint = await authorRelayHint(target.pubkey);
+    const isZap = target.kind === 9735;
+    const to = isZap ? zapThanksTo(target, state.activePubkey) : target.pubkey;
+    if (!to) throw new Error(t('Something went wrong.'));
+    const hint = await authorRelayHint(to);
     const tags = [
-      ['e', target.id, hint, target.pubkey],
-      hint ? ['p', target.pubkey, hint] : ['p', target.pubkey],
+      ['e', target.id, isZap ? await zapReceiptHint(target) : hint, target.pubkey],
+      hint ? ['p', to, hint] : ['p', to],
       ['k', String(target.kind)],
     ];
     // Read here rather than closed over: there is no panel-wide settings object, and the
@@ -9438,7 +9472,18 @@
     // account that changed underneath it would be published as the wrong identity.
     const signed = await call({ type: 'SIDECAR_OWNER_SIGN', event, expectedPubkey: state.activePubkey });
     await publishSigned(signed);
+    if (isZap) sendToReader(to, signed);
     return signed;
+  }
+  // And where the person thanked reads (NIP-65). A note's reactions are found by whoever looks
+  // at the note; nobody looks at a receipt, so this one has to arrive. An extra: it is already
+  // out, so nothing waits for it and a failure says nothing.
+  async function sendToReader(pubkey, signed) {
+    try {
+      const list = await Promise.race([getNip65(pubkey), new Promise((r) => setTimeout(() => r(null), 3000))]);
+      const relays = ((list && list.read) || []).filter((u) => /^wss:\/\//i.test(u)).slice(0, 4);
+      if (relays.length) await publishToRelays(relays, signed);
+    } catch (_) { /* their relays did not take it */ }
   }
 
   // THE REACT FLOW, shared by every row that offers a heart: a notification's, and a reply
@@ -9447,7 +9492,9 @@
   async function reactToEvent(ev) {
     // The row of the account the reaction will be signed as, and counted for the one
     // that signed it.
-    const quickRow = rankQuickReactions(await loadReactionUse(state.activePubkey));
+    // A zap's row starts with a thank-you.
+    const ranked = rankQuickReactions(await loadReactionUse(state.activePubkey));
+    const quickRow = ev.kind === 9735 ? [...new Set([...ZAP_THANKS, ...ranked])].slice(0, ranked.length) : ranked;
     emojiPickerOver($('modal'), async (ch) => {
       // Counted on the tap, so the next picker already has it, and taken back if the
       // reaction fails: one that never signed or reached a relay is not one you made.
@@ -10064,7 +10111,7 @@
   function muteTargets(ev, own) {
     const hex = (v) => (typeof v === 'string' && /^[0-9a-f]{64}$/.test(v) ? v : '');
     const person = hex(zapSender(ev));
-    if (ev.kind === 9735) return { person: person && person !== own ? person : '', note: '', thread: '' };
+    if (ev.kind === 9735 || isZapThanks(ev)) return { person: person && person !== own ? person : '', note: '', thread: '' };
     const { tags } = muteSubject(ev);
     const E = tags.find((x) => x[0] === 'E' && hex(x[1]));
     const root = tags.find((x) => x[0] === 'e' && x[3] === 'root' && hex(x[1]));
@@ -11906,7 +11953,7 @@
         }));
 
         const who = opts && 'npubOf' in opts ? opts.npubOf : zapSender(ev);
-        const targetId = notifTargetId(ev);
+        const targetId = isZapThanks(ev) ? '' : notifTargetId(ev);
         const items = [
           [t('Copy event ID'), 'copy', () => NT.nip19.neventEncode({ id: ev.id, author: ev.pubkey, kind: ev.kind, relays: [] })],
           who ? [t('Copy npub'), 'user-check', () => NT.nip19.npubEncode(who)] : null,
@@ -12301,9 +12348,12 @@
       // or a zap receipt cannot — there is no thread to join, and a kind:7 tagging
       // another kind:7 shows up in nobody's client as anything sensible. Offering a
       // button that produces a dead-end event is worse than not offering one, so those
-      // rows expand to show WHICH of your notes they are about and stop there.
+      // rows expand to show WHICH of your notes they are about and stop there. A zap is the
+      // one exception, and only for the heart: thanks for it (see zapThanksTo).
       const isNoteLike = ev.kind === 1 || ev.kind === WEB_COMMENT_KIND;
-      const targetId = isNoteLike ? '' : notifTargetId(ev);
+      const thanksTo = zapThanksTo(ev, a.pubkey);
+      const canReact = isNoteLike || !!thanksTo;
+      const targetId = isNoteLike ? '' : isZapThanks(ev) ? '' : notifTargetId(ev);
 
       let contentEl = null;
       // The collapsed string only. The expanded one is recomputed when the caret is
@@ -12352,11 +12402,11 @@
       // hidden when there is nothing) so a reaction landing later has somewhere to go
       // without rebuilding the row.
       let reactedEl = null;
-      if (isNoteLike) {
+      if (canReact) {
         reactedEl = h('div', { className: 'notif-reacted hidden' });
         paintMyReactions(reactedEl, ev.id, a.pubkey);
         item.appendChild(reactedEl);
-        askMyReactions(ev.id, ev.pubkey);
+        askMyReactions(ev.id, thanksTo || ev.pubkey);
       }
 
       // ---- expand -------------------------------------------------------------------
@@ -12518,6 +12568,11 @@
         const stopAct = (e) => { e.preventDefault(); e.stopPropagation(); };
         item.appendChild(buildActions(ev, stopAct));
       }
+      if (thanksTo) {
+        const wrap = h('div', { className: 'notif-act-wrap' }, [h('div', { className: 'notif-actions' }, [buildReactBtn(ev)])]);
+        wrap.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
+        item.appendChild(wrap);
+      }
       if (isNoteLike && contentEl) {
         resolveNotifMentions(ev.content || '', (cleaned) => {
           // Names resolve seconds later and rewrite this element, so it has to redraw
@@ -12532,6 +12587,28 @@
       return item;
     }
 
+    function actBtn(label, glyph) {
+      const b = h('button', { className: 'notif-act', type: 'button', title: label });
+      b.setAttribute('aria-label', label); // 'aria-label' via Object.assign never reaches the attribute
+      b.append(glyph);
+      return b;
+    }
+    // The heart, on a note's row and on a zap's.
+    function buildReactBtn(ev) {
+      const reactBtn = actBtn(t('React'), icon('heart'));
+      // Lit once you have reacted, as the bolt is once you have zapped (see addMyReaction).
+      // Still a button: a second reaction is yours to send.
+      reactBtn.dataset.reactNote = ev.id;
+      reactBtn.classList.toggle('reacted', !!(myReactionsOf(a.pubkey, ev.id) || new Map()).size);
+      if (reactBtn.classList.contains('reacted')) takeJustLit(reactBtn, justLitKey('react', a.pubkey, ev.id));
+      reactBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        reactToEvent(ev);
+      });
+      return reactBtn;
+    }
+
     // Reply, react and zap, on their own row under the note. Icon-only, and titled: the
     // glyphs are the same three this app already uses for these verbs (the composer's
     // bubble, the reaction heart, the filled zap bolt), so the row reads without labels,
@@ -12539,13 +12616,6 @@
     function buildActions(ev, stop) {
       const row = h('div', { className: 'notif-actions' });
       const err = h('div', { className: 'error' });
-
-      const actBtn = (label, glyph) => {
-        const b = h('button', { className: 'notif-act', type: 'button', title: label });
-        b.setAttribute('aria-label', label); // 'aria-label' via Object.assign never reaches the attribute
-        b.append(glyph);
-        return b;
-      };
 
       // The two actions here that open the composer. Marked so a mine can make them
       // inert without touching react, repost, zap or bookmark, which have no quarrel
@@ -12569,16 +12639,7 @@
         openComposer('', { replyTo: ev, returnTo: () => showNotifModal(a, place) });
       });
 
-      const reactBtn = actBtn(t('React'), icon('heart'));
-      // Lit once you have reacted, as the bolt is once you have zapped (see addMyReaction).
-      // Still a button: a second reaction is yours to send.
-      reactBtn.dataset.reactNote = ev.id;
-      reactBtn.classList.toggle('reacted', !!(myReactionsOf(a.pubkey, ev.id) || new Map()).size);
-      if (reactBtn.classList.contains('reacted')) takeJustLit(reactBtn, justLitKey('react', a.pubkey, ev.id));
-      reactBtn.addEventListener('click', (e) => {
-        stop(e);
-        reactToEvent(ev);
-      });
+      const reactBtn = buildReactBtn(ev);
 
       // REPOST OR QUOTE, one button and two answers. Both are "send this on", and they
       // differ only in whether you have something to add — so they share a control rather
@@ -24474,14 +24535,15 @@
         const note = targetId ? notes.get(targetId) : null;
         // Who it was aimed at: the note's author when the note came back, else the
         // reaction's own p tag, which NIP-25 makes the author of the note.
-        const aimed = note ? note.pubkey : (ps.length ? ps[ps.length - 1][1] : '');
+        const zap = isZapThanks(ev) && ps.length > 0; // its note is a receipt, written by a wallet service
+        const aimed = note && !zap ? note.pubkey : (ps.length ? ps[ps.length - 1][1] : '');
         const who = aimed ? ((profiles.get(aimed) || {}).name
           || (() => { try { return shortNpub(NT.nip19.npubEncode(aimed)); } catch (_) { return ''; } })()) : '';
         // The author is the row's headline and the note's words sit under it, one shape for every
         // row. A note the relays did not return is still a note by someone: it says so under the
         // name rather than turning into a different sentence. An e tag with no note is not a profile.
         const headline = who || (targetId ? t('A Nostr note') : t('A profile'));
-        const gist = noteGist(note);   // no note back: the generic line, a string that already exists
+        const gist = zap ? approvalKindLabels()[9735] : noteGist(note);   // no note back: the generic line, a string that already exists
         // Anything the row can name opens: a note the relays did not return is still a note, and
         // a client looks it up by id. A row that does nothing when pressed reads as a broken one.
         const opens = note || targetId || aimed;
@@ -24503,7 +24565,7 @@
         // The note renders everywhere, so the row opens the target, not the reaction.
         if (opens) item.addEventListener('click', () => {
           try {
-            openInClient(note
+            openInClient(zap ? client.profile(NT.nip19.npubEncode(aimed)) : note
               ? client.url(NT.nip19.neventEncode({ id: note.id, author: note.pubkey, kind: note.kind, relays: [] }))
               : targetId
                 ? client.url(NT.nip19.neventEncode({ id: targetId, author: aimed || undefined, relays: [] }))

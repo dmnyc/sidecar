@@ -3167,5 +3167,6 @@
   "Reply and quote": "Responder y citar",
   "Right-click a post on a Nostr client to reply to it or quote it as your active account. Drafts save to Sidecar either way.": "Haz clic derecho en una publicación de un cliente de Nostr para responderla o citarla con tu cuenta activa. Los borradores se guardan en Sidecar en ambos casos.",
   "Quote instead": "Mejor citar",
-  "Reply instead": "Mejor responder"
+  "Reply instead": "Mejor responder",
+  "reacted to your zap": "reaccionó a tu zap"
 }

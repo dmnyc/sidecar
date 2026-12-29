@@ -130,7 +130,7 @@ test('EXPANDING LIFTS BOTH TRUNCATIONS, AND COLLAPSING PUTS THEM BACK', () => {
 
 test('a reaction, repost or zap expands to the note it is about', () => {
   const item = stripComments(lift('function buildItem('));
-  assert.match(item, /const targetId = isNoteLike \? '' : notifTargetId\(ev\)/,
+  assert.match(item, /const targetId = isNoteLike \? '' : isZapThanks\(ev\) \? '' : notifTargetId\(ev\)/,
     'the pointer is resolved for the wrong kinds');
   assert.match(item, /fetchNoteById\(targetId\)/, 'the note is never fetched');
   assert.match(item, /That note is not on your relays/,
@@ -165,7 +165,7 @@ test('THE ACTIONS ARE ICONS, NOT LABELLED BUTTONS', () => {
   // times. Icons are quiet enough to always be there, which is what let them come out
   // from behind the chevron — and they need an accessible name each, which cannot go
   // through h()'s Object.assign (see the note beside the dismiss button).
-  const f = stripComments(lift('function buildActions('));
+  const f = ['function buildActions(', 'function actBtn(', 'function buildReactBtn('].map((d) => stripComments(lift(d))).join('\n');
   assert.doesNotMatch(f, /textContent: 'Reply'|textContent: 'React'|textContent: 'Zap'/,
     'the action buttons grew labels again');
   assert.match(f, /b\.setAttribute\('aria-label', label\)/, 'an icon-only button with no accessible name');
@@ -270,9 +270,9 @@ test('A REACTION IS A KIND 7 WHOSE CONTENT IS THE EMOJI', () => {
   const f = stripComments(lift('async function publishReaction('));
   assert.match(f, /kind: 7/, 'the reaction is not a kind 7');
   assert.match(f, /content: emoji/, 'the emoji is not the content');
-  assert.match(f, /\['e', target\.id, hint, target\.pubkey\]/, 'nothing says which note, where, or whose');
-  assert.match(f, /\['p', target\.pubkey, hint\] : \['p', target\.pubkey\]/, 'nothing says whose note');
-  assert.match(f, /const hint = await authorRelayHint\(target\.pubkey\);/, 'the relay hint is not the author\'s');
+  assert.match(f, /\['e', target\.id, isZap \? await zapReceiptHint\(target\) : hint, target\.pubkey\]/, 'nothing says which note, where, or whose');
+  assert.match(f, /\['p', to, hint\] : \['p', to\]/, 'nothing says whose note');
+  assert.match(f, /: target\.pubkey;[\s\S]*const hint = await authorRelayHint\(to\);/, 'the relay hint is not the author\'s');
   assert.match(f, /\['k', String\(target\.kind\)\]/, 'the target kind is not carried');
 });
 
@@ -305,7 +305,7 @@ test('THE PICKER OPENS OVER THE SHEET, NOT INSTEAD OF IT', () => {
   assert.match(f, /host\.appendChild\(sheet\)/, 'the picker is not mounted into the sheet');
   assert.match(f, /const close = \(\) => sheet\.remove\(\)/, 'dismissing the picker does more than remove it');
   assert.doesNotMatch(f, /closeModal\(\)/, 'the picker can still close the sheet behind it');
-  const actions = stripComments(lift('function buildActions('));
+  const actions = stripComments(lift('function buildReactBtn('));
   assert.match(actions, /reactToEvent\(ev\)/, 'the React button no longer goes through the shared react flow');
   const react = stripComments(lift('async function reactToEvent('));
   assert.match(react, /emojiPickerOver\(\$\('modal'\)/, 'the React flow no longer opens the picker over the sheet');

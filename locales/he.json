@@ -3167,5 +3167,6 @@
   "Reply and quote": "תגובה וציטוט",
   "Right-click a post on a Nostr client to reply to it or quote it as your active account. Drafts save to Sidecar either way.": "לחצו לחיצה ימנית על פוסט בלקוח Nostr כדי להשיב עליו או לצטט אותו מהחשבון הפעיל שלכם. הטיוטות נשמרות ב-Sidecar בכל מקרה.",
   "Quote instead": "ציטוט במקום",
-  "Reply instead": "תגובה במקום"
+  "Reply instead": "תגובה במקום",
+  "reacted to your zap": "ריאקציה ל-Zap שלך"
 }

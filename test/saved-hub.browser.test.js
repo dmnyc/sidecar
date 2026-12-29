@@ -60,7 +60,7 @@ const FUNCTIONS = [
   'async function fillReactions(', 'async function fetchReactionsPage(', 'async function fetchReactions(', 'function noteGist(', 'function reactionMark(', 'function reactionDisplay(',
   'async function loadSavedList(', 'function wireTabSlider(', 'function liveWhen(',
 ];
-const CONSTS = ['THREAD_SEEDS_KEY', 'SAVED_PAGE', 'tabCount', 'setTabCount', 'paged', '_hlCache', '_cmCache', '_rctCache'];
+const CONSTS = ['isZapThanks', 'THREAD_SEEDS_KEY', 'SAVED_PAGE', 'tabCount', 'setTabCount', 'paged', '_hlCache', '_cmCache', '_rctCache'];
 const NAMES = FUNCTIONS.map((f) => /function (\w+)\(/.exec(f)[1]).concat(CONSTS, ['quoteSnippet']);
 
 const ME = 'a'.repeat(64);

@@ -58,6 +58,7 @@ vm.runInContext(
     lift('function zapMsats('),
     // notifLabel's kind:7 branch delegates here, so the resolver goes into the context
     // beside it.
+    source.match(/  const isZapThanks = [^\n]*\n/)[0],
     lift('function reactionDisplay('),
     lift('function strayReplyToOwnComment('),
     lift('function notifLabel('),

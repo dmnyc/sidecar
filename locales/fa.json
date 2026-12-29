@@ -3060,5 +3060,6 @@
   "Reply and quote": "پاسخ و نقل‌قول",
   "Right-click a post on a Nostr client to reply to it or quote it as your active account. Drafts save to Sidecar either way.": "برای پاسخ یا نقل‌قول با حساب فعال خود، روی پستی در یک کلاینت Nostr راست‌کلیک کنید. پیش‌نویس‌ها در هر صورت در Sidecar ذخیره می‌شوند.",
   "Quote instead": "به‌جای آن نقل‌قول",
-  "Reply instead": "به‌جای آن پاسخ"
+  "Reply instead": "به‌جای آن پاسخ",
+  "reacted to your zap": "به Zap شما واکنش نشان داد"
 }

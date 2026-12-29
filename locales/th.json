@@ -2953,5 +2953,6 @@
   "Reply and quote": "ตอบกลับและอ้างอิง",
   "Right-click a post on a Nostr client to reply to it or quote it as your active account. Drafts save to Sidecar either way.": "คลิกขวาที่โพสต์ในไคลเอนต์ Nostr เพื่อตอบกลับหรืออ้างอิงด้วยบัญชีที่ใช้งานอยู่ ฉบับร่างจะบันทึกไว้ใน Sidecar ไม่ว่าแบบใด",
   "Quote instead": "อ้างอิงแทน",
-  "Reply instead": "ตอบกลับแทน"
+  "Reply instead": "ตอบกลับแทน",
+  "reacted to your zap": "แสดงปฏิกิริยาต่อ Zap ของคุณ"
 }
