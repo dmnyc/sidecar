@@ -7635,7 +7635,7 @@
   // Sidecar, a new note with it attached, handed over as the bell's Quote button does it.
   function openFoundPost(ev, quote) {
     const post = { id: ev.id, pubkey: ev.pubkey, kind: ev.kind, tags: ev.tags, content: ev.content };
-    // The post goes with it, so the quote can be made a reply from its own label.
+    // The post goes with it, so the quote can be made a reply from its own block.
     if (quote) return openComposer('nostr:' + window.SidecarCore.replyTargetEntity(ev, NT.nip19), { quotePost: post });
     return openComposer('', { replyTo: post });
   }
@@ -20468,7 +20468,7 @@
       openComposer('', { replyTo: target, resumeSaved: true });
     }
 
-    // THE REPLY MADE A QUOTE, OR THE QUOTE A REPLY, from the label above the post. The draft
+    // THE REPLY MADE A QUOTE, OR THE QUOTE A REPLY, from the link under the post. The draft
     // moves to the slot of what it has become, and this composer closes for the one on that
     // slot, the way picking a draft does. Not into a slot a tab is writing: its next autosave
     // would write over what was moved in.
@@ -20559,9 +20559,7 @@
       replyKindEl = h('span', { className: 'reply-target-kind' });
       paintReplyKind();
       block.append(h('div', { className: 'reply-target-label' }, [
-        canSwitch && window.SidecarCore.switchablePost(replyTo) && window.SidecarCore.replyTargetEntity(replyTo, NT.nip19)
-          ? window.SidecarCore.buildModeSwitch(t('Replying to'), t('Quote instead'), () => switchMode())
-          : h('span', { textContent: t('Replying to') }),
+        h('span', { textContent: t('Replying to') }),
         replyKindEl]), who, body);
 
       // READING THE REST OF WHAT YOU ARE ANSWERING.
@@ -20604,6 +20602,9 @@
       const foot = h('div', { className: 'reply-target-foot' });
       block.append(foot);
       const entity = window.SidecarCore.replyTargetEntity(replyTo, NT.nip19);
+      if (canSwitch && entity && window.SidecarCore.switchablePost(replyTo)) {
+        foot.append(window.SidecarCore.buildModeSwitch(t('Quote instead'), () => switchMode()));
+      }
       if (entity) {
         // The posting account's client: each account can choose its own.
         preferredClient(postPubkey).then((client) => {

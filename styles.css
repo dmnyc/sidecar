@@ -2404,28 +2404,6 @@ html[dir="rtl"] .zap-activity-title { letter-spacing: 0; }
   color: var(--gold);
   margin-bottom: 6px;
 }
-/* "Replying to" and "Quoting" are the switch between the two: the label's own type with a small
-   chevron, and the other choice in a small menu under it. */
-.mode-switch { position: relative; display: inline-flex; min-width: 0; }
-.mode-switch-btn {
-  display: inline-flex; align-items: center; gap: 3px; padding: 4px 4px 4px 0; margin: -4px 0; min-width: 0;
-  background: none; border: none; border-radius: 6px; cursor: pointer; color: inherit; white-space: nowrap;
-  font: inherit; letter-spacing: inherit; text-transform: inherit;
-}
-.mode-switch-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
-.mode-switch-btn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.mode-switch-btn svg { width: 13px; height: 13px; flex-shrink: 0; }
-.mode-switch-menu {
-  position: absolute; inset-block-start: calc(100% + 6px); inset-inline-start: 0; z-index: 20; padding: 4px;
-  background: var(--velvet-1, #181421); border: 1px solid var(--border-strong); border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-}
-.mode-switch-item {
-  display: block; padding: 8px 12px; background: none; border: none; border-radius: 7px; cursor: pointer;
-  font: inherit; font-size: 13px; font-weight: 500; letter-spacing: normal; text-transform: none; text-align: start;
-  white-space: nowrap; color: var(--text);
-}
-.mode-switch-item:hover, .mode-switch-item:focus-visible { background: var(--hover-soft); }
 /* Which kind the reply goes out as: the right end of the label row, in the same caps. */
 .reply-target-kind {
   font-weight: 500;
@@ -2484,7 +2462,8 @@ html[dir="rtl"] .zap-activity-title { letter-spacing: 0; }
    at the end. A row of its own under the quote, never beside the name, so neither
    squeezes the other at panel width. Empty when there is nothing to show, and then it
    takes no room. */
-.reply-target-foot { display: flex; align-items: center; gap: 12px; }
+.reply-target-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; } /* what does not fit goes under, uncut */
+.quote-block .reply-target-foot { margin-top: 4px; }
 .reply-target-foot:empty { display: none; }
 /* Show more keeps its size; the link gives way, and within the link only the client's
    name does (fillOpenInClient). A custom client's name is whatever its owner typed, so a
@@ -2507,6 +2486,12 @@ html[dir="rtl"] .zap-activity-title { letter-spacing: 0; }
   cursor: pointer;
 }
 .reply-target-open:hover { text-decoration: underline; }
+/* "Quote instead" / "Reply instead", in the same type as the link beside it. */
+.mode-switch-btn {
+  flex-shrink: 0; max-width: 100%; padding: 4px 0; border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: 12px; font-weight: 600; color: var(--lav); white-space: nowrap;
+}
+.mode-switch-btn:hover { text-decoration: underline; }
 /* pre: the space between the words and the name is part of the sentence, and a flex
    item would drop it. */
 .open-in-words { flex-shrink: 0; white-space: pre; }
@@ -4669,9 +4654,8 @@ html.reduce-balance-motion .compose-thumb.is-uploading::after { animation: none;
 .compose-sheet.is-reviewing .compose-thumbs,
 .compose-sheet.is-reviewing .compose-media-note,
 .compose-sheet.is-reviewing .compose-dock-slot { display: none; }
-/* Reviewing, the post is settled: the label is only a label. */
-.compose-sheet.is-reviewing .mode-switch-btn { pointer-events: none; }
-.compose-sheet.is-reviewing .mode-switch-btn svg { display: none; }
+/* Reviewing, the post is settled. */
+.compose-sheet.is-reviewing .mode-switch-btn { display: none; }
 /* THE COMPOSER'S THREE ADD BUTTONS, ON ONE ROW. Media, Poll and PoW are peers, so they
    read as a toolbar rather than as three stacked decisions, and three short labels fit
    across the sheet where three sentences did not.
@@ -4884,7 +4868,7 @@ html.compose-booting .compose-brand { visibility: hidden; }
 .compose-page .reply-target-body { font-size: 15px; line-height: 1.55; }
 .compose-page .reply-target-name { font-size: 14px; }
 .compose-page .reply-target-av { width: 24px; height: 24px; }
-.compose-page .reply-target-open { font-size: 14px; }
+.compose-page :is(.reply-target-open, .mode-switch-btn) { font-size: 14px; }
 /* Inline code tracks its own line, so it needs nothing here; a fence does not, and at
    11.5px it would read as smaller than the prose around it rather than as code. */
 .compose-page pre.note-code code { font-size: 13px; }

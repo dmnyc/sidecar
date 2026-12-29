@@ -6592,42 +6592,12 @@ window.SidecarCore = (function () {
     all[key] = { ...d, media: d.media.filter((m) => !m.quote), replyTo, savedAt: now };
     return { key, replyTo, shelved };
   }
-  // THE LABEL IS THE SWITCH: "Replying to" or "Quoting" with a small chevron, and a tap offers
-  // the other. `offer` is the one choice, in words; `onPick` makes the change.
-  function buildModeSwitch(label, offer, onPick) {
-    const btn = h('button', { className: 'mode-switch-btn', type: 'button' }, [h('span', { textContent: label }), icon('chevron-down')]);
-    btn.setAttribute('aria-haspopup', 'menu');
-    btn.setAttribute('aria-expanded', 'false');
-    const wrap = h('span', { className: 'mode-switch' }, [btn]);
-    let menu = null;
-    const outside = (e) => { if (!wrap.contains(e.target)) close(false); };
-    function close(refocus) {
-      if (!menu) return;
-      menu.remove();
-      menu = null;
-      btn.setAttribute('aria-expanded', 'false');
-      document.removeEventListener('pointerdown', outside, true);
-      if (refocus) btn.focus();
-    }
-    btn.addEventListener('click', () => {
-      if (menu) { close(false); return; }
-      const item = h('button', { className: 'mode-switch-item', type: 'button', textContent: offer });
-      item.setAttribute('role', 'menuitem');
-      item.addEventListener('click', () => { close(true); onPick(); });
-      menu = h('div', { className: 'mode-switch-menu' }, [item]);
-      menu.setAttribute('role', 'menu');
-      wrap.append(menu);
-      btn.setAttribute('aria-expanded', 'true');
-      document.addEventListener('pointerdown', outside, true);
-      item.focus();
-    });
-    // Escape closes the offer, not the composer behind it.
-    wrap.addEventListener('keydown', (e) => {
-      if (!menu) return;
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); }
-      else if (e.key === 'Tab') close(false);
-    });
-    return wrap;
+  // "Quote instead" and "Reply instead": a text link in the row under the post, as Show more and
+  // Open in <client> are.
+  function buildModeSwitch(offer, onPick) {
+    const btn = h('button', { className: 'mode-switch-btn', type: 'button', textContent: offer });
+    btn.addEventListener('click', onPick);
+    return btn;
   }
   // NEW DRAFT: the note in progress goes aside under Saved drafts and the note slot is left
   // empty for the next one. Refused, with nothing changed, while the shelf is full; an
@@ -10132,15 +10102,17 @@ window.SidecarCore = (function () {
     // quoted note lands; a failed lookup leaves it empty too.
     const kindEl = h('span', { className: 'reply-target-kind quote-block-kind' });
     block.append(h('div', { className: 'reply-target-label' }, [
-      c.onReply ? buildModeSwitch(t('Quoting'), t('Reply instead'), c.onReply) : h('span', { textContent: t('Quoting') }),
-      kindEl, actions]));
+      h('span', { textContent: t('Quoting') }), kindEl, actions]));
 
     const av = h('span', { className: 'avatar reply-target-av' });
     deps.applyAvatar(av, null);
     const name = h('span', { className: 'reply-target-name', textContent: t('Loading…') });
     block.append(h('div', { className: 'reply-target-who' }, [av, name]));
     const body = h('div', { className: 'reply-target-body' });
-    block.append(body);
+    // The row under the words, as a reply's block has it: Show more, and the way to answer instead.
+    const foot = h('div', { className: 'reply-target-foot' });
+    if (c.onReply) foot.append(buildModeSwitch(t('Reply instead'), c.onReply));
+    block.append(body, foot);
 
     const paintQuoted = (ev) => {
       if (!ev) {
@@ -10196,7 +10168,7 @@ window.SidecarCore = (function () {
         clipped = body.scrollHeight > body.clientHeight + 1 || words.length > QUOTE_BLOCK_CAP;
         block.classList.toggle('is-open', open);
         block.classList.toggle('is-clipped', !open && clipped);
-        if (clipped) body.after(toggle);
+        if (clipped) foot.prepend(toggle);
         else toggle.remove();
       };
       requestAnimationFrame(measure);

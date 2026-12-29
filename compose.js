@@ -1067,8 +1067,7 @@
 
     const canQuote = SC.switchablePost(replyTo) && SC.replyTargetEntity(replyTo, NT.nip19);
     box.append(h('div', { className: 'reply-target-label' }, [
-      canQuote ? SC.buildModeSwitch(t('Replying to'), t('Quote instead'), () => switchMode())
-        : h('span', { textContent: t('Replying to') }),
+      h('span', { textContent: t('Replying to') }),
       h('span', { className: 'reply-target-kind' }),
     ]));
     paintReplyKind();
@@ -1096,11 +1095,12 @@
     // Skipped in page-overlay mode, where the user is already sitting on the client tab.
     // The posting account's client, since each account can choose its own.
     const entity = SC.replyTargetEntity(replyTo, NT.nip19);
+    const foot = h('div', { className: 'reply-target-foot' });
+    if (canQuote) foot.append(SC.buildModeSwitch(t('Quote instead'), () => switchMode()));
+    box.append(foot);
     if (entity && !isOverlay) {
       // The row goes in now and fills when settings arrive, so a repaint in between
       // (which empties the box) leaves the old row detached instead of adding a second.
-      const foot = h('div', { className: 'reply-target-foot' });
-      box.append(foot);
       call({ type: 'SIDECAR_GET_SETTINGS' }).then((settings) => {
         if (!foot.isConnected) return;
         const client = composer.resolveClient(settings, activePostPubkey());
@@ -1551,7 +1551,7 @@
     } catch (_) { return false; }
   }
 
-  // THE REPLY MADE A QUOTE, OR THE QUOTE A REPLY, from the label above the post. The draft
+  // THE REPLY MADE A QUOTE, OR THE QUOTE A REPLY, from the link under the post. The draft
   // moves to the slot of what it has become (SC.replyToQuote, SC.quoteToReply) and this page
   // follows it there. Not into a slot the panel or a tab is writing: its next autosave would
   // write over what was moved in.

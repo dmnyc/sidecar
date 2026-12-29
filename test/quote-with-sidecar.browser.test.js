@@ -33,12 +33,10 @@ const escape = (p) => p.evaluate(`document.dispatchEvent(new KeyboardEvent('keyd
 // The post is under the words as a quote, or above them as what is answered.
 const QUOTED = `(document.querySelector('.quote-block') || {}).textContent?.includes('sourdough') && !document.querySelector('.reply-target:not(.quote-block):not(.hidden)')`;
 const ANSWERED = `(document.querySelector('.reply-target:not(.quote-block):not(.hidden)') || {}).textContent?.includes('sourdough') && !document.querySelector('.quote-block')`;
-// The label above the post, then the one choice it offers.
-async function flip(p, label, offer) {
-  await p.waitFor(`(document.querySelector('.mode-switch-btn') || {}).textContent === ${JSON.stringify(label)}`, 8000);
+// The link under the post, which offers the other of the two.
+async function flip(p, offer) {
+  await p.waitFor(`(document.querySelector('.reply-target-foot .mode-switch-btn') || {}).textContent === ${JSON.stringify(offer)}`, 8000);
   await p.evaluate(`document.querySelector('.mode-switch-btn').click()`);
-  assert.equal(await p.evaluate(`document.querySelector('.mode-switch-item').textContent`), offer);
-  await p.evaluate(`document.querySelector('.mode-switch-item').click()`);
 }
 const words = `document.querySelector('.compose-editor').textContent`;
 
@@ -205,15 +203,11 @@ test('over the page, a reply becomes a quote and back, with its words, and posts
   try {
     const slot = x.me + '|r:' + note.id;
     let frame = await w.quote('sidecar-reply-link');
-    // Escape closes the offer and leaves the composer up.
-    await frame.evaluate(`document.querySelector('.mode-switch-btn').click()`);
+    await frame.waitFor(`!!document.querySelector('.mode-switch-btn')`, 8000);
     if (SHOTS) for (const width of [1000, 390, 320]) await w.page.screenshot(path.join(SHOTS, `switch-overlay-${width}.png`), { width, height: 760 });
-    await frame.evaluate(`document.querySelector('.mode-switch-item').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))`);
-    assert.equal(await frame.evaluate(`!!document.querySelector('.mode-switch-menu')`), false);
-    assert.ok((await x.targets()).some(isOverlay), 'Escape closed the composer');
 
     // Switched with nothing written, then closed: nothing to keep.
-    await flip(frame, 'Replying to', 'Quote instead');
+    await flip(frame, 'Quote instead');
     await frame.waitFor(QUOTED, 8000);
     await escape(frame);
     await w.gone();
@@ -221,7 +215,7 @@ test('over the page, a reply becomes a quote and back, with its words, and posts
 
     frame = await w.quote('sidecar-reply-link');
     await typeIn(frame, 'A big one please');
-    await flip(frame, 'Replying to', 'Quote instead');
+    await flip(frame, 'Quote instead');
     await frame.waitFor(`${QUOTED} && ${words} === 'A big one please' && document.getElementById('compose-post').textContent === 'Post'`, 8000);
     let all = await drafts(x);
     assert.equal(all[slot], undefined);
@@ -230,7 +224,7 @@ test('over the page, a reply becomes a quote and back, with its words, and posts
     // The words go on from there, and are saved where the draft now lives.
     await typeIn(frame, 'A very big one please');
     await sleep(700);
-    await flip(frame, 'Quoting', 'Reply instead');
+    await flip(frame, 'Reply instead');
     await frame.waitFor(`${ANSWERED} && ${words} === 'A very big one please' && document.getElementById('compose-post').textContent === 'Reply'`, 8000);
     all = await drafts(x);
     assert.equal(all[slot].text, 'A very big one please');
@@ -267,7 +261,7 @@ test('in a tab: both ways, and an older reply to the same post goes to Saved dra
     const post = { id: note.id, pubkey: note.pubkey, kind: 1, tags: [], content: note.content };
     await x.message({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: { ...all, [slot]: { text: 'First try', media: [], replyTo: post, savedAt: 5 } } });
 
-    await flip(tab, 'Quoting', 'Reply instead');
+    await flip(tab, 'Reply instead');
     await tab.waitFor(`${ANSWERED} && ${words} === 'Second try'`, 8000);
     assert.equal(await tab.evaluate(`location.search`), '?reply=' + note.id);
     all = await drafts(x);
@@ -279,7 +273,7 @@ test('in a tab: both ways, and an older reply to the same post goes to Saved dra
       fs.writeFileSync(path.join(SHOTS, `switch-tab-${width}.png`), Buffer.from((await tab.cdp('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
     }
 
-    await flip(tab, 'Replying to', 'Quote instead');
+    await flip(tab, 'Quote instead');
     await tab.waitFor(`${QUOTED} && ${words} === 'Second try'`, 8000);
     assert.equal(await tab.evaluate(`location.search`), '');
     all = await drafts(x);
@@ -309,23 +303,19 @@ test('in the panel: both ways, the warning kept; a pasted quote offers no switch
     await x.evaluate(`[...document.querySelectorAll('#modal button')].find((b) => b.textContent === 'Resume draft').click()`);
     await x.waitFor(ANSWERED, 8000);
     if (SHOTS) {
-      await x.evaluate(`document.querySelector('.mode-switch-btn').click()`);
       for (const width of [390, 320]) await x.screenshot(path.join(SHOTS, `switch-panel-reply-${width}.png`), { width, height: 760 });
-      await x.evaluate(`document.querySelector('.mode-switch-btn').click()`);
     }
-    await flip(x, 'Replying to', 'Quote instead');
+    await flip(x, 'Quote instead');
     await x.waitFor(`${QUOTED} && ${words} === 'Half a reply'`, 10000);
     let all = await drafts(x);
     assert.equal(all[x.me].text, 'Half a reply');
     assert.equal(all[x.me].sensitive, true);
     assert.deepEqual(asideKeys(all).map((k) => all[k].text), ['My other note']);
     if (SHOTS) {
-      await x.evaluate(`document.querySelector('.mode-switch-btn').click()`);
       for (const width of [390, 320]) await x.screenshot(path.join(SHOTS, `switch-panel-quote-${width}.png`), { width, height: 760 });
-      await x.evaluate(`document.querySelector('.mode-switch-btn').click()`);
     }
     await typeIn(x, 'A whole reply');
-    await flip(x, 'Quoting', 'Reply instead');
+    await flip(x, 'Reply instead');
     await x.waitFor(`${ANSWERED} && ${words} === 'A whole reply'`, 10000);
     await sleep(600);
     all = await drafts(x);
