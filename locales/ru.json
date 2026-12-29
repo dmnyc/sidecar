@@ -3275,5 +3275,6 @@
   "Right-click a post on a Nostr client to reply to it or quote it as your active account. Drafts save to Sidecar either way.": "Щёлкните правой кнопкой по публикации в клиенте Nostr, чтобы ответить на неё или процитировать её от имени активного аккаунта. Черновики в любом случае сохраняются в Sidecar.",
   "Quote instead": "Лучше процитировать",
   "Reply instead": "Лучше ответить",
-  "reacted to your zap": "реакция на ваш zap"
+  "reacted to your zap": "реакция на ваш zap",
+  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Этот рецепт уже опубликован. Сохраните этот черновик на своих релеях, затем обновите рецепт в Zap Cooking."
 }

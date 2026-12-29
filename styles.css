@@ -9591,6 +9591,7 @@ a.thread-anc:hover { background: var(--hover-soft); color: var(--text); }
 .lf-edit-copy:hover { background: var(--border); }
 .lf-edit-copy svg { width: 15px; height: 15px; }
 .lf-edit-note.hidden { display: none; }
+.lf-rec-note { padding-inline-end: 12px; } /* no button at its end */
 /* Boxed title field for Recipes & Articles so the headline reads unmistakably as an editable
    input before focus. Set in Playfair Display in every theme rather than the theme's display
    face: most of those are drawn for a word or two, while a title is read as a line of text. */

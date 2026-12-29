@@ -3061,5 +3061,6 @@
   "Right-click a post on a Nostr client to reply to it or quote it as your active account. Drafts save to Sidecar either way.": "सक्रिय अकाउंट से जवाब देने या कोट करने के लिए किसी Nostr क्लाइंट पर पोस्ट पर राइट-क्लिक करें। ड्राफ़्ट हर हाल में Sidecar में सहेजे जाते हैं।",
   "Quote instead": "इसके बजाय कोट करें",
   "Reply instead": "इसके बजाय जवाब दें",
-  "reacted to your zap": "ने आपके ज़ैप पर प्रतिक्रिया दी"
+  "reacted to your zap": "ने आपके ज़ैप पर प्रतिक्रिया दी",
+  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "यह रेसिपी पहले ही प्रकाशित हो चुकी है। इस ड्राफ़्ट को अपने रिले पर सहेजें, फिर इसे Zap Cooking में अपडेट करें।"
 }

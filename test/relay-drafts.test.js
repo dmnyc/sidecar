@@ -1121,8 +1121,9 @@ const RECIPE = { title: 'Dip', summary: 'Creamy.', photos: [{ url: 'https://exam
   categories: ['Main Dish'], source: 'https://example.com/dip', savedAt: 7 };
 
 test('a recipe draft from Zap Cooking opens with every part in its field', () => {
-  const { kind, draft } = plain(EV.longformDraft(THEIRS, 'recipe'));
+  const { kind, draft: { keep, ...draft } } = plain(EV.longformDraft(THEIRS, 'recipe'));
   assert.equal(kind, 'recipe');
+  assert.deepEqual(keep, { content: THEIRS.content }); // a section with no field here: its text as it was
   assert.deepEqual(draft, {
     title: 'Tomato Orzo Soup', summary: 'Bright and quick.',
     photos: [{ url: 'https://example.com/a.jpg' }, { url: 'https://example.com/b.jpg' }],
@@ -1142,6 +1143,73 @@ test('a recipe and an article saved from here come back the same', () => {
   assert.deepEqual({ ...back, photos: back.photos.map((p) => p.url) }, { ...want, photos: ['https://example.com/dip.jpg'], directions: ['Mix.', 'Chill for an hour.'], categories: ['main dish'] });
   const art = { title: 'T', summary: 'S', cover: [{ url: 'https://example.com/c.jpg' }], topics: ['nostr', 'food'], body: '# One\n\n## Ingredients\n\nText', editOf: 'my-piece', editPublishedAt: '123' };
   assert.deepEqual(plain(EV.longformDraft(EV.articleDraftEvent(art, 9), 'article')).draft, art);
+});
+
+// A draft that updates a published recipe, with the parts only their app reads.
+const THEIR_TAGS = [['published_at', '1700000000'], ['d', 'tomato-orzo-soup'],
+  ['zapcooking-exact', '{"otherSections":[{"after":"directions","text":"## Story\\nMine."}]}', 'ab'.repeat(32)], ['later', 'x', 'y'], ['t', 'dinner']];
+const UPDATES = { ...THEIRS, tags: [...THEIRS.tags.slice(0, 1), ...THEIR_TAGS, ...THEIRS.tags.slice(1), ['client', 'Zap Cooking']] };
+const has = (ev, tg) => ev.tags.some((x) => JSON.stringify(x) === JSON.stringify(tg));
+
+test('what only the other app reads goes back as it came', async () => {
+  const w = fakeWorld({ store: {} });
+  w.relay.push(privateList(['wss://private.example']));
+  w.relay.push(sealedAs(UPDATES, { d: 'draft_1', type: 'recipe' }));
+  const key = NT.nip44.v2.utils.getConversationKey(SK, PK);
+  const sent = () => JSON.parse(NT.nip44.v2.decrypt(w.published.at(-1).event.content, key));
+  const { items: [item] } = await w.controller.list(PK);
+  assert.equal(EV.updatesPublished(item.draft), true);
+  await w.controller.adoptLongform(PK, item);
+  await w.controller.saveLongform(PK, { kind: 'recipe' });
+  let out = sent();
+  for (const tg of THEIR_TAGS) assert.ok(has(out, tg), tg[0]);
+  assert.equal(out.pubkey, PK);
+  assert.equal(out.content, THEIRS.content, 'text nobody changed was written again');
+  assert.ok(!has(out, ['client', 'Zap Cooking']));
+
+  // Changed, set aside, picked again and saved twice: still there, and only once.
+  let mine = w.store[PK];
+  mine.recipe.ingredients.push('Salt');
+  mine.aside = [{ ...RECIPE, kind: 'recipe', id: '1' }];
+  SC.pickLongform(mine, '1', 2);
+  assert.equal(EV.updatesPublished(mine.recipe), false);
+  SC.pickLongform(mine, mine.aside[0].id, 3);
+  assert.equal(mine.recipe.title, 'Tomato Orzo Soup');
+  await w.controller.saveLongform(PK, { kind: 'recipe' });
+  await w.controller.saveLongform(PK, { kind: 'recipe' });
+  out = sent();
+  assert.match(out.content, /- 2 tomatoes\n- Salt\n/);
+  for (const name of ['d', 'published_at', 'zapcooking-exact', 'later', 'title', 'r']) assert.equal(out.tags.filter((x) => x[0] === name).length, 1, name);
+  w.controller.forgetOpened();
+  assert.deepEqual(plain((await w.controller.list(PK)).items[0].draft.keep.tags), THEIR_TAGS);
+});
+
+test('text the form changed is written again, each part on its own', () => {
+  const { draft } = EV.longformDraft({ ...UPDATES, content: '## Details\n- Prep time: 5 min\n\n' + THEIRS.content + '\nOriginal recipe: https://example.com/soup' }, 'recipe');
+  draft.prep = '5 min';
+  const save = (o) => EV.recipeDraftEvent({ ...draft, ...o }, 9).content;
+  assert.equal(save({}), draft.keep.content);
+  assert.equal(save({ title: 'New name', photos: [] }), draft.keep.content);
+  for (const o of [{ summary: 'x' }, { notes: 'x' }, { ingredients: [] }, { directions: ['x'] }, { prep: '' }, { source: '' }]) {
+    assert.notEqual(save(o), draft.keep.content, JSON.stringify(o));
+  }
+});
+
+test('only a draft from a published recipe is held back, and an article keeps its own extras', () => {
+  assert.equal(EV.updatesPublished(RECIPE), false);
+  assert.equal(EV.updatesPublished(undefined), false);
+  assert.equal(EV.updatesPublished(EV.longformDraft(THEIRS, 'recipe').draft), false);
+  assert.equal(EV.updatesPublished(EV.longformDraft({ ...THEIRS, tags: [...THEIRS.tags, ['d', 'planned']] }, 'recipe').draft), false);
+  const extras = [['d', 'my-slug'], ['t', 'zapreads'], ['zapcooking-format', 'markdown'], ['imeta', 'url https://example.com/in-the-text.jpg', 'alt A pan']];
+  const ev = { kind: 30023, content: 'Hi', tags: [['title', 'T'], ['image', 'https://example.com/c.jpg'], ['imeta', 'url https://example.com/c.jpg', 'alt C'], ['t', 'food'], ...extras] };
+  const { draft } = EV.longformDraft(ev, 'article');
+  assert.deepEqual(plain(draft.keep.tags), extras);
+  assert.deepEqual(plain(draft.topics), ['food']);
+  const out = EV.articleDraftEvent(draft, 9, [['imeta', 'url https://example.com/c.jpg', 'alt C']]);
+  for (const tg of extras) assert.ok(has(out, tg), tg[0]);
+  // One being edited has its address in the form already.
+  const edit = EV.longformDraft({ ...ev, tags: [...ev.tags, ['published_at', '5']] }, 'article').draft;
+  assert.equal(EV.articleDraftEvent(edit, 9).tags.filter((x) => x[0] === 'd').length, 1);
 });
 
 test('Zap Cooking can read a recipe saved from here', () => {

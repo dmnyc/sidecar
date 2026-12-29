@@ -3168,5 +3168,6 @@
   "Right-click a post on a Nostr client to reply to it or quote it as your active account. Drafts save to Sidecar either way.": "Clica com o botão direito numa publicação de um cliente Nostr para responderes ou citares com a tua conta ativa. Os rascunhos são guardados no Sidecar nos dois casos.",
   "Quote instead": "Citar em vez disso",
   "Reply instead": "Responder em vez disso",
-  "reacted to your zap": "reagiu ao teu zap"
+  "reacted to your zap": "reagiu ao teu zap",
+  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Esta receita já está publicada. Guarda este rascunho nos teus relays e depois atualiza-a no Zap Cooking."
 }
