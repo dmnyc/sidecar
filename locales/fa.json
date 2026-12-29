@@ -2884,7 +2884,6 @@
   "Now playing status": "وضعیت «در حال پخش»",
   "Shows what you play in Music and Radio as your public Nostr status. Stopping clears it; if the panel closes first, it expires on its own.": "آنچه در موسیقی و رادیو پخش می‌کنید را به‌عنوان وضعیت عمومی Nostr شما نشان می‌دهد. توقف آن را پاک می‌کند؛ اگر پنل زودتر بسته شود، خودبه‌خود منقضی می‌شود.",
   "Share what I’m playing": "هم‌رسانی آنچه پخش می‌کنم",
-  "Right-click a post on a Nostr client to reply as your active account. Drafts save to Sidecar either way.": "برای پاسخ با حساب فعال خود، روی پستی در یک کلاینت Nostr راست‌کلیک کنید. پیش‌نویس‌ها در هر صورت در Sidecar ذخیره می‌شوند.",
   "Over the page": "روی صفحه",
   "In the side panel": "در پنل کناری",
   "Off": "خاموش",
@@ -3052,5 +3051,14 @@
   "Enlarge QR code": "بزرگ کردن کد QR",
   "Shrink QR code": "کوچک کردن کد QR",
   "QR code of this npub": "کد QR این npub",
-  "QR code of this invoice": "کد QR این فاکتور"
+  "QR code of this invoice": "کد QR این فاکتور",
+  "Quote with Sidecar": "نقل‌قول با Sidecar",
+  "That isn’t a post you can quote.": "این پستی نیست که بتوانید آن را نقل‌قول کنید.",
+  "Open Sidecar and unlock it to quote.": "برای نقل‌قول، Sidecar را باز کنید و قفل آن را بگشایید.",
+  "Your quote opens as soon as the post in progress is out.": "نقل‌قول شما به محض ارسال پست در حال انجام باز می‌شود.",
+  "Finish the note open in the side panel first.": "ابتدا یادداشتی را که در پنل کناری باز است تمام کنید.",
+  "Reply and quote": "پاسخ و نقل‌قول",
+  "Right-click a post on a Nostr client to reply to it or quote it as your active account. Drafts save to Sidecar either way.": "برای پاسخ یا نقل‌قول با حساب فعال خود، روی پستی در یک کلاینت Nostr راست‌کلیک کنید. پیش‌نویس‌ها در هر صورت در Sidecar ذخیره می‌شوند.",
+  "Quote instead": "به‌جای آن نقل‌قول",
+  "Reply instead": "به‌جای آن پاسخ"
 }

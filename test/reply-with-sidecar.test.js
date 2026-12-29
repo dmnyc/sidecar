@@ -34,12 +34,13 @@ const ID = 'ab'.repeat(32);
 const AUTHOR = 'cd'.repeat(32);
 
 function coreApi() {
-  const ctx = { NT, String, Set, Promise, setTimeout };
+  const ctx = { NT, String, Number, Object, Set, Promise, setTimeout };
   vm.createContext(ctx);
   vm.runInContext([
     lift('function findPostRef(text, NT)', core),
     lift('async function fetchEventRef(ref, via)', core),
-    'globalThis.api = { findPostRef, fetchEventRef };',
+    lift('function shelvedQuoteOf(all, pubkey, quote)', core),
+    'globalThis.api = { findPostRef, fetchEventRef, shelvedQuoteOf };',
   ].join('\n'), ctx);
   return ctx.api;
 }
@@ -138,6 +139,39 @@ test('the menu offers link replies across the web and page replies strictly scop
   assert.equal(ctx.h2p('bad host/path'), null);
 });
 
+test('Quote with Sidecar sits right under Reply, and its request says it is a quote', async () => {
+  for (const at of ['link', 'page']) {
+    const reply = bg.indexOf(`id: 'sidecar-reply-${at}',`);
+    const next = bg.slice(reply + 10).match(/id: 'sidecar-(?!reply)[a-z]+-(?:link|page)'/);
+    assert.equal(next && next[0], `id: 'sidecar-quote-${at}'`, 'something else follows Reply');
+  }
+  const ask = async (menuItemId) => {
+    const w = menuWorld();
+    w.startReply({ menuItemId, linkUrl: 'https://jumble.social/notes/nevent1x' }, { id: 7, windowId: 3 });
+    await new Promise((r) => setImmediate(r));
+    return w.stored.sidecar_reply_request;
+  };
+  assert.equal((await ask('sidecar-quote-link')).quote, true);
+  assert.equal((await ask('sidecar-quote-page')).quote, true);
+  assert.equal((await ask('sidecar-quote-page')).fromPage, true);
+  assert.equal((await ask('sidecar-reply-link')).quote, false);
+});
+
+test('a quote over the page finds its own unfinished draft, and no other', () => {
+  const { shelvedQuoteOf } = coreApi();
+  const q = 'nostr:nevent1aaa';
+  const all = {
+    me: { text: 'the note in progress', media: [{ quote: q }] },
+    'me|n:100': { text: 'older', media: [{ quote: q }] },
+    'me|n:200': { text: 'newer', media: [{ url: 'https://a/b.png' }, { quote: q }] },
+    'me|n:300': { text: 'another post', media: [{ quote: 'nostr:nevent1bbb' }] },
+    'you|n:400': { text: 'another account', media: [{ quote: q }] },
+  };
+  assert.equal(shelvedQuoteOf(all, 'me', q), '200');
+  assert.equal(shelvedQuoteOf(all, 'me', 'nostr:nevent1ccc'), null);
+  assert.equal(shelvedQuoteOf(null, 'me', q), null);
+});
+
 test('page right-clicks resolve via the tab and never fall back to pageUrl when nothing is under the cursor', async () => {
   const runWithTab = (tabResult) => {
     const w = { opened: [], stored: null, posted: [] };
@@ -175,6 +209,9 @@ test('page right-clicks resolve via the tab and never fall back to pageUrl when 
 });
 
 
+// Reply and Quote come and go together.
+const linkItems = (visible) => ['sidecar-reply-link', 'sidecar-quote-link'].map((id) => ({ id, props: { visible } }));
+
 test('duplicate Reply with Sidecar entries are prevented on linked cards in both Firefox (onShown) and Chrome (active-tab host)', async () => {
   // 1. Firefox: contextMenus.onShown hides sidecar-reply-link whenever sidecar-reply-page is also shown
   let onShownCb = null;
@@ -202,17 +239,17 @@ test('duplicate Reply with Sidecar entries are prevented on linked cards in both
   assert.equal(typeof onShownCb, 'function', 'Firefox onShown listener not installed');
   // zap.stream card (<a href="/naddr1..."><img></a>) activates both link and image -> both items in menuIds
   onShownCb({ menuIds: ['sidecar-pay-qr', 'sidecar-reply-link', 'sidecar-reply-page'] });
-  assert.deepEqual(plain(ffUpdates), [{ id: 'sidecar-reply-link', props: { visible: false } }]);
+  assert.deepEqual(plain(ffUpdates), [...linkItems(false)]);
   assert.equal(ffRefreshes, 1);
   // Closing the menu restores sidecar-reply-link for non-Nostr sites
   onHiddenCb();
   assert.deepEqual(plain(ffUpdates), [
-    { id: 'sidecar-reply-link', props: { visible: false } },
-    { id: 'sidecar-reply-link', props: { visible: true } },
+    ...linkItems(false),
+    ...linkItems(true),
   ]);
   // Non-Nostr site link only has sidecar-reply-link -> untouched
   onShownCb({ menuIds: ['sidecar-reply-link'] });
-  assert.equal(ffUpdates.length, 2);
+  assert.equal(ffUpdates.length, 4);
   assert.equal(ffRefreshes, 1);
 
   // 2. Chrome (no onShown): hides sidecar-reply-link on Nostr client tabs, restores on non-Nostr tabs
@@ -240,17 +277,17 @@ test('duplicate Reply with Sidecar entries are prevented on linked cards in both
 
   chCtx.sync('https://zap.stream/');
   await new Promise((r) => setImmediate(r));
-  assert.deepEqual(plain(chUpdates), [{ id: 'sidecar-reply-link', props: { visible: false } }]);
+  assert.deepEqual(plain(chUpdates), [...linkItems(false)]);
   // Same visibility state is a no-op
   chCtx.sync('https://primal.net/home');
   await new Promise((r) => setImmediate(r));
-  assert.equal(chUpdates.length, 1);
+  assert.equal(chUpdates.length, 2);
   // Switching to a non-Nostr tab restores link replies across the web
   chCtx.sync('https://news.ycombinator.com/');
   await new Promise((r) => setImmediate(r));
   assert.deepEqual(plain(chUpdates), [
-    { id: 'sidecar-reply-link', props: { visible: false } },
-    { id: 'sidecar-reply-link', props: { visible: true } },
+    ...linkItems(false),
+    ...linkItems(true),
   ]);
 });
 
@@ -373,13 +410,13 @@ test('replyPagePatterns caches host patterns across tab switches and invalidates
   ctx.sync('https://zap.stream/');
   await new Promise((r) => setImmediate(r));
   assert.equal(storageReads, 1);
-  assert.deepEqual(plain(menuUpdates), [{ id: 'sidecar-reply-link', props: { visible: false } }]);
+  assert.deepEqual(plain(menuUpdates), linkItems(false));
 
   // Subsequent tab switches run synchronously from memory with zero extra storage reads.
   ctx.sync('https://news.ycombinator.com/');
   assert.equal(storageReads, 1, 'cached tab switch should not re-read storage');
-  assert.equal(menuUpdates.length, 2, 'cached tab switch should update synchronously');
-  assert.deepEqual(plain(menuUpdates[1]), { id: 'sidecar-reply-link', props: { visible: true } });
+  assert.equal(menuUpdates.length, 4, 'cached tab switch should update synchronously');
+  assert.deepEqual(plain(menuUpdates.slice(2)), linkItems(true));
 
   // refreshReplyPageMenu invalidates the cache and picks up newly observed hosts.
   observedHosts = ['zap.stream', 'freshclient.example'];
@@ -388,5 +425,5 @@ test('replyPagePatterns caches host patterns across tab switches and invalidates
   assert.equal(storageReads, 2);
   ctx.sync('https://freshclient.example/home');
   assert.equal(storageReads, 2);
-  assert.deepEqual(plain(menuUpdates[menuUpdates.length - 1]), { id: 'sidecar-reply-link', props: { visible: false } });
+  assert.deepEqual(plain(menuUpdates.slice(-2)), linkItems(false));
 });

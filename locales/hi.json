@@ -2884,7 +2884,6 @@
   "Now playing status": "अभी चल रहा स्टेटस",
   "Shows what you play in Music and Radio as your public Nostr status. Stopping clears it; if the panel closes first, it expires on its own.": "म्यूज़िक और रेडियो में आप जो चलाते हैं, उसे आपके सार्वजनिक Nostr स्टेटस के रूप में दिखाता है। रोकने पर यह हट जाता है; अगर पैनल पहले बंद हो जाए, तो यह अपने-आप समाप्त हो जाता है।",
   "Share what I’m playing": "जो चल रहा है, उसे शेयर करें",
-  "Right-click a post on a Nostr client to reply as your active account. Drafts save to Sidecar either way.": "सक्रिय अकाउंट से जवाब देने के लिए किसी Nostr क्लाइंट पर पोस्ट पर राइट-क्लिक करें। ड्राफ़्ट हर हाल में Sidecar में सहेजे जाते हैं।",
   "Over the page": "पेज के ऊपर",
   "In the side panel": "साइड पैनल में",
   "Off": "बंद",
@@ -3052,5 +3051,14 @@
   "Enlarge QR code": "QR कोड बड़ा करें",
   "Shrink QR code": "QR कोड छोटा करें",
   "QR code of this npub": "इस npub का QR कोड",
-  "QR code of this invoice": "इस इनवॉइस का QR कोड"
+  "QR code of this invoice": "इस इनवॉइस का QR कोड",
+  "Quote with Sidecar": "Sidecar से कोट करें",
+  "That isn’t a post you can quote.": "यह कोई ऐसी पोस्ट नहीं है जिसे आप कोट कर सकें।",
+  "Open Sidecar and unlock it to quote.": "कोट करने के लिए Sidecar खोलकर उसे अनलॉक करें।",
+  "Your quote opens as soon as the post in progress is out.": "जारी पोस्ट के जाते ही आपका कोट खुल जाएगा।",
+  "Finish the note open in the side panel first.": "पहले साइड पैनल में खुला नोट पूरा करें।",
+  "Reply and quote": "जवाब और कोट",
+  "Right-click a post on a Nostr client to reply to it or quote it as your active account. Drafts save to Sidecar either way.": "सक्रिय अकाउंट से जवाब देने या कोट करने के लिए किसी Nostr क्लाइंट पर पोस्ट पर राइट-क्लिक करें। ड्राफ़्ट हर हाल में Sidecar में सहेजे जाते हैं।",
+  "Quote instead": "इसके बजाय कोट करें",
+  "Reply instead": "इसके बजाय जवाब दें"
 }

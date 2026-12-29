@@ -2778,7 +2778,6 @@
   "Now playing status": "สถานะกำลังเล่น",
   "Shows what you play in Music and Radio as your public Nostr status. Stopping clears it; if the panel closes first, it expires on its own.": "แสดงสิ่งที่คุณเล่นในเพลงและวิทยุเป็นสถานะ Nostr สาธารณะของคุณ การหยุดเล่นจะล้างสถานะ หากแผงปิดก่อน สถานะจะหมดอายุเอง",
   "Share what I’m playing": "แชร์สิ่งที่ฉันกำลังเล่น",
-  "Right-click a post on a Nostr client to reply as your active account. Drafts save to Sidecar either way.": "คลิกขวาที่โพสต์ในไคลเอนต์ Nostr เพื่อตอบกลับด้วยบัญชีที่ใช้งานอยู่ ฉบับร่างจะบันทึกไว้ใน Sidecar ไม่ว่าแบบใด",
   "Over the page": "บนหน้าเว็บ",
   "In the side panel": "ในแผงด้านข้าง",
   "Off": "ปิด",
@@ -2945,5 +2944,14 @@
   "Enlarge QR code": "ขยาย QR code",
   "Shrink QR code": "ย่อ QR code",
   "QR code of this npub": "QR code ของ npub นี้",
-  "QR code of this invoice": "QR code ของใบแจ้งหนี้นี้"
+  "QR code of this invoice": "QR code ของใบแจ้งหนี้นี้",
+  "Quote with Sidecar": "อ้างอิงด้วย Sidecar",
+  "That isn’t a post you can quote.": "นี่ไม่ใช่โพสต์ที่คุณอ้างอิงได้",
+  "Open Sidecar and unlock it to quote.": "เปิด Sidecar และปลดล็อกเพื่ออ้างอิง",
+  "Your quote opens as soon as the post in progress is out.": "การอ้างอิงจะเปิดทันทีที่โพสต์ที่กำลังดำเนินอยู่ถูกส่งออกไป",
+  "Finish the note open in the side panel first.": "เขียนโน้ตที่เปิดอยู่ในแผงด้านข้างให้เสร็จก่อน",
+  "Reply and quote": "ตอบกลับและอ้างอิง",
+  "Right-click a post on a Nostr client to reply to it or quote it as your active account. Drafts save to Sidecar either way.": "คลิกขวาที่โพสต์ในไคลเอนต์ Nostr เพื่อตอบกลับหรืออ้างอิงด้วยบัญชีที่ใช้งานอยู่ ฉบับร่างจะบันทึกไว้ใน Sidecar ไม่ว่าแบบใด",
+  "Quote instead": "อ้างอิงแทน",
+  "Reply instead": "ตอบกลับแทน"
 }

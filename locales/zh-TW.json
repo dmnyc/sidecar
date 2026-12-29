@@ -2778,7 +2778,6 @@
   "Now playing status": "正在播放狀態",
   "Shows what you play in Music and Radio as your public Nostr status. Stopping clears it; if the panel closes first, it expires on its own.": "將您在音樂和電台中播放的內容顯示為公開的 Nostr 狀態。停止播放會清除狀態；如果面板先關閉，狀態會自動到期。",
   "Share what I’m playing": "分享我正在播放的內容",
-  "Right-click a post on a Nostr client to reply as your active account. Drafts save to Sidecar either way.": "在 Nostr 用戶端的貼文上按一下右鍵，即可以使用中的帳號回覆。無論哪種方式，草稿都會儲存到 Sidecar。",
   "Over the page": "在頁面上方",
   "In the side panel": "在側邊面板中",
   "Off": "關閉",
@@ -2945,5 +2944,14 @@
   "Enlarge QR code": "放大 QR 碼",
   "Shrink QR code": "縮小 QR 碼",
   "QR code of this npub": "此 npub 的 QR 碼",
-  "QR code of this invoice": "此發票的 QR 碼"
+  "QR code of this invoice": "此發票的 QR 碼",
+  "Quote with Sidecar": "用 Sidecar 引用",
+  "That isn’t a post you can quote.": "這不是可以引用的貼文。",
+  "Open Sidecar and unlock it to quote.": "開啟 Sidecar 並解鎖後即可引用。",
+  "Your quote opens as soon as the post in progress is out.": "進行中的貼文送出後，你的引用就會開啟。",
+  "Finish the note open in the side panel first.": "請先完成側邊面板中開啟的筆記。",
+  "Reply and quote": "回覆與引用",
+  "Right-click a post on a Nostr client to reply to it or quote it as your active account. Drafts save to Sidecar either way.": "在 Nostr 用戶端的貼文上按一下右鍵，即可以使用中的帳號回覆或引用。無論哪種方式，草稿都會儲存到 Sidecar。",
+  "Quote instead": "改為引用",
+  "Reply instead": "改為回覆"
 }

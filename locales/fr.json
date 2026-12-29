@@ -2990,7 +2990,6 @@
   "Now playing status": "Statut « En écoute »",
   "Shows what you play in Music and Radio as your public Nostr status. Stopping clears it; if the panel closes first, it expires on its own.": "Affiche ce que vous écoutez dans Musique et Radio comme statut Nostr public. L’arrêt l’efface ; si le panneau se ferme avant, il expire de lui-même.",
   "Share what I’m playing": "Partager ce que j’écoute",
-  "Right-click a post on a Nostr client to reply as your active account. Drafts save to Sidecar either way.": "Faites un clic droit sur une publication dans un client Nostr pour répondre avec votre compte actif. Les brouillons sont enregistrés dans Sidecar dans tous les cas.",
   "Over the page": "Par-dessus la page",
   "In the side panel": "Dans le panneau latéral",
   "Off": "Désactivé",
@@ -3159,5 +3158,14 @@
   "Enlarge QR code": "Agrandir le QR code",
   "Shrink QR code": "Réduire le QR code",
   "QR code of this npub": "QR code de ce npub",
-  "QR code of this invoice": "QR code de cette facture"
+  "QR code of this invoice": "QR code de cette facture",
+  "Quote with Sidecar": "Citer avec Sidecar",
+  "That isn’t a post you can quote.": "Ce n’est pas une publication que vous pouvez citer.",
+  "Open Sidecar and unlock it to quote.": "Ouvrez Sidecar et déverrouillez-le pour citer.",
+  "Your quote opens as soon as the post in progress is out.": "Votre citation s’ouvrira dès que la publication en cours sera partie.",
+  "Finish the note open in the side panel first.": "Terminez d’abord la note ouverte dans le panneau latéral.",
+  "Reply and quote": "Répondre et citer",
+  "Right-click a post on a Nostr client to reply to it or quote it as your active account. Drafts save to Sidecar either way.": "Faites un clic droit sur une publication dans un client Nostr pour y répondre ou la citer avec votre compte actif. Les brouillons sont enregistrés dans Sidecar dans tous les cas.",
+  "Quote instead": "Citer plutôt",
+  "Reply instead": "Répondre plutôt"
 }

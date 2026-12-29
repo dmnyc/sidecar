@@ -6507,6 +6507,98 @@ window.SidecarCore = (function () {
     delete all[slot];
     return key;
   }
+  // QUOTE WITH SIDECAR OVER THE PAGE is written as a note already set aside, so the note in
+  // progress, in the panel or a tab, is never touched. Asked for the same post again, the
+  // unfinished one comes back. Returns its time, the last part of its key, or null.
+  function shelvedQuoteOf(all, pubkey, quote) {
+    const prefix = pubkey + '|n:';
+    const at = Object.keys(all || {})
+      .filter((k) => k.startsWith(prefix) && all[k] && !all[k].poll && (all[k].media || []).some((m) => m && m.quote === quote))
+      .map((k) => k.slice(prefix.length)).filter((s) => /^\d{1,16}$/.test(s));
+    return at.sort((a, b) => Number(b) - Number(a))[0] || null;
+  }
+  // ---- a reply made a quote, and back ----
+  //
+  // The words, the pictures and the warning stay; what changes is where the post goes, above
+  // the words as what is answered or below them as what is attached, and with it the slot the
+  // draft lives in. A quote can be switched only while its strip entry carries the post itself
+  // (`post`), which Quote with Sidecar and a switched reply put there: a reference pasted into
+  // a note is a quote and nothing else.
+  function switchablePost(p) {
+    if (!p || !/^[0-9a-f]{64}$/i.test(p.id || '') || !/^[0-9a-f]{64}$/i.test(p.pubkey || '')
+      || !Number.isInteger(p.kind) || p.kind < 0) return null;
+    return { id: p.id, pubkey: p.pubkey, kind: p.kind, tags: Array.isArray(p.tags) ? p.tags : [], content: String(p.content || '') };
+  }
+  // The strip entry for a quote, with its post when that is usable.
+  function quoteEntryFor(ref, post) {
+    const p = switchablePost(post);
+    return p ? { quote: ref, post: p } : { quote: ref };
+  }
+  // The draft as it is on screen, over what its slot held.
+  function draftAsOpen(stored, open) {
+    const d = { ...(stored || {}), text: open.text || '', media: (open.media || []).filter(Boolean) };
+    for (const k of ['pow', 'sensitive', 'postAs']) { if (open[k]) d[k] = open[k]; else delete d[k]; }
+    delete d.expandRelays; // worked out for the other kind of post
+    delete d.memeifyOpen;
+    return d;
+  }
+  // A reply's draft as a note quoting the same post. The strip holds one quote, so another one
+  // already there moves to the end of the words, where it still publishes as a quote.
+  function asQuoteDraft(d, post, ref) {
+    const out = { ...d };
+    const other = (d.media || []).find((m) => m && m.quote && m.quote !== ref);
+    out.media = [...(d.media || []).filter((m) => m && !m.quote), quoteEntryFor(ref, post)];
+    if (other) out.text = [String(d.text || '').trimEnd(), other.quote].filter(Boolean).join('\n\n');
+    delete out.replyTo;
+    return out;
+  }
+  function freeNoteStamp(all, pubkey, now) {
+    let at = now;
+    while (all[pubkey + '|n:' + at]) at++;
+    return String(at);
+  }
+  // REPLY TO QUOTE. `open` is the draft on screen. It goes to the note slot, and a note in
+  // progress there is set aside; `aside` (over a page) gives it a set-aside slot of its own
+  // instead, as Quote with Sidecar does. Mutates `all`; returns { key, note, shelved }.
+  function replyToQuote(all, pubkey, open, post, ref, now, aside) {
+    const from = pubkey + '|r:' + post.id;
+    const d = { ...asQuoteDraft(draftAsOpen(all[from], open), post, ref), savedAt: now };
+    delete all[from];
+    if (aside) {
+      const note = freeNoteStamp(all, pubkey, now);
+      all[pubkey + '|n:' + note] = d;
+      return { key: pubkey + '|n:' + note, note, shelved: false };
+    }
+    const shelved = draftHasWork(all[pubkey]) ? !!shelveNoteDraft(all, pubkey, now) : false;
+    all[pubkey] = d;
+    return { key: pubkey, note: null, shelved };
+  }
+  // QUOTE TO REPLY, out of the slot `from`. A reply to the same post already in progress is
+  // set aside as a quote of it, which can be switched back the same way. Mutates `all`;
+  // returns { key, replyTo, shelved }, or null when the strip has no post to answer.
+  function quoteToReply(all, pubkey, from, open, now) {
+    const entry = (open.media || []).find((m) => m && m.quote && switchablePost(m.post));
+    if (!entry) return null;
+    const replyTo = switchablePost(entry.post);
+    const key = pubkey + '|r:' + replyTo.id;
+    const d = draftAsOpen(all[from], open);
+    delete all[from];
+    const shelved = draftHasContent(all[key]);
+    if (shelved) {
+      const old = asQuoteDraft(all[key], replyTo, entry.quote);
+      delete old.expandRelays;
+      all[pubkey + '|n:' + freeNoteStamp(all, pubkey, now)] = { ...old, savedAt: now };
+    }
+    all[key] = { ...d, media: d.media.filter((m) => !m.quote), replyTo, savedAt: now };
+    return { key, replyTo, shelved };
+  }
+  // "Quote instead" and "Reply instead": a text link in the row under the post, as Show more and
+  // Open in <client> are.
+  function buildModeSwitch(offer, onPick) {
+    const btn = h('button', { className: 'mode-switch-btn', type: 'button', textContent: offer });
+    btn.addEventListener('click', onPick);
+    return btn;
+  }
   // NEW DRAFT: the note in progress goes aside under Saved drafts and the note slot is left
   // empty for the next one. Refused, with nothing changed, while the shelf is full; an
   // empty note slot needs nothing set aside and is simply cleared. Mutates `all`; returns
@@ -10009,14 +10101,18 @@ window.SidecarCore = (function () {
     // can both see what shape of thing the quote embeds. Empty until the
     // quoted note lands; a failed lookup leaves it empty too.
     const kindEl = h('span', { className: 'reply-target-kind quote-block-kind' });
-    block.append(h('div', { className: 'reply-target-label' }, [h('span', { textContent: t('Quoting') }), kindEl, actions]));
+    block.append(h('div', { className: 'reply-target-label' }, [
+      h('span', { textContent: t('Quoting') }), kindEl, actions]));
 
     const av = h('span', { className: 'avatar reply-target-av' });
     deps.applyAvatar(av, null);
     const name = h('span', { className: 'reply-target-name', textContent: t('Loading…') });
     block.append(h('div', { className: 'reply-target-who' }, [av, name]));
     const body = h('div', { className: 'reply-target-body' });
-    block.append(body);
+    // The row under the words, as a reply's block has it: Show more, and the way to answer instead.
+    const foot = h('div', { className: 'reply-target-foot' });
+    if (c.onReply) foot.append(buildModeSwitch(t('Reply instead'), c.onReply));
+    block.append(body, foot);
 
     const paintQuoted = (ev) => {
       if (!ev) {
@@ -10072,7 +10168,7 @@ window.SidecarCore = (function () {
         clipped = body.scrollHeight > body.clientHeight + 1 || words.length > QUOTE_BLOCK_CAP;
         block.classList.toggle('is-open', open);
         block.classList.toggle('is-clipped', !open && clipped);
-        if (clipped) body.after(toggle);
+        if (clipped) foot.prepend(toggle);
         else toggle.remove();
       };
       requestAnimationFrame(measure);
@@ -11290,7 +11386,7 @@ window.SidecarCore = (function () {
     postFingerprint, freshRecentPosts, RECENT_POSTS_KEY,
     longformAside, pickLongform, adoptLongform, reconcileLongform, longformSum,
     draftHasContent, otherDraftEntries, buildSavedDraftList,
-    draftHasWork, shelveNoteDraft, unshelveNoteDraft, SHELVED_NOTE_MAX, shelfCount, startNewNote, buildShelfMeter, pollSlotKey, movePollOutOfNote,
+    draftHasWork, shelveNoteDraft, unshelveNoteDraft, SHELVED_NOTE_MAX, shelfCount, shelvedQuoteOf, quoteEntryFor, switchablePost, replyToQuote, quoteToReply, buildModeSwitch, startNewNote, buildShelfMeter, pollSlotKey, movePollOutOfNote,
     RELAY_DRAFT_KIND, PRIVATE_RELAYS_KIND, RELAY_DRAFT_KINDS, RELAY_DRAFT_TTL_SECS,
     draftToEvent, draftFromEvent, splitDraftContent, relayDraftWrap, relayDraftBlank, newRelayDraftId,
     draftSum, relayGoneStore, liveRelayDrafts, openRelayDrafts, parsePrivateRelayList, adoptRelayDraft, relayDraftIsLocal,

@@ -36,6 +36,11 @@
   if (isOverlay) document.documentElement.classList.add('compose-overlay');
   let overlayDismissed = false;
   let overlayReplyTarget = null;
+  // Quote with Sidecar, over the page: the post attached to this new note, as a strip entry,
+  // and the time in the key of the set-aside slot it is written in (SC.shelvedQuoteOf).
+  let overlayQuote = null;
+  let overlayNote = null;
+  let overlayIsQuote = false;
 
   // The card's size, and the copy compose-boot.js reads before the setting can arrive.
   function setCardSize(big) {
@@ -190,7 +195,7 @@
     });
     btn.addEventListener('click', () => closeSurface());
     const box = h('div', { className: 'compose-overlay-status' }, [
-      h('h3', { textContent: t('Reply') }),
+      h('h3', { textContent: overlayIsQuote ? t('Quote') : t('Reply') }),
       h('div', { className: 'reply-target reply-loading', role: 'status' }, [line]),
       h('div', { className: 'actions' }, [btn]),
     ]);
@@ -821,6 +826,15 @@
     // next reply to the same note. visibilitychange and beforeunload both land here.
     if (receiptShown) return;
     const all = (await call({ type: 'SIDECAR_SECRET_GET', store: 'drafts' })) || {};
+    // A quote opened over the page and left untouched is not a draft worth listing.
+    if (typeof overlayQuote !== 'undefined' && overlayQuote && !SC.draftHasWork(draft)) {
+      if (all[dkey]) {
+        delete all[dkey];
+        await call({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: all });
+      }
+      savedSeq = Math.max(savedSeq, seq);
+      return;
+    }
     // Media counts as content on its own: an upload with no words yet is still work, and
     // dropping it because the caption had not been written is the kind of thing that makes
     // a draft store worse than none.
@@ -921,6 +935,7 @@
   // THE POLL TAB HAS A SLOT OF ITS OWN (SC.pollSlotKey), beside the note's: a poll and a
   // note are written separately, and moving between the tabs moves between the two drafts.
   function slotFor(pubkey) {
+    if (typeof overlayNote !== 'undefined' && overlayNote) return pubkey + '|n:' + overlayNote;
     return replyId ? pubkey + '|r:' + replyId : pollSlot ? SC.pollSlotKey(pubkey) : pubkey;
   }
   // The address names the slot, so a reload opens the draft on screen: ?reply=<id> for a
@@ -950,6 +965,19 @@
       pollSlot = true;
       try { history.replaceState(null, '', addressFor()); } catch (_) {}
     } else if (res.shelved) toast(t('Your draft is in Saved drafts.'), 'success');
+  }
+
+  // A quote written over a page and opened in a tab arrives as ?note=<time>, the note set aside
+  // under that time. It takes the note slot, and what was there goes aside in its place.
+  async function takeHandedNote() {
+    const at = new URLSearchParams(location.search).get('note') || '';
+    if (!/^\d{1,16}$/.test(at)) return;
+    try { history.replaceState(null, '', addressFor()); } catch (_) {}
+    const all = await readAllDrafts();
+    const hadNote = SC.draftHasContent(all[state.activePubkey]);
+    if (!SC.unshelveNoteDraft(all, state.activePubkey, state.activePubkey + '|n:' + at, Date.now())) return;
+    await call({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: all });
+    if (hadNote) toast(t('Your draft is in Saved drafts.'), 'success');
   }
 
   // Which note this tab is answering. Seeded from the URL it was opened with and
@@ -1037,6 +1065,7 @@
     box.classList.remove('hidden');
     box.classList.remove('reply-target-lost');
 
+    const canQuote = SC.switchablePost(replyTo) && SC.replyTargetEntity(replyTo, NT.nip19);
     box.append(h('div', { className: 'reply-target-label' }, [
       h('span', { textContent: t('Replying to') }),
       h('span', { className: 'reply-target-kind' }),
@@ -1066,11 +1095,12 @@
     // Skipped in page-overlay mode, where the user is already sitting on the client tab.
     // The posting account's client, since each account can choose its own.
     const entity = SC.replyTargetEntity(replyTo, NT.nip19);
+    const foot = h('div', { className: 'reply-target-foot' });
+    if (canQuote) foot.append(SC.buildModeSwitch(t('Quote instead'), () => switchMode()));
+    box.append(foot);
     if (entity && !isOverlay) {
       // The row goes in now and fills when settings arrive, so a repaint in between
       // (which empties the box) leaves the old row detached instead of adding a second.
-      const foot = h('div', { className: 'reply-target-foot' });
-      box.append(foot);
       call({ type: 'SIDECAR_GET_SETTINGS' }).then((settings) => {
         if (!foot.isConnected) return;
         const client = composer.resolveClient(settings, activePostPubkey());
@@ -1481,10 +1511,13 @@
   // The reference is rebuilt into an entry the same way a paste is, so only a lone
   // note1/nevent1/naddr reference gets in. Not while posting, not onto the receipt, and
   // not into a reply: the panel sends this only when the tab is on the note.
-  async function takeQuote(ref) {
+  async function takeQuote(ref, post) {
     if (busy() || receiptShown || replyId) return;
-    const entry = SC.quoteEntriesFromPaste(typeof ref === 'string' ? ref : '', [])[0];
-    if (!entry) return;
+    const found = SC.quoteEntriesFromPaste(typeof ref === 'string' ? ref : '', [])[0];
+    if (!found) return;
+    // Its post comes with it from Quote with Sidecar, so the quote can be made a reply.
+    const entry = post && 'nostr:' + SC.replyTargetEntity(post, NT.nip19) === found.quote
+      ? SC.quoteEntryFor(found.quote, post) : found;
     if (pollSlot) await switchToDraft(null, false); // a quote is a note: the poll keeps its own draft
     if (!SC.draftHasWork(draft)) {
       const placed = SC.placeQuote(draft.media, entry);
@@ -1507,6 +1540,68 @@
     if (kept) toast(t('Your draft is in Saved drafts.'), 'success');
   }
 
+  // A composer tab writing the reply to `id`, seen from the one over a page.
+  async function replyOpenInTab(id) {
+    try {
+      const base = chrome.runtime.getURL('compose.html');
+      return (await chrome.runtime.getContexts({ contextTypes: ['TAB'] })).some((c) => {
+        const u = new URL(c.documentUrl || 'about:blank');
+        return u.origin + u.pathname === base && u.searchParams.get('reply') === id && u.hash !== '#done';
+      });
+    } catch (_) { return false; }
+  }
+
+  // THE REPLY MADE A QUOTE, OR THE QUOTE A REPLY, from the link under the post. The draft
+  // moves to the slot of what it has become (SC.replyToQuote, SC.quoteToReply) and this page
+  // follows it there. Not into a slot the panel or a tab is writing: its next autosave would
+  // write over what was moved in.
+  let switchingMode = false;
+  async function switchMode() {
+    if (busy() || receiptShown || switchingMode) return;
+    switchingMode = true;
+    try {
+      closeAltEditor(); // its tail belongs to the draft that is moving
+      const pubkey = state.activePubkey;
+      const post = SC.switchablePost(replyTo || ((draft.media || []).find((m) => m && m.quote && m.post) || {}).post);
+      if (!post) return;
+      const toQuote = !!replyTo;
+      const target = toQuote ? pubkey : pubkey + '|r:' + post.id;
+      if (!(toQuote && isOverlay) && (await draftOpenInPanel()) === target) {
+        toast(t('That draft is open in the side panel.'), 'info');
+        return;
+      }
+      if (isOverlay && await replyOpenInTab(post.id)) { toast(t('Your draft is already open in a tab'), 'info'); return; }
+      await flushDraft();
+      // An overlay left open on the same reply would save its own copy back.
+      if (!isOverlay && !toQuote) await call({ type: 'SIDECAR_CLOSE_REPLY_OVERLAY_FOR_SLOT', replyId: post.id }).catch(() => {});
+      const all = (await call({ type: 'SIDECAR_SECRET_GET', store: 'drafts' })) || {};
+      const open = { ...draft, postAs: postPubkey && postPubkey !== pubkey ? postPubkey : null };
+      const ref = 'nostr:' + SC.replyTargetEntity(post, NT.nip19);
+      const res = toQuote ? SC.replyToQuote(all, pubkey, open, post, ref, Date.now(), isOverlay)
+        : SC.quoteToReply(all, pubkey, dkey, open, Date.now());
+      if (!res) return;
+      await call({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: all });
+      replyId = toQuote ? null : post.id;
+      if (isOverlay) {
+        overlayIsQuote = toQuote;
+        overlayQuote = toQuote ? SC.quoteEntryFor(ref, post) : null;
+        overlayNote = toQuote ? res.note : null;
+        overlayReplyTarget = toQuote ? null : post;
+        call({ type: 'SIDECAR_REGISTER_REPLY_OVERLAY_SLOT', replyId, note: overlayNote }).catch(() => {});
+      } else {
+        try { history.replaceState(null, '', addressFor()); } catch (_) {}
+      }
+      await reopenDraft({ keepAccount: true });
+      // Switched before a word was written: over a page that is still nothing to keep.
+      if (isOverlay && toQuote && !SC.draftHasWork(draft)) await flushDraft();
+      if (!isOverlay) showTab('write');
+      if (editorApi && editorApi.editor) editorApi.editor.focus();
+      if (res.shelved) toast(t('Your draft is in Saved drafts.'), 'success');
+    } catch (e) {
+      toast((e && e.message) || t('Something went wrong.'), 'error');
+    } finally { switchingMode = false; }
+  }
+
   // A NOTE SET ASIDE, picked from Saved drafts: it comes back into the note slot, and
   // whatever the note slot held goes aside in its place, so nothing is written over.
   async function unshelve(key) {
@@ -1517,6 +1612,8 @@
     const slot = SC.unshelveNoteDraft(all, state.activePubkey, key, Date.now());
     if (!slot) return;
     await call({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: all });
+    // A quote still open over a page is this same draft: it closes, or it would save its own copy back.
+    call({ type: 'SIDECAR_CLOSE_REPLY_OVERLAY_FOR_SLOT', note: key.split('|n:')[1] }).catch(() => {});
     replyId = null;
     pollSlot = slot === SC.pollSlotKey(state.activePubkey); // a poll set aside goes back to the Poll tab
     try { history.replaceState(null, '', addressFor()); } catch (_) {}
@@ -1533,6 +1630,15 @@
     if (msg.showDrafts === true) {
       if (receiptShown) { location.replace(location.pathname + '#drafts'); return; }
       if (!busy()) { listFirst = true; showTab('drafts'); }
+      return;
+    }
+    // A QUOTE WRITTEN OVER A PAGE, opened here: it is a note set aside, so it comes back the way
+    // one picked from Saved drafts does. While this tab is posting it stays there, listed.
+    if (typeof msg.note === 'string' && /^\d{1,16}$/.test(msg.note)) {
+      if (receiptShown) { location.replace(location.pathname + '?note=' + msg.note); return; }
+      const setAside = !busy() && !replyId && !pollSlot && SC.draftHasContent(draft);
+      unshelve(state.activePubkey + '|n:' + msg.note)
+        .then(() => { if (setAside) toast(t('Your draft is in Saved drafts.'), 'success'); }).catch(() => {});
       return;
     }
     const want = typeof msg.replyId === 'string' && /^[0-9a-f]{64}$/i.test(msg.replyId)
@@ -1681,7 +1787,7 @@
     // Strip the attachment URLs an older draft carried in its text: they live in the
     // media slot alone now, or publishing would append them a second time.
     draft.text = SC.stripDraftMediaUrls(saved && saved.text, saved && saved.media);
-    draft.media = (saved && Array.isArray(saved.media)) ? saved.media : [];
+    draft.media = (saved && Array.isArray(saved.media)) ? saved.media : (overlayQuote ? [{ ...overlayQuote }] : []);
     // The slot moved with the account, so what it is answering moves too. Replying to
     // one note from two accounts is two drafts, and the new account may not have one.
     replyTo = (saved && saved.replyTo && saved.replyTo.id) ? saved.replyTo : null;
@@ -2550,6 +2656,7 @@
     return composer.buildQuoteBlock(m.quote, {
       canUp: i > 0,
       canDown: i < draft.media.length - 1,
+      onReply: !replyTo && !draft.poll && SC.switchablePost(m.post) ? () => switchMode() : null,
       onUp: () => moveTo(-1),
       onDown: () => moveTo(1),
       onRemove: () => {
@@ -3280,6 +3387,7 @@
       }
       try {
         overlayClaim = await call({ type: 'SIDECAR_CLAIM_REPLY_OVERLAY', token: overlayToken });
+        overlayIsQuote = !!(overlayClaim && overlayClaim.quote);
       } catch (_) {
         // Hostile embed, stale token, or wrong tab: stay blank and inert.
         document.body.innerHTML = '';
@@ -3308,7 +3416,7 @@
 
     if (!state || !state.activePubkey) {
       if (isOverlay) {
-        showOverlayStatus(t('Open Sidecar and unlock it to reply.'));
+        showOverlayStatus(overlayIsQuote ? t('Open Sidecar and unlock it to quote.') : t('Open Sidecar and unlock it to reply.'));
         return;
       }
       document.body.innerHTML = '';
@@ -3318,11 +3426,12 @@
     }
 
     let resolvedOverlayTarget = null;
+    const notAPost = () => (overlayIsQuote ? t('That isn’t a post you can quote.') : t('That isn’t a post you can reply to.'));
     if (isOverlay) {
       const handed = verifyHandedEvent(overlayClaim && overlayClaim.event);
       if (handed) {
         if (!isReplyablePost(handed)) {
-          showOverlayStatus(t('That isn’t a post you can reply to.'));
+          showOverlayStatus(notAPost());
           return;
         }
         resolvedOverlayTarget = { id: handed.id, pubkey: handed.pubkey, kind: handed.kind, tags: handed.tags, content: handed.content };
@@ -3348,7 +3457,7 @@
         }
         if (!isReplyablePost(ev)) {
           if (status) {
-            status.line.textContent = t('That isn’t a post you can reply to.');
+            status.line.textContent = notAPost();
             status.btn.textContent = t('Close');
           }
           return;
@@ -3356,10 +3465,18 @@
         clearOverlayStatus();
         resolvedOverlayTarget = { id: ev.id, pubkey: ev.pubkey, kind: ev.kind, tags: ev.tags, content: ev.content };
       }
-      overlayReplyTarget = resolvedOverlayTarget;
-      replyId = resolvedOverlayTarget.id;
       pollSlot = false;
-      call({ type: 'SIDECAR_REGISTER_REPLY_OVERLAY_SLOT', replyId }).catch(() => {});
+      if (overlayIsQuote) {
+        // A NEW NOTE WITH THE POST ATTACHED, not an answer to it: nothing below is a reply.
+        overlayQuote = SC.quoteEntryFor('nostr:' + SC.replyTargetEntity(resolvedOverlayTarget, NT.nip19), resolvedOverlayTarget);
+        resolvedOverlayTarget = null;
+        replyId = null;
+        overlayNote = SC.shelvedQuoteOf(await readAllDrafts(), state.activePubkey, overlayQuote.quote) || String(Date.now());
+      } else {
+        overlayReplyTarget = resolvedOverlayTarget;
+        replyId = resolvedOverlayTarget.id;
+      }
+      call({ type: 'SIDECAR_REGISTER_REPLY_OVERLAY_SLOT', replyId, note: overlayNote }).catch(() => {});
     }
 
     document.dispatchEvent(new CustomEvent('sidecar-account', { detail: state.activePubkey }));
@@ -3368,6 +3485,7 @@
 
     // #poll is the panel's marker for this load, not part of the address to keep.
     if (!isOverlay && location.hash === '#poll') { try { history.replaceState(null, '', addressFor()); } catch (_) {} }
+    if (!isOverlay) await takeHandedNote();
     if (!isOverlay) await settleNoteSlot();
     dkey = slotFor(state.activePubkey);
     const saved = await loadDraft();
@@ -3378,6 +3496,9 @@
     // carries them in its text, and publishing must not append them twice.
     if (saved) draft.text = SC.stripDraftMediaUrls(saved.text, saved.media);
     if (saved && Array.isArray(saved.media)) draft.media = saved.media;
+    else if (overlayQuote) draft.media = [{ ...overlayQuote }];
+    // One saved without its post gets it now, so it can be made a reply.
+    if (overlayQuote) draft.media = draft.media.map((m) => (m && m.quote === overlayQuote.quote ? { ...overlayQuote } : m));
     // The relay set the panel worked out, left beside the draft when you pressed expand.
     if (saved && Array.isArray(saved.expandRelays)) {
       handoverRelays = saved.expandRelays;
@@ -3521,7 +3642,7 @@
         if (isOverlay) return;
         if (!sender || sender.id !== chrome.runtime.id ||
             !String(sender.url || '').startsWith(chrome.runtime.getURL(''))) return;
-        takeQuote(msg.ref).catch(() => {});
+        takeQuote(msg.ref, msg.post).catch(() => {});
         return;
       }
       // SWITCH TO ANOTHER DRAFT, sent by the panel when Expand is pressed while this tab
@@ -3640,11 +3761,16 @@
       wireSize();
     } else {
       const popout = $('compose-popout');
-      if (popout && replyTo) {
+      if (popout && (replyTo || overlayQuote)) {
         popout.append(icon('popout'));
         popout.classList.remove('hidden');
         popout.addEventListener('click', async () => {
           if (busy()) return;
+          // The tab writes in the note slot, and so does a note open in the panel.
+          if (overlayQuote && (await draftOpenInPanel()) === state.activePubkey) {
+            toast(t('Finish the note open in the side panel first.'), 'error');
+            return;
+          }
           clearTimeout(saveTimer);
           saveTimer = null;
           try {
@@ -3653,9 +3779,9 @@
               ...(all[dkey] || {}),
               text: draft.text || '',
               media: Array.isArray(draft.media) ? draft.media : [],
-              replyTo,
               savedAt: Date.now(),
             };
+            if (replyTo) entry.replyTo = replyTo;
             if (draft.pow) entry.pow = draft.pow;
             if (draft.sensitive) entry.sensitive = true;
             else delete entry.sensitive;
@@ -3666,7 +3792,7 @@
             await call({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: all });
           } catch (_) {}
           overlayDismissed = true;
-          await call({ type: 'SIDECAR_EXPAND_REPLY_OVERLAY', replyId: replyTo.id }).catch(() => {});
+          await call({ type: 'SIDECAR_EXPAND_REPLY_OVERLAY', replyId: replyTo ? replyTo.id : null, note: overlayNote }).catch(() => {});
         });
       }
     }

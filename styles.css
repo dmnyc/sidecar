@@ -2462,7 +2462,8 @@ html[dir="rtl"] .zap-activity-title { letter-spacing: 0; }
    at the end. A row of its own under the quote, never beside the name, so neither
    squeezes the other at panel width. Empty when there is nothing to show, and then it
    takes no room. */
-.reply-target-foot { display: flex; align-items: center; gap: 12px; }
+.reply-target-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; } /* what does not fit goes under, uncut */
+.quote-block .reply-target-foot { margin-top: 4px; }
 .reply-target-foot:empty { display: none; }
 /* Show more keeps its size; the link gives way, and within the link only the client's
    name does (fillOpenInClient). A custom client's name is whatever its owner typed, so a
@@ -2485,6 +2486,12 @@ html[dir="rtl"] .zap-activity-title { letter-spacing: 0; }
   cursor: pointer;
 }
 .reply-target-open:hover { text-decoration: underline; }
+/* "Quote instead" / "Reply instead", in the same type as the link beside it. */
+.mode-switch-btn {
+  flex-shrink: 0; max-width: 100%; padding: 4px 0; border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: 12px; font-weight: 600; color: var(--lav); white-space: nowrap;
+}
+.mode-switch-btn:hover { text-decoration: underline; }
 /* pre: the space between the words and the name is part of the sentence, and a flex
    item would drop it. */
 .open-in-words { flex-shrink: 0; white-space: pre; }
@@ -4532,13 +4539,16 @@ body:not(.compose-page) .compose-thumb:has(.compose-thumb-move.left):has(.compos
 .quote-block .reply-target-label { align-items: center; }
 /* The kind rides between the label and the action icons: pushed right as a
    pair with the icons, the way the reply view's KIND sits at its row's end. */
-.quote-block .reply-target-kind { margin-inline-start: auto; }
+.quote-block .reply-target-kind {
+  margin-inline-start: auto; flex-shrink: 1000; min-width: 0; /* gives way before the label does */
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 /* The pictures' label beside a quote: the quote block's label, without its gold rule. */
 .compose-thumbs .attach-group-label {
   flex: 0 0 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; box-sizing: border-box; min-width: 0; max-width: 100%;
   font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold); margin: 6px 0 0;
 }
-.quote-block-actions { display: inline-flex; align-items: center; gap: 2px; }
+.quote-block-actions { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; }
 .quote-block-btn {
   display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0;
   background: none; border: none; border-radius: 6px; cursor: pointer; color: var(--muted);
@@ -4644,6 +4654,8 @@ html.reduce-balance-motion .compose-thumb.is-uploading::after { animation: none;
 .compose-sheet.is-reviewing .compose-thumbs,
 .compose-sheet.is-reviewing .compose-media-note,
 .compose-sheet.is-reviewing .compose-dock-slot { display: none; }
+/* Reviewing, the post is settled. */
+.compose-sheet.is-reviewing .mode-switch-btn { display: none; }
 /* THE COMPOSER'S THREE ADD BUTTONS, ON ONE ROW. Media, Poll and PoW are peers, so they
    read as a toolbar rather than as three stacked decisions, and three short labels fit
    across the sheet where three sentences did not.
@@ -4856,7 +4868,7 @@ html.compose-booting .compose-brand { visibility: hidden; }
 .compose-page .reply-target-body { font-size: 15px; line-height: 1.55; }
 .compose-page .reply-target-name { font-size: 14px; }
 .compose-page .reply-target-av { width: 24px; height: 24px; }
-.compose-page .reply-target-open { font-size: 14px; }
+.compose-page :is(.reply-target-open, .mode-switch-btn) { font-size: 14px; }
 /* Inline code tracks its own line, so it needs nothing here; a fence does not, and at
    11.5px it would read as smaller than the prose around it rather than as code. */
 .compose-page pre.note-code code { font-size: 13px; }

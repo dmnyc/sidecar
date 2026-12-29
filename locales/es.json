@@ -2990,7 +2990,6 @@
   "Now playing status": "Estado de reproducción",
   "Shows what you play in Music and Radio as your public Nostr status. Stopping clears it; if the panel closes first, it expires on its own.": "Muestra lo que reproduces en Música y Radio como tu estado público de Nostr. Al detener la reproducción se borra; si el panel se cierra antes, caduca por sí solo.",
   "Share what I’m playing": "Compartir lo que estoy escuchando",
-  "Right-click a post on a Nostr client to reply as your active account. Drafts save to Sidecar either way.": "Haz clic derecho en una publicación de un cliente de Nostr para responder con tu cuenta activa. Los borradores se guardan en Sidecar en ambos casos.",
   "Over the page": "Sobre la página",
   "In the side panel": "En el panel lateral",
   "Off": "Desactivado",
@@ -3159,5 +3158,14 @@
   "Enlarge QR code": "Ampliar el código QR",
   "Shrink QR code": "Reducir el código QR",
   "QR code of this npub": "Código QR de este npub",
-  "QR code of this invoice": "Código QR de esta factura"
+  "QR code of this invoice": "Código QR de esta factura",
+  "Quote with Sidecar": "Citar con Sidecar",
+  "That isn’t a post you can quote.": "Eso no es una publicación que puedas citar.",
+  "Open Sidecar and unlock it to quote.": "Abre Sidecar y desbloquéalo para citar.",
+  "Your quote opens as soon as the post in progress is out.": "Tu cita se abrirá en cuanto salga la publicación en curso.",
+  "Finish the note open in the side panel first.": "Termina primero la nota abierta en el panel lateral.",
+  "Reply and quote": "Responder y citar",
+  "Right-click a post on a Nostr client to reply to it or quote it as your active account. Drafts save to Sidecar either way.": "Haz clic derecho en una publicación de un cliente de Nostr para responderla o citarla con tu cuenta activa. Los borradores se guardan en Sidecar en ambos casos.",
+  "Quote instead": "Mejor citar",
+  "Reply instead": "Mejor responder"
 }

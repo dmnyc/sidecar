@@ -2884,7 +2884,6 @@
   "Now playing status": "Κατάσταση «Ακούω τώρα»",
   "Shows what you play in Music and Radio as your public Nostr status. Stopping clears it; if the panel closes first, it expires on its own.": "Εμφανίζει ό,τι ακούτε στη Μουσική και στο Ραδιόφωνο ως δημόσια κατάσταση Nostr. Η διακοπή την εκκαθαρίζει· αν το πλαίσιο κλείσει πρώτα, λήγει από μόνη της.",
   "Share what I’m playing": "Κοινοποίηση του τι ακούω",
-  "Right-click a post on a Nostr client to reply as your active account. Drafts save to Sidecar either way.": "Κάντε δεξί κλικ σε μια ανάρτηση σε μια εφαρμογή-πελάτη Nostr για να απαντήσετε με τον ενεργό λογαριασμό σας. Τα πρόχειρα αποθηκεύονται στο Sidecar σε κάθε περίπτωση.",
   "Over the page": "Πάνω από τη σελίδα",
   "In the side panel": "Στο πλαϊνό πλαίσιο",
   "Off": "Ανενεργό",
@@ -3052,5 +3051,14 @@
   "Enlarge QR code": "Μεγέθυνση κωδικού QR",
   "Shrink QR code": "Σμίκρυνση κωδικού QR",
   "QR code of this npub": "Κωδικός QR αυτού του npub",
-  "QR code of this invoice": "Κωδικός QR αυτού του τιμολογίου"
+  "QR code of this invoice": "Κωδικός QR αυτού του τιμολογίου",
+  "Quote with Sidecar": "Παράθεση με το Sidecar",
+  "That isn’t a post you can quote.": "Αυτό δεν είναι ανάρτηση που μπορείς να παραθέσεις.",
+  "Open Sidecar and unlock it to quote.": "Ανοίξτε το Sidecar και ξεκλειδώστε το για να κάνετε παράθεση.",
+  "Your quote opens as soon as the post in progress is out.": "Η παράθεσή σου θα ανοίξει μόλις φύγει η ανάρτηση που βρίσκεται σε εξέλιξη.",
+  "Finish the note open in the side panel first.": "Ολοκληρώστε πρώτα τη σημείωση που είναι ανοιχτή στο πλαϊνό πλαίσιο.",
+  "Reply and quote": "Απάντηση και παράθεση",
+  "Right-click a post on a Nostr client to reply to it or quote it as your active account. Drafts save to Sidecar either way.": "Κάντε δεξί κλικ σε μια ανάρτηση σε μια εφαρμογή-πελάτη Nostr για να απαντήσετε ή να την παραθέσετε με τον ενεργό λογαριασμό σας. Τα πρόχειρα αποθηκεύονται στο Sidecar σε κάθε περίπτωση.",
+  "Quote instead": "Παράθεση αντ’ αυτού",
+  "Reply instead": "Απάντηση αντ’ αυτού"
 }

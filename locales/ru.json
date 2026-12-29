@@ -3096,7 +3096,6 @@
   "Now playing status": "Статус «Сейчас играет»",
   "Shows what you play in Music and Radio as your public Nostr status. Stopping clears it; if the panel closes first, it expires on its own.": "Показывает, что вы слушаете в Музыке и Радио, как ваш публичный статус Nostr. Остановка очищает его; если панель закроется раньше, он истечёт сам.",
   "Share what I’m playing": "Делиться тем, что я слушаю",
-  "Right-click a post on a Nostr client to reply as your active account. Drafts save to Sidecar either way.": "Щёлкните правой кнопкой по публикации в клиенте Nostr, чтобы ответить от имени активного аккаунта. Черновики в любом случае сохраняются в Sidecar.",
   "Over the page": "Поверх страницы",
   "In the side panel": "В боковой панели",
   "Off": "Выкл.",
@@ -3266,5 +3265,14 @@
   "Enlarge QR code": "Увеличить QR-код",
   "Shrink QR code": "Уменьшить QR-код",
   "QR code of this npub": "QR-код этого npub",
-  "QR code of this invoice": "QR-код этого инвойса"
+  "QR code of this invoice": "QR-код этого инвойса",
+  "Quote with Sidecar": "Цитировать через Sidecar",
+  "That isn’t a post you can quote.": "Это нельзя процитировать: это не запись.",
+  "Open Sidecar and unlock it to quote.": "Откройте Sidecar и разблокируйте его, чтобы процитировать.",
+  "Your quote opens as soon as the post in progress is out.": "Цитата откроется, как только текущая запись будет отправлена.",
+  "Finish the note open in the side panel first.": "Сначала закончите заметку, открытую в боковой панели.",
+  "Reply and quote": "Ответы и цитаты",
+  "Right-click a post on a Nostr client to reply to it or quote it as your active account. Drafts save to Sidecar either way.": "Щёлкните правой кнопкой по публикации в клиенте Nostr, чтобы ответить на неё или процитировать её от имени активного аккаунта. Черновики в любом случае сохраняются в Sidecar.",
+  "Quote instead": "Лучше процитировать",
+  "Reply instead": "Лучше ответить"
 }
