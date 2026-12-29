@@ -44,7 +44,7 @@ test('an article row asks before it deletes, lets the question go, and deletes o
     assert.deepEqual(await x.evaluate(look('An article')), calm);
 
     // The first tap asks, in the note rows' words.
-    await x.evaluate(`${row('An article')}.querySelector('.saved-draft-x').click()`);
+    await x.evaluate(`${row('An article')}.querySelector('.saved-draft-x:not(.saved-draft-cloud)').click()`);
     const asking = { label: 'Delete this draft?', snip: 'Tap again to delete', meta: false, asking: true };
     assert.deepEqual(await x.evaluate(look('An article')), asking);
     // Left alone, the question goes back.
@@ -53,7 +53,7 @@ test('an article row asks before it deletes, lets the question go, and deletes o
     assert.deepEqual(await x.evaluate(look('An article')), calm);
 
     // Asked again, a tap on the row deletes: it does not open the draft.
-    await x.evaluate(`${row('An article')}.querySelector('.saved-draft-x').click()`);
+    await x.evaluate(`${row('An article')}.querySelector('.saved-draft-x:not(.saved-draft-cloud)').click()`);
     assert.deepEqual(await x.evaluate(look('An article')), asking);
     await x.recordTabs();
     await x.evaluate(`${row('An article')}.querySelector('.saved-draft-open').click()`);
@@ -92,11 +92,11 @@ test('a delete the panel declines puts the row back', opts, async (t) => {
     // A full-size composer opens meanwhile (the panel sends you to it while it is open).
     const tab = await x.openPage(`chrome-extension://${x.extId}/compose.html`);
     await sleep(2500);
-    await x.evaluate(`${row('An article')}.querySelector('.saved-draft-x').click()`);
-    await x.evaluate(`${row('An article')}.querySelector('.saved-draft-x').click()`);
+    await x.evaluate(`${row('An article')}.querySelector('.saved-draft-x:not(.saved-draft-cloud)').click()`);
+    await x.evaluate(`${row('An article')}.querySelector('.saved-draft-x:not(.saved-draft-cloud)').click()`);
     await sleep(800);
     assert.deepEqual(await x.evaluate(look('An article')), { label: 'Article', snip: 'An article', meta: true, asking: false });
-    assert.equal(await x.evaluate(`${row('An article')}.querySelector('.saved-draft-x').disabled`), false);
+    assert.equal(await x.evaluate(`${row('An article')}.querySelector('.saved-draft-x:not(.saved-draft-cloud)').disabled`), false);
     const lf = (await x.message({ type: 'SIDECAR_SECRET_GET', store: 'longform' })).result;
     assert.equal(lf[pk].article.title, 'An article');
     await tab.close();

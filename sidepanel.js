@@ -20178,9 +20178,33 @@
     // The account's article and recipe drafts (the full-size composer's longform.js keeps
     // them in a store of their own). The panel lists them and opens each in that tab, where
     // they are written: the panel never edits one.
-    async function longformItems() {
+    async function longformStored() {
       const lf = await call({ type: 'SIDECAR_SECRET_GET', store: 'longform' }).catch(() => null);
-      return window.SidecarCore.longformDraftItems(lf && lf[pubkey], null);
+      return (lf && lf[pubkey]) || null;
+    }
+    async function longformItems() {
+      return window.SidecarCore.longformDraftItems(await longformStored(), null);
+    }
+    // One set aside (`id`), or one read from the relays (`item`), into its form. The open tab
+    // does it itself, since it holds both forms in memory; with none open it is done in the
+    // store and a tab opens on it.
+    async function openLongformDraft({ id, item }) {
+      const open = await liveComposeTab();
+      if (open) {
+        chrome.runtime.sendMessage({ type: 'SIDECAR_COMPOSE_LONGFORM', pubkey, id, item }).catch(() => {});
+        closeModal();
+        await window.SidecarCore.showComposeTab(open);
+        return;
+      }
+      let kind;
+      if (item) kind = (await relayDrafts.adoptLongform(pubkey, item)).kind;
+      else {
+        const all = await call({ type: 'SIDECAR_SECRET_GET', store: 'longform' });
+        kind = all && all[pubkey] && window.SidecarCore.pickLongform(all[pubkey], id, Date.now());
+        if (!kind) throw new Error(t('Could not open this draft.'));
+        await call({ type: 'SIDECAR_SECRET_SET', store: 'longform', value: all });
+      }
+      openLongformInTab(kind);
     }
     async function openLongformInTab(kind) {
       closeModal(); // the note on screen was saved when this list was drawn
@@ -20232,7 +20256,8 @@
     async function showSavedDrafts() {
       await flushDraftNow();
       const entries = await draftsToList();
-      const lfItems = await longformItems();
+      const lfStored = await longformStored();
+      const lfItems = window.SidecarCore.longformDraftItems(lfStored, null);
       const all = (await call({ type: 'SIDECAR_SECRET_GET', store: 'drafts' }).catch(() => null)) || {};
       if (all[dkey] && window.SidecarCore.draftHasContent(all[dkey])) {
         entries.unshift({ key: dkey, draft: all[dkey], current: true, reply: !!replyTo, replyId: replyTo ? replyTo.id : null });
@@ -20275,6 +20300,9 @@
             ? t('Your draft is already open in a tab') : null;
         },
         onOpen: (res) => openAdoptedRelayDraft(res),
+        // Recipes and articles are written in the full-size composer.
+        localLongform: lfStored,
+        onOpenLongform: (item) => openLongformDraft({ item }),
       });
       const newBtn = h('button', { className: 'secondary drafts-new', type: 'button' }, [icon('plus'), h('span', { textContent: t('New draft') })]);
       newBtn.addEventListener('click', () => newNoteDraft());
@@ -20308,14 +20336,22 @@
           onDiscard: () => discardOpenDraft(),
         }) : (lfItems.length ? '' : h('p', { className: 'hint', textContent: t('No saved drafts in this browser.') })),
         window.SidecarCore.buildLongformDraftList(lfItems, {
-          onOpen: (kind) => openLongformInTab(kind),
-          onDelete: async (kind) => {
+          onSave: (it) => pane.saveLongform(it),
+          onOpen: (kind, it) => (it.id ? openLongformDraft({ id: it.id }).catch((e) => toast(e.message, 'error')) : openLongformInTab(kind)),
+          onDelete: async (kind, it) => {
             // The tab holds the draft it is writing in memory and would save it straight back.
-            if (await liveComposeTab()) return toast(t('Delete it in the full-size composer, where it is open.'), 'info');
+            // One set aside is only in the store.
+            if (!it.id && await liveComposeTab()) return toast(t('Delete it in the full-size composer, where it is open.'), 'info');
             const all = await call({ type: 'SIDECAR_SECRET_GET', store: 'longform' });
             if (!all || typeof all !== 'object') return toast(t('Could not delete the draft.'), 'error');
-            if (all[pubkey]) { delete all[pubkey][kind]; if (!Object.keys(all[pubkey]).length) delete all[pubkey]; }
+            const mine = all[pubkey] || {};
+            const aside = window.SidecarCore.longformAside(mine);
+            const removed = it.id ? aside.find((x) => x.id === it.id) : mine[kind];
+            if (it.id) mine.aside = aside.filter((x) => x.id !== it.id); else delete mine[kind];
+            if (mine.aside && !mine.aside.length) delete mine.aside;
+            if (!Object.keys(mine).length) delete all[pubkey];
             await call({ type: 'SIDECAR_SECRET_SET', store: 'longform', value: all });
+            relayDrafts.forget(pubkey, removed);
             toast(t('Draft deleted.'), 'success');
             showSavedDrafts();
           },
