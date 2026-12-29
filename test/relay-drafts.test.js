@@ -28,6 +28,7 @@ function loadCore() {
   vm.createContext(ctx);
   vm.runInContext(read('nostr-tools.js'), ctx);
   vm.runInContext(read('i18n.js'), ctx);
+  vm.runInContext(read('longform-events.js'), ctx);
   vm.runInContext(read('composer-core.js'), ctx);
   return ctx;
 }
@@ -256,7 +257,7 @@ test('newest per d wins, blanked ones are deleted, expired ones are gone, other 
     wrap('b', 1, 100, 'there'), wrap('b', 1, 300, ''),         // blanked later: deleted
     wrap('c', 1, 500, 'expired', [['expiration', '9000']]),     // NIP-40, past
     wrap('d', 1111, 400, 'live', [['expiration', '20000']]),
-    wrap('e', 30023, 600, 'an article'),                        // counted, not listed
+    wrap('e', 9802, 600, 'a highlight'),                        // counted, not listed
     wrap('f', 1, 50, 'gone', [['expiration', '20000']]), wrap('f', 1, 60, '', [['expiration', '20000']]),
     { ...wrap('g', 1, 700, 'someone else'), pubkey: ALICE },    // not ours
   ], PK, now);
@@ -487,7 +488,7 @@ test('drafts of other kinds and ones this composer cannot open are counted, not 
   const ck = NT.nip44.v2.utils.getConversationKey(SK, PK);
   const sealed = (inner, d, k) => sign({ kind: 31234, created_at: 50, tags: [['d', d], ['k', String(k)]],
     content: NT.nip44.v2.encrypt(JSON.stringify(inner), ck) });
-  w.relay.push(sealed({ kind: 30023, content: '# Article', tags: [['title', 'x']] }, 'article', 30023));
+  w.relay.push(sealed({ kind: 9802, content: 'A passage', tags: [] }, 'highlight', 9802));
   w.relay.push(sealed({ kind: 1111, content: 'on a page', tags: [['I', 'https://a.example'], ['K', 'web'], ['i', 'https://a.example'], ['k', 'web']] }, 'web', 1111));
   w.relay.push(sealed({ kind: 1, content: 'fine', tags: [] }, 'note', 1));
   const res = await w.controller.list(PK);
@@ -854,7 +855,7 @@ function listCtx() {
     pictureCount: () => 0,
   });
   vm.createContext(ctx);
-  vm.runInContext(['draftRefsAsText', 'draftSnippet', 'draftKindLabel', 'buildSavedDraftList'].map(lift).join('\n') + '\nthis.build = buildSavedDraftList;', ctx);
+  vm.runInContext(['draftRefsAsText', 'draftSnippet', 'draftKindLabel', 'relayMark', 'relaySaveBtn', 'buildSavedDraftList'].map(lift).join('\n') + '\nthis.build = buildSavedDraftList;', ctx);
   return ctx;
 }
 
@@ -1095,4 +1096,176 @@ test('a staged picture never reaches the relays by another route', async () => {
   // Without an uploader the save is refused rather than sent missing the picture.
   await assert.rejects(w.controller.saveEntry(PK, { key: PK, draft: w.store[PK] }), /Upload the pictures/);
   assert.equal(w.published.length, 0);
+});
+
+// ---- recipes and articles ----
+//
+// Zap Cooking keeps recipe and article drafts on relays as kind 30023 in the same wrap. These
+// were counted as "kinds Sidecar does not draft yet" while Sidecar's own never left the
+// browser, so the two apps' lists had nothing in common.
+
+const EV = core.window.SidecarLongformEvents;
+const sealedAs = (inner, { d, type, at = 50, k = 30023 }) => sign({ kind: 31234, created_at: at,
+  tags: [['d', d], ['k', String(k)], ...(type ? [['draft-type', type]] : [])],
+  content: inner === '' ? '' : NT.nip44.v2.encrypt(JSON.stringify(inner), NT.nip44.v2.utils.getConversationKey(SK, PK)) });
+// As their app writes one (src/lib/nip37DraftService.ts, buildRecipeMarkdown and buildRecipeTags).
+const THEIRS = {
+  kind: 30023, created_at: 50, pubkey: PK,
+  content: ['Bright and quick.', '', "## Chef's Notes", 'Use ripe tomatoes.', '', '## Ingredients', '- 1 cup orzo', '- 2 tomatoes', '',
+    '## Directions', '1. Boil the orzo.', '2. Add the rest.', '', '## Wine', 'Something white.'].join('\n'),
+  tags: [['r', 'https://example.com/soup'], ['title', 'Tomato Orzo Soup'], ['image', 'https://example.com/a.jpg'], ['image', 'https://example.com/b.jpg'],
+    ['t', 'zapcooking-main dish'], ['t', 'zapcooking-soup'], ['preptime', '10 min'], ['cooktime', '20 min'], ['servings', '4']],
+};
+const RECIPE = { title: 'Dip', summary: 'Creamy.', photos: [{ url: 'https://example.com/dip.jpg', alt: 'A bowl' }], notes: 'Chill it.\n\nServe cold.',
+  prep: '5 min', cook: '10 min', servings: '6', ingredients: ['1 cup cream', '2 oz parmesan'], directions: ['Mix.', 'Chill\nfor an hour.'],
+  categories: ['Main Dish'], source: 'https://example.com/dip', savedAt: 7 };
+
+test('a recipe draft from Zap Cooking opens with every part in its field', () => {
+  const { kind, draft } = plain(EV.longformDraft(THEIRS, 'recipe'));
+  assert.equal(kind, 'recipe');
+  assert.deepEqual(draft, {
+    title: 'Tomato Orzo Soup', summary: 'Bright and quick.',
+    photos: [{ url: 'https://example.com/a.jpg' }, { url: 'https://example.com/b.jpg' }],
+    notes: 'Use ripe tomatoes.\n\n**Wine**\nSomething white.', // no field of ours: kept in the notes
+    prep: '10 min', cook: '20 min', servings: '4',
+    ingredients: ['1 cup orzo', '2 tomatoes'], directions: ['Boil the orzo.', 'Add the rest.'],
+    categories: ['main dish', 'soup'], source: 'https://example.com/soup',
+  });
+  // Without the tag it is known by what it holds, and an article is not taken for one.
+  assert.equal(EV.longformDraft(THEIRS, '').kind, 'recipe');
+  assert.equal(EV.longformDraft({ kind: 30023, content: '# Hi', tags: [['title', 'x']] }, '').kind, 'article');
+});
+
+test('a recipe and an article saved from here come back the same', () => {
+  const back = plain(EV.longformDraft(EV.recipeDraftEvent(RECIPE, 9, SC.imetaTagsForMedia ? SC.imetaTagsForMedia(RECIPE.photos) : []), 'recipe')).draft;
+  const { savedAt: _s, ...want } = RECIPE;
+  assert.deepEqual({ ...back, photos: back.photos.map((p) => p.url) }, { ...want, photos: ['https://example.com/dip.jpg'], directions: ['Mix.', 'Chill for an hour.'], categories: ['main dish'] });
+  const art = { title: 'T', summary: 'S', cover: [{ url: 'https://example.com/c.jpg' }], topics: ['nostr', 'food'], body: '# One\n\n## Ingredients\n\nText', editOf: 'my-piece', editPublishedAt: '123' };
+  assert.deepEqual(plain(EV.longformDraft(EV.articleDraftEvent(art, 9), 'article')).draft, art);
+});
+
+test('Zap Cooking can read a recipe saved from here', () => {
+  // Their parser's rules: a section starts at its heading, one "- " line per ingredient and one
+  // numbered line per step, and anything else in those two is dropped.
+  const ev = plain(EV.recipeDraftEvent(RECIPE, 9));
+  const out = { summary: [], notes: [], ingredients: [], directions: [] };
+  let at = 'summary';
+  for (const line of ev.content.split('\n')) {
+    const low = line.toLowerCase().trim();
+    if (low.startsWith("## chef's notes")) at = 'notes';
+    else if (low.startsWith('## ingredients')) at = 'ingredients';
+    else if (low.startsWith('## directions')) at = 'directions';
+    else if (at === 'ingredients') { if (line.startsWith('- ')) out.ingredients.push(line.slice(2)); }
+    else if (at === 'directions') { const m = line.match(/^\d+[.)]\s*(.+)/); if (m) out.directions.push(m[1]); }
+    else if (line.trim()) out[at].push(line);
+  }
+  assert.deepEqual(out, { summary: ['Creamy.'], notes: ['Chill it.', 'Serve cold.'], ingredients: RECIPE.ingredients, directions: ['Mix.', 'Chill for an hour.'] });
+  assert.deepEqual(ev.tags.filter((tg) => tg[0] !== 'image'), [['r', 'https://example.com/dip'], ['title', 'Dip'], ['t', 'zapcooking-main dish'],
+    ['preptime', '5 min'], ['cooktime', '10 min'], ['servings', '6']]);
+});
+
+test('recipe drafts on the relays are listed, and a deleted one is not', async () => {
+  const w = fakeWorld();
+  w.relay.push(privateList(['wss://private.example']));
+  w.relay.push(sealedAs(THEIRS, { d: 'draft_1', type: 'recipe', at: 50 }));
+  w.relay.push(sealedAs({ kind: 30023, content: 'Words', tags: [['title', 'Piece']] }, { d: 'draft_2', type: 'article', at: 60 }));
+  w.relay.push(sealedAs(THEIRS, { d: 'draft_3', type: 'recipe', at: 50 }), sealedAs('', { d: 'draft_3', type: 'recipe', at: 70 }));
+  const res = await w.controller.list(PK);
+  assert.deepEqual(plain(res.items.map((it) => [it.d, it.longform, it.draft.title])), [['draft_2', 'article', 'Piece'], ['draft_1', 'recipe', 'Tomato Orzo Soup']]);
+  assert.equal(res.otherKinds, 0);
+});
+
+test('opening one sets the recipe being written aside, and saving it goes back where Zap Cooking reads it', async () => {
+  const w = fakeWorld({ store: { [PK]: { recipe: { ...RECIPE }, article: { title: 'Mine', body: 'x', savedAt: 3 }, thread: { keep: 1 } } } });
+  w.relay.push(privateList(['wss://private.example']));
+  w.relay.push(sealedAs(THEIRS, { d: 'draft_1', type: 'recipe', at: 50 }));
+  // Only the write relay holds it: their app did not know of the private one.
+  const query = w.io.query;
+  w.io.query = async (relays, filter) => (filter.kinds[0] === 31234 && !relays.includes('wss://write.example') ? { events: [], answered: true, complete: true } : query(relays, filter));
+  const { items: [item] } = await w.controller.list(PK);
+  assert.deepEqual(plain(await w.controller.adoptLongform(PK, item)), { kind: 'recipe', shelved: true });
+  let mine = w.store[PK];
+  assert.equal(mine.recipe.title, 'Tomato Orzo Soup');
+  assert.equal(mine.recipe.relay.d, 'draft_1');
+  assert.deepEqual(mine.aside.map((d) => [d.kind, d.title]), [['recipe', 'Dip']]);
+  assert.equal(mine.article.title, 'Mine');
+  assert.deepEqual(mine.thread, { keep: 1 });
+
+  mine.recipe.title = 'Tomato Orzo Soup, mine';
+  await w.io.call({ type: 'SIDECAR_SECRET_SET', store: 'longform', value: w.store });
+  await w.controller.saveLongform(PK, { kind: 'recipe' });
+  const sent = w.published.at(-1);
+  assert.ok(sent.relays.includes('wss://write.example') && sent.relays.includes('wss://private.example'), sent.relays.join());
+  assert.deepEqual(plain(sent.event.tags.slice(0, 3)), [['d', 'draft_1'], ['k', '30023'], ['draft-type', 'recipe']]);
+  assert.ok(sent.event.created_at > 50);
+
+  // Picked again, the one set aside changes places with it.
+  mine = plain(w.store[PK]);
+  assert.equal(SC.pickLongform(mine, mine.aside[0].id, 99), 'recipe');
+  assert.equal(mine.recipe.title, 'Dip');
+  assert.deepEqual(plain(mine.aside.map((d) => [d.title, d.relay.d])), [['Tomato Orzo Soup, mine', 'draft_1']]);
+});
+
+test('one started here is saved to the private relays only', async () => {
+  const w = fakeWorld({ store: { [PK]: { recipe: { ...RECIPE } } } });
+  w.relay.push(privateList(['wss://private.example']));
+  await w.controller.saveLongform(PK, { kind: 'recipe' });
+  assert.deepEqual(plain(w.published.at(-1).relays), ['wss://private.example']);
+  assert.equal(w.store[PK].recipe.relay.type, 'recipe');
+  await w.controller.forget(PK, w.store[PK].recipe);
+  const blank = w.published.at(-1).event;
+  assert.equal(blank.content, '');
+  assert.deepEqual(plain(blank.tags.filter((tg) => tg[0] === 'draft-type')), [['draft-type', 'recipe']]);
+});
+
+test('a recipe deleted in the other app keeps its words here only where they were changed', () => {
+  const same = { ...RECIPE, kind: 'recipe', id: '1', relay: { d: 'a', at: 5, sum: SC.longformSum(RECIPE) } };
+  const edited = { ...RECIPE, title: 'New', kind: 'recipe', id: '2', relay: { d: 'b', at: 5, sum: SC.longformSum(RECIPE) } };
+  const mine = { recipe: { ...RECIPE, relay: { d: 'c', at: 5 } }, aside: [same, edited] };
+  assert.equal(SC.reconcileLongform(mine, [{ d: 'a', at: 9 }, { d: 'b', at: 9 }, { d: 'c', at: 9 }]), 3);
+  assert.equal(mine.recipe.relay, undefined);
+  assert.equal(mine.recipe.title, 'Dip');
+  assert.deepEqual(plain(mine.aside.map((d) => [d.title, !!d.relay])), [['New', false]]);
+});
+
+test('a note Zap Cooking wrote back as a recipe is listed, opened and saved as the note it was', async () => {
+  const w = fakeWorld({ store: {} });
+  w.relay.push(privateList(['wss://private.example']));
+  const bare = (content, tags = []) => ({ kind: 30023, content, tags });
+  w.relay.push(sealedAs(bare('Dark Wisp FTW\n'), { d: '7f3c9a', type: 'recipe', at: 90 }));
+  w.relay.push(sealedAs(bare('There is no app\nfor everything.\n'), { d: 'sidecar-1792000000-a1b2c3', type: 'recipe', at: 80 }));
+  // Real recipes, however little is in them yet.
+  w.relay.push(sealedAs(bare('Only a summary\n'), { d: 'draft_1792000000000_abc1234', type: 'recipe', at: 70 }));
+  w.relay.push(sealedAs(bare('## Ingredients\n- water\n'), { d: 'other-1', type: 'recipe', at: 60 }));
+  w.relay.push(sealedAs(bare('', [['title', 'Soup']]), { d: 'other-2', type: 'recipe', at: 50 }));
+  const { items } = await w.controller.list(PK);
+  assert.deepEqual(plain(items.map((it) => [it.longform || 'note', it.draft.text || it.draft.title || it.draft.summary || it.draft.ingredients[0]])), [
+    ['note', 'Dark Wisp FTW'], ['note', 'There is no app\nfor everything.'], ['recipe', 'Only a summary'], ['recipe', 'water'], ['recipe', 'Soup']]);
+  await w.controller.save(PK, { text: 'Dark Wisp FTW!', media: [] }, { d: items[0].d, k: items[0].k, at: items[0].at });
+  const tags = plain(w.published.at(-1).event.tags);
+  assert.deepEqual(tags.slice(0, 2), [['d', '7f3c9a'], ['k', '1']]);
+  assert.ok(!tags.some((tg) => tg[0] === 'draft-type'));
+});
+
+test('a recipe begun here with only a summary stays a recipe', async () => {
+  const w = fakeWorld({ store: { [PK]: { recipe: { title: '', summary: 'An idea', photos: [], ingredients: [], directions: [], categories: [] } } } });
+  w.relay.push(privateList(['wss://private.example']));
+  const ptr = await w.controller.saveLongform(PK, { kind: 'recipe' });
+  assert.match(ptr.d, /^sidecar-recipe-/);
+  w.controller.forgetOpened();
+  assert.deepEqual(plain((await w.controller.list(PK)).items.map((it) => [it.longform, it.draft.summary])), [['recipe', 'An idea']]);
+});
+
+test('a draft with no kind inside is read by the wrap, and an empty one is not listed or counted', async () => {
+  const w = fakeWorld();
+  w.relay.push(privateList(['wss://private.example']));
+  // As one client writes them: the kind on the wrap only.
+  w.relay.push(sealedAs({ content: 'Kept', tags: [] }, { d: 'a', k: 1, at: 90 }));
+  w.relay.push(sealedAs({ content: '', tags: [] }, { d: 'b', k: 1, at: 80 }));
+  w.relay.push(sealedAs({ content: '', tags: [['title', 'Soup']] }, { d: 'draft_1_a', type: 'recipe', at: 70 }));
+  // One that names another kind is still not opened.
+  w.relay.push(sealedAs({ kind: 7, content: '+', tags: [] }, { d: 'c', k: 1, at: 60 }));
+  const res = await w.controller.list(PK);
+  assert.deepEqual(plain(res.items.map((it) => [it.d, it.k, it.draft.text || it.draft.title])), [['a', 1, 'Kept'], ['draft_1_a', 30023, 'Soup']]);
+  assert.equal(res.unopenable, 1);
 });

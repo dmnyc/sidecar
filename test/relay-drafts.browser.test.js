@@ -154,10 +154,10 @@ test('a long list of drafts on the relays shows ten at a time, and says how many
       x.put({ kind: 31234, created_at: now - 300 + i, tags: [['d', 'bulk-' + i], ['k', '1'], ['expiration', String(now + 3600)]],
         content: enc(JSON.stringify({ kind: 1, created_at: now, tags: [], content: 'Draft number ' + i })) }, 'me');
     }
-    // Long-form drafts: counted, not listed.
+    // Drafts of a kind Sidecar does not draft: counted, not listed.
     for (let i = 0; i < 2; i++) {
-      x.put({ kind: 31234, created_at: now - 100 + i, tags: [['d', 'article-' + i], ['k', '30023'], ['expiration', String(now + 3600)]],
-        content: enc(JSON.stringify({ kind: 30023, created_at: now, tags: [['d', 'a' + i]], content: '# An article' })) }, 'me');
+      x.put({ kind: 31234, created_at: now - 100 + i, tags: [['d', 'highlight-' + i], ['k', '9802'], ['expiration', String(now + 3600)]],
+        content: enc(JSON.stringify({ kind: 9802, created_at: now, tags: [], content: 'A passage' })) }, 'me');
     }
     await x.message({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: { [x.me]: { text: 'Started in the panel', media: [], savedAt: Date.now() } } });
     await x.evaluate(click('#compose-note-btn'));
@@ -172,7 +172,7 @@ test('a long list of drafts on the relays shows ten at a time, and says how many
     await x.waitFor(`document.querySelectorAll('#modal .relay-drafts .saved-draft').length > 0`);
     assert.equal(await rows(), 10, 'ten to begin with');
     assert.match(await x.evaluate(`document.querySelector('#modal .relay-drafts').innerText`), /2 drafts of kinds Sidecar does not draft yet/);
-    assert.equal(await x.evaluate(`[...document.querySelectorAll('#modal .relay-drafts .relay-drafts-hint')].find((e) => /kinds Sidecar/.test(e.textContent)).title`), 'Kinds: 30023 ×2', 'hovering says which kinds');
+    assert.equal(await x.evaluate(`[...document.querySelectorAll('#modal .relay-drafts .relay-drafts-hint')].find((e) => /kinds Sidecar/.test(e.textContent)).title`), 'Kinds: 9802 ×2', 'hovering says which kinds');
     // Newest first.
     assert.match(await x.evaluate(`document.querySelector('#modal .relay-drafts .saved-draft-snip').textContent`), /Draft number 22/);
 

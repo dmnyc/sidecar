@@ -15,6 +15,7 @@ has entries, and that heading becomes the version heading when the release is cu
 - **A verified badge for confirmed Nostr addresses.** Once a domain confirms an address (NIP-05), a badge in your theme’s accent color follows it, where a green check did.
 
 ### Fixed
+- **Recipe and article drafts from Zap Cooking show in Saved drafts.** They were counted as kinds Sidecar doesn’t draft. They open in the recipe or article form now, and the cloud on your own saves them to your relays in Zap Cooking’s format.
 - **Room above the relay list on your Profile tab.** The line saying where the list came from sat against the box.
 
 ## [1.22.2] — 2026-12-27

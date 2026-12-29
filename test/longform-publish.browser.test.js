@@ -81,6 +81,13 @@ test('an article publishes as NIP-23, clears its draft, and ends on a receipt', 
     assert.equal(await tab.evaluate(`document.querySelector('.lf-article .lf-title').value`), 'Hello, Long Form!');
     assert.equal(await tab.evaluate(`!!document.querySelector('.lf-article .lf-title').offsetParent`), true, 'the form did not come back');
     assert.equal(await tab.evaluate(`document.getElementById('compose-post').textContent`), 'Review');
+    // It has a copy on relays, which publishing must take back.
+    {
+      const all = (await x.message({ type: 'SIDECAR_SECRET_GET', store: 'longform' })).result;
+      Object.values(all)[0].article.relay = { d: 'kept-1', k: 30023, at: 5, type: 'article' };
+      await x.message({ type: 'SIDECAR_SECRET_SET', store: 'longform', value: all });
+      await tab.evaluate(`window.__forgot = []; window.SidecarComposePublish.forgetRelay = (pk, gone) => { window.__forgot.push(gone.relay.d); }`);
+    }
     // And again, through to Publish.
     await tab.evaluate(`document.getElementById('compose-post').click()`);
     await waitReview(tab);
@@ -104,6 +111,7 @@ test('an article publishes as NIP-23, clears its draft, and ends on a receipt', 
     const store = await x.message({ type: 'SIDECAR_SECRET_GET', store: 'longform' });
     const mine = Object.values((store && store.result) || store || {})[0];
     assert.ok(!mine || !mine.article, 'the published article stayed as a draft');
+    assert.deepEqual(await tab.evaluate(`window.__forgot`), ['kept-1'], 'its copy on the relays was left there');
     assert.deepEqual(x.errors, []);
   } finally { x.close(); }
 });

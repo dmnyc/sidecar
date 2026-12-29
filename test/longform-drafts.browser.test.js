@@ -176,9 +176,9 @@ test('the open note, article or recipe is discarded from its row in Saved drafts
     await tab.evaluate(`document.getElementById('compose-drafts-btn').click()`);
     await sleep(800);
     const art = `document.querySelector('.lf-saved-drafts .saved-draft-current')`;
-    assert.equal(await tab.evaluate(`${art}.querySelector('.saved-draft-x').title`), 'Discard draft');
-    await tab.evaluate(`${art}.querySelector('.saved-draft-x').click()`);
-    await tab.evaluate(`${art}.querySelector('.saved-draft-x').click()`);
+    assert.equal(await tab.evaluate(`${art}.querySelector('.saved-draft-x:not(.saved-draft-cloud)').title`), 'Discard draft');
+    await tab.evaluate(`${art}.querySelector('.saved-draft-x:not(.saved-draft-cloud)').click()`);
+    await tab.evaluate(`${art}.querySelector('.saved-draft-x:not(.saved-draft-cloud)').click()`);
     await sleep(1500);
     assert.equal(await tab.evaluate(`document.querySelector('.lf-article .lf-title').value`), '', 'the article form kept its title');
     assert.ok(!JSON.stringify(await store('longform')).includes('Gone soon'), 'the article came back');

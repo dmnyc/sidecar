@@ -6611,6 +6611,7 @@ window.SidecarCore = (function () {
   }
   // What a row is called: a reply, a poll, or the note.
   function draftKindLabel(entry, name) {
+    if (entry.longform) return longformLabel(entry.longform);
     if (entry.reply) return name ? t('Reply to {{name}}', { name }) : t('Reply');
     return entry.draft.poll ? t('Your poll') : t('Your note');
   }
@@ -6636,17 +6637,109 @@ window.SidecarCore = (function () {
   // note rows' own markup. Shared by the panel and the full-size composer so the two lists
   // say the same thing. `mine` is the account's entry in that store; `current` names the
   // kind on screen, which reads "Open now" and has no delete, as the note on screen does.
+  const longformLabel = (kind) => (kind === 'article' ? t('Article') : t('Recipe'));
+  function longformSnippet(d) {
+    return String(d.title || d.summary || String(d.body || '').slice(0, 140) || (d.ingredients || [])[0] || '').trim();
+  }
   function longformDraftItems(mine, current) {
     const out = [];
-    const a = mine && mine.article;
-    const r = mine && mine.recipe;
-    if (a) out.push({ kind: 'article', label: t('Article'), savedAt: a.savedAt, current: current === 'article',
-      snippet: (a.title || a.summary || String(a.body || '').slice(0, 140)).trim() });
-    if (r) out.push({ kind: 'recipe', label: t('Recipe'), savedAt: r.savedAt, current: current === 'recipe',
-      snippet: (r.title || r.summary || (r.ingredients || [])[0] || '').trim() });
+    const add = (kind, d, id) => out.push({
+      kind, label: longformLabel(kind), savedAt: d.savedAt, current: !id && current === kind, snippet: longformSnippet(d),
+      // Its copy on relays, as a note's row says it (buildSavedDraftList), and `id` for one set aside.
+      ...(id ? { id } : {}),
+      ...(d.relay && d.relay.d ? { onRelays: true, stale: !!d.relay.sum && longformSum(d) !== d.relay.sum } : {}),
+    });
+    if (mine && mine.article) add('article', mine.article);
+    if (mine && mine.recipe) add('recipe', mine.recipe);
+    for (const x of longformAside(mine)) add(x.kind, x, x.id);
     // A thread's draft (kept for dev/threads) is not listed: this build has no Thread tab to open it in.
     return out;
   }
+  // ONE ARTICLE AND ONE RECIPE ARE BEING WRITTEN at a time, each in its own form. One opened
+  // over it, from the relays or from the list, sets it aside (`aside`, each with its kind and an
+  // id) rather than writing over it, as a note is set aside (shelveNoteDraft).
+  function longformAside(mine) {
+    return mine && Array.isArray(mine.aside) ? mine.aside.filter((x) => x && x.id && (x.kind === 'article' || x.kind === 'recipe')) : [];
+  }
+  const LONGFORM_FIELDS = ['title', 'summary', 'body', 'notes', 'prep', 'cook', 'servings', 'source', 'editOf',
+    'ingredients', 'directions', 'topics', 'categories', 'photos', 'cover'];
+  // What was last saved to relays, as draftSum has it for a note.
+  function longformSum(d) {
+    return shortSum(JSON.stringify(LONGFORM_FIELDS.map((k) => {
+      const v = d && d[k];
+      if (k === 'categories') return (v || []).map((x) => String(x).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''));
+      return Array.isArray(v) ? v.map((x) => (x && typeof x === 'object' ? x.url + '|' + (x.alt || '') : String(x))) : String(v || '').trim();
+    })));
+  }
+  function longformHasContent(d) {
+    const EV = longformEvents();
+    return !!(EV && EV.longformHasContent(d));
+  }
+  // Loaded beside this file by the pages that list drafts; a page without it lists notes only.
+  function longformEvents() { return (typeof window !== 'undefined' && window.SidecarLongformEvents) || null; }
+  function setLongformAside(mine, kind, now) {
+    const cur = mine[kind];
+    delete mine[kind];
+    if (!longformHasContent(cur)) return false;
+    const aside = longformAside(mine);
+    let at = now;
+    while (aside.some((x) => x.id === String(at))) at++;
+    mine.aside = [...aside, { ...cur, kind, id: String(at) }];
+    return true;
+  }
+  // One set aside back into its form. Mutates `mine`; returns its kind, or null.
+  function pickLongform(mine, id, now) {
+    const picked = longformAside(mine).find((x) => x.id === id);
+    if (!picked) return null;
+    mine.aside = longformAside(mine).filter((x) => x.id !== id);
+    setLongformAside(mine, picked.kind, now);
+    const { id: _id, kind, ...draft } = picked;
+    mine[kind] = draft;
+    if (!mine.aside.length) delete mine.aside;
+    return kind;
+  }
+  // A recipe or article read from the relays into its form (adoptRelayDraft is the note's).
+  // Another copy here of the same relay draft goes if it was not edited, and stays without its
+  // pointer if it was, so one local draft speaks for each. Mutates `mine`; returns
+  // { kind, shelved }.
+  function adoptLongform(mine, item, now) {
+    const kind = item.longform;
+    const settle = (d) => {
+      if (!d || !d.relay || d.relay.d !== item.d) return d;
+      if (d.relay.sum && longformSum(d) === d.relay.sum) return null;
+      const { relay: _gone, ...rest } = d;
+      return rest;
+    };
+    for (const k of ['article', 'recipe']) { const d = settle(mine[k]); if (d) mine[k] = d; else delete mine[k]; }
+    mine.aside = longformAside(mine).map(settle).filter(Boolean);
+    const shelved = setLongformAside(mine, kind, now);
+    mine[kind] = { ...item.draft, relay: longformPointer(item) };
+    if (!mine.aside.length) delete mine.aside;
+    return { kind, shelved };
+  }
+  function longformPointer(item) {
+    return { d: item.d, k: item.k, at: item.at, sum: longformSum(item.draft), type: item.longform,
+      ...(item.wide ? { wide: true } : {}), ...(item.spread ? { spread: true } : {}) };
+  }
+  const longformCopies = (mine) => [mine && mine.article, mine && mine.recipe, ...longformAside(mine)].filter(Boolean);
+  // Deleted in another app since it was saved from here (reconcileRelayDeletions, for a note).
+  // One in its form is only unpointed: it may be on screen. Mutates; returns how many changed.
+  function reconcileLongform(mine, deletions) {
+    if (!mine) return 0;
+    let changed = 0;
+    const dead = (d) => d.relay && deletions.some((x) => x.d === d.relay.d && x.at > (d.relay.at || 0));
+    const unpoint = (d) => { const { relay: _gone, ...rest } = d; return rest; };
+    for (const k of ['article', 'recipe']) if (mine[k] && dead(mine[k])) { mine[k] = unpoint(mine[k]); changed++; }
+    const kept = [];
+    for (const d of longformAside(mine)) {
+      if (!dead(d)) { kept.push(d); continue; }
+      changed++;
+      if (!(d.relay.sum && longformSum(d) === d.relay.sum)) kept.push(unpoint(d));
+    }
+    if (kept.length) mine.aside = kept; else delete mine.aside;
+    return changed;
+  }
+
   // Every local draft waiting for this account across both encrypted stores: notes, polls,
   // shelved notes, and replies (via otherDraftEntries with no active slot) plus any local
   // article or recipe (via longformDraftItems). Shared by the FAB badge and tests so both
@@ -6661,7 +6754,9 @@ window.SidecarCore = (function () {
     const rows = items.map((it) => {
       const label = h('span', { className: 'saved-draft-label', textContent: it.label });
       const when = h('span', { className: 'saved-draft-when', textContent: it.current ? t('Open now') : (it.savedAt ? relTime(it.savedAt) : '') });
-      const meta = h('span', { className: 'saved-draft-meta' }, [when]);
+      const meta = h('span', { className: 'saved-draft-meta' });
+      if (it.onRelays) meta.append(relayMark(it.stale ? t('Changed since you saved it to your relays') : t('Saved to your relays'), it.stale));
+      meta.append(when);
       const snipText = it.snippet || t('Untitled');
       const snip = h('span', { className: 'saved-draft-snip', dir: 'auto', textContent: snipText });
       const open = h('button', { className: 'saved-draft-open', type: 'button' }, [
@@ -6704,13 +6799,14 @@ window.SidecarCore = (function () {
         label.textContent = discard ? t('Discarding…') : t('Deleting…');
         meta.classList.add('hidden');
         snip.textContent = snipText;
-        try { await opts.onDelete(it.kind); } catch (_) {}
+        try { await opts.onDelete(it.kind, it); } catch (_) {}
         if (row.isConnected) { settle(); buttons.forEach((b) => { b.disabled = false; }); }
       };
       open.addEventListener('click', () => {
         if (canDelete && row.classList.contains('confirming')) remove();
-        else opts.onOpen(it.kind);
+        else opts.onOpen(it.kind, it);
       });
+      if (opts.onSave) row.append(relaySaveBtn(() => opts.onSave(it)));
       if (canDelete) {
         const trash = h('button', { className: 'saved-draft-x', type: 'button', title: discard ? t('Discard draft') : t('Delete draft') }, [icon('trash')]);
         trash.setAttribute('aria-label', trash.title);
@@ -6723,6 +6819,27 @@ window.SidecarCore = (function () {
       h('h4', { className: 'lf-saved-head', textContent: t('Articles and recipes') }),
       h('div', { className: 'saved-drafts' }, rows),
     ]);
+  }
+
+  // A row's cloud, and the button that saves the draft to relays: a note's, an article's and a
+  // recipe's alike.
+  function relayMark(title, stale) {
+    const mark = h('span', { className: 'saved-draft-mark' + (stale ? ' is-stale' : ''), title });
+    mark.setAttribute('aria-label', title);
+    mark.append(icon('cloud'));
+    return mark;
+  }
+  function relaySaveBtn(onSave) {
+    const save = h('button', { className: 'saved-draft-x saved-draft-cloud', type: 'button', title: t('Save to relays') });
+    save.setAttribute('aria-label', save.title);
+    save.append(icon('upload-cloud'));
+    save.addEventListener('click', async () => {
+      if (save.disabled) return;
+      save.disabled = true;
+      try { await onSave(); } catch (_) { /* the caller says what went wrong */ }
+      save.disabled = false;
+    });
+    return save;
   }
 
   function buildSavedDraftList(d) {
@@ -6747,11 +6864,7 @@ window.SidecarCore = (function () {
       if (entry.relayItem || (entry.draft.relay && entry.draft.relay.d)) {
         const ptr = entry.draft.relay;
         const stale = !entry.relayItem && !!(ptr && ptr.sum) && draftSum(entry.draft) !== ptr.sum;
-        const mark = h('span', { className: 'saved-draft-mark' + (stale ? ' is-stale' : ''),
-          title: entry.relayItem ? t('On your relays') : stale ? t('Changed since you saved it to your relays') : t('Saved to your relays') });
-        mark.setAttribute('aria-label', mark.title);
-        mark.append(icon('cloud'));
-        meta.append(mark);
+        meta.append(relayMark(entry.relayItem ? t('On your relays') : stale ? t('Changed since you saved it to your relays') : t('Saved to your relays'), stale));
       }
       meta.append(when);
       // The people named in the text: a short npub at once, their name when it arrives.
@@ -6771,22 +6884,11 @@ window.SidecarCore = (function () {
           } catch (_) { /* a reference that does not decode stays as its short form */ }
         }
       }
-      const snipText = () => draftSnippet(entry.draft, names);
+      const snipText = () => (entry.longform ? longformSnippet(entry.draft) || t('Untitled') : draftSnippet(entry.draft, names));
       const snip = h('span', { className: 'saved-draft-snip', dir: 'auto', textContent: snipText() });
       const open = h('button', { className: 'saved-draft-open', type: 'button' }, [top, snip]);
       const kids = [open];
-      if (d.onSave && !entry.relayItem && !entry.draft.poll) {
-        const save = h('button', { className: 'saved-draft-x saved-draft-cloud', type: 'button', title: t('Save to relays') });
-        save.setAttribute('aria-label', save.title);
-        save.append(icon('upload-cloud'));
-        save.addEventListener('click', async () => {
-          if (save.disabled) return;
-          save.disabled = true;
-          try { await d.onSave(entry); } catch (_) { /* the caller says what went wrong */ }
-          save.disabled = false;
-        });
-        kids.push(save);
-      }
+      if (d.onSave && !entry.relayItem && !entry.draft.poll) kids.push(relaySaveBtn(() => d.onSave(entry)));
       // THE DRAFT ON SCREEN IS DISCARDED, NOT DELETED: the editor still holds its text, and
       // deleting only the saved copy would see the next autosave write it straight back. So
       // it has a trash only where the caller can clear the editor too (d.onDiscard).
@@ -6800,6 +6902,7 @@ window.SidecarCore = (function () {
         kids.push(trash);
       }
       const row = h('div', { className: 'saved-draft' + (entry.current ? ' saved-draft-current' : '') }, kids);
+      if (entry.longform) row.dataset.longform = entry.longform;
 
       let name = null;
       if (entry.reply && entry.draft.replyTo && entry.draft.replyTo.pubkey && d.nameFor) {
@@ -6883,6 +6986,7 @@ window.SidecarCore = (function () {
   const RELAY_DRAFT_KIND = 31234;
   const PRIVATE_RELAYS_KIND = 10013;
   const RELAY_DRAFT_KINDS = [1, WEB_COMMENT_KIND];
+  const LONGFORM_KIND = 30023; // an article or a recipe, opened in its own form (longformDraft)
   // NIP-40 expiration, which NIP-37 recommends: a draft nobody came back to for three
   // months is let go by any relay that honors it.
   const RELAY_DRAFT_TTL_SECS = 90 * 86400;
@@ -7056,16 +7160,17 @@ window.SidecarCore = (function () {
   }
 
   // The wrap, and the wrap that deletes: the same d with nothing in it, newer.
-  function relayDraftWrap({ d, k, ciphertext, now }) {
+  // `type` says which kind of 30023 it is, a recipe or an article, as Zap Cooking's drafts do.
+  function relayDraftWrap({ d, k, type, ciphertext, now }) {
     return {
       kind: RELAY_DRAFT_KIND, created_at: now, content: ciphertext,
-      tags: [['d', d], ['k', String(k)], ['expiration', String(now + RELAY_DRAFT_TTL_SECS)]],
+      tags: [['d', d], ['k', String(k)], ...(type ? [['draft-type', type]] : []), ['expiration', String(now + RELAY_DRAFT_TTL_SECS)]],
     };
   }
-  function relayDraftBlank({ d, k, now }) {
+  function relayDraftBlank({ d, k, type, now }) {
     return {
       kind: RELAY_DRAFT_KIND, created_at: now, content: '',
-      tags: [['d', d], ['k', String(k)], ['expiration', String(now + RELAY_DRAFT_TTL_SECS)]],
+      tags: [['d', d], ['k', String(k)], ...(type ? [['draft-type', type]] : []), ['expiration', String(now + RELAY_DRAFT_TTL_SECS)]],
     };
   }
   // A fresh identifier. Other clients' d values are theirs and are accepted as they are.
@@ -7091,6 +7196,9 @@ window.SidecarCore = (function () {
       // Only when on, so a draft saved before the flag existed keeps the sum it was saved with.
       ...(d.sensitive ? ['cw'] : []),
     ]);
+    return shortSum(src);
+  }
+  function shortSum(src) {
     let hsh = 0x811c9dc5;
     for (let i = 0; i < src.length; i++) {
       hsh ^= src.charCodeAt(i);
@@ -7124,11 +7232,23 @@ window.SidecarCore = (function () {
       const exp = Number(tagValue(ev.tags, 'expiration'));
       if (exp && exp <= now) continue;
       const k = Number(tagValue(ev.tags, 'k'));
-      if (!RELAY_DRAFT_KINDS.includes(k)) { otherKinds++; const key = Number.isFinite(k) && k >= 0 ? String(k) : '?'; otherKindCounts[key] = (otherKindCounts[key] || 0) + 1; continue; }
+      if (!RELAY_DRAFT_KINDS.includes(k) && !(k === LONGFORM_KIND && longformEvents())) { otherKinds++; const key = Number.isFinite(k) && k >= 0 ? String(k) : '?'; otherKindCounts[key] = (otherKindCounts[key] || 0) + 1; continue; }
       live.push(ev);
     }
     live.sort((a, b) => b.created_at - a.created_at);
     return { live, blanks, otherKinds, otherKindCounts };
+  }
+
+  // A NOTE ANOTHER APP TOOK FOR A RECIPE. Zap Cooking once read every draft under kind 31234 as
+  // a recipe and could write one back, under the id it already had: a note of Wisp's or of
+  // Sidecar's, now k 30023 and marked a recipe. It has text and no part of a recipe, not even a
+  // title, and an id neither app gives a recipe. Opened as the note it was, and saving it says so.
+  function noteKeptAsRecipe(inner, d, type) {
+    if (type !== 'recipe' || /^(?:draft_\d+_[a-z0-9]+$|sidecar-(?:recipe|article)-)/.test(d || '')) return null;
+    if (!inner || Number(inner.kind) !== LONGFORM_KIND || typeof inner.content !== 'string' || !Array.isArray(inner.tags)) return null;
+    if (inner.tags.some((tg) => Array.isArray(tg) && tg[0] !== 'client')) return null;
+    if (/^##\s+(?:chef|ingredients|directions|instructions|steps)/im.test(inner.content)) return null;
+    return { ...inner, kind: 1, tags: [], content: inner.content.trim() };
   }
 
   // Each live wrap opened: decrypted to self, parsed, and mapped into the composer's
@@ -7150,7 +7270,19 @@ window.SidecarCore = (function () {
       // a deleted draft, not one that cannot be opened.
       if (typeof plain === 'string' && !plain.trim()) return { blank: true, d, at: ev.created_at };
       try { inner = JSON.parse(plain); } catch (_) { inner = null; }
-      const draft = inner && Number(inner.kind) === k ? draftFromEvent(inner, selfPubkey) : null;
+      // Some clients name the kind on the wrap alone. Its k tag stands for one left out; one
+      // that says something else is still not opened.
+      if (inner && typeof inner === 'object' && !Array.isArray(inner) && inner.kind == null) inner = { ...inner, kind: k };
+      const note = k === LONGFORM_KIND ? noteKeptAsRecipe(inner, d, tagValue(ev.tags, 'draft-type')) : null;
+      if (k === LONGFORM_KIND && !note) {
+        const EV = longformEvents();
+        const lf = EV && EV.longformDraft(inner, tagValue(ev.tags, 'draft-type'));
+        if (!lf) return null;
+        if (!longformHasContent(lf.draft)) return { blank: true, d, at: ev.created_at };
+        return { d, k, at: ev.created_at, longform: lf.kind, draft: { ...lf.draft, savedAt: ev.created_at * 1000 } };
+      }
+      const draft = note ? draftFromEvent(note, selfPubkey)
+        : inner && Number(inner.kind) === k ? draftFromEvent(inner, selfPubkey) : null;
       // Another client deletes by writing a wrap that still decrypts but holds an empty
       // note: nothing to continue, and nothing the person would want listed.
       if (draft && !draftHasContent(draft)) return { blank: true, d, at: ev.created_at };
@@ -7210,7 +7342,7 @@ window.SidecarCore = (function () {
     const shelved = replyTo ? null : shelveNoteDraft(all, pubkey, now);
     all[key] = {
       ...item.draft, savedAt: now,
-      relay: { d: item.d, k: item.k, at: item.at, sum: draftSum(item.draft), ...(item.wide ? { wide: true } : {}) },
+      relay: { d: item.d, k: item.k, at: item.at, sum: draftSum(item.draft), ...(item.wide ? { wide: true } : {}), ...(item.spread ? { spread: true } : {}) },
     };
     return { key, replyTo, shelved };
   }
@@ -7493,14 +7625,65 @@ window.SidecarCore = (function () {
         clientTag: settings.showClientTag !== false, videoImeta: settings.videoImeta, blurhash: settings.imageBlurhash,
       });
       if (!inner) throw new Error(t('Only notes and replies can be saved to relays.'));
+      return send(pubkey, inner, { prior, at, relays: pr.relays, sum: draftSum(draft) });
+    }
+
+    // The unsigned event sealed, signed and sent; the pointer to keep on the local draft.
+    //
+    // ONE ALREADY ON THE WRITE RELAYS IS REPLACED THERE TOO (`spread`, from list). Another
+    // client put it there and reads it there; sent to the private relays alone, the old text
+    // would stay up beside the new and that client would never see the change.
+    async function send(pubkey, inner, { prior, at, relays, sum, type }) {
       const plaintext = JSON.stringify(inner);
       if (new TextEncoder().encode(plaintext).length > NIP44_MAX_PLAINTEXT) {
         throw new Error(t('This draft is too long to save to relays.'));
       }
-      const d = (prior && prior.d) || newRelayDraftId(at);
-      const signed = await sign(relayDraftWrap({ d, k: inner.kind, ciphertext: await encrypt(pubkey, plaintext), now: at }), pubkey);
-      await io.publish(pr.relays, signed);
-      return { d, k: inner.kind, at, sum: draftSum(draft) };
+      // An article's or a recipe's id says so, which is how noteKeptAsRecipe knows it for one.
+      const d = (prior && prior.d) || newRelayDraftId(at).replace(/^sidecar-/, type ? `sidecar-${type}-` : 'sidecar-');
+      const spread = !!(prior && prior.spread);
+      const signed = await sign(relayDraftWrap({ d, k: inner.kind, type, ciphertext: await encrypt(pubkey, plaintext), now: at }), pubkey);
+      await io.publish(spread ? (await draftRelays(pubkey)).relays : relays, signed);
+      return { d, k: inner.kind, at, sum, ...(type ? { type } : {}), ...(spread ? { wide: true, spread: true } : {}) };
+    }
+
+    // ---- articles and recipes, kept in a store of their own (longform.js) ----
+    async function readLongform() {
+      const all = await io.call({ type: 'SIDECAR_SECRET_GET', store: 'longform' });
+      // Not an empty store: writing over a failed read would drop the other accounts' drafts.
+      if (!all || typeof all !== 'object') throw new Error(t('Could not open this draft.'));
+      return all;
+    }
+    const writeLongform = (all) => io.call({ type: 'SIDECAR_SECRET_SET', store: 'longform', value: all });
+    const longformAt = (mine, which) => (which.id ? longformAside(mine).find((x) => x.id === which.id) : mine && mine[which.kind]);
+    // `which`: { kind, id? }, as longformDraftItems lists them.
+    async function saveLongform(pubkey, which) {
+      const pr = await privateRelays(pubkey);
+      if (pr.status !== 'ok') throw statusError(pr.status);
+      const draft = longformAt((await readLongform())[pubkey], which);
+      if (!draft) return null;
+      let settings = {};
+      try { settings = (await io.call({ type: 'SIDECAR_GET_SETTINGS' })) || {}; } catch (_) {}
+      const prior = draft.relay;
+      const at = Math.max(nowSecs(), prior && prior.at ? prior.at + 1 : 0);
+      const extra = [
+        ...(settings.showClientTag === false ? [] : [['client', 'Sidecar']]),
+        ...imetaTagsForMedia(which.kind === 'article' ? draft.cover : draft.photos),
+      ];
+      const EV = longformEvents();
+      const inner = (which.kind === 'article' ? EV.articleDraftEvent : EV.recipeDraftEvent)(draft, at, extra);
+      const ptr = await send(pubkey, inner, { prior, at, relays: pr.relays, sum: longformSum(draft), type: which.kind });
+      const all = await readLongform();
+      const now = longformAt(all[pubkey], which);
+      if (now) { now.relay = ptr; await writeLongform(all); } else await forget(pubkey, { relay: ptr }); // gone while it was saving
+      return ptr;
+    }
+    async function adoptLongformItem(pubkey, item) {
+      const all = await readLongform();
+      const mine = all[pubkey] || {};
+      const res = adoptLongform(mine, item, Date.now());
+      all[pubkey] = mine;
+      await writeLongform(all);
+      return res;
     }
 
     // The relay copy blanked: the same d, newer, with nothing in it.
@@ -7529,7 +7712,7 @@ window.SidecarCore = (function () {
     async function markGone(pubkey, ptr) {
       const g = await goneStore.get();
       const list = (Array.isArray(g[pubkey]) ? g[pubkey] : []).filter((x) => x && x.d !== ptr.d);
-      list.push({ d: ptr.d, k: ptr.k || 1, at: ptr.at || 0, ...(ptr.wide ? { wide: true } : {}), gone: nowSecs() });
+      list.push({ d: ptr.d, k: ptr.k || 1, at: ptr.at || 0, ...(ptr.type ? { type: ptr.type } : {}), ...(ptr.wide ? { wide: true } : {}), gone: nowSecs() });
       // The oldest go first past the cap, and any older than a relay keeps a draft for.
       g[pubkey] = list.filter((x) => nowSecs() - (x.gone || 0) < RELAY_DRAFT_TTL_SECS).slice(-GONE_MAX);
       await goneStore.set(g);
@@ -7567,7 +7750,7 @@ window.SidecarCore = (function () {
         targets = pr.relays;
       }
       const at = Math.max(nowSecs(), (ptr.at || 0) + 1);
-      await io.publish(targets, await sign(relayDraftBlank({ d: ptr.d, k: ptr.k || 1, now: at }), pubkey));
+      await io.publish(targets, await sign(relayDraftBlank({ d: ptr.d, k: ptr.k || 1, type: ptr.type || ptr.longform, now: at }), pubkey));
       const last = listed.get(pubkey);
       if (last && last.items) last.items = last.items.filter((x) => x.d !== ptr.d);
       return true;
@@ -7606,6 +7789,7 @@ window.SidecarCore = (function () {
       const MAX_PAGES = 8;
       const seen = new Set();
       const events = [];
+      const heldBy = new Map(); // d -> the relays holding a copy of it
       let answered = false;
       await Promise.all(relays.map(async (url) => {
         let until = null;
@@ -7626,6 +7810,8 @@ window.SidecarCore = (function () {
             if (!ev || relaySeen.has(ev.id)) continue;
             relaySeen.add(ev.id);
             fresh++;
+            const d = tagValue(ev.tags || [], 'd');
+            if (ev.content) heldBy.set(d, (heldBy.get(d) || new Set()).add(url));
             if (seen.has(ev.id)) continue;
             seen.add(ev.id);
             events.push(ev);
@@ -7635,7 +7821,7 @@ window.SidecarCore = (function () {
           until = Math.min(...got.map((ev) => ev.created_at));
         }
       }));
-      return { events, answered };
+      return { events, answered, heldBy };
     }
 
     // NIP-09 deletions naming the account's drafts (kind 5, `a` = 31234:<pubkey>:<d>), asked
@@ -7662,7 +7848,7 @@ window.SidecarCore = (function () {
       const { pr, relays } = await draftRelays(pubkey, true);
       // Nothing to read from: no private list and no write relays, or none that answered.
       if (!relays.length) return { status: pr.status === 'ok' ? 'unreachable' : pr.status };
-      const { events, answered } = await queryDraftWraps(relays, pubkey);
+      const { events, answered, heldBy } = await queryDraftWraps(relays, pubkey);
       if (!answered) return { status: 'unreachable', relays };
       const { live, blanks, otherKinds, otherKindCounts } = liveRelayDrafts(events, pubkey, nowSecs());
       const opened = await openRelayDrafts(live, (c) => decrypt(pubkey, c), pubkey, mine.texts);
@@ -7676,6 +7862,8 @@ window.SidecarCore = (function () {
       for (const k of Object.keys(all)) {
         if ((k === pubkey || k.startsWith(pubkey + '|')) && all[k] && all[k].relay && typeof all[k].relay.d === 'string') pointed.add(all[k].relay.d);
       }
+      const lf = await readLongform().catch(() => null);
+      for (const d of longformCopies(lf && lf[pubkey])) if (d.relay && typeof d.relay.d === 'string') pointed.add(d.relay.d);
       const nip09 = await queryDraftDeletions(relays, pubkey, [...pointed]);
       deletions.push(...nip09);
       // A wrap a kind 5 covers is deleted too, on a relay that kept it anyway.
@@ -7686,6 +7874,11 @@ window.SidecarCore = (function () {
         all = await readStore(); // read again just before writing: the composer autosaves meanwhile
         reconciled = reconcileRelayDeletions(all, pubkey, deletions, opened.items, opts && opts.keep);
         if (reconciled) await writeStore(all);
+        // The same d live again in a newer copy is not deleted.
+        const dead = deletions.filter((x) => !opened.items.some((it) => it.d === x.d && it.at > x.at));
+        const now = await readLongform().catch(() => null);
+        const n = now ? reconcileLongform(now[pubkey], dead) : 0;
+        if (n) { await writeLongform(now); reconciled += n; }
       }
       // Marked as read from the account's relays, so it is blanked there too (see blank).
       // Not the ones already posted or deleted here whose blank has not landed (markGone):
@@ -7694,7 +7887,9 @@ window.SidecarCore = (function () {
       const gone = await goneFor(pubkey);
       const waiting = new Map(gone.map((x) => [x.d, x]));
       const held = (it) => { const w = waiting.get(it.d); return !!w && (it.at || 0) <= Math.max(w.at || 0, w.gone || 0); };
-      const items = opened.items.map((it) => ({ ...it, wide: true })).filter((it) => !held(it));
+      const privately = new Set(pr.status === 'ok' ? pr.relays : []);
+      const spread = (d) => [...(heldBy.get(d) || [])].some((u) => !privately.has(u));
+      const items = opened.items.map((it) => ({ ...it, wide: true, ...(spread(it.d) ? { spread: true } : {}) })).filter((it) => !held(it));
       for (const w of gone) {
         const live = opened.items.find((it) => it.d === w.d);
         // Saved again since (a newer draft under the same d, shown above): somebody's newer
@@ -7773,7 +7968,7 @@ window.SidecarCore = (function () {
     }
 
     return {
-      privateRelays, draftRelays, setUp, relayListStatus, relayListOffer, publishRelayList, save, saveEntry, blank, forget, list, adopt, forgetOpened,
+      privateRelays, draftRelays, setUp, relayListStatus, relayListOffer, publishRelayList, save, saveEntry, saveLongform, blank, forget, list, adopt, adoptLongform: adoptLongformItem, forgetOpened,
       lastList: (pubkey) => listed.get(pubkey) || null,
     };
   }
@@ -7831,13 +8026,17 @@ window.SidecarCore = (function () {
     }
     function paintList(res) {
       const all = d.localDrafts || {};
-      const items = res.items.filter((it) => !relayDraftIsLocal(all, d.pubkey, it));
+      const here = longformCopies(d.localLongform);
+      const items = res.items.filter((it) => (it.longform
+        ? !here.some((x) => x.relay && x.relay.d === it.d && (x.relay.at || 0) >= it.at)
+        : !relayDraftIsLocal(all, d.pubkey, it)))
+        .filter((it) => !it.longform || d.onOpenLongform);
       const parts = [];
       if (!items.length) parts.push(hint(res.items.length ? t('All of them are already here.') : t('No drafts found on your relays.')));
       else {
         parts.push(buildSavedDraftList({
           entries: items.slice(0, shown).map((it) => ({
-            key: 'relay:' + it.d, draft: it.draft, relayItem: it,
+            key: 'relay:' + it.d, draft: it.draft, relayItem: it, longform: it.longform,
             reply: !!it.draft.replyTo, replyId: it.draft.replyTo ? it.draft.replyTo.id : null,
           })),
           nameFor: d.nameFor,
@@ -7893,6 +8092,11 @@ window.SidecarCore = (function () {
     }
 
     async function open(item) {
+      if (item.longform) {
+        try { await d.onOpenLongform(item); }
+        catch (e) { d.notify((e && e.message) || t('Could not open this draft.'), 'error'); }
+        return;
+      }
       // The page may refuse first: the other composer is writing that slot.
       if (d.canOpen) {
         const why = await Promise.resolve(d.canOpen(item)).catch(() => null);
@@ -7984,9 +8188,20 @@ window.SidecarCore = (function () {
       }
     }
 
+    async function saveLongform(which) {
+      try {
+        if (!(await d.relays.saveLongform(d.pubkey, which))) return;
+        d.notify(t('Saved to your relays.'), 'success');
+        d.onChanged();
+      } catch (e) {
+        if (e && e.relayStatus === 'none') { offerSetup(() => saveLongform(which)); return; }
+        d.notify((e && e.message) || t('Could not save to your relays.'), 'error');
+      }
+    }
+
     const last = d.relays.lastList(d.pubkey);
     if (last) paintList(last); else paintIdle();
-    return { el, saveEntry, check };
+    return { el, saveEntry, saveLongform, check };
   }
 
   // THE TOOLBAR'S BUTTONS ARE GLYPHS, NOT WORDS. Media, GIF, Emoji, Poll and proof of work
@@ -11073,6 +11288,7 @@ window.SidecarCore = (function () {
     GIF_TOPICS, gifTopicsFor, gifSearchUrl, gifSuggestUrl, gifFromItem, parseGifPage, parseGifSuggestions, buildGifPicker,
     loneMediaUrl, removeUrlFromEditor, urlOnBoundary,
     postFingerprint, freshRecentPosts, RECENT_POSTS_KEY,
+    longformAside, pickLongform, adoptLongform, reconcileLongform, longformSum,
     draftHasContent, otherDraftEntries, buildSavedDraftList,
     draftHasWork, shelveNoteDraft, unshelveNoteDraft, SHELVED_NOTE_MAX, shelfCount, startNewNote, buildShelfMeter, pollSlotKey, movePollOutOfNote,
     RELAY_DRAFT_KIND, PRIVATE_RELAYS_KIND, RELAY_DRAFT_KINDS, RELAY_DRAFT_TTL_SECS,

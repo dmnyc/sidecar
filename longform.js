@@ -187,6 +187,14 @@
     return ZAP_COOKING_CATEGORIES.find((c) => c.toLowerCase() === low || categoryLabel(c).toLowerCase() === low) || v;
   }
 
+  // The same for a category out of a draft's tags, where a space may be a hyphen; one that is
+  // nobody's keeps its words with a capital, as Zap Cooking shows it.
+  function categoryFromTag(v) {
+    const slug = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-');
+    const known = ZAP_COOKING_CATEGORIES.find((c) => slug(c) === slug(v));
+    return known || (v === v.toLowerCase() ? v.charAt(0).toUpperCase() + v.slice(1) : v);
+  }
+
   const state = {
     mode: 'note',
     // editOf, editPublishedAt: set when this is a published article being edited (takeEdit).
@@ -1341,6 +1349,12 @@
   const hasRecipe = () => !!(rec.title.trim() || rec.summary.trim() || rec.notes.trim() || rec.prep || rec.cook || rec.servings || rec.source
     || rec.photos.length || rec.ingredients.length || rec.directions.length || rec.categories.length);
   const plain = (o) => JSON.parse(JSON.stringify(o));
+  // What the store holds beside the two forms: the drafts set aside, and each form's copy on
+  // relays (relay). `kept` is this page's picture of it, for the list; the store is the truth.
+  let kept = {};
+  // A form whose draft was swapped for another without going through the store (an article to
+  // edit) must not hand its relay copy to the new one.
+  const unpoint = new Set();
   function markDrafts() {
     modeBtns.article.classList.toggle('has-draft', hasArticle());
     modeBtns.recipe.classList.toggle('has-draft', hasRecipe());
@@ -1354,13 +1368,18 @@
     const mine = {};
     const now = Date.now();
     // A draft's time moves only when it is the one being written.
-    if (hasArticle()) mine.article = { ...plain(art), savedAt: state.mode === 'article' || !art.savedAt ? (art.savedAt = now) : art.savedAt };
-    if (hasRecipe()) mine.recipe = { ...plain(rec), savedAt: state.mode === 'recipe' || !rec.savedAt ? (rec.savedAt = now) : rec.savedAt };
+    const was = all[owner] || {};
+    const relay = (k) => (was[k] && was[k].relay && !unpoint.has(k) ? { relay: was[k].relay } : {});
+    if (hasArticle()) mine.article = { ...plain(art), ...relay('article'), savedAt: state.mode === 'article' || !art.savedAt ? (art.savedAt = now) : art.savedAt };
+    if (hasRecipe()) mine.recipe = { ...plain(rec), ...relay('recipe'), savedAt: state.mode === 'recipe' || !rec.savedAt ? (rec.savedAt = now) : rec.savedAt };
     // A thread's draft from a build that wrote threads (dev/threads) is kept as it was, for
     // a build that writes them again: this one neither shows it nor drops it.
-    if (all[owner] && all[owner].thread) mine.thread = all[owner].thread;
+    if (was.thread) mine.thread = was.thread;
+    if (SC.longformAside(was).length) mine.aside = SC.longformAside(was);
     if (Object.keys(mine).length) all[owner] = mine; else delete all[owner];
     await call({ type: 'SIDECAR_SECRET_SET', store: 'longform', value: all });
+    unpoint.clear();
+    kept = mine;
   }
   function paintSaved(st, locked) { SC.paintSavedState(savedNote, st, !!locked); }
   // The http link offer (formTexts, below): built before anything can call scheduleSave.
@@ -1414,20 +1433,59 @@
     paintRecipePreview();
     paintArticlePreview();
   }
-  async function loadFor(pubkey) {
-    if (pubkey === owner) return;
-    await flush(); // the forms on screen belong to the account that was active when they were typed
-    owner = pubkey;
+  // Both forms, as the store has them for the account.
+  async function readForms() {
     loading = true;
     let mine = null;
-    try { const all = await call({ type: 'SIDECAR_SECRET_GET', store: 'longform' }); mine = all && all[pubkey]; } catch (_) {}
+    try { const all = await call({ type: 'SIDECAR_SECRET_GET', store: 'longform' }); mine = all && all[owner]; } catch (_) {}
+    kept = mine || {};
+    unpoint.clear();
     fill(art, mine && mine.article, BLANK_ARTICLE);
     fill(rec, mine && mine.recipe, BLANK_RECIPE);
+    // A category from another app's draft comes as its tag; one of theirs takes their spelling.
+    if (mine && mine.recipe && mine.recipe.relay) rec.categories.splice(0, rec.categories.length, ...new Set(rec.categories.map(categoryFromTag)));
     art.savedAt = (mine && mine.article && mine.article.savedAt) || 0;
     rec.savedAt = (mine && mine.recipe && mine.recipe.savedAt) || 0;
     paintForms();
     paintSaved('');
     loading = false;
+  }
+  // Another draft into its form: one set aside, or one read from the relays. `change` edits the
+  // account's part of the store and names the form; what that form held goes aside there.
+  async function openStored(change) {
+    if (!owner || publishing) return;
+    await flush();
+    const all = await call({ type: 'SIDECAR_SECRET_GET', store: 'longform' });
+    if (!all || typeof all !== 'object') throw new Error(t('Could not open this draft.'));
+    const mine = all[owner] || {};
+    const kind = change(mine, Date.now());
+    if (!kind) return;
+    all[owner] = mine;
+    await call({ type: 'SIDECAR_SECRET_SET', store: 'longform', value: all });
+    // A tab on its receipt has no form on screen: it starts over on this one.
+    if (P() && P().onReceipt && P().onReceipt()) {
+      history.replaceState(null, '', location.pathname + '#' + kind);
+      location.reload();
+      return;
+    }
+    await readForms();
+    if (window.SidecarComposeDrafts) window.SidecarComposeDrafts.back();
+    setMode(kind);
+    if (kind === 'article') showArticleTab(false); else showRecipeTab(false);
+  }
+  const openAside = (id) => openStored((mine, now) => SC.pickLongform(mine, id, now));
+  const openRelayDraft = (item) => openStored((mine, now) => SC.adoptLongform(mine, item, now).kind);
+  // The panel's list, or a save to relays, changed what the store holds beside the forms.
+  async function syncKept() {
+    if (!owner) return;
+    await flush();
+    try { const all = await call({ type: 'SIDECAR_SECRET_GET', store: 'longform' }); if (all && typeof all === 'object') kept = all[owner] || {}; } catch (_) {}
+  }
+  async function loadFor(pubkey) {
+    if (pubkey === owner) return;
+    await flush(); // the forms on screen belong to the account that was active when they were typed
+    owner = pubkey;
+    await readForms();
     // Opened from the panel's Saved drafts on an article or a recipe: that tab first. The
     // marker leaves the address so a reload comes back to wherever the person went next.
     // And A RELOAD COMES BACK TO THE TAB IT LEFT (a theme change reloads the page): the
@@ -1447,16 +1505,22 @@
   // whichever tab was last up. From Sidecar's own pages only.
   chrome.runtime.onMessage.addListener((msg, sender) => {
     if (!msg || !sender || sender.id !== chrome.runtime.id || !String(sender.url || '').startsWith(chrome.runtime.getURL(''))) return;
-    if (msg.type === 'SIDECAR_COMPOSE_MODE' && ['article', 'recipe', 'note'].includes(msg.mode)) setMode(msg.mode);
+    if (msg.type === 'SIDECAR_COMPOSE_LONGFORM') {
+      // A draft picked in the panel's list while this tab is open: only this tab can change
+      // forms it is writing. Its account's, or not at all.
+      if (msg.pubkey !== owner) return;
+      const opened = msg.item ? openRelayDraft(msg.item) : openAside(String(msg.id || ''));
+      opened.catch((e) => { $('compose-err').textContent = (e && e.message) || t('Could not open this draft.'); });
+    } else if (msg.type === 'SIDECAR_COMPOSE_MODE' && ['article', 'recipe', 'note'].includes(msg.mode)) setMode(msg.mode);
     else if (msg.type === 'SIDECAR_COMPOSE_MODE' && msg.mode === 'poll') chooseTab('poll');
     else if (msg.type === 'SIDECAR_COMPOSE_EDIT') takeEdit();
     else if ((msg.type === 'SIDECAR_COMPOSE_OPEN' && msg.showDrafts !== true) || msg.type === 'SIDECAR_COMPOSE_QUOTE') setMode('note', { keepList: true });
   });
-  // And a note picked from Saved drafts, here or on the relays: every row outside the
-  // articles-and-recipes section is a note. The list is left for the pick to close.
+  // And a note picked from Saved drafts, here or on the relays: every row but an
+  // article's or a recipe's is a note. The list is left for the pick to close.
   $('compose-drafts-pane').addEventListener('click', (e) => {
     const row = e.target.closest('.saved-draft-open');
-    if ((row && !row.closest('.lf-saved-drafts')) || e.target.closest('.compose-drafts-new')) {
+    if ((row && !row.closest('.lf-saved-drafts, [data-longform]')) || e.target.closest('.compose-drafts-new')) {
       setMode('note', { keepList: true });
     }
   }, true);
@@ -1470,22 +1534,41 @@
   // each opening its own tab. "Waiting" leaves out the one on screen, as the note list
   // leaves out the note being written; `all` counts both, for whether the list is empty.
   function waitingCount(all) {
-    return (hasArticle() && (all || state.mode !== 'article') ? 1 : 0) + (hasRecipe() && (all || state.mode !== 'recipe') ? 1 : 0);
+    return (hasArticle() && (all || state.mode !== 'article') ? 1 : 0) + (hasRecipe() && (all || state.mode !== 'recipe') ? 1 : 0)
+      + SC.longformAside(kept).length;
   }
-  function draftsSection() {
+  // `onSave` saves a row's draft to relays (the pane "On your relays" is compose.js's).
+  function draftsSection(onSave) {
     const mine = {};
-    if (hasArticle()) mine.article = { ...plain(art), savedAt: art.savedAt };
-    if (hasRecipe()) mine.recipe = { ...plain(rec), savedAt: rec.savedAt };
+    if (hasArticle()) mine.article = { ...plain(art), relay: (kept.article || {}).relay, savedAt: art.savedAt };
+    if (hasRecipe()) mine.recipe = { ...plain(rec), relay: (kept.recipe || {}).relay, savedAt: rec.savedAt };
+    mine.aside = kept.aside;
     return SC.buildLongformDraftList(SC.longformDraftItems(mine, state.mode), {
       // The open one can go too: onDelete clears the form itself, so nothing writes it back.
       discard: true,
-      onOpen: (kind) => { window.SidecarComposeDrafts.back(); setMode(kind); },
-      onDelete: (kind) => {
+      onSave,
+      onOpen: (kind, it) => {
+        if (it && it.id) { openAside(it.id).catch((e) => { $('compose-err').textContent = (e && e.message) || t('Could not open this draft.'); }); return; }
+        window.SidecarComposeDrafts.back(); setMode(kind);
+      },
+      onDelete: async (kind, it) => {
+        const gone = it && it.id ? SC.longformAside(kept).find((x) => x.id === it.id) : kept[kind];
+        // Its copy on relays goes with it, as a note's does.
+        const forget = () => { if (gone && gone.relay && P()) P().forgetRelay(owner, gone); };
+        if (it && it.id) {
+          const all = await call({ type: 'SIDECAR_SECRET_GET', store: 'longform' });
+          if (!all || !all[owner]) return;
+          all[owner].aside = SC.longformAside(all[owner]).filter((x) => x.id !== it.id);
+          if (!all[owner].aside.length) delete all[owner].aside;
+          await call({ type: 'SIDECAR_SECRET_SET', store: 'longform', value: all });
+          forget();
+          return window.SidecarComposeDrafts.repaint();
+        }
         const obj = kind === 'article' ? art : rec;
         fill(obj, null, kind === 'article' ? BLANK_ARTICLE : BLANK_RECIPE);
         obj.savedAt = 0;
         paintForms();
-        return persist().catch(() => {}).then(() => window.SidecarComposeDrafts.repaint());
+        return persist().then(forget, () => {}).then(() => window.SidecarComposeDrafts.repaint());
       },
     });
   }
@@ -1564,6 +1647,7 @@
     setMode('article');
     if (hasArticle() && art.editOf === draft.editOf) return true;
     if (hasArticle() && !(await askReplaceDraft(art.title.trim()))) return true;
+    unpoint.add('article');
     fill(art, draft, BLANK_ARTICLE);
     paintForms();
     showArticleTab(false);
@@ -1687,9 +1771,12 @@
         : EV.recipeTemplate(rec, { now, d, extra });
       const { signed, report } = await api.send(template);
       // Out: the draft goes, as a note's does once a relay has it.
+      await syncKept();
+      const posted = kept[kind];
       fill(obj, null, kind === 'article' ? BLANK_ARTICLE : BLANK_RECIPE);
       obj.savedAt = 0;
       await persist().catch(() => {});
+      if (posted && posted.relay && api.forgetRelay) api.forgetRelay(owner, posted);
       const naddr = NT.nip19.naddrEncode({ kind: EV.KIND, pubkey: signed.pubkey, identifier: d, relays: report.accepted.slice(0, 3) });
       const links = [];
       if (kind === 'recipe') links.push({ label: t('View on Zap Cooking'), href: 'https://zap.cooking/r/' + naddr, primary: true });
@@ -1784,7 +1871,7 @@
   $('compose-err').before(confirmRow, httpOffer.row);
   setMode('note');
 
-  window.SidecarLongform = { seasonalCategories, matchingCategories, categoryShown, setMode, state, RECIPE_FORMAT, recipeMissing, articleMissing, renderMarkdown, publish: publishCurrent, flush, refresh: paintForms, changed: scheduleSave, waitingCount, draftsSection };
+  window.SidecarLongform = { seasonalCategories, matchingCategories, categoryShown, setMode, state, RECIPE_FORMAT, recipeMissing, articleMissing, renderMarkdown, publish: publishCurrent, flush, refresh: paintForms, changed: scheduleSave, waitingCount, draftsSection, syncKept, openRelayDraft, stored: () => kept };
   // Saved drafts may have been drawn while this waited: drawn again, it lists these too.
   if (window.SidecarComposeDrafts && window.SidecarComposeDrafts.repaint) window.SidecarComposeDrafts.repaint();
 })();

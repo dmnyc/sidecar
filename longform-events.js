@@ -191,7 +191,147 @@
     };
   }
 
+  // ---- drafts on relays ----
+  //
+  // A recipe or an article kept on relays (NIP-37) is an unsigned kind 30023, and what goes in
+  // it is what Zap Cooking's own drafts hold (MIT, zapcooking/frontend:
+  // src/lib/nip37DraftService.ts), so a draft begun in either app opens in the other. It is not
+  // the published format: the summary opens the content, and the times and servings are tags.
+  // Their reader takes one line per ingredient and per step, so a line break inside one is
+  // written as a space.
+  const text = (v) => String(v == null ? '' : v).trim();
+  const oneLine = (v) => text(v).replace(/\s*\n\s*/g, ' ');
+  const isHttp = (v) => /^https?:\/\/\S+$/i.test(v || '');
+
+  function recipeDraftEvent(rec, now, extra) {
+    const parts = [];
+    if (text(rec.summary)) parts.push(text(rec.summary), '');
+    if (text(rec.notes)) parts.push("## Chef's Notes", text(rec.notes), '');
+    const ingredients = (rec.ingredients || []).map(oneLine).filter(Boolean);
+    if (ingredients.length) parts.push('## Ingredients', ...ingredients.map((x) => '- ' + x), '');
+    const directions = (rec.directions || []).map(oneLine).filter(Boolean);
+    if (directions.length) parts.push('## Directions', ...directions.map((x, i) => `${i + 1}. ${x}`), '');
+    const src = sourceUrl(rec.source);
+    const tags = [];
+    if (src) tags.push(['r', src]);
+    if (text(rec.title)) tags.push(['title', text(rec.title)]);
+    for (const p of rec.photos || []) if (p && p.url) tags.push(['image', p.url]);
+    for (const c of rec.categories || []) if (text(c)) tags.push(['t', RECIPE_TAG + '-' + text(c).toLowerCase()]);
+    if (text(rec.prep)) tags.push(['preptime', text(rec.prep)]);
+    if (text(rec.cook)) tags.push(['cooktime', text(rec.cook)]);
+    if (text(rec.servings)) tags.push(['servings', text(rec.servings)]);
+    return { kind: KIND, created_at: now, tags: [...tags, ...(extra || [])], content: parts.join('\n') };
+  }
+
+  // An article being edited keeps the address it replaces and its first date, so continuing it
+  // elsewhere in Sidecar still updates the same piece.
+  function articleDraftEvent(art, now, extra) {
+    const tags = [];
+    if (text(art.title)) tags.push(['title', text(art.title)]);
+    if (text(art.summary)) tags.push(['summary', text(art.summary)]);
+    if ((art.cover || [])[0]) tags.push(['image', art.cover[0].url]);
+    for (const x of art.topics || []) if (text(x)) tags.push(['t', text(x)]);
+    if (art.editOf) tags.push(['d', art.editOf], ['published_at', String(art.editPublishedAt || '')]);
+    return { kind: KIND, created_at: now, tags: [...tags, ...(extra || [])], content: String(art.body || '') };
+  }
+
+  // The pictures named by `image` tags, each with what its imeta says of it.
+  function picturesOf(tags) {
+    const seen = new Set();
+    const out = [];
+    for (const tg of tags) {
+      const url = tg[0] === 'image' ? tg[1].trim() : '';
+      if (!isHttp(url) || seen.has(url)) continue;
+      seen.add(url);
+      const pic = { url };
+      const meta = tags.find((m) => m[0] === 'imeta' && m.includes('url ' + url));
+      for (const part of meta ? meta.slice(1) : []) {
+        const sp = part.indexOf(' ');
+        const k = part.slice(0, sp), v = part.slice(sp + 1);
+        if (sp > 0 && ['alt', 'x', 'dim', 'blurhash'].includes(k)) pic[k] = v;
+        else if (sp > 0 && k === 'm') pic.mime = v;
+      }
+      out.push(pic);
+    }
+    return out;
+  }
+
+  // The content of a recipe back into the form's parts. A section this form has no field for is
+  // kept, at the end of the notes under its own name: a draft never loses words by being opened.
+  function recipeSections(content) {
+    const out = { summary: [], notes: [], ingredients: [], directions: [], prep: '', cook: '', servings: '', source: '' };
+    let at = 'summary';
+    for (const line of String(content || '').split(/\r?\n/)) {
+      const head = /^##\s+(.+?)\s*$/.exec(line);
+      const s = line.trim();
+      if (head) {
+        const name = head[1].toLowerCase().replace(/[’']/g, '');
+        at = /^chefs notes/.test(name) ? 'notes' : /^details/.test(name) ? 'details'
+          : /^ingredients/.test(name) ? 'ingredients' : /^(directions|instructions|steps)/.test(name) ? 'directions' : 'more';
+        if (at === 'more') out.notes.push('', '**' + head[1] + '**');
+        continue;
+      }
+      if (at === 'summary' || at === 'notes') out[at].push(line);
+      else if (at === 'more') {
+        const src = /^Original recipe:\s*<?(https?:\/\/[^\s>]+)>?$/.exec(s);
+        if (src && !out.source) out.source = src[1]; else out.notes.push(line);
+      } else if (at === 'details') {
+        const m = /(prep time|cook time|servings):\s*(.*)$/i.exec(s);
+        if (m) out[{ p: 'prep', c: 'cook', s: 'servings' }[m[1][0].toLowerCase()]] = m[2].trim();
+        else if (s) out.notes.push(line);
+      } else if (s) {
+        const item = at === 'ingredients' ? /^[-*]\s+(.*)$/.exec(s) : /^\d+[.)]\s*(.*)$/.exec(s);
+        const list = out[at];
+        if (item) { if (item[1].trim()) list.push(item[1].trim()); }
+        else if (at === 'directions' && list.length) list[list.length - 1] += ' ' + s;
+        else list.push(s);
+      }
+    }
+    // The heading over nothing but the source link has said all it had to say.
+    const notes = out.notes.join('\n').replace(/\n*\*\*Additional Resources\*\*\s*(?=\n\*\*|$)/i, '');
+    return { ...out, summary: out.summary.join('\n').trim(), notes: notes.replace(/\n{3,}/g, '\n\n').trim() };
+  }
+
+  // A draft's kind 30023 as the form that writes it: { kind: 'recipe' | 'article', draft }, or
+  // null for anything else. `type` is the wrap's draft-type tag; a client that sends none is
+  // read by what the draft holds.
+  function longformDraft(ev, type) {
+    if (!ev || Number(ev.kind) !== KIND || typeof ev.content !== 'string' || !Array.isArray(ev.tags)) return null;
+    const tags = ev.tags.filter((tg) => Array.isArray(tg) && tg.length > 1 && tg.every((x) => typeof x === 'string'));
+    const one = (name) => (tags.find((tg) => tg[0] === name) || [])[1] || '';
+    const topics = tags.filter((tg) => tg[0] === 't').map((tg) => tg[1]);
+    const CAT = /^(?:zapcooking|nostrcooking)-/;
+    const recipe = type === 'recipe' || (type !== 'article'
+      && (topics.some((x) => CAT.test(x) || x === RECIPE_TAG || x === 'nostrcooking') || /^##\s+ingredients/im.test(ev.content)));
+    const pics = picturesOf(tags);
+    if (recipe) {
+      const s = recipeSections(ev.content);
+      const title = one('title');
+      return { kind: 'recipe', draft: {
+        title, summary: s.summary || one('summary'), photos: pics, notes: s.notes,
+        prep: one('preptime') || s.prep, cook: one('cooktime') || s.cook, servings: one('servings') || s.servings,
+        ingredients: s.ingredients, directions: s.directions,
+        // The title's own tag is not a category.
+        categories: [...new Set(topics.filter((x) => CAT.test(x)).map((x) => x.replace(CAT, '').trim())
+          .filter((x) => x && (tagSlug(x) !== tagSlug(title) || !topics.includes(RECIPE_TAG))))],
+        source: sourceUrl(one('r')) || sourceUrl(s.source),
+      } };
+    }
+    const editOf = one('published_at') ? one('d') : '';
+    return { kind: 'article', draft: {
+      title: one('title'), summary: one('summary'), cover: pics.slice(0, 1),
+      topics: [...new Set(topics.filter((x) => x !== 'zapreads'))], body: ev.content,
+      editOf, editPublishedAt: editOf ? one('published_at') : '',
+    } };
+  }
+
+  function longformHasContent(d) {
+    return !!d && Object.entries(d).some(([k, v]) => !['editOf', 'editPublishedAt', 'savedAt', 'relay', 'id', 'kind'].includes(k)
+      && (Array.isArray(v) ? v.length > 0 : typeof v === 'string' && !!v.trim()));
+  }
+
   const api = {
+    recipeDraftEvent, articleDraftEvent, longformDraft, longformHasContent,
     KIND, RECIPE_TAG, articleIdentifier, recipeIdentifier, tagSlug, recipeTag, sourceUrl, recipeMarkdown,
     articleTemplate, recipeTemplate, eventBytes, nextIdentifier, articleFromEvent,
   };

@@ -1324,6 +1324,7 @@
     // they are the panel's to bring back, the same as the note itself.
     const others = SC.otherDraftEntries(await readAllDrafts(), state.activePubkey, dkey)
       .filter((e) => e.key !== inPanel && !(e.shelved && inPanel === state.activePubkey));
+    if (window.SidecarLongform) await window.SidecarLongform.syncKept();
     if (paint !== savedDraftsPaint) return;
     const listing = !pane.classList.contains('hidden');
     // Not while the list is up: the list is what it opens, and "Back to composer" is
@@ -1368,6 +1369,9 @@
         return inPanel === want ? t('That draft is open in the side panel.') : null;
       },
       onOpen: (res) => openAdopted(res),
+      // A recipe or an article opens in its own tab, whose form keeps its own drafts.
+      localLongform: window.SidecarLongform ? window.SidecarLongform.stored() : null,
+      onOpenLongform: window.SidecarLongform ? (item) => (busy() ? null : window.SidecarLongform.openRelayDraft(item)) : null,
     });
     pane.append(h('h3', { className: 'compose-drafts-title', textContent: t('Saved drafts') }));
     const meter = SC.buildShelfMeter(SC.shelfCount(all, pubkey));
@@ -1402,7 +1406,7 @@
       : h('p', { className: 'hint', textContent: t('No saved drafts in this browser.') })));
     // Articles and recipes, each opening in its own tab: their drafts are kept apart from
     // the note's, so they are listed apart too.
-    if (window.SidecarLongform) pane.append(window.SidecarLongform.draftsSection());
+    if (window.SidecarLongform) pane.append(window.SidecarLongform.draftsSection((it) => relayPane.saveLongform(it)));
     pane.append(relayPane.el);
     const newBtn = h('button', { className: 'secondary drafts-new compose-drafts-new', type: 'button' }, [icon('plus'), h('span', { textContent: t('New draft') })]);
     newBtn.addEventListener('click', () => newDraft());
@@ -2145,6 +2149,8 @@
     openPoll: (on) => (receiptShown ? location.replace(location.pathname + (on ? '?poll' : '')) : switchToDraft(null, !!on)),
     // For Edit article from Reads (longform.js takeEdit): a tab on its receipt starts over on it.
     onReceipt: () => !!receiptShown,
+    // A published or deleted draft's copy on relays.
+    forgetRelay: (pubkey, removed) => relayDrafts.forget(pubkey, removed),
     mentionEditor: (opts) => composer.createMentionEditor(opts),
     neventFor: (signed, relays) => neventFor(signed, relays),
     // The account's chosen reader for a note, as the note receipt links it: { href, label }.
