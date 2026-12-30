@@ -2947,5 +2947,8 @@
   "reacted to your zap": "あなたのZapにリアクションしました",
   "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "このレシピはすでに公開されています。この下書きをリレーに保存してから、Zap Cookingで更新してください。",
   "Lightning address or invoice": "Lightningアドレスまたはインボイス",
-  "Open (verb)": "開く"
+  "Open (verb)": "開く",
+  "That setting wasn’t saved. {{reason}}": "この設定は保存されませんでした。{{reason}}",
+  "Sidecar is still unlocked. {{reason}}": "Sidecarはまだロックされていません。{{reason}}",
+  "<1 sat": "<1 sat"
 }

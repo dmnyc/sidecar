@@ -3054,5 +3054,8 @@
   "reacted to your zap": "ने आपके ज़ैप पर प्रतिक्रिया दी",
   "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "यह रेसिपी पहले ही प्रकाशित हो चुकी है। इस ड्राफ़्ट को अपने रिले पर सहेजें, फिर इसे Zap Cooking में अपडेट करें।",
   "Lightning address or invoice": "लाइटनिंग एड्रेस या इनवॉइस",
-  "Open (verb)": "खोलें"
+  "Open (verb)": "खोलें",
+  "That setting wasn’t saved. {{reason}}": "यह सेटिंग सहेजी नहीं गई। {{reason}}",
+  "Sidecar is still unlocked. {{reason}}": "Sidecar अब भी अनलॉक है। {{reason}}",
+  "<1 sat": "<1 sat"
 }

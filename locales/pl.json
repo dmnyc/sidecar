@@ -3268,5 +3268,8 @@
   "reacted to your zap": "reakcja na twojego zapa",
   "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Ten przepis jest już opublikowany. Zapisz ten szkic na swoich przekaźnikach, a potem zaktualizuj go w Zap Cooking.",
   "Lightning address or invoice": "Adres lub faktura Lightning",
-  "Open (verb)": "Otwórz"
+  "Open (verb)": "Otwórz",
+  "That setting wasn’t saved. {{reason}}": "To ustawienie nie zostało zapisane. {{reason}}",
+  "Sidecar is still unlocked. {{reason}}": "Sidecar jest nadal odblokowany. {{reason}}",
+  "<1 sat": "<1 sat"
 }

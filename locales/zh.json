@@ -2947,5 +2947,8 @@
   "reacted to your zap": "回应了你的 zap",
   "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "此食谱已发布。请将这份草稿保存到你的 relay，再到 Zap Cooking 更新。",
   "Lightning address or invoice": "Lightning 地址或发票",
-  "Open (verb)": "打开"
+  "Open (verb)": "打开",
+  "That setting wasn’t saved. {{reason}}": "该设置未保存。{{reason}}",
+  "Sidecar is still unlocked. {{reason}}": "Sidecar 仍处于解锁状态。{{reason}}",
+  "<1 sat": "<1 sat"
 }

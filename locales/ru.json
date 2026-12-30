@@ -3268,5 +3268,8 @@
   "reacted to your zap": "реакция на ваш zap",
   "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Этот рецепт уже опубликован. Сохраните этот черновик на своих релеях, затем обновите рецепт в Zap Cooking.",
   "Lightning address or invoice": "Lightning-адрес или инвойс",
-  "Open (verb)": "Открыть"
+  "Open (verb)": "Открыть",
+  "That setting wasn’t saved. {{reason}}": "Эта настройка не сохранена. {{reason}}",
+  "Sidecar is still unlocked. {{reason}}": "Sidecar всё ещё разблокирован. {{reason}}",
+  "<1 sat": "<1 sat"
 }

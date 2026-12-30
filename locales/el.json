@@ -3054,5 +3054,8 @@
   "reacted to your zap": "αντέδρασε στο zap σας",
   "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Αυτή η συνταγή έχει ήδη δημοσιευτεί. Αποθηκεύστε αυτό το πρόχειρο στα relay σας και μετά ενημερώστε την στο Zap Cooking.",
   "Lightning address or invoice": "Διεύθυνση ή τιμολόγιο Lightning",
-  "Open (verb)": "Άνοιγμα"
+  "Open (verb)": "Άνοιγμα",
+  "That setting wasn’t saved. {{reason}}": "Αυτή η ρύθμιση δεν αποθηκεύτηκε. {{reason}}",
+  "Sidecar is still unlocked. {{reason}}": "Το Sidecar είναι ακόμα ξεκλείδωτο. {{reason}}",
+  "<1 sat": "<1 sat"
 }

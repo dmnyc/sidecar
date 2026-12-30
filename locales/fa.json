@@ -3054,5 +3054,8 @@
   "reacted to your zap": "به Zap شما واکنش نشان داد",
   "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "این دستور پخت قبلاً منتشر شده است. این پیش‌نویس را روی ریلی‌هایتان ذخیره کنید، سپس آن را در Zap Cooking به‌روزرسانی کنید.",
   "Lightning address or invoice": "نشانی یا فاکتور Lightning",
-  "Open (verb)": "باز کردن"
+  "Open (verb)": "باز کردن",
+  "That setting wasn’t saved. {{reason}}": "این تنظیم ذخیره نشد. {{reason}}",
+  "Sidecar is still unlocked. {{reason}}": "قفل Sidecar هنوز باز است. {{reason}}",
+  "<1 sat": "<1 sat"
 }

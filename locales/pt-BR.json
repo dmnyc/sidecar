@@ -3161,5 +3161,8 @@
   "reacted to your zap": "reagiu ao seu zap",
   "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Esta receita já está publicada. Salve este rascunho nos seus relays e depois atualize-a no Zap Cooking.",
   "Lightning address or invoice": "Endereço ou fatura Lightning",
-  "Open (verb)": "Abrir"
+  "Open (verb)": "Abrir",
+  "That setting wasn’t saved. {{reason}}": "Essa configuração não foi salva. {{reason}}",
+  "Sidecar is still unlocked. {{reason}}": "O Sidecar ainda está desbloqueado. {{reason}}",
+  "<1 sat": "<1 sat"
 }

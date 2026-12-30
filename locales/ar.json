@@ -3482,5 +3482,8 @@
   "reacted to your zap": "تفاعل مع الـ Zap الخاص بك",
   "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "هذه الوصفة منشورة بالفعل. احفظ هذه المسودة على مرحّلاتك، ثم حدّثها في Zap Cooking.",
   "Lightning address or invoice": "عنوان Lightning أو فاتورة",
-  "Open (verb)": "فتح"
+  "Open (verb)": "فتح",
+  "That setting wasn’t saved. {{reason}}": "لم يُحفظ هذا الإعداد. {{reason}}",
+  "Sidecar is still unlocked. {{reason}}": "لا يزال Sidecar مفتوحًا. {{reason}}",
+  "<1 sat": "<1 sat"
 }

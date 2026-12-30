@@ -3161,5 +3161,8 @@
   "reacted to your zap": "ריאקציה ל-Zap שלך",
   "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "המתכון הזה כבר פורסם. שמרו את הטיוטה הזו בריליים שלכם, ואז עדכנו אותו ב-Zap Cooking.",
   "Lightning address or invoice": "כתובת או חשבונית Lightning",
-  "Open (verb)": "פתיחה"
+  "Open (verb)": "פתיחה",
+  "That setting wasn’t saved. {{reason}}": "ההגדרה הזו לא נשמרה. {{reason}}",
+  "Sidecar is still unlocked. {{reason}}": "Sidecar עדיין לא נעול. {{reason}}",
+  "<1 sat": "<1 sat"
 }

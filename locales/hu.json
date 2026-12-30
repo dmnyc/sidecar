@@ -3054,5 +3054,8 @@
   "reacted to your zap": "reagált a zapjára",
   "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Ez a recept már megjelent. Mentsd ezt a piszkozatot a reléidre, majd frissítsd a receptet a Zap Cookingban.",
   "Lightning address or invoice": "Lightning-cím vagy -számla",
-  "Open (verb)": "Megnyitás"
+  "Open (verb)": "Megnyitás",
+  "That setting wasn’t saved. {{reason}}": "Ez a beállítás nem lett mentve. {{reason}}",
+  "Sidecar is still unlocked. {{reason}}": "A Sidecar még fel van oldva. {{reason}}",
+  "<1 sat": "<1 sat"
 }

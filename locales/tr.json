@@ -3054,5 +3054,8 @@
   "reacted to your zap": "zap’inize tepki verdi",
   "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Bu tarif zaten yayında. Bu taslağı relay’lerinize kaydedin, ardından tarifi Zap Cooking’de güncelleyin.",
   "Lightning address or invoice": "Lightning adresi veya faturası",
-  "Open (verb)": "Aç"
+  "Open (verb)": "Aç",
+  "That setting wasn’t saved. {{reason}}": "Bu ayar kaydedilmedi. {{reason}}",
+  "Sidecar is still unlocked. {{reason}}": "Sidecar’ın kilidi hâlâ açık. {{reason}}",
+  "<1 sat": "<1 sat"
 }
