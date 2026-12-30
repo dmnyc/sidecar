@@ -85,7 +85,7 @@ test('a reply that already quoted another note keeps that quote, at the end of i
   assert.deepEqual(plain(same[PK].media), [{ quote: ref, post }]);
 });
 
-test('a pasted quote is a quote and nothing else, and so is one with a broken post', () => {
+test('a quote whose post is not known yet, or is broken, has nothing to answer', () => {
   const all = { [PK]: { text: 'x', media: [{ quote: ref }], savedAt: 1 } };
   const before = plain(all);
   assert.equal(SC.quoteToReply(all, PK, PK, all[PK], 9), null);

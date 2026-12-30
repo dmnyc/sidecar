@@ -507,14 +507,6 @@
   "The note this reply answers could not be loaded.": "이 답글이 달린 노트를 불러오지 못했어요.",
   "Your reply is saved.": "답글을 저장했어요.",
   "Replying to": "답글 대상",
-  "note1…, nevent1… or hex": "note1…, nevent1… 또는 hex",
-  "Reply to this event": "이 이벤트에 답글",
-  "Dev build only. Paste an ID, or type one and press Enter.": "개발 빌드 전용이에요. ID를 붙여넣거나 입력한 뒤 Enter를 누르세요.",
-  "Not an event ID. Use note1…, nevent1… or 64 hex characters.": "이벤트 ID가 아니에요. note1…, nevent1… 또는 64자 hex를 사용하세요.",
-  "Load the event before adding media or a poll.": "미디어나 투표를 추가하기 전에 이벤트를 불러오세요.",
-  "Looking for the event…": "이벤트를 찾는 중…",
-  "No relay returned that event.": "어떤 릴레이도 해당 이벤트를 반환하지 않았어요.",
-  "Reply to an event": "이벤트에 답글",
   "npub1… or hex, space separated": "npub1… 또는 hex, 공백으로 구분",
   "Dev build only. Adds a p tag with no mention in the text.": "개발 빌드 전용이에요. 본문에 멘션 없이 p 태그를 추가해요.",
   "Nothing readable here yet. npub1… or 64 hex characters.": "아직 읽을 수 있는 내용이 없어요. npub1… 또는 64자 hex를 입력하세요.",
@@ -541,7 +533,6 @@
   "Move later": "뒤로 이동",
   "Media": "미디어",
   "A poll can’t carry attachments.": "투표에는 첨부 파일을 넣을 수 없어요.",
-  "Press Reply to this event first, or clear the field.": "먼저 ‘이 이벤트에 답글’을 누르거나 입력란을 비우세요.",
   "Post it again?": "다시 게시할까요?",
   "You posted this {{when}}.": "이 글은 {{when}} 게시했어요.",
   "Reply in a tab, with room to read the thread": "탭에서 답글 작성 — 스레드를 읽을 공간이 넉넉해요",
@@ -2955,5 +2946,6 @@
   "Quote instead": "대신 인용",
   "Reply instead": "대신 답글",
   "reacted to your zap": "내 Zap에 반응함",
-  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "이 레시피는 이미 게시됐어요. 이 초안을 릴레이에 저장한 다음 Zap Cooking에서 업데이트해 주세요."
+  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "이 레시피는 이미 게시됐어요. 이 초안을 릴레이에 저장한 다음 Zap Cooking에서 업데이트해 주세요.",
+  "Open (verb)": "열기"
 }

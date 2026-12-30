@@ -73,7 +73,7 @@ function tabCtx(over) {
     $: (id) => (id === 'compose-post' ? post : null),
     t: (s, v) => (v ? s.replace(/\{\{(\w+)\}\}/g, (_, k) => v[k]) : s), h,
     paintDevControls() {}, applyAvatar() {}, replyRelayHints: () => Promise.resolve({}),
-    composer: { renderNoteText() {} }, SC: { switchablePost: (p) => p, makeMediaExpandable() {}, pollDraftIsPostable: () => true, replyKind, replyTargetEntity: () => '' },
+    composer: { renderNoteText() {} }, SC: { switchablePost: (p) => p, syncModeSwitch() {}, makeMediaExpandable() {}, pollDraftIsPostable: () => true, replyKind, replyTargetEntity: () => '' },
     // The link to the thread has its own tests (reply-target-entity, reply-parent-link.browser).
     NT: { nip19: {} },
     fetchPreviewProfile: () => new Promise(() => {}),

@@ -4995,6 +4995,33 @@ window.SidecarCore = (function () {
     el.append(h('span', { className: 'open-in-name', dir: 'auto', textContent: label }));
     if (parts[1]) el.append(h('span', { className: 'open-in-words', textContent: parts[1] }));
   }
+  // SHORTER WHEN THE ROW IS TIGHT. The link shares its row with More and Quote instead. Where
+  // the three do not fit on one line it says "Open", then only shows its arrow; the tooltip and
+  // the label keep the client's name. Call it once the link is in its row. More arrives a frame
+  // later and the panel can be resized: each changes the row's size, so the row is watched.
+  function fitOpenInClient(el) {
+    const row = el.parentElement;
+    const verb = t('Open (verb)'); // "Open" alone is a poll's state in the locale files
+    el.setAttribute('aria-label', el.title);
+    el.append(
+      h('span', { className: 'open-in-short', textContent: verb === 'Open (verb)' ? 'Open' : verb }),
+      h('span', { className: 'open-in-ico', 'aria-hidden': 'true' }, [icon('arrow-up-right')]),
+    );
+    const fit = () => {
+      const first = row.firstElementChild;
+      // The last is the whole label again: with no room even for the arrow, a line of its own.
+      for (const size of ['', 'is-short', 'is-icon', '']) {
+        el.classList.remove('is-short', 'is-icon');
+        if (size) el.classList.add(size);
+        if (el.offsetTop <= first.offsetTop + first.offsetHeight / 2) return;
+      }
+    };
+    fit();
+    if (typeof ResizeObserver !== 'function') return;
+    const watch = new ResizeObserver(fit);
+    // Its neighbors too: Quote instead can go and come back without the row changing size.
+    for (const e of [row, ...row.children]) if (e !== el) watch.observe(e);
+  }
 
   function replyTags(target, selfPubkey, hints) {
     const tags = [];
@@ -5374,21 +5401,6 @@ window.SidecarCore = (function () {
     return out;
   }
 
-  // An event reference: note1…, nevent1… (its relay hints and author come with it) or
-  // 64 hex characters, with or without nostr:. Anything else is null, never a guess.
-  function parseEventRef(text, NT) {
-    const raw = String(text || '').trim().replace(/^nostr:/, '');
-    if (/^[0-9a-f]{64}$/i.test(raw)) return { id: raw.toLowerCase(), relays: [], author: null };
-    try {
-      const d = NT.nip19.decode(raw);
-      if (d.type === 'note' && typeof d.data === 'string') return { id: d.data, relays: [], author: null };
-      if (d.type === 'nevent' && d.data && d.data.id) {
-        return { id: d.data.id, relays: d.data.relays || [], author: d.data.author || null };
-      }
-    } catch (_) {}
-    return null;
-  }
-
   // THE POST A LINK OR A PAGE IS ABOUT, for Reply with Sidecar. Clients put the post in
   // the address in their own ways (/notes/nevent1…, /e/note1…, njump's /nevent1…, a
   // recipe's /recipe/naddr1…, nostr:nevent1…), so this looks for the first note1,
@@ -5492,7 +5504,7 @@ window.SidecarCore = (function () {
       if (!rootAuthor) throw new Error(t('Could not load the thread author. Try again before posting this comment.'));
       return { kind: WEB_COMMENT_KIND, tags: [
         // K is the root's kind: the event itself when it is the root (an article, a picture,
-        // whatever Reply to any event loaded), and a note when it sits in a kind 1 thread.
+        // whatever a pasted link named), and a note when it sits in a kind 1 thread.
         ['E', rootId, keptHint(rootTag?.[2], rootAuthor), rootAuthor], ['K', rootId === target.id ? String(target.kind) : '1'], ['P', rootAuthor],
         ['e', target.id, relayHint(target.pubkey), target.pubkey], ['k', String(target.kind)], ...people,
       ] };
@@ -6521,9 +6533,21 @@ window.SidecarCore = (function () {
   //
   // The words, the pictures and the warning stay; what changes is where the post goes, above
   // the words as what is answered or below them as what is attached, and with it the slot the
-  // draft lives in. A quote can be switched only while its strip entry carries the post itself
-  // (`post`), which Quote with Sidecar and a switched reply put there: a reference pasted into
-  // a note is a quote and nothing else.
+  // draft lives in. The switch needs the post itself in the strip entry (`post`). Quote with
+  // Sidecar and a switched reply put it there; for any other quote it is the one its block
+  // looked up, put there when the switch is tapped (buildQuoteBlock's onReply).
+
+  // What a reply can be written to: anything people post, not the records apps keep. Out:
+  // profiles, follow and relay lists, DMs, deletions, reposts, reactions, zaps, wraps, the
+  // replaceable lists (10000s), ephemeral events (20000s), the addressable lists and sets
+  // (30000-30009, 30015, 30030, 30063), app data (30078), feeds (31890), app handlers
+  // (31989, 31990) and starter packs (39089, 39092).
+  const NOT_POSTS = new Set([0, 3, 4, 5, 6, 7, 16, 1059, 9734, 9735, 13194, 30015, 30030, 30063, 30078, 31890, 31989, 31990, 39089, 39092]);
+  function isReplyablePost(ev) {
+    const k = ev && ev.kind;
+    if (typeof k !== 'number' || NOT_POSTS.has(k)) return false;
+    return !((k >= 10000 && k < 30000) || (k >= 30000 && k <= 30009));
+  }
   function switchablePost(p) {
     if (!p || !/^[0-9a-f]{64}$/i.test(p.id || '') || !/^[0-9a-f]{64}$/i.test(p.pubkey || '')
       || !Number.isInteger(p.kind) || p.kind < 0) return null;
@@ -6598,6 +6622,14 @@ window.SidecarCore = (function () {
     const btn = h('button', { className: 'mode-switch-btn', type: 'button', textContent: offer });
     btn.addEventListener('click', onPick);
     return btn;
+  }
+  // NOT WHILE THE REPLY QUOTES ANOTHER POST. A note has one quote block, so the post being
+  // answered would take the place of the one that was pasted. Asked again at each change to
+  // the strip; `within` holds the reply's block.
+  const holdsQuote = (media) => (media || []).some((m) => m && m.quote);
+  function syncModeSwitch(within, media) {
+    const btn = within && within.querySelector('.reply-target:not(.quote-block) .mode-switch-btn');
+    if (btn) btn.classList.toggle('hidden', holdsQuote(media));
   }
   // NEW DRAFT: the note in progress goes aside under Saved drafts and the note slot is left
   // empty for the next one. Refused, with nothing changed, while the shelf is full; an
@@ -10036,7 +10068,9 @@ window.SidecarCore = (function () {
   //
   // It is a REFERENCE: what is published is the nostr: line the entry holds, whether or not
   // the note could be found, so a lookup that fails says so and the quote still goes out.
-  // `ctl`: { canUp, canDown, onUp, onDown, onRemove }, the page's say over the order.
+  // `ctl`: { canUp, canDown, onUp, onDown, onRemove }, the page's say over the order, and
+  // { post, onReply }: the post when the entry carries it, and what Reply instead does. Without
+  // a post the offer waits for the lookup, and is made only for something that can be answered.
   const quoteOpen = new Set(); // refs whose block was opened with Show more
   function quotedRef(ref) {
     try { return embedRef(deps.NT.nip19.decode(ref.replace(/^nostr:/, ''))); } catch (_) { return null; }
@@ -10111,7 +10145,13 @@ window.SidecarCore = (function () {
     const body = h('div', { className: 'reply-target-body' });
     // The row under the words, as a reply's block has it: Show more, and the way to answer instead.
     const foot = h('div', { className: 'reply-target-foot' });
-    if (c.onReply) foot.append(buildModeSwitch(t('Reply instead'), c.onReply));
+    let offered = false;
+    const offerReply = (post) => {
+      if (offered || !c.onReply || !switchablePost(post)) return;
+      offered = true;
+      foot.append(buildModeSwitch(t('Reply instead'), () => c.onReply(post)));
+    };
+    offerReply(c.post);
     block.append(body, foot);
 
     const paintQuoted = (ev) => {
@@ -10122,6 +10162,7 @@ window.SidecarCore = (function () {
         return;
       }
       kindEl.textContent = t('kind {{kind}}', { kind: ev.kind });
+      if (isReplyablePost(ev)) offerReply(ev);
       const face = articleFace(ev);
       if (face) {
         // An article's face is already short: no clip, no Show more.
@@ -10149,7 +10190,8 @@ window.SidecarCore = (function () {
         makeMediaExpandable(block, body);
         block.classList.toggle('is-open', open);
         block.classList.toggle('is-clipped', !open && clipped);
-        toggle.textContent = open ? t('Show less') : t('Show more');
+        toggle.textContent = open ? t('Less') : t('More');
+        toggle.setAttribute('aria-expanded', String(open)); // turns the triangle too
         if (!open) body.scrollTop = 0;
       };
       toggle.addEventListener('click', () => {
@@ -11361,9 +11403,9 @@ window.SidecarCore = (function () {
     splitTrailingQuote, takeTrailingQuote, proseWithQuotes, quoteEntriesFromPaste, placeQuote, moveQuoteEntry, buildAttachmentsLabel,
     movePicture, canMovePicture, pictureCount, addMedia, replaceMedia, draftSnippet,
     composeNoteContent, stripDraftMediaUrls, buildMediaDrawer, videoThumbCover, primeVideoThumb,
-    replyTags, replyKind, replyHintAuthors, replyTargetEntity, fillOpenInClient, WEB_COMMENT_KIND, readRef, serializeEditor, textFromHtml, markdownFromHtml, transferText, mentionPTags, quoteTags, noteBodyTags, hashtagTags, linkBareRefs,
+    replyTags, replyKind, replyHintAuthors, replyTargetEntity, fillOpenInClient, fitOpenInClient, WEB_COMMENT_KIND, readRef, serializeEditor, textFromHtml, markdownFromHtml, transferText, mentionPTags, quoteTags, noteBodyTags, hashtagTags, linkBareRefs,
     plainHttpLinks, secureLinks, secureLinksInEditor, createHttpOffer,
-    parseSilentTags, parseEventRef, findPostRef, fetchEventRef, devReplyTags,
+    parseSilentTags, findPostRef, fetchEventRef, devReplyTags,
     renderTextWithCode, makeMediaExpandable, openMediaLightbox,
     POLL_KIND, POLL_SINGLE, POLL_MULTIPLE, POLL_DEFAULT_SECS, POLL_DURATIONS,
     pollOptionId, newPollDraft, pollEndsAtFor, pollDraftOptions, pollDraftIsPostable, buildPollTags,
@@ -11386,7 +11428,7 @@ window.SidecarCore = (function () {
     postFingerprint, freshRecentPosts, RECENT_POSTS_KEY,
     longformAside, pickLongform, adoptLongform, reconcileLongform, longformSum,
     draftHasContent, otherDraftEntries, buildSavedDraftList,
-    draftHasWork, shelveNoteDraft, unshelveNoteDraft, SHELVED_NOTE_MAX, shelfCount, shelvedQuoteOf, quoteEntryFor, switchablePost, replyToQuote, quoteToReply, buildModeSwitch, startNewNote, buildShelfMeter, pollSlotKey, movePollOutOfNote,
+    draftHasWork, shelveNoteDraft, unshelveNoteDraft, SHELVED_NOTE_MAX, shelfCount, shelvedQuoteOf, quoteEntryFor, switchablePost, isReplyablePost, replyToQuote, quoteToReply, buildModeSwitch, holdsQuote, syncModeSwitch, startNewNote, buildShelfMeter, pollSlotKey, movePollOutOfNote,
     RELAY_DRAFT_KIND, PRIVATE_RELAYS_KIND, RELAY_DRAFT_KINDS, RELAY_DRAFT_TTL_SECS,
     draftToEvent, draftFromEvent, splitDraftContent, relayDraftWrap, relayDraftBlank, newRelayDraftId,
     draftSum, relayGoneStore, liveRelayDrafts, openRelayDrafts, parsePrivateRelayList, adoptRelayDraft, relayDraftIsLocal,

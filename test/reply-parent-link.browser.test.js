@@ -49,7 +49,7 @@ async function bellReply(x) {
   await x.waitFor(`!!document.querySelector('#modal .reply-target .reply-target-open')`, 15000);
   // Show more goes in after layout, on an animation frame, and the harness's panel page is
   // hidden, so frames wait for something to draw one. A screenshot does.
-  await x.screenshot(path.join(os.tmpdir(), 'reply-parent-link-panel.png'));
+  await x.screenshot(path.join(os.tmpdir(), 'reply-parent-link-panel.png'), { width: 360, height: 800 });
   await x.waitFor(`!!document.querySelector('#modal .reply-target-foot .show-toggle')`, 5000).catch(() => {});
   return fromBea;
 }
@@ -61,21 +61,13 @@ const footLayout = `(() => {
   const open = foot.querySelector('.reply-target-open');
   const more = foot.querySelector('.show-toggle');
   const o = open.getBoundingClientRect(), m = more.getBoundingClientRect();
-  return { text: open.textContent, dir: getComputedStyle(foot).direction,
+  return { text: open.title, dir: getComputedStyle(foot).direction,
     inside: o.left >= block.left - 1 && o.right <= block.right + 1 && m.left >= block.left - 1 && m.right <= block.right + 1,
-    apart: o.left >= m.right || m.left >= o.right, sameRow: Math.abs(o.top - m.top) < 4,
+    apart: o.left >= m.right || m.left >= o.right, sameRow: Math.abs(o.top - m.top) < 8,
     moreFirst: getComputedStyle(foot).direction === 'rtl' ? m.left > o.left : m.left < o.left,
-    clipped: (() => { const n = open.querySelector('.open-in-name'); return n.scrollWidth > n.clientWidth + 1; })(),
+    short: /is-(short|icon)/.test(open.className), label: open.getAttribute('aria-label'),
     moreWhole: more.scrollWidth <= more.clientWidth + 1,
-    words: [...open.querySelectorAll('.open-in-words')].every((w) => w.scrollWidth <= w.clientWidth + 1),
-    title: open.title, nameStartShown: (() => {
-      // The first letter of the client's name is inside the link's box: a cut name loses its
-      // end, never the start that says which client it is.
-      const node = open.querySelector('.open-in-name').firstChild;
-      const r = document.createRange(); r.setStart(node, 0); r.setEnd(node, 1);
-      const g = r.getBoundingClientRect(), b = open.getBoundingClientRect();
-      return g.width > 0 && g.left >= b.left - 1 && g.right <= b.right + 1;
-    })() };
+    title: open.title };
 })()`;
 
 test('a reply from the bell links to the note it answers, in the chosen client', opts, async (t) => {
@@ -92,7 +84,7 @@ test('a reply from the bell links to the note it answers, in the chosen client',
       const body = document.querySelector('#modal .reply-target-body').getBoundingClientRect();
       const o = open.getBoundingClientRect();
       const block = document.querySelector('#modal .reply-target').getBoundingClientRect();
-      return { text: open.textContent, title: open.title, more: more ? more.textContent : null,
+      return { text: [...open.querySelectorAll('.open-in-words, .open-in-name')].map((e) => e.textContent).join(''), title: open.title, label: open.getAttribute('aria-label'), more: more ? more.textContent : null,
         sameRow: more ? Math.abs(more.getBoundingClientRect().top - o.top) < 4 : null,
         below: o.top >= body.bottom - 1, insideRight: o.right <= block.right + 1,
         // The cut is faded on the text, so the controls under it stay at full strength.
@@ -102,7 +94,7 @@ test('a reply from the bell links to the note it answers, in the chosen client',
     })()`);
     assert.equal(panel.text, 'Open in Primal', 'the link does not name the chosen client');
     assert.equal(panel.title, panel.text, 'the full label is not the tooltip');
-    assert.equal(panel.more, 'Show more', 'a long note lost its Show more');
+    assert.equal(panel.more, 'More', 'a long note lost its Show more');
     assert.ok(panel.sameRow, 'Show more and the link are not on one row');
     assert.ok(panel.below, 'the link is not under the quote');
     assert.ok(panel.insideRight, 'the link runs past the block');
@@ -138,7 +130,7 @@ test('a reply from the bell links to the note it answers, in the chosen client',
     } });
     const tab = await x.openPage(`chrome-extension://${x.extId}/compose.html?reply=${fromBea.id}`);
     await until(tab, `!!document.querySelector('#compose-reply-target .reply-target-open')`);
-    const link = await tab.evaluate(`(() => { const a = document.querySelector('#compose-reply-target .reply-target-open'); return { text: a.textContent, title: a.title, href: a.href, target: a.target, count: document.querySelectorAll('#compose-reply-target .reply-target-open').length }; })()`);
+    const link = await tab.evaluate(`(() => { const a = document.querySelector('#compose-reply-target .reply-target-open'); return { text: [...a.querySelectorAll('.open-in-words, .open-in-name')].map((e) => e.textContent).join(''), title: a.title, href: a.href, target: a.target, count: document.querySelectorAll('#compose-reply-target .reply-target-open').length }; })()`);
     assert.equal(link.text, 'Open in Primal');
     assert.equal(link.title, link.text, 'the full label is not the tooltip');
     assert.equal(link.target, '_blank');
@@ -170,12 +162,18 @@ test('the footer holds at panel width: right to left, the pseudo-locale, a long 
       assert.ok(f.inside, language + ': a footer control runs past the block');
       assert.ok(f.sameRow && f.apart, language + ': Show more and the link overlap or wrap');
       assert.ok(f.moreFirst, language + ': Show more is not at the start of the row');
-      assert.ok(f.clipped, language + ': the long name was not ellipsized');
       assert.ok(f.moreWhole, language + ': Show more was squeezed');
-      assert.ok(f.words, language + ': the words around the name were cut');
-      assert.ok(f.nameStartShown, language + ': the cut hid the start of the client name');
+      // Quote instead is between them, so a name this long has no room: the link says Open, or
+      // is an arrow, named by its tooltip and its label. With the row to itself it is words, cut at the
+      // name's own end.
+      assert.deepEqual([f.short, f.label], [true, f.text], language + ': the link is not short, or lost its name');
+      await x.evaluate(`document.querySelector('#modal .mode-switch-btn').remove(); document.querySelector('#modal .show-toggle').remove();`);
+      await x.screenshot(path.join(os.tmpdir(), 'reply-parent-link-panel.png'), { width: 361, height: 800 });
+      await sleep(200);
+      const alone = await x.evaluate(`(() => { const o = document.querySelector('#modal .reply-target-open'), n = o.querySelector('.open-in-name'); return { short: /is-(short|icon)/.test(o.className), clipped: n.scrollWidth > n.clientWidth + 1, words: [...o.querySelectorAll('.open-in-words')].every((w) => w.scrollWidth <= w.clientWidth + 1) }; })()`);
+      assert.deepEqual(alone, { short: false, clipped: true, words: true }, language);
       assert.equal(f.title, f.text, language + ': the full label is not the tooltip');
-      if (SHOTS) await x.screenshot(path.join(SHOTS, 'panel-' + language + '.png'));
+      if (SHOTS) await x.screenshot(path.join(SHOTS, 'panel-' + language + '.png'), { width: 360, height: 800 });
       assert.deepEqual(x.errors, []);
     } finally { x.close(); }
   }

@@ -1,6 +1,6 @@
 # Articles and recipes after they are published: design
 
-Status: part 3 (article routes and relay hints) is on `fix/article-links`; part 4 (Reads) on `feat/longform-library`, stacked on it. Parts 1 and 2 as proposed.
+Status: part 3 (article routes and relay hints) is on `fix/article-links`; part 4 (Reads) on `feat/longform-library`, stacked on it. Part 2 as proposed. Part 1 was dropped: the setting is gone, and a pasted link, `naddr` included, can be answered with Reply instead.
 
 Sidecar writes kind 30023 (articles, and recipes marked with `t zapcooking`) but reads almost
 none of it back. The Library has no list of your own pieces, the bell never asks relays about

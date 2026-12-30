@@ -507,14 +507,6 @@
   "The note this reply answers could not be loaded.": "无法加载此回复所针对的帖子。",
   "Your reply is saved.": "你的回复已保存。",
   "Replying to": "回复给",
-  "note1…, nevent1… or hex": "note1…、nevent1… 或十六进制",
-  "Reply to this event": "回复此事件",
-  "Dev build only. Paste an ID, or type one and press Enter.": "仅限开发版。粘贴 ID，或输入后按 Enter。",
-  "Not an event ID. Use note1…, nevent1… or 64 hex characters.": "不是事件 ID。请使用 note1…、nevent1… 或 64 位十六进制字符。",
-  "Load the event before adding media or a poll.": "添加媒体或投票前，请先加载事件。",
-  "Looking for the event…": "正在查找该事件……",
-  "No relay returned that event.": "没有 relay 返回该事件。",
-  "Reply to an event": "回复事件",
   "npub1… or hex, space separated": "npub1… 或十六进制，以空格分隔",
   "Dev build only. Adds a p tag with no mention in the text.": "仅限开发版。添加 p 标签，但不在正文中提及。",
   "Nothing readable here yet. npub1… or 64 hex characters.": "此处暂无可读取的内容。npub1… 或 64 位十六进制字符。",
@@ -541,7 +533,6 @@
   "Move later": "后移",
   "Media": "媒体",
   "A poll can’t carry attachments.": "投票不能附带附件。",
-  "Press Reply to this event first, or clear the field.": "请先点按“回复此事件”，或清空该字段。",
   "Post it again?": "要再次发布吗？",
   "You posted this {{when}}.": "你在 {{when}} 发布过这条内容。",
   "Reply in a tab, with room to read the thread": "在标签页中回复，有足够空间阅读整个讨论串",
@@ -2955,5 +2946,6 @@
   "Quote instead": "改为引用",
   "Reply instead": "改为回复",
   "reacted to your zap": "回应了你的 zap",
-  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "此食谱已发布。请将这份草稿保存到你的 relay，再到 Zap Cooking 更新。"
+  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "此食谱已发布。请将这份草稿保存到你的 relay，再到 Zap Cooking 更新。",
+  "Open (verb)": "打开"
 }

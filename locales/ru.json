@@ -513,14 +513,6 @@
   "The note this reply answers could not be loaded.": "Не удалось загрузить заметку, на которую отвечает этот ответ.",
   "Your reply is saved.": "Ваш ответ сохранён.",
   "Replying to": "Ответ на",
-  "note1…, nevent1… or hex": "note1…, nevent1… или hex",
-  "Reply to this event": "Ответить на это событие",
-  "Dev build only. Paste an ID, or type one and press Enter.": "Только в сборке для разработчиков. Вставьте ID или введите его и нажмите Enter.",
-  "Not an event ID. Use note1…, nevent1… or 64 hex characters.": "Это не ID события. Используйте note1…, nevent1… или 64 hex-символа.",
-  "Load the event before adding media or a poll.": "Сначала загрузите событие, а потом добавляйте медиа или опрос.",
-  "Looking for the event…": "Ищем событие…",
-  "No relay returned that event.": "Ни один релей не вернул это событие.",
-  "Reply to an event": "Ответ на событие",
   "npub1… or hex, space separated": "npub1… или hex, через пробел",
   "Dev build only. Adds a p tag with no mention in the text.": "Только в сборке для разработчиков. Добавляет тег p без упоминания в тексте.",
   "Nothing readable here yet. npub1… or 64 hex characters.": "Пока ничего читаемого. npub1… или 64 hex-символа.",
@@ -547,7 +539,6 @@
   "Move later": "Переместить позже",
   "Media": "Медиа",
   "A poll can’t carry attachments.": "К опросу нельзя прикрепить файлы.",
-  "Press Reply to this event first, or clear the field.": "Сначала нажмите «Ответить на это событие» или очистите поле.",
   "Post it again?": "Опубликовать снова?",
   "You posted this {{when}}.": "Вы уже публиковали это {{when}}.",
   "Reply in a tab, with room to read the thread": "Ответить во вкладке, где удобно читать ветку",
@@ -3276,5 +3267,6 @@
   "Quote instead": "Лучше процитировать",
   "Reply instead": "Лучше ответить",
   "reacted to your zap": "реакция на ваш zap",
-  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Этот рецепт уже опубликован. Сохраните этот черновик на своих релеях, затем обновите рецепт в Zap Cooking."
+  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Этот рецепт уже опубликован. Сохраните этот черновик на своих релеях, затем обновите рецепт в Zap Cooking.",
+  "Open (verb)": "Открыть"
 }

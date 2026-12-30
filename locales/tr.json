@@ -509,14 +509,6 @@
   "The note this reply answers could not be loaded.": "Bu yanıtın cevapladığı not yüklenemedi.",
   "Your reply is saved.": "Yanıtınız kaydedildi.",
   "Replying to": "Şunu yanıtlıyorsunuz:",
-  "note1…, nevent1… or hex": "note1…, nevent1… veya hex",
-  "Reply to this event": "Bu olayı yanıtla",
-  "Dev build only. Paste an ID, or type one and press Enter.": "Yalnızca geliştirme sürümü. Bir kimlik yapıştırın veya yazıp Enter’a basın.",
-  "Not an event ID. Use note1…, nevent1… or 64 hex characters.": "Bu bir olay kimliği değil. note1…, nevent1… veya 64 hex karakter kullanın.",
-  "Load the event before adding media or a poll.": "Medya veya anket eklemeden önce olayı yükleyin.",
-  "Looking for the event…": "Olay aranıyor…",
-  "No relay returned that event.": "Hiçbir relay bu olayı döndürmedi.",
-  "Reply to an event": "Bir olayı yanıtla",
   "npub1… or hex, space separated": "npub1… veya hex, boşlukla ayrılmış",
   "Dev build only. Adds a p tag with no mention in the text.": "Yalnızca geliştirme sürümü. Metinde bahsedilmeden bir p etiketi ekler.",
   "Nothing readable here yet. npub1… or 64 hex characters.": "Burada henüz okunabilir bir şey yok. npub1… veya 64 hex karakter.",
@@ -543,7 +535,6 @@
   "Move later": "Sona al",
   "Media": "Medya",
   "A poll can’t carry attachments.": "Bir ankete ek eklenemez.",
-  "Press Reply to this event first, or clear the field.": "Önce Bu olayı yanıtla’ya basın veya alanı temizleyin.",
   "Post it again?": "Yeniden paylaşılsın mı?",
   "You posted this {{when}}.": "Bunu {{when}} paylaştınız.",
   "Reply in a tab, with room to read the thread": "Konuyu okumak için yer olan bir sekmede yanıtlayın",
@@ -3062,5 +3053,6 @@
   "Quote instead": "Bunun yerine alıntıla",
   "Reply instead": "Bunun yerine yanıtla",
   "reacted to your zap": "zap’inize tepki verdi",
-  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Bu tarif zaten yayında. Bu taslağı relay’lerinize kaydedin, ardından tarifi Zap Cooking’de güncelleyin."
+  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Bu tarif zaten yayında. Bu taslağı relay’lerinize kaydedin, ardından tarifi Zap Cooking’de güncelleyin.",
+  "Open (verb)": "Aç"
 }
