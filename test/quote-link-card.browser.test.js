@@ -73,10 +73,10 @@ test('the page a quoted note links to is a card', opts, async (t) => {
     assert.deepEqual([r.cards, r.asked], [1, [LINK + '?1']], 'one card, for the first link');
 
     r = await quote('word '.repeat(80) + LINK + '?e', 'long');
-    assert.deepEqual([r.cards, r.more], [1, 'Show more']);
+    assert.deepEqual([r.cards, r.more], [1, 'More']);
     await page.evaluate(`qt.host.querySelector('.show-toggle').click()`);
     r = await page.evaluate('qt.read()');
-    assert.deepEqual([r.cards, r.more, r.text.trim()], [1, 'Show less', 'word '.repeat(80).trim()]);
+    assert.deepEqual([r.cards, r.more, r.text.trim()], [1, 'Less', 'word '.repeat(80).trim()]);
 
     // Redrawn while the page is still loading: the same answer, asked for once.
     await page.evaluate(`(() => { const old = qt.answer; let go; qt.answer = () => new Promise((d) => { go = d; }); qt.asked.length = 0;

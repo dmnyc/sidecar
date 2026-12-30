@@ -509,14 +509,6 @@
   "The note this reply answers could not be loaded.": "جس نوٹ کا یہ جواب ہے وہ لوڈ نہیں ہو سکا۔",
   "Your reply is saved.": "آپ کا جواب محفوظ ہو گیا۔",
   "Replying to": "جواب بنام",
-  "note1…, nevent1… or hex": "note1…، nevent1… یا ہیکس",
-  "Reply to this event": "اس ایونٹ کا جواب دیں",
-  "Dev build only. Paste an ID, or type one and press Enter.": "صرف ڈیولپمنٹ بلڈ کے لیے۔ ID پیسٹ کریں، یا ٹائپ کر کے Enter دبائیں۔",
-  "Not an event ID. Use note1…, nevent1… or 64 hex characters.": "یہ ایونٹ ID نہیں ہے۔ note1…، nevent1… یا 64 ہیکس حروف استعمال کریں۔",
-  "Load the event before adding media or a poll.": "میڈیا یا پول شامل کرنے سے پہلے ایونٹ لوڈ کریں۔",
-  "Looking for the event…": "ایونٹ تلاش ہو رہا ہے…",
-  "No relay returned that event.": "کسی ریلے نے وہ ایونٹ واپس نہیں کیا۔",
-  "Reply to an event": "ایونٹ کا جواب دیں",
   "npub1… or hex, space separated": "npub1… یا ہیکس، خالی جگہ سے الگ کریں",
   "Dev build only. Adds a p tag with no mention in the text.": "صرف ڈیولپمنٹ بلڈ کے لیے۔ متن میں ذکر کیے بغیر ایک p ٹیگ شامل کرتا ہے۔",
   "Nothing readable here yet. npub1… or 64 hex characters.": "یہاں ابھی کچھ پڑھنے کے قابل نہیں۔ npub1… یا 64 ہیکس حروف۔",
@@ -543,7 +535,6 @@
   "Move later": "بعد میں لے جائیں",
   "Media": "میڈیا",
   "A poll can’t carry attachments.": "پول کے ساتھ اٹیچمنٹ نہیں لگ سکتے۔",
-  "Press Reply to this event first, or clear the field.": "پہلے اس ایونٹ کا جواب دیں دبائیں، یا خانہ صاف کریں۔",
   "Post it again?": "دوبارہ پوسٹ کریں؟",
   "You posted this {{when}}.": "آپ نے یہ {{when}} پوسٹ کیا تھا۔",
   "Reply in a tab, with room to read the thread": "ٹیب میں جواب دیں، جہاں تھریڈ پڑھنے کی جگہ ہو",
@@ -3062,5 +3053,6 @@
   "Quote instead": "اس کے بجائے اقتباس",
   "Reply instead": "اس کے بجائے جواب",
   "reacted to your zap": "نے آپ کے Zap پر ردعمل دیا",
-  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "یہ ترکیب پہلے ہی شائع ہو چکی ہے۔ اس مسودے کو اپنے ریلے پر محفوظ کریں، پھر اسے Zap Cooking میں اپ ڈیٹ کریں۔"
+  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "یہ ترکیب پہلے ہی شائع ہو چکی ہے۔ اس مسودے کو اپنے ریلے پر محفوظ کریں، پھر اسے Zap Cooking میں اپ ڈیٹ کریں۔",
+  "Open (verb)": "کھولیں"
 }

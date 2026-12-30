@@ -509,14 +509,6 @@
   "The note this reply answers could not be loaded.": "یادداشتی که این پاسخ به آن داده شده بارگیری نشد.",
   "Your reply is saved.": "پاسخ شما ذخیره شد.",
   "Replying to": "پاسخ به",
-  "note1…, nevent1… or hex": "note1…، nevent1… یا هگز",
-  "Reply to this event": "پاسخ به این رویداد",
-  "Dev build only. Paste an ID, or type one and press Enter.": "فقط نسخهٔ توسعه. یک شناسه جای‌گذاری کنید یا شناسه‌ای تایپ کنید و Enter بزنید.",
-  "Not an event ID. Use note1…, nevent1… or 64 hex characters.": "این شناسهٔ رویداد نیست. از note1…، nevent1… یا ۶۴ نویسهٔ هگز استفاده کنید.",
-  "Load the event before adding media or a poll.": "پیش از افزودن رسانه یا نظرسنجی، رویداد را بارگیری کنید.",
-  "Looking for the event…": "در حال جستجوی رویداد…",
-  "No relay returned that event.": "هیچ ریلی‌ای آن رویداد را برنگرداند.",
-  "Reply to an event": "پاسخ به یک رویداد",
   "npub1… or hex, space separated": "npub1… یا هگز، با فاصله جدا شوند",
   "Dev build only. Adds a p tag with no mention in the text.": "فقط نسخهٔ توسعه. یک تگ p بدون اشاره در متن اضافه می‌کند.",
   "Nothing readable here yet. npub1… or 64 hex characters.": "هنوز چیز خوانایی اینجا نیست. npub1… یا ۶۴ نویسهٔ هگز.",
@@ -543,7 +535,6 @@
   "Move later": "انتقال به بعد",
   "Media": "رسانه",
   "A poll can’t carry attachments.": "نظرسنجی نمی‌تواند پیوست داشته باشد.",
-  "Press Reply to this event first, or clear the field.": "ابتدا «پاسخ به این رویداد» را بزنید یا فیلد را پاک کنید.",
   "Post it again?": "دوباره منتشر شود؟",
   "You posted this {{when}}.": "شما این را {{when}} منتشر کردید.",
   "Reply in a tab, with room to read the thread": "پاسخ در یک تب، با فضای کافی برای خواندن رشته",
@@ -3062,5 +3053,6 @@
   "Quote instead": "به‌جای آن نقل‌قول",
   "Reply instead": "به‌جای آن پاسخ",
   "reacted to your zap": "به Zap شما واکنش نشان داد",
-  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "این دستور پخت قبلاً منتشر شده است. این پیش‌نویس را روی ریلی‌هایتان ذخیره کنید، سپس آن را در Zap Cooking به‌روزرسانی کنید."
+  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "این دستور پخت قبلاً منتشر شده است. این پیش‌نویس را روی ریلی‌هایتان ذخیره کنید، سپس آن را در Zap Cooking به‌روزرسانی کنید.",
+  "Open (verb)": "باز کردن"
 }

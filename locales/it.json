@@ -511,14 +511,6 @@
   "The note this reply answers could not be loaded.": "Impossibile caricare la nota a cui risponde questa risposta.",
   "Your reply is saved.": "La tua risposta è salvata.",
   "Replying to": "In risposta a",
-  "note1…, nevent1… or hex": "note1…, nevent1… o hex",
-  "Reply to this event": "Rispondi a questo evento",
-  "Dev build only. Paste an ID, or type one and press Enter.": "Solo build di sviluppo. Incolla un ID, oppure digitane uno e premi Invio.",
-  "Not an event ID. Use note1…, nevent1… or 64 hex characters.": "Non è un ID evento. Usa note1…, nevent1… o 64 caratteri hex.",
-  "Load the event before adding media or a poll.": "Carica l’evento prima di aggiungere media o un sondaggio.",
-  "Looking for the event…": "Ricerca dell’evento…",
-  "No relay returned that event.": "Nessun relay ha restituito quell’evento.",
-  "Reply to an event": "Rispondi a un evento",
   "npub1… or hex, space separated": "npub1… o hex, separati da spazi",
   "Dev build only. Adds a p tag with no mention in the text.": "Solo build di sviluppo. Aggiunge un tag p senza menzione nel testo.",
   "Nothing readable here yet. npub1… or 64 hex characters.": "Ancora nulla di leggibile. npub1… o 64 caratteri hex.",
@@ -545,7 +537,6 @@
   "Move later": "Sposta dopo",
   "Media": "Media",
   "A poll can’t carry attachments.": "Un sondaggio non può avere allegati.",
-  "Press Reply to this event first, or clear the field.": "Premi prima Rispondi a questo evento, oppure svuota il campo.",
   "Post it again?": "Pubblicare di nuovo?",
   "You posted this {{when}}.": "Hai pubblicato questo {{when}}.",
   "Reply in a tab, with room to read the thread": "Rispondi in una scheda, con spazio per leggere il thread",
@@ -3169,5 +3160,6 @@
   "Quote instead": "Cita invece",
   "Reply instead": "Rispondi invece",
   "reacted to your zap": "ha reagito al tuo zap",
-  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Questa ricetta è già pubblicata. Salva questa bozza sui tuoi relay, poi aggiornala in Zap Cooking."
+  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Questa ricetta è già pubblicata. Salva questa bozza sui tuoi relay, poi aggiornala in Zap Cooking.",
+  "Open (verb)": "Apri"
 }

@@ -507,14 +507,6 @@
   "The note this reply answers could not be loaded.": "โหลดโน้ตที่การตอบกลับนี้ตอบถึงไม่ได้",
   "Your reply is saved.": "บันทึกการตอบกลับของคุณแล้ว",
   "Replying to": "กำลังตอบกลับ",
-  "note1…, nevent1… or hex": "note1…, nevent1… หรือเลขฐานสิบหก",
-  "Reply to this event": "ตอบกลับอีเวนต์นี้",
-  "Dev build only. Paste an ID, or type one and press Enter.": "เฉพาะบิลด์สำหรับนักพัฒนา วาง ID หรือพิมพ์แล้วกด Enter",
-  "Not an event ID. Use note1…, nevent1… or 64 hex characters.": "ไม่ใช่ ID ของอีเวนต์ ใช้ note1…, nevent1… หรือเลขฐานสิบหก 64 ตัว",
-  "Load the event before adding media or a poll.": "โหลดอีเวนต์ก่อนเพิ่มสื่อหรือโพล",
-  "Looking for the event…": "กำลังค้นหาอีเวนต์…",
-  "No relay returned that event.": "ไม่มีรีเลย์ใดส่งอีเวนต์นั้นกลับมา",
-  "Reply to an event": "ตอบกลับอีเวนต์",
   "npub1… or hex, space separated": "npub1… หรือเลขฐานสิบหก คั่นด้วยช่องว่าง",
   "Dev build only. Adds a p tag with no mention in the text.": "เฉพาะบิลด์สำหรับนักพัฒนา เพิ่ม p tag โดยไม่มีการกล่าวถึงในข้อความ",
   "Nothing readable here yet. npub1… or 64 hex characters.": "ยังไม่มีสิ่งที่อ่านได้ npub1… หรือเลขฐานสิบหก 64 ตัว",
@@ -541,7 +533,6 @@
   "Move later": "เลื่อนไปหลัง",
   "Media": "สื่อ",
   "A poll can’t carry attachments.": "โพลแนบไฟล์ไม่ได้",
-  "Press Reply to this event first, or clear the field.": "กด “ตอบกลับอีเวนต์นี้” ก่อน หรือล้างช่อง",
   "Post it again?": "โพสต์อีกครั้งหรือไม่?",
   "You posted this {{when}}.": "คุณโพสต์สิ่งนี้ไปเมื่อ {{when}}",
   "Reply in a tab, with room to read the thread": "ตอบกลับในแท็บ ที่มีพื้นที่อ่านเธรด",
@@ -2955,5 +2946,6 @@
   "Quote instead": "อ้างอิงแทน",
   "Reply instead": "ตอบกลับแทน",
   "reacted to your zap": "แสดงปฏิกิริยาต่อ Zap ของคุณ",
-  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "สูตรอาหารนี้เผยแพร่แล้ว บันทึกฉบับร่างนี้ไปยังรีเลย์ของคุณ แล้วอัปเดตสูตรใน Zap Cooking"
+  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "สูตรอาหารนี้เผยแพร่แล้ว บันทึกฉบับร่างนี้ไปยังรีเลย์ของคุณ แล้วอัปเดตสูตรใน Zap Cooking",
+  "Open (verb)": "เปิด"
 }

@@ -509,14 +509,6 @@
   "The note this reply answers could not be loaded.": "A válasz alapjául szolgáló bejegyzés nem tölthető be.",
   "Your reply is saved.": "A válasz mentve.",
   "Replying to": "Válasz erre:",
-  "note1…, nevent1… or hex": "note1…, nevent1… vagy hex",
-  "Reply to this event": "Válasz erre az eseményre",
-  "Dev build only. Paste an ID, or type one and press Enter.": "Csak fejlesztői buildben. Illesszen be azonosítót, vagy írjon be egyet, és nyomjon Entert.",
-  "Not an event ID. Use note1…, nevent1… or 64 hex characters.": "Nem eseményazonosító. Használjon note1…, nevent1… vagy 64 hex karaktert.",
-  "Load the event before adding media or a poll.": "Médiafájl vagy szavazás hozzáadása előtt töltse be az eseményt.",
-  "Looking for the event…": "Esemény keresése…",
-  "No relay returned that event.": "Egyik relé sem adta vissza ezt az eseményt.",
-  "Reply to an event": "Válasz egy eseményre",
   "npub1… or hex, space separated": "npub1… vagy hex, szóközzel elválasztva",
   "Dev build only. Adds a p tag with no mention in the text.": "Csak fejlesztői buildben. p címkét ad hozzá, a szövegben említés nélkül.",
   "Nothing readable here yet. npub1… or 64 hex characters.": "Itt még nincs olvasható adat. npub1… vagy 64 hex karakter.",
@@ -543,7 +535,6 @@
   "Move later": "Hátrébb",
   "Media": "Média",
   "A poll can’t carry attachments.": "A szavazáshoz nem csatolható melléklet.",
-  "Press Reply to this event first, or clear the field.": "Előbb nyomja meg a Válasz erre az eseményre gombot, vagy törölje a mezőt.",
   "Post it again?": "Újra közzéteszi?",
   "You posted this {{when}}.": "Közzétéve: {{when}}.",
   "Reply in a tab, with room to read the thread": "Válasz egy lapon, hogy legyen hely a szál olvasására",
@@ -3062,5 +3053,6 @@
   "Quote instead": "Inkább idézés",
   "Reply instead": "Inkább válasz",
   "reacted to your zap": "reagált a zapjára",
-  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Ez a recept már megjelent. Mentsd ezt a piszkozatot a reléidre, majd frissítsd a receptet a Zap Cookingban."
+  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Ez a recept már megjelent. Mentsd ezt a piszkozatot a reléidre, majd frissítsd a receptet a Zap Cookingban.",
+  "Open (verb)": "Megnyitás"
 }

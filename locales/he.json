@@ -511,14 +511,6 @@
   "The note this reply answers could not be loaded.": "לא ניתן היה לטעון את הפוסט שהתשובה הזו עונה עליו.",
   "Your reply is saved.": "התשובה נשמרה.",
   "Replying to": "בתשובה ל",
-  "note1…, nevent1… or hex": "note1…, nevent1… או hex",
-  "Reply to this event": "תשובה לאירוע הזה",
-  "Dev build only. Paste an ID, or type one and press Enter.": "בגרסת פיתוח בלבד. הדביקו מזהה, או הקלידו אחד ולחצו Enter.",
-  "Not an event ID. Use note1…, nevent1… or 64 hex characters.": "זה לא מזהה אירוע. השתמשו ב-note1…, nevent1… או ב-64 תווי hex.",
-  "Load the event before adding media or a poll.": "טענו את האירוע לפני הוספת מדיה או סקר.",
-  "Looking for the event…": "מחפש את האירוע…",
-  "No relay returned that event.": "אף ריליי לא החזיר את האירוע הזה.",
-  "Reply to an event": "תשובה לאירוע",
   "npub1… or hex, space separated": "npub1… או hex, מופרדים ברווח",
   "Dev build only. Adds a p tag with no mention in the text.": "בגרסת פיתוח בלבד. מוסיף תג p בלי אזכור בטקסט.",
   "Nothing readable here yet. npub1… or 64 hex characters.": "עדיין אין כאן שום דבר קריא. npub1… או 64 תווי hex.",
@@ -545,7 +537,6 @@
   "Move later": "הזזה מאוחר יותר",
   "Media": "מדיה",
   "A poll can’t carry attachments.": "סקר לא יכול לכלול קבצים מצורפים.",
-  "Press Reply to this event first, or clear the field.": "לחצו קודם על תשובה לאירוע הזה, או נקו את השדה.",
   "Post it again?": "לפרסם שוב?",
   "You posted this {{when}}.": "פרסמתם את זה {{when}}.",
   "Reply in a tab, with room to read the thread": "תשובה בלשונית, עם מקום לקרוא את השרשור",
@@ -3169,5 +3160,6 @@
   "Quote instead": "ציטוט במקום",
   "Reply instead": "תגובה במקום",
   "reacted to your zap": "ריאקציה ל-Zap שלך",
-  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "המתכון הזה כבר פורסם. שמרו את הטיוטה הזו בריליים שלכם, ואז עדכנו אותו ב-Zap Cooking."
+  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "המתכון הזה כבר פורסם. שמרו את הטיוטה הזו בריליים שלכם, ואז עדכנו אותו ב-Zap Cooking.",
+  "Open (verb)": "פתיחה"
 }

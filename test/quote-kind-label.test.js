@@ -85,6 +85,9 @@ function quoteWorld({ cachedEvent = null, lookedUp = undefined } = {}) {
     lift(/const ARTICLE_KINDS = [^\n]*/, 'ARTICLE_KINDS') + '\n' +
     lift(/function articleFace\(ev\) \{[\s\S]*?\n  \}/, 'articleFace') + '\n' +
     lift(/function articleFaceEl\(face, compact\) \{[\s\S]*?\n  \}/, 'articleFaceEl') + '\n' +
+    lift(/const NOT_POSTS = [^\n]*/, 'NOT_POSTS') + '\n' +
+    lift(/function isReplyablePost\(ev\) \{[\s\S]*?\n  \}/, 'isReplyablePost') + '\n' +
+    lift(/function switchablePost\(p\) \{[\s\S]*?\n  \}/, 'switchablePost') + '\n' +
     lift(/function buildQuoteBlock\(ref, ctl\) \{[\s\S]*?\n  \}/, 'buildQuoteBlock') + '\n' +
     'globalThis.buildQuoteBlock = buildQuoteBlock;';
   vm.createContext(ctx);

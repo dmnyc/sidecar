@@ -41,7 +41,7 @@ test('the bug menu holds every dev switch, and Settings keeps only the badge swi
     const menu = await x.evaluate(MENU);
     assert.deepEqual(menu.groups, ['Composer', 'Language', 'Time', 'Previews', 'Debug log']);
     assert.deepEqual(menu.switches, [
-      'Demo event kind selector', 'Silent p tags', 'Reply to any event',
+      'Demo event kind selector', 'Silent p tags',
       'Pseudo-locale (en-XA)', 'Test locale file (en-XB)',
       'Auto-lock after 1 minute',
     ]);

@@ -509,14 +509,6 @@
   "The note this reply answers could not be loaded.": "जिस नोट का यह जवाब है, वह लोड नहीं हो सका।",
   "Your reply is saved.": "आपका जवाब सहेज लिया गया है।",
   "Replying to": "इसका जवाब दे रहे हैं",
-  "note1…, nevent1… or hex": "note1…, nevent1… या हेक्स",
-  "Reply to this event": "इस इवेंट का जवाब दें",
-  "Dev build only. Paste an ID, or type one and press Enter.": "केवल डेवलपर बिल्ड के लिए। ID पेस्ट करें, या टाइप करके Enter दबाएँ।",
-  "Not an event ID. Use note1…, nevent1… or 64 hex characters.": "यह इवेंट ID नहीं है। note1…, nevent1… या 64 हेक्स अक्षर इस्तेमाल करें।",
-  "Load the event before adding media or a poll.": "मीडिया या पोल जोड़ने से पहले इवेंट लोड करें।",
-  "Looking for the event…": "इवेंट खोजा जा रहा है…",
-  "No relay returned that event.": "किसी रिले ने वह इवेंट नहीं लौटाया।",
-  "Reply to an event": "किसी इवेंट का जवाब दें",
   "npub1… or hex, space separated": "npub1… या हेक्स, स्पेस से अलग किए हुए",
   "Dev build only. Adds a p tag with no mention in the text.": "केवल डेवलपर बिल्ड के लिए। यह टेक्स्ट में ज़िक्र किए बिना एक p टैग जोड़ता है।",
   "Nothing readable here yet. npub1… or 64 hex characters.": "यहाँ अभी कुछ पढ़ने योग्य नहीं है। npub1… या 64 हेक्स अक्षर।",
@@ -543,7 +535,6 @@
   "Move later": "बाद में ले जाएँ",
   "Media": "मीडिया",
   "A poll can’t carry attachments.": "पोल में अटैचमेंट नहीं जोड़े जा सकते।",
-  "Press Reply to this event first, or clear the field.": "पहले “इस इवेंट का जवाब दें” दबाएँ, या फ़ील्ड खाली करें।",
   "Post it again?": "क्या इसे फिर पोस्ट करें?",
   "You posted this {{when}}.": "आपने इसे {{when}} पोस्ट किया था।",
   "Reply in a tab, with room to read the thread": "टैब में जवाब दें, थ्रेड पढ़ने की पूरी जगह के साथ",
@@ -3062,5 +3053,6 @@
   "Quote instead": "इसके बजाय कोट करें",
   "Reply instead": "इसके बजाय जवाब दें",
   "reacted to your zap": "ने आपके ज़ैप पर प्रतिक्रिया दी",
-  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "यह रेसिपी पहले ही प्रकाशित हो चुकी है। इस ड्राफ़्ट को अपने रिले पर सहेजें, फिर इसे Zap Cooking में अपडेट करें।"
+  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "यह रेसिपी पहले ही प्रकाशित हो चुकी है। इस ड्राफ़्ट को अपने रिले पर सहेजें, फिर इसे Zap Cooking में अपडेट करें।",
+  "Open (verb)": "खोलें"
 }

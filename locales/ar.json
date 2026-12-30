@@ -517,14 +517,6 @@
   "The note this reply answers could not be loaded.": "تعذّر تحميل المنشور الذي يرد عليه هذا الرد.",
   "Your reply is saved.": "تم حفظ ردك.",
   "Replying to": "رد على",
-  "note1…, nevent1… or hex": "note1… أو nevent1… أو hex",
-  "Reply to this event": "الرد على هذا الحدث",
-  "Dev build only. Paste an ID, or type one and press Enter.": "للنسخة التجريبية للمطورين فقط. الصق معرّفًا، أو اكتب واحدًا واضغط Enter.",
-  "Not an event ID. Use note1…, nevent1… or 64 hex characters.": "هذا ليس معرّف حدث. استخدم note1… أو nevent1… أو 64 حرفًا بصيغة hex.",
-  "Load the event before adding media or a poll.": "حمّل الحدث قبل إضافة وسائط أو استطلاع.",
-  "Looking for the event…": "جارٍ البحث عن الحدث…",
-  "No relay returned that event.": "لم يُرجع أي مرحّل هذا الحدث.",
-  "Reply to an event": "الرد على حدث",
   "npub1… or hex, space separated": "npub1… أو hex، مفصولة بمسافات",
   "Dev build only. Adds a p tag with no mention in the text.": "للنسخة التجريبية للمطورين فقط. يضيف وسم p دون أي ذكر في النص.",
   "Nothing readable here yet. npub1… or 64 hex characters.": "لا شيء مقروء هنا بعد. npub1… أو 64 حرفًا بصيغة hex.",
@@ -551,7 +543,6 @@
   "Move later": "نقل إلى الخلف",
   "Media": "الوسائط",
   "A poll can’t carry attachments.": "لا يمكن للاستطلاع أن يحمل مرفقات.",
-  "Press Reply to this event first, or clear the field.": "اضغط «الرد على هذا الحدث» أولًا، أو امسح الحقل.",
   "Post it again?": "هل تريد نشره مرة أخرى؟",
   "You posted this {{when}}.": "لقد نشرت هذا {{when}}.",
   "Reply in a tab, with room to read the thread": "الرد في تبويب، مع مساحة لقراءة المحادثة",
@@ -3490,5 +3481,6 @@
   "Quote instead": "اقتباس بدلًا من ذلك",
   "Reply instead": "رد بدلًا من ذلك",
   "reacted to your zap": "تفاعل مع الـ Zap الخاص بك",
-  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "هذه الوصفة منشورة بالفعل. احفظ هذه المسودة على مرحّلاتك، ثم حدّثها في Zap Cooking."
+  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "هذه الوصفة منشورة بالفعل. احفظ هذه المسودة على مرحّلاتك، ثم حدّثها في Zap Cooking.",
+  "Open (verb)": "فتح"
 }

@@ -66,7 +66,7 @@ test('a kind 1111 reply to a kind 1 note names its root, parent, and both author
 });
 
 test('A KIND 1111 COMMENT ON ANY OTHER KIND NAMES THAT KIND AS ITS ROOT', async () => {
-  // Reply to any event loads an article, a picture, anything: K is the kind of the root, so
+  // A pasted link can name an article, a picture, anything: K is the kind of the root, so
   // it said 1 for an article before, and a NIP-22 reader filed the comment under notes.
   const article = { id: 'article', pubkey: 'gatsby', kind: 30023, tags: [['d', 'essay']] };
   const result = await setup().devComposerReply(article, 1111);
@@ -106,9 +106,26 @@ test('selector is dev-only, session-local, and explains nonstandard replies', ()
   assert.match(selector, /Nonstandard demo reply/);
   assert.match(selector, /disabled: !replyTo/);
   assert.match(selector, /select.disabled = !!draft.poll/);
-  // Automatic unless Reply to any event chose a kind for the reply it opened.
-  assert.match(source, /let devKind = \(opts && opts\.devReplyKind\) \|\| 0;/);
+  // Automatic each time the composer opens.
+  assert.match(source, /let devKind = 0;/);
   const publish = lift('async function doPublish(');
-  assert.match(publish, /const kindChosen = \(devKindEnabled && settings\?\.devComposerKinds === true\) \|\| \(devKindForced && settings\?\.devReplyById === true\);/);
+  assert.match(publish, /const kindChosen = devKindEnabled && settings\?\.devComposerKinds === true;/);
   assert.match(publish, /isDevBuild\(\) && kindChosen && devKind/);
+});
+
+const page = fs.readFileSync(path.join(__dirname, '..', 'compose.js'), 'utf8');
+
+test('the expanded composer has the same two dev aids, gated by the build and read again at Post', () => {
+  // The build decides, as in the panel: an unpacked Chrome build has no update_url.
+  assert.match(page, /devBuild = !chrome\.runtime\.getManifest\(\)\.update_url;/);
+  assert.match(page, /if \(!devBuild\) \{ box\.classList\.add\('hidden'\); return; \}/);
+  for (const key of ['devComposerKinds', 'devSilentTags']) {
+    assert.match(page, new RegExp('settings\\?\\.' + key + ' === true'), 'the tab never reads ' + key);
+  }
+  // At Post: the switches are re-read, and the tags come from the shared core.
+  // Settings are read once at Post, for the client tag and the dev switches together.
+  assert.match(page, /const settings = \(await call\(\{ type: 'SIDECAR_GET_SETTINGS' \}\)\.catch\(\(\) => null\)\) \|\| \{\};/);
+  assert.match(page, /SC\.parseSilentTags\(devSilentText, NT\)\s*\n\s*\.filter\(\(hex\) => !replyP\.has\(hex\) && !body\.p\.some\(\(tg\) => tg\[1\] === hex\)\)/);
+  // In the panel's order: threading, client, mentions, silent tags, quotes.
+  assert.match(page, /\.\.\.clientTag,\s*\n\s*\.\.\.body\.p,\s*\n\s*\.\.\.silentP,\s*\n\s*\.\.\.body\.q,/);
 });
