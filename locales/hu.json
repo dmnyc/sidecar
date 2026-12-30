@@ -978,7 +978,6 @@
   "Budget updated": "Keret frissítve",
   "Daily amount {{host}} can spend without a prompt. Saving resets the remaining amount for today.": "A napi összeg, amelyet {{host}} kérdezés nélkül költhet. A mentés alaphelyzetbe állítja a mára hátralévő összeget.",
   "Daily budget (sats)": "Napi keret (sat)",
-  "Lightning invoice (lnbc…) or lightning address": "Lightning-számla (lnbc…) vagy Lightning-cím",
   "Amount (sats)": "Összeg (sat)",
   "Amount in sats": "Összeg satban",
   "Comment (optional)": "Megjegyzés (nem kötelező)",
@@ -3062,5 +3061,6 @@
   "Quote instead": "Inkább idézés",
   "Reply instead": "Inkább válasz",
   "reacted to your zap": "reagált a zapjára",
-  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Ez a recept már megjelent. Mentsd ezt a piszkozatot a reléidre, majd frissítsd a receptet a Zap Cookingban."
+  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Ez a recept már megjelent. Mentsd ezt a piszkozatot a reléidre, majd frissítsd a receptet a Zap Cookingban.",
+  "Lightning address or invoice": "Lightning-cím vagy -számla"
 }

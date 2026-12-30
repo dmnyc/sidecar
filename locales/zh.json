@@ -976,7 +976,6 @@
   "Budget updated": "额度已更新",
   "Daily amount {{host}} can spend without a prompt. Saving resets the remaining amount for today.": "{{host}} 无需提示即可每日花费的金额。保存会重置今天的剩余额度。",
   "Daily budget (sats)": "每日额度（sats）",
-  "Lightning invoice (lnbc…) or lightning address": "Lightning 发票（lnbc…）或 Lightning 地址",
   "Amount (sats)": "金额（sats）",
   "Amount in sats": "以 sats 为单位的金额",
   "Comment (optional)": "附言（可选）",
@@ -2955,5 +2954,6 @@
   "Quote instead": "改为引用",
   "Reply instead": "改为回复",
   "reacted to your zap": "回应了你的 zap",
-  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "此食谱已发布。请将这份草稿保存到你的 relay，再到 Zap Cooking 更新。"
+  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "此食谱已发布。请将这份草稿保存到你的 relay，再到 Zap Cooking 更新。",
+  "Lightning address or invoice": "Lightning 地址或发票"
 }

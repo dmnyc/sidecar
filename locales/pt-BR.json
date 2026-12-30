@@ -931,7 +931,6 @@
   "Budget updated": "Orçamento atualizado",
   "Daily amount {{host}} can spend without a prompt. Saving resets the remaining amount for today.": "Valor diário que {{host}} pode gastar sem perguntar. Salvar redefine o valor restante de hoje.",
   "Daily budget (sats)": "Orçamento diário (sats)",
-  "Lightning invoice (lnbc…) or lightning address": "Fatura Lightning (lnbc…) ou endereço Lightning",
   "Amount (sats)": "Valor (sats)",
   "Amount in sats": "Valor em sats",
   "Comment (optional)": "Comentário (opcional)",
@@ -3169,5 +3168,6 @@
   "Quote instead": "Citar em vez disso",
   "Reply instead": "Responder em vez disso",
   "reacted to your zap": "reagiu ao seu zap",
-  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Esta receita já está publicada. Salve este rascunho nos seus relays e depois atualize-a no Zap Cooking."
+  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Esta receita já está publicada. Salve este rascunho nos seus relays e depois atualize-a no Zap Cooking.",
+  "Lightning address or invoice": "Endereço ou fatura Lightning"
 }

@@ -104,6 +104,7 @@ test('A MISTYPED OR TRUNCATED PASTE IS NOT AN INVOICE', () => {
 test('expiry reads coarsely', () => {
   assert.equal(decode.fmtExpiresIn(30), 'under a minute');
   assert.equal(decode.fmtExpiresIn(42 * 60), '42 min');
+  assert.equal(decode.fmtExpiresIn(3599), '1 h', 'an hour, a second after it was made');
   assert.equal(decode.fmtExpiresIn(5 * 3600), '5 h');
   assert.equal(decode.fmtExpiresIn(3 * 86400), '3 days');
 });
@@ -204,12 +205,13 @@ function openSheet({ now = SIGNED_AT + 10, payStore = {}, payInvoice } = {}) {
   );
   const find = (pred) => made.find(pred);
   return {
-    input: find((e) => e.tag === 'textarea'),
+    input: find((e) => e.id === 'send-to'),
     amount: find((e) => e.tag === 'input' && e.placeholder === 'Amount in sats'),
     card: find((e) => e.cls.has('ln-recipient')),
     err: find((e) => e.cls.has('error')),
     pay: find((e) => e.tag === 'button' && e.textContent === 'Pay'),
     comment: find((e) => e.cls.has('send-comment')),
+    commentLabel: find((e) => e.tag === 'label' && e.htmlFor === 'send-comment'),
     paid,
     handedOver,
     flights,
@@ -245,12 +247,16 @@ test('ON AN INVOICE THE FIELD IS A NOTE FOR THIS DEVICE, NOT A COMMENT TO THE PA
   // An invoice cannot carry anything added after it was made: what is typed is saved
   // beside the payment in your own history, and the field must not suggest otherwise.
   const s = openSheet();
-  const comment = s.comment;
-  assert.equal(comment.placeholder, 'Comment (optional)');
+  const hidden = () => s.comment.cls.has('hidden') && s.commentLabel.cls.has('hidden');
+  assert.ok(hidden(), 'nobody to pay yet, so nothing to comment on');
   await s.paste(COFFEE);
-  assert.equal(comment.placeholder, 'Note (on this device)');
+  assert.ok(!hidden());
+  assert.equal(s.commentLabel.textContent, 'Note (on this device)');
   await s.paste('someone@example.com');
-  assert.equal(comment.placeholder, 'Comment (optional)', 'an address really does send it');
+  assert.ok(!hidden());
+  assert.equal(s.commentLabel.textContent, 'Comment (optional)', 'an address really does send it');
+  await s.paste('');
+  assert.ok(hidden());
 });
 
 test('and Pay then pays that invoice, for its own amount, after the button has asked', async () => {

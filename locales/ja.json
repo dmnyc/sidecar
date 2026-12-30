@@ -976,7 +976,6 @@
   "Budget updated": "予算を更新しました",
   "Daily amount {{host}} can spend without a prompt. Saving resets the remaining amount for today.": "{{host}}が確認なしで使える1日あたりの金額です。保存すると、今日の残り金額がリセットされます。",
   "Daily budget (sats)": "1日の予算（sats）",
-  "Lightning invoice (lnbc…) or lightning address": "Lightningインボイス（lnbc…）またはLightningアドレス",
   "Amount (sats)": "金額（sats）",
   "Amount in sats": "金額（sats）",
   "Comment (optional)": "コメント（任意）",
@@ -2955,5 +2954,6 @@
   "Quote instead": "代わりに引用",
   "Reply instead": "代わりに返信",
   "reacted to your zap": "あなたのZapにリアクションしました",
-  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "このレシピはすでに公開されています。この下書きをリレーに保存してから、Zap Cookingで更新してください。"
+  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "このレシピはすでに公開されています。この下書きをリレーに保存してから、Zap Cookingで更新してください。",
+  "Lightning address or invoice": "Lightningアドレスまたはインボイス"
 }

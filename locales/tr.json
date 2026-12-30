@@ -978,7 +978,6 @@
   "Budget updated": "Bütçe güncellendi",
   "Daily amount {{host}} can spend without a prompt. Saving resets the remaining amount for today.": "{{host}} sitesinin sormadan harcayabileceği günlük tutar. Kaydetmek bugün için kalan tutarı sıfırlar.",
   "Daily budget (sats)": "Günlük bütçe (sat)",
-  "Lightning invoice (lnbc…) or lightning address": "Lightning faturası (lnbc…) veya lightning adresi",
   "Amount (sats)": "Tutar (sat)",
   "Amount in sats": "Sat cinsinden tutar",
   "Comment (optional)": "Yorum (isteğe bağlı)",
@@ -3062,5 +3061,6 @@
   "Quote instead": "Bunun yerine alıntıla",
   "Reply instead": "Bunun yerine yanıtla",
   "reacted to your zap": "zap’inize tepki verdi",
-  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Bu tarif zaten yayında. Bu taslağı relay’lerinize kaydedin, ardından tarifi Zap Cooking’de güncelleyin."
+  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Bu tarif zaten yayında. Bu taslağı relay’lerinize kaydedin, ardından tarifi Zap Cooking’de güncelleyin.",
+  "Lightning address or invoice": "Lightning adresi veya faturası"
 }

@@ -30041,7 +30041,7 @@
   // "Expires in …" for the invoice card: coarse on purpose, since it is read once.
   function fmtExpiresIn(seconds) {
     if (seconds < 60) return tSec('under a minute');
-    if (seconds < 3600) return tSec('{{count}} min', { count: Math.round(seconds / 60) });
+    if (seconds < 3570) return tSec('{{count}} min', { count: Math.round(seconds / 60) }); // never “60 min”
     if (seconds < 48 * 3600) return tSec('{{count}} h', { count: Math.round(seconds / 3600) });
     return tn('{{count}} day', '{{count}} days', Math.round(seconds / 86400));
   }
@@ -32278,11 +32278,20 @@
 
   function sendModal() {
     openModal((modal) => {
-      const input = h('textarea', { className: 'compose-text', placeholder: tSec('Lightning invoice (lnbc…) or lightning address') });
-      const amountLabel = h('label', { className: 'hidden', textContent: tSec('Amount (sats)') });
+      // Coaster's Send sheet has the same parts in the same order: change both together.
+      // One line, since nobody reads an invoice: the card under it says what is in there.
+      const input = h('input', { id: 'send-to', type: 'text', autocomplete: 'off', spellcheck: false, placeholder: 'name@example.com' });
+      const inputLabel = h('label', { htmlFor: 'send-to', textContent: tSec('Lightning address or invoice') });
+      const amountLabel = h('label', { className: 'hidden', htmlFor: 'send-amount', textContent: tSec('Amount in sats') });
       const amount = satsInput(tSec('Amount in sats'));
+      amount.id = 'send-amount';
       amount.classList.add('hidden');
-      const comment = h('input', { className: 'send-comment', type: 'text', maxLength: 280, placeholder: tSec('Comment (optional)') });
+      const comment = h('input', { className: 'send-comment', type: 'text', maxLength: 280 });
+      comment.id = 'send-comment';
+      const commentLabel = h('label', { htmlFor: 'send-comment', textContent: tSec('Comment (optional)') });
+      // Nothing to add a comment to until there is someone to pay.
+      const showComment = (on) => [commentLabel, comment].forEach((e) => e.classList.toggle('hidden', !on));
+      showComment(false);
       const err = h('div', { className: 'error' });
       const pay = h('button', { className: 'primary', textContent: tSec('Pay') });
       const cancel = h('button', { className: 'ghost', textContent: tSec('Cancel') });
@@ -32327,7 +32336,6 @@
 
       // The recipient card: who the address resolved to, and on what terms.
       const card = h('div', { className: 'ln-recipient hidden' });
-      const commentDefault = comment.placeholder;
       let resolved = null;      // params for the address currently in the card
       let paidInvoice = null;   // the pasted invoice, once found among this Sidecar's payments
       let resolveSeq = 0;       // guards against a slow lookup landing after a newer one
@@ -32340,7 +32348,8 @@
         card.classList.remove('checking', 'failed');
         comment.disabled = false;
         comment.maxLength = 280;
-        comment.placeholder = commentDefault;
+        commentLabel.textContent = tSec('Comment (optional)');
+        comment.placeholder = '';
       }
 
       function renderCard(p) {
@@ -32376,7 +32385,8 @@
         if (p.commentAllowed) {
           comment.disabled = false;
           comment.maxLength = p.commentAllowed;
-          comment.placeholder = commentDefault;
+          commentLabel.textContent = tSec('Comment (optional)');
+          comment.placeholder = '';
         } else {
           comment.disabled = true;
           comment.value = '';
@@ -32483,7 +32493,9 @@
           // It is kept beside this payment in your own history, and says so.
           comment.disabled = false;
           comment.maxLength = 280;
-          comment.placeholder = tSec('Note (on this device)');
+          commentLabel.textContent = tSec('Note (on this device)');
+          comment.placeholder = '';
+          showComment(true);
           // An amountless invoice leaves the amount to the payer, so it gets the field.
           const needsAmount = !!inv && inv.sats == null;
           amount.classList.toggle('hidden', !needsAmount);
@@ -32493,6 +32505,7 @@
         const isAddr = isLnAddress(v) && !isLnInvoice(v);
         amount.classList.toggle('hidden', !isAddr);
         amountLabel.classList.toggle('hidden', !isAddr);
+        showComment(isAddr);
 
         if (debounce) { clearTimeout(debounce); debounce = null; }
         if (!isAddr) { resolveSeq++; resetCard(); return; }
@@ -32624,14 +32637,17 @@
       modal.append(
         h('h3', { textContent: tSec('Send') }),
         sendBalanceLine(),
+        inputLabel,
         input,
         card,
         amountLabel,
         amount,
+        commentLabel,
         comment,
         err,
         h('div', { className: 'actions' }, [pay, cancel])
       );
+      setTimeout(() => input.focus(), 50);
     }, () => { paintSendBalance = () => {}; });
   }
 

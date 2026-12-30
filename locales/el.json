@@ -978,7 +978,6 @@
   "Budget updated": "Ο προϋπολογισμός ενημερώθηκε",
   "Daily amount {{host}} can spend without a prompt. Saving resets the remaining amount for today.": "Ημερήσιο ποσό που μπορεί να ξοδέψει το {{host}} χωρίς ερώτηση. Η αποθήκευση επαναφέρει το υπόλοιπο ποσό για σήμερα.",
   "Daily budget (sats)": "Ημερήσιος προϋπολογισμός (sats)",
-  "Lightning invoice (lnbc…) or lightning address": "Τιμολόγιο Lightning (lnbc…) ή διεύθυνση Lightning",
   "Amount (sats)": "Ποσό (sats)",
   "Amount in sats": "Ποσό σε sats",
   "Comment (optional)": "Σχόλιο (προαιρετικό)",
@@ -3062,5 +3061,6 @@
   "Quote instead": "Παράθεση αντ’ αυτού",
   "Reply instead": "Απάντηση αντ’ αυτού",
   "reacted to your zap": "αντέδρασε στο zap σας",
-  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Αυτή η συνταγή έχει ήδη δημοσιευτεί. Αποθηκεύστε αυτό το πρόχειρο στα relay σας και μετά ενημερώστε την στο Zap Cooking."
+  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Αυτή η συνταγή έχει ήδη δημοσιευτεί. Αποθηκεύστε αυτό το πρόχειρο στα relay σας και μετά ενημερώστε την στο Zap Cooking.",
+  "Lightning address or invoice": "Διεύθυνση ή τιμολόγιο Lightning"
 }

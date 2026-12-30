@@ -976,7 +976,6 @@
   "Budget updated": "อัปเดตงบประมาณแล้ว",
   "Daily amount {{host}} can spend without a prompt. Saving resets the remaining amount for today.": "จำนวนต่อวันที่ {{host}} ใช้จ่ายได้โดยไม่ต้องถาม การบันทึกจะรีเซ็ตจำนวนที่เหลือของวันนี้",
   "Daily budget (sats)": "งบประมาณรายวัน (sats)",
-  "Lightning invoice (lnbc…) or lightning address": "ใบแจ้งหนี้ Lightning (lnbc…) หรือ lightning address",
   "Amount (sats)": "จำนวน (sats)",
   "Amount in sats": "จำนวนเป็น sats",
   "Comment (optional)": "ความคิดเห็น (ไม่บังคับ)",
@@ -2955,5 +2954,6 @@
   "Quote instead": "อ้างอิงแทน",
   "Reply instead": "ตอบกลับแทน",
   "reacted to your zap": "แสดงปฏิกิริยาต่อ Zap ของคุณ",
-  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "สูตรอาหารนี้เผยแพร่แล้ว บันทึกฉบับร่างนี้ไปยังรีเลย์ของคุณ แล้วอัปเดตสูตรใน Zap Cooking"
+  "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "สูตรอาหารนี้เผยแพร่แล้ว บันทึกฉบับร่างนี้ไปยังรีเลย์ของคุณ แล้วอัปเดตสูตรใน Zap Cooking",
+  "Lightning address or invoice": "Lightning address หรือใบแจ้งหนี้"
 }

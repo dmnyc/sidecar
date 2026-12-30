@@ -6725,7 +6725,9 @@ html .balances-hidden .wallet-balance.btc-joke::after { content: none; }
 /* What there is to send, under the Send sheet's title. */
 .send-balance { margin: 0 0 12px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .send-balance strong { font-size: 16px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
-.send-comment { width: 100%; margin-top: 8px; }
+.send-comment { width: 100%; }
+/* A label belongs to the field under it, so it sits nearer to that than to what is above. */
+.modal label[for^="send-"] { margin-top: 5px; margin-bottom: -3px; }
 .send-comment:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* Recipient card in the Send form — what a lightning address resolved to, and
@@ -6760,7 +6762,7 @@ html .balances-hidden .wallet-balance.btc-joke::after { content: none; }
   color: var(--text); font-size: 13px; font-weight: 600;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.ln-recipient-limits { color: var(--gold); font-size: 12px; font-family: var(--font-mono); }
+.ln-recipient-limits { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 /* A pasted invoice's amount, the one figure the card exists to show before Pay. */
 .ln-invoice-amount { font-size: 20px; font-weight: 700; line-height: 1.25; }
 .ln-recipient-desc {
