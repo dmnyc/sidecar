@@ -100,7 +100,6 @@
   "Dismiss": "关闭",
   "Read the guide →": "阅读指南 →",
   "Switching accounts?": "要切换账户吗？",
-  "See what's new →": "查看更新内容 →",
   "Updated to {{version}}": "已更新至 {{version}}",
   "Wear it": "启用",
   "Not now": "暂不",
@@ -2956,5 +2955,6 @@
   "This message contains your own private key": "这条消息含有您自己的私钥",
   "It’s the key to {{name}}. Any site that reads it can control the account.": "这是 {{name}} 的私钥。任何读取它的网站都能控制该账户。",
   "If you allow it, this site won’t ask about this message again.": "允许后，此网站不会再询问这条消息。",
-  "With": "对方"
+  "With": "对方",
+  "What’s new →": "更新内容 →"
 }

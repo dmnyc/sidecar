@@ -101,7 +101,6 @@
   "Dismiss": "Elvetés",
   "Read the guide →": "Az útmutató elolvasása →",
   "Switching accounts?": "Fiókváltás?",
-  "See what's new →": "Újdonságok megtekintése →",
   "Updated to {{version}}": "Frissítve a következő verzióra: {{version}}",
   "Wear it": "Bekapcsolás",
   "Not now": "Most nem",
@@ -3063,5 +3062,6 @@
   "This message contains your own private key": "Ez az üzenet a saját privát kulcsodat tartalmazza",
   "It’s the key to {{name}}. Any site that reads it can control the account.": "Ez {{name}} kulcsa. Bármely oldal, amely elolvassa, irányíthatja a fiókot.",
   "If you allow it, this site won’t ask about this message again.": "Ha engedélyezed, ez az oldal nem kérdez rá többet erre az üzenetre.",
-  "With": "Vele"
+  "With": "Vele",
+  "What’s new →": "Újdonságok →"
 }

@@ -103,7 +103,6 @@
   "Dismiss": "Скрыть",
   "Read the guide →": "Читать руководство →",
   "Switching accounts?": "Переключаете аккаунты?",
-  "See what's new →": "Что нового →",
   "Updated to {{version}}": "Обновлено до {{version}}",
   "Wear it": "Надеть",
   "Not now": "Не сейчас",
@@ -3098,7 +3097,7 @@
   "Could not open a tab. Try again.": "Не удалось открыть вкладку. Попробуйте ещё раз.",
   "{{title}} · Sidecar": "{{title}} · Sidecar",
   "Switched accounts. Not muted.": "Аккаунт переключён. Не добавлено в игнорируемые.",
-  "You were on {{version}}.": "Предыдущая версия: {{version}}.",
+  "You were on {{version}}.": "Ранее: {{version}}.",
   "Sidecar updated in the background.": "Sidecar обновлён в фоновом режиме.",
   "Sidecar updated to {{version}}. Enter your PIN or passphrase to continue.": "Sidecar обновлён до {{version}}. Чтобы продолжить, введите PIN или парольную фразу.",
   "Join room": "Войти в комнату",
@@ -3277,5 +3276,6 @@
   "This message contains your own private key": "В этом сообщении ваш собственный приватный ключ",
   "It’s the key to {{name}}. Any site that reads it can control the account.": "Это ключ от аккаунта {{name}}. Любой сайт, который его прочитает, сможет управлять аккаунтом.",
   "If you allow it, this site won’t ask about this message again.": "Если вы разрешите, этот сайт больше не спросит об этом сообщении.",
-  "With": "С кем"
+  "With": "С кем",
+  "What’s new →": "Что нового →"
 }

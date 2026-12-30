@@ -101,7 +101,6 @@
   "Dismiss": "Kapat",
   "Read the guide →": "Rehberi oku →",
   "Switching accounts?": "Hesap mı değiştiriyorsunuz?",
-  "See what's new →": "Yenilikleri gör →",
   "Updated to {{version}}": "{{version}} sürümüne güncellendi",
   "Wear it": "Giy",
   "Not now": "Şimdi değil",
@@ -3063,5 +3062,6 @@
   "This message contains your own private key": "Bu mesaj kendi özel anahtarınızı içeriyor",
   "It’s the key to {{name}}. Any site that reads it can control the account.": "Bu, {{name}} hesabının anahtarı. Onu okuyan her site hesabı kontrol edebilir.",
   "If you allow it, this site won’t ask about this message again.": "İzin verirseniz bu site bu mesajı bir daha sormayacak.",
-  "With": "Kiminle"
+  "With": "Kiminle",
+  "What’s new →": "Yenilikler →"
 }

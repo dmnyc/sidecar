@@ -101,7 +101,6 @@
   "Dismiss": "हटाएँ",
   "Read the guide →": "गाइड पढ़ें →",
   "Switching accounts?": "अकाउंट बदल रहे हैं?",
-  "See what's new →": "नया क्या है देखें →",
   "Updated to {{version}}": "{{version}} में अपडेट हो गया",
   "Wear it": "अपनाएँ",
   "Not now": "अभी नहीं",
@@ -3063,5 +3062,6 @@
   "This message contains your own private key": "इस संदेश में आपकी अपनी प्राइवेट कुंजी है",
   "It’s the key to {{name}}. Any site that reads it can control the account.": "यह {{name}} की कुंजी है। इसे पढ़ने वाली कोई भी साइट अकाउंट को नियंत्रित कर सकती है।",
   "If you allow it, this site won’t ask about this message again.": "अनुमति देने पर यह साइट इस संदेश के बारे में फिर से नहीं पूछेगी।",
-  "With": "इनके साथ"
+  "With": "इनके साथ",
+  "What’s new →": "नया क्या है →"
 }

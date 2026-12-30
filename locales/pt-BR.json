@@ -95,7 +95,6 @@
   "Dismiss": "Dispensar",
   "Read the guide →": "Ler o guia →",
   "Switching accounts?": "Trocar de conta?",
-  "See what's new →": "Ver novidades →",
   "Updated to {{version}}": "Atualizado para {{version}}",
   "Wear it": "Aplicar",
   "Not now": "Agora não",
@@ -3170,5 +3169,6 @@
   "This message contains your own private key": "Esta mensagem contém a sua própria chave privada",
   "It’s the key to {{name}}. Any site that reads it can control the account.": "É a chave de {{name}}. Qualquer site que a ler pode controlar a conta.",
   "If you allow it, this site won’t ask about this message again.": "Se você permitir, este site não vai perguntar de novo sobre esta mensagem.",
-  "With": "Com"
+  "With": "Com",
+  "What’s new →": "Novidades →"
 }

@@ -101,7 +101,6 @@
   "Dismiss": "Απόρριψη",
   "Read the guide →": "Διαβάστε τον οδηγό →",
   "Switching accounts?": "Αλλάζετε λογαριασμό;",
-  "See what's new →": "Δείτε τι νέο υπάρχει →",
   "Updated to {{version}}": "Ενημερώθηκε στην έκδοση {{version}}",
   "Wear it": "Φορέστε το",
   "Not now": "Όχι τώρα",
@@ -2886,7 +2885,7 @@
   "Could not open a tab. Try again.": "Δεν ήταν δυνατό το άνοιγμα καρτέλας. Δοκιμάστε ξανά.",
   "{{title}} · Sidecar": "{{title}} · Sidecar",
   "Switched accounts. Not muted.": "Έγινε αλλαγή λογαριασμού. Δεν έγινε σίγαση.",
-  "You were on {{version}}.": "Η προηγούμενη έκδοση ήταν η {{version}}.",
+  "You were on {{version}}.": "Πριν: {{version}}.",
   "Sidecar updated in the background.": "Το Sidecar ενημερώθηκε στο παρασκήνιο.",
   "Sidecar updated to {{version}}. Enter your PIN or passphrase to continue.": "Το Sidecar ενημερώθηκε στην έκδοση {{version}}. Εισαγάγετε το PIN ή τη φράση πρόσβασης για να συνεχίσετε.",
   "Join room": "Συμμετοχή στην αίθουσα",
@@ -3063,5 +3062,6 @@
   "This message contains your own private key": "Αυτό το μήνυμα περιέχει το δικό σας ιδιωτικό κλειδί",
   "It’s the key to {{name}}. Any site that reads it can control the account.": "Είναι το κλειδί του λογαριασμού {{name}}. Όποιος ιστότοπος το διαβάσει μπορεί να ελέγχει τον λογαριασμό.",
   "If you allow it, this site won’t ask about this message again.": "Αν το επιτρέψετε, αυτός ο ιστότοπος δεν θα ρωτήσει ξανά για αυτό το μήνυμα.",
-  "With": "Με"
+  "With": "Με",
+  "What’s new →": "Τι νέο υπάρχει →"
 }

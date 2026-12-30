@@ -4687,7 +4687,7 @@
       const link = h('a', {
         className: 'switch-tip-link',
         href: '#',
-        textContent: t("See what's new →"),
+        textContent: t('What’s new →'),
       });
       link.addEventListener('click', (e) => {
         e.preventDefault();

@@ -101,7 +101,6 @@
   "Dismiss": "رد کردن",
   "Read the guide →": "خواندن راهنما ←",
   "Switching accounts?": "حساب را عوض می‌کنید؟",
-  "See what's new →": "ببینید چه چیزهایی تازه است ←",
   "Updated to {{version}}": "به {{version}} به‌روزرسانی شد",
   "Wear it": "بپوشید",
   "Not now": "حالا نه",
@@ -3063,5 +3062,6 @@
   "This message contains your own private key": "این پیام کلید خصوصی خود شما را در بر دارد",
   "It’s the key to {{name}}. Any site that reads it can control the account.": "این کلیدِ {{name}} است. هر سایتی که آن را بخواند می‌تواند حساب را کنترل کند.",
   "If you allow it, this site won’t ask about this message again.": "اگر اجازه دهید، این سایت دربارهٔ این پیام دوباره نمی‌پرسد.",
-  "With": "با"
+  "With": "با",
+  "What’s new →": "تازه‌ها ←"
 }

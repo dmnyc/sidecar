@@ -100,7 +100,6 @@
   "Dismiss": "ปิดทิ้ง",
   "Read the guide →": "อ่านคู่มือ →",
   "Switching accounts?": "สลับบัญชี?",
-  "See what's new →": "ดูมีอะไรใหม่ →",
   "Updated to {{version}}": "อัปเดตเป็น {{version}} แล้ว",
   "Wear it": "ใช้ธีมนี้",
   "Not now": "ไว้ทีหลัง",
@@ -2780,7 +2779,7 @@
   "Could not open a tab. Try again.": "เปิดแท็บไม่ได้ ลองอีกครั้ง",
   "{{title}} · Sidecar": "{{title}} · Sidecar",
   "Switched accounts. Not muted.": "สลับบัญชีแล้ว จึงไม่ได้ปิดเสียง",
-  "You were on {{version}}.": "คุณใช้เวอร์ชัน {{version}} ก่อนหน้านี้",
+  "You were on {{version}}.": "ก่อนหน้านี้: {{version}}",
   "Sidecar updated in the background.": "Sidecar อัปเดตในเบื้องหลังแล้ว",
   "Sidecar updated to {{version}}. Enter your PIN or passphrase to continue.": "Sidecar อัปเดตเป็น {{version}} แล้ว ใส่ PIN หรือวลีรหัสผ่านเพื่อดำเนินการต่อ",
   "Join room": "เข้าร่วมห้อง",
@@ -2956,5 +2955,6 @@
   "This message contains your own private key": "ข้อความนี้มีคีย์ส่วนตัวของคุณเอง",
   "It’s the key to {{name}}. Any site that reads it can control the account.": "นี่คือคีย์ของ {{name}} เว็บไซต์ใดก็ตามที่อ่านคีย์นี้สามารถควบคุมบัญชีได้",
   "If you allow it, this site won’t ask about this message again.": "หากคุณอนุญาต เว็บไซต์นี้จะไม่ถามเกี่ยวกับข้อความนี้อีก",
-  "With": "กับ"
+  "With": "กับ",
+  "What’s new →": "มีอะไรใหม่ →"
 }

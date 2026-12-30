@@ -102,7 +102,6 @@
   "Dismiss": "סגירה",
   "Read the guide →": "קריאת המדריך ←",
   "Switching accounts?": "מחליפים חשבון?",
-  "See what's new →": "מה חדש ←",
   "Updated to {{version}}": "עודכן לגרסה {{version}}",
   "Wear it": "החלה",
   "Not now": "לא עכשיו",
@@ -3170,5 +3169,6 @@
   "This message contains your own private key": "ההודעה הזאת מכילה את המפתח הפרטי שלך",
   "It’s the key to {{name}}. Any site that reads it can control the account.": "זה המפתח של {{name}}. כל אתר שקורא אותו יכול לשלוט בחשבון.",
   "If you allow it, this site won’t ask about this message again.": "לאחר האישור, האתר הזה לא ישאל שוב על ההודעה הזאת.",
-  "With": "עם"
+  "With": "עם",
+  "What’s new →": "מה חדש ←"
 }

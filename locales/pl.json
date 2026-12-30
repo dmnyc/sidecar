@@ -103,7 +103,6 @@
   "Dismiss": "Ukryj",
   "Read the guide →": "Przeczytaj przewodnik →",
   "Switching accounts?": "Zmieniasz konto?",
-  "See what's new →": "Zobacz, co nowego →",
   "Updated to {{version}}": "Zaktualizowano do wersji {{version}}",
   "Wear it": "Zastosuj",
   "Not now": "Nie teraz",
@@ -3098,7 +3097,7 @@
   "Could not open a tab. Try again.": "Nie udało się otworzyć karty. Spróbuj ponownie.",
   "{{title}} · Sidecar": "{{title}} · Sidecar",
   "Switched accounts. Not muted.": "Przełączono konto. Nie wyciszono.",
-  "You were on {{version}}.": "Poprzednia wersja: {{version}}.",
+  "You were on {{version}}.": "Poprzednio: {{version}}.",
   "Sidecar updated in the background.": "Sidecar zaktualizowano w tle.",
   "Sidecar updated to {{version}}. Enter your PIN or passphrase to continue.": "Sidecar zaktualizowano do wersji {{version}}. Wpisz PIN lub hasło, aby kontynuować.",
   "Join room": "Dołącz do pokoju",
@@ -3277,5 +3276,6 @@
   "This message contains your own private key": "Ta wiadomość zawiera Twój własny klucz prywatny",
   "It’s the key to {{name}}. Any site that reads it can control the account.": "To klucz do konta {{name}}. Każda strona, która go odczyta, może przejąć kontrolę nad kontem.",
   "If you allow it, this site won’t ask about this message again.": "Jeśli zezwolisz, ta strona nie zapyta ponownie o tę wiadomość.",
-  "With": "Z"
+  "With": "Z",
+  "What’s new →": "Co nowego →"
 }

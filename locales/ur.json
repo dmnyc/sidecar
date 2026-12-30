@@ -101,7 +101,6 @@
   "Dismiss": "بند کریں",
   "Read the guide →": "گائیڈ پڑھیں ←",
   "Switching accounts?": "اکاؤنٹ بدل رہے ہیں؟",
-  "See what's new →": "نیا کیا ہے دیکھیں ←",
   "Updated to {{version}}": "{{version}} پر اپ ڈیٹ ہو گیا",
   "Wear it": "لگائیں",
   "Not now": "ابھی نہیں",
@@ -3063,5 +3062,6 @@
   "This message contains your own private key": "اس پیغام میں آپ کی اپنی پرائیویٹ کلید ہے",
   "It’s the key to {{name}}. Any site that reads it can control the account.": "یہ {{name}} کی کلید ہے۔ اسے پڑھنے والی کوئی بھی سائٹ اکاؤنٹ کو کنٹرول کر سکتی ہے۔",
   "If you allow it, this site won’t ask about this message again.": "اگر آپ اجازت دیں تو یہ سائٹ اس پیغام کے بارے میں دوبارہ نہیں پوچھے گی۔",
-  "With": "کس کے ساتھ"
+  "With": "کس کے ساتھ",
+  "What’s new →": "نیا کیا ہے ←"
 }

@@ -1,11 +1,13 @@
 'use strict';
 
 // The card after an update, in the real extension: the version you came from and the link to
-// what is new share a line, and in a language too long for that the link drops below, uncut.
+// what is new share a line in every language; text too long for that drops the link below, uncut.
 // SHOTS=<dir> also draws it.
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { startWithSites } = require('./helpers/sites.js');
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -42,6 +44,15 @@ test('the update card keeps its link beside the version you came from', { timeou
     await shot('rtl', 360);
     const rtl = await x.evaluate(look);
     assert.ok(rtl.sameLine && !rtl.meet && rtl.inside && rtl.clearOfX, JSON.stringify(rtl));
+    for (const width of [320, 360]) {
+      await x.size({ width, height: 740 });
+      for (const file of fs.readdirSync(path.join(__dirname, '../locales')).filter((f) => f !== 'en-GB.json')) {
+        const words = require('../locales/' + file);
+        await say(words['You were on {{version}}.'].replace('{{version}}', '1.22.10'), words['What’s new →'], /^(ar|fa|he|ur)\./.test(file) ? 'rtl' : 'ltr');
+        const at = await x.evaluate(look);
+        assert.ok(at.sameLine && !at.meet && at.inside && at.clearOfX, file + ' at ' + width + ' ' + JSON.stringify(at));
+      }
+    }
     assert.deepEqual(x.errors, []);
   } finally { x.close(); }
 });
