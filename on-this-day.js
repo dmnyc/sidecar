@@ -138,6 +138,8 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '01-24': [
     { year: 1848, text: "James Marshall saw something shining in the tailrace at Sutter's Mill, and California changed." },
+    // 1.22.3. The Gottfried Krueger Brewing Company article ("to the public on January 24, 1935 ... originally shipped to Richmond, Virginia").
+    { year: 1935, text: "Krueger's of Newark put the first canned beer on sale, trying it out in Richmond, Virginia." }, // Wikipedia, Gottfried Krueger Brewing Company
   ],
   '01-25': [
     { year: 1924, text: "The first Winter Olympics opened in Chamonix, under the shadow of Mont Blanc." },
@@ -145,6 +147,8 @@ window.SIDECAR_ON_THIS_DAY = {
   ],
   '01-26': [
     { year: 1926, text: "John Logie Baird showed moving pictures by wire to a roomful of scientists in Soho." }, // Royal Institution members, Frith Street
+    // 1.22.3. The Cullinan Diamond article ("discovered at the Premier No.2 mine in Cullinan, South Africa, on 26 January 1905").
+    { year: 1905, text: "The Cullinan, the largest gem diamond ever found, turned up in a South African mine. It weighed over a pound." }, // Wikipedia, Cullinan Diamond
   ],
   '01-27': [
     { year: 1756, text: "Wolfgang Amadeus Mozart was born in Salzburg." },

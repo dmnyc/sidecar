@@ -390,6 +390,9 @@
     // 1.22.2. Checked against the Project Gutenberg text of Peter and Wendy (eBook 16), chapter 4,
     // the way to the Neverland. A writer the list did not already have.
     { text: 'Second to the right, and straight on till morning.', who: 'J. M. Barrie, 1911' },
+    // 1.22.3. Checked against the Project Gutenberg text of Nonsense Songs, Stories, Botany, and
+    // Alphabets (eBook 13650), The Owl and the Pussy-Cat. A writer the list did not already have.
+    { text: 'They dined on mince and slices of quince, which they ate with a runcible spoon.', who: 'Edward Lear, 1871' },
   ];
 
   // NEVER THE SAME ONE TWICE RUNNING. Independent draws from a short list collide often
