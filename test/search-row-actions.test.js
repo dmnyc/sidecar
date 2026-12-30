@@ -749,9 +749,10 @@ test('the mark sits between the name and the buttons, and is redrawn in place wh
 });
 
 test('the link out opens the profile in a tab and leaves the card open', () => {
-  const at = source.indexOf("open.addEventListener('click', async () => {");
+  // Wrapped in reportsFailure, so a failure to open is said rather than lost.
+  const at = source.indexOf("open.addEventListener('click', reportsFailure(async () => {");
   assert.ok(at > 0, 'the handler moved');
-  const handler = source.slice(at, source.indexOf('});', at) + 3);
+  const handler = source.slice(at, source.indexOf('}));', at) + 4);
   assert.match(handler, /openInClient\(client\.profile\(npub\)\)/);
   assert.doesNotMatch(handler, /closeModal/, 'the card closed itself when the profile opened elsewhere');
 });

@@ -18,7 +18,8 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'sidepanel.html'), 'utf8
 
 // The change handler, as written: everything from the listener to its closing `});`.
 function handlerSource() {
-  const at = src.indexOf("$('bootstrap-toggle').addEventListener('change', async (e) => {");
+  // Wrapped in savesSetting, which says so when the setting was not saved.
+  const at = src.indexOf("$('bootstrap-toggle').addEventListener('change', savesSetting(async (e) => {");
   assert.notEqual(at, -1, 'the bootstrap switch has no change handler');
   const open = src.indexOf('{', src.indexOf('=>', at));
   let depth = 0;
@@ -93,5 +94,5 @@ test('the notification switch is stored per account as the accounts that said no
   assert.match(body, /if \(message\.on\) delete map\[message\.pubkey\];\s*else map\[message\.pubkey\] = true;/);
   assert.match(body, /notifBootstrapOffBy: map/);
   assert.match(src, /return !\(s && s\.notifBootstrapOffBy && s\.notifBootstrapOffBy\[pubkey\]\);/, 'absent reads as on');
-  assert.match(src, /\$\('notif-bootstrap-toggle'\)\.addEventListener\('change', async \(e\) => \{\s*await call\(\{ type: 'SIDECAR_SET_NOTIF_BOOTSTRAP', pubkey: state\.activePubkey, on: e\.target\.checked \}\);/);
+  assert.match(src, /\$\('notif-bootstrap-toggle'\)\.addEventListener\('change', savesSetting\(async \(e\) => \{\s*await call\(\{ type: 'SIDECAR_SET_NOTIF_BOOTSTRAP', pubkey: state\.activePubkey, on: e\.target\.checked \}\);/);
 });

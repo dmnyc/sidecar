@@ -29,6 +29,8 @@ function lift(src, decl) {
 function loadInvoiceHelpers() {
   const ctx = {
     t: (s) => s,
+    // As i18n.js does in English: the plural form by count, the count grouped.
+    tn: (one, other, n) => (n === 1 ? one : other).replace('{{count}}', Number(n).toLocaleString('en-US')),
     tSec: (s, vars) => s.replace(/\{\{(\w+)\}\}/g, (_, k) => (vars && vars[k] != null ? vars[k] : '')),
     fmtSats: (n) => Number(n).toLocaleString('en-US'),
   };

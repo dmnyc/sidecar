@@ -2371,6 +2371,9 @@ window.SidecarCore = (function () {
       // and the caller stops. action is the button's name, for "Press Post again".
       holdForHttp: (action) => httpOffer.hold(action),
       focus: () => editor.focus(),
+      // Where writing goes on: after what is there, or at the top when the note was opened with
+      // empty lines left above it for the writer's own words.
+      focusToWrite: () => (/^\s*\n/.test(serializeEditor(editor)) ? editor.focus() : caretToEnd()),
       close: closeAcDropdown,
       refreshSuggestions: updateAcDropdown,
     };

@@ -3076,7 +3076,6 @@ function invoiceSats(bolt11) {
 // Map, not local): survives SW eviction, dies with the browser, and lockKeystore
 // clears it — an unlock is not consent to spend the whole session's reads.
 // Trusted sites stay silent, matching how the tier treats every other method.
-const WEBLN_READ_METHODS = new Set(['getInfo', 'getBalance', 'makeInvoice']);
 const WEBLN_READ_GRANT_KEY = 'sidecar_webln_read_grants';
 async function hasWeblnReadGrant(host, pubkey) {
   const m = (await sgetSession(WEBLN_READ_GRANT_KEY))[WEBLN_READ_GRANT_KEY] || {};
@@ -4912,10 +4911,9 @@ const REPLY_OVERLAY_FRAME_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const pendingOverlayTokens = new Map();
 const activeOverlayFrames = new Map(); // tabId -> { frameId, documentId, replyId, at }
 let overlayFramesHydrated = false;
-let ksBooted = false;
 const ksBoot = (typeof KS !== 'undefined' && KS && typeof KS.ensureLoaded === 'function')
-  ? KS.ensureLoaded().then(() => { ksBooted = true; }, () => { ksBooted = true; })
-  : Promise.resolve().then(() => { ksBooted = true; });
+  ? KS.ensureLoaded().then(() => {}, () => {})
+  : Promise.resolve();
 
 function resolveReplyMode(settings) {
   const m = settings && settings.replyMode;

@@ -819,16 +819,6 @@
     500, 500, 333, 389, 278, 500, 500, 722, 500, 500, 444, 480, 200, 480, 541,
   ];
 
-  // Advance width of a string in one of the Times faces, in page units.
-  function serifWidth(s, size, table) {
-    let w = 0;
-    for (const ch of ascii(s)) {
-      const code = ch.charCodeAt(0);
-      w += (code >= 32 && code <= 126 ? table[code - 32] : 500) / 1000 * size;
-    }
-    return w;
-  }
-
   // A small filled diamond — the engraved ornament this sheet's frame corners
   // and rules are dressed with. Letterpress invitations earn their look from
   // exactly these repeated tiny cuts, not from more ink.
