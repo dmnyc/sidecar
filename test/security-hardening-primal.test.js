@@ -115,6 +115,7 @@ const ATTACKER = 'c'.repeat(64);
 const NWC_URI = 'nostr+walletconnect://' + 'd'.repeat(64) + '?relay=wss://relay.getalby.com/v1&secret=' + 'e'.repeat(64);
 const BUNKER_URI = 'bunker://' + 'f'.repeat(64) + '?relay=wss://relay.nsec.app&secret=topsecret';
 const FAKE_NSEC = 'nsec1' + 'q'.repeat(58);
+const WALLET_WITH_NSEC = 'nostr+walletconnect://' + 'd'.repeat(64) + '?relay=wss://relay.example&secret=' + FAKE_NSEC;
 const FAKE_NCRYPTSEC = 'ncryptsec1' + 'p'.repeat(50);
 
 // ============================================================================
@@ -133,6 +134,15 @@ test('1a. findEmbeddedSecret detects wallet, signer, and private-key secrets ins
       ['{"nwc":["' + NWC_URI + '"]}', 'wallet'],
       ['{"uri":"nostr+walletconnect:\\/\\/' + 'd'.repeat(64) + '?secret=123"}', 'wallet'],
       ['prefix nostrwalletconnect://' + 'd'.repeat(64) + '?secret=abc suffix', 'wallet'],
+      // The connection's own keys written as npub1… and nsec1…: still a wallet connection.
+      [WALLET_WITH_NSEC, 'wallet'],
+      [JSON.stringify({ nwc: WALLET_WITH_NSEC + '&lud16=a@example.com' }), 'wallet'],
+      ['{"uri":"' + WALLET_WITH_NSEC.replace(/\//g, '\\/') + '"}', 'wallet'],
+      ['nostr+walletconnect://npub1' + 'q'.repeat(58) + '?secret=' + FAKE_NSEC, 'wallet'],
+      // An nsec1… anywhere else is a private key, with a connection beside it or not.
+      [WALLET_WITH_NSEC + ' ' + FAKE_NSEC, 'private-key'],
+      [JSON.stringify({ secret: FAKE_NSEC, nwc: NWC_URI }), 'private-key'],
+      [BUNKER_URI + '&secret=' + FAKE_NSEC, 'private-key'],
       ['{"remote":"' + BUNKER_URI + '"}', 'signer'],
       ['my key is ' + FAKE_NSEC + ' please keep safe', 'private-key'],
       ['backup: ["' + FAKE_NCRYPTSEC + '"]', 'private-key'],
@@ -373,7 +383,13 @@ function makeNostrRpcHarness(overrides = {}) {
     queue,
     chrome: { runtime: { sendMessage: () => Promise.resolve() } },
     self: {
-      NostrTools: { nip19: { npubEncode: (pk) => 'npub1' + pk.slice(0, 12) } },
+      NostrTools: {
+        nip19: {
+          npubEncode: (pk) => 'npub1' + pk.slice(0, 12),
+          decode: (n) => ({ type: 'nsec', data: n }),
+        },
+        getPublicKey: (n) => (overrides.nsecOwners || {})[n] || ATTACKER,
+      },
     },
     SidecarSeasons: { resolve: () => '' },
     resolveSettings: () => ({ autoLockMinutes: 15 }),
@@ -487,6 +503,7 @@ function makeNostrRpcHarness(overrides = {}) {
     extractFn(bgSrc, 'recallSealed'),
     extractFn(bgSrc, 'isBatchableEntry'),
     extractFn(bgSrc, 'flushDecryptSiblings'),
+    extractFn(bgSrc, 'accountLabel'),
     extractFn(bgSrc, 'secretFingerprint'),
     extractFn(bgSrc, 'secretReleaseMap'),
     extractFn(bgSrc, 'hasSecretRelease'),
@@ -514,6 +531,29 @@ function makeNostrRpcHarness(overrides = {}) {
     store,
   };
 }
+
+test('1a2. whosePrivateKey says whose key a text holds, and never repeats it', () => {
+  const { whosePrivateKey } = loadModule('signing-policy.js').SidecarSigningPolicy;
+  const key = (c) => 'nsec1' + c.repeat(58);
+  const keys = { [key('q')]: ALICE, [key('p')]: ATTACKER };
+  const whose = (text) => plain(whosePrivateKey(text, (n) => { if (!keys[n]) throw new Error('bad checksum'); return keys[n]; }, [ALICE, BOB]));
+  assert.deepEqual(whose('mine: ' + key('q')), { own: ALICE, whose: 'own' });
+  assert.deepEqual(whose(key('q').toUpperCase()), { own: ALICE, whose: 'own' });
+  assert.deepEqual(whose(JSON.stringify([key('p'), key('q')])), { own: ALICE, whose: 'own' }, 'second of two');
+  assert.deepEqual(whose(WALLET_WITH_NSEC), { own: ALICE, whose: 'own' }, 'even inside a wallet connection');
+  assert.deepEqual(whose(key('p')), { own: '', whose: 'other' });
+  assert.deepEqual(whose(FAKE_NCRYPTSEC), { own: '', whose: 'locked' });
+  // Nothing is claimed about a key that could not be read.
+  for (const text of [key('z'), key('p') + ' ' + key('z'), key('p') + ' ' + FAKE_NCRYPTSEC, 'gm', '', null]) assert.deepEqual(whose(text), { own: '', whose: '' }, String(text));
+});
+
+test('1a3. a long hostile text is checked quickly', () => {
+  const policy = loadModule('signing-policy.js').SidecarSigningPolicy;
+  const text = ('nostr+walletconnect://' + 'd'.repeat(64) + '?a=').repeat(12000) + FAKE_NSEC;
+  const t0 = Date.now();
+  assert.equal(policy.findEmbeddedSecret(text).kind, 'private-key');
+  assert.ok(Date.now() - t0 < 1500, (Date.now() - t0) + ' ms');
+});
 
 test('1b. self-decrypt is NEVER coalesced after peer decrypt burst, and post-decrypt secret gate blocks raw secret leak', async () => {
   const nwcBlob = JSON.stringify({ uri: NWC_URI });
@@ -586,7 +626,7 @@ test('1c. post-decrypt secret gate overrides Trusted site and returns plaintext 
 // 1f. The decrypt gate asks once per secret, site and account
 // ============================================================================
 
-test('1f. your own wallet: one calm card per site, a site’s first request included; keys, signers and peers get the red card', async () => {
+test('1f. your own wallet: one calm card per site, a site’s first request included; keys, signers and peers are asked about one by one', async () => {
   const NSEC = 'nsec1' + 'q'.repeat(58);
   const BUNKER = 'bunker://' + 'c'.repeat(64) + '?relay=wss://relay.example';
   const OTHER = 'nostr+walletconnect://' + 'f'.repeat(64) + '?relay=wss://relay.example&secret=' + '9'.repeat(64);
@@ -618,15 +658,15 @@ test('1f. your own wallet: one calm card per site, a site’s first request incl
   assert.equal((await h.rpc('nip44.decrypt', { pubkey: ALICE, ciphertext: 'ct-wwz' })).ok, true);
   assert.equal(h.prompts.length, 1);
 
-  // A private key or signer link still gets the red card on the same site.
+  // A private key or signer link is still asked about on the same site, each on a card of its own.
   assert.equal((await h.rpc('nip44.decrypt', { pubkey: ALICE, ciphertext: 'ct-nsec' })).ok, false);
   assert.equal((await h.rpc('nip44.decrypt', { pubkey: ALICE, ciphertext: 'ct-bunker' })).ok, false);
   assert.deepEqual(h.prompts.slice(1).map((x) => JSON.parse(JSON.stringify(x.secretWarning))),
-    [{ direction: 'decrypt', kind: 'private-key' }, { direction: 'decrypt', kind: 'signer' }]);
+    [{ direction: 'read-secret', kind: 'private-key', whose: 'other' }, { direction: 'read-secret', kind: 'signer', whose: '' }]);
 
   // So does a wallet someone else encrypted to you.
   assert.equal((await h.rpc('nip44.decrypt', { pubkey: BOB, ciphertext: 'ct-amethyst' })).ok, false);
-  assert.equal(h.prompts[3].secretWarning.direction, 'decrypt');
+  assert.equal(h.prompts[3].secretWarning.direction, 'read-secret');
 
   // A page still signed in from elsewhere can start with this read: the same calm card, and a
   // refusal gives it nothing.
@@ -636,11 +676,11 @@ test('1f. your own wallet: one calm card per site, a site’s first request incl
   assert.equal(JSON.stringify(r).includes(NWC_URI), false);
   assert.deepEqual(JSON.parse(JSON.stringify(stranger.prompts[0].secretWarning)), { direction: 'read-wallet', kind: 'wallet' });
   assert.equal(stranger.prompts.length, 1);
-  // Its first read of a private key, or of a wallet from someone else, is still red.
+  // Its first read of a private key, or of a wallet from someone else, is asked about too.
   for (const [pubkey, ciphertext, kind] of [[ALICE, 'ct-nsec', 'private-key'], [ALICE, 'ct-bunker', 'signer'], [BOB, 'ct-wwz', 'wallet']]) {
     const s = makeNostrRpcHarness({ loggedIn: false, permLevel: 'trusted', decryptResults: backups, promptReplies: [{ action: 'reject' }] });
     assert.equal((await s.rpc('nip44.decrypt', { pubkey, ciphertext })).ok, false);
-    assert.deepEqual(JSON.parse(JSON.stringify(s.prompts[0].secretWarning)), { direction: 'decrypt', kind });
+    assert.deepEqual(JSON.parse(JSON.stringify(s.prompts[0].secretWarning)), { direction: 'read-secret', kind, whose: kind === 'private-key' ? 'other' : '' });
   }
 
   // Refusing the calm card returns nothing and asks again next time.
@@ -693,10 +733,51 @@ test('1g. your own recovery phrase: a calm card of its own, whose Allow covers t
   assert.equal(ask.prompts.length, 2);
   assert.deepEqual(card(ask, 1), { direction: 'read-seed', kind: 'seed' });
 
-  // A phrase someone else encrypted to you is red.
+  // A phrase someone else encrypted to you is asked about as somebody's, not as yours.
   const peer = makeNostrRpcHarness({ permLevel: 'trusted', decryptResults: backups, promptReplies: [{ action: 'reject' }] });
   assert.equal((await read(peer, 'ct-seed', BOB)).ok, false);
-  assert.deepEqual(card(peer, 0), { direction: 'decrypt', kind: 'seed' });
+  assert.deepEqual(card(peer, 0), { direction: 'read-secret', kind: 'seed', whose: '' });
+});
+
+test('1h. red is for the key to an account saved here; a wallet key in a message is calm, asked once, for that text alone', async () => {
+  const OWN = 'nsec1' + 'p'.repeat(58);
+  const nsecOwners = { [OWN]: BOB };
+  const texts = {
+    'ct-own': 'my key: ' + OWN,
+    'ct-own-wallet': 'nostr+walletconnect://' + 'd'.repeat(64) + '?secret=' + OWN,
+    'ct-wallet': WALLET_WITH_NSEC,
+    'ct-fields': JSON.stringify({ relay: 'wss://relay.example', secret: FAKE_NSEC }),
+    'ct-locked': FAKE_NCRYPTSEC,
+  };
+  const card = (h, i) => plain(h.prompts[i].secretWarning);
+  const ask = async (ciphertext, pubkey, action) => {
+    const h = makeNostrRpcHarness({ permLevel: 'trusted', relaxActive: true, nsecOwners, decryptResults: texts, promptReplies: [{ action }] });
+    const r = await h.rpc('nip04.decrypt', { pubkey, ciphertext });
+    assert.equal(JSON.stringify(h.prompts).includes('nsec1'), false, 'the card never carries the key');
+    return { h, r };
+  };
+
+  // Your own key, from anyone, yourself included, and dressed as a wallet connection too.
+  for (const ct of ['ct-own', 'ct-own-wallet']) {
+    for (const from of [ALICE, ATTACKER]) {
+      const { h, r } = await ask(ct, from, 'reject');
+      assert.equal(r.ok, false);
+      assert.deepEqual(card(h, 0), { direction: 'decrypt', kind: 'private-key', name: 'Bob' });
+    }
+  }
+  const wallet = await ask('ct-wallet', ATTACKER, 'once');
+  assert.equal(wallet.r.result, WALLET_WITH_NSEC);
+  assert.deepEqual(card(wallet.h, 0), { direction: 'read-secret', kind: 'wallet', whose: '' });
+  assert.equal((await wallet.h.rpc('nip04.decrypt', { pubkey: ATTACKER, ciphertext: 'ct-wallet' })).ok, true);
+  assert.equal(wallet.h.prompts.length, 1, 'not asked twice for the same text');
+  // That Allow is for that text: not the next one, and not your own wallets.
+  await wallet.h.rpc('nip04.decrypt', { pubkey: ATTACKER, ciphertext: 'ct-fields' });
+  assert.deepEqual(card(wallet.h, 1), { direction: 'read-secret', kind: 'private-key', whose: 'other' });
+  assert.equal(JSON.stringify(wallet.h.store).includes('own-wallets'), false);
+
+  const locked = await ask('ct-locked', ATTACKER, 'reject');
+  assert.equal(locked.r.ok, false);
+  assert.deepEqual(card(locked.h, 0), { direction: 'read-secret', kind: 'private-key', whose: 'locked' });
 });
 
 test('1g. a site reads back the phrase it encrypted itself; sending one to someone else or publishing it warns', async () => {
@@ -1320,11 +1401,14 @@ test('6. prompt.js and sidepanel.js both render security warnings, acknowledgeme
   const requiredPhrases = [
     'Suspicious script detected',
     'This event contains a secret',
-    'This site decrypted a secret',
-    'This site decrypted {{secret}}. Allow the page to read it?',
+    'This message contains your own private key',
+    'It’s the key to {{name}}. Any site that reads it can control the account.',
     'This site is encrypting a secret to someone else',
     'This invoice amount does not match the zap you just signed. Check the amount carefully before paying.',
-    'decrypted a sensitive secret and wants to read it',
+    'wants to read a wallet connection',
+    'wants to read a message that contains a private key',
+    'It isn’t the key to any of your saved accounts.',
+    'A password locks the key, so it can’t be checked against your accounts.',
     'wants to read your wallet connection',
     'Apps read this to connect your wallet, as when you log in or restore one. Allow it only if you just did that here. This site won’t ask again.',
   ];
@@ -1334,6 +1418,6 @@ test('6. prompt.js and sidepanel.js both render security warnings, acknowledgeme
   }
   assert.match(promptSrc, /data\.suspicious \|\| data\.secretWarning/);
   assert.match(panelSrc, /data\.suspicious \|\| data\.secretWarning/);
-  assert.match(promptSrc, /!els\.preview\.querySelector\('\.destructive-warn-ack'\)/);
-  assert.match(panelSrc, /!previewBox\.querySelector\('\.destructive-warn-ack'\)/);
+  assert.match(promptSrc, /!els\.warnings\.querySelector\('\.destructive-warn-ack'\)/);
+  assert.match(panelSrc, /!all\.querySelector\('\.destructive-warn-ack'\)/);
 });

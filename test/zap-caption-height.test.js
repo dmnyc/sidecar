@@ -22,7 +22,7 @@ function saver(defaultSats = 21) {
     classList: { toggle(name, on) { on ? classes.add(name) : classes.delete(name); }, contains: (n) => classes.has(n) },
   };
   const amount = { value: '', listeners: {}, addEventListener(type, f) { this.listeners[type] = f; } };
-  const ctx = { h: () => btn, defaultZapSats: defaultSats, clampZapDefault: (n) => Math.min(Number(n), 1e6), t: (x, v) => x.replace('{{amount}}', v.amount), fmtSats: String, parseInt };
+  const ctx = { h: () => btn, defaultZapSats: defaultSats, clampZapDefault: (n) => Math.min(Number(n), 1e6), t: (x, v) => x.replace('{{amount}}', v.amount), fmtSats: String, parseInt, reportsFailure: (f) => f };
   vm.createContext(ctx);
   vm.runInContext(fn, ctx);
   ctx.zapDefaultSaver(amount, {}, null);

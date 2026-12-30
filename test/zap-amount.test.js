@@ -33,7 +33,12 @@ function lift(decl) {
   throw new Error('Unbalanced braces after ' + decl);
 }
 
-const ctx = { console, JSON, Number, Math, String, parseInt, fmtSats: (n) => Math.round(n).toLocaleString('en-US') };
+const ctx = {
+  console, JSON, Number, Math, String, parseInt, fmtSats: (n) => Math.round(n).toLocaleString('en-US'),
+  t: (s) => s,
+  // As i18n.js does in English: the plural form by count, the count grouped.
+  tn: (one, other, n) => (n === 1 ? one : other).replace('{{count}}', Number(n).toLocaleString('en-US')),
+};
 vm.createContext(ctx);
 vm.runInContext(
   [

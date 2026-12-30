@@ -17,6 +17,7 @@
     host: $('host'),
     ask: $('ask'),
     preview: $('preview'),
+    warnings: $('warnings'),
     decryptNote: $('decrypt-note'),
     account: $('account'),
     switchToggle: $('switch-toggle'),
@@ -136,14 +137,62 @@
     return asks[method] || tSec('wants to {{method}}', { method });
   }
 
+  // A site opened a text that holds a secret. The line under the host names it and nothing more:
+  // most of the time an app is only loading messages. Same words in prompt.js and sidepanel.js.
+  function secretAsk(kind) {
+    if (kind === 'wallet') return tSec('wants to read a wallet connection');
+    if (kind === 'signer') return tSec('wants to read a remote signer connection');
+    if (kind === 'seed') return tSec('wants to read a recovery phrase');
+    return tSec('wants to read a message that contains a private key');
+  }
+  function secretNote(w) {
+    if (w.kind === 'wallet') return tSec('Apps read this to connect a wallet. Allow it only if you use this wallet here. This site won’t ask again for the same one.');
+    if (w.kind === 'signer') return tSec('Apps read this to connect a signer. Allow it only if you use this signer here. This site won’t ask again for the same one.');
+    if (w.kind === 'seed') return tSec('Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.');
+    const whose = w.whose === 'other' ? tSec('It isn’t the key to any of your saved accounts.') + ' '
+      : w.whose === 'locked' ? tSec('A password locks the key, so it can’t be checked against your accounts.') + ' ' : '';
+    return whose + tSec('Apps open your messages when you sign in. Allow this only if you trust this site with the key. It won’t ask again for this message.');
+  }
+
+  // The panel's own drawings (ICONS in composer-core.js), which this small window doesn't load.
+  const GLYPHS = {
+    alert: '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line>',
+    wallet: '<path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"></path><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"></path><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"></path>',
+    link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>',
+    list: '<line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line>',
+    key: '<path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path>',
+  };
+  function glyph(name) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = GLYPHS[name];
+    return svg;
+  }
+  // What the site wants to read, with its icon, in the box under the account. Only on a card that opens
+  // a text holding a secret: those sign nothing, so the account needs no Signing as above it.
+  const SECRET_ICONS = { wallet: 'wallet', signer: 'link', seed: 'list', 'private-key': 'key' };
+  function secretName(kind) {
+    if (kind === 'wallet') return tSec('Wallet connection');
+    if (kind === 'signer') return tSec('Remote signer');
+    if (kind === 'seed') return tSec('Recovery phrase');
+    return tSec('Private key');
+  }
+  function readsSecret(data) {
+    return !!(data && data.secretWarning && data.secretWarning.direction !== 'encrypt');
+  }
+
   // A SIGN CARD SAYS WHAT IT SIGNS: the kind's name in the line under the host, so a run of
   // cards from one site can be told apart. A parameter after a colon, so no language has to
   // build an article around it; an unrecognized kind keeps the general line. Same as
   // approvalAsk in sidepanel.js.
   function signAsk(d) {
-    if (d && d.secretWarning && d.secretWarning.direction === 'decrypt') {
-      return tSec('decrypted a sensitive secret and wants to read it');
-    }
+    if (d && d.secretWarning && /^(decrypt|read-secret)$/.test(d.secretWarning.direction)) return secretAsk(d.secretWarning.kind);
     if (d && d.secretWarning && d.secretWarning.direction === 'read-wallet') {
       return tSec('wants to read your wallet connection');
     }
@@ -612,111 +661,88 @@
     return tSec('a secret');
   }
 
-  function buildDangerWarnBox(titleText, bodyText, hintText) {
-    const box = document.createElement('div');
-    box.className = 'destructive-warn';
-    const title = document.createElement('div');
-    title.className = 'destructive-warn-title';
-    // Glyph as well as color — the panel's copy has one, and red text alone is
-    // not a signal for a red-green colourblind user.
-    const warnIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    warnIcon.setAttribute('viewBox', '0 0 24 24');
-    warnIcon.setAttribute('fill', 'none');
-    warnIcon.setAttribute('stroke', 'currentColor');
-    warnIcon.setAttribute('stroke-width', '2');
-    warnIcon.setAttribute('stroke-linecap', 'round');
-    warnIcon.setAttribute('aria-hidden', 'true');
-    warnIcon.innerHTML =
-      '<circle cx="12" cy="12" r="10"></circle>' +
-      '<line x1="12" y1="8" x2="12" y2="12"></line>' +
-      '<line x1="12" y1="16" x2="12.01" y2="16"></line>';
-    title.append(warnIcon, document.createTextNode(titleText));
-    const body = document.createElement('p');
-    body.className = 'destructive-warn-body';
-    body.textContent = bodyText;
-    const hint = document.createElement('p');
-    hint.className = 'destructive-warn-hint';
-    hint.textContent = hintText;
-
-    // Reject inside the warning; Allow/Trust disabled until acknowledged.
-    const actions = document.createElement('div');
-    actions.className = 'destructive-warn-actions';
-    const rejectBtn = document.createElement('button');
-    rejectBtn.className = 'destructive-warn-reject';
-    rejectBtn.textContent = tSec("Don't allow");
-    rejectBtn.addEventListener('click', () => decide('reject'));
-    const ackBtn = document.createElement('button');
-    ackBtn.className = 'destructive-warn-ack';
-    ackBtn.textContent = tSec('I understand');
-    ackBtn.addEventListener('click', () => {
+  // A red warning, above the account. Allow and Trust are off until every one is acknowledged:
+  // approving is muscle memory, and this is the card where that shouldn't be enough. Reject, at
+  // the foot, always works. Twin of addApprovalWarning in sidepanel.js.
+  function addWarning(titleText, bodyText, hintText) {
+    const make = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
+    const box = make('div', 'destructive-warn');
+    const title = make('div', 'destructive-warn-title');
+    // Glyph as well as color: red text alone is not a signal for a red-green colorblind user.
+    title.append(glyph('alert'), document.createTextNode(titleText));
+    const ack = make('button', 'destructive-warn-ack', tSec('I understand'));
+    ack.addEventListener('click', () => {
       if (pressTooSoon()) return;
       settle();
-      ackBtn.remove();
-      const note = document.createElement('p');
-      note.className = 'destructive-warn-unlocked';
-      note.textContent = tSec('Approval unlocked below.');
-      box.appendChild(note);
-      if (!els.preview.querySelector('.destructive-warn-ack')) setLocked(false);
+      ack.remove();
+      if (!els.warnings.querySelector('.destructive-warn-ack')) setLocked(false);
     });
-    actions.append(rejectBtn, ackBtn);
-    box.append(title, body, hint, actions);
-    return box;
+    box.append(title, make('p', 'destructive-warn-body', bodyText), make('p', 'destructive-warn-hint', hintText), ack);
+    els.warnings.append(box);
+    setLocked(true);
   }
 
-  function renderSecurityWarnings(container) {
-    let added = false;
+  // A message in a conversation may be one you sent, so it says With and not From; one you sealed to
+  // yourself names nobody, since the account is right above. Twin of secretItem in sidepanel.js.
+  function secretItem(kind) {
+    const div = (cls, ...inside) => { const d = document.createElement('div'); d.className = cls; d.append(...inside); return d; };
+    const about = div('secret-about', div('secret-name', secretName(kind)));
+    if (data.params && data.params.pubkey !== data.activePubkey) {
+      const npub = document.createElement('span');
+      npub.className = 'npub';
+      npub.textContent = data.peerNpub ? data.peerNpub.slice(0, 10) + '…' + data.peerNpub.slice(-6) : peerLabel();
+      const [before, after = ''] = tSec('With {{name}}').split('{{name}}');
+      about.append(div('secret-with', before, npub, after));
+    }
+    return div('secret-item', div('secret-icon', glyph(SECRET_ICONS[kind] || 'key')), about);
+  }
+
+  function renderSecurityWarnings() {
     if (data.suspicious) {
       if (data.suspicious.type === 'script-injection') {
-        container.appendChild(buildDangerWarnBox(
+        addWarning(
           tSec('Suspicious script detected'),
           tSec('This event contains script or JavaScript code that looks like a malicious payload or worm.'),
           tSec("Publishing this could compromise other users or your account. If you didn't write it, don't allow it.")
-        ));
-        added = true;
+        );
       } else if (data.suspicious.type === 'secret-leak') {
-        container.appendChild(buildDangerWarnBox(
+        addWarning(
           tSec('This event contains a secret'),
           tSec('This event contains {{secret}}. Signing it could expose your wallet or account.', {
             secret: secretKindLabel(data.suspicious.secretKind),
           }),
           tSec("Never sign or publish wallet connections, remote signer URLs, or private keys unless you are certain. If you didn't mean to do this, don't allow it.")
-        ));
-        added = true;
+        );
       }
     }
     if (data.secretWarning) {
       if (data.secretWarning.direction === 'decrypt') {
-        container.appendChild(buildDangerWarnBox(
-          tSec('This site decrypted a secret'),
-          tSec('This site decrypted {{secret}}. Allow the page to read it?', {
-            secret: secretKindLabel(data.secretWarning.kind),
-          }),
-          tSec('Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.')
-        ));
-        added = true;
+        addWarning(
+          tSec('This message contains your own private key'),
+          tSec('It’s the key to {{name}}. Any site that reads it can control the account.', { name: data.secretWarning.name }),
+          tSec('If you allow it, this site won’t ask about this message again.')
+        );
       } else if (data.secretWarning.direction === 'encrypt') {
-        container.appendChild(buildDangerWarnBox(
+        addWarning(
           tSec('This site is encrypting a secret to someone else'),
           tSec('This message contains {{secret}} and is being encrypted to another account.', {
             secret: secretKindLabel(data.secretWarning.kind),
           }),
           tSec("Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.")
-        ));
-        added = true;
+        );
       }
     }
     if (isVanish(data)) {
-      container.appendChild(buildDangerWarnBox(
+      addWarning(
         tSec('This action erases data'),
         tSec('Asks relays to delete all of your events. Make sure you intended this.'),
         tSec('This can’t be undone.')
-      ));
-      added = true;
+      );
     }
-    if (added) setLocked(true);
   }
 
   function renderPreview() {
+    els.warnings.replaceChildren();
     // Payment card offered to enable automatic zaps; show it for confirmation.
     if (data.offerAutoZap > 0) {
       els.autozapOffer.classList.remove('hidden');
@@ -832,70 +858,19 @@
         warn.textContent = warning;
         els.preview.appendChild(warn);
       }
-      renderSecurityWarnings(els.preview);
+      renderSecurityWarnings();
       // Destructive replaceable overwrite (see replaceable-baseline.js). The background
       // resolves this from local state, so this window gets it without needing relay
       // access of its own — the reason the check isn't a relay fetch at prompt time.
-      // Built with DOM calls, not innerHTML: the text is ours, but this is a signer.
       if (data.destructive && data.destructive.message) {
-        const box = document.createElement('div');
-        box.className = 'destructive-warn';
-        const title = document.createElement('div');
-        title.className = 'destructive-warn-title';
-        // Glyph as well as color — the panel's copy has one, and red text alone is
-        // not a signal for a red-green colourblind user.
-        const warnIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        warnIcon.setAttribute('viewBox', '0 0 24 24');
-        warnIcon.setAttribute('fill', 'none');
-        warnIcon.setAttribute('stroke', 'currentColor');
-        warnIcon.setAttribute('stroke-width', '2');
-        warnIcon.setAttribute('stroke-linecap', 'round');
-        warnIcon.setAttribute('aria-hidden', 'true');
-        warnIcon.innerHTML =
-          '<circle cx="12" cy="12" r="10"></circle>' +
-          '<line x1="12" y1="8" x2="12" y2="12"></line>' +
-          '<line x1="12" y1="16" x2="12.01" y2="16"></line>';
         // A list that grows by hundreds is not erasing anything; it is most likely another
         // account's list, and publishing it would replace this one's. Same as sidepanel.js.
-        const growth = data.destructive.type === 'growth';
-        title.append(warnIcon, document.createTextNode(growth
-          ? tSec('This may be another account’s list')
-          : tSec('This action erases data')));
-        const body = document.createElement('p');
-        body.className = 'destructive-warn-body';
-        // From the finding's data, in the reader's language (replaceable-baseline.js).
-        body.textContent = (self.SidecarBaseline && self.SidecarBaseline.describe(data.destructive, I18N)) ||
-          data.destructive.message;
-        const hint = document.createElement('p');
-        hint.className = 'destructive-warn-hint';
-        hint.textContent = tSec("If you didn't mean to do this, don't allow it. The version on your relays stays as it is.");
-
-        // Reject inside the warning; Allow/Trust disabled until acknowledged. See the
-        // matching note in sidepanel.js — approving normally is muscle memory, and this
-        // is the one prompt where that shouldn't be enough.
-        const actions = document.createElement('div');
-        actions.className = 'destructive-warn-actions';
-        const rejectBtn = document.createElement('button');
-        rejectBtn.className = 'destructive-warn-reject';
-        rejectBtn.textContent = tSec("Don't allow");
-        rejectBtn.addEventListener('click', () => decide('reject'));
-        const ackBtn = document.createElement('button');
-        ackBtn.className = 'destructive-warn-ack';
-        ackBtn.textContent = tSec('I understand');
-        ackBtn.addEventListener('click', () => {
-          if (pressTooSoon()) return;
-          settle();
-          ackBtn.remove();
-          const note = document.createElement('p');
-          note.className = 'destructive-warn-unlocked';
-          note.textContent = tSec('Approval unlocked below.');
-          box.appendChild(note);
-          if (!els.preview.querySelector('.destructive-warn-ack')) setLocked(false);
-        });
-        actions.append(rejectBtn, ackBtn);
-        box.append(title, body, hint, actions);
-        els.preview.appendChild(box);
-        setLocked(true);
+        addWarning(
+          data.destructive.type === 'growth' ? tSec('This may be another account’s list') : tSec('This action erases data'),
+          // From the finding's data, in the reader's language (replaceable-baseline.js).
+          (self.SidecarBaseline && self.SidecarBaseline.describe(data.destructive, I18N)) || data.destructive.message,
+          tSec("If you didn't mean to do this, don't allow it. The version on your relays stays as it is.")
+        );
       }
       // Unreadable: show the payload even with no content field, because the JSON view
       // is then the only description of what's being signed.
@@ -910,8 +885,9 @@
       if (ev.content || unreadable) appendEventContent(els.preview, ev);
       els.preview.classList.remove('hidden');
     } else if (data.method === 'nip04.decrypt' || data.method === 'nip44.decrypt') {
-      els.preview.innerHTML = row(tSec('From'), peerLabel());
-      renderSecurityWarnings(els.preview);
+      if (readsSecret(data)) els.preview.replaceChildren(secretItem(data.secretWarning.kind));
+      else els.preview.innerHTML = row(tSec('From'), peerLabel());
+      renderSecurityWarnings();
       els.preview.classList.remove('hidden');
     } else if (data.method === 'nip04.encrypt' || data.method === 'nip44.encrypt') {
       // WHAT, not just to whom. Reported in #305: an app storing settings costs two
@@ -922,7 +898,7 @@
       if (data.secretWarning) {
         // Never render raw secret material on an exfiltration warning card.
         els.preview.innerHTML = row(tSec('To'), peerLabel());
-        renderSecurityWarnings(els.preview);
+        renderSecurityWarnings();
         els.preview.classList.remove('hidden');
         return;
       }
@@ -1215,6 +1191,10 @@
         tSec('Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.');
       els.decryptNote.classList.remove('hidden');
       els.allow.textContent = tSec('Allow');
+    } else if (data.secretWarning && data.secretWarning.direction === 'read-secret') {
+      els.decryptNote.textContent = secretNote(data.secretWarning);
+      els.decryptNote.classList.remove('hidden');
+      els.allow.textContent = tSec('Allow');
     }
 
     // Same honesty for WebLN reads: one Allow covers this site's balance/info/
@@ -1470,7 +1450,7 @@
     const cap = document.createElement('div');
     cap.className = 'acct-capsule';
     cap.append(av, meta);
-    els.account.append(label, cap);
+    els.account.append(...(readsSecret(data) ? [cap] : [label, cap]));
 
     els.switchMenu.innerHTML = '';
     els.switchMenu.classList.add('hidden');

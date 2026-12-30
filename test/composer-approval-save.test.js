@@ -109,7 +109,7 @@ test('queue arrival preserves the approval reason through modal cleanup', async 
     bg: async msg => msg.type === 'SIDECAR_GET_PENDING'
       ? { ok: true, result: { head: { id: 'request', data: { activePubkey: 'account' } } } }
       : { ok: true },
-    renderInterrupted() {}, renderBacklog() {}, closeAcctMenu() {},
+    renderInterrupted() {}, renderBacklog() {}, closeAcctMenu() {}, focusApprovalCard() {},
     show: el => visible.add(el), hide: el => visible.delete(el), flushDeferredMainRender() {},
   });
   // Run the real queue entry, modal teardown, and approval takeover. Only the

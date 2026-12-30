@@ -1255,7 +1255,7 @@
 
   <!-- ===== Signing approval (inline, replaces the popup when the panel is open) ===== -->
   <div id="view-approval" class="approval-overlay hidden">
-    <div class="approval-card">
+    <div class="approval-card" role="dialog" aria-modal="true" aria-labelledby="approval-host approval-ask" tabindex="-1">
       <!-- The card is a scroll region plus a pinned footer, the same split prompt.html
            uses, and for the same reason: an approval can grow tall (a heads-up card, a
            long preview, the switch menu, the unlock field) and the buttons must never be
@@ -1267,6 +1267,9 @@
       <!-- The asking tab is not in view: say so, and offer to bring it forward (as prompt.html). -->
       <div class="approval-host-tab hidden" id="approval-host-tab"><span data-i18n="From a tab that isn’t in view.">From a tab that isn’t in view.</span> <button type="button" class="approval-host-tab-show" id="approval-host-tab-show" data-i18n="Show tab">Show tab</button></div>
       <div class="approval-ask" id="approval-ask" data-i18n="wants to…">wants to…</div>
+
+      <!-- Red warnings, first (as prompt.html). -->
+      <div id="approval-warnings"></div>
 
       <!-- Account capsule ABOVE the event preview — mirrors the popup (prompt.html).
            Below the preview it was pushed off-screen by a long event. -->
@@ -1396,7 +1399,7 @@
 
   <!-- ===== Modal host ===== -->
   <div id="modal-overlay" class="modal-overlay hidden">
-    <div class="modal" id="modal"></div>
+    <div class="modal" id="modal" role="dialog" aria-modal="true" tabindex="-1"></div>
   </div>
 
   <!-- ===== Toast host ===== -->

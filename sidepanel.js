@@ -697,6 +697,27 @@
   // toast can retire it through the same fade the timer would have used.
   // `glyph` names the icon when the default (a check, or an alert for an error) would say the
   // wrong thing: a prompt to tap again has not done anything yet.
+  // A SAVE OR AN ACTION THAT FAILED SAYS SO. These panel handlers are async, and a rejection
+  // in one (the worker did not answer, the context went away) ended unhandled, with nothing
+  // on screen: a Settings switch stayed flipped over a value that was never stored.
+  // A Settings control that did not save: say so, and paint Settings again from what is stored.
+  function savesSetting(handler) {
+    return async (...args) => {
+      try { return await handler(...args); } catch (err) {
+        toast(t('That setting wasn\u2019t saved. {{reason}}', { reason: (err && err.message) || '' }).trim(), 'error');
+        renderSettings().catch(() => {});
+      }
+    };
+  }
+  // Any other action that failed: its reason, as the toast.
+  function reportsFailure(handler) {
+    return async (...args) => {
+      try { return await handler(...args); } catch (err) {
+        toast((err && err.message) || t('Something went wrong.'), 'error');
+      }
+    };
+  }
+
   function toast(message, type, glyph) {
     const host = document.getElementById('toasts');
     const holds = type === 'progress';
@@ -2447,10 +2468,18 @@
   });
 
   // ---- lock ----
+  // A LOCK THAT DID NOT HAPPEN IS NEVER QUIET. When the worker does not answer, the panel
+  // says Sidecar is still unlocked, and shows the true state either way.
   $('lock-btn').addEventListener('click', async () => {
-    await call({ type: 'SIDECAR_LOCK' });
-    await refresh();
-    toast(t('Locked'), 'success');
+    let locked = false;
+    try {
+      await call({ type: 'SIDECAR_LOCK' });
+      locked = true;
+    } catch (err) {
+      toast(t('Sidecar is still unlocked. {{reason}}', { reason: (err && err.message) || '' }).trim(), 'error');
+    }
+    await refresh().catch(() => {});
+    if (locked) toast(t('Locked'), 'success');
   });
 
   // "Open saved drafts" on the compose menu, for any account: the same list the folder in the
@@ -2541,10 +2570,10 @@
     btn.hidden = !window.SidecarCore.findPostRef(url || '', NT);
   }
   $('compose-fab').addEventListener('click', refreshReplyPostItem);
-  $('reply-post-btn').addEventListener('click', async () => {
+  $('reply-post-btn').addEventListener('click', reportsFailure(async () => {
     if ($('compose-fab').disabled) return;
     await replyToPost((await activeTabUrl()) || '');
-  });
+  }));
   $('saved-drafts-btn').addEventListener('click', () => {
     if ($('compose-fab').disabled) return;
     openComposer('', { showDrafts: true });
@@ -2836,7 +2865,7 @@
         }
       }
 
-      post.addEventListener('click', async () => {
+      post.addEventListener('click', reportsFailure(async () => {
         const text = commentEditor.getText().trim();
         if (!target) return (err.textContent = t('No page to comment on.'));
         if (!text) return (err.textContent = t('Write something first.'));
@@ -2872,7 +2901,7 @@
             commentEditor.focus();
           },
         });
-      });
+      }));
 
       showCommentEditor();
 
@@ -2964,7 +2993,7 @@
       btn.setAttribute('aria-label', title);
     });
   }
-  $('search-mode').addEventListener('click', async () => {
+  $('search-mode').addEventListener('click', reportsFailure(async () => {
     if ((await naSetting()) === true) {
       await naDecide(false);
       paintSearchModeIcon();
@@ -2977,7 +3006,7 @@
         updateSearchAc();
       });
     }));
-  });
+  }));
 
   // A NIP-19 string, with or without a nostr: prefix or a web wrapper pasted
   // around it (njump.me/npub1…, primal.net/p/npub1… and friends all end in the
@@ -4233,10 +4262,10 @@
       open.append(icon('popout'));
       // Opens the profile in a tab and leaves this card where it is: the way out is to
       // look something up, and coming back to a card that closed itself loses the place.
-      open.addEventListener('click', async () => {
+      open.addEventListener('click', reportsFailure(async () => {
         const client = await preferredClient();
         openInClient(client.profile(npub));
-      });
+      }));
       // THE WAY OUT IS THE CORNER X, where every other sheet puts it, drawn on a dark disc
       // because what sits behind it is somebody's banner picture and no text color is
       // legible on every one. It replaces a Close button at the foot of the card, which sat
@@ -4725,7 +4754,7 @@
       const link = h('a', {
         className: 'switch-tip-link',
         href: '#',
-        textContent: t("See what's new →"),
+        textContent: t('What’s new →'),
       });
       link.addEventListener('click', (e) => {
         e.preventDefault();
@@ -5043,7 +5072,6 @@
   // Both halves, because one number hides the work. "48.9k seen, 9.3k in your network"
   // says what the threshold is actually doing; "9.3k" alone could be anything.
   let _wotSeen = 0;
-  let _wotQualified = 0;
   let _wotDone = 0;   // follows expanded so far
   let _wotTotal = 0;  // follows to expand
   // Which build is the live one. Cancel and Retry move it on, and a build that is no longer
@@ -5183,7 +5211,6 @@
     _wotState = 'ready';
     _wotCount = _wotSet.size;
     _wotSeen = saved.seen || 0;
-    _wotQualified = saved.qualified || 0;
     renderWotStatus();
     wotLog('info', wotWho(pubkey) + ': kept network read back, ' + _wotSet.size + ' people, built ' + Math.round((Date.now() - saved.ts) / 60000) + ' min ago');
     return _wotSet;
@@ -5422,7 +5449,6 @@
         _wotState = res.set.size ? 'ready' : 'empty';
         _wotCount = res.set.size;
         _wotSeen = res.seen;
-        _wotQualified = res.qualified;
         renderWotStatus();
         return _wotSet;
       } catch (err) {
@@ -5524,7 +5550,6 @@
     _wotState = 'idle';
     _wotCount = 0;
     _wotSeen = 0;
-    _wotQualified = 0;
     _wotDone = 0;
     _wotTotal = 0;
   }
@@ -5728,7 +5753,7 @@
         main.append(c);
         main.addEventListener('click', () => closeAcctMenu());
       } else {
-        main.addEventListener('click', async () => {
+        main.addEventListener('click', reportsFailure(async () => {
           if (pendingRow && pendingRow !== row) resetRow(pendingRow, state.accounts.find(x => x.pubkey === pendingRow.dataset.pubkey));
           if (row.classList.contains('acct-row-pending')) {
             closeAcctMenu();
@@ -5745,7 +5770,7 @@
             row.dataset.pubkey = a.pubkey;
             armCancel(row, a);
           }
-        });
+        }));
       }
       list.append(row);
     });
@@ -7741,8 +7766,8 @@
   // Polls moved to composer-core so the expanded tab can compose one too; the panel
   // takes them back off the same object it takes the rest of the write side from.
   const {
-    POLL_KIND, POLL_SINGLE, POLL_MULTIPLE, POLL_DEFAULT_SECS, POLL_DURATIONS,
-    pollOptionId, newPollDraft, pollEndsAtFor, pollDraftOptions, pollDraftIsPostable,
+    POLL_KIND, POLL_MULTIPLE,
+    pollEndsAtFor, pollDraftOptions, pollDraftIsPostable,
     buildPollTags, buildPollEditor,
   } = window.SidecarCore;
   const { buildGifPicker, buildEmojiPicker, composeToolBtn, buildMoreOptionsMenu } = window.SidecarCore;
@@ -8722,7 +8747,7 @@
       btn.textContent = worth ? t('Save {{amount}} as your default', { amount: fmtSats(clampZapDefault(n)) }) : '\u00a0';
     };
     amountEl.addEventListener('input', sync);
-    btn.addEventListener('click', async (e) => {
+    btn.addEventListener('click', reportsFailure(async (e) => {
       if (stop) stop(e);
       const sats = clampZapDefault(amountEl.value);
       if (!state.activePubkey) return; // nothing for the amount to belong to
@@ -8740,7 +8765,7 @@
       if (field) field.value = String(sats);
       sync();
       toast(t('Default zap set to {{amount}} sats', { amount: fmtSats(sats) }), 'success');
-    });
+    }));
     sync();
     return btn;
   }
@@ -8795,7 +8820,7 @@
       btn.textContent = clean ? t('Save message as default') : t('Clear default message');
     };
     noteEl.addEventListener('input', sync);
-    btn.addEventListener('click', async (e) => {
+    btn.addEventListener('click', reportsFailure(async (e) => {
       if (stop) stop(e);
       if (!state.activePubkey) return;
       const clean = sanitizeZapMessage(noteEl.value);
@@ -8806,7 +8831,7 @@
       if (field) field.value = clean;
       sync();
       toast(clean ? t('Default zap message saved') : t('Default zap message cleared'), 'success');
-    });
+    }));
     sync();
     return btn;
   }
@@ -8871,9 +8896,8 @@
   function zapAmountText(msats) {
     if (!(msats > 0)) return '';
     const sats = msats / 1000;
-    if (sats < 1) return '<1 sat';
-    const n = Math.round(sats);
-    return fmtSats(n) + (n === 1 ? ' sat' : ' sats');
+    if (sats < 1) return t('<1 sat');
+    return tn('{{count}} sat', '{{count}} sats', Math.round(sats));
   }
 
   // WHOSE THREAD A COMMENT IS IN. NIP-22 puts the ROOT scope in uppercase tags and the
@@ -9830,13 +9854,6 @@
   // Expanding the same row twice, or two reactions to the same note, must not each cost
   // a relay round trip — that is the common shape of a busy notification list.
   const _noteCache = new Map(); // id → event | null (null = asked, nothing came back)
-
-  // The note a message points to, when the message is nothing but a link to it: nostr:note1…
-  // or nevent1…, or a client's address for one (njump.to/nevent1…, …/e/note1…). Its id, or
-  // null for anything that says something of its own.
-  function noteLinkOnly(text) {
-    return self.SidecarSpamCheck ? self.SidecarSpamCheck.noteLinkOnly(text, NT) : null;
-  }
 
 
   async function fetchNoteById(id) {
@@ -14488,7 +14505,7 @@
       e.dataTransfer.dropEffect = 'move';
       highlightAt(e.clientY);
     });
-    listEl.addEventListener('drop', async (e) => {
+    listEl.addEventListener('drop', reportsFailure(async (e) => {
       e.preventDefault();
       if (!dragged) return;
       // Capture the stats drawer before moving the row, so it follows on reorder.
@@ -14504,7 +14521,7 @@
       });
       const pubkeys = [...listEl.querySelectorAll('.item[data-pubkey]')].map((el) => el.dataset.pubkey);
       await call({ type: 'SIDECAR_REORDER_ACCOUNTS', pubkeys });
-    });
+    }));
   }
 
   function accountRow(a) {
@@ -15124,6 +15141,74 @@
   const modalCloseMs = () =>
     parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--modal-close-dur')) || 150;
 
+  // A SHEET IS A DIALOG, to the keyboard and to assistive technology. Focus goes into it when
+  // it opens and back to what opened it when it closes; Tab and Shift+Tab wrap at its ends;
+  // and the panel behind it is inert while it is up. Only the panel's own views go inert:
+  // a signing approval, the rider and the toasts sit outside them, because an approval has
+  // to be answerable over an open composer.
+  const MODAL_BEHIND = ['view-onboarding', 'view-main', 'view-profile-edit', 'view-settings', 'stream-dock', 'dev-badge'];
+  let modalReturnFocus = null;
+  function focusableIn(root) {
+    const sel = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
+    return [...root.querySelectorAll(sel)].filter((el) => {
+      if (el.disabled || el.closest('[hidden], [aria-hidden="true"], .hidden')) return false;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === 'hidden' || cs.display === 'none') return false;
+      return el.getClientRects().length > 0;
+    });
+  }
+  // Except the status bars at the panel's foot. They stay in sight under a sheet on purpose
+  // (a zap going out, the auto-sign timer, a mine, the network), and are answered there:
+  // the +N list, Restart and End all have to work with the composer up.
+  const MODAL_STAYS_LIVE = new Set(['mining-status', 'payment-status', 'network-status', 'relax-status']);
+  function setPanelBehindInert(on) {
+    for (const id of MODAL_BEHIND) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      if (id !== 'view-main') { el.inert = on; continue; }
+      for (const child of el.children) child.inert = on && !MODAL_STAYS_LIVE.has(child.id);
+    }
+  }
+  // Named by its own heading, when it has one.
+  function labelModal(modal) {
+    const heading = modal.querySelector('h1, h2, h3');
+    if (heading) {
+      if (!heading.id) heading.id = 'modal-title';
+      modal.setAttribute('aria-labelledby', heading.id);
+    } else {
+      modal.removeAttribute('aria-labelledby');
+    }
+  }
+  // Escape dismisses the sheet, as a click beside it does. Whatever inside it handles Escape
+  // first (a picker, a menu, an autocomplete) stops or claims the key, and keeps the sheet.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
+    const modal = $('modal');
+    if ($('modal-overlay').classList.contains('hidden') || modal.classList.contains('is-closing')) return;
+    if (!$('view-approval').classList.contains('hidden')) return;
+    const at = document.activeElement;
+    const other = at && at !== document.body && at.closest
+      && at.closest('[role="dialog"], [aria-modal="true"], .approval-overlay, .rider-overlay, #toasts');
+    if (other && other !== modal) return;
+    e.preventDefault();
+    dismissModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab' || e.defaultPrevented) return;
+    const modal = $('modal');
+    if ($('modal-overlay').classList.contains('hidden') || modal.classList.contains('is-closing')) return;
+    // A layer over the sheet (Memeify, More options, an approval) keeps its own Tab.
+    const at = document.activeElement;
+    const other = at && at !== document.body && at.closest
+      && at.closest('[role="dialog"], [aria-modal="true"], .approval-overlay, .rider-overlay, #toasts');
+    if (other && other !== modal) return;
+    const items = focusableIn(modal);
+    if (!items.length) { e.preventDefault(); modal.focus({ preventScroll: true }); return; }
+    const first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && (at === first || at === modal || !modal.contains(at))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (at === last || !modal.contains(at))) { e.preventDefault(); first.focus(); }
+  });
+
   function openModal(buildContent, onClose) {
     const modal = $('modal');
     modal.innerHTML = '';
@@ -15137,9 +15222,17 @@
     // What a zap sheet records about itself goes with it, so no other dialog is taken for it.
     delete modal.dataset.zapHost; delete modal.dataset.zapScope;
     setStreamZapBolt(false);
+    // What to give focus back to: the control that opened this, unless one sheet is
+    // replacing another, when it stays whatever opened the first.
+    const from = document.activeElement;
+    if (from && from !== document.body && !modal.contains(from)) modalReturnFocus = from;
     buildContent(modal);
+    labelModal(modal);
     show($('modal-overlay'));
     document.documentElement.classList.add('modal-open');
+    setPanelBehindInert(true);
+    // Into the sheet, as a whole; what builds it may then put focus on its own field.
+    if (!modal.contains(document.activeElement)) modal.focus({ preventScroll: true });
     // Every open is a new generation. closeModal's delayed teardown checks the number it
     // captured against this one, so a close immediately followed by an open (About to
     // Donate, the confirm sheets, the About mark) cannot have its successor's contents
@@ -15179,7 +15272,22 @@
       if (gen !== modalGeneration) return;
       modal.classList.remove('is-closing');
       modal.innerHTML = '';
+      modal.removeAttribute('aria-labelledby');
       hide($('modal-overlay'));
+      setPanelBehindInert(false);
+      // Back where it was, unless something has taken focus since (the sheet's own last
+      // action may have opened a tab or focused a field).
+      const back = modalReturnFocus;
+      modalReturnFocus = null;
+      const at = document.activeElement;
+      // Not behind an approval: one that arrives closes the sheet, and the button that
+      // opened it is under the card now. Focus only leaves the emptied sheet.
+      const covered = !$('view-approval').classList.contains('hidden');
+      if (covered) {
+        if (at && (at === modal || modal.contains(at))) { try { at.blur(); } catch (_) {} }
+      } else if (back && back.isConnected && (!at || at === document.body || at === modal)) {
+        try { back.focus({ preventScroll: true }); } catch (_) {}
+      }
       // Order preserved from before: the class comes off first, or panelIsCovered() still
       // reports true and the flush below leaves stale account names on screen.
       document.documentElement.classList.remove('modal-open');
@@ -15189,16 +15297,22 @@
   }
   $('modal-overlay').addEventListener('click', (e) => {
     if (e.target !== $('modal-overlay')) return;
-    // Clicking the blank space beside a composer used to close it and take whatever you
-    // had typed with it. It is the easiest gesture in the panel to make by accident and
-    // the most expensive one to get wrong, so a composer holding something does not
-    // answer it. Cancel is still there, and closes.
-    //
-    // It does NOT discard, which is what this used to say. Both composers that arm this
-    // guard keep what you wrote: the note composer autosaves to the encrypted draft store
-    // and offers it back, and a web comment is held in memory against its page. Telling
-    // someone a button discards their work, when the work survives, is the kind of wrong
-    // that makes people retype things.
+    dismissModal();
+  });
+  // A DISMISS: a click on the space around the sheet, or Escape. Not the sheet's own X or
+  // Cancel, which close without asking.
+  //
+  // Clicking the blank space beside a composer used to close it and take whatever you
+  // had typed with it. It is the easiest gesture in the panel to make by accident and
+  // the most expensive one to get wrong, so a composer holding something does not
+  // answer it. Cancel is still there, and closes.
+  //
+  // It does NOT discard, which is what this used to say. Both composers that arm this
+  // guard keep what you wrote: the note composer autosaves to the encrypted draft store
+  // and offers it back, and a web comment is held in memory against its page. Telling
+  // someone a button discards their work, when the work survives, is the kind of wrong
+  // that makes people retype things.
+  function dismissModal() {
     if (_modalDismissGuard) {
       let hold = false;
       try { hold = _modalDismissGuard(); } catch (_) { hold = false; }
@@ -15206,7 +15320,7 @@
       if (hold) return toast(typeof hold === 'string' ? hold : t('Use Cancel to close. Your draft is kept.'), 'info');
     }
     closeModal();
-  });
+  }
 
 
   // A VALUE THAT IS WAITING ON THE NETWORK: a bar pulses over its "…" for as long as it is
@@ -16988,8 +17102,6 @@
 
   async function renderSettings() {
     // version + update check
-    const build = window.SIDECAR_BUILD || {};
-    const ver = build.version || (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || '';
     $('settings-version').textContent = buildVersionText(true);
     $('check-update-status').textContent = '';
 
@@ -17032,11 +17144,11 @@
     // The way back from the old explainer's "never again" answer: clears both flags in the local
     // store both surfaces read, and refreshes this document's memo so the next
     // shared-site confirm in the panel explains again.
-    $('headsup-restore').addEventListener('click', async () => {
+    $('headsup-restore').addEventListener('click', reportsFailure(async () => {
       await chrome.storage.local.remove(['sharedHeadsUpDismissed', 'sharedHeadsUpOptOut']);
       sharedHeadsUp = { dismissed: false, optedOut: false };
       toast(t('The multi-account note will show again'), 'success');
-    });
+    }));
     paintNameSearchSetting(settings);
     $('livevideo-toggle').checked = settings.liveVideoEnabled !== false;
     $('musicstatus-toggle').checked = settings.musicStatusEnabled === true;
@@ -17513,10 +17625,10 @@
       const off = h('div', { className: 'site-invoices-off' });
       off.append(h('span', { textContent: t('Invoices disabled') }));
       const enable = h('button', { type: 'button', className: 'site-invoices-enable', textContent: t('Re-enable') });
-      enable.addEventListener('click', async () => {
+      enable.addEventListener('click', reportsFailure(async () => {
         await call({ type: 'SIDECAR_SET_INVOICES_DISABLED', host, disabled: false });
         off.remove();
-      });
+      }));
       off.append(enable);
       main.append(off);
     }
@@ -17584,11 +17696,11 @@
         const yes = h('button', { className: 'mini del-confirm', textContent: t('Forget') });
         const no = h('button', { className: 'mini ghost', textContent: t('Cancel') });
         no.addEventListener('click', buildControls); // restore controls in place
-        yes.addEventListener('click', async () => {
+        yes.addEventListener('click', reportsFailure(async () => {
           await call({ type: 'SIDECAR_REMOVE_HOST', host });
           row.remove();
           if (onForget) onForget();
-        });
+        }));
         controls.append(msg, yes, no);
       });
       controls.append(sel, rm);
@@ -17612,12 +17724,12 @@
       const go = h('button', { className: 'primary', textContent: t('Detach {{host}}', { host }) });
       const cancel = h('button', { className: 'ghost', textContent: t('Cancel') });
       cancel.addEventListener('click', closeModal);
-      go.addEventListener('click', async () => {
+      go.addEventListener('click', reportsFailure(async () => {
         await call({ type: 'SIDECAR_CLEAR_BINDING', host });
         closeModal();
         toast(t('Detached. On {{host}}, switch to {{name}} or sign in with it.', { host, name: activeName }), 'success');
         renderActivity();
-      });
+      }));
       modal.append(
         h('h3', { textContent: t('Switch {{host}}', { host }) }),
         p,
@@ -17943,12 +18055,12 @@
           const yes = h('button', { className: 'mini del-confirm', textContent: t('Forget') });
           const no = h('button', { className: 'mini ghost', textContent: t('Cancel') });
           no.addEventListener('click', buildForgetAll);
-          yes.addEventListener('click', async () => {
+          yes.addEventListener('click', reportsFailure(async () => {
             await call({ type: 'SIDECAR_FORGET_ALL_SITES' });
             sitesShownN = 0;
             logShownN = 0;
             renderActivity();
-          });
+          }));
           forgetWrap.append(
             h('span', {
               className: 'confirm-msg',
@@ -18006,10 +18118,10 @@
     renderActivityLog();
   }
 
-  $('activity-clear').addEventListener('click', async () => {
+  $('activity-clear').addEventListener('click', reportsFailure(async () => {
     await call({ type: 'SIDECAR_CLEAR_ACTIVITY' });
     renderActivity();
-  });
+  }));
 
   // Live-refresh the Activity tab when the background records new signing
   // activity, a site binding moves (e.g. a login re-pairs a host), or a
@@ -18676,7 +18788,6 @@
     const secs = Math.min(3600, Math.max(30, Number(retryAfter) || 60));
     naCooldownUntil = Date.now() + secs * 1000;
   }
-  const naName = (p) => p.display_name || p.preferred_name || p.name || null;
 
   // Global username search → [{pubkey, name, picture}]. Returns [] on any failure, and
   // after one backs off for a short while rather than waiting out a timeout per keystroke.
@@ -19188,22 +19299,6 @@
     });
   }
 
-  // Resolve a kind:0 display name for an npub (best-effort, for the About credit).
-  async function fetchProfileName(npub) {
-    try {
-      const hex = NT.nip19.decode(npub).data;
-      const ev = await Promise.race([
-        poolGetProfile(await relayUrls(false), hex),
-        new Promise((r) => setTimeout(() => r(null), 5000)),
-      ]);
-      if (!ev) return null;
-      const c = JSON.parse(ev.content);
-      return c.display_name || c.name || null;
-    } catch (_) {
-      return null;
-    }
-  }
-
   // The hints are relays that ACCEPTED the note. They were the first two write relays, accepted
   // or not, so the banner's link could send a client first to a relay that had refused it.
   async function neventFor(signed, accepted) {
@@ -19426,12 +19521,12 @@
   // The editor itself lives in composer-core.js so the expanded composer page can build
   // one. Its collaborators do not: they are this panel's, so they are handed in here.
   const {
-    serializeEditor, hydrateEditorFromText, createMentionEditor,
+    createMentionEditor,
     renderNotePreview, uploadMedia, minePow, powCancel, resolveClient,
     showPostCountdown, splitGlyphs, ironDiceStyle,
-    resolveQuotePreviews, sha256Hex, glyphBeat, relTime, quoteSnippet, firstQuoteImage,
+    relTime, quoteSnippet,
     powSetting, postCountdownSetting, savePostCountdownSetting,
-    renderNoteText, renderLinkCard, resolveMentions, embedRef, tryBlossomFirst,
+    renderNoteText, renderLinkCard, resolveMentions, tryBlossomFirst,
     paintCountdownNum, buildQuoteBlock, checkPastedQuote,
     createAccountPicker, ownerSignMsg, stageMedia, finalizeMedia, uploadStagedNow,
   } = window.SidecarCore.installComposer({
@@ -21780,7 +21875,8 @@
         err.replaceChildren(...window.SidecarCore.uploadErrorParts(pendingUploadError));
         pendingUploadError = null;
       }
-      editor.focus();
+      focusNote = () => mentionEditor.focusToWrite();
+      focusNote();
     }
 
     let lastPublishReport = null; // the relays that accepted the last publish, from doPublish
@@ -21973,7 +22069,7 @@
         return true;
       }
       const fresh = h('button', { className: 'ghost', textContent: t('Start fresh') });
-      fresh.addEventListener('click', async () => {
+      fresh.addEventListener('click', reportsFailure(async () => {
         if (!(await setSavedAside())) return;
         // The target you ARRIVED with, not the saved one: the Reply just tapped stays.
         postPubkey = pubkey;
@@ -21981,7 +22077,7 @@
         draft = { ...seedFrom(initialText, opts && opts.quotePost), replyTo, poll: null, sensitive: false };
         if (window.SidecarCore.draftHasContent(draft)) editSeq++; // handed in, not yet stored
         showEditor();
-      });
+      }));
 
       // SAY WHICH KIND OF DRAFT IT IS. There is one slot per account, so the saved
       // draft may be a reply while you arrived here to write a note, or the other way
@@ -22025,6 +22121,7 @@
     // fresh note, and the note in progress is set aside under Saved drafts, where the
     // folder in the corner leads back to it. A draft holding nothing but an older quote
     // has nothing to keep, and the new quote simply takes its place.
+    let focusNote = null;
     let setAside = false;
     if (hasSaved && !replyTo && quoteFrom(initialText)) {
       if (draftHasWork(saved)) {
@@ -22113,6 +22210,9 @@
         }
       }
     );
+    // Again now the sheet is on screen: the first one, drawn while it was hidden, does nothing.
+    // Not under the Saved drafts list, and there is no note yet under "Resume your draft?".
+    if (focusNote && !(opts && opts.showDrafts)) focusNote();
   }
 
   // ---- edit profile (full-panel overlay) ----
@@ -23155,7 +23255,7 @@
       // choices stay where they were.
       const list = h('div', { className: 'poll-voter-list hidden' });
 
-      headBtn.addEventListener('click', async () => {
+      headBtn.addEventListener('click', reportsFailure(async () => {
         const opening = openId !== opt.id;
         // Everything back to closed first, so the marks can never say two are open.
         bars.querySelectorAll('.poll-bar-pick').forEach((b) => {
@@ -23188,7 +23288,7 @@
         // The sheet can be shut, or another choice picked, while the lookup is in flight.
         if (!list.isConnected || openId !== opt.id) return;
         repaint(bars); // every built list, not just this one
-      });
+      }));
 
       row.append(headBtn, track, list);
       bars.append(row);
@@ -24101,13 +24201,13 @@
           summary ? h('div', { className: 'bm-snippet', dir: 'auto', textContent: summary }) : null,
           meta,
         ].filter(Boolean)), h('div', { className: 'item-actions' }, [menu.btn]), menu.panel);
-        item.addEventListener('click', async () => {
+        item.addEventListener('click', reportsFailure(async () => {
           if (armed) { menu.disarm(); return; }
           // Your own write relays go into the address, so the client finds the piece where it is.
           if (!nip65Cache.has(ev.pubkey)) await Promise.race([getNip65(ev.pubkey).catch(() => null), new Promise((r) => setTimeout(r, 1500))]);
           const naddr = addrNaddr(pieceCoord(ev));
           if (naddr) openInClient(via.url(naddr));
-        });
+        }));
         return item;
       };
       pane.append(list);
@@ -24179,7 +24279,6 @@
     return out;
   }
   async function fillHighlights(pane, gone, tab) {
-    const pubkey = state.activePubkey;
     const setCount = (n) => setTabCount(tab, n);
     const quote = pickQuote();
     const paint = async (evs, quick) => {
@@ -24291,7 +24390,6 @@
     try { return new URL(scope[1]).host; } catch (_) { return ''; }
   }
   async function fillComments(pane, gone, tab) {
-    const pubkey = state.activePubkey;
     const setCount = (n) => setTabCount(tab, n);
     const quote = pickQuote();
     const paint = async (evs, quick) => {
@@ -24464,7 +24562,6 @@
     return page.evs;
   }
   async function fillReactions(pane, gone, tab) {
-    const pubkey = state.activePubkey;
     const setCount = (n) => setTabCount(tab, n);
     const quote = pickQuote();
     const client = await preferredClient();
@@ -25865,7 +25962,7 @@
       setTimeout(() => card.remove(), 200);
       if (_settingsSyncNotice && _settingsSyncNotice.card === card) _settingsSyncNotice = null;
     };
-    optOut.addEventListener('click', async () => {
+    optOut.addEventListener('click', reportsFailure(async () => {
       cancelPendingSettingsSync();
       const prev = await call({ type: 'SIDECAR_GET_SETTINGS_SYNC' }).catch(() => ({}));
       await call({
@@ -25880,11 +25977,11 @@
       }
       renderSettingsSyncStatus().catch(() => {});
       toast(t('Settings sync turned off'), 'success');
-    });
-    okBtn.addEventListener('click', async () => {
+    }));
+    okBtn.addEventListener('click', reportsFailure(async () => {
       close();
       await call({ type: 'SIDECAR_UPDATE_SETTINGS_SYNC', noticeShown: true }).catch(() => {});
-    });
+    }));
     card.append(head, body, h('div', { className: 'settings-sync-notice-actions' }, [optOut, okBtn]));
     host.appendChild(card);
     requestAnimationFrame(() => card.classList.add('show'));
@@ -26518,12 +26615,12 @@
       const make = h('button', { type: 'button', className: 'secondary', textContent: tn('Make it private', 'Make them private', pub.length) });
       const later = h('button', { type: 'button', className: 'ghost', textContent: t('Not now') });
       make.addEventListener('click', () => askPrivate(pub));
-      later.addEventListener('click', async () => {
+      later.addEventListener('click', reportsFailure(async () => {
         const all = await readDismissed();
         all[pubkey] = pub.length;
         await new Promise((r) => chrome.storage.local.set({ [DISMISS_KEY]: all }, r));
         offer.hidden = true;
-      });
+      }));
       // The line on its own full-width row, the answers stretched beneath (CLAUDE.md).
       offer.append(
         h('p', { className: 'mute-offer-line', textContent: tn('{{count}} of your mutes is public, so anyone can see it.', '{{count}} of your mutes are public, so anyone can see them.', pub.length) }),
@@ -26688,7 +26785,7 @@
         b.classList.remove('armed'); b.replaceChildren(icon(glyph));
         b.title = label; b.setAttribute('aria-label', label);
       };
-      b.addEventListener('click', async () => {
+      b.addEventListener('click', reportsFailure(async () => {
         if (busy) return;
         if (!armed) {
           b.classList.add('armed'); b.replaceChildren(icon('check'));
@@ -26701,7 +26798,7 @@
         b.disabled = true;
         await run();
         if (b.isConnected) b.disabled = false;
-      });
+      }));
       return b;
     }
 
@@ -27321,12 +27418,12 @@
       suggestToggle.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       suggestToggle.focus({ preventScroll: true });
     });
-    watchKeep.addEventListener('click', async () => {
+    watchKeep.addEventListener('click', reportsFailure(async () => {
       const W = self.SidecarRelayWatch;
       if (!watchUrl || !W) return;
       await chrome.storage.local.set({ [RELAY_WATCH_KEY]: W.keep(await readRelayWatch(), active.pubkey, watchUrl) });
       paintWatch();
-    });
+    }));
 
     function renderRows() {
       paintUnpublished();
@@ -29610,7 +29707,6 @@
     '.unlock-note-title',
     '.notif-modal-title',
     '.welcome-title',
-    '.destructive-warn-title',
     '.recv-success-title',
     '.theme-card[data-theme="cast-iron"] .theme-name',
   ].join(',');
@@ -30690,7 +30786,7 @@
     // is repainted where it stands and new transactions are added to the top of the list
     // that is already there, the same quiet path a zap landing takes. The icon spins while
     // the wallet is asked, and only a refresh that reaches neither says so.
-    refresh.addEventListener('click', async () => {
+    refresh.addEventListener('click', reportsFailure(async () => {
       if (refresh.classList.contains('spinning')) return;
       forgetBalancePaint('wallet');
       refresh.classList.add('spinning');
@@ -30700,7 +30796,7 @@
       ]);
       refresh.classList.remove('spinning');
       if (!balanceOk && !listOk) toast(t('Couldn’t reach your wallet'), 'error');
-    });
+    }));
     // Privacy toggle on the balance card (masks balance, history, budgets).
     const eye = h('button', { className: 'wallet-eye', title: hideBalances ? t('Show balances') : t('Hide balances') });
     eye.appendChild(icon(hideBalances ? 'eye-off' : 'eye'));
@@ -30761,7 +30857,7 @@
       remeasureAfterToggle();
     }
 
-    chartBtn.addEventListener('click', async (e) => {
+    chartBtn.addEventListener('click', reportsFailure(async (e) => {
       e.stopPropagation(); // don't trigger the card's scroll-to-top handler
       if (fiatOff) { showBtcJoke(card); return; } // priced in bitcoin: see showBtcJoke
       const open = card.classList.toggle('chart-open');
@@ -30773,7 +30869,7 @@
         return;
       }
       await paintChart();
-    });
+    }));
     // Send and Receive for when the card is slim, as on the home screen's wallet row.
     const mini = (iconName, label, onclick) => {
       const b = h('button', { className: 'account-wallet-btn wallet-mini', title: label }, [icon(iconName)]);
@@ -30988,12 +31084,12 @@
         // reconnecting, and offering a button that cannot help is its own small lie.
         if (e && (e.localSocketFailure || e.relayDown || e.staleSocket)) {
           const again = h('button', { className: 'secondary wallet-reset', textContent: t('Reset connections') });
-          again.addEventListener('click', async () => {
+          again.addEventListener('click', reportsFailure(async () => {
             again.disabled = true;
             again.textContent = t('Reconnecting…');
             await resetConnections();
             renderWallet(); // rebuilds the card against fresh sockets
-          });
+          }));
           if (bal.parentNode) bal.parentNode.appendChild(again);
         }
       }
@@ -31254,7 +31350,7 @@
 
     const feeRow = h('div', { className: 'btc-sweep-fees' });
     const feeChips = {};
-    for (const [key, label, rateKey] of FEE_TIERS) {
+    for (const [key, label] of FEE_TIERS) {
       const chip = h('button', { type: 'button', className: 'btc-sweep-fee-chip' + (key === feeChoice ? ' active' : '') }, [
         h('span', { textContent: label() }),
       ]);
@@ -33803,9 +33899,9 @@
     if (!$('view-payanywhere').classList.contains('hidden')) closeRider();
   }).observe($('view-payanywhere'), { attributes: true, attributeFilter: ['class'] });
 
-  $('autolock-select').addEventListener('change', async (e) => {
+  $('autolock-select').addEventListener('change', savesSetting(async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { autoLockMinutes: Number(e.target.value) } });
-  });
+  }));
 
   // Writes THIS ACCOUNT's choice, never the global. An empty value clears the entry
   // and the account goes back to following the global default.
@@ -33814,56 +33910,56 @@
   // merges shallowly: sending the whole map from the panel would clobber whatever
   // another account had chosen, and two panels racing would lose one. Same reasoning
   // as SIDECAR_SET_NIP65_ONLY, which this is modelled on.
-  $('client-select').addEventListener('change', async (e) => {
+  $('client-select').addEventListener('change', savesSetting(async (e) => {
     if (!state.activePubkey) return;
     await call({ type: 'SIDECAR_SET_CLIENT_FOR', pubkey: state.activePubkey, client: e.target.value || '' });
-  });
+  }));
 
-  $('reuse-tab-toggle').addEventListener('change', async (e) => {
+  $('reuse-tab-toggle').addEventListener('change', savesSetting(async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { reuseClientTab: e.target.checked } });
-  });
+  }));
 
-  $('paybutton-toggle').addEventListener('change', async (e) => {
+  $('paybutton-toggle').addEventListener('change', savesSetting(async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { showPayButton: e.target.checked } });
-  });
+  }));
 
-  $('paypill-anywhere-toggle').addEventListener('change', async (e) => {
+  $('paypill-anywhere-toggle').addEventListener('change', savesSetting(async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { payPillAnywhere: e.target.checked } });
-  });
+  }));
 
-  $('btc-sweep-toggle').addEventListener('change', async (e) => {
+  $('btc-sweep-toggle').addEventListener('change', savesSetting(async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { btcSweep: e.target.checked } });
     // The card lives on the Wallet tab; render it (or take it away) right away.
     btcSweepOn = e.target.checked;
     const active = document.querySelector('.tab.active');
     if (active && active.dataset.tab === 'wallet') renderWallet();
-  });
+  }));
 
-  $('webln-takeover-toggle').addEventListener('change', async (e) => {
+  $('webln-takeover-toggle').addEventListener('change', savesSetting(async (e) => {
     // Rides the live settings push (pushPageSettings) to every open page, so taking
     // over — or handing the slot back — needs no reload.
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { weblnTakeover: e.target.checked } });
-  });
+  }));
 
-  $('clienttag-toggle').addEventListener('change', async (e) => {
+  $('clienttag-toggle').addEventListener('change', savesSetting(async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { showClientTag: e.target.checked } });
-  });
+  }));
 
-  $('videoimeta-toggle').addEventListener('change', async (e) => {
+  $('videoimeta-toggle').addEventListener('change', savesSetting(async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { videoImeta: e.target.checked } });
-  });
+  }));
 
-  $('blurhash-toggle').addEventListener('change', async (e) => {
+  $('blurhash-toggle').addEventListener('change', savesSetting(async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { imageBlurhash: e.target.checked } });
-  });
+  }));
 
-  $('datasync-toggle').addEventListener('change', async (e) => {
+  $('datasync-toggle').addEventListener('change', savesSetting(async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { confirmDataSync: e.target.checked } });
-  });
+  }));
 
-  $('relax-per-account-toggle').addEventListener('change', async (e) => {
+  $('relax-per-account-toggle').addEventListener('change', savesSetting(async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { relaxPerAccount: e.target.checked } });
-  });
+  }));
 
   // Global name search: whose relay answers a name that is not among your follows. Their own
   // search relays are selected on their own, for an account that has published some: it named
@@ -33892,7 +33988,7 @@
     paintSearchModeIcon(); // the scope chip shows the same answer
     paintNameSearchSetting(await naSettings());
   }
-  $('na-source').addEventListener('change', async (e) => {
+  $('na-source').addEventListener('change', savesSetting(async (e) => {
     const value = e.target.value;
     if (value !== 'custom') { await saveNameSearch({ [NS.KEY]: value }); return; }
     // A relay of one's own is used once there is a valid address for it.
@@ -33901,18 +33997,18 @@
     if (saved) { await saveNameSearch({ [NS.KEY]: 'custom' }); return; }
     $('na-hint').textContent = t('Enter a wss:// address.');
     $('na-custom').focus();
-  });
-  $('na-custom').addEventListener('change', async (e) => {
+  }));
+  $('na-custom').addEventListener('change', savesSetting(async (e) => {
     const relay = NS.cleanRelay(e.target.value);
     if (!relay) { $('na-hint').textContent = t('Enter a wss:// address.'); return; }
     await saveNameSearch({ [NS.KEY]: 'custom', [NS.CUSTOM_KEY]: relay });
-  });
+  }));
 
-  $('hidebalance-toggle').addEventListener('change', async (e) => {
+  $('hidebalance-toggle').addEventListener('change', savesSetting(async (e) => {
     await setHideBalancesPref(e.target.checked);
-  });
+  }));
 
-  $('balancepeek-toggle').addEventListener('change', async (e) => {
+  $('balancepeek-toggle').addEventListener('change', savesSetting(async (e) => {
     autoHideBalances = e.target.checked;
     // Switched off mid-peek, the reveal simply stops expiring. The preference is left
     // alone deliberately: promoting the peek to a real reveal would silently uncheck
@@ -33923,25 +34019,25 @@
       _balancePeekTimer = null;
     }
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { autoHideBalances: e.target.checked } });
-  });
+  }));
 
-  $('livevideo-toggle').addEventListener('change', async (e) => {
+  $('livevideo-toggle').addEventListener('change', savesSetting(async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { liveVideoEnabled: e.target.checked } });
-  });
-  $('musicstatus-toggle').addEventListener('change', async (e) => {
+  }));
+  $('musicstatus-toggle').addEventListener('change', savesSetting(async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { musicStatusEnabled: e.target.checked } });
-  });
+  }));
 
-  $('walletcard-toggle').addEventListener('change', async (e) => {
+  $('walletcard-toggle').addEventListener('change', savesSetting(async (e) => {
     walletCard = e.target.checked;
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { walletCard } });
     accountWallet.check();
-  });
-  $('zappictures-toggle').addEventListener('change', async (e) => {
+  }));
+  $('zappictures-toggle').addEventListener('change', savesSetting(async (e) => {
     zapPictures = e.target.checked;
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { zapPictures } });
     repaintZapFaces();
-  });
+  }));
 
   $('wot-rebuild').addEventListener('click', async (e) => {
     const btn = e.target;
@@ -33949,12 +34045,12 @@
     try { await rebuildWot(); } finally { btn.disabled = false; }
   });
 
-  $('mute-reason-toggle').addEventListener('change', async (e) => {
+  $('mute-reason-toggle').addEventListener('change', savesSetting(async (e) => {
     askMuteReason = e.target.checked;
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { muteReasonPrompt: e.target.checked } });
-  });
+  }));
 
-  $('wotfilter-toggle').addEventListener('change', async (e) => {
+  $('wotfilter-toggle').addEventListener('change', savesSetting(async (e) => {
     notifWotFilter = e.target.checked;
     renderWotStatus();
     const statusBlock = $('wot-status-block');
@@ -33967,9 +34063,9 @@
     // exactly when the bell is resolving names, which is how those names became npubs. It
     // runs once a day; it does not need to win a race against what you are reading.
     if (notifWotFilter) setTimeout(() => { getWotSet().catch(() => {}); warmNspam(); }, 4000);
-  });
+  }));
 
-  $('reducemotion-toggle').addEventListener('change', async (e) => {
+  $('reducemotion-toggle').addEventListener('change', savesSetting(async (e) => {
     reduceBalanceMotion = e.target.checked;
     document.documentElement.classList.toggle('reduce-balance-motion', reduceBalanceMotion);
     // The theme previews are separate documents, so the class above does not reach them.
@@ -33981,26 +34077,26 @@
     // next arrival its animation. restrikeBalances clears the paint record, which is
     // what lets an unchanged number be re-rendered at all.
     restrikeBalances();
-  });
+  }));
 
-  $('seasonal-offers-toggle').addEventListener('change', async (e) => {
+  $('seasonal-offers-toggle').addEventListener('change', savesSetting(async (e) => {
     // Off also takes down a card already showing; the gallery still offers the editions.
     if (!e.target.checked && $('season-card')) $('season-card').remove();
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { seasonalOffers: e.target.checked } });
-  });
+  }));
 
-  $('otd-toggle').addEventListener('change', async (e) => {
+  $('otd-toggle').addEventListener('change', savesSetting(async (e) => {
     showOnThisDay = e.target.checked;
     renderOnThisDay();
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { onThisDay: e.target.checked } });
-  });
+  }));
 
   // Takes effect the next time a list draws; nothing on screen behind Settings has one
   // worth redrawing for.
-  $('quotes-toggle').addEventListener('change', async (e) => {
+  $('quotes-toggle').addEventListener('change', savesSetting(async (e) => {
     showQuotes = e.target.checked;
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { literaryQuotes: e.target.checked } });
-  });
+  }));
 
   $('fiat-select').addEventListener('change', (e) => setFiatCurrency(e.target.value));
   $('fiat-off-toggle').addEventListener('change', (e) => setFiatOff(e.target.checked));
@@ -34008,18 +34104,18 @@
   // One switch covers both bolts: the in-panel one (payments started here) and the
   // page one (a zap from a client) — the background reads the same flag before
   // notifying the tab. Stored as an explicit false so the default stays on.
-  $('zapflash-toggle').addEventListener('change', async (e) => {
+  $('zapflash-toggle').addEventListener('change', savesSetting(async (e) => {
     zapFlash = e.target.checked;
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { zapFlash: e.target.checked } });
     // Show the thing you just switched on, so the setting explains itself.
     if (zapFlash) lightningStrike();
-  });
+  }));
 
   // Use bootstrap relays — OFF is NIP-65 only: exclude Sidecar's configured relays
   // from reads and publishes once the account has a declared relay list. The
   // configured set still seeds the initial NIP-65 fetch; this toggle governs
   // everything after that. The switch reads the inverse of what is stored.
-  $('bootstrap-toggle').addEventListener('change', async (e) => {
+  $('bootstrap-toggle').addEventListener('change', savesSetting(async (e) => {
     const nip65Only = !e.target.checked;
     await call({ type: 'SIDECAR_SET_NIP65_ONLY', pubkey: state.activePubkey, on: nip65Only });
     $('relay-section-body')?.classList.toggle('hidden', nip65Only);
@@ -34028,13 +34124,13 @@
     // Either switch can change where the bell reads, so it re-reads now rather than at
     // the next refresh. refetch picks up the new inbox and reopens the live subscription.
     _notifCache.get(state.activePubkey)?.refetch?.();
-  });
+  }));
 
   // Use for notifications only: shown under Use bootstrap relays while it is off.
-  $('notif-bootstrap-toggle').addEventListener('change', async (e) => {
+  $('notif-bootstrap-toggle').addEventListener('change', savesSetting(async (e) => {
     await call({ type: 'SIDECAR_SET_NOTIF_BOOTSTRAP', pubkey: state.activePubkey, on: e.target.checked });
     _notifCache.get(state.activePubkey)?.refetch?.();
-  });
+  }));
 
   // Settings → Relays → Edit relay list. The editor is the Relays block on the
   // Profile tab; land on it rather than at the top of the profile, where it is a
@@ -34061,7 +34157,7 @@
     line.textContent = lvl.cost();
   }
 
-  $('pow-toggle').addEventListener('change', async (e) => {
+  $('pow-toggle').addEventListener('change', savesSetting(async (e) => {
     const on = e.target.checked;
     $('pow-presets').classList.toggle('hidden', !on);
     const active = $('pow-presets').querySelector('.preset-chip.active');
@@ -34074,21 +34170,21 @@
     // 0 is how "off for this account" is spelled: the background deletes the entry for
     // anything that is not one of the four rungs.
     await call({ type: 'SIDECAR_SET_POW', pubkey: state.activePubkey, bits: on ? bits : 0 });
-  });
+  }));
 
-  $('pow-presets').addEventListener('click', async (e) => {
+  $('pow-presets').addEventListener('click', savesSetting(async (e) => {
     const btn = e.target.closest('.preset-chip');
     if (!btn) return;
     const bits = Number(btn.dataset.bits);
     $('pow-presets').querySelectorAll('.preset-chip').forEach((c) => c.classList.toggle('active', c === btn));
     paintPowDetail(true, bits);
     await call({ type: 'SIDECAR_SET_POW', pubkey: state.activePubkey, bits });
-  });
+  }));
 
-  $('reply-mode-select').addEventListener('change', async (e) => {
+  $('reply-mode-select').addEventListener('change', savesSetting(async (e) => {
     const mode = e.target.value;
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { replyMode: mode, replyInOverlay: mode === 'overlay' } });
-  });
+  }));
   // Settings sync can change it from another browser, so it follows storage too.
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || !changes.sidecar_settings) return;
@@ -34096,19 +34192,19 @@
     $('reply-mode-select').value = resolveReplyMode(nv);
   });
 
-  $('countdown-toggle').addEventListener('change', async (e) => {
+  $('countdown-toggle').addEventListener('change', savesSetting(async (e) => {
     const on = e.target.checked;
     $('countdown-presets').classList.toggle('hidden', !on);
     await savePostCountdownSetting({ on });
-  });
+  }));
 
-  $('countdown-presets').addEventListener('click', async (e) => {
+  $('countdown-presets').addEventListener('click', savesSetting(async (e) => {
     const btn = e.target.closest('.preset-chip');
     if (!btn) return;
     const secs = Number(btn.dataset.secs);
     $('countdown-presets').querySelectorAll('.preset-chip').forEach((c) => c.classList.toggle('active', c === btn));
     await savePostCountdownSetting({ secs });
-  });
+  }));
 
   // ---- the theme gallery ----------------------------------------------------------
   // Each card previews its theme in an iframe. theme-tile.html says why a document and
@@ -34256,7 +34352,7 @@
   });
 
   document.querySelectorAll('.theme-card').forEach(card => {
-    card.addEventListener('click', async (e) => {
+    card.addEventListener('click', savesSetting(async (e) => {
       const selectedTheme = card.dataset.theme;
       // THIS ACCOUNT'S theme. The gallery dresses the account you are in, which is the
       // whole point of #266 — with several accounts the panel looks identical whether you
@@ -34289,7 +34385,7 @@
         // new account inherits — which is also what the pay card falls back to.
         await call({ type: 'SIDECAR_SET_SETTINGS', settings: { theme: selectedTheme } });
       }
-    });
+    }));
   });
 
   // THIS ACCOUNT's Auto Zaps. Its own message, since SIDECAR_SET_SETTINGS merges shallowly
@@ -34303,7 +34399,7 @@
     });
   }
 
-  $('autozap-toggle').addEventListener('change', async (e) => {
+  $('autozap-toggle').addEventListener('change', savesSetting(async (e) => {
     const on = e.target.checked;
     $('autozap-max-row').classList.toggle('hidden', !on);
     $('autozap-daily-row').classList.toggle('hidden', !on);
@@ -34312,19 +34408,19 @@
     const daily = Math.min(AUTOZAP_ABS_DAILY_MAX, Math.max(max, parseInt($('autozap-daily-max').value, 10) || max * AUTOZAP_DAILY_MULT));
     $('autozap-daily-max').value = String(daily);
     await saveAutoZap({ on, perZap: max, daily });
-  });
+  }));
 
-  $('large-send-sats').addEventListener('change', async (e) => {
+  $('large-send-sats').addEventListener('change', savesSetting(async (e) => {
     const sats = clampLargeSendSats(e.target.value);
     e.target.value = String(sats);
     largeSendSats = sats;
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { largeSendSats: sats } });
     toast(t('Double-confirm threshold set to {{amount}} sats', { amount: fmtSats(sats) }), 'success');
-  });
+  }));
 
   // Clamped on the way in and written back into the field, the same as the autozap caps
   // below: a value the app silently refused would otherwise sit on screen looking saved.
-  $('default-zap').addEventListener('change', async (e) => {
+  $('default-zap').addEventListener('change', savesSetting(async (e) => {
     const sats = clampZapDefault(e.target.value);
     e.target.value = String(sats);
     defaultZapSats = sats; // the zap rows read this, and are built without a round trip
@@ -34338,32 +34434,32 @@
     if (!state.activePubkey) return;
     await call({ type: 'SIDECAR_SET_ZAP_DEFAULT_FOR', pubkey: state.activePubkey, sats });
     toast(t('Default zap set to {{amount}} sats', { amount: fmtSats(sats) }), 'success');
-  });
+  }));
 
-  $('default-zap-message').addEventListener('change', async (e) => {
+  $('default-zap-message').addEventListener('change', savesSetting(async (e) => {
     const clean = sanitizeZapMessage(e.target.value);
     e.target.value = clean;
     defaultZapMessage = clean;
     if (!state.activePubkey) return;
     await call({ type: 'SIDECAR_SET_ZAP_MESSAGE_FOR', pubkey: state.activePubkey, message: clean });
     toast(clean ? t('Default zap message saved') : t('Default zap message cleared'), 'success');
-  });
+  }));
 
-  $('autozap-max').addEventListener('change', async (e) => {
+  $('autozap-max').addEventListener('change', savesSetting(async (e) => {
     const max = Math.min(AUTOZAP_ABS_MAX, Math.max(1, parseInt(e.target.value, 10) || AUTOZAP_DEFAULT_MAX));
     e.target.value = String(max);
     // Keep the daily total at or above the per-zap cap.
     const daily = Math.min(AUTOZAP_ABS_DAILY_MAX, Math.max(max, parseInt($('autozap-daily-max').value, 10) || max * AUTOZAP_DAILY_MULT));
     $('autozap-daily-max').value = String(daily);
     await saveAutoZap({ perZap: max, daily });
-  });
+  }));
 
-  $('autozap-daily-max').addEventListener('change', async (e) => {
+  $('autozap-daily-max').addEventListener('change', savesSetting(async (e) => {
     const perZap = Math.min(AUTOZAP_ABS_MAX, Math.max(1, parseInt($('autozap-max').value, 10) || AUTOZAP_DEFAULT_MAX));
     const daily = Math.min(AUTOZAP_ABS_DAILY_MAX, Math.max(perZap, parseInt(e.target.value, 10) || perZap * AUTOZAP_DAILY_MULT));
     e.target.value = String(daily);
     await saveAutoZap({ perZap, daily });
-  });
+  }));
 
   // Adding a relay to the Settings list: normalize what was typed, then ask the relay
   // itself before saving it. The same shape as the Profile tab's NIP-65 editor — the
@@ -34455,13 +34551,13 @@
     else hideRelayAddConfirm();
   });
   $('relay-add-cancel').addEventListener('click', hideRelayAddConfirm);
-  $('relay-reset-btn')?.addEventListener('click', async () => {
+  $('relay-reset-btn')?.addEventListener('click', reportsFailure(async () => {
     await call({ type: 'SIDECAR_SET_RELAYS', relays: null });
     hideRelayAddConfirm();
     refreshAuthRelays().catch(() => {});
     renderSettings();
     toast(t('Bootstrap relays reset to defaults'), 'success');
-  });
+  }));
 
   if (typeof chrome.runtime.requestUpdateCheck === 'function') {
     $('check-update-btn').addEventListener('click', () => {
@@ -34710,6 +34806,36 @@
     const ev = data.method === 'signEvent' && data.params && (data.params.event || data.params);
     return !!ev && ev.kind === 62;
   }
+  // A site opened a text that holds a secret. The line under the host names it and nothing more:
+  // most of the time an app is only loading messages. Same words in prompt.js and sidepanel.js.
+  function secretAsk(kind) {
+    if (kind === 'wallet') return tSec('wants to read a wallet connection');
+    if (kind === 'signer') return tSec('wants to read a remote signer connection');
+    if (kind === 'seed') return tSec('wants to read a recovery phrase');
+    return tSec('wants to read a message that contains a private key');
+  }
+  function secretNote(w) {
+    if (w.kind === 'wallet') return tSec('Apps read this to connect a wallet. Allow it only if you use this wallet here. This site won’t ask again for the same one.');
+    if (w.kind === 'signer') return tSec('Apps read this to connect a signer. Allow it only if you use this signer here. This site won’t ask again for the same one.');
+    if (w.kind === 'seed') return tSec('Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.');
+    const whose = w.whose === 'other' ? tSec('It isn’t the key to any of your saved accounts.') + ' '
+      : w.whose === 'locked' ? tSec('A password locks the key, so it can’t be checked against your accounts.') + ' ' : '';
+    return whose + tSec('Apps open your messages when you sign in. Allow this only if you trust this site with the key. It won’t ask again for this message.');
+  }
+
+  // What the site wants to read, with its icon, in the box under the account. Only on a card that opens
+  // a text holding a secret: those sign nothing, so the account needs no Signing as above it.
+  const SECRET_ICONS = { wallet: 'wallet', signer: 'link', seed: 'list', 'private-key': 'key' };
+  function secretName(kind) {
+    if (kind === 'wallet') return tSec('Wallet connection');
+    if (kind === 'signer') return tSec('Remote signer');
+    if (kind === 'seed') return tSec('Recovery phrase');
+    return tSec('Private key');
+  }
+  function readsSecret(data) {
+    return !!(data && data.secretWarning && data.secretWarning.direction !== 'encrypt');
+  }
+
   // A SIGN CARD SAYS WHAT IT SIGNS, in the line under the host. Every sign card used to read
   // "wants to sign an event with your key", so a run of them from one site (an app's
   // settings sync, a like, a post) looked like the same card refusing to go away, and the
@@ -34717,9 +34843,7 @@
   // colon, which no language has to build an article around. An unrecognized kind keeps
   // the general line; the preview still gives its number and the warning. Same as prompt.js.
   function approvalAsk(data) {
-    if (data && data.secretWarning && data.secretWarning.direction === 'decrypt') {
-      return tSec('decrypted a sensitive secret and wants to read it');
-    }
+    if (data && data.secretWarning && /^(decrypt|read-secret)$/.test(data.secretWarning.direction)) return secretAsk(data.secretWarning.kind);
     if (data && data.secretWarning && data.secretWarning.direction === 'read-wallet') {
       return tSec('wants to read your wallet connection');
     }
@@ -35038,16 +35162,17 @@
   function renderApprovalPreview(data) {
     const box = $('approval-preview');
     box.innerHTML = '';
+    $('approval-warnings').innerHTML = '';
     const row = (k, v) =>
       h('div', { className: 'row' }, [h('span', { textContent: k }), h('span', { textContent: v })]);
     // Counterparty for encrypt/decrypt — never raw hex. Show an @name when we can
     // resolve one (cached now, or fetched to upgrade in place), otherwise an npub.
-    const peerRow = (label, pubkey) => {
+    const peerRow = (label, pubkey, head = 14) => {
       let npub = '';
       try { npub = pubkey ? NT.nip19.npubEncode(pubkey) : ''; } catch (_) {}
       const cached = pubkey ? cachedProfile(pubkey) : null;
       const idFull = npub || pubkey || '';
-      const idShort = npub ? shortNpub(npub) : (pubkey || '—');
+      const idShort = npub ? npub.slice(0, head) + '…' + npub.slice(-6) : (pubkey || '—');
       // Raw hex on hover; click the npub to reveal (and select) the full key.
       const idTitle = [npub && ('npub: ' + npub), pubkey && ('hex: ' + pubkey)].filter(Boolean).join('\n');
       // Truncated by default; click toggles to the full, untruncated key and back.
@@ -35082,6 +35207,17 @@
         fetchPreviewProfile(pubkey).then((p) => { if (p && p.name) paint(p.name); });
       }
       return h('div', { className: 'row' }, [h('span', { textContent: label }), val]);
+    };
+    // Twin of secretItem in prompt.js. A message in a conversation may be one you sent, so it says With
+    // and not From; one you sealed to yourself names nobody, since the account is right above.
+    const secretItem = (kind, peer) => {
+      const about = h('div', { className: 'secret-about' }, [h('div', { className: 'secret-name', textContent: secretName(kind) })]);
+      if (peer) {
+        const who = peerRow('', peer, 10).lastChild;
+        const [before, after = ''] = tSec('With {{name}}').split('{{name}}');
+        about.append(h('div', { className: 'secret-with' }, [document.createTextNode(before), who, document.createTextNode(after)]));
+      }
+      return h('div', { className: 'secret-item' }, [h('div', { className: 'secret-icon' }, [icon(SECRET_ICONS[kind] || 'key')]), about]);
     };
     if (isPaymentApproval(data)) {
       // The amount, large: twin of amountBlock in prompt.js, for the same reasons.
@@ -35178,53 +35314,18 @@
         : ((!data.destructive && approvalTrustEmptyWarning(ev)) || approvalManyDeletionsWarning(data) ||
           (ev.kind === 62 ? null : approvalKindWarning(ev.kind)));
       if (warning) box.append(h('div', { className: !unreadable && approvalKindIsNote(ev.kind) ? 'kind-warn kind-note' : 'kind-warn', textContent: warning }));
-      appendApprovalSecurityWarnings(box, data);
+      appendApprovalSecurityWarnings(data);
       // Destructive replaceable overwrite (see replaceable-baseline.js) — louder than
       // the kind warning above, because this one is about losing data you already have.
       if (data.destructive && data.destructive.message) {
-        // Reject sits INSIDE the warning and Allow/Trust start disabled, unlocked only
-        // by an explicit "I understand". Approving normally means tapping where Allow
-        // always is — muscle memory that's fine for a note and wrong for a wipe. The
-        // safe choice should be the reachable one; the destructive choice should cost
-        // a deliberate second action.
-        const reject = h('button', {
-          className: 'destructive-warn-reject',
-          textContent: tSec("Don't allow"),
-        });
-        reject.addEventListener('click', () => decideApproval('reject'));
-        const ack = h('button', {
-          className: 'destructive-warn-ack',
-          textContent: tSec('I understand'),
-        });
-        const warnEl = h('div', { className: 'destructive-warn' }, [
-          h('div', { className: 'destructive-warn-title' }, [
-            icon('alert'),
-            // Same as prompt.js: a list that grows by hundreds erases nothing, but is most
-            // likely another account's, and would replace this one's.
-            h('span', { textContent: data.destructive.type === 'growth'
-              ? tSec('This may be another account’s list')
-              : tSec('This action erases data') }),
-          ]),
+        // Same as prompt.js: a list that grows by hundreds erases nothing, but is most
+        // likely another account's, and would replace this one's.
+        addApprovalWarning(
+          data.destructive.type === 'growth' ? tSec('This may be another account’s list') : tSec('This action erases data'),
           // From the finding's data, in the reader's language (replaceable-baseline.js).
-          h('p', { className: 'destructive-warn-body', textContent: describeFinding(data.destructive) }),
-          h('p', {
-            className: 'destructive-warn-hint',
-            textContent: tSec("If you didn't mean to do this, don't allow it. The version on your relays stays as it is."),
-          }),
-          h('div', { className: 'destructive-warn-actions' }, [reject, ack]),
-        ]);
-        ack.addEventListener('click', () => {
-          if (approvalPressTooSoon()) return;
-          settleApproval();
-          ack.remove();
-          // Say what changed rather than just removing the button — otherwise the
-          // buttons below silently become live and it isn't obvious why.
-          warnEl.append(
-            h('p', { className: 'destructive-warn-unlocked', textContent: tSec('Approval unlocked below.') })
-          );
-          if (!box.querySelector('.destructive-warn-ack')) setApprovalLocked(false);
-        });
-        box.append(warnEl);
+          describeFinding(data.destructive),
+          tSec("If you didn't mean to do this, don't allow it. The version on your relays stays as it is.")
+        );
       }
       // Unreadable: show the payload even with no content field, because the JSON view
       // is then the only description of what's being signed.
@@ -35240,8 +35341,9 @@
       }
       if (ev.content || unreadable) appendEventContent(box, ev);
     } else if (data.method === 'nip04.decrypt' || data.method === 'nip44.decrypt') {
-      box.append(peerRow(tSec('From'), data.params && data.params.pubkey));
-      appendApprovalSecurityWarnings(box, data);
+      const peer = data.params && data.params.pubkey;
+      box.append(readsSecret(data) ? secretItem(data.secretWarning.kind, peer !== data.activePubkey && peer) : peerRow(tSec('From'), peer));
+      appendApprovalSecurityWarnings(data);
     } else if (data.method === 'nip04.encrypt' || data.method === 'nip44.encrypt') {
       // WHAT, not just to whom. See the twin of this in prompt.js: the plaintext rides
       // along in params already, and an approval nobody can read is one taken blind (#305).
@@ -35249,7 +35351,7 @@
       if (data.secretWarning) {
         // Never render raw secret material on an exfiltration warning card.
         box.append(peerRow(tSec('To'), peer));
-        appendApprovalSecurityWarnings(box, data);
+        appendApprovalSecurityWarnings(data);
         show(box);
         return;
       }
@@ -35285,84 +35387,66 @@
     return tSec('a secret');
   }
 
-  function buildApprovalDangerWarnBox(previewBox, titleText, bodyText, hintText) {
-    const reject = h('button', {
-      className: 'destructive-warn-reject',
-      textContent: tSec("Don't allow"),
-    });
-    reject.addEventListener('click', () => decideApproval('reject'));
-    const ack = h('button', {
-      className: 'destructive-warn-ack',
-      textContent: tSec('I understand'),
-    });
-    const warnEl = h('div', { className: 'destructive-warn' }, [
-      h('div', { className: 'destructive-warn-title' }, [
-        icon('alert'),
-        h('span', { textContent: titleText }),
-      ]),
-      h('p', { className: 'destructive-warn-body', textContent: bodyText }),
-      h('p', { className: 'destructive-warn-hint', textContent: hintText }),
-      h('div', { className: 'destructive-warn-actions' }, [reject, ack]),
-    ]);
+  // A red warning, above the account. Allow and Trust are off until every one is acknowledged:
+  // approving is muscle memory, and this is the card where that shouldn't be enough. Reject, at
+  // the foot, always works. Twin of addWarning in prompt.js.
+  function addApprovalWarning(titleText, bodyText, hintText) {
+    const all = $('approval-warnings');
+    const ack = h('button', { className: 'destructive-warn-ack', textContent: tSec('I understand') });
     ack.addEventListener('click', () => {
       if (approvalPressTooSoon()) return;
       settleApproval();
       ack.remove();
-      warnEl.append(
-        h('p', { className: 'destructive-warn-unlocked', textContent: tSec('Approval unlocked below.') })
-      );
-      if (!previewBox.querySelector('.destructive-warn-ack')) setApprovalLocked(false);
+      if (!all.querySelector('.destructive-warn-ack')) setApprovalLocked(false);
     });
-    return warnEl;
+    all.append(h('div', { className: 'destructive-warn' }, [
+      h('div', { className: 'destructive-warn-title' }, [icon('alert'), h('span', { textContent: titleText })]),
+      h('p', { className: 'destructive-warn-body', textContent: bodyText }),
+      h('p', { className: 'destructive-warn-hint', textContent: hintText }),
+      ack,
+    ]));
   }
 
-  function appendApprovalSecurityWarnings(box, data) {
+  function appendApprovalSecurityWarnings(data) {
     if (approvalIsVanish(data)) {
-      box.append(buildApprovalDangerWarnBox(
-        box,
+      addApprovalWarning(
         tSec('This action erases data'),
         tSec('Asks relays to delete all of your events. Make sure you intended this.'),
         tSec('This can’t be undone.')
-      ));
+      );
     }
     if (data.suspicious) {
       if (data.suspicious.type === 'script-injection') {
-        box.append(buildApprovalDangerWarnBox(
-          box,
+        addApprovalWarning(
           tSec('Suspicious script detected'),
           tSec('This event contains script or JavaScript code that looks like a malicious payload or worm.'),
           tSec("Publishing this could compromise other users or your account. If you didn't write it, don't allow it.")
-        ));
+        );
       } else if (data.suspicious.type === 'secret-leak') {
-        box.append(buildApprovalDangerWarnBox(
-          box,
+        addApprovalWarning(
           tSec('This event contains a secret'),
           tSec('This event contains {{secret}}. Signing it could expose your wallet or account.', {
             secret: approvalSecretKindLabel(data.suspicious.secretKind),
           }),
           tSec("Never sign or publish wallet connections, remote signer URLs, or private keys unless you are certain. If you didn't mean to do this, don't allow it.")
-        ));
+        );
       }
     }
     if (data.secretWarning) {
       if (data.secretWarning.direction === 'decrypt') {
-        box.append(buildApprovalDangerWarnBox(
-          box,
-          tSec('This site decrypted a secret'),
-          tSec('This site decrypted {{secret}}. Allow the page to read it?', {
-            secret: approvalSecretKindLabel(data.secretWarning.kind),
-          }),
-          tSec('Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.')
-        ));
+        addApprovalWarning(
+          tSec('This message contains your own private key'),
+          tSec('It’s the key to {{name}}. Any site that reads it can control the account.', { name: data.secretWarning.name }),
+          tSec('If you allow it, this site won’t ask about this message again.')
+        );
       } else if (data.secretWarning.direction === 'encrypt') {
-        box.append(buildApprovalDangerWarnBox(
-          box,
+        addApprovalWarning(
           tSec('This site is encrypting a secret to someone else'),
           tSec('This message contains {{secret}} and is being encrypted to another account.', {
             secret: approvalSecretKindLabel(data.secretWarning.kind),
           }),
           tSec("Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.")
-        ));
+        );
       }
     }
   }
@@ -35436,6 +35520,8 @@
     } else if (data.secretWarning && data.secretWarning.direction === 'read-seed') {
       note.textContent =
         tSec('Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.');
+    } else if (data.secretWarning && data.secretWarning.direction === 'read-secret') {
+      note.textContent = secretNote(data.secretWarning);
     } else if ((data.method === 'nip04.decrypt' || data.method === 'nip44.decrypt') && !data.secretWarning && !isSelfDecrypt) {
       let text = tSec('Allowing lets {{host}} decrypt your messages for about a minute, enough to load a conversation or inbox without asking for each one.', { host: data.host });
       // Audit K4: decrypt is the sharpest edge of the Trust tier — a trusted site
@@ -35496,12 +35582,13 @@
 
     const acct = $('approval-account');
     acct.innerHTML = '';
-    acct.append(h('div', { className: 'approval-as', textContent: payment ? tSec('Paying from') : tSec('Signing as') }));
+    if (!readsSecret(data)) acct.append(h('div', { className: 'approval-as', textContent: payment ? tSec('Paying from') : tSec('Signing as') }));
     const capsule = h('div', { className: 'active-account approval-capsule' }, [
       avatarEl({ picture: chosen.picture }, 'aa-avatar'),
       h('div', { className: 'aa-info' }, [
         h('div', { className: 'aa-label', textContent: chosen.name || shortNpub(chosen.npub) }),
-        h('div', { className: 'aa-npub', textContent: shortNpub(chosen.npub) }),
+        // As short as the popup's, so it stays on one line in a narrow panel.
+        h('div', { className: 'aa-npub', textContent: chosen.npub ? chosen.npub.slice(0, 12) + '…' + chosen.npub.slice(-6) : shortNpub('') }),
       ]),
     ]);
     acct.append(capsule);
@@ -35719,6 +35806,42 @@
     hint.onclick = () => decideApproval('relax', { relaxMs: 30 * 60000 });
   }
 
+  // AN APPROVAL TAKES THE KEYBOARD. It covers the whole panel, so focus goes into the card
+  // when one appears, Tab stays inside it, and focus goes back where it was once it is
+  // answered. Into the card itself, never onto Allow: an Enter meant for something else must
+  // not be able to approve a request.
+  let approvalReturnFocus = null;
+  function focusApprovalCard() {
+    const view = $('view-approval');
+    const at = document.activeElement;
+    if (at && view.contains(at)) return; // re-shown, or its own field already has it
+    if (!approvalReturnFocus && at && at !== document.body) approvalReturnFocus = at;
+    const card = view.querySelector('.approval-card');
+    if (card) { try { card.focus({ preventScroll: true }); } catch (_) {} }
+  }
+  function releaseApprovalFocus() {
+    const back = approvalReturnFocus;
+    approvalReturnFocus = null;
+    const at = document.activeElement;
+    if (at && at !== document.body && !$('view-approval').contains(at)) return; // moved on already
+    if (at && $('view-approval').contains(at)) { try { at.blur(); } catch (_) {} }
+    if (back && back.isConnected && back.getClientRects().length && !back.closest('[inert], .hidden')) {
+      try { back.focus({ preventScroll: true }); } catch (_) {}
+    }
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab' || e.defaultPrevented) return;
+    const view = $('view-approval');
+    if (view.classList.contains('hidden')) return;
+    const items = [...view.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+      .filter((el) => !el.disabled && !el.closest('.hidden, [hidden]') && el.getClientRects().length > 0);
+    const at = document.activeElement;
+    if (!items.length) { e.preventDefault(); return; }
+    const first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && (at === first || !view.contains(at) || !items.includes(at))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (at === last || !view.contains(at))) { e.preventDefault(); first.focus(); }
+  }, true);
+
   function showApproval() {
     if (!pendingApproval) return;
     // Tell the worker this is actually on screen. It hands an approval to the panel and
@@ -35749,6 +35872,7 @@
     // uncovered between the two calls, which lets a deferred renderMain() (see
     // panelIsCovered) fire in the gap and delays the approval by a frame.
     show($('view-approval'));
+    focusApprovalCard();
     if (document.documentElement.classList.contains('modal-open')) closeModal('approval');
 
     const payment = isPaymentApproval(data);
@@ -35794,7 +35918,7 @@
     // Applied here, after renderApprovalPreview built the warning, so a re-render
     // (queue advance, unlock) re-locks rather than leaving a previous acknowledgement
     // standing for a different event.
-    // The calm cards (read-wallet, read-seed) have no warning box to acknowledge, so nothing locks.
+    // The calm cards (read-wallet, read-seed, read-secret) have no warning box to acknowledge, so nothing locks.
     setApprovalLocked(!!((data.destructive && data.destructive.message) || data.suspicious || approvalIsVanish(data) ||
       (data.secretWarning && !/^read-/.test(data.secretWarning.direction))));
     const allow = $('approval-allow');
@@ -36093,11 +36217,11 @@
   $('approval-reject').addEventListener('click', () => decideApproval('reject'));
   $('approval-pay-disable-btn').addEventListener('click', () => decideApproval('disable_invoices'));
   // Escape hatch: reject the whole backlog at once (this request + all waiting).
-  $('approval-reject-all').addEventListener('click', async () => {
+  $('approval-reject-all').addEventListener('click', reportsFailure(async () => {
     pendingApproval = null;
     await bg({ type: 'SIDECAR_REJECT_ALL_PENDING' });
     await refreshApproval();
-  });
+  }));
   // A WHEEL THE CARD CANNOT USE MUST NOT REACH WHAT IS BEHIND IT. The overlay is a fixed
   // layer over the panel, and a wheel over any part of it that has nothing to scroll (a
   // short card, the pinned buttons, the dimmed edge) was handed on as a scroll of the
@@ -36187,6 +36311,7 @@
         // (e.g. on a panel reload while a request is pending): showApproval only
         // runs on a head change, so without this the overlay could stay hidden.
         show($('view-approval'));
+        focusApprovalCard();
       }
       renderBacklog(view.waiting || []);
       return true;
@@ -36194,6 +36319,7 @@
     pendingApproval = null;
     renderBacklog([]);
     hide($('view-approval'));
+    releaseApprovalFocus();
     flushDeferredMainRender(); // the approval card is gone — draw anything skipped behind it
     return false;
   }
@@ -36360,7 +36486,7 @@
       '{{count}} signing request was interrupted when Sidecar restarted. The site will ask again.',
       '{{count}} signing requests were interrupted when Sidecar restarted. The sites will ask again.', list.length) });
     const dismiss = h('button', { className: 'interrupted-dismiss', textContent: t('Dismiss') });
-    dismiss.addEventListener('click', async () => { await bg({ type: 'SIDECAR_DISMISS_INTERRUPTED' }); refreshApproval(); });
+    dismiss.addEventListener('click', reportsFailure(async () => { await bg({ type: 'SIDECAR_DISMISS_INTERRUPTED' }); refreshApproval(); }));
     banner.append(msg, dismiss);
     show(banner);
   }
@@ -36401,6 +36527,7 @@
       // on reconnect restores the true state.
       pendingApproval = null;
       hide($('view-approval'));
+      releaseApprovalFocus();
       flushDeferredMainRender(); // the approval card is gone — draw anything skipped behind it
       setTimeout(connectApprovalPort, 250);
     });
@@ -36432,10 +36559,10 @@
     const settings = await call({ type: 'SIDECAR_GET_SETTINGS' });
     $('dev-indicator-toggle').checked = settings.devIndicator !== false;
     applyDevBadge(settings.devIndicator !== false);
-    $('dev-indicator-toggle').addEventListener('change', async (e) => {
+    $('dev-indicator-toggle').addEventListener('change', savesSetting(async (e) => {
       await call({ type: 'SIDECAR_SET_SETTINGS', settings: { devIndicator: e.target.checked } });
       applyDevBadge(e.target.checked);
-    });
+    }));
   }
 
   // ---- language ----
@@ -36587,10 +36714,10 @@
       // The pretend date for the special editions (seasons.js). Clearing the card's record
       // with it means the card is offered again on the reload, so it can be looked at.
       const dateInput = h('input', { type: 'date', value: devSettings.devDate || '' });
-      dateInput.addEventListener('change', async () => {
+      dateInput.addEventListener('change', reportsFailure(async () => {
         await call({ type: 'SIDECAR_SET_SETTINGS', settings: { devDate: dateInput.value || null } });
         chrome.storage.local.remove(SEASON_CARD_SEEN, () => location.reload());
-      });
+      }));
 
       // ONE SCROLLER UNDER THE TITLE. The sheet is a fixed height with overflow hidden, and
       // the groups alone are taller than the panel, so they and the log scroll together.

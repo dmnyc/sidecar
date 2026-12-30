@@ -203,6 +203,7 @@
 [data-theme="ben-day"] .avatar:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .aa-avatar:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .acct-av:not(.theme-card):not(.theme-card *),
+[data-theme="ben-day"] .secret-icon:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .switch-row-av:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .notif-modal-av:not(.theme-card):not(.theme-card *),
 [data-theme="ben-day"] .add-account-badge:not(.theme-card):not(.theme-card *),
@@ -1387,9 +1388,8 @@ html[dir="rtl"][data-theme="ben-day"] .first-post-balloon::after { transform: sc
   [data-theme="ben-day"] .bal-glyph.bal-in { animation: none; }
 }
 
-/* The destructive-event card's two buttons (both approval UIs) are set in the UI face by
-   the shared sheet; here they are lettered like every other button. */
-[data-theme="ben-day"] .destructive-warn-reject,
+/* The red warning's button (both approval UIs) is set in the UI face by the shared sheet;
+   here it is lettered like every other button. */
 [data-theme="ben-day"] .destructive-warn-ack {
   font-family: var(--font-display);
   font-weight: 400;

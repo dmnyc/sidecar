@@ -89,6 +89,15 @@
   // The panel's class names, so styles.css dresses this without a rule of its own. The
   // panel's version also dedupes repeats and holds a progress kind open; neither has a
   // caller here, and copying them would be copying maintenance rather than behavior.
+  // An action that failed says so, rather than ending in an unhandled rejection with
+  // nothing on screen (the panel has the same helper).
+  function reportsFailure(handler) {
+    return async (...args) => {
+      try { return await handler(...args); } catch (err) {
+        toast((err && err.message) || t('Something went wrong.'), 'error');
+      }
+    };
+  }
   function toast(message, kind) {
     const host = $('toasts');
     const el = h('div', { className: 'toast toast-' + (kind === 'error' ? 'error' : 'success') });
@@ -719,7 +728,6 @@
     const secs = Math.min(3600, Math.max(30, Number(retryAfter) || 60));
     naCooldownUntil = Date.now() + secs * 1000;
   }
-  const naName = (p) => p.display_name || p.preferred_name || p.name || null;
 
   // Global username search → [{pubkey, name, picture}]. Returns [] on any failure, and
   // after one backs off for a short while rather than waiting out a timeout per keystroke.
@@ -2170,14 +2178,6 @@
     forgetRelay: (pubkey, removed) => relayDrafts.forget(pubkey, removed),
     mentionEditor: (opts) => composer.createMentionEditor(opts),
     neventFor: (signed, relays) => neventFor(signed, relays),
-    // The account's chosen reader for a note, as the note receipt links it: { href, label }.
-    readerLink: async (signed, accepted) => {
-      try {
-        const settings = await call({ type: 'SIDECAR_GET_SETTINGS' });
-        const client = composer.resolveClient(settings, signed.pubkey || activePostPubkey());
-        return { href: client.url(await neventFor(signed, accepted)), label: client.label };
-      } catch (_) { return null; }
-    },
     showPosted: (signed, report, extra) => showPosted(signed, report, 'longform', extra),
     findOwn: findOwnLongform,
     pubkey: () => activePostPubkey(),
@@ -3046,11 +3046,11 @@
     fileInput.style.display = 'none';
     const addBtn = SC.composeToolBtn('camera', t('Media'));
     addBtn.addEventListener('click', () => fileInput.click());
-    fileInput.addEventListener('change', async () => {
+    fileInput.addEventListener('change', reportsFailure(async () => {
       const file = fileInput.files && fileInput.files[0];
       if (file) await uploadFiles([file]);
       fileInput.value = '';
-    });
+    }));
     // The Media button and a pasted image take the one path.
     uploadFiles = async (files, { pasted = false } = {}) => {
       err.textContent = '';
@@ -3527,7 +3527,7 @@
     renderThumbs();
     paintCount();
     document.dispatchEvent(new CustomEvent('sidecar-slot')); // a reload on the poll lights Poll
-    editorApi.focus();
+    editorApi.focusToWrite();
     // Memeify takes focus from the editor when the panel's Expand handed it over.
     openHandedMemeify(saved);
 

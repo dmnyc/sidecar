@@ -158,7 +158,7 @@ function buildSidepanelRenderer(customTSec) {
     URL,
     document,
     h,
-    $: (id) => (id === 'approval-preview' ? previewBox : null),
+    $: (id) => (id === 'approval-preview' ? previewBox : id === 'approval-warnings' ? document.createElement('div') : null),
     show: (el) => el.classList.remove('hidden'),
     hide: (el) => el.classList.add('hidden'),
     clampApprovalText: (s, max) => String(s || '').slice(0, max),
@@ -226,6 +226,7 @@ function buildPromptRenderer(customTSec) {
     document,
     els: {
       preview: previewBox,
+      warnings: { replaceChildren() {} },
       autozapOffer: hiddenEl(),
       autozapOfferLabel: document.createElement('span'),
       payAnywhereOffer: hiddenEl(),

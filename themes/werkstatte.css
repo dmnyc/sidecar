@@ -342,6 +342,7 @@
    but the blanket rule outranks it, so they squared off on the one surface where the
    face is the point: you are being asked to sign as this person. */
 [data-theme="werkstatte"] .acct-av:not(.theme-card):not(.theme-card *),
+[data-theme="werkstatte"] .secret-icon:not(.theme-card):not(.theme-card *),
 [data-theme="werkstatte"] .switch-row-av:not(.theme-card):not(.theme-card *),
 [data-theme="werkstatte"] .notif-modal-av:not(.theme-card):not(.theme-card *),
 [data-theme="werkstatte"] .add-account-badge:not(.theme-card):not(.theme-card *),

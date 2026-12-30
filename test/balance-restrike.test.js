@@ -150,9 +150,9 @@ const css = fs.readFileSync(path.join(ROOT, 'styles.css'), 'utf8');
 function walletRefreshHandler() {
   const at = panel.indexOf("const refresh = h('button', { className: 'wallet-refresh'");
   assert.ok(at !== -1, 'could not find the wallet refresh button');
-  const start = panel.indexOf("refresh.addEventListener('click', async () => {", at);
+  const start = panel.indexOf("refresh.addEventListener('click', reportsFailure(async () => {", at);
   assert.ok(start !== -1, 'could not find its click handler');
-  return panel.slice(start, panel.indexOf('\n    });', start));
+  return panel.slice(start, panel.indexOf('\n    }));', start));
 }
 
 test('the refresh button clears the wallet slot before it repaints', () => {

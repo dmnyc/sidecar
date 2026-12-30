@@ -81,7 +81,9 @@ test('A BACKGROUND CLICK CANNOT TAKE WHAT YOU TYPED', () => {
   // the easiest gesture in the panel to make by accident and the most expensive one to
   // get wrong.
   assert.match(panel, /let _modalDismissGuard = null;/);
-  const fn = panel.slice(panel.indexOf("$('modal-overlay').addEventListener"));
+  // The click and Escape share one way out.
+  assert.match(panel, /\$\('modal-overlay'\)\.addEventListener\('click', \(e\) => \{\s+if \(e\.target !== \$\('modal-overlay'\)\) return;\s+dismissModal\(\);/);
+  const fn = panel.slice(panel.indexOf('function dismissModal()'));
   const body = fn.slice(0, fn.indexOf('\n  });'));
   assert.match(body, /if \(_modalDismissGuard\)/, 'the overlay click must consult it');
   assert.match(body, /if \(hold\) return toast\(/, 'and say why nothing happened');
@@ -92,7 +94,9 @@ test('A BACKGROUND CLICK CANNOT TAKE WHAT YOU TYPED', () => {
 test('an explicit Cancel still closes', () => {
   // Only the background click is guarded. Refusing Cancel would be a trap, not a guard —
   // there would be no way out at all.
-  const fn = panel.slice(panel.indexOf("$('modal-overlay').addEventListener"));
+  // The click and Escape share one way out.
+  assert.match(panel, /\$\('modal-overlay'\)\.addEventListener\('click', \(e\) => \{\s+if \(e\.target !== \$\('modal-overlay'\)\) return;\s+dismissModal\(\);/);
+  const fn = panel.slice(panel.indexOf('function dismissModal()'));
   const body = fn.slice(0, fn.indexOf('\n  });'));
   assert.match(body, /closeModal\(\);/, 'an unguarded click still closes');
   const composer = panel.slice(panel.indexOf('async function openComposer('));

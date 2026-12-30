@@ -64,6 +64,7 @@ function panelHelpers(initialDefault = '', activePubkey = 'aa'.repeat(32)) {
   vm.runInContext(
     liftFrom(panel, 'function sanitizeZapMessage(') + '\n' +
     liftFrom(panel, 'function resolveZapMessage(') + '\n' +
+    liftFrom(panel, 'function reportsFailure(') + '\n' +
     liftFrom(panel, 'function zapMessageSaver(') + '\n' +
     'globalThis.out = { sanitizeZapMessage, resolveZapMessage, zapMessageSaver, getDefault: () => defaultZapMessage };',
     ctx
