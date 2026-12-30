@@ -19,10 +19,14 @@ has entries, and that heading becomes the version heading when the release is cu
 ### Changed
 - **A verified badge for confirmed Nostr addresses.** Once a domain confirms an address (NIP-05), a badge in your theme’s accent color follows it, where a green check did.
 - **A tidier Send sheet.** The field keeps its label and takes one line, so a pasted invoice no longer fills the sheet. The comment appears once there is someone to pay. (As in Coaster.)
+- **A calm card for secrets in your messages.** Apps open your messages when you sign in, and some hold a wallet connection or a key. Sidecar still asks before a site reads one, without the red warning. Red now means the key is to one of your own accounts here. (As in Coaster.)
+- **Approval cards are easier to read.** The account is left-aligned, in the same font in every theme. Every red warning has one simpler design: a red line at the side and a single “I understand” button. A message that holds a secret shows an icon for what it is, and who it is with.
+- **The card after an update stays on one line.** Its link is now “What’s new”, and the text beside it is shorter in the languages that wrapped.
 
 ### Fixed
 - **Recipe and article drafts from Zap Cooking show in Saved drafts.** They were counted as kinds Sidecar doesn’t draft. They open in the recipe or article form now, and the cloud on your own saves them to your relays in Zap Cooking’s format. Details only Zap Cooking uses stay in the draft, and one that updates a recipe you already published says to finish it there.
 - **Room above the relay list on your Profile tab.** The line saying where the list came from sat against the box.
+- **A wallet connection is no longer called a private key.** Some apps write the connection’s own key as an nsec, and the card took it for yours.
 
 ### Removed
 - **Developer tools: Reply to any event.** Paste a link to the post into a note and tap Reply instead. The kind selector still sends a reply as kind 1 or 1111.

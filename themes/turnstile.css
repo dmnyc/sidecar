@@ -189,6 +189,7 @@
 [data-theme="turnstile"] .avatar:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .aa-avatar:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .acct-av:not(.theme-card):not(.theme-card *),
+[data-theme="turnstile"] .secret-icon:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .switch-row-av:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .notif-modal-av:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .add-account-badge:not(.theme-card):not(.theme-card *),
