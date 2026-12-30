@@ -23,6 +23,9 @@ has entries, and that heading becomes the version heading when the release is cu
 ### Fixed
 - **Recipe and article drafts from Zap Cooking show in Saved drafts.** They were counted as kinds Sidecar doesn’t draft. They open in the recipe or article form now, and the cloud on your own saves them to your relays in Zap Cooking’s format. Details only Zap Cooking uses stay in the draft, and one that updates a recipe you already published says to finish it there.
 - **Room above the relay list on your Profile tab.** The line saying where the list came from sat against the box.
+- **The panel works better from the keyboard.** An approval takes focus when it appears, so Tab goes to its buttons and not to the panel behind it. Escape closes a sheet, and Tab stays inside it.
+- **A new note is ready to type in.** The cursor is there when the note opens, after a mention or above a quoted post.
+- **Sidecar says so when something didn’t work.** If a lock, a setting or an action in the panel fails, it tells you, and shows what is really set.
 
 ### Removed
 - **Developer tools: Reply to any event.** Paste a link to the post into a note and tap Reply instead. The kind selector still sends a reply as kind 1 or 1111.
