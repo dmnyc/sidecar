@@ -3527,7 +3527,7 @@
     renderThumbs();
     paintCount();
     document.dispatchEvent(new CustomEvent('sidecar-slot')); // a reload on the poll lights Poll
-    editorApi.focus();
+    editorApi.focusToWrite();
     // Memeify takes focus from the editor when the panel's Expand handed it over.
     openHandedMemeify(saved);
 

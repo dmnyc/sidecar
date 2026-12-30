@@ -21830,7 +21830,8 @@
         err.replaceChildren(...window.SidecarCore.uploadErrorParts(pendingUploadError));
         pendingUploadError = null;
       }
-      editor.focus();
+      focusNote = () => mentionEditor.focusToWrite();
+      focusNote();
     }
 
     let lastPublishReport = null; // the relays that accepted the last publish, from doPublish
@@ -22075,6 +22076,7 @@
     // fresh note, and the note in progress is set aside under Saved drafts, where the
     // folder in the corner leads back to it. A draft holding nothing but an older quote
     // has nothing to keep, and the new quote simply takes its place.
+    let focusNote = null;
     let setAside = false;
     if (hasSaved && !replyTo && quoteFrom(initialText)) {
       if (draftHasWork(saved)) {
@@ -22163,6 +22165,9 @@
         }
       }
     );
+    // Again now the sheet is on screen: the first one, drawn while it was hidden, does nothing.
+    // Not under the Saved drafts list, and there is no note yet under "Resume your draft?".
+    if (focusNote && !(opts && opts.showDrafts)) focusNote();
   }
 
   // ---- edit profile (full-panel overlay) ----
