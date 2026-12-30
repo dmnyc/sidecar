@@ -59,6 +59,14 @@
     return zero ? String(c - zero) : d;
   }).trim().replace(/[.,\u066b]\d{1,2}$/, '').replace(/[^0-9]/g, '');
 
+  // What a paste or a drop has to be, as in sidepanel.js: an amount, not a line of text with one in it.
+  const AMOUNT_TEXT = /^₿?\s?(?:\p{Nd}+|\p{Nd}{1,3}(?:[.,'\u2019 \u00a0\u202f\u2009\u066c]\p{Nd}{3})+|\p{Nd}{1,2}(?:,\p{Nd}{2})+,\p{Nd}{3})(?:[.,\u066b]\p{Nd}{1,2}|\s?sats?)?$/iu;
+  els.budgetAmount.addEventListener('beforeinput', (e) => {
+    if (!/^insertFrom(?:Paste|Drop)/.test(e.inputType)) return;
+    const text = e.data != null ? e.data : e.dataTransfer ? e.dataTransfer.getData('text/plain') : null;
+    if (text != null && !AMOUNT_TEXT.test(text.trim())) e.preventDefault();
+  });
+
   // Same transport, same reason as sidepanel.js — see the long note on bg() there (#224).
   // A promise with no reject path plus an MV3 worker that dies at ~30s idle means a
   // request caught by the teardown never settles.

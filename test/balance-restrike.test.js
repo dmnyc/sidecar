@@ -70,6 +70,8 @@ function run(pubkey) {
       + lift(/  const BALANCE_SLOT = 'wallet';\n/, 'BALANCE_SLOT')
       + lift(/  function forgetBalancePaint\(slot\) \{[\s\S]*?\n  \}\n/, 'forgetBalancePaint')
       + lift(/  function splitGlyphs\(el, text, strike\) \{[\s\S]*?\n  \}\n/, 'splitGlyphs')
+      + lift(/  const figures = new WeakMap\(\);[^\n]*\n/, 'figures')
+      + ['showsFigure', 'setFigure', 'paintFigure', 'fitForm', 'titleFigure', 'figureFits'].map((n) => lift(new RegExp('  function ' + n + '\\([\\s\\S]*?\\n  \\}\\n'), n)).join('')
       + lift(/  function paintBalanceEl\(el, parts, symClass\) \{[\s\S]*?\n  \}\n/, 'paintBalanceEl'),
     ctx
   );
@@ -218,7 +220,7 @@ test('an approval settling does not rebuild a still-valid wallet view', () => {
   // (switchToPubkey, detach), and the connect screen has no balance node to patch.
   assert.match(branch[1], /walletRenderedFor === state\.activePubkey/,
     'a changed account must still force a full rebuild');
-  assert.match(branch[1], /querySelector\('\.wallet-balance'\)/,
+  assert.match(branch[1], /querySelector\('\.wallet-card \.wallet-balance'\)/,
     'the connect screen has nothing to patch and must still rebuild');
   assert.match(branch[1], /refreshWalletBalance\(\);\s*\n\s*refreshTransactionList\(\);/,
     'the reusable path should use the targeted helpers, not a rebuild');

@@ -72,7 +72,9 @@ async function openChart(x) {
   await x.evaluate(answerPrices);
   await x.message({ type: 'SIDECAR_SET_NWC', pubkey: x.me, connection: 'nostr+walletconnect://' + 'ab'.repeat(32) + '?relay=' + encodeURIComponent(x.relay.url) + '&secret=' + 'cd'.repeat(32) });
   await x.evaluate(`document.querySelector('.tab[data-tab="wallet"]').click()`);
-  await x.waitFor(`!!document.querySelector('.wallet-chart-btn')`, 15000);
+  // Tall enough for the full card: slim, it has no chart.
+  await x.screenshot('/dev/null', { width: 360, height: 900 });
+  await x.waitFor(`(document.querySelector('.wallet-chart-btn') || {}).offsetParent`, 15000);
   await x.evaluate(`document.querySelector('.wallet-chart-btn').click()`);
   await x.waitFor(`!!document.querySelector('.wallet-chart-sats')`, 15000);
   await sleep(400); // the slot's open transition

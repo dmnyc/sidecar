@@ -328,18 +328,6 @@
      never reach a neighbor's face (test/theme-glyph-shadows.test.js). */
   text-shadow: 0 0 18px rgba(255, 120, 70, 0.35);
 }
-/* The compact card carries the same staff at its smaller figure:
-   lines 5.5px apart in a 22px staff, and the same band behind each digit, in the color
-   of the surface the figure sits on so the band cannot show. */
-[data-theme="jazz-age"] .wallet-card.compact .wallet-balance {
-  padding: 0 0.5em;
-  background:
-    linear-gradient(rgba(243, 231, 207, 0.55), rgba(243, 231, 207, 0.55)) left center / 1.5px 22px no-repeat,
-    linear-gradient(rgba(243, 231, 207, 0.55), rgba(243, 231, 207, 0.55)) right 4px center / 1.5px 22px no-repeat,
-    linear-gradient(rgba(243, 231, 207, 0.55), rgba(243, 231, 207, 0.55)) right center / 2.5px 22px no-repeat,
-    repeating-linear-gradient(180deg, rgba(243, 231, 207, 0.38) 0 1px, transparent 1px 5.25px) center / 100% 22px no-repeat;
-}
-
 /* THE NEW BALANCE IS PLAYED: each digit jumps and lands, one after another, like notes
    on the staff. Only on an arrival (.bal-in, the strike contract in splitGlyphs). */
 @keyframes jazz-age-play {

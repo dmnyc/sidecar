@@ -496,18 +496,6 @@
   padding: 1.05em 0.85em;
   margin: calc(6px - 1.05em) -0.85em calc(4px - 1.05em);
 }
-/* The collapsed card sets `margin: 0` on the figure from a three-class selector,
-   which outranks the two-part one above and dropped the compensation while
-   keeping the padding — 50px of it, so the sticky header stood half again as tall
-   as every other theme's. The padding has to stay (it is what keeps the mask from
-   shearing the bloom, and it is em-based so it shrinks with the 24px figure), so
-   the compensation is restated here at a specificity that wins. Cancels exactly:
-   24px line + 2 x 1.05em padding - 2 x 1.05em margin = 24px, which is what the
-   other themes get from margin: 0 and no padding. */
-[data-theme="nixie"] .wallet-card.compact .wallet-balance {
-  margin: -1.05em -0.85em;
-}
-
 /* Hiding balances swaps the figure for four discs (.balances-hidden in
    styles.css: the element goes visibility: hidden and its ::after comes back
    visible carrying '••••'). Those discs are still the tube's output, so they

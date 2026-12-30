@@ -173,9 +173,6 @@
 [data-theme="turnstile"] .relax-status-x:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .nip65-dot:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .relay-check-dot:not(.theme-card):not(.theme-card *),
-[data-theme="turnstile"] .wallet-units-btn:not(.theme-card):not(.theme-card *),
-[data-theme="turnstile"] .wallet-chart-btn:not(.theme-card):not(.theme-card *),
-[data-theme="turnstile"] .account-wallet-btn:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .npub-qr-face:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .sk-avatar:not(.theme-card):not(.theme-card *),
 [data-theme="turnstile"] .profile-avatar:not(.theme-card):not(.theme-card *),
@@ -615,7 +612,6 @@
 [data-theme="turnstile"] .wallet-card .wallet-units-btn,
 [data-theme="turnstile"] .wallet-card .wallet-chart-btn {
   color: #F1EBDA;
-  border-color: rgba(241, 235, 218, 0.5);
 }
 /* The price chart is drawn in the theme's inks, so inside the red tablet it hangs on a
    white enamel plate of its own. */
@@ -630,7 +626,10 @@
 /* The plate has an edge, so it keeps the full clearance above the corner buttons that the
    shared chart gives up to its sats line: the line goes on the plate, and the card grows. */
 [data-theme="turnstile"] .wallet-card.chart-open:not(.compact) .wallet-chart-slot { margin-bottom: 30px; }
-[data-theme="turnstile"] .wallet-card.compact .wallet-balance { font-size: 29px; }
+[data-theme="turnstile"] .wallet-card.compact .wallet-bal-label { display: none; }
+[data-theme="turnstile"] .wallet-card .wallet-slim { color: #F1EBDA; }
+[data-theme="turnstile"] .wallet-card .wallet-mini { color: #F1EBDA; background: rgba(0, 0, 0, 0.35); }
+[data-theme="turnstile"] .wallet-card .wallet-mini:hover { background: rgba(0, 0, 0, 0.55); }
 
 /* The hidden-balance discs, in the mosaic cream. */
 [data-theme="turnstile"] .balances-hidden .wallet-balance::after { color: #F1EBDA; }

@@ -12,6 +12,11 @@ const { pretendWallet, invoice } = require('./helpers/wallet.js');
 
 const PASTES = [['5,000', '5000'], ['12.50', '12'], ['12,500 sats', '12500'], ['1.000', '1000'], ['-5', '5'], ['٢٥٠', '250'], ['۲۵۰', '250'], ['२५०', '250'], ['๒๕๐', '250'], ['abc', ''], ['12500', '12500']];
 
+// Pasted or dropped, it has to be an amount: a line of text with a number in it is refused whole.
+const TAKEN = ['5,000', '12.50', '12,500 sats', '21 sats', '₿5,000', '1.000', '1 000', '1,00,000', '٢٥٠', ' 12500 '];
+const REFUSED = ['pasting a line of test enters 1 number', 'Ep. 042', 'abc', '-5', '3 people', '12:30', 'lnbc210n1abc', '1.2.3', '555-1234', 'https://a.example/7', '1.00 or 2'];
+const pastes = (field) => `(${JSON.stringify([TAKEN, REFUSED])}).map((l) => l.filter((data) => ['insertFromPaste', 'insertFromDrop'].every((inputType) => ${field}.dispatchEvent(new InputEvent('beforeinput', { inputType, data, bubbles: true, cancelable: true })))))`;
+
 test('no page Sidecar ships has a type="number" field', () => {
   const root = path.join(__dirname, '..');
   const files = fs.readdirSync(root).filter((f) => /\.(html|js)$/.test(f) && f !== 'nostr-tools.js');
@@ -54,6 +59,17 @@ test('the daily budget, in the panel and the approval window: the wheel leaves i
         await s.cdp('Input.insertText', { text: put });
         assert.equal(await value(), kept, url + ': ' + put);
       }
+      assert.deepEqual(await s.evaluate(pastes(`document.getElementById('${field}')`)), [TAKEN, []], url);
+      // And for real, by a drop, which leaves what was typed alone.
+      const drop = async (text) => {
+        // Where the field is now: the card can still be settling, and a drop beside it proves nothing.
+        const [cx, cy] = await s.evaluate(`(() => { window.__dropped = 0; const e = document.getElementById('${field}'); e.addEventListener('drop', () => { window.__dropped++; }, { once: true }); e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; })()`);
+        const data = { items: [{ mimeType: 'text/plain', data: text }], dragOperationsMask: 1 }; for (const type of ['dragEnter', 'dragOver', 'drop']) await s.cdp('Input.dispatchDragEvent', { type, x: cx, y: cy, data }); await sleep(200);
+        assert.equal(await s.evaluate('window.__dropped'), 1, url + ': the drop missed the field');
+      };
+      await drop('a line with 3 in it'); assert.equal(await value(), '12500', url + ': dropped text');
+      await s.evaluate(`document.getElementById('${field}').value = ''`);
+      await drop('7,000'); assert.equal(await value(), '7000', url + ': dropped amount');
       if (process.env.SIDECAR_SHOT_DIR && url === 'prompt.html') fs.writeFileSync(path.join(process.env.SIDECAR_SHOT_DIR, 'budget.png'), Buffer.from((await s.cdp('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
     }
     await x.evaluate(`document.getElementById('approval-reject').click()`);
@@ -68,6 +84,7 @@ test('the daily budget, in the panel and the approval window: the wheel leaves i
         await s.cdp('Input.insertText', { text: put });
         assert.equal(await s.evaluate(`${find}.value`), kept, name + ': ' + put);
       }
+      assert.deepEqual(await s.evaluate(pastes(find)), [TAKEN, []], name);
     };
     await x.ok({ type: 'SIDECAR_SET_BUDGET', host: 'one.test', budgetSats: 900, perPaymentSats: 0 });
     await s.evaluate(`document.getElementById('settings-btn').click()`);

@@ -1,0 +1,26 @@
+/* SOMETHING ON ITS WAY, one look for all of it: a flat shape in the theme's own muted ink,
+   pulsing where the thing will be. .sk is a block of a page, sized by whoever draws it;
+   .wait-bar is a figure or a word in place, over its own "…", so it holds the line its text
+   will take and nothing moves when that arrives. It waits a moment before it shows, so a
+   quick answer does not blink.
+   Sidecar and Coaster load this same file. Change it in Sidecar, then copy it to Coaster. */
+.sk::before, .wait-bar::before {
+  background: color-mix(in srgb, var(--muted) 40%, transparent);
+  opacity: 0; animation: balance-pulse 1.2s ease-in-out 0.15s infinite;
+}
+/* Solid under its pulse, so neither the page's pattern nor the banner shows through. */
+.sk { position: relative; overflow: hidden; border-radius: 8px; background: var(--bg); }
+.sk::before { content: ''; position: absolute; inset: 0; }
+/* Doubled, to outrank a rule like .profile-stat strong and keep the "…" out of sight. */
+.wait-bar.wait-bar {
+  position: relative; display: inline-block; width: 28px; max-width: 100%;
+  color: transparent; -webkit-text-fill-color: transparent;
+}
+.wait-bar::before {
+  content: ''; position: absolute; inset-inline: 0; top: calc(50% - 4.5px); height: 9px; border-radius: 5px;
+}
+/* Still, with reduced motion: the shapes alone say it. */
+@media (prefers-reduced-motion: reduce) {
+  .sk::before, .wait-bar::before { animation: none; opacity: 0.7; }
+}
+@keyframes balance-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }

@@ -34,7 +34,7 @@ function harness({ joke = false } = {}) {
   const reset = { removed: false, remove() { this.removed = true; } };
   const ctx = {
     document: {
-      querySelector: (sel) => (sel === '.wallet-unit' ? unit : sel === '.wallet-balance' ? {} : null),
+      querySelector: (sel) => (sel === '.wallet-unit' ? unit : sel === '.wallet-card .wallet-balance' ? {} : null),
       querySelectorAll: (sel) => (sel === '.wallet-reset' ? [reset] : []),
     },
     btcJokeShowing: () => joke,

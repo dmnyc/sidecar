@@ -590,6 +590,7 @@
     if (!validThemes.includes(themeName)) themeName = 'speakeasy'; // default
 
     document.documentElement.setAttribute('data-theme', themeName);
+    fitFigures();
     swapLogos(themeName);
     // Placeholders already on screen keep whatever cut they were built with, so they
     // are re-pointed here — the attribute above has to be set first, since avatarPhSrc
@@ -1505,12 +1506,25 @@
   // the card resizes the layout, and a scrollTop threshold would feed that change
   // back into itself and flip the state every frame. The sentinel sits above the
   // card, so the card's resize never moves it — no feedback loop, no flicker.
-  let walletCardObserver = null;
+  //
+  // It is slim at the top too when the panel leaves this tab little room, as the player does
+  // with its picture large: full, the card would hold nearly half of what is left. Slim, it is
+  // the home screen's wallet row (balance, eye, Send, Receive), so at the top the large Send
+  // and Receive step aside. A tap on it opens the full card, until you scroll on or the room
+  // changes. The scroller's height decides, which the card's own size never alters, so this
+  // cannot feed back either.
+  const WALLET_CARD_ROOM = 440; // the card, Send and Receive, the address and a first transaction
+  const walletCardTight = () => {
+    const root = document.querySelector('.content');
+    return !!root && root.clientHeight > 0 && root.clientHeight < WALLET_CARD_ROOM;
+  };
+  let walletCardObserver = null, walletRoomObserver = null;
   // Re-measures the collapse delta after something changes the card's expanded height
   // (opening/closing the price chart). Set by observeWalletCard; null when no card.
   let remeasureWalletCard = null;
   function observeWalletCard(card, sentinel, spacer) {
     if (walletCardObserver) { walletCardObserver.disconnect(); walletCardObserver = null; }
+    if (walletRoomObserver) { walletRoomObserver.disconnect(); walletRoomObserver = null; }
     remeasureWalletCard = null;
     const root = document.querySelector('.content');
     if (!root || !('IntersectionObserver' in window)) return;
@@ -1525,28 +1539,52 @@
       // chart makes the card taller, and a stale delta would under-compensate the
       // spacer (the page would jump on the next collapse). remeasure() recomputes it.
       let delta = 0;
+      let away = false, tight = walletCardTight(), opened = false;
+      // The spacer stands in only for height the page had: a card that was slim at the top lost none.
+      const paint = () => {
+        const slim = tight && !opened;
+        card.classList.toggle('compact', away || slim);
+        card.classList.toggle('tight', slim);
+        if (spacer) spacer.style.height = away && !slim ? delta + 'px' : '0px';
+        fitFigures(); // the figure is a different size now
+      };
       const wasCompact = () => card.classList.contains('compact');
       const measure = () => {
         const restore = wasCompact();
+        card.classList.add('measuring'); // the sizes it ends at, not where an ease starts from
         card.classList.remove('compact');
         const expandedH = card.offsetHeight;
         card.classList.add('compact');
         const compactH = card.offsetHeight;
         card.classList.toggle('compact', restore);
         delta = Math.max(0, expandedH - compactH);
-        if (spacer) spacer.style.height = restore ? delta + 'px' : '0px';
+        void card.offsetHeight;
+        card.classList.remove('measuring');
+        paint();
       };
       measure();
       remeasureWalletCard = measure;
       walletCardObserver = new IntersectionObserver(
         (entries) => {
-          const compact = !entries[0].isIntersecting;
-          card.classList.toggle('compact', compact);
-          if (spacer) spacer.style.height = compact ? delta + 'px' : '0px';
+          const was = away;
+          away = !entries[entries.length - 1].isIntersecting;
+          if (was && !away) opened = false;
+          paint();
         },
         { root, rootMargin: '48px 0px 0px 0px', threshold: 0 }
       );
       walletCardObserver.observe(sentinel);
+      walletRoomObserver = new ResizeObserver(() => {
+        if (!root.clientHeight || walletCardTight() === tight) return;
+        tight = !tight; opened = false;
+        paint();
+      });
+      walletRoomObserver.observe(root);
+      card.addEventListener('click', (e) => {
+        if (away || !card.classList.contains('tight') || e.target.closest('button')) return;
+        opened = true;
+        paint();
+      });
     });
   }
 
@@ -2215,7 +2253,7 @@
         // the same reasons, using the same two targeted helpers.
         const reusable = opts && opts.keepWallet
           && walletRenderedFor === state.activePubkey
-          && document.querySelector('.wallet-balance');
+          && document.querySelector('.wallet-card .wallet-balance');
         if (reusable) {
           refreshWalletBalance();
           refreshTransactionList();
@@ -5919,6 +5957,7 @@
       // wallet disconnected on the Wallet tab still read "Connected" here until
       // some unrelated action re-rendered the panel.
       else if (name === 'accounts') { renderMain(); revealActiveAccount(); }
+      fitFigures();
       accountWallet.check();
     });
   });
@@ -14561,6 +14600,7 @@
   // balance (which opens the Wallet tab), the eye, Send and Receive. Only for an account with a
   // wallet.
   function accountWalletLine(pubkey) {
+    // Plain, in the interface's own face: this one is for reading, and the Wallet tab for the show.
     const amt = h('span', { className: 'account-wallet-amt' });
     const unit = h('span', { className: 'account-wallet-unit' });
     const open = h('button', { type: 'button', className: 'account-wallet-open', title: t('Open wallet') }, [amt, unit]);
@@ -14576,9 +14616,11 @@
     };
     const line = h('div', { className: 'account-wallet' }, [
       open,
-      button('wallet-eye', hideBalances ? 'eye-off' : 'eye', hideBalances ? t('Show balances') : t('Hide balances'), onBalanceEye),
-      button('account-wallet-btn', 'arrow-up-right', t('Send'), () => sendModal()),
-      button('account-wallet-btn', 'arrow-down-left', t('Receive'), () => receiveModal()),
+      h('div', { className: 'wallet-minis' }, [
+        button('wallet-eye', hideBalances ? 'eye-off' : 'eye', hideBalances ? t('Show balances') : t('Hide balances'), onBalanceEye),
+        button('account-wallet-btn', 'arrow-up-right', t('Send'), () => sendModal()),
+        button('account-wallet-btn', 'arrow-down-left', t('Receive'), () => receiveModal()),
+      ]),
     ]);
     line.setAttribute('role', 'group');
     line.setAttribute('aria-label', t('Wallet'));
@@ -14588,16 +14630,18 @@
     let reading = false;
     const current = () => line.isConnected && !!state && state.activePubkey === pubkey;
     const paint = () => {
-      line.hidden = !(walletCard && accountHasWallet.get(pubkey));
+      // Before it has been asked here, what came with the accounts: the row does not wait to be told.
+      const has = accountHasWallet.has(pubkey) ? accountHasWallet.get(pubkey) : !!state && state.activePubkey === pubkey && state.hasWallet;
+      line.hidden = !(walletCard && has);
       const sats = balanceCache && balanceCache.pubkey === pubkey ? balanceCache.sats : null;
       const parts = denomParts(sats);
-      setWaiting(amt, sats == null ? (asked ? '—' : '…') : parts.sym + parts.text, sats == null && !asked);
-      unit.textContent = sats == null ? '' : parts.unit;
+      paintPlainFigure(amt, unit, parts, !asked);
     };
     // Read when there is nothing in hand, or it is a minute old. A wallet that wakes
     // a phone for every request is not asked from here at all; the Wallet tab asks it.
     const check = async () => {
       if (!current() || state.locked) return;
+      paint(); // in the page now, so it can be measured, and seen to arrive
       try { accountHasWallet.set(pubkey, !!(await call({ type: 'SIDECAR_HAS_NWC' })).has); } catch (_) {}
       if (!current()) return;
       paint();
@@ -14612,6 +14656,7 @@
       asked = true;
       if (current()) paint();
     };
+    watchFigureRoom(line);
     accountWallet = { paint: () => { if (current()) paint(); }, check };
     paint();
     setTimeout(check); // once the line is in the page
@@ -15165,7 +15210,7 @@
 
 
   // A VALUE THAT IS WAITING ON THE NETWORK: a bar pulses over its "…" for as long as it is
-  // (.wait-bar in styles.css). One writer for both states, so a value that lands cannot keep
+  // (.wait-bar in waiting.css). One writer for both states, so a value that lands cannot keep
   // pulsing.
   function setWaiting(el, text, waiting) {
     el.textContent = text;
@@ -22079,10 +22124,17 @@
   function autosizeTextarea(el) {
     el.classList.add('autosize');
     const fit = () => {
+      el.style.overflowY = 'hidden'; // a scrollbar would narrow the text while it is measured
       el.style.height = 'auto';
-      el.style.height = el.scrollHeight + 'px';
+      el.style.height = el.scrollHeight + el.offsetHeight - el.clientHeight + 'px'; // and its border
+      // Its new height can give the sheet a scrollbar, and the narrower box one more line.
+      if (el.scrollHeight > el.clientHeight) el.style.height = el.scrollHeight + el.offsetHeight - el.clientHeight + 'px';
+      el.style.overflowY = '';
     };
     el.addEventListener('input', fit);
+    // A narrower panel wraps the same words onto more lines.
+    let width = 0;
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (el.offsetWidth !== width) { width = el.offsetWidth; fit(); } }).observe(el);
     // Size now if the element is already in the document. A detached textarea
     // has no layout and scrollHeight reads 0 — sizing it then collapses the
     // field back to its minimum, which is exactly the long-existing-bio case
@@ -29240,16 +29292,35 @@
     // wrong typeface where the figure should be. periodcentered is in the font, sits
     // at mid height, and reads as three unlit tubes waiting for a number.
     if (sats == null) return { text: '···', unit: 'sats', sym: '', sats: null };
-    if (denom === 'btc') return { text: fmtBtc(sats), unit: 'BTC', sym: '', sats };
+    if (denom === 'btc') return { text: fmtBtc(sats), unit: 'BTC', sym: '', sats, short: () => shortBtc(sats) };
     if (denom === 'fiat') {
       const p = priceCache.price;
       if (priceCache.currency === fiatCurrency.toUpperCase() && p != null) {
         const { sym, num } = fmtFiatParts((sats / 1e8) * p, fiatCurrency);
-        return { text: num, unit: fiatCurrency.toUpperCase(), sym, sats };
+        return { text: num, unit: fiatCurrency.toUpperCase(), sym, sats, short: () => shortNumber((sats / 1e8) * p) };
       }
       return { text: fmtSats(sats), unit: 'sats', sym: '', sats }; // no rate yet — don't guess
     }
-    return { text: fmtSats(sats), unit: 'sats', sym: '', sats };
+    return { text: fmtSats(sats), unit: 'sats', sym: '', sats, short: () => shortNumber(sats) };
+  }
+
+  // A FIGURE TOO LONG FOR ITS LINE IS SHORTENED: 1.23M, in the language's own short form, and
+  // rounded down, so it never says there is more than there is. Each of these lists the forms to
+  // try, longest first. A form is in pieces, because the letters of a short form have to stay
+  // together (Arabic joins them) where digits are split.
+  function shortNumber(value) {
+    const parts = new Intl.NumberFormat(I18N.numberLocale(), { notation: 'compact', maximumFractionDigits: 2, roundingMode: 'trunc' }).formatToParts(value);
+    const word = parts.filter((p) => p.type === 'compact').map((p) => p.value).join('');
+    if (!word) return []; // too small to have one
+    const digits = Array.from(parts.filter((p) => p.type !== 'compact' && p.type !== 'literal').map((p) => p.value).join(''));
+    // The figure is laid out left to right; a word that reads the other way follows it on the left.
+    if (/\p{Script=Arabic}|\p{Script=Hebrew}/u.test(word)) return [[word + '\u00a0', ...digits]];
+    return [[...digits, (parts.some((p) => p.type === 'literal') ? '\u00a0' : '') + word]];
+  }
+  // From one bitcoin up, fewer places first. Under one, every place counts.
+  function shortBtc(sats) {
+    if (sats < 1e8) return [];
+    return [4, 2].map((n) => Array.from((Math.floor(sats / 10 ** (8 - n)) / 10 ** n).toFixed(n))).concat(shortNumber(sats / 1e8));
   }
 
   // Ragged per-glyph timing. Deterministic and keyed
@@ -29328,7 +29399,7 @@
     // and a card still loading shows the '···' placeholder. Without that check, a figure
     // that went to a placeholder and back to the SAME balance would match the
     // record and never be repainted.
-    if (prev === key && el.textContent === (parts.sym || '') + parts.text) return;
+    if (prev === key && showsFigure(el, parts)) return;
 
     // The figure is always split (see splitGlyphs below for the class contract),
     // so a denomination toggle re-deals Cast Iron's dice even when it does not
@@ -29350,9 +29421,109 @@
     // against sym + text, and with the symbol never surviving that could not be true
     // in fiat — so the guard never fired there, and every repaint rebuilt the figure,
     // which is exactly the mid-animation teardown the guard exists to prevent.
-    splitGlyphs(el, parts.text, () => animate);
+    paintFigure(el, parts, symClass, () => animate);
+  }
+
+  // What each figure on screen was asked to say, and what it shows: the whole amount, or its
+  // short form where the whole one does not fit on the line.
+  const figures = new WeakMap(); // el -> { parts, symClass, shown, short, title }
+  function showsFigure(el, parts) {
+    const full = (parts.sym || '') + parts.text;
+    if (el.textContent === full) return true;
+    const f = figures.get(el);
+    return !!f && f.short && f.shown === el.textContent && (f.parts.sym || '') + f.parts.text === full;
+  }
+
+  // A balance in a row: the account card's, and the wallet card's when slim. In the interface's own
+  // face, which reads best at that size; the theme's numerals are for the full card. The unit goes
+  // in first, since the amount is measured beside it. A currency has its symbol already.
+  function paintPlainFigure(amt, unit, parts, waiting) {
+    unit.textContent = parts.sats == null || parts.sym ? '' : parts.unit;
+    if (parts.sats == null) { setWaiting(amt, waiting ? '…' : '—', waiting); return; }
+    amt.classList.remove('wait-bar');
+    if (showsFigure(amt, parts)) fitFigures(); else paintFigure(amt, parts);
+  }
+  function paintSlimWallet() {
+    const card = document.querySelector('.wallet-card');
+    if (!card) return;
+    const sats = balanceCache && balanceCache.pubkey === (state && state.activePubkey) ? balanceCache.sats : null;
+    paintPlainFigure(card.querySelector('.account-wallet-amt'), card.querySelector('.account-wallet-unit'),
+      denomParts(sats), card.querySelector('.wallet-balance').classList.contains('loading'));
+  }
+
+  // Split into the theme's glyphs, or as plain text for a figure with no `symClass` (paintPlainFigure).
+  function setFigure(el, parts, symClass, glyphs, animate) {
+    if (!symClass) { el.textContent = (parts.sym || '') + (glyphs ? glyphs.join('') : parts.text); return; }
+    splitGlyphs(el, glyphs || parts.text, animate);
     if (parts.sym) el.prepend(h('span', { className: symClass, textContent: parts.sym }));
   }
+  function paintFigure(el, parts, symClass, animate) {
+    const { glyphs, small } = fitForm(el, parts, symClass);
+    if (el.classList) el.classList.toggle('fig-small', small);
+    setFigure(el, parts, symClass, glyphs, animate);
+    const was = figures.get(el);
+    const f = { parts, symClass, shown: el.textContent, short: !!glyphs, small, title: was ? was.title : el.title || '' };
+    figures.set(el, f);
+    titleFigure(el, f);
+  }
+
+  // The whole amount if it fits, then the whole amount a size smaller (the rows have one, .fig-small),
+  // then the longest short form that does. `glyphs` is null for the whole amount.
+  function fitForm(el, parts, symClass) {
+    const whole = { glyphs: null, small: false };
+    if (!parts.short || figureFits(el, parts, symClass)) return whole;
+    if (figureFits(el, parts, symClass, null, true)) return { glyphs: null, small: true };
+    const forms = parts.short();
+    const glyphs = forms.find((form) => figureFits(el, parts, symClass, form)) || forms.pop();
+    return glyphs ? { glyphs, small: !figureFits(el, parts, symClass, glyphs) } : { glyphs: null, small: true };
+  }
+
+  // Shortened, it gives the exact amount on hover. Never while balances are hidden.
+  function titleFigure(el, f) {
+    el.title = f.short && !hideBalances ? (f.parts.sym || '') + f.parts.text + ' ' + f.parts.unit : f.title;
+  }
+
+  // Would the whole amount (or one shorter form of it) fit on the line? Measured on a copy beside
+  // it, so what is showing (and the arrival it may be in the middle of) is left alone. Yes when it is not on screen to measure.
+  function figureFits(el, parts, symClass, form, small) {
+    const box = el.closest && el.closest('.account-wallet, .wallet-card');
+    if (!box || !box.clientWidth) return true;
+    if (symClass && box.classList.contains('compact')) return true; // the slim card shows its own (paintSlimWallet)
+    const copy = el.cloneNode(false);
+    copy.classList.toggle('fig-small', !!small);
+    setFigure(copy, parts, symClass, form, () => false);
+    copy.style.cssText = 'position:absolute;visibility:hidden;width:max-content;max-width:none;height:auto;white-space:nowrap;animation:none;transition:none';
+    el.parentElement.append(copy);
+    const px = (node, ...names) => { const s = getComputedStyle(node); return names.reduce((n, name) => n + (parseFloat(s[name]) || 0), 0); };
+    // Nixie pads the figure for its glow and gives it back in negative margins; an `auto` margin is no width.
+    const width = copy.getBoundingClientRect().width + Math.min(0, px(copy, 'marginLeft', 'marginRight'));
+    copy.remove();
+    let room = box.clientWidth - px(box, 'paddingLeft', 'paddingRight');
+    const minis = box.querySelector('.wallet-minis');
+    if (minis && minis.offsetWidth) room -= minis.offsetWidth + (px(box, 'columnGap') || 0);
+    const unit = box.querySelector('.account-wallet-unit');
+    if (unit && unit.offsetWidth) room -= unit.offsetWidth + 4;
+    return width <= room - 2; // clear of the edge, whatever the rounding
+  }
+
+  // Ask again of every figure showing: the room, the face or the size changed.
+  function fitFigures() {
+    document.querySelectorAll('.wallet-balance, .account-wallet-amt').forEach((el) => {
+      const f = figures.get(el);
+      if (!f || el.textContent !== f.shown) return; // a placeholder, or the Bitcoin-only line
+      const box = el.closest('.account-wallet, .wallet-card');
+      if (box && !box.clientWidth) return titleFigure(el, f); // in a tab that is not showing: asked again when it is
+      const { glyphs, small } = fitForm(el, f.parts, f.symClass);
+      if (small === f.small && (f.parts.sym || '') + (glyphs ? glyphs.join('') : f.parts.text) === f.shown) return titleFigure(el, f); // hiding balances changes what it may say
+      // Built off screen, the figure may be arriving as its room is first known: it still does.
+      const arriving = el.getAnimations({ subtree: true }).some((a) => a.playState === 'running');
+      paintFigure(el, f.parts, f.symClass, () => arriving);
+    });
+  }
+  // The next frame, not this one: a figure that changes length can change the height being observed.
+  const figureRoomObserver = 'ResizeObserver' in window ? new ResizeObserver(() => requestAnimationFrame(fitFigures)) : null;
+  const watchFigureRoom = (box) => { if (figureRoomObserver) figureRoomObserver.observe(box); };
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', fitFigures);
 
   // Build a figure one glyph at a time, so the active theme can style and animate
   // it in its own idiom — a nixie tube striking, a projector flickering, a
@@ -29686,7 +29857,7 @@
     const unit = document.querySelector('.wallet-unit');
     if (isBalanceErrorUnit(unit)) {
       delete unit.dataset.balanceError;
-      if (!btcJokeShowing(document.querySelector('.wallet-balance'))) unit.textContent = denomParts(sats).unit;
+      if (!btcJokeShowing(document.querySelector('.wallet-card .wallet-balance'))) unit.textContent = denomParts(sats).unit;
     }
     document.querySelectorAll('.wallet-reset').forEach((b) => b.remove());
   }
@@ -29756,7 +29927,8 @@
     const sats = balanceCache && balanceCache.pubkey === (state && state.activePubkey) ? balanceCache.sats : null;
     const parts = denomParts(sats);
     accountWallet.paint();
-    const cardBal = document.querySelector('.wallet-balance');
+    paintSlimWallet();
+    const cardBal = document.querySelector('.wallet-card .wallet-balance');
     if (btcJokeShowing(cardBal)) return; // the joke's own timer repaints the card
     paintBalanceEl(cardBal, parts, 'wallet-fiat-sym');
     const cardUnit = document.querySelector('.wallet-unit');
@@ -29777,6 +29949,7 @@
     // its paint record cleared or the reveal would repaint the same number and
     // suppress the strike. Harmless in the other five themes, which never strike.
     restrikeBalances();
+    fitFigures();
     const setEye = (btn) => { if (!btn) return; btn.innerHTML = ''; btn.appendChild(icon(hideBalances ? 'eye-off' : 'eye')); btn.title = hideBalances ? t('Show balances') : t('Hide balances'); btn.setAttribute('aria-label', btn.title); };
     document.querySelectorAll('.wallet-eye').forEach(setEye);
     const cb = $('hidebalance-toggle');
@@ -29932,6 +30105,16 @@
     const v = wholeNumber(el.value);
     if (v !== el.value) el.value = v;
   }, true);
+  // A PASTE OR A DROP HAS TO BE AN AMOUNT. "5,000", "12.50" and "21 sats" are; a line of text with a
+  // 3 in it is not, and is refused whole rather than read as 3.
+  const AMOUNT_TEXT = /^₿?\s?(?:\p{Nd}+|\p{Nd}{1,3}(?:[.,'\u2019 \u00a0\u202f\u2009\u066c]\p{Nd}{3})+|\p{Nd}{1,2}(?:,\p{Nd}{2})+,\p{Nd}{3})(?:[.,\u066b]\p{Nd}{1,2}|\s?sats?)?$/iu;
+  document.addEventListener('beforeinput', (e) => {
+    const el = e.target;
+    if (!el || el.tagName !== 'INPUT' || el.inputMode !== 'numeric') return;
+    if (!/^insertFrom(?:Paste|Drop)/.test(e.inputType)) return;
+    const text = e.data != null ? e.data : e.dataTransfer ? e.dataTransfer.getData('text/plain') : null;
+    if (text != null && !AMOUNT_TEXT.test(text.trim())) e.preventDefault();
+  }, true);
 
   // Shared sats cap + a numeric-only, capped amount input used by send/receive/zap.
   const MAX_SATS = 100000000; // 100M
@@ -29985,10 +30168,11 @@
         // the display back to sats while the user is reading BTC or fiat.
         const parts = denomParts(newSats);
         // Update wallet card balance in place (avoid full re-render)
-        const cardBal = document.querySelector('.wallet-balance');
+        const cardBal = document.querySelector('.wallet-card .wallet-balance');
         if (cardBal) { cardBal.classList.remove('loading'); paintBalanceEl(cardBal, parts, 'wallet-fiat-sym'); }
         const cardUnit = document.querySelector('.wallet-unit');
         if (cardUnit && !isBalanceErrorUnit(cardUnit)) cardUnit.textContent = parts.unit;
+        paintSlimWallet();
         // Glow pulse when balance increases
         if (prevSats != null && newSats > prevSats) {
           [cardBal].forEach((el) => {
@@ -30476,7 +30660,7 @@
     // Sentinel above the card; its visibility (not scrollTop) drives the collapse.
     const sentinel = h('div', { className: 'wallet-sentinel' });
     view.append(sentinel);
-    const card = h('div', { className: 'wallet-card' });
+    const card = h('div', { className: 'wallet-card' + (walletCardTight() ? ' compact tight' : '') });
     // When collapsed, tapping the card (outside its buttons) scrolls back to top.
     card.addEventListener('click', (e) => {
       if (card.classList.contains('compact') && !e.target.closest('button')) {
@@ -30590,8 +30774,24 @@
       }
       await paintChart();
     });
-    card.append(eye, refresh, h('div', { className: 'wallet-bal-label', textContent: t('Balance') }), bal, unit, chartSlot, chartBtn, units);
+    // Send and Receive for when the card is slim, as on the home screen's wallet row.
+    const mini = (iconName, label, onclick) => {
+      const b = h('button', { className: 'account-wallet-btn wallet-mini', title: label }, [icon(iconName)]);
+      b.setAttribute('aria-label', label);
+      b.addEventListener('click', onclick);
+      return b;
+    };
+    // One box, so they wrap together; it takes no part in the full card's layout.
+    const minis = h('div', { className: 'wallet-minis' }, [eye, mini('arrow-up-right', t('Send'), () => sendModal()), mini('arrow-down-left', t('Receive'), () => receiveModal())]);
+    // The balance for when the card is slim, as the account card shows it. A tap changes units here too.
+    const slimAmt = h('span', { className: 'account-wallet-amt', title: t('Tap to change units') });
+    slimAmt.addEventListener('click', (e) => { e.stopPropagation(); cycleDenom(); });
+    const slim = h('div', { className: 'wallet-slim' }, [slimAmt, h('span', { className: 'account-wallet-unit' })]);
+    card.append(slim, minis, refresh, h('div', { className: 'wallet-bal-label', textContent: t('Balance') }), bal, unit, chartSlot, chartBtn, units);
     view.append(card);
+    paintSlimWallet();
+    fitFigures(); // it could not be measured before it was in the page
+    watchFigureRoom(card);
 
     // Actions
     const actions = h('div', { className: 'wallet-actions' });
@@ -30799,6 +30999,7 @@
       }
     }
     bal.classList.remove('loading');
+    paintSlimWallet();
     // Attach the collapse observer only after the balance and transactions have
     // loaded — while content is still resizing, an active observer would cross the
     // collapse trigger repeatedly and flicker (worst on the loading "…" state).
@@ -32199,7 +32400,8 @@
       const amount = satsInput(tSec('Amount in sats'));
       amount.id = 'send-amount';
       amount.classList.add('hidden');
-      const comment = h('input', { className: 'send-comment', type: 'text', maxLength: 280 });
+      const comment = h('textarea', { className: 'send-comment', rows: 2, maxLength: 280 });
+      const fitComment = autosizeTextarea(comment);
       comment.id = 'send-comment';
       const commentLabel = h('label', { htmlFor: 'send-comment', textContent: tSec('Comment (optional)') });
       // Nothing to add a comment to until there is someone to pay.
@@ -32303,6 +32505,7 @@
         } else {
           comment.disabled = true;
           comment.value = '';
+          fitComment();
           comment.placeholder = tSec('This wallet does not accept comments');
         }
       }

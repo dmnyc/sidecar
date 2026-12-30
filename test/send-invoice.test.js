@@ -196,6 +196,7 @@ function openSheet({ now = SIGNED_AT + 10, payStore = {}, payInvoice } = {}) {
     // A pasted withdraw link is handed to Receive's Withdraw tab (see lnurl-withdraw.test.js).
     window: { SidecarLnurlWithdraw: WITHDRAW },
     receiveModal: (o) => handedOver.push(o),
+    autosizeTextarea: () => () => {}, // the comment box; test/send-balance.browser.test.js
   };
   withI18n(ctx); // the wallet's strings go through t(), tn() and tSec()
   vm.createContext(ctx);

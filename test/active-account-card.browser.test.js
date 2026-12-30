@@ -76,6 +76,8 @@ test('dropping beside the active account goes beside its whole card', opts, asyn
       const line = document.querySelector('.account-wallet').getBoundingClientRect();
       const kids = [...document.querySelector('.account-wallet').children].map((e) => e.getBoundingClientRect());
       const amt = document.querySelector('.account-wallet-amt').getBoundingClientRect(), open = document.querySelector('.account-wallet-open').getBoundingClientRect();
+      const minis = [...document.querySelectorAll('.account-wallet .wallet-minis > *')].map((e) => e.getBoundingClientRect());
+      if (new Set(minis.map((r) => Math.round(r.top + r.height / 2))).size !== 1) return 'the buttons came apart';
       const under = kids.some((a, i) => kids.some((b, j) => i < j && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1));
       if (under || innerWidth !== 300) return 'overlap ' + under + ' at ' + innerWidth;
       return Math.max(...kids.map((r) => Math.max(line.left - r.left, r.right - line.right)), open.left - amt.left, amt.right - open.right);

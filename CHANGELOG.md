@@ -18,11 +18,15 @@ has entries, and that heading becomes the version heading when the release is cu
 
 ### Changed
 - **A verified badge for confirmed Nostr addresses.** Once a domain confirms an address (NIP-05), a badge in your theme’s accent color follows it, where a green check did.
-- **A tidier Send sheet.** The field keeps its label and takes one line, so a pasted invoice no longer fills the sheet. The comment appears once there is someone to pay. (As in Coaster.)
+- **A tidier Send sheet.** The field keeps its label and takes one line, so a pasted invoice no longer fills the sheet. The comment appears once there is someone to pay, and its box grows as you write. (As in Coaster.)
+- **Send and Receive stay in reach.** Scroll down the Wallet tab, and the small balance at the top has the eye, Send and Receive beside it, like the row on your account card. (As in Coaster.)
+- **Balances always fit on one line.** One too long is shortened, as 1.23M, and never rounded up. The whole amount shows when you point at it.
 
 ### Fixed
 - **Recipe and article drafts from Zap Cooking show in Saved drafts.** They were counted as kinds Sidecar doesn’t draft. They open in the recipe or article form now, and the cloud on your own saves them to your relays in Zap Cooking’s format. Details only Zap Cooking uses stay in the draft, and one that updates a recipe you already published says to finish it there.
 - **Room above the relay list on your Profile tab.** The line saying where the list came from sat against the box.
+- **Pasting text into an amount.** An amount like 5,000 or 21 sats pastes as before. A line of text with a number in it no longer turns into an amount.
+- **The wallet’s row on your account card** is there as soon as the panel opens, not a moment later.
 
 ### Removed
 - **Developer tools: Reply to any event.** Paste a link to the post into a note and tap Reply instead. The kind selector still sends a reply as kind 1 or 1111.

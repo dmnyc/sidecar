@@ -108,7 +108,7 @@ function jokeRig() {
   const bal = el('wallet-balance', '21,000');
   const unit = el('wallet-unit', 'sats');
   const label = el('wallet-bal-label', 'Balance');
-  const pick = (q) => (q === '.wallet-balance' ? bal : q === '.wallet-unit' ? unit : q === '.wallet-bal-label' ? label : null);
+  const pick = (q) => (/\.wallet-balance$/.test(q) ? bal : q === '.wallet-unit' ? unit : q === '.wallet-bal-label' ? label : null);
   const card = { querySelector: pick };
   const timers = [];
   const ctx = withI18n({
@@ -154,7 +154,7 @@ test('THE CHART BUTTON SAYS BITCOIN ONLY, 1 BTC = 1 BTC, ∞/21M, THEN THE CARD 
   // A refresh landing mid-joke waits for it. The rig's repaint copies the real one's
   // guard, so the real one is held to having it.
   assert.match(liftFn('function repaintBalances('),
-    /const cardBal = document\.querySelector\('\.wallet-balance'\);\s*if \(btcJokeShowing\(cardBal\)\) return;/,
+    /const cardBal = document\.querySelector\('\.wallet-card \.wallet-balance'\);\s*if \(btcJokeShowing\(cardBal\)\) return;/,
     'the real repaint no longer waits for the joke');
   ctx.api.repaintBalances();
   assert.equal(ctx.repaints, 0, 'a repaint cut the joke short');

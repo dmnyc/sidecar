@@ -3,6 +3,8 @@
    Theme variables loaded from themes/*.css
    Default theme: Speakeasy (after-hours cocktail lounge)
    ============================================================ */
+/* What is still loading, and balance-pulse: shared with Coaster. */
+@import url(waiting.css);
 
 :root {
   /* Theme-specific color variables are loaded from:
@@ -45,7 +47,7 @@
   --focus: var(--gold);
   /* The wallet balance, split out of --gold so a theme can make the number louder than
      the ink. --gold is a `color:` in 39 rules, most of them small text that has to clear
-     4.5:1; the balance is 40px/700 (24px/700 compact and pinned), which is WCAG large
+     4.5:1; the balance is 40px/700 (19px/700 compact and pinned), which is WCAG large
      text at 3.0:1. Those are different budgets, so a single token could only ever serve
      the stricter one. Defaults to --gold, so a theme that ignores it looks as it did. */
   --balance-ink: var(--gold);
@@ -403,30 +405,6 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline-of
 .primary[aria-disabled="true"], .secondary[aria-disabled="true"] { opacity: 0.4; cursor: default; box-shadow: none; filter: none; }
 
 /* ===== profile (active account) ===== */
-/* SOMETHING ON ITS WAY, one look for all of it: a flat shape in the theme's own muted ink,
-   pulsing where the thing will be. .sk is a block of a page (the Profile skeleton below);
-   .wait-bar is a figure or a word in place, over its own "…", so it holds the line its text
-   will take and nothing moves when that arrives. It waits a moment before it shows, so a
-   quick answer does not blink. */
-.sk::before, .wait-bar::before {
-  background: color-mix(in srgb, var(--muted) 40%, transparent);
-  opacity: 0; animation: balance-pulse 1.2s ease-in-out 0.15s infinite;
-}
-/* Solid under its pulse, so neither the page's pattern nor the banner shows through. */
-.sk { position: relative; overflow: hidden; border-radius: 8px; background: var(--bg); }
-.sk::before { content: ''; position: absolute; inset: 0; }
-/* Doubled, to outrank a rule like .profile-stat strong and keep the "…" out of sight. */
-.wait-bar.wait-bar {
-  position: relative; display: inline-block; width: 28px; max-width: 100%;
-  color: transparent; -webkit-text-fill-color: transparent;
-}
-.wait-bar::before {
-  content: ''; position: absolute; inset-inline: 0; top: calc(50% - 4.5px); height: 9px; border-radius: 5px;
-}
-/* Still, with reduced motion: the shapes alone say it. */
-@media (prefers-reduced-motion: reduce) {
-  .sk::before, .wait-bar::before { animation: none; opacity: 0.7; }
-}
 /* profile loading skeleton (mirrors the centered layout) */
 .profile-skeleton { display: flex; flex-direction: column; align-items: center; }
 .sk-banner { width: 100%; height: 104px; border-radius: 14px; }
@@ -1863,28 +1841,36 @@ html[dir="rtl"] .modal-sheet > .modal-eyebrow { letter-spacing: 0; }
 .item.dragging + .account-stats { opacity: 0.4; }
 /* What is under the row starts with a rule, inset so it reads as one card and not two. */
 .account-wallet, .account-stats-head { margin-inline: 13px; border-top: 1px solid var(--border); }
-/* A figure too long to sit beside the buttons sends them to a line of their own: an amount is
-   never cut, broken or drawn over. */
+/* A figure too long to sit beside the buttons is shortened (figureFits, sidepanel.js): an amount
+   is never cut, broken or drawn over. */
 .account-wallet { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-block: 8px; }
 .account-wallet[hidden] { display: none; }
 .account-wallet-open {
   flex: 1 0 auto; max-width: 100%; min-height: 30px;
-  display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 0 5px;
+  display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 0 4px;
   padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer;
 }
 .account-wallet-open:hover { color: var(--gold); }
 /* At least as wide as the four discs that stand in for it while balances are hidden. */
-.account-wallet-amt { min-width: 2.6em; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.account-wallet-unit { color: var(--muted); font-size: 12px; }
-.account-wallet .wallet-eye { position: static; flex: none; margin-inline-start: auto; }
+.account-wallet-amt { min-width: 2.6em; font-size: 20px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; direction: ltr; unicode-bidi: isolate; }
+/* Before an amount is shortened it is tried a size smaller (fitForm, sidepanel.js). */
+.account-wallet-amt.fig-small { font-size: 18px; }
+.account-wallet-unit { font-size: 13px; }
+/* Hidden, the discs start where the figure does, and take the same room whatever it is: where the
+   unit sits would tell its length. */
+.balances-hidden .account-wallet-amt { width: 2.6em; }
+.balances-hidden .account-wallet-amt::after { justify-content: flex-start; }
+.account-wallet .wallet-minis { display: flex; flex: none; align-items: center; gap: 4px; margin-inline-start: auto; }
+.account-wallet .wallet-eye { position: static; flex: none; }
 .account-wallet-btn {
-  flex: none; width: 34px; height: 34px; padding: 0;
+  flex: none; width: 34px; height: 34px; padding: 0; /* the same in Coaster */
   display: inline-flex; align-items: center; justify-content: center;
-  background: var(--hover-soft); border: 1px solid var(--border-strong); border-radius: 50%; color: var(--text); cursor: pointer;
+  /* A fill and no stroke, as Coaster has it; the theme's own ink, so it shows on any card. */
+  background: color-mix(in srgb, currentColor 10%, transparent); border: 0; border-radius: 9px; color: var(--text); cursor: pointer;
   transition: color 0.15s, background 0.15s;
 }
 .account-wallet-btn svg { width: 16px; height: 16px; }
-.account-wallet-btn:hover { color: var(--lav); background: var(--hover-medium); }
+.account-wallet-btn:hover { background: color-mix(in srgb, currentColor 20%, transparent); }
 .account-stats-toggle {
   display: flex;
   align-items: center;
@@ -6393,25 +6379,25 @@ html.reduce-balance-motion .countdown-fill { transition: none; }
    here. Type selector included so this outranks the theme rule that sets it. */
 html.reduce-balance-motion .balances-hidden .wallet-balance::after { animation: none; }
 
-/* The units button on the balance card (bottom corner): sats, BTC, local currency. */
+/* The units button on the balance card (bottom corner): sats, BTC, local currency. Bare, as the
+   eye and refresh in the corners above are, with the same highlight. */
 .wallet-units-btn {
-  position: absolute; bottom: 8px; inset-inline-end: 10px; width: 30px; height: 30px; padding: 0;
-  border-radius: 50%; cursor: pointer; background: transparent; border: 1px solid var(--border);
+  position: absolute; bottom: 10px; inset-inline-end: 10px; width: 30px; height: 30px; padding: 0;
+  border-radius: 8px; cursor: pointer; background: none; border: 0;
   color: var(--muted); display: inline-flex; align-items: center; justify-content: center;
 }
-.wallet-units-btn svg { width: 15px; height: 15px; }
-.wallet-units-btn:hover { border-color: var(--gold-soft); color: var(--gold); }
+.wallet-units-btn svg { width: 16px; height: 16px; }
+.wallet-units-btn:hover { color: var(--gold); background: rgba(var(--accent-rgb), 0.12); }
 
 /* Price-chart toggle — mirrors .wallet-units-btn on the opposite corner. */
 .wallet-chart-btn {
-  position: absolute; bottom: 8px; inset-inline-start: 10px; width: 30px; height: 30px; padding: 0;
-  border-radius: 50%; cursor: pointer; background: transparent; border: 1px solid var(--border);
+  position: absolute; bottom: 10px; inset-inline-start: 10px; width: 30px; height: 30px; padding: 0;
+  border-radius: 8px; cursor: pointer; background: none; border: 0;
   color: var(--muted); display: inline-flex; align-items: center; justify-content: center;
-  transition: color 0.15s, border-color 0.15s;
 }
-.wallet-chart-btn svg { width: 15px; height: 15px; }
+.wallet-chart-btn svg { width: 16px; height: 16px; }
 .wallet-chart-btn:hover,
-.wallet-chart-btn.active { border-color: var(--gold-soft); color: var(--gold); }
+.wallet-chart-btn.active { color: var(--gold); background: rgba(var(--accent-rgb), 0.12); }
 
 /* The chart lives in a slot that's collapsed to zero height until toggled, so the
    card grows instead of the chart overlaying anything. max-height (not height) keeps
@@ -6546,11 +6532,29 @@ html.reduce-balance-motion .balances-hidden .wallet-balance::after { animation: 
 /* collapsed (scrolled) — slim sticky header; tap to scroll back to top */
 .wallet-card.compact { padding: 11px 16px; cursor: pointer; }
 .wallet-card.compact .wallet-bal-label,
-.wallet-card.compact .wallet-unit,
-.wallet-card.compact .wallet-eye,
 .wallet-card.compact .wallet-refresh,
 .wallet-card.compact .wallet-units-btn { display: none; }
-.wallet-card.compact .wallet-balance { font-size: 24px; margin: 0; line-height: 1; }
+/* The themed figure steps aside for the plain one (.wallet-slim). Hidden rather than removed: a
+   figure put back on the page would play its arrival again at every scroll to the top. */
+.wallet-card.compact .wallet-balance { position: absolute; top: 0; visibility: hidden; pointer-events: none; }
+.wallet-card.compact .wallet-balance::after { display: none; } /* the hidden-balance discs */
+/* Slim, it is the home screen's wallet row (.account-wallet): the figure, then the eye, Send
+   and Receive. */
+.wallet-slim { display: none; }
+.wallet-card.compact .wallet-slim { display: flex; flex: 1 0 auto; max-width: 100%; align-items: baseline; gap: 0 4px; color: var(--text); }
+.wallet-minis { display: contents; }
+.wallet-mini { display: none; }
+.wallet-card.compact { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 7px; padding-inline-start: 12px; text-align: start; }
+.wallet-card.compact .wallet-unit { display: none; }
+/* Why there is no figure is still said. */
+.wallet-card.compact .wallet-unit[data-balance-error] { display: block; order: 2; flex: 1 0 100%; margin: 0; }
+.wallet-card.measuring, .wallet-card.measuring * { transition: none !important; }
+.wallet-card.compact .wallet-minis { display: flex; flex: none; align-items: center; gap: 4px; order: 1; margin-inline-start: auto; }
+.wallet-card.compact .wallet-eye { position: static; }
+.wallet-card.compact .wallet-mini { display: inline-flex; }
+.wallet-card.compact .wallet-chart-slot { display: none; }
+/* Send and Receive are already in the row above. */
+.wallet-card.tight + .wallet-actions { display: none; }
 /* z-index: the balance can paint OVER these buttons. The figure carries a
    transform (optical centering below) which puts it in the positioned painting
    layer, and the card appends the eye and refresh BEFORE it (sidepanel.js,
@@ -6583,7 +6587,7 @@ html.reduce-balance-motion .balances-hidden .wallet-balance::after { animation: 
 .wallet-bal-label { font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
 .wallet-balance {
   font-family: var(--font-display); font-weight: 700; font-size: calc(40px * var(--display-scale, 1)); line-height: 1; color: var(--balance-ink);
-  margin: 6px 0 4px; transition: font-size 0.2s ease;
+  margin: 6px 0 4px; transition: font-size 0.2s ease; white-space: nowrap; /* too long, it is shortened (figureFits) */
   /* The same per-face optical nudge the countdown ring takes.
      This was a hardcoded -0.08em, written to lift Playfair's oldstyle figures so their
      descenders (3/4/7…) didn't make the number look like it sags — correct for
@@ -6657,7 +6661,6 @@ html .balances-hidden .wallet-balance.btc-joke::after { content: none; }
   display: inline-block;
 }
 .wallet-fiat-sym { font-size: 0.62em; transform: translateY(-0.20em); }
-@keyframes balance-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
 /* Glow pulse when balance increases (incoming payment). text-shadow avoids
    conflict with wallet-balance's existing translateY transform. */
 .balance-bump { animation: balance-glow 5s ease-out; }
@@ -6737,7 +6740,9 @@ html .balances-hidden .wallet-balance.btc-joke::after { content: none; }
 /* What there is to send, under the Send sheet's title. */
 .send-balance { margin: 0 0 12px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .send-balance strong { font-size: 16px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
-.send-comment { width: 100%; }
+/* Two lines, then as tall as what is written: the sheet scrolls, so the box never has to. */
+textarea.send-comment { flex-shrink: 0; width: 100%; min-height: calc(3em + 24px); max-height: none; margin-top: 8px; resize: none; }
+#send-comment { margin-top: 0; }
 /* A label belongs to the field under it, so it sits nearer to that than to what is above. */
 .modal label[for^="send-"] { margin-top: 5px; margin-bottom: -3px; }
 .send-comment:disabled { opacity: 0.5; cursor: not-allowed; }

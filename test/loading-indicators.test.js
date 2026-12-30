@@ -21,7 +21,8 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
 const panel = fs.readFileSync(path.join(ROOT, 'sidepanel.js'), 'utf8');
-const css = fs.readFileSync(path.join(ROOT, 'styles.css'), 'utf8');
+// waiting.css is the pulse itself, loaded by styles.css and shared with Coaster.
+const css = ['waiting.css', 'styles.css'].map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
 const bare = panel.replace(/^\s*\/\/.*$/gm, '');
 const cssCode = css.replace(/\/\*[\s\S]*?\*\//g, '');
 
@@ -111,6 +112,8 @@ test('EVERYTHING ON ITS WAY LOOKS THE SAME: ONE INK, ONE PULSE, NO THEME WITH IT
   assert.match(shared[0], /background: color-mix\(in srgb, var\(--muted\)/);
   assert.match(shared[0], /animation: balance-pulse/);
   assert.match(shared[1], /animation: none; opacity: 0\.7/);
+  assert.equal(cssCode.match(/@keyframes balance-pulse/g).length, 1, 'a second pulse');
+  assert.match(css, /@import url\(waiting\.css\)/);
   assert.doesNotMatch(cssCode, /shimmer/, 'the sweep is back');
   for (const theme of fs.readdirSync(path.join(ROOT, 'themes')).filter((n) => n.endsWith('.css'))) {
     const own = fs.readFileSync(path.join(ROOT, 'themes', theme), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
