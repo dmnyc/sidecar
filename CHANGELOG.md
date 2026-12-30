@@ -18,6 +18,7 @@ has entries, and that heading becomes the version heading when the release is cu
 
 ### Changed
 - **A verified badge for confirmed Nostr addresses.** Once a domain confirms an address (NIP-05), a badge in your theme’s accent color follows it, where a green check did.
+- **A tidier Send sheet.** The field keeps its label and takes one line, so a pasted invoice no longer fills the sheet. The comment appears once there is someone to pay. (As in Coaster.)
 
 ### Fixed
 - **Recipe and article drafts from Zap Cooking show in Saved drafts.** They were counted as kinds Sidecar doesn’t draft. They open in the recipe or article form now, and the cloud on your own saves them to your relays in Zap Cooking’s format. Details only Zap Cooking uses stay in the draft, and one that updates a recipe you already published says to finish it there.

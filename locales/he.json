@@ -971,7 +971,6 @@
   "Budget updated": "התקציב עודכן",
   "Daily amount {{host}} can spend without a prompt. Saving resets the remaining amount for today.": "הסכום היומי ש-{{host}} יכול להוציא בלי בקשת אישור. השמירה מאפסת את הסכום שנותר להיום.",
   "Daily budget (sats)": "תקציב יומי (sats)",
-  "Lightning invoice (lnbc…) or lightning address": "חשבונית Lightning (lnbc…) או כתובת Lightning",
   "Amount (sats)": "סכום (sats)",
   "Amount in sats": "סכום ב-sats",
   "Comment (optional)": "הערה (אופציונלי)",
@@ -3161,5 +3160,6 @@
   "Reply instead": "תגובה במקום",
   "reacted to your zap": "ריאקציה ל-Zap שלך",
   "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "המתכון הזה כבר פורסם. שמרו את הטיוטה הזו בריליים שלכם, ואז עדכנו אותו ב-Zap Cooking.",
+  "Lightning address or invoice": "כתובת או חשבונית Lightning",
   "Open (verb)": "פתיחה"
 }

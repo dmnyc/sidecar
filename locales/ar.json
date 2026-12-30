@@ -977,7 +977,6 @@
   "Budget updated": "تم تحديث الميزانية",
   "Daily amount {{host}} can spend without a prompt. Saving resets the remaining amount for today.": "المبلغ اليومي الذي يمكن لـ {{host}} إنفاقه دون إشعار. يؤدي الحفظ إلى إعادة ضبط المبلغ المتبقي لليوم.",
   "Daily budget (sats)": "الميزانية اليومية (sats)",
-  "Lightning invoice (lnbc…) or lightning address": "فاتورة Lightning (lnbc…) أو عنوان Lightning",
   "Amount (sats)": "المبلغ (sats)",
   "Amount in sats": "المبلغ بوحدة sats",
   "Comment (optional)": "تعليق (اختياري)",
@@ -3482,5 +3481,6 @@
   "Reply instead": "رد بدلًا من ذلك",
   "reacted to your zap": "تفاعل مع الـ Zap الخاص بك",
   "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "هذه الوصفة منشورة بالفعل. احفظ هذه المسودة على مرحّلاتك، ثم حدّثها في Zap Cooking.",
+  "Lightning address or invoice": "عنوان Lightning أو فاتورة",
   "Open (verb)": "فتح"
 }

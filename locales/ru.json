@@ -973,7 +973,6 @@
   "Budget updated": "Бюджет обновлён",
   "Daily amount {{host}} can spend without a prompt. Saving resets the remaining amount for today.": "Дневная сумма, которую {{host}} может потратить без запроса. Сохранение сбрасывает остаток на сегодня.",
   "Daily budget (sats)": "Дневной бюджет (sats)",
-  "Lightning invoice (lnbc…) or lightning address": "Lightning-инвойс (lnbc…) или lightning-адрес",
   "Amount (sats)": "Сумма (sats)",
   "Amount in sats": "Сумма в sats",
   "Comment (optional)": "Комментарий (необязательно)",
@@ -3268,5 +3267,6 @@
   "Reply instead": "Лучше ответить",
   "reacted to your zap": "реакция на ваш zap",
   "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Этот рецепт уже опубликован. Сохраните этот черновик на своих релеях, затем обновите рецепт в Zap Cooking.",
+  "Lightning address or invoice": "Lightning-адрес или инвойс",
   "Open (verb)": "Открыть"
 }

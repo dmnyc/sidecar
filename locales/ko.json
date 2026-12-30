@@ -967,7 +967,6 @@
   "Budget updated": "예산을 업데이트했어요",
   "Daily amount {{host}} can spend without a prompt. Saving resets the remaining amount for today.": "{{host}}에서 묻지 않고 하루에 쓸 수 있는 금액이에요. 저장하면 오늘의 남은 금액이 초기화돼요.",
   "Daily budget (sats)": "일일 예산 (sats)",
-  "Lightning invoice (lnbc…) or lightning address": "Lightning 인보이스(lnbc…) 또는 Lightning 주소",
   "Amount (sats)": "금액 (sats)",
   "Amount in sats": "sats 단위 금액",
   "Comment (optional)": "코멘트 (선택)",
@@ -2947,5 +2946,6 @@
   "Reply instead": "대신 답글",
   "reacted to your zap": "내 Zap에 반응함",
   "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "이 레시피는 이미 게시됐어요. 이 초안을 릴레이에 저장한 다음 Zap Cooking에서 업데이트해 주세요.",
+  "Lightning address or invoice": "Lightning 주소 또는 인보이스",
   "Open (verb)": "열기"
 }

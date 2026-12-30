@@ -969,7 +969,6 @@
   "Budget updated": "बजट अपडेट हो गया",
   "Daily amount {{host}} can spend without a prompt. Saving resets the remaining amount for today.": "{{host}} बिना पूछे रोज़ाना जितना खर्च कर सकता है। सहेजने पर आज की बची राशि रीसेट हो जाती है।",
   "Daily budget (sats)": "रोज़ाना बजट (sats)",
-  "Lightning invoice (lnbc…) or lightning address": "Lightning इनवॉइस (lnbc…) या लाइटनिंग एड्रेस",
   "Amount (sats)": "राशि (sats)",
   "Amount in sats": "sats में राशि",
   "Comment (optional)": "कमेंट (वैकल्पिक)",
@@ -3054,5 +3053,6 @@
   "Reply instead": "इसके बजाय जवाब दें",
   "reacted to your zap": "ने आपके ज़ैप पर प्रतिक्रिया दी",
   "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "यह रेसिपी पहले ही प्रकाशित हो चुकी है। इस ड्राफ़्ट को अपने रिले पर सहेजें, फिर इसे Zap Cooking में अपडेट करें।",
+  "Lightning address or invoice": "लाइटनिंग एड्रेस या इनवॉइस",
   "Open (verb)": "खोलें"
 }

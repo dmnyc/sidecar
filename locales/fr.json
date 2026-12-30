@@ -922,7 +922,6 @@
   "Budget updated": "Budget mis à jour",
   "Daily amount {{host}} can spend without a prompt. Saving resets the remaining amount for today.": "Montant quotidien que {{host}} peut dépenser sans demande. L’enregistrement réinitialise le montant restant aujourd’hui.",
   "Daily budget (sats)": "Budget quotidien (sats)",
-  "Lightning invoice (lnbc…) or lightning address": "Facture Lightning (lnbc…) ou adresse Lightning",
   "Amount (sats)": "Montant (sats)",
   "Amount in sats": "Montant en sats",
   "Comment (optional)": "Commentaire (facultatif)",
@@ -3161,5 +3160,6 @@
   "Reply instead": "Répondre plutôt",
   "reacted to your zap": "a réagi à votre zap",
   "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Cette recette est déjà publiée. Enregistrez ce brouillon sur vos relais, puis mettez-la à jour dans Zap Cooking.",
+  "Lightning address or invoice": "Adresse ou facture Lightning",
   "Open (verb)": "Ouvrir"
 }
