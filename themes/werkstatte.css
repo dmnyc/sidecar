@@ -325,9 +325,6 @@
    buttons read as tiles when squared, and a status dot reads as a pixel. */
 [data-theme="werkstatte"] .nip65-dot:not(.theme-card):not(.theme-card *),
 [data-theme="werkstatte"] .relay-check-dot:not(.theme-card):not(.theme-card *),
-[data-theme="werkstatte"] .wallet-units-btn:not(.theme-card):not(.theme-card *),
-[data-theme="werkstatte"] .wallet-chart-btn:not(.theme-card):not(.theme-card *),
-[data-theme="werkstatte"] .account-wallet-btn:not(.theme-card):not(.theme-card *),
 /* And the face in the middle of the npub QR. It is a face, and the round mask is also
    what separates it from the code's modules. */
 [data-theme="werkstatte"] .npub-qr-face:not(.theme-card):not(.theme-card *),

@@ -32,9 +32,11 @@ test('the Send sheet says what there is to send', { timeout: 120000 }, async (t)
     await x.reload();
     await x.front();
     await x.evaluate(`document.querySelector('.tab[data-tab="wallet"]').click()`);
-    await x.waitFor(`(document.querySelector('.wallet-balance') || {}).textContent === '54,321'`, 20000);
+    await x.waitFor(`(document.querySelector('.wallet-card .wallet-balance') || {}).textContent === '54,321'`, 20000);
 
     // Already known: there with the sheet, and the wallet is not asked again.
+    // Counted once the tab's own reads are in: the home row asks as the panel opens, and the tab after it.
+    for (let last = -1; last !== w.asked;) { last = w.asked; await sleep(800); }
     const asked = w.asked;
     await x.evaluate(send);
     assert.equal(await x.evaluate(says(54321)), true);
@@ -42,6 +44,31 @@ test('the Send sheet says what there is to send', { timeout: 120000 }, async (t)
     await sleep(500);
     assert.equal(w.asked, asked, 'a fresh balance was asked for again');
     if (process.env.SHOTS) await x.screenshot(process.env.SHOTS + '/send.png');
+    // The comment starts at two lines and grows until all of it is in view, then shrinks back.
+    const box = `(() => { const e = document.querySelector('#modal .send-comment'); return [e.tagName, e.offsetHeight, e.scrollHeight <= e.clientHeight, e.value.length]; })()`;
+    const say = (text) => x.evaluate(`(() => { const e = document.querySelector('#modal .send-comment'); e.focus(); e.select(); document.execCommand('insertText', false, ${JSON.stringify(text)}); })()`);
+    // It is there once there is someone to pay.
+    assert.equal((await x.evaluate(box))[1], 0, 'a comment was offered with nobody to pay');
+    await x.evaluate(`(() => { const e = document.getElementById('send-to'); e.value = 'bea@pay.test'; e.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(300);
+    const empty = await x.evaluate(box);
+    assert.ok(empty[0] === 'TEXTAREA' && empty[1] >= 60 && empty[1] < 80 && empty[2], empty.join());
+    await say('Thank you for the lovely dinner, and for the drinks after it. 🍸⚡ '.repeat(5).slice(0, 280));
+    const long = await x.evaluate(box);
+    assert.ok(long[1] > empty[1] + 60 && long[2] && long[3] > 270, long.join());
+    for (const width of [360, 320]) {
+      await x.screenshot(process.env.SHOTS ? process.env.SHOTS + '/long-' + width + '.png' : require('node:os').devNull, { width, height: 760 });
+      const [, height, whole] = await x.evaluate(box);
+      assert.ok(whole && height > empty[1] + 60, width + ': ' + height);
+      const tight = await x.evaluate(`(() => { const e = document.querySelector('#modal .send-comment'), c = e.cloneNode(); c.value = e.value; c.style.cssText = 'height:0;min-height:0;overflow:hidden;visibility:hidden;position:absolute;width:' + e.offsetWidth + 'px'; e.after(c); const n = c.scrollHeight; c.remove(); return e.clientHeight - n; })()`);
+      assert.ok(Math.abs(tight) <= 2, width + ': ' + tight + 'px to spare');
+    }
+    // The buttons are still within reach when the panel is short.
+    await x.screenshot(require('node:os').devNull, { width: 360, height: 460 });
+    assert.equal(await x.evaluate(`(() => { const b = [...document.querySelectorAll('#modal .actions button')].pop(); b.scrollIntoView(); const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()`), true);
+    await x.screenshot(require('node:os').devNull, { width: 360, height: 760 });
+    await say(' ');
+    assert.equal((await x.evaluate(box))[1], empty[1]);
 
     // Money arriving while it is open.
     w.balance = 60000;
@@ -70,7 +97,7 @@ test('the Send sheet says what there is to send', { timeout: 120000 }, async (t)
     await x.waitFor(`${unit} === 'sats'`, 5000);
 
     // In BTC on the wallet card, still sats here, where the amounts are typed in sats.
-    await x.evaluate(`document.querySelector('.wallet-balance').click()`);
+    await x.evaluate(`document.querySelector('.wallet-card .wallet-balance').click()`);
     await x.waitFor(`document.querySelector('.wallet-unit').textContent === 'BTC'`, 5000);
     await x.evaluate(send);
     assert.match(await x.evaluate(`${LINE}.textContent`), /^Balance: 60,000 sats$/);

@@ -78,6 +78,8 @@ function run() {
       + lift(/  const paintedSats = new Map\(\); \/\/ slot -> \{ pubkey, key \}\n/, 'paintedSats record')
       + lift(/  const BALANCE_SLOT = 'wallet';\n/, 'BALANCE_SLOT')
       + lift(/  function splitGlyphs\(el, text, strike\) \{[\s\S]*?\n  \}\n/, 'splitGlyphs')
+      + lift(/  const figures = new WeakMap\(\);[^\n]*\n/, 'figures')
+      + ['showsFigure', 'setFigure', 'paintFigure', 'fitForm', 'titleFigure', 'figureFits'].map((n) => lift(new RegExp('  function ' + n + '\\([\\s\\S]*?\\n  \\}\\n'), n)).join('')
       + lift(/  function paintBalanceEl\(el, parts, symClass\) \{[\s\S]*?\n  \}\n/, 'paintBalanceEl'),
     ctx
   );

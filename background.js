@@ -5826,6 +5826,8 @@ async function handleControl(message, sender, sendResponse) {
       }
       case 'SIDECAR_GET_STATE':
         result = await KS.getState();
+        // With the accounts, so the wallet's row is there from the first paint and not a moment after.
+        result.hasWallet = await KS.hasNwc(result.activePubkey).catch(() => false);
         break;
       case 'SIDECAR_ACTIVITY':
         // Panel-side activity (e.g. actively composing a note) counts as use, so

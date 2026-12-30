@@ -71,6 +71,9 @@ test('the active account shows its balance, Send and Receive, masked with the re
       await x.waitFor(`document.querySelector('#modal').closest('.hidden') !== null`, 5000);
     }
 
+    // Plain, with its unit; the theme's numerals are the Wallet tab's.
+    assert.deepEqual(await x.evaluate(`[${ROW}.querySelector('.account-wallet-unit').textContent, ${ROW}.querySelectorAll('.bal-glyph').length]`), ['sats', 0]);
+
     // The eye covers it here, and Settings knows.
     const figure = `getComputedStyle(${ROW}.querySelector('.account-wallet-amt')).visibility`;
     assert.equal(await x.evaluate(figure), 'visible');
@@ -136,5 +139,25 @@ test('turning zap pictures off leaves the arrow and the name, and on brings the 
     await flip(x, 'zappictures-toggle');
     await x.waitFor(`${icon}.classList.contains('has-av')`, 5000);
     assert.deepEqual(x.errors, []);
+  } finally { x.close(); }
+});
+
+test('the wallet row does not wait to be told there is a wallet: it is there with the account, its balance to come', opts, async (t) => {
+  const s = await start(t); if (!s) return;
+  const { x } = s;
+  try {
+    const added = await x.message({ type: 'SIDECAR_ADD_ACCOUNT', generate: true, name: 'Second' });
+    await x.message({ type: 'SIDECAR_SET_ACTIVE', pubkey: added.result.pubkey });
+    await x.reload(); await x.front();
+    await x.waitFor(`document.querySelectorAll('#tab-accounts .item').length === 2 && document.querySelector('.account-wallet')`, 15000);
+    await sleep(500);
+    assert.equal(await x.evaluate(shown), false, 'a row for an account with no wallet');
+    // Nothing the panel asks about a wallet is answered.
+    await x.evaluate(`(() => { const send = chrome.runtime.sendMessage.bind(chrome.runtime); chrome.runtime.sendMessage = (m, ...rest) => (/^SIDECAR_(HAS|GET)_NWC$/.test(m.type) ? new Promise(() => {}) : send(m, ...rest)); })()`);
+    const press = `document.querySelector('#tab-accounts .item:not(.item-active) .item-main').click()`;
+    await x.evaluate(press); await sleep(700); await x.evaluate(press); // and again to confirm
+    await x.waitFor(shown, 5000);
+    assert.deepEqual(await x.evaluate(`[document.querySelector('.account-wallet-amt').textContent, document.querySelectorAll('.account-wallet button').length]`), ['…', 4]);
+    if (process.env.WAITING) await x.screenshot(process.env.WAITING, { width: 360, height: 640 });
   } finally { x.close(); }
 });

@@ -18,7 +18,9 @@ has entries, and that heading becomes the version heading when the release is cu
 
 ### Changed
 - **A verified badge for confirmed Nostr addresses.** Once a domain confirms an address (NIP-05), a badge in your theme’s accent color follows it, where a green check did.
-- **A tidier Send sheet.** The field keeps its label and takes one line, so a pasted invoice no longer fills the sheet. The comment appears once there is someone to pay. (As in Coaster.)
+- **A tidier Send sheet.** The field keeps its label and takes one line, so a pasted invoice no longer fills the sheet. The comment appears once there is someone to pay, and its box grows as you write. (As in Coaster.)
+- **Send and Receive stay in reach.** Scroll down the Wallet tab, and the small balance at the top has the eye, Send and Receive beside it, like the row on your account card. (As in Coaster.)
+- **Balances always fit on one line.** One too long is shortened, as 1.23M, and never rounded up. The whole amount shows when you point at it.
 - **A calm card for secrets in your messages.** Apps open your messages when you sign in, and some hold a wallet connection or a key. Sidecar still asks before a site reads one, without the red warning. Red now means the key is to one of your own accounts here. (As in Coaster.)
 - **Approval cards are easier to read.** The account is left-aligned, in the same font in every theme. Every red warning has one simpler design: a red line at the side and a single “I understand” button. A message that holds a secret shows an icon for what it is, and who it is with.
 - **The card after an update stays on one line.** Its link is now “What’s new”, and the text beside it is shorter in the languages that wrapped.
@@ -26,6 +28,8 @@ has entries, and that heading becomes the version heading when the release is cu
 ### Fixed
 - **Recipe and article drafts from Zap Cooking show in Saved drafts.** They were counted as kinds Sidecar doesn’t draft. They open in the recipe or article form now, and the cloud on your own saves them to your relays in Zap Cooking’s format. Details only Zap Cooking uses stay in the draft, and one that updates a recipe you already published says to finish it there.
 - **Room above the relay list on your Profile tab.** The line saying where the list came from sat against the box.
+- **Pasting text into an amount.** An amount like 5,000 or 21 sats pastes as before. A line of text with a number in it no longer turns into an amount.
+- **The wallet’s row on your account card** is there as soon as the panel opens, not a moment later.
 - **The panel works better from the keyboard.** An approval takes focus when it appears, so Tab goes to its buttons and not to the panel behind it. Escape closes a sheet, and Tab stays inside it.
 - **A new note is ready to type in.** The cursor is there when the note opens, after a mention or above a quoted post.
 - **Sidecar says so when something didn’t work.** If a lock, a setting or an action in the panel fails, it tells you, and shows what is really set.

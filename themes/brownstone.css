@@ -144,9 +144,6 @@ html[data-theme="brownstone"] .countdown-num {
 html[data-theme="brownstone"] .wallet-balance {
   letter-spacing: 0.03em;
 }
-html[data-theme="brownstone"] .wallet-card.compact .wallet-balance {
-  letter-spacing: 0.02em;
-}
 html[data-theme="brownstone"] .wallet-balance .bal-glyph,
 html[data-theme="brownstone"] .countdown-num .bal-glyph {
   color: #d8b777;
