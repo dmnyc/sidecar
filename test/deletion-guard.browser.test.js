@@ -33,7 +33,7 @@ test('deletions and Request to Vanish on a trusted site', { timeout: 120000 }, a
     // Vanish: always a card, locked until it is read.
     const gone = await x.ask(one, sign(62, [['relay', 'ALL_RELAYS']]));
     const v = await waitHead();
-    await x.waitFor(`document.querySelector('#approval-preview .destructive-warn')`);
+    await x.waitFor(`document.querySelector('#approval-warnings .destructive-warn')`);
     assert.equal(await x.evaluate(`document.getElementById('approval-allow').disabled`), true);
     assert.match(await x.evaluate(`document.getElementById('approval-preview').innerText`), /All relays/);
     if (process.env.SHOTS) await x.screenshot(process.env.SHOTS + '/vanish.png');

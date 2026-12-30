@@ -437,6 +437,7 @@ async function startExtension({ relayDelayMs = 0, settings = {}, bare = false, c
       clearCalls: () => evaluate('window.__calls = []'),
       // The panel brought to the front, as it is when you use it: a hidden page's timers are held back.
       front: () => chrome.send('Page.bringToFront', {}, session.sessionId),
+      size: ({ width = 360, height = 780 } = {}) => chrome.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: false }, session.sessionId),
       // A picture of the panel at its real width, as a PNG file: for looking at a change where it is seen.
       screenshot: async (file, { width = 360, height = 780 } = {}) => {
         await chrome.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: false }, session.sessionId);

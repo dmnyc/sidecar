@@ -58,11 +58,16 @@
   // A connection URI is only a secret with its 64-hex pubkey after the scheme; the bare
   // scheme in prose ("a bunker:// signer link") connects to nothing and is not flagged.
   const EMBEDDED_SIGNER_RE = /(?:^|[^a-z0-9+.-])bunker:(?:\/\/|\\\/\\\/)[0-9a-f]{64}/i;
-  const EMBEDDED_WALLET_RE = /(?:^|[^a-z0-9+.-])nostr\+?walletconnect:(?:\/\/|\\\/\\\/)[0-9a-f]{64}/i;
+  // Some apps write a connection's keys as npub1… and nsec1… instead of hex.
+  const EMBEDDED_WALLET_RE = /(?:^|[^a-z0-9+.-])nostr\+?walletconnect:(?:\/\/|\\\/\\\/)(?:[0-9a-f]{64}|npub1[02-9ac-hj-np-z]{58})/i;
+  // That nsec1… is the connection's own key, not a person's, so it is left out when looking for
+  // a private key. One anywhere else in the text still counts. The length is capped, so that a
+  // long text full of connections stays quick to check.
+  const WALLET_NSEC_RE = /(nostr\+?walletconnect:(?:\/\/|\\\/\\\/)(?:[0-9a-f]{64}|npub1[02-9ac-hj-np-z]{58})[^\s"'<>]{0,2000}?secret=)nsec1[02-9ac-hj-np-z]{58}(?![a-z0-9])/gi;
 
   function findEmbeddedSecret(text) {
     if (typeof text !== 'string' || !text) return null;
-    if (EMBEDDED_PRIVKEY_RE.test(text)) return { kind: 'private-key' };
+    if (EMBEDDED_PRIVKEY_RE.test(text) && EMBEDDED_PRIVKEY_RE.test(text.replace(WALLET_NSEC_RE, '$1'))) return { kind: 'private-key' };
     if (EMBEDDED_SIGNER_RE.test(text)) return { kind: 'signer' };
     // Before the wallet: an Allow for your wallet connections covers all of them, a phrase never.
     if (globalThis.SidecarSeedWords.hasPhrase(text)) return { kind: 'seed' };

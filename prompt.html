@@ -159,11 +159,10 @@
     .brand { display: flex; align-items: center; justify-content: center; margin-bottom: 18px; }
     .brand img { height: 26px; width: auto; display: block; filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.4)); }
     .host {
-      font-family: var(--font-display); font-weight: 700;
-      font-size: 19px; color: var(--lav);
+      font-weight: 700; font-size: 19px; color: var(--lav);
       word-break: break-all; margin-bottom: 3px;
     }
-    .ask { font-size: 14px; color: var(--muted); margin-bottom: 18px; }
+    .ask { font-size: 14px; color: var(--muted); margin-bottom: 18px; text-wrap: balance; }
     .host-tab { font-size: 12.5px; color: var(--muted); margin: 0 0 4px; }
     .host-tab-show { background: none; border: none; padding: 0; font: inherit; color: var(--lav); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
     .shared-note {
@@ -184,6 +183,18 @@
     .card .row { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; }
     .card .row span:first-child { color: var(--muted); }
     .card .row span:last-child { word-break: break-all; text-align: end; font-family: var(--font-mono); font-size: 12px; }
+    /* What a site wants to read, laid out like the account above it: a round picture, a name, an npub. */
+    .card .secret-item { display: flex; align-items: center; gap: 12px; }
+    .secret-icon {
+      flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--lav);
+      background: linear-gradient(180deg, var(--velvet-1), var(--velvet-2));
+      border: 1px solid var(--border-strong); box-shadow: 0 0 0 1px var(--gold-soft);
+    }
+    .secret-icon svg { width: 18px; height: 18px; }
+    .secret-about { min-width: 0; }
+    .secret-name { font-size: 15px; line-height: 21px; font-weight: 600; color: var(--text); }
+    .secret-with { font-size: 12.5px; color: var(--muted); }
+    .secret-with .npub { font-family: var(--font-mono); font-size: 11.5px; white-space: nowrap; }
     /* A payment's amount, the thing being agreed to, drawn large as a reaction's emoji is. */
     .card .pay-amount { text-align: center; padding: 4px 0 6px; }
     .card .pay-amount-label { font-size: 12.5px; color: var(--muted); }
@@ -323,39 +334,24 @@
        box, which read as a stray browser error inside the preview card. Mirrors
        .destructive-warn in styles.css; this window carries its own styles. */
     .destructive-warn {
-      margin-top: 12px; padding-block: 1px 1px; padding-inline: 12px 0; text-align: start;
+      margin-bottom: 18px; padding-block: 1px; padding-inline: 14px 0; text-align: start;
       border-inline-start: 2px solid var(--red);
     }
     .destructive-warn-title {
-      display: flex; align-items: center; gap: 6px;
-      font-family: var(--font-display); font-weight: 700; font-size: 15px;
-      color: var(--red); letter-spacing: 0.01em; margin-bottom: 3px;
+      display: flex; align-items: flex-start; gap: 8px;
+      font-weight: 700; line-height: 21px; font-size: 15px;
+      color: color-mix(in srgb, var(--red) 72%, var(--text)); margin-bottom: 5px; text-wrap: balance;
     }
-    .destructive-warn-title svg { width: 14px; height: 14px; flex-shrink: 0; }
-    .destructive-warn-body { margin: 0; color: var(--text); font-size: 13px; line-height: 1.5; }
-    /* --muted, not --faint: --faint fails WCAG AA contrast in every theme at this
-       size. See the matching note in styles.css. */
-    .destructive-warn-hint {
-      margin: 6px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.5;
-    }
-    /* Reject inside the warning, styled as the affirmative action — the red here means
-       "keep my data". The acknowledgement is deliberately quieter. */
-    .destructive-warn-actions { display: flex; flex-direction: column; gap: 7px; margin-top: 11px; }
-    /* Uppercased in CSS so screen readers still announce "Don't allow". */
-    .destructive-warn-reject {
-      width: 100%; padding: 9px 12px; border-radius: 8px; cursor: pointer;
-      background: var(--red); border: 1px solid var(--red); color: #fff;
-      font-family: inherit; font-size: 13px; font-weight: 700;
-      text-transform: uppercase; letter-spacing: 0.06em;
-    }
-    .destructive-warn-reject:hover { filter: brightness(1.08); }
+    .destructive-warn-title svg { width: 18px; height: 1lh; flex-shrink: 0; } /* centered on the first line when the title wraps */
+    .destructive-warn-body, .destructive-warn-hint { margin: 0; color: var(--text); font-size: 13px; line-height: 1.5; text-wrap: pretty; }
+    .destructive-warn-hint { margin-top: 6px; }
+    /* Allow stays off until this is pressed; Reject, at the foot, never is. */
     .destructive-warn-ack {
-      width: 100%; padding: 7px 12px; border-radius: 8px; cursor: pointer;
-      background: transparent; border: 1px solid var(--border-strong); color: var(--muted);
-      font-family: inherit; font-size: 12px;
+      width: 100%; margin-top: 12px; padding: 9px 12px; border-radius: 8px; cursor: pointer;
+      background: transparent; border: 1px solid color-mix(in srgb, var(--text) 45%, transparent); color: var(--text);
+      font-family: inherit; font-size: 13px; font-weight: 600;
     }
-    .destructive-warn-ack:hover { color: var(--text); border-color: var(--muted); }
-    .destructive-warn-unlocked { margin: 9px 0 0; color: var(--muted); font-size: 12px; font-style: italic; }
+    .destructive-warn-ack:hover { border-color: var(--text); }
     .approval-locked #allow, .approval-locked #trust {
       opacity: 0.4; cursor: not-allowed; filter: grayscale(0.5);
     }
@@ -430,14 +426,15 @@
     .switch-row-check { width: 16px; height: 16px; color: var(--gold); flex-shrink: 0; }
     .as-label { font-size: 10.5px; color: var(--muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.22em; }
     .acct-capsule {
-      display: flex; align-items: center; justify-content: center; gap: 12px;
+      display: flex; align-items: center; gap: 12px;
       background: linear-gradient(150deg, var(--velvet-1), var(--velvet-2));
-      border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; box-shadow: var(--sheen);
+      border: 1px solid var(--border); border-radius: 12px; padding: 13px; box-shadow: var(--sheen);
     }
-    .acct-av { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; flex-shrink: 0; background: var(--av-from); box-shadow: 0 0 0 1px var(--gold-soft); }
-    .acct-meta { min-width: 0; text-align: center; }
-    .acct-name { font-family: var(--font-display); font-weight: 700; font-size: 17px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .acct-np { font-family: var(--font-mono); font-size: 11.5px; color: var(--faint); margin-top: 4px; word-break: break-all; }
+    /* The reading face, from the start edge, in the same columns as the box under it: as in the panel. */
+    .acct-av { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex-shrink: 0; background: var(--av-from); box-shadow: 0 0 0 1px var(--gold-soft); }
+    .acct-meta { flex: 1; min-width: 0; text-align: start; }
+    .acct-name { font-weight: 600; font-size: 15px; line-height: 21px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .acct-np { font-family: var(--font-mono); font-size: 11.5px; line-height: 17px; color: var(--muted); margin-top: 1px; white-space: nowrap; }
     label { display: block; font-size: 12px; letter-spacing: 0.03em; color: var(--muted); margin: 0 0 6px; }
     input[type=password] {
       width: 100%; padding: 11px 13px; border-radius: 10px; border: 1px solid var(--border);
@@ -539,6 +536,9 @@
     <!-- The asking tab is not in view: say so, and offer to bring it forward. -->
     <div class="host-tab hidden" id="host-tab"><span data-i18n="From a tab that isn’t in view.">From a tab that isn’t in view.</span> <button type="button" class="host-tab-show" id="host-tab-show" data-i18n="Show tab">Show tab</button></div>
     <div class="ask" id="ask" data-i18n="wants to…">wants to…</div>
+
+    <!-- Red warnings, first: what is wrong comes before who signs. Allow stays off until each is acknowledged. -->
+    <div id="warnings"></div>
 
     <!-- Account capsule ABOVE the event preview: "Signing as" is context, not
          detail — it belongs with the host name, before the thing being signed.

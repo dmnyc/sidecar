@@ -7568,11 +7568,10 @@ html:has(#view-approval:not(.hidden)) .toasts {
 .approval-card .card { text-align: start; }
 .approval-card .brand { margin-bottom: 16px; justify-content: center; }
 .approval-host {
-  font-family: var(--font-display); font-weight: 700;
-  line-height: 28.5px; font-size: calc(19px * var(--display-scale, 1)); color: var(--lav);
+  font-weight: 700; line-height: 28.5px; font-size: 19px; color: var(--lav);
   word-break: break-all; margin-bottom: 3px;
 }
-.approval-ask { font-size: 14px; color: var(--muted); margin-bottom: 18px; }
+.approval-ask { font-size: 14px; color: var(--muted); margin-bottom: 18px; text-wrap: balance; }
 .card {
   position: relative;
   background: linear-gradient(160deg, var(--velvet-1), var(--velvet-2));
@@ -7581,6 +7580,22 @@ html:has(#view-approval:not(.hidden)) .toasts {
   box-shadow: var(--sheen);
 }
 .card .row { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; }
+/* What a site wants to read, laid out like the account above it: a round picture, a name, an npub. */
+.card .secret-item { display: flex; align-items: center; gap: 12px; }
+.secret-icon {
+  flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--lav);
+  background: linear-gradient(180deg, var(--velvet-1), var(--velvet-2));
+  border: 1px solid var(--border-strong); box-shadow: 0 0 0 1px var(--gold-soft);
+}
+.secret-icon svg { width: 18px; height: 18px; }
+.secret-about { min-width: 0; }
+.secret-name { font-size: 15px; line-height: 21px; font-weight: 600; color: var(--text); }
+.secret-with { font-size: 12.5px; color: var(--muted); }
+.secret-with .peer-id:not(.full), .secret-with .peer-npub:not(.full) { font-family: var(--font-mono); font-size: 11.5px; white-space: nowrap; }
+.secret-with .full { font-family: var(--font-mono); font-size: 11.5px; overflow-wrap: anywhere; }
+.secret-with .peer-npub { display: block; }
+.secret-with .peer-npub-toggle { cursor: pointer; }
+.secret-with .peer-npub-toggle:hover { color: var(--text); }
 /* A payment's amount, the thing being agreed to, drawn large as a reaction's emoji is. */
 .card .pay-amount { text-align: center; padding: 4px 0 6px; }
 .card .pay-amount-label { font-size: 12.5px; color: var(--muted); }
@@ -7709,54 +7724,24 @@ html:has(#view-approval:not(.hidden)) .toasts {
    instead, which is how the rest of Sidecar emphasises things.
    The glyph stays so the warning isn't carried by color alone. */
 .destructive-warn {
-  margin-top: 12px; padding-block: 1px 1px; padding-inline: 12px 0; text-align: start;
+  margin-bottom: 18px; padding-block: 1px; padding-inline: 14px 0; text-align: start;
   border-inline-start: 2px solid var(--red);
 }
 .destructive-warn-title {
-  display: flex; align-items: center; gap: 6px;
-  font-family: var(--font-display); font-weight: 700; line-height: 22.5px; font-size: calc(15px * var(--display-scale, 1));
-  color: var(--red); letter-spacing: 0.01em; margin-bottom: 3px;
+  display: flex; align-items: flex-start; gap: 8px;
+  font-weight: 700; line-height: 21px; font-size: 15px;
+  color: color-mix(in srgb, var(--red) 72%, var(--text)); margin-bottom: 5px; text-wrap: balance;
 }
-.destructive-warn-title svg { width: 14px; height: 14px; flex-shrink: 0; }
-.destructive-warn-body {
-  margin: 0; color: var(--text); font-size: 13px; line-height: 1.5;
-}
-.destructive-warn-body b { font-weight: 700; }
-/* --muted, not --faint. Measured against each theme's card background, --faint gives
-   2.6-3.4:1 — under the 4.5:1 WCAG AA needs for small text, and worst on Art Deco's
-   light card. --muted clears it in all three (4.5-5.9:1). Size nudged up too: this
-   sentence tells you how to undo a mistake, so it shouldn't be the smallest thing on
-   the prompt. */
-.destructive-warn-hint {
-  margin: 6px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.5;
-}
-/* Reject lives in the warning so the safe choice is the nearest one, and is styled as
-   the affirmative action — the red button here MEANS "keep my data", not "danger". */
-.destructive-warn-actions {
-  display: flex; flex-direction: column; gap: 7px; margin-top: 11px;
-}
-/* Uppercased in CSS, not in the string, so screen readers still announce it as
-   "Don't allow" rather than spelling it out. */
-.destructive-warn-reject {
-  width: 100%; padding: 9px 12px; border-radius: 8px; cursor: pointer;
-  background: var(--red); border: 1px solid var(--red); color: #fff;
-  font-family: inherit; font-size: 13px; font-weight: 700;
-  text-transform: uppercase; letter-spacing: 0.06em;
-  transition: filter 0.12s;
-}
-.destructive-warn-reject:hover { filter: brightness(1.08); }
-/* The escape hatch is deliberately quiet: a bordered, low-contrast control rather than
-   a second button competing with Reject. */
+.destructive-warn-title svg { width: 18px; height: 1lh; flex-shrink: 0; } /* centered on the first line when the title wraps */
+.destructive-warn-body, .destructive-warn-hint { margin: 0; color: var(--text); font-size: 13px; line-height: 1.5; text-wrap: pretty; }
+.destructive-warn-hint { margin-top: 6px; }
+/* Allow stays off until this is pressed; Reject, at the foot, never is. */
 .destructive-warn-ack {
-  width: 100%; padding: 7px 12px; border-radius: 8px; cursor: pointer;
-  background: transparent; border: 1px solid var(--border-strong); color: var(--muted);
-  font-family: inherit; font-size: 12px;
-  transition: color 0.12s, border-color 0.12s;
+  width: 100%; margin-top: 12px; padding: 9px 12px; border-radius: 8px; cursor: pointer;
+  background: transparent; border: 1px solid color-mix(in srgb, var(--text) 45%, transparent); color: var(--text);
+  font-family: inherit; font-size: 13px; font-weight: 600;
 }
-.destructive-warn-ack:hover { color: var(--text); border-color: var(--muted); }
-.destructive-warn-unlocked {
-  margin: 9px 0 0; color: var(--muted); font-size: 12px; font-style: italic;
-}
+.destructive-warn-ack:hover { border-color: var(--text); }
 /* Dim the footer pair while locked so they read as unavailable, not just unresponsive. */
 .approval-locked #approval-allow,
 .approval-locked #approval-trust,
@@ -7838,9 +7823,17 @@ html:has(#view-approval:not(.hidden)) .toasts {
   font-size: 10.5px; color: var(--muted); margin-bottom: 8px;
   text-transform: uppercase; letter-spacing: 0.22em; text-align: center;
 }
-/* center the capsule's avatar + text as a group */
-.approval-capsule { margin-bottom: 0; justify-content: center; }
-.approval-capsule .aa-info { text-align: center; }
+.approval-capsule { margin-bottom: 0; }
+.approval-capsule .aa-npub { white-space: nowrap; }
+/* Who signs is read, not admired: the reading face in every theme, from the start edge, in the
+   same columns as the box under it. */
+#view-approval .approval-capsule { gap: 12px; padding: 13px; border-radius: 12px; }
+#view-approval .approval-capsule.switchable { padding-inline-end: 38px; }
+#view-approval .aa-info { flex: 1; text-align: start; }
+#view-approval .aa-avatar { width: 40px; height: 40px; }
+#view-approval .aa-label { font-family: var(--font-ui); font-weight: 600; font-size: 15px; line-height: 21px; }
+#view-approval .aa-npub { font-size: 11.5px; line-height: 17px; margin-top: 1px; }
+#view-approval .aa-label { text-transform: none; letter-spacing: normal; text-shadow: none; -webkit-mask-image: none; mask-image: none; }
 /* Composer "Posting as" / "Commenting as" account selector — shares the signing card's
    capsule and switch-menu format (.active-account.approval-capsule + .approval-switch-menu)
    at a compact scale so the editor stays visible above the fold. */

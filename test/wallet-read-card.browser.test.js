@@ -4,8 +4,8 @@
 // app restores its connection from copies encrypted to your account, several at once on a
 // login. That asks once, on a calm card (no red box, nothing to acknowledge, Allow ready),
 // even on a Trusted site; every read waits on that one card; after Allow the site reads
-// your wallets without a card. A private key read on the same site still gets the red,
-// locked warning. The unit tests in security-hardening-primal.test.js run each rule; this
+// your wallets without a card. A key or a wallet connection in somebody's message gets a calm
+// card of its own; the key to an account saved here gets the red, locked warning. The unit tests in security-hardening-primal.test.js run each rule; this
 // runs the path a click takes.
 
 const { test } = require('node:test');
@@ -21,16 +21,18 @@ const SK_ME = '05'.repeat(32); // the harness's own account, "me"
 
 // Ciphertext a wallet app would have stored: NIP-44, from the account to itself, sealed
 // outside Sidecar (as a backup on the relays is), so Sidecar has never seen the site hold it.
-function sealToSelf(plaintexts) {
+// With `from`, a message from that account instead.
+function seal(plaintexts, from = SK_ME) {
   const ctx = vm.createContext({ crypto: globalThis.crypto, TextEncoder, TextDecoder, console, URL, setTimeout, clearTimeout, queueMicrotask });
   ctx.self = ctx; ctx.window = ctx; ctx.globalThis = ctx;
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'nostr-tools.js'), 'utf8'), ctx);
-  ctx.__in = JSON.stringify({ sk: SK_ME, plaintexts });
+  ctx.__in = JSON.stringify({ sk: SK_ME, from, plaintexts });
   return JSON.parse(vm.runInContext(`(() => {
-    const { sk, plaintexts } = JSON.parse(__in);
-    const b = Uint8Array.from(sk.match(/../g).map((h) => parseInt(h, 16)));
-    const key = NostrTools.nip44.v2.utils.getConversationKey(b, NostrTools.getPublicKey(b));
-    return JSON.stringify(plaintexts.map((p) => NostrTools.nip44.v2.encrypt(p, key)));
+    const { sk, from, plaintexts } = JSON.parse(__in);
+    const bytes = (hex) => Uint8Array.from(hex.match(/../g).map((h) => parseInt(h, 16)));
+    const key = NostrTools.nip44.v2.utils.getConversationKey(bytes(from), NostrTools.getPublicKey(bytes(sk)));
+    return JSON.stringify({ from: NostrTools.getPublicKey(bytes(from)), mine: NostrTools.nip19.nsecEncode(bytes(sk)), theirs: NostrTools.nip19.nsecEncode(bytes(from)),
+      sealed: plaintexts.map((p) => NostrTools.nip44.v2.encrypt(p, key)) });
   })()`, ctx));
 }
 
@@ -44,12 +46,13 @@ const card = `(() => {
     allow: document.getElementById('approval-allow').textContent.trim(),
     allowDisabled: document.getElementById('approval-allow').disabled,
     danger: !!v.querySelector('.destructive-warn'),
+    text: v.innerText,
     note: note && !note.classList.contains('hidden') ? note.textContent : '',
     trust: !!trust && !trust.classList.contains('hidden') && !trust.closest('.hidden'),
   };
 })()`;
 
-test('your own wallet on a site you logged into: one calm card for the whole login, then none; a private key still gets the red card', opts, async (t) => {
+test('your own wallet on a site you logged into: one calm card for the whole login, then none; only your own key gets the red card', opts, async (t) => {
   const site = http.createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end('<!doctype html><title>wallet app</title><p>wallet app'); });
   await new Promise((r) => site.listen(0, '127.0.0.1', r));
   let x;
@@ -87,10 +90,15 @@ test('your own wallet on a site you logged into: one calm card for the whole log
 
     const NWC_A = 'nostr+walletconnect://' + 'd'.repeat(64) + '?relay=wss%3A%2F%2Frelay.example&secret=' + 'e'.repeat(64);
     const NWC_B = 'nostr+walletconnect://' + 'f'.repeat(64) + '?relay=wss%3A%2F%2Frelay.example&secret=' + '9'.repeat(64);
-    const NSEC = 'nsec1' + 'q'.repeat(58);
-    const [ctA, ctB, ctC, ctKey] = sealToSelf([JSON.stringify({ nwc: NWC_A }), NWC_B, NWC_A, NSEC]);
+    const [ctA, ctB, ctC] = seal([JSON.stringify({ nwc: NWC_A }), NWC_B, NWC_A]).sealed;
+    const FRIEND = '06'.repeat(32);
+    const { from: friend, mine: MINE, theirs: THEIRS } = seal([], FRIEND);
+    const NWC_NSEC = 'nostr+walletconnect://' + 'd'.repeat(64) + '?relay=wss%3A%2F%2Frelay.example&secret=' + THEIRS;
+    const LOCKED = 'ncryptsec1' + 'q'.repeat(60);
+    const PHRASE = 'legal winner thank year wave sausage worth useful legal winner thank yellow';
+    const BUNKER = 'bunker://' + 'a'.repeat(64) + '?relay=wss%3A%2F%2Frelay.example&secret=x';
     const me = x.me;
-    const read = (ct) => `window.nostr.nip44.decrypt(${JSON.stringify(me)}, ${JSON.stringify(ct)})`;
+    const read = (ct, from = me) => `window.nostr.nip44.decrypt(${JSON.stringify(from)}, ${JSON.stringify(ct)})`;
 
     // A login checking two different backups at once.
     const a = await call(read(ctA));
@@ -116,15 +124,49 @@ test('your own wallet on a site you logged into: one calm card for the whole log
     assert.equal((await result(again)).state, 'ok');
     assert.equal(await x.evaluate(card), null);
 
-    // A private key on the same site: the red, locked warning.
-    const key = await call(read(ctKey));
-    const k = await cardUp();
-    assert.equal(k.danger, true);
-    assert.equal(k.allowDisabled, true);
-    await press('approval-reject');
-    const rk = await result(key);
-    assert.equal(rk.state, 'err');
-    assert.equal(JSON.stringify(rk).includes(NSEC), false);
+    // Secrets in a friend's messages, on the same Trusted site: calm, named for what they are, and
+    // said to be nobody's here only when that was checked.
+    const shot = async (name) => { if (process.env.SIDECAR_SHOT_DIR) { await x.sleep(400); await x.screenshot(path.join(process.env.SIDECAR_SHOT_DIR, name + '.png')); } };
+    const cases = [
+      ['wallet', NWC_NSEC, 'wants to read a wallet connection', /^Apps read this to connect a wallet/],
+      ['fields', JSON.stringify({ secret: THEIRS }), 'wants to read a message that contains a private key', /^It isn’t the key to any of your saved accounts\. Apps open/],
+      ['locked', LOCKED, 'wants to read a message that contains a private key', /^A password locks the key/],
+      ['signer', BUNKER, 'wants to read a remote signer connection', /^Apps read this to connect a signer/],
+      ['phrase', PHRASE, 'wants to read a recovery phrase', /^Whoever has this phrase/],
+    ];
+    const cts = seal(cases.map((q) => q[1]), FRIEND).sealed;
+    for (const [i, [name, text, ask, note]] of cases.entries()) {
+      const id = await call(read(cts[i], friend));
+      const k = await cardUp();
+      assert.equal(k.ask, ask);
+      assert.match(k.note, note);
+      assert.deepEqual([k.danger, k.allowDisabled, k.allow, k.trust], [false, false, 'Allow', false], name);
+      assert.match(k.text, /\bWith\b/);
+      assert.equal(k.text.includes(THEIRS), false);
+      await shot('secret-' + name);
+      await press('approval-allow');
+      assert.equal((await result(id)).v, text);
+      const twice = await call(read(cts[i], friend));
+      assert.equal((await result(twice)).v, text, 'the same one, with no card');
+      assert.equal(await x.evaluate(card), null);
+    }
+
+    // Your own key, from a friend, from yourself, or inside a wallet connection: red and locked.
+    const mineIn = ['here: ' + MINE, NWC_NSEC.replace(THEIRS, MINE)];
+    for (const [from, sk] of [[friend, FRIEND], [me, SK_ME]]) {
+      for (const ct of seal(mineIn, sk).sealed) {
+        const key = await call(read(ct, from));
+        const k = await cardUp();
+        assert.deepEqual([k.danger, k.allowDisabled], [true, true]);
+        assert.match(k.text, /This message contains your own private key/);
+        assert.match(k.text, /It’s the key to \S+/);
+        await shot('secret-own');
+        await press('approval-reject');
+        const rk = await result(key);
+        assert.equal(rk.state, 'err');
+        assert.equal(JSON.stringify(rk).includes(MINE), false);
+      }
+    }
 
     // The site is forgotten while its page stays signed in, so the page starts with a read:
     // the ordinary card, then the same calm one, and a refusal gives it nothing.

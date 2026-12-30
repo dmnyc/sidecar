@@ -211,7 +211,7 @@ function panelCard(data) {
     $, pendingApproval, data, approvalSwitchToggle: null,
     h: (tag, props, kids) => { const e = fakeEl(); Object.assign(e, props || {}); if (kids) e.append(...kids); return e; },
     avatarEl: () => fakeEl(), applyAvatar() {}, icon: () => fakeEl(),
-    t: (s, v) => (v ? s.replace(/\{\{(\w+)\}\}/g, (_, k) => v[k]) : s), tSec: (s) => s,
+    t: (s, v) => (v ? s.replace(/\{\{(\w+)\}\}/g, (_, k) => v[k]) : s), tSec: (s) => s, readsSecret: () => false,
     shortNpub: (n) => String(n).slice(0, 8), show: (e) => e.classList.remove('hidden'), hide: (e) => e.classList.add('hidden'),
     document: { createElement: () => fakeEl() },
     renderGraduated() {}, renderRelaxHint() {},
