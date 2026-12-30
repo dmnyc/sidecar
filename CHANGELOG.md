@@ -13,7 +13,7 @@ has entries, and that heading becomes the version heading when the release is cu
 
 ### Added
 - **Quote with Sidecar.** Under Reply with Sidecar in the right-click menu: it opens a new note with that post attached, over the page or in the side panel, whichever you chose for replies.
-- **Switch between a reply and a quote.** Tap Quote instead or Reply instead under the post to change one into the other. Your text, pictures and content warning stay.
+- **Switch between a reply and a quote.** Tap Quote instead or Reply instead under the post to change one into the other, on any reply or quote. Your text, pictures and content warning stay.
 - **Say thanks for a zap.** Zaps in the bell have a heart now: pick an emoji and the person who zapped you gets it as a reaction, like any other. Not on anonymous zaps.
 
 ### Changed
@@ -23,6 +23,9 @@ has entries, and that heading becomes the version heading when the release is cu
 ### Fixed
 - **Recipe and article drafts from Zap Cooking show in Saved drafts.** They were counted as kinds Sidecar doesn’t draft. They open in the recipe or article form now, and the cloud on your own saves them to your relays in Zap Cooking’s format. Details only Zap Cooking uses stay in the draft, and one that updates a recipe you already published says to finish it there.
 - **Room above the relay list on your Profile tab.** The line saying where the list came from sat against the box.
+
+### Removed
+- **Developer tools: Reply to any event.** Paste a link to the post into a note and tap Reply instead. The kind selector still sends a reply as kind 1 or 1111.
 
 ## [1.22.2] — 2026-12-27
 

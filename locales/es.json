@@ -472,14 +472,6 @@
   "Draft deleted.": "Borrador eliminado.",
   "The note this reply answers could not be loaded.": "No se pudo cargar la nota a la que responde esta respuesta.",
   "Your reply is saved.": "Tu respuesta se ha guardado.",
-  "note1…, nevent1… or hex": "note1…, nevent1… o hexadecimal",
-  "Reply to this event": "Responder a este evento",
-  "Dev build only. Paste an ID, or type one and press Enter.": "Solo en la versión de desarrollo. Pega un ID o escríbelo y pulsa Intro.",
-  "Not an event ID. Use note1…, nevent1… or 64 hex characters.": "No es un ID de evento. Usa note1…, nevent1… o 64 caracteres hexadecimales.",
-  "Load the event before adding media or a poll.": "Carga el evento antes de añadir archivos multimedia o una encuesta.",
-  "Looking for the event…": "Buscando el evento…",
-  "No relay returned that event.": "Ningún relay devolvió ese evento.",
-  "Reply to an event": "Responder a un evento",
   "npub1… or hex, space separated": "npub1… o hexadecimal, separados por espacios",
   "Dev build only. Adds a p tag with no mention in the text.": "Solo en la versión de desarrollo. Añade una etiqueta p sin mención en el texto.",
   "Nothing readable here yet. npub1… or 64 hex characters.": "Aún no hay nada legible. npub1… o 64 caracteres hexadecimales.",
@@ -506,7 +498,6 @@
   "Move later": "Mover después",
   "Media": "Multimedia",
   "A poll can’t carry attachments.": "Una encuesta no puede incluir archivos adjuntos.",
-  "Press Reply to this event first, or clear the field.": "Pulsa primero «Responder a este evento» o borra el campo.",
   "Post it again?": "¿Publicarlo de nuevo?",
   "You posted this {{when}}.": "Publicaste esto {{when}}.",
   "Reply in a tab, with room to read the thread": "Responder en una pestaña, con espacio para leer el hilo",
@@ -3169,5 +3160,6 @@
   "Reply instead": "Mejor responder",
   "reacted to your zap": "reaccionó a tu zap",
   "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Esta receta ya está publicada. Guarda este borrador en tus relays y luego actualízala en Zap Cooking.",
-  "Lightning address or invoice": "Dirección o factura Lightning"
+  "Lightning address or invoice": "Dirección o factura Lightning",
+  "Open (verb)": "Abrir"
 }

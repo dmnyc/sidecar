@@ -507,14 +507,6 @@
   "The note this reply answers could not be loaded.": "この返信先のノートを読み込めませんでした。",
   "Your reply is saved.": "返信を保存しました。",
   "Replying to": "返信先",
-  "note1…, nevent1… or hex": "note1…、nevent1…、または16進数",
-  "Reply to this event": "このイベントに返信",
-  "Dev build only. Paste an ID, or type one and press Enter.": "開発ビルド専用です。IDを貼り付けるか、入力してEnterを押してください。",
-  "Not an event ID. Use note1…, nevent1… or 64 hex characters.": "イベントIDではありません。note1…、nevent1…、または64文字の16進数を使ってください。",
-  "Load the event before adding media or a poll.": "メディアやアンケートを追加する前に、イベントを読み込んでください。",
-  "Looking for the event…": "イベントを探しています…",
-  "No relay returned that event.": "そのイベントを返したリレーはありませんでした。",
-  "Reply to an event": "イベントに返信",
   "npub1… or hex, space separated": "npub1…または16進数（スペース区切り）",
   "Dev build only. Adds a p tag with no mention in the text.": "開発ビルド専用です。本文にメンションを入れずにpタグを追加します。",
   "Nothing readable here yet. npub1… or 64 hex characters.": "読み取れる内容がまだありません。npub1…または64文字の16進数を入力してください。",
@@ -541,7 +533,6 @@
   "Move later": "後ろに移動",
   "Media": "メディア",
   "A poll can’t carry attachments.": "アンケートには添付ファイルを付けられません。",
-  "Press Reply to this event first, or clear the field.": "先に「このイベントに返信」を押すか、欄を空にしてください。",
   "Post it again?": "もう一度投稿しますか？",
   "You posted this {{when}}.": "{{when}}にこれを投稿しています。",
   "Reply in a tab, with room to read the thread": "タブで返信（スレッドを読むスペースあり）",
@@ -2955,5 +2946,6 @@
   "Reply instead": "代わりに返信",
   "reacted to your zap": "あなたのZapにリアクションしました",
   "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "このレシピはすでに公開されています。この下書きをリレーに保存してから、Zap Cookingで更新してください。",
-  "Lightning address or invoice": "Lightningアドレスまたはインボイス"
+  "Lightning address or invoice": "Lightningアドレスまたはインボイス",
+  "Open (verb)": "開く"
 }

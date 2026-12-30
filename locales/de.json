@@ -471,14 +471,6 @@
   "Draft deleted.": "Entwurf gelöscht.",
   "The note this reply answers could not be loaded.": "Die Notiz, auf die diese Antwort verweist, konnte nicht geladen werden.",
   "Your reply is saved.": "Deine Antwort wurde gespeichert.",
-  "note1…, nevent1… or hex": "note1…, nevent1… oder Hex",
-  "Reply to this event": "Auf dieses Ereignis antworten",
-  "Dev build only. Paste an ID, or type one and press Enter.": "Nur in der Entwicklerversion. Füge eine ID ein oder tippe sie ein und drücke Enter.",
-  "Not an event ID. Use note1…, nevent1… or 64 hex characters.": "Keine Ereignis-ID. Verwende note1…, nevent1… oder 64 Hex-Zeichen.",
-  "Load the event before adding media or a poll.": "Lade das Ereignis, bevor du Medien oder eine Umfrage hinzufügst.",
-  "Looking for the event…": "Ereignis wird gesucht…",
-  "No relay returned that event.": "Kein Relay hat dieses Ereignis zurückgegeben.",
-  "Reply to an event": "Auf ein Ereignis antworten",
   "npub1… or hex, space separated": "npub1… oder Hex, durch Leerzeichen getrennt",
   "Dev build only. Adds a p tag with no mention in the text.": "Nur in der Entwicklerversion. Fügt einen p-Tag ohne Erwähnung im Text hinzu.",
   "Nothing readable here yet. npub1… or 64 hex characters.": "Noch nichts Lesbares vorhanden. npub1… oder 64 Hex-Zeichen.",
@@ -505,7 +497,6 @@
   "Move later": "Nach hinten verschieben",
   "Media": "Medien",
   "A poll can’t carry attachments.": "Eine Umfrage kann keine Anhänge enthalten.",
-  "Press Reply to this event first, or clear the field.": "Drücke zuerst „Auf dieses Ereignis antworten“ oder leere das Feld.",
   "Post it again?": "Erneut veröffentlichen?",
   "You posted this {{when}}.": "Du hast dies {{when}} veröffentlicht.",
   "Reply in a tab, with room to read the thread": "In einem Tab antworten, mit Platz zum Lesen des Threads",
@@ -3062,5 +3053,6 @@
   "Reply instead": "Stattdessen antworten",
   "reacted to your zap": "hat auf deinen Zap reagiert",
   "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Dieses Rezept ist bereits veröffentlicht. Speichere diesen Entwurf auf deinen Relays und aktualisiere es dann in Zap Cooking.",
-  "Lightning address or invoice": "Lightning-Adresse oder Rechnung"
+  "Lightning address or invoice": "Lightning-Adresse oder Rechnung",
+  "Open (verb)": "Öffnen"
 }

@@ -103,12 +103,7 @@
   }
 
   // Reply target helpers for page-overlay mode (mirrors sidepanel.js).
-  const NOT_POSTS = new Set([0, 3, 4, 5, 6, 7, 16, 1059, 9734, 9735, 13194, 30015, 30030, 30063, 30078, 31890, 31989, 31990, 39089, 39092]);
-  function isReplyablePost(ev) {
-    const k = ev && ev.kind;
-    if (typeof k !== 'number' || NOT_POSTS.has(k)) return false;
-    return !((k >= 10000 && k < 30000) || (k >= 30000 && k <= 30009));
-  }
+  const isReplyablePost = SC.isReplyablePost;
   function verifyHandedEvent(ev) {
     if (!ev || typeof ev !== 'object') return null;
     if (typeof ev.id !== 'string' || typeof ev.pubkey !== 'string' || typeof ev.sig !== 'string') return null;
@@ -1004,15 +999,10 @@
   // "kind 1" or "kind 1111" in small print beside the label. The dev selector can choose
   // the kind instead of inheriting it, so it repaints this too: a label that said kind 1
   // over a kind 1111 reply would be worse than none.
-  // Reply to any event chose this reply's kind: true only for the event it was chosen for.
-  function devKindChosenFor(target) {
-    return devOn.reply && !!target && !!devKindFor && devKindFor === target.id;
-  }
-
   function paintReplyKind() {
     const el = document.querySelector('#compose-reply-target .reply-target-kind');
     if (!el || !replyTo) return;
-    const kind = devBuild && devKind && (devOn.kind || devKindChosenFor(replyTo)) ? devKind : SC.replyKind(replyTo);
+    const kind = devBuild && devKind && devOn.kind ? devKind : SC.replyKind(replyTo);
     el.textContent = t('kind {{kind}}', { kind });
   }
 
@@ -1098,6 +1088,7 @@
     const foot = h('div', { className: 'reply-target-foot' });
     if (canQuote) foot.append(SC.buildModeSwitch(t('Quote instead'), () => switchMode()));
     box.append(foot);
+    SC.syncModeSwitch(document, draft.media);
     if (entity && !isOverlay) {
       // The row goes in now and fills when settings arrive, so a repaint in between
       // (which empties the box) leaves the old row detached instead of adding a second.
@@ -1108,6 +1099,7 @@
         // The name in a box of its own, so a long one is cut at its end (core).
         SC.fillOpenInClient(open, client.label);
         foot.append(open);
+        SC.fitOpenInClient(open);
       }).catch(() => {});
     }
 
@@ -1126,11 +1118,11 @@
 
   // ---- the dev-build composer fixtures, as the panel has them ----
   //
-  // Dev tools in the panel switches on three authoring aids: an event kind other than
-  // the one a reply would take, p tags the text never mentions, and a reply to any event
-  // by id. This tab has the same three, under the same switches, from the same
-  // composer-core functions, so an event authored here is the event the panel would
-  // have made. Dev builds only: a store build never draws them, whatever a setting says.
+  // Dev tools in the panel switches on two authoring aids: an event kind other than
+  // the one a reply would take, and p tags the text never mentions. This tab has the
+  // same two, under the same switches, from the same composer-core functions, so an event
+  // authored here is the event the panel would have made. Dev builds only: a store build
+  // never draws them, whatever a setting says.
   let devBuild = false;
   const devBuildReady = (async () => {
     try {
@@ -1141,19 +1133,15 @@
       }
     } catch (_) { devBuild = false; }
   })();
-  const devOn = { kind: false, silent: false, reply: false }; // the switches, read at boot
+  const devOn = { kind: false, silent: false }; // the switches, read at boot
   let devKind = 0;          // 0 is Automatic: the kind a reply would take anyway
-  let devReplyKind = 0;     // Reply to any event's choice, kept across repaints of its row
-  let devKindFor = '';      // the event that choice was made for: it holds for that reply only
   let devSilentText = '';   // kept across repaints, which rebuild the field
-  let devReplyField = null; // the reply-by-id field, so Post can see an id left in it
 
   async function initDevControls(settings) {
     await devBuildReady;
     if (!devBuild) return;
     devOn.kind = settings?.devComposerKinds === true;
     devOn.silent = settings?.devSilentTags === true;
-    devOn.reply = settings?.devReplyById === true;
     paintDevControls();
   }
 
@@ -1168,7 +1156,6 @@
     const parts = [];
     if (devOn.kind) parts.push(buildDevKindSelector());
     if (devOn.silent) parts.push(buildDevSilentTags());
-    if (devOn.reply && !replyTo) parts.push(buildDevReplyTo());
     box.append(...parts);
     box.classList.toggle('hidden', !parts.length);
   }
@@ -1220,80 +1207,6 @@
   async function devAuthorOf(id) {
     const ev = await pool().get(await relayUrls(false), { ids: [id] }).catch(() => null);
     return ev && ev.id === id ? ev.pubkey : null;
-  }
-
-  // REPLY TO ANY EVENT. The event goes into that reply's own draft slot, with the text
-  // already typed, and the tab switches to it the way it switches to any draft, so the
-  // target, the slot and Post are the ordinary reply's. The note draft is emptied, so the
-  // words live in one draft, not two.
-  function buildDevReplyTo() {
-    const field = h('input', {
-      type: 'text', id: 'compose-dev-reply', className: 'status-input',
-      placeholder: t('note1…, nevent1… or hex'),
-    });
-    // Rule 2 of the narrow-panel rules: a button with words takes its own row.
-    const go = h('button', { type: 'button', className: 'secondary', textContent: t('Reply to this event') });
-    const hint = h('p', { className: 'hint', textContent: t('Dev build only. Paste an ID, or type one and press Enter.') });
-    devReplyField = field;
-    // THE REPLY'S KIND, chosen before the event loads, as in the panel.
-    const kindSelect = h('select', { id: 'compose-dev-reply-kind' });
-    kindSelect.append(
-      h('option', { value: '0', textContent: t('Automatic') }),
-      h('option', { value: '1', textContent: t('Kind 1 — note') }),
-      h('option', { value: '1111', textContent: t('Kind 1111 — comment') }),
-    );
-    kindSelect.value = String(devReplyKind);
-    kindSelect.addEventListener('change', () => { devReplyKind = Number(kindSelect.value) || 0; });
-    const load = async () => {
-      if (busy() || go.disabled) return;
-      const ref = SC.parseEventRef(field.value, NT);
-      if (!ref) { hint.textContent = t('Not an event ID. Use note1…, nevent1… or 64 hex characters.'); return; }
-      if ((draft.media || []).length || draft.poll) {
-        hint.textContent = t('Load the event before adding media or a poll.');
-        return;
-      }
-      go.disabled = true;
-      hint.textContent = t('Looking for the event…');
-      const ev = await SC.fetchEventRef(ref, {
-        ownRelays: () => relayUrls(false),
-        outboxOf,
-        get: (relays, filter) => pool().get(relays, filter),
-      });
-      if (!ev) {
-        go.disabled = false;
-        hint.textContent = t('No relay returned that event.');
-        return;
-      }
-      const text = draft.text || '';
-      draft.text = '';
-      await flushDraft(); // an empty note draft is deleted, so the text is only in the reply
-      const target = { id: ev.id, pubkey: ev.pubkey, kind: ev.kind, tags: ev.tags, content: ev.content };
-      const key = state.activePubkey + '|r:' + ev.id; // slotFor's shape for a reply
-      const all = (await call({ type: 'SIDECAR_SECRET_GET', store: 'drafts' })) || {};
-      const prior = all[key];
-      // A reply to this event already being written keeps its own words; this one's are
-      // added after them rather than written over them.
-      const kept = (prior && prior.text && prior.text.trim()) ? prior.text + (text.trim() ? '\n\n' + text : '') : text;
-      all[key] = { ...(prior || {}), text: kept, media: (prior && prior.media) || [], replyTo: target, savedAt: Date.now() };
-      await call({ type: 'SIDECAR_SECRET_SET', store: 'drafts', value: all });
-      await switchToDraft(ev.id);
-      // The chosen kind follows the reply it was chosen for, and only that one.
-      devKind = devReplyKind;
-      devKindFor = devReplyKind ? ev.id : '';
-      paintDevControls();
-      paintReplyKind();
-    };
-    go.addEventListener('click', load);
-    // A paste or Enter loads the id; Post refuses while an unloaded one is in the field.
-    field.addEventListener('paste', () => setTimeout(() => { if (SC.parseEventRef(field.value, NT)) load(); }, 0));
-    field.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); load(); } });
-    return h('details', { className: 'compose-dev-reply-details' }, [
-      h('summary', { className: 'compose-dev-reply-summary', textContent: t('Reply to an event') }),
-      h('div', { className: 'compose-dev-kind compose-dev-reply' }, [
-        h('label', { htmlFor: 'compose-dev-reply', textContent: t('Reply to an event') }), field,
-        h('label', { htmlFor: 'compose-dev-reply-kind', textContent: t('Demo event kind') }), kindSelect, go, hint,
-      ]),
-    ]);
   }
 
   // ---- the other drafts, one tap away ----
@@ -1565,6 +1478,7 @@
       const post = SC.switchablePost(replyTo || ((draft.media || []).find((m) => m && m.quote && m.post) || {}).post);
       if (!post) return;
       const toQuote = !!replyTo;
+      if (toQuote && SC.holdsQuote(draft.media)) return; // its link is hidden
       const target = toQuote ? pubkey : pubkey + '|r:' + post.id;
       if (!(toQuote && isOverlay) && (await draftOpenInPanel()) === target) {
         toast(t('That draft is open in the side panel.'), 'info');
@@ -2001,10 +1915,7 @@
       // switch read again now, because the tab can be open for a long time and a silent
       // tag is invisible in the note.
       const settings = (await call({ type: 'SIDECAR_GET_SETTINGS' }).catch(() => null)) || {};
-      // The switch that chose the kind is read again here: the kind selector's, or Reply to
-      // any event's for the event it loaded.
-      const kindOverride = devBuild && devKind && !draft.poll &&
-        ((devOn.kind && settings.devComposerKinds === true) || (settings.devReplyById === true && devKindChosenFor(replyTo)));
+      const kindOverride = devBuild && devKind && !draft.poll && devOn.kind && settings.devComposerKinds === true;
       const authorPk = typeof postPk !== 'undefined' ? postPk : state.activePubkey;
       const hints = replyTo ? await replyRelayHints(replyTo) : null;
       const reply = kindOverride
@@ -2656,7 +2567,8 @@
     return composer.buildQuoteBlock(m.quote, {
       canUp: i > 0,
       canDown: i < draft.media.length - 1,
-      onReply: !replyTo && !draft.poll && SC.switchablePost(m.post) ? () => switchMode() : null,
+      post: m.post,
+      onReply: !replyTo && !draft.poll ? (post) => { Object.assign(m, SC.quoteEntryFor(m.quote, post)); switchMode(); } : null,
       onUp: () => moveTo(-1),
       onDown: () => moveTo(1),
       onRemove: () => {
@@ -2837,6 +2749,7 @@
   function renderThumbs() {
     const host = $('compose-thumbs');
     host.innerHTML = '';
+    SC.syncModeSwitch(document, draft.media);
     paintDockStrip();
     // A POLL AND ATTACHMENTS ARE ONE OR THE OTHER, and every change to the attachments
     // comes through here: an upload, a paste, a removal, a draft loaded. The Poll button
@@ -3621,12 +3534,6 @@
     $('compose-post').addEventListener('click', () => {
       if (mining) return composer.powCancel();
       if (countdown) return; // the review window owns the screen while it runs
-      // Dev builds: an event ID typed for reply-by-id but never loaded would otherwise go
-      // out as a plain note. The field exists only in a dev build.
-      if (devReplyField && devReplyField.isConnected && devReplyField.value.trim() && !replyTo) {
-        $('compose-err').textContent = t('Press Reply to this event first, or clear the field.');
-        return;
-      }
       reviewThenPost();
     });
 

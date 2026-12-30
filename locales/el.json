@@ -509,14 +509,6 @@
   "The note this reply answers could not be loaded.": "Δεν ήταν δυνατή η φόρτωση της σημείωσης στην οποία απαντά αυτή η απάντηση.",
   "Your reply is saved.": "Η απάντησή σας αποθηκεύτηκε.",
   "Replying to": "Απάντηση σε",
-  "note1…, nevent1… or hex": "note1…, nevent1… ή δεκαεξαδικό",
-  "Reply to this event": "Απάντηση σε αυτό το συμβάν",
-  "Dev build only. Paste an ID, or type one and press Enter.": "Μόνο σε έκδοση προγραμματιστή. Επικολλήστε ένα ID ή πληκτρολογήστε ένα και πατήστε Enter.",
-  "Not an event ID. Use note1…, nevent1… or 64 hex characters.": "Δεν είναι ID συμβάντος. Χρησιμοποιήστε note1…, nevent1… ή 64 δεκαεξαδικούς χαρακτήρες.",
-  "Load the event before adding media or a poll.": "Φορτώστε το συμβάν πριν προσθέσετε πολυμέσα ή δημοσκόπηση.",
-  "Looking for the event…": "Αναζήτηση του συμβάντος…",
-  "No relay returned that event.": "Κανένα relay δεν επέστρεψε αυτό το συμβάν.",
-  "Reply to an event": "Απάντηση σε συμβάν",
   "npub1… or hex, space separated": "npub1… ή δεκαεξαδικό, χωρισμένα με κενό",
   "Dev build only. Adds a p tag with no mention in the text.": "Μόνο σε έκδοση προγραμματιστή. Προσθέτει ετικέτα p χωρίς αναφορά στο κείμενο.",
   "Nothing readable here yet. npub1… or 64 hex characters.": "Δεν υπάρχει ακόμη κάτι αναγνώσιμο εδώ. npub1… ή 64 δεκαεξαδικοί χαρακτήρες.",
@@ -543,7 +535,6 @@
   "Move later": "Μετακίνηση προς τα εμπρός",
   "Media": "Πολυμέσα",
   "A poll can’t carry attachments.": "Μια δημοσκόπηση δεν μπορεί να έχει συνημμένα.",
-  "Press Reply to this event first, or clear the field.": "Πατήστε πρώτα Απάντηση σε αυτό το συμβάν ή καθαρίστε το πεδίο.",
   "Post it again?": "Να δημοσιευτεί ξανά;",
   "You posted this {{when}}.": "Το δημοσιεύσατε {{when}}.",
   "Reply in a tab, with room to read the thread": "Απάντηση σε καρτέλα, με χώρο για να διαβάσετε τη συζήτηση",
@@ -3062,5 +3053,6 @@
   "Reply instead": "Απάντηση αντ’ αυτού",
   "reacted to your zap": "αντέδρασε στο zap σας",
   "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "Αυτή η συνταγή έχει ήδη δημοσιευτεί. Αποθηκεύστε αυτό το πρόχειρο στα relay σας και μετά ενημερώστε την στο Zap Cooking.",
-  "Lightning address or invoice": "Διεύθυνση ή τιμολόγιο Lightning"
+  "Lightning address or invoice": "Διεύθυνση ή τιμολόγιο Lightning",
+  "Open (verb)": "Άνοιγμα"
 }

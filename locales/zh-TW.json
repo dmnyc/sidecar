@@ -507,14 +507,6 @@
   "The note this reply answers could not be loaded.": "無法載入此回覆所針對的貼文。",
   "Your reply is saved.": "您的回覆已儲存。",
   "Replying to": "回覆給",
-  "note1…, nevent1… or hex": "note1…、nevent1… 或十六進位",
-  "Reply to this event": "回覆此事件",
-  "Dev build only. Paste an ID, or type one and press Enter.": "僅限開發版本。請貼上 ID，或輸入後按 Enter。",
-  "Not an event ID. Use note1…, nevent1… or 64 hex characters.": "不是事件 ID。請使用 note1…、nevent1… 或 64 個十六進位字元。",
-  "Load the event before adding media or a poll.": "請先載入事件，再加入媒體或投票。",
-  "Looking for the event…": "正在尋找事件…",
-  "No relay returned that event.": "沒有中繼站傳回該事件。",
-  "Reply to an event": "回覆事件",
   "npub1… or hex, space separated": "npub1… 或十六進位，以空格分隔",
   "Dev build only. Adds a p tag with no mention in the text.": "僅限開發版本。新增 p 標籤，內文中不顯示提及。",
   "Nothing readable here yet. npub1… or 64 hex characters.": "這裡還沒有可讀取的內容。請輸入 npub1… 或 64 個十六進位字元。",
@@ -541,7 +533,6 @@
   "Move later": "往後移",
   "Media": "媒體",
   "A poll can’t carry attachments.": "投票無法附加檔案。",
-  "Press Reply to this event first, or clear the field.": "請先按「回覆此事件」，或清除欄位。",
   "Post it again?": "要再發布一次嗎？",
   "You posted this {{when}}.": "您{{when}}已發布過這則內容。",
   "Reply in a tab, with room to read the thread": "在分頁中回覆，有更大的空間閱讀討論串",
@@ -2955,5 +2946,6 @@
   "Reply instead": "改為回覆",
   "reacted to your zap": "對您的 Zap 做出了回應",
   "This recipe is already published. Save this draft to your relays, then update it in Zap Cooking.": "此食譜已發布。請將這份草稿儲存到您的中繼站，再到 Zap Cooking 更新。",
-  "Lightning address or invoice": "Lightning 位址或發票"
+  "Lightning address or invoice": "Lightning 位址或發票",
+  "Open (verb)": "開啟"
 }

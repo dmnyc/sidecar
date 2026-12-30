@@ -319,10 +319,9 @@ test('verifyHandedEvent accepts valid Schnorr-signed events and rejects tampered
 });
 
 test('only a post is answered: never a feed, a list, app data or a profile', () => {
-  const panel = fs.readFileSync(path.join(ROOT, 'sidepanel.js'), 'utf8');
   const ctx = {};
   vm.createContext(ctx);
-  vm.runInContext(panel.match(/  const NOT_POSTS = new Set\([^\n]*\n/)[0] + lift('function isReplyablePost(ev)', panel) + '\nglobalThis.ok = isReplyablePost;', ctx);
+  vm.runInContext(core.match(/  const NOT_POSTS = new Set\([^\n]*\n/)[0] + lift('function isReplyablePost(ev)', core) + '\nglobalThis.ok = isReplyablePost;', ctx);
   for (const k of [1, 20, 1111, 9802, 30023, 30311, 34235]) assert.equal(ctx.ok({ kind: k }), true, 'kind ' + k + ' was refused');
   for (const k of [0, 3, 6, 7, 9735, 10000, 10002, 30000, 30003, 30078, 31890, 39089]) assert.equal(ctx.ok({ kind: k }), false, 'kind ' + k + ' was answered');
 });

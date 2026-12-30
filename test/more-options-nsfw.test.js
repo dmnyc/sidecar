@@ -70,7 +70,7 @@ test('long-form cover picker supports Replace button, frosted cover badge, and e
   assert.match(longform, /Uploading cover image/);
 });
 
-test('boxed .lf-title, docked counter hide, More options sheet/popover, and collapsible dev reply-to styles exist', () => {
+test('boxed .lf-title, docked counter hide, More options sheet/popover exist', () => {
   const titleRule = css.slice(css.indexOf('.lf-form .lf-title {'), css.indexOf('}', css.indexOf('.lf-form .lf-title {')) + 1);
   assert.match(titleRule, /font-size: 22px;/);
   assert.match(titleRule, /border: 1px solid var\(--border\);/);
@@ -81,5 +81,4 @@ test('boxed .lf-title, docked counter hide, More options sheet/popover, and coll
   assert.match(css, /\.compose-more-surface \{[\s\S]*?width: 352px;/);
   assert.match(css, /@media \(max-width: 640px\) \{[\s\S]*?\.compose-more-surface \{[\s\S]*?bottom: 0;/);
   assert.match(css, /\.compose-ios-switch \{[\s\S]*?width: 46px; height: 26px;/);
-  assert.match(compose, /className: 'compose-dev-reply-details'/);
 });
