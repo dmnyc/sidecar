@@ -1182,9 +1182,7 @@
   "Kind": "Rodzaj",
   "Unreadable": "Nieczytelne",
   "Tags": "Tagi",
-  "Don't allow": "Nie zezwalaj",
   "I understand": "Rozumiem",
-  "Approval unlocked below.": "Zatwierdzenie odblokowane poniżej.",
   "This may be another account’s list": "To może być lista innego konta",
   "This action erases data": "Ta czynność usuwa dane",
   "If you didn't mean to do this, don't allow it. The version on your relays stays as it is.": "Jeśli to nie było zamierzone, nie zezwalaj. Wersja na twoich przekaźnikach pozostanie bez zmian.",
@@ -3276,6 +3274,9 @@
   "This message contains your own private key": "Ta wiadomość zawiera Twój własny klucz prywatny",
   "It’s the key to {{name}}. Any site that reads it can control the account.": "To klucz do konta {{name}}. Każda strona, która go odczyta, może przejąć kontrolę nad kontem.",
   "If you allow it, this site won’t ask about this message again.": "Jeśli zezwolisz, ta strona nie zapyta ponownie o tę wiadomość.",
-  "With": "Z",
+  "With {{name}}": "Z {{name}}",
+  "Wallet connection": "Połączenie z portfelem",
+  "Remote signer": "Zdalny podpisujący",
+  "Recovery phrase": "Fraza odzyskiwania",
   "What’s new →": "Co nowego →"
 }

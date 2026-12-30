@@ -1178,9 +1178,7 @@
   "Kind": "نوع",
   "Unreadable": "ناخوانا",
   "Tags": "تگ‌ها",
-  "Don't allow": "اجازه نده",
   "I understand": "متوجه‌ام",
-  "Approval unlocked below.": "تأیید در زیر فعال شد.",
   "This may be another account’s list": "ممکن است فهرست حساب دیگری باشد",
   "This action erases data": "این اقدام داده‌ها را پاک می‌کند",
   "If you didn't mean to do this, don't allow it. The version on your relays stays as it is.": "اگر قصد انجام این کار را نداشتید، اجازه ندهید. نسخهٔ روی ریلی‌های شما همان‌طور که هست می‌ماند.",
@@ -3062,6 +3060,9 @@
   "This message contains your own private key": "این پیام کلید خصوصی خود شما را در بر دارد",
   "It’s the key to {{name}}. Any site that reads it can control the account.": "این کلیدِ {{name}} است. هر سایتی که آن را بخواند می‌تواند حساب را کنترل کند.",
   "If you allow it, this site won’t ask about this message again.": "اگر اجازه دهید، این سایت دربارهٔ این پیام دوباره نمی‌پرسد.",
-  "With": "با",
+  "With {{name}}": "با {{name}}",
+  "Wallet connection": "اتصال کیف‌پول",
+  "Remote signer": "امضاکننده از راه دور",
+  "Recovery phrase": "عبارت بازیابی",
   "What’s new →": "تازه‌ها ←"
 }

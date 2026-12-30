@@ -29439,7 +29439,6 @@
     '.unlock-note-title',
     '.notif-modal-title',
     '.welcome-title',
-    '.destructive-warn-title',
     '.recv-success-title',
     '.theme-card[data-theme="cast-iron"] .theme-name',
   ].join(',');
@@ -34524,6 +34523,19 @@
     return whose + tSec('Apps open your messages when you sign in. Allow this only if you trust this site with the key. It won’t ask again for this message.');
   }
 
+  // What the site wants to read, with its icon, in the box under the account. Only on a card that opens
+  // a text holding a secret: those sign nothing, so the account needs no Signing as above it.
+  const SECRET_ICONS = { wallet: 'wallet', signer: 'link', seed: 'list', 'private-key': 'key' };
+  function secretName(kind) {
+    if (kind === 'wallet') return tSec('Wallet connection');
+    if (kind === 'signer') return tSec('Remote signer');
+    if (kind === 'seed') return tSec('Recovery phrase');
+    return tSec('Private key');
+  }
+  function readsSecret(data) {
+    return !!(data && data.secretWarning && data.secretWarning.direction !== 'encrypt');
+  }
+
   // A SIGN CARD SAYS WHAT IT SIGNS, in the line under the host. Every sign card used to read
   // "wants to sign an event with your key", so a run of them from one site (an app's
   // settings sync, a like, a post) looked like the same card refusing to go away, and the
@@ -34850,16 +34862,17 @@
   function renderApprovalPreview(data) {
     const box = $('approval-preview');
     box.innerHTML = '';
+    $('approval-warnings').innerHTML = '';
     const row = (k, v) =>
       h('div', { className: 'row' }, [h('span', { textContent: k }), h('span', { textContent: v })]);
     // Counterparty for encrypt/decrypt — never raw hex. Show an @name when we can
     // resolve one (cached now, or fetched to upgrade in place), otherwise an npub.
-    const peerRow = (label, pubkey) => {
+    const peerRow = (label, pubkey, head = 14) => {
       let npub = '';
       try { npub = pubkey ? NT.nip19.npubEncode(pubkey) : ''; } catch (_) {}
       const cached = pubkey ? cachedProfile(pubkey) : null;
       const idFull = npub || pubkey || '';
-      const idShort = npub ? shortNpub(npub) : (pubkey || '—');
+      const idShort = npub ? npub.slice(0, head) + '…' + npub.slice(-6) : (pubkey || '—');
       // Raw hex on hover; click the npub to reveal (and select) the full key.
       const idTitle = [npub && ('npub: ' + npub), pubkey && ('hex: ' + pubkey)].filter(Boolean).join('\n');
       // Truncated by default; click toggles to the full, untruncated key and back.
@@ -34894,6 +34907,17 @@
         fetchPreviewProfile(pubkey).then((p) => { if (p && p.name) paint(p.name); });
       }
       return h('div', { className: 'row' }, [h('span', { textContent: label }), val]);
+    };
+    // Twin of secretItem in prompt.js. A message in a conversation may be one you sent, so it says With
+    // and not From; one you sealed to yourself names nobody, since the account is right above.
+    const secretItem = (kind, peer) => {
+      const about = h('div', { className: 'secret-about' }, [h('div', { className: 'secret-name', textContent: secretName(kind) })]);
+      if (peer) {
+        const who = peerRow('', peer, 10).lastChild;
+        const [before, after = ''] = tSec('With {{name}}').split('{{name}}');
+        about.append(h('div', { className: 'secret-with' }, [document.createTextNode(before), who, document.createTextNode(after)]));
+      }
+      return h('div', { className: 'secret-item' }, [h('div', { className: 'secret-icon' }, [icon(SECRET_ICONS[kind] || 'key')]), about]);
     };
     if (isPaymentApproval(data)) {
       // The amount, large: twin of amountBlock in prompt.js, for the same reasons.
@@ -34990,53 +35014,18 @@
         : ((!data.destructive && approvalTrustEmptyWarning(ev)) || approvalManyDeletionsWarning(data) ||
           (ev.kind === 62 ? null : approvalKindWarning(ev.kind)));
       if (warning) box.append(h('div', { className: !unreadable && approvalKindIsNote(ev.kind) ? 'kind-warn kind-note' : 'kind-warn', textContent: warning }));
-      appendApprovalSecurityWarnings(box, data);
+      appendApprovalSecurityWarnings(data);
       // Destructive replaceable overwrite (see replaceable-baseline.js) — louder than
       // the kind warning above, because this one is about losing data you already have.
       if (data.destructive && data.destructive.message) {
-        // Reject sits INSIDE the warning and Allow/Trust start disabled, unlocked only
-        // by an explicit "I understand". Approving normally means tapping where Allow
-        // always is — muscle memory that's fine for a note and wrong for a wipe. The
-        // safe choice should be the reachable one; the destructive choice should cost
-        // a deliberate second action.
-        const reject = h('button', {
-          className: 'destructive-warn-reject',
-          textContent: tSec("Don't allow"),
-        });
-        reject.addEventListener('click', () => decideApproval('reject'));
-        const ack = h('button', {
-          className: 'destructive-warn-ack',
-          textContent: tSec('I understand'),
-        });
-        const warnEl = h('div', { className: 'destructive-warn' }, [
-          h('div', { className: 'destructive-warn-title' }, [
-            icon('alert'),
-            // Same as prompt.js: a list that grows by hundreds erases nothing, but is most
-            // likely another account's, and would replace this one's.
-            h('span', { textContent: data.destructive.type === 'growth'
-              ? tSec('This may be another account’s list')
-              : tSec('This action erases data') }),
-          ]),
+        // Same as prompt.js: a list that grows by hundreds erases nothing, but is most
+        // likely another account's, and would replace this one's.
+        addApprovalWarning(
+          data.destructive.type === 'growth' ? tSec('This may be another account’s list') : tSec('This action erases data'),
           // From the finding's data, in the reader's language (replaceable-baseline.js).
-          h('p', { className: 'destructive-warn-body', textContent: describeFinding(data.destructive) }),
-          h('p', {
-            className: 'destructive-warn-hint',
-            textContent: tSec("If you didn't mean to do this, don't allow it. The version on your relays stays as it is."),
-          }),
-          h('div', { className: 'destructive-warn-actions' }, [reject, ack]),
-        ]);
-        ack.addEventListener('click', () => {
-          if (approvalPressTooSoon()) return;
-          settleApproval();
-          ack.remove();
-          // Say what changed rather than just removing the button — otherwise the
-          // buttons below silently become live and it isn't obvious why.
-          warnEl.append(
-            h('p', { className: 'destructive-warn-unlocked', textContent: tSec('Approval unlocked below.') })
-          );
-          if (!box.querySelector('.destructive-warn-ack')) setApprovalLocked(false);
-        });
-        box.append(warnEl);
+          describeFinding(data.destructive),
+          tSec("If you didn't mean to do this, don't allow it. The version on your relays stays as it is.")
+        );
       }
       // Unreadable: show the payload even with no content field, because the JSON view
       // is then the only description of what's being signed.
@@ -35052,10 +35041,9 @@
       }
       if (ev.content || unreadable) appendEventContent(box, ev);
     } else if (data.method === 'nip04.decrypt' || data.method === 'nip44.decrypt') {
-      // With, not From, on a card about what is in a message: as in prompt.js.
-      const withPeer = data.secretWarning && data.params && data.params.pubkey !== data.activePubkey;
-      box.append(peerRow(withPeer ? tSec('With') : tSec('From'), data.params && data.params.pubkey));
-      appendApprovalSecurityWarnings(box, data);
+      const peer = data.params && data.params.pubkey;
+      box.append(readsSecret(data) ? secretItem(data.secretWarning.kind, peer !== data.activePubkey && peer) : peerRow(tSec('From'), peer));
+      appendApprovalSecurityWarnings(data);
     } else if (data.method === 'nip04.encrypt' || data.method === 'nip44.encrypt') {
       // WHAT, not just to whom. See the twin of this in prompt.js: the plaintext rides
       // along in params already, and an approval nobody can read is one taken blind (#305).
@@ -35063,7 +35051,7 @@
       if (data.secretWarning) {
         // Never render raw secret material on an exfiltration warning card.
         box.append(peerRow(tSec('To'), peer));
-        appendApprovalSecurityWarnings(box, data);
+        appendApprovalSecurityWarnings(data);
         show(box);
         return;
       }
@@ -35099,82 +35087,66 @@
     return tSec('a secret');
   }
 
-  function buildApprovalDangerWarnBox(previewBox, titleText, bodyText, hintText) {
-    const reject = h('button', {
-      className: 'destructive-warn-reject',
-      textContent: tSec("Don't allow"),
-    });
-    reject.addEventListener('click', () => decideApproval('reject'));
-    const ack = h('button', {
-      className: 'destructive-warn-ack',
-      textContent: tSec('I understand'),
-    });
-    const warnEl = h('div', { className: 'destructive-warn' }, [
-      h('div', { className: 'destructive-warn-title' }, [
-        icon('alert'),
-        h('span', { textContent: titleText }),
-      ]),
-      h('p', { className: 'destructive-warn-body', textContent: bodyText }),
-      h('p', { className: 'destructive-warn-hint', textContent: hintText }),
-      h('div', { className: 'destructive-warn-actions' }, [reject, ack]),
-    ]);
+  // A red warning, above the account. Allow and Trust are off until every one is acknowledged:
+  // approving is muscle memory, and this is the card where that shouldn't be enough. Reject, at
+  // the foot, always works. Twin of addWarning in prompt.js.
+  function addApprovalWarning(titleText, bodyText, hintText) {
+    const all = $('approval-warnings');
+    const ack = h('button', { className: 'destructive-warn-ack', textContent: tSec('I understand') });
     ack.addEventListener('click', () => {
       if (approvalPressTooSoon()) return;
       settleApproval();
       ack.remove();
-      warnEl.append(
-        h('p', { className: 'destructive-warn-unlocked', textContent: tSec('Approval unlocked below.') })
-      );
-      if (!previewBox.querySelector('.destructive-warn-ack')) setApprovalLocked(false);
+      if (!all.querySelector('.destructive-warn-ack')) setApprovalLocked(false);
     });
-    return warnEl;
+    all.append(h('div', { className: 'destructive-warn' }, [
+      h('div', { className: 'destructive-warn-title' }, [icon('alert'), h('span', { textContent: titleText })]),
+      h('p', { className: 'destructive-warn-body', textContent: bodyText }),
+      h('p', { className: 'destructive-warn-hint', textContent: hintText }),
+      ack,
+    ]));
   }
 
-  function appendApprovalSecurityWarnings(box, data) {
+  function appendApprovalSecurityWarnings(data) {
     if (approvalIsVanish(data)) {
-      box.append(buildApprovalDangerWarnBox(
-        box,
+      addApprovalWarning(
         tSec('This action erases data'),
         tSec('Asks relays to delete all of your events. Make sure you intended this.'),
         tSec('This can’t be undone.')
-      ));
+      );
     }
     if (data.suspicious) {
       if (data.suspicious.type === 'script-injection') {
-        box.append(buildApprovalDangerWarnBox(
-          box,
+        addApprovalWarning(
           tSec('Suspicious script detected'),
           tSec('This event contains script or JavaScript code that looks like a malicious payload or worm.'),
           tSec("Publishing this could compromise other users or your account. If you didn't write it, don't allow it.")
-        ));
+        );
       } else if (data.suspicious.type === 'secret-leak') {
-        box.append(buildApprovalDangerWarnBox(
-          box,
+        addApprovalWarning(
           tSec('This event contains a secret'),
           tSec('This event contains {{secret}}. Signing it could expose your wallet or account.', {
             secret: approvalSecretKindLabel(data.suspicious.secretKind),
           }),
           tSec("Never sign or publish wallet connections, remote signer URLs, or private keys unless you are certain. If you didn't mean to do this, don't allow it.")
-        ));
+        );
       }
     }
     if (data.secretWarning) {
       if (data.secretWarning.direction === 'decrypt') {
-        box.append(buildApprovalDangerWarnBox(
-          box,
+        addApprovalWarning(
           tSec('This message contains your own private key'),
           tSec('It’s the key to {{name}}. Any site that reads it can control the account.', { name: data.secretWarning.name }),
           tSec('If you allow it, this site won’t ask about this message again.')
-        ));
+        );
       } else if (data.secretWarning.direction === 'encrypt') {
-        box.append(buildApprovalDangerWarnBox(
-          box,
+        addApprovalWarning(
           tSec('This site is encrypting a secret to someone else'),
           tSec('This message contains {{secret}} and is being encrypted to another account.', {
             secret: approvalSecretKindLabel(data.secretWarning.kind),
           }),
           tSec("Sharing this can give another party control of your wallet or account. If you didn't mean to send it, don't allow it.")
-        ));
+        );
       }
     }
   }
@@ -35310,12 +35282,13 @@
 
     const acct = $('approval-account');
     acct.innerHTML = '';
-    acct.append(h('div', { className: 'approval-as', textContent: payment ? tSec('Paying from') : tSec('Signing as') }));
+    if (!readsSecret(data)) acct.append(h('div', { className: 'approval-as', textContent: payment ? tSec('Paying from') : tSec('Signing as') }));
     const capsule = h('div', { className: 'active-account approval-capsule' }, [
       avatarEl({ picture: chosen.picture }, 'aa-avatar'),
       h('div', { className: 'aa-info' }, [
         h('div', { className: 'aa-label', textContent: chosen.name || shortNpub(chosen.npub) }),
-        h('div', { className: 'aa-npub', textContent: shortNpub(chosen.npub) }),
+        // As short as the popup's, so it stays on one line in a narrow panel.
+        h('div', { className: 'aa-npub', textContent: chosen.npub ? chosen.npub.slice(0, 12) + '…' + chosen.npub.slice(-6) : shortNpub('') }),
       ]),
     ]);
     acct.append(capsule);

@@ -1418,6 +1418,6 @@ test('6. prompt.js and sidepanel.js both render security warnings, acknowledgeme
   }
   assert.match(promptSrc, /data\.suspicious \|\| data\.secretWarning/);
   assert.match(panelSrc, /data\.suspicious \|\| data\.secretWarning/);
-  assert.match(promptSrc, /!els\.preview\.querySelector\('\.destructive-warn-ack'\)/);
-  assert.match(panelSrc, /!previewBox\.querySelector\('\.destructive-warn-ack'\)/);
+  assert.match(promptSrc, /!els\.warnings\.querySelector\('\.destructive-warn-ack'\)/);
+  assert.match(panelSrc, /!all\.querySelector\('\.destructive-warn-ack'\)/);
 });

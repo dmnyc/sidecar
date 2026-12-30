@@ -1178,9 +1178,7 @@
   "Kind": "प्रकार",
   "Unreadable": "न पढ़ा जा सकने वाला",
   "Tags": "टैग",
-  "Don't allow": "अनुमति न दें",
   "I understand": "मैं समझता हूँ",
-  "Approval unlocked below.": "मंज़ूरी नीचे अनलॉक हो गई।",
   "This may be another account’s list": "यह किसी दूसरे अकाउंट की सूची हो सकती है",
   "This action erases data": "यह कार्रवाई डेटा मिटाती है",
   "If you didn't mean to do this, don't allow it. The version on your relays stays as it is.": "अगर आपका यह करने का इरादा नहीं था, तो अनुमति न दें। आपके रिले पर मौजूद संस्करण जैसा है वैसा ही रहेगा।",
@@ -3062,6 +3060,9 @@
   "This message contains your own private key": "इस संदेश में आपकी अपनी प्राइवेट कुंजी है",
   "It’s the key to {{name}}. Any site that reads it can control the account.": "यह {{name}} की कुंजी है। इसे पढ़ने वाली कोई भी साइट अकाउंट को नियंत्रित कर सकती है।",
   "If you allow it, this site won’t ask about this message again.": "अनुमति देने पर यह साइट इस संदेश के बारे में फिर से नहीं पूछेगी।",
-  "With": "इनके साथ",
+  "With {{name}}": "{{name}} के साथ",
+  "Wallet connection": "वॉलेट कनेक्शन",
+  "Remote signer": "रिमोट साइनर",
+  "Recovery phrase": "रिकवरी फ़्रेज़",
   "What’s new →": "नया क्या है →"
 }

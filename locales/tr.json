@@ -1178,9 +1178,7 @@
   "Kind": "Tür",
   "Unreadable": "Okunamıyor",
   "Tags": "Etiketler",
-  "Don't allow": "İzin verme",
   "I understand": "Anladım",
-  "Approval unlocked below.": "Onay aşağıda açıldı.",
   "This may be another account’s list": "Bu, başka bir hesabın listesi olabilir",
   "This action erases data": "Bu işlem verileri siler",
   "If you didn't mean to do this, don't allow it. The version on your relays stays as it is.": "Bunu yapmak istemediyseniz izin vermeyin. Relay’lerinizdeki sürüm olduğu gibi kalır.",
@@ -3062,6 +3060,9 @@
   "This message contains your own private key": "Bu mesaj kendi özel anahtarınızı içeriyor",
   "It’s the key to {{name}}. Any site that reads it can control the account.": "Bu, {{name}} hesabının anahtarı. Onu okuyan her site hesabı kontrol edebilir.",
   "If you allow it, this site won’t ask about this message again.": "İzin verirseniz bu site bu mesajı bir daha sormayacak.",
-  "With": "Kiminle",
+  "With {{name}}": "{{name}} ile",
+  "Wallet connection": "Cüzdan bağlantısı",
+  "Remote signer": "Uzak imzalayıcı",
+  "Recovery phrase": "Kurtarma ifadesi",
   "What’s new →": "Yenilikler →"
 }

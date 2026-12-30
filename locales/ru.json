@@ -1182,9 +1182,7 @@
   "Kind": "Тип",
   "Unreadable": "Нечитаемо",
   "Tags": "Теги",
-  "Don't allow": "Не разрешать",
   "I understand": "Я понимаю",
-  "Approval unlocked below.": "Одобрение разблокировано ниже.",
   "This may be another account’s list": "Это может быть список другого аккаунта",
   "This action erases data": "Это действие стирает данные",
   "If you didn't mean to do this, don't allow it. The version on your relays stays as it is.": "Если вы не собирались этого делать, не разрешайте. Версия на ваших релеях останется как есть.",
@@ -3276,6 +3274,9 @@
   "This message contains your own private key": "В этом сообщении ваш собственный приватный ключ",
   "It’s the key to {{name}}. Any site that reads it can control the account.": "Это ключ от аккаунта {{name}}. Любой сайт, который его прочитает, сможет управлять аккаунтом.",
   "If you allow it, this site won’t ask about this message again.": "Если вы разрешите, этот сайт больше не спросит об этом сообщении.",
-  "With": "С кем",
+  "With {{name}}": "С {{name}}",
+  "Wallet connection": "Связь с кошельком",
+  "Remote signer": "Удалённый подписант",
+  "Recovery phrase": "Сид-фраза",
   "What’s new →": "Что нового →"
 }

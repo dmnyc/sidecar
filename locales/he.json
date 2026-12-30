@@ -1180,9 +1180,7 @@
   "Kind": "סוג",
   "Unreadable": "לא קריא",
   "Tags": "תגים",
-  "Don't allow": "לא לאשר",
   "I understand": "הבנתי",
-  "Approval unlocked below.": "האישור נפתח למטה.",
   "This may be another account’s list": "ייתכן שזו רשימה של חשבון אחר",
   "This action erases data": "הפעולה הזו מוחקת נתונים",
   "If you didn't mean to do this, don't allow it. The version on your relays stays as it is.": "אם לא התכוונתם לעשות זאת, אל תאשרו. הגרסה שבריליים שלכם נשארת כפי שהיא.",
@@ -3169,6 +3167,9 @@
   "This message contains your own private key": "ההודעה הזאת מכילה את המפתח הפרטי שלך",
   "It’s the key to {{name}}. Any site that reads it can control the account.": "זה המפתח של {{name}}. כל אתר שקורא אותו יכול לשלוט בחשבון.",
   "If you allow it, this site won’t ask about this message again.": "לאחר האישור, האתר הזה לא ישאל שוב על ההודעה הזאת.",
-  "With": "עם",
+  "With {{name}}": "עם {{name}}",
+  "Wallet connection": "חיבור ארנק",
+  "Remote signer": "חותם מרוחק",
+  "Recovery phrase": "משפט שחזור",
   "What’s new →": "מה חדש ←"
 }

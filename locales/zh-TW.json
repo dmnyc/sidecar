@@ -1176,9 +1176,7 @@
   "Kind": "Kind",
   "Unreadable": "無法讀取",
   "Tags": "標籤",
-  "Don't allow": "不允許",
   "I understand": "我了解",
-  "Approval unlocked below.": "下方已解除核准鎖定。",
   "This may be another account’s list": "這可能是另一個帳號的清單",
   "This action erases data": "此操作會清除資料",
   "If you didn't mean to do this, don't allow it. The version on your relays stays as it is.": "如果您不是有意這麼做，請不要允許。您中繼站上的版本會維持原樣。",
@@ -2955,6 +2953,9 @@
   "This message contains your own private key": "這則訊息含有您自己的私鑰",
   "It’s the key to {{name}}. Any site that reads it can control the account.": "這是 {{name}} 的私鑰。任何讀取它的網站都能控制該帳號。",
   "If you allow it, this site won’t ask about this message again.": "允許後，此網站不會再詢問這則訊息。",
-  "With": "對象",
+  "With {{name}}": "對象：{{name}}",
+  "Wallet connection": "錢包連線",
+  "Remote signer": "遠端簽署器",
+  "Recovery phrase": "復原短語",
   "What’s new →": "新功能 →"
 }

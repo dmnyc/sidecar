@@ -1134,9 +1134,7 @@
   "Kind": "Tipo",
   "Unreadable": "Ilegível",
   "Tags": "Tags",
-  "Don't allow": "Não permitir",
   "I understand": "Entendo",
-  "Approval unlocked below.": "Aprovação liberada abaixo.",
   "This may be another account’s list": "Esta pode ser a lista de outra conta",
   "This action erases data": "Esta ação apaga dados",
   "If you didn't mean to do this, don't allow it. The version on your relays stays as it is.": "Se não era sua intenção, não permita. A versão nos seus relays permanecerá como está.",
@@ -3169,6 +3167,9 @@
   "This message contains your own private key": "Esta mensagem contém a sua própria chave privada",
   "It’s the key to {{name}}. Any site that reads it can control the account.": "É a chave de {{name}}. Qualquer site que a ler pode controlar a conta.",
   "If you allow it, this site won’t ask about this message again.": "Se você permitir, este site não vai perguntar de novo sobre esta mensagem.",
-  "With": "Com",
+  "With {{name}}": "Com {{name}}",
+  "Wallet connection": "Conexão da carteira",
+  "Remote signer": "Assinador remoto",
+  "Recovery phrase": "Frase de recuperação",
   "What’s new →": "Novidades →"
 }

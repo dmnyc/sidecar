@@ -224,7 +224,7 @@ async function twoAccountsSignedIn({ x, call, result, cardUp, press, nextId }, {
     assert.equal(r.state, 'ok', 'login as ' + name);
     assert.equal(r.v, pk[name], 'logged in as the wrong account');
   }
-  return { pk, npub, short: (name) => npub[name].slice(0, 14) };
+  return { pk, npub, short: (name) => npub[name].slice(0, 12) };
 }
 
 const site = async (x) => {
@@ -240,7 +240,7 @@ test('picking an account on a shared card names it, and renames no one else', op
     assert.equal(bound && bound[1], pk.Tester, 'the site is bound to Tester');
 
     // Each row's name must sit on its own npub: Tester on Tester's, Bea on Bea's.
-    const named = (rows) => Object.fromEntries(rows.map((r) => [r.npub.slice(0, 14), r.name]));
+    const named = (rows) => Object.fromEntries(rows.map((r) => [r.npub.slice(0, 12), r.name]));
     const openMenu = async () => {
       await x.evaluate(`document.getElementById('approval-switch-toggle').click()`);
       return x.waitFor(`(() => { const w = ${who}; return w.menuOpen && w.rows.length ? w : null; })()`, 5000);
@@ -260,7 +260,7 @@ test('picking an account on a shared card names it, and renames no one else', op
     let w = await x.evaluate(who);
     assert.equal(w.shared, true, 'not a shared-identity card');
     assert.deepEqual(w.cap, { name: 'Tester', npub: w.cap.npub }, 'the card opened as someone else');
-    assert.equal(w.cap.npub.slice(0, 14), short('Tester'));
+    assert.equal(w.cap.npub.slice(0, 12), short('Tester'));
     assert.match(w.hint || '', /Keep signing as Tester\?/, 'the hint names the account the card opened as');
 
     w = await openMenu();
@@ -271,7 +271,7 @@ test('picking an account on a shared card names it, and renames no one else', op
     w = await x.evaluate(who);
     assert.equal(w.menuOpen, false, 'the menu stayed open after the pick');
     assert.equal(w.cap.name, 'Bea', 'the capsule does not show the picked account');
-    assert.equal(w.cap.npub.slice(0, 14), short('Bea'), 'the capsule shows the picked name on another npub');
+    assert.equal(w.cap.npub.slice(0, 12), short('Bea'), 'the capsule shows the picked name on another npub');
     assert.equal(w.hint, null, 'the hint is up for a pick: it offers a window the picked account never earned');
 
     // Reopened: every row still wears its own name (the bug: Tester's npub read "Bea").
@@ -293,8 +293,8 @@ test('picking an account on a shared card names it, and renames no one else', op
     assert.equal(w.shared, true);
     // One-shot: the pick named the signer for that event only. The next card opens as the
     // account the user came in with, not the one they picked.
-    assert.equal(w.cap.npub.slice(0, 14), short('Tester'), 'the pick stuck: the follow-up opened as Bea');
-    const capName ={ [short('Tester')]: 'Tester', [short('Bea')]: 'Bea' }[w.cap.npub.slice(0, 14)];
+    assert.equal(w.cap.npub.slice(0, 12), short('Tester'), 'the pick stuck: the follow-up opened as Bea');
+    const capName ={ [short('Tester')]: 'Tester', [short('Bea')]: 'Bea' }[w.cap.npub.slice(0, 12)];
     assert.equal(w.cap.name, capName, 'the follow-up capsule wears another identity\'s name');
     if (w.hint) assert.match(w.hint, new RegExp('Keep signing as ' + capName + '\\?'), 'the follow-up hint names someone else');
     w = await openMenu();

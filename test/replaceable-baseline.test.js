@@ -276,9 +276,9 @@ test('BOTH APPROVAL SCREENS AND THE RESTORE SCREEN TRANSLATE THE FINDING, NOT TH
     const base = html.indexOf('<script src="replaceable-baseline.js">');
     assert.ok(i18n !== -1 && base > i18n, page + ' must load replaceable-baseline.js, after i18n.js');
   }
-  assert.match(read('prompt.js'), /body\.textContent = \(self\.SidecarBaseline && self\.SidecarBaseline\.describe\(data\.destructive, I18N\)\)/);
+  assert.match(read('prompt.js'), /\(self\.SidecarBaseline && self\.SidecarBaseline\.describe\(data\.destructive, I18N\)\) \|\|/);
   const panel = read('sidepanel.js');
-  assert.match(panel, /className: 'destructive-warn-body', textContent: describeFinding\(data\.destructive\)/);
+  assert.match(panel, /addApprovalWarning\([^;]*describeFinding\(data\.destructive\)/);
   assert.match(panel, /textContent: describeFinding\(finding\) \|\|/, 'the Lazarus refusal screen');
   assert.doesNotMatch(panel, /textContent: (data\.destructive|finding)\.message/, 'a screen still shows the background’s English');
   assert.match(read('scripts/i18n-keys-core.js'), /'replaceable-baseline\.js'/, 'the extractor would never list these sentences');

@@ -1176,9 +1176,7 @@
   "Kind": "Kind",
   "Unreadable": "읽을 수 없음",
   "Tags": "태그",
-  "Don't allow": "허용 안 함",
   "I understand": "이해했어요",
-  "Approval unlocked below.": "아래에서 승인이 활성화됐어요.",
   "This may be another account’s list": "다른 계정의 목록일 수 있어요",
   "This action erases data": "이 작업은 데이터를 지워요",
   "If you didn't mean to do this, don't allow it. The version on your relays stays as it is.": "의도한 작업이 아니라면 허용하지 마세요. 릴레이에 있는 버전은 그대로 유지돼요.",
@@ -2955,6 +2953,9 @@
   "This message contains your own private key": "이 메시지에 내 개인 키가 들어 있습니다",
   "It’s the key to {{name}}. Any site that reads it can control the account.": "{{name}} 계정의 키입니다. 이 키를 읽은 사이트는 계정을 제어할 수 있습니다.",
   "If you allow it, this site won’t ask about this message again.": "허용하면 이 사이트는 이 메시지에 대해 다시 묻지 않습니다.",
-  "With": "상대",
+  "With {{name}}": "상대: {{name}}",
+  "Wallet connection": "지갑 연결",
+  "Remote signer": "원격 서명자",
+  "Recovery phrase": "복구 문구",
   "What’s new →": "새로운 기능 →"
 }
