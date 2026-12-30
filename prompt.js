@@ -128,14 +128,29 @@
     return asks[method] || tSec('wants to {{method}}', { method });
   }
 
+  // A site opened a text that holds a secret. The line under the host names it and nothing more:
+  // most of the time an app is only loading messages. Same words in prompt.js and sidepanel.js.
+  function secretAsk(kind) {
+    if (kind === 'wallet') return tSec('wants to read a wallet connection');
+    if (kind === 'signer') return tSec('wants to read a remote signer connection');
+    if (kind === 'seed') return tSec('wants to read a recovery phrase');
+    return tSec('wants to read a message that contains a private key');
+  }
+  function secretNote(w) {
+    if (w.kind === 'wallet') return tSec('Apps read this to connect a wallet. Allow it only if you use this wallet here. This site won’t ask again for the same one.');
+    if (w.kind === 'signer') return tSec('Apps read this to connect a signer. Allow it only if you use this signer here. This site won’t ask again for the same one.');
+    if (w.kind === 'seed') return tSec('Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.');
+    const whose = w.whose === 'other' ? tSec('It isn’t the key to any of your saved accounts.') + ' '
+      : w.whose === 'locked' ? tSec('A password locks the key, so it can’t be checked against your accounts.') + ' ' : '';
+    return whose + tSec('Apps open your messages when you sign in. Allow this only if you trust this site with the key. It won’t ask again for this message.');
+  }
+
   // A SIGN CARD SAYS WHAT IT SIGNS: the kind's name in the line under the host, so a run of
   // cards from one site can be told apart. A parameter after a colon, so no language has to
   // build an article around it; an unrecognized kind keeps the general line. Same as
   // approvalAsk in sidepanel.js.
   function signAsk(d) {
-    if (d && d.secretWarning && d.secretWarning.direction === 'decrypt') {
-      return tSec('decrypted a sensitive secret and wants to read it');
-    }
+    if (d && d.secretWarning && /^(decrypt|read-secret)$/.test(d.secretWarning.direction)) return secretAsk(d.secretWarning.kind);
     if (d && d.secretWarning && d.secretWarning.direction === 'read-wallet') {
       return tSec('wants to read your wallet connection');
     }
@@ -679,11 +694,9 @@
     if (data.secretWarning) {
       if (data.secretWarning.direction === 'decrypt') {
         container.appendChild(buildDangerWarnBox(
-          tSec('This site decrypted a secret'),
-          tSec('This site decrypted {{secret}}. Allow the page to read it?', {
-            secret: secretKindLabel(data.secretWarning.kind),
-          }),
-          tSec('Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.')
+          tSec('This message contains your own private key'),
+          tSec('It’s the key to {{name}}. Any site that reads it can control the account.', { name: data.secretWarning.name }),
+          tSec('If you allow it, this site won’t ask about this message again.')
         ));
         added = true;
       } else if (data.secretWarning.direction === 'encrypt') {
@@ -902,7 +915,9 @@
       if (ev.content || unreadable) appendEventContent(els.preview, ev);
       els.preview.classList.remove('hidden');
     } else if (data.method === 'nip04.decrypt' || data.method === 'nip44.decrypt') {
-      els.preview.innerHTML = row(tSec('From'), peerLabel());
+      // A message in a conversation may be one you sent, so a card about what is in it says With.
+      const withPeer = data.secretWarning && data.params && data.params.pubkey !== data.activePubkey;
+      els.preview.innerHTML = row(withPeer ? tSec('With') : tSec('From'), peerLabel());
       renderSecurityWarnings(els.preview);
       els.preview.classList.remove('hidden');
     } else if (data.method === 'nip04.encrypt' || data.method === 'nip44.encrypt') {
@@ -1205,6 +1220,10 @@
     } else if (data.secretWarning && data.secretWarning.direction === 'read-seed') {
       els.decryptNote.textContent =
         tSec('Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.');
+      els.decryptNote.classList.remove('hidden');
+      els.allow.textContent = tSec('Allow');
+    } else if (data.secretWarning && data.secretWarning.direction === 'read-secret') {
+      els.decryptNote.textContent = secretNote(data.secretWarning);
       els.decryptNote.classList.remove('hidden');
       els.allow.textContent = tSec('Allow');
     }

@@ -34507,6 +34507,23 @@
     const ev = data.method === 'signEvent' && data.params && (data.params.event || data.params);
     return !!ev && ev.kind === 62;
   }
+  // A site opened a text that holds a secret. The line under the host names it and nothing more:
+  // most of the time an app is only loading messages. Same words in prompt.js and sidepanel.js.
+  function secretAsk(kind) {
+    if (kind === 'wallet') return tSec('wants to read a wallet connection');
+    if (kind === 'signer') return tSec('wants to read a remote signer connection');
+    if (kind === 'seed') return tSec('wants to read a recovery phrase');
+    return tSec('wants to read a message that contains a private key');
+  }
+  function secretNote(w) {
+    if (w.kind === 'wallet') return tSec('Apps read this to connect a wallet. Allow it only if you use this wallet here. This site won’t ask again for the same one.');
+    if (w.kind === 'signer') return tSec('Apps read this to connect a signer. Allow it only if you use this signer here. This site won’t ask again for the same one.');
+    if (w.kind === 'seed') return tSec('Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.');
+    const whose = w.whose === 'other' ? tSec('It isn’t the key to any of your saved accounts.') + ' '
+      : w.whose === 'locked' ? tSec('A password locks the key, so it can’t be checked against your accounts.') + ' ' : '';
+    return whose + tSec('Apps open your messages when you sign in. Allow this only if you trust this site with the key. It won’t ask again for this message.');
+  }
+
   // A SIGN CARD SAYS WHAT IT SIGNS, in the line under the host. Every sign card used to read
   // "wants to sign an event with your key", so a run of them from one site (an app's
   // settings sync, a like, a post) looked like the same card refusing to go away, and the
@@ -34514,9 +34531,7 @@
   // colon, which no language has to build an article around. An unrecognized kind keeps
   // the general line; the preview still gives its number and the warning. Same as prompt.js.
   function approvalAsk(data) {
-    if (data && data.secretWarning && data.secretWarning.direction === 'decrypt') {
-      return tSec('decrypted a sensitive secret and wants to read it');
-    }
+    if (data && data.secretWarning && /^(decrypt|read-secret)$/.test(data.secretWarning.direction)) return secretAsk(data.secretWarning.kind);
     if (data && data.secretWarning && data.secretWarning.direction === 'read-wallet') {
       return tSec('wants to read your wallet connection');
     }
@@ -35037,7 +35052,9 @@
       }
       if (ev.content || unreadable) appendEventContent(box, ev);
     } else if (data.method === 'nip04.decrypt' || data.method === 'nip44.decrypt') {
-      box.append(peerRow(tSec('From'), data.params && data.params.pubkey));
+      // With, not From, on a card about what is in a message: as in prompt.js.
+      const withPeer = data.secretWarning && data.params && data.params.pubkey !== data.activePubkey;
+      box.append(peerRow(withPeer ? tSec('With') : tSec('From'), data.params && data.params.pubkey));
       appendApprovalSecurityWarnings(box, data);
     } else if (data.method === 'nip04.encrypt' || data.method === 'nip44.encrypt') {
       // WHAT, not just to whom. See the twin of this in prompt.js: the plaintext rides
@@ -35145,11 +35162,9 @@
       if (data.secretWarning.direction === 'decrypt') {
         box.append(buildApprovalDangerWarnBox(
           box,
-          tSec('This site decrypted a secret'),
-          tSec('This site decrypted {{secret}}. Allow the page to read it?', {
-            secret: approvalSecretKindLabel(data.secretWarning.kind),
-          }),
-          tSec('Anyone who reads this can control your wallet or account. Once you allow it, this site can read the same one again without asking.')
+          tSec('This message contains your own private key'),
+          tSec('It’s the key to {{name}}. Any site that reads it can control the account.', { name: data.secretWarning.name }),
+          tSec('If you allow it, this site won’t ask about this message again.')
         ));
       } else if (data.secretWarning.direction === 'encrypt') {
         box.append(buildApprovalDangerWarnBox(
@@ -35233,6 +35248,8 @@
     } else if (data.secretWarning && data.secretWarning.direction === 'read-seed') {
       note.textContent =
         tSec('Whoever has this phrase can take everything in the wallet. Allow it only if you use that wallet on this site, or are restoring it here. This site won’t ask again for the same one.');
+    } else if (data.secretWarning && data.secretWarning.direction === 'read-secret') {
+      note.textContent = secretNote(data.secretWarning);
     } else if ((data.method === 'nip04.decrypt' || data.method === 'nip44.decrypt') && !data.secretWarning && !isSelfDecrypt) {
       let text = tSec('Allowing lets {{host}} decrypt your messages for about a minute, enough to load a conversation or inbox without asking for each one.', { host: data.host });
       // Audit K4: decrypt is the sharpest edge of the Trust tier — a trusted site
@@ -35591,7 +35608,7 @@
     // Applied here, after renderApprovalPreview built the warning, so a re-render
     // (queue advance, unlock) re-locks rather than leaving a previous acknowledgement
     // standing for a different event.
-    // The calm cards (read-wallet, read-seed) have no warning box to acknowledge, so nothing locks.
+    // The calm cards (read-wallet, read-seed, read-secret) have no warning box to acknowledge, so nothing locks.
     setApprovalLocked(!!((data.destructive && data.destructive.message) || data.suspicious || approvalIsVanish(data) ||
       (data.secretWarning && !/^read-/.test(data.secretWarning.direction))));
     const allow = $('approval-allow');
