@@ -2962,5 +2962,10 @@
   "Recovery phrase": "復原短語",
   "What’s new →": "新功能 →",
   "Couldn’t search Nostr.": "無法搜尋 Nostr。",
-  "No one found. Try the full name.": "找不到任何人。請試試完整名稱。"
+  "No one found. Try the full name.": "找不到任何人。請試試完整名稱。",
+  "Picture links": "圖片連結",
+  "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "貼在貼文結尾的圖片或影片連結會附加到貼文。關閉後，連結會保留為文字，直到你附加它。",
+  "Attach pasted picture links": "附加貼上的圖片連結",
+  "Attached": "已附加",
+  "Keep pasted link": "保留貼上的連結"
 }

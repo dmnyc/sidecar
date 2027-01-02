@@ -1164,11 +1164,10 @@ window.SidecarCore = (function () {
 
   // ---- a URL pasted on its own is a picture asking to be attached ----
   //
-  // Offered, never done — the same rule the tracking-tags row lives by. A paste whose
-  // whole content is one image URL gets a single offer to become an attachment
-  // (thumbnail in the strip, URL appended to the note's end at publish, exactly as
-  // if it had been uploaded), and the offer is one button that the next keystroke
-  // withdraws. Riding inside a larger paste is prose and stays prose.
+  // At the end of the note it is attached at once (attachOnPaste), unless that is turned off
+  // in Settings. Anywhere else it is offered: one button to make it an attachment (thumbnail
+  // in the strip, URL appended to the note's end at publish, exactly as if it had been
+  // uploaded). A link inside a sentence is prose and stays prose.
   // A VIDEO IS AS ATTACHABLE AS AN IMAGE. This gated on IMG_EXT alone, so pasting a
   // .mp4 got no offer at all and the URL stayed as prose, while the identical paste of
   // a .png became an attachment. VID_EXT was already in this file and already used to
@@ -1177,6 +1176,24 @@ window.SidecarCore = (function () {
     const s = String(text || '').trim();
     if (!/^https?:\/\/\S+$/i.test(s)) return null;
     return IMG_EXT.test(s) || VID_EXT.test(s) ? s : null;
+  }
+
+  // Every line of a note that is nothing but a picture or video link, in order. Not inside a
+  // code block, where a link is the thing being shown. atEnds: also one at either end of a
+  // line with words on it (urlOnBoundary), which Preview draws as a picture all the same.
+  function mediaLinkLines(text, { atEnds = false } = {}) {
+    const out = [];
+    let fenced = false;
+    for (const line of String(text || '').split('\n')) {
+      if ((line.match(/```/g) || []).length % 2) { fenced = !fenced; continue; }
+      if (fenced) continue;
+      const url = loneMediaUrl(line);
+      if (url) out.push(url);
+      else if (atEnds) {
+        out.push(...(line.match(/https?:\/\/\S+/gi) || []).filter((u) => loneMediaUrl(u) && urlOnBoundary([line], u)));
+      }
+    }
+    return out;
   }
 
   // Which of the two it was, for the draft slot. Read here rather than at each call
@@ -1281,7 +1298,12 @@ window.SidecarCore = (function () {
     // The attachment offer only exists where a draft can hold one: the note
     // composers hand in the conversion, and an editor without one (the page-comment
     // box) never shows the row.
+    // onAttachUrl(url, { inText }) puts a link in the strip, cutting it from the text when it is
+    // there, and returns false when it was attached already. onDetachUrl(url) takes it off
+    // again. canAttach() is false while the draft cannot hold one (a poll).
     const onAttachUrl = (opts && opts.onAttachUrl) || null;
+    const onDetachUrl = (opts && opts.onDetachUrl) || null;
+    const canAttach = (opts && opts.canAttach) || (() => true);
     const editor = h('div', { className: 'compose-text compose-editor is-empty', contentEditable: 'true' }); // dir: see syncEmptyClass
     editor.dataset.placeholder = (opts && opts.placeholder) || '';
     // A screen reader is told what this is: a text box, more than one line, named by its
@@ -1612,9 +1634,10 @@ window.SidecarCore = (function () {
       pingActivity(); // composing counts as activity, which keeps auto-lock at bay
       // Typing does not withdraw the attachment offer — writing the caption that
       // goes with the picture is exactly what a user who intends to accept is
-      // about to do. The offer re-checks instead: it stands while the URL still
-      // sits on its own line, and goes only when that line does.
-      refreshAttachOffer();
+      // about to do. The offer re-checks instead (scanAttachOffer, through emit): it
+      // stands while the URL still sits on its own line, and goes only when that line
+      // does. The way back from a link attached on paste does go: they have moved on.
+      if (kept) hideAttachOffer();
     });
 
     // JOINING A LINE THAT STARTS WITH A PILL. Backspace with the caret at the start of such a
@@ -2053,9 +2076,10 @@ window.SidecarCore = (function () {
     const onFiles = (opts && opts.onFiles) || null;
     const onPasteText = (opts && opts.onPasteText) || null;
     const filesIn = (dt) => [...((dt && dt.files) || [])];
-    const takeText = (text) => {
+    const takeText = (text, { pasted = false } = {}) => {
       if (!text) return;
       if (onPasteText && onPasteText(text)) return;
+      if (pasted && attachOnPaste(text)) return;
       insertPasted(editor, text);
     };
     editor.addEventListener('paste', (e) => {
@@ -2063,7 +2087,7 @@ window.SidecarCore = (function () {
       e.preventDefault();
       const files = filesIn(dt).filter((f) => f.type.startsWith('image/'));
       if (files.length) { if (onFiles) onFiles(files, { pasted: true }); return; }
-      takeText(transferText(dt));
+      takeText(transferText(dt), { pasted: true });
     });
     // Text dragged within the editor is its own markup moving, and the browser moves it.
     let draggingInside = false;
@@ -2228,6 +2252,7 @@ window.SidecarCore = (function () {
     function scanLinkOffers(allowShow) {
       scanTracking(allowShow);
       httpOffer.scan(allowShow);
+      scanAttachOffer(allowShow);
     }
     // On every change, a row that is up follows the text at once; a row that is not comes up
     // after a pause in the typing, so it does not jump in under a link half typed.
@@ -2243,8 +2268,8 @@ window.SidecarCore = (function () {
 
     // ---- the attachment offer, for a URL pasted on its own ----
     //
-    // The paste is checked, not the editor: only a paste whose whole content is one
-    // image URL qualifies. The offer sits ABOVE the editor, where the eye starts —
+    // A paste whose whole content is one image URL, or a line of the note that is nothing
+    // else (scanAttachOffer). The offer sits ABOVE the editor, where the eye starts —
     // under a long note it was below the fold and read as nothing — and it wears
     // the accent for the same reason. It stays up while the offered URL still sits
     // on its own line, so typing the caption beside it never loses the offer; the
@@ -2295,39 +2320,144 @@ window.SidecarCore = (function () {
       window[f]('scroll', placeAttachOffer, { capture: true, passive: true });
       window[f]('resize', placeAttachOffer, { passive: true });
     }
+    // What the row is doing: offering a link (offeredUrl), or saying one was just attached and
+    // how to take it back (kept). Never both.
     let offeredUrl = null;
+    let offeredBesideWords = false; // pasted, or in Preview: the link may have words beside it
+    let offeredFromPaste = false;
+    let kept = null; // { url, caret }
+    function showAttachRow() {
+      for (const el of [attachBtn, attachX]) el.classList.toggle('hidden', !!kept);
+      keepBtn.classList.toggle('hidden', !kept);
+      attachRow.classList.remove('hidden');
+      watchAttachPin(true);
+      placeAttachOffer();
+    }
     function hideAttachOffer() {
       offeredUrl = null;
+      if (kept) document.removeEventListener('click', clickedAway, true);
+      kept = null;
       attachRow.classList.add('hidden');
       watchAttachPin(false);
       placeAttachOffer();
     }
-    function refreshAttachOffer() {
-      if (!offeredUrl) return;
-      if (urlOnBoundary(serializeEditor(editor).split('\n'), offeredUrl)) return;
-      // The line is gone, so the dismissal expires with it: pasting the same URL
-      // afresh later is a new question.
-      attachDismissed.delete(offeredUrl);
-      hideAttachOffer();
+    function offerAttach(url, besideWords, fromPaste = false) {
+      offeredUrl = url;
+      offeredBesideWords = besideWords;
+      offeredFromPaste = fromPaste;
+      attachLabel.textContent = urlIsVideo(url) ? t('Attach this video') : t('Attach this image');
+      attachBtn.title = url; // which one, when the note holds several
+      showAttachRow();
+    }
+    // THE TEXT IS READ, NOT ONLY THE PASTE: a link alone on its line is offered however it got
+    // there (typed, dropped, pasted among other text, or in a draft opened again). allowShow
+    // false only takes down a row whose link has gone, so one does not come up mid-word.
+    function scanAttachOffer(allowShow) {
+      if (!onAttachUrl) return;
+      const text = serializeEditor(editor);
+      const lines = text.split('\n');
+      // The line is gone, so the dismissal goes with it: the same URL pasted afresh later is
+      // a new question.
+      for (const u of attachDismissed) if (!text.includes(u)) attachDismissed.delete(u);
+      if (kept) return;
+      if (!canAttach()) { hideAttachOffer(); return; }
+      if (offeredUrl) {
+        // A pasted link may be glued to a word; one found by reading must still be whole, or
+        // typing on after ".jpg" would leave the offer holding half an address.
+        if (offeredBesideWords ? urlOnBoundary(lines, offeredUrl) : mediaLinkLines(text).includes(offeredUrl)) return;
+        hideAttachOffer();
+      }
+      if (!allowShow) return;
+      const next = mediaLinkLines(text, { atEnds: inPreview }).find((u) => inPreview || !attachDismissed.has(u));
+      if (next) offerAttach(next, inPreview);
     }
     attachBtn.addEventListener('click', () => {
       const url = offeredUrl;
       hideAttachOffer();
-      if (url) onAttachUrl(url);
+      if (url && canAttach()) onAttachUrl(url, { inText: true });
+      scanAttachOffer(true); // the next one, when there are several
     });
     // A WAY TO SAY "NOT THIS ONE". The offer stands while the URL line stands —
     // that is what keeps it from vanishing under the typing — but a user who means
     // the URL as prose was left with an accented row indefinitely and no answer to
-    // it. The ✕ dismisses for THIS url; the offer returns only after the line has
-    // gone and the url is pasted afresh, so a deliberate no is not a forever no.
+    // it. The ✕ dismisses for THIS url while it is being written; Preview, which shows the
+    // picture, asks again.
     const attachDismissed = new Set();
     const attachX = h('button', { className: 'attach-x', title: t('Keep it as text'), type: 'button' });
     attachX.append(icon('x'));
-    attachRow.append(attachX);
+    const keepBtn = h('button', { className: 'mini ghost compose-add attach-keep hidden', type: 'button' });
+    keepBtn.append(icon('link'), h('span', { textContent: t('Keep pasted link') }));
+    attachRow.append(attachX, keepBtn);
     attachX.addEventListener('click', () => {
       if (offeredUrl) attachDismissed.add(offeredUrl);
       hideAttachOffer();
+      if (!inPreview) scanAttachOffer(true);
     });
+
+    // ---- a picture link pasted at the end of the note is attached there and then ----
+    //
+    // Attachments are published at the end, so a link pasted there ends up where it was put.
+    // Anywhere else it would move, and that is the writer's choice: the offer above. So is a
+    // link with something to fix first (http, tracking tags), since those rows read the text.
+    // On by default (Settings, Posting). Until the setting has been read, the offer.
+    let autoAttach = false;
+    async function readAutoAttach() {
+      try {
+        const s = await deps.call({ type: 'SIDECAR_GET_SETTINGS' });
+        autoAttach = !(s && s.autoAttachLinks === false);
+      } catch (_) { /* as it was */ }
+    }
+    if (onAttachUrl && onDetachUrl) {
+      readAutoAttach();
+      editor.addEventListener('focus', readAutoAttach); // changed in Settings meanwhile
+    }
+    function attachOnPaste(text) {
+      const url = loneMediaUrl(text);
+      if (!url || !autoAttach || !canAttach() || attachDismissed.has(url)) return false;
+      if (!/^https:/i.test(url) || findTrackedUrls(url).length) return false;
+      const sel = window.getSelection();
+      const at = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+      if (!at || !at.collapsed || !editor.contains(at.startContainer)) return false;
+      const rest = document.createRange();
+      rest.selectNodeContents(editor);
+      rest.setStart(at.startContainer, at.startOffset);
+      if (rest.toString().replace(/\u200B/g, '').trim()) return false;
+      if (serializeEditor(editor).includes(url)) return false;
+      hideAttachOffer();
+      if (onAttachUrl(url, { inText: false }) === false) return false; // attached already
+      kept = { url, caret: at.cloneRange() };
+      showAttachRow();
+      document.addEventListener('click', clickedAway, true);
+      announce(t('Attached'));
+      return true;
+    }
+    // The way back is up until the writer moves on: types, or uses anything else. After the
+    // click, so the row going does not move what was being clicked.
+    function clickedAway(e) {
+      if (attachRow.contains(e.target) || editor.contains(e.target)) return;
+      setTimeout(() => { if (kept) hideAttachOffer(); }, 0);
+    }
+    function keepAsText() {
+      const { url, caret } = kept;
+      hideAttachOffer();
+      if (onDetachUrl(url) === false) return; // taken off already
+      attachDismissed.add(url);
+      if (editor.contains(caret.startContainer)) {
+        editor.focus();
+        const sel = window.getSelection();
+        sel.removeAllRanges(); sel.addRange(caret);
+      } else caretToEnd();
+      insertPasted(editor, url);
+    }
+    keepBtn.addEventListener('click', () => { if (kept) keepAsText(); });
+    // Undo, straight after the paste, means the same: it would otherwise take back the words
+    // typed before it, since the link never went into the text.
+    editor.addEventListener('keydown', (e) => {
+      if (!kept || e.shiftKey || e.altKey || !(e.metaKey || e.ctrlKey) || String(e.key).toLowerCase() !== 'z') return;
+      e.preventDefault();
+      keepAsText();
+    });
+
     editor.addEventListener('paste', (e) => {
       if (!onAttachUrl) return;
       const url = loneMediaUrl(e.clipboardData && e.clipboardData.getData('text/plain'));
@@ -2336,14 +2466,24 @@ window.SidecarCore = (function () {
         // On a line boundary — alone on the line, or glued to one end of it. A URL
         // with words on both sides is inside a sentence, and the offer would be to
         // rip it out of one.
-        if (!urlOnBoundary(serializeEditor(editor).split('\n'), url)) return;
-        offeredUrl = url;
-        attachLabel.textContent = urlIsVideo(url) ? t('Attach this video') : t('Attach this image');
-        attachRow.classList.remove('hidden');
-        watchAttachPin(true);
-        placeAttachOffer();
+        if (kept || !canAttach() || !urlOnBoundary(serializeEditor(editor).split('\n'), url)) return;
+        offerAttach(url, true, true);
       }, 0);
     });
+
+    // Preview puts the editor away and shows the picture, so the row goes above that instead.
+    let inPreview = false;
+    function placeOfferAt(pane) {
+      inPreview = !!pane;
+      if (pane) pane.before(attachSlot); else wrap.prepend(attachSlot);
+      // Each view asks by its own rule: Preview offers a link with words beside it, and one
+      // turned down while writing. A pasted link keeps its offer through the switch.
+      const pasted = offeredFromPaste && !attachDismissed.has(offeredUrl) ? offeredUrl : null;
+      hideAttachOffer();
+      if (pasted && canAttach()) offerAttach(pasted, true, true);
+      scanAttachOffer(true);
+      placeAttachOffer();
+    }
 
     // WHERE THE CARET WAS. A toolbar button takes focus, and the picker it opens takes
     // it again, so by the time something is chosen the editor has no selection of its
@@ -2401,6 +2541,8 @@ window.SidecarCore = (function () {
         editor.innerHTML = '';
         if (text) hydrateEditorFromText(editor, text);
         syncEmptyClass();
+        hideAttachOffer(); // about the text that was here
+        attachDismissed.clear();
         // A paste is not the only way a tail arrives. This is the path a restored draft
         // takes, so a link pasted yesterday is still offered today.
         scanLinkOffers(true);
@@ -2413,6 +2555,8 @@ window.SidecarCore = (function () {
       // empty lines left above it for the writer's own words.
       focusToWrite: () => (/^\s*\n/.test(serializeEditor(editor)) ? editor.focus() : caretToEnd()),
       close: closeAcDropdown,
+      // The attach offer, above this preview pane; above the editor again with null.
+      placeOfferAt,
       refreshSuggestions: updateAcDropdown,
     };
   }

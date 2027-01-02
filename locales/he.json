@@ -3176,5 +3176,10 @@
   "Recovery phrase": "משפט שחזור",
   "What’s new →": "מה חדש ←",
   "Couldn’t search Nostr.": "לא ניתן היה לחפש ב-Nostr.",
-  "No one found. Try the full name.": "לא נמצא אף אחד. כדאי לנסות את השם המלא."
+  "No one found. Try the full name.": "לא נמצא אף אחד. כדאי לנסות את השם המלא.",
+  "Picture links": "קישורים לתמונות",
+  "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "קישור לתמונה או לסרטון שמודבק בסוף פוסט מצורף אליו. כשהאפשרות כבויה, הוא נשאר טקסט עד שמצרפים אותו.",
+  "Attach pasted picture links": "צירוף קישורים מודבקים לתמונות",
+  "Attached": "צורף",
+  "Keep pasted link": "השארת הקישור שהודבק"
 }

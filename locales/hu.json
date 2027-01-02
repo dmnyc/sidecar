@@ -3069,5 +3069,10 @@
   "Recovery phrase": "Helyreállítási kifejezés",
   "What’s new →": "Újdonságok →",
   "Couldn’t search Nostr.": "Nem sikerült keresni a Nostron.",
-  "No one found. Try the full name.": "Nincs találat. Próbáld a teljes névvel."
+  "No one found. Try the full name.": "Nincs találat. Próbáld a teljes névvel.",
+  "Picture links": "Képhivatkozások",
+  "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "A bejegyzés végére beillesztett kép- vagy videóhivatkozás mellékletként kerül bele. Kikapcsolva szöveg marad, amíg nem csatolod.",
+  "Attach pasted picture links": "Beillesztett képhivatkozások csatolása",
+  "Attached": "Csatolva",
+  "Keep pasted link": "Beillesztett hivatkozás megtartása"
 }

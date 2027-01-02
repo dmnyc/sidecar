@@ -75,6 +75,7 @@
     'showClientTag',
     'videoImeta',
     'imageBlurhash',
+    'autoAttachLinks',
     'muteReasonPrompt',
     'liveVideoEnabled',
     'autoLockMinutes',
@@ -260,7 +261,7 @@
       'fiatDisabled', 'hideBalances', 'autoHideBalances', 'btcSweep',
       'walletCard', 'zapPictures',
       'reuseClientTab', 'showPayButton', 'payPillAnywhere', 'weblnTakeover',
-      'composeInTab', 'composeLarge', 'noteCountdown', 'showClientTag', 'videoImeta', 'imageBlurhash',
+      'composeInTab', 'composeLarge', 'noteCountdown', 'showClientTag', 'videoImeta', 'imageBlurhash', 'autoAttachLinks',
       'muteReasonPrompt', 'liveVideoEnabled', 'confirmDataSync', 'relaxPerAccount',
     ]) {
       if (typeof appIn[bKey] === 'boolean') app[bKey] = appIn[bKey];

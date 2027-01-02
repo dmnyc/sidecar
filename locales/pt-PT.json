@@ -3176,5 +3176,10 @@
   "Recovery phrase": "Frase de recuperação",
   "What’s new →": "Novidades →",
   "Couldn’t search Nostr.": "Não foi possível pesquisar no Nostr.",
-  "No one found. Try the full name.": "Ninguém encontrado. Experimente o nome completo."
+  "No one found. Try the full name.": "Ninguém encontrado. Experimente o nome completo.",
+  "Picture links": "Ligações de imagens",
+  "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "Uma ligação de imagem ou vídeo colada no fim de uma publicação é anexada. Se desativar, fica como texto até a anexar.",
+  "Attach pasted picture links": "Anexar ligações de imagens coladas",
+  "Attached": "Anexado",
+  "Keep pasted link": "Manter a ligação colada"
 }

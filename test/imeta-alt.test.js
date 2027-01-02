@@ -281,8 +281,8 @@ test('A POLL AND ITS ATTACHMENTS ARE ONE OR THE OTHER', () => {
   // paintPoll's own call moved with it; the media mutations still live in the panel.
   const inCore = (coreBare.match(/paintEitherOr\(\);/g) || []).length;
   const inPanel = (panelBare.match(/paintEitherOr\(\);/g) || []).length;
-  assert.equal(inCore + inPanel, 11,
-    'paintPoll + the media mutations (uploads, removal, attach, stepper, a picked GIF, a quote moved in, pasted, taken back as text or removed) must repaint the pair, '
+  assert.equal(inCore + inPanel, 12,
+    'paintPoll + the media mutations (uploads, removal, attach, a link back to text, stepper, a picked GIF, a quote moved in, pasted, taken back as text or removed) must repaint the pair, '
     + 'found ' + inCore + ' in the core and ' + inPanel + ' in the panel');
 });
 
@@ -292,7 +292,8 @@ test('ATTACHING AN ALREADY-ATTACHED URL CONVERTS, NEVER DUPLICATES', () => {
   // tags for one picture. Accepting a URL the draft already holds now takes the
   // prose line and keeps the existing entry, description included.
   for (const [name, src] of [['sidepanel.js', panelBare], ['compose.js', pageBare]]) {
-    assert.match(src, /if \(!draft\.media\.some\(\(m\) => m && m\.url === url\)\) \{/,
+    assert.match(src, /const already = draft\.media\.some\(\(m\) => m && m\.url === url\);/, name + ' never looks');
+    assert.match(src, /if \(!already\) \{/,
       name + ' appends a duplicate attachment');
   }
 });
@@ -365,8 +366,8 @@ test('THE PUBLISHERS COMPOSE; THE UPLOADS NEVER TOUCH THE EDITOR', () => {
       : src.match(/scheduleSave\(\);\n\s*paintCount\(\);\n\s*renderThumbs\(\);/g) || [];
     // Each includes the pasted quote that no relay showed and Memeify's one repaint (Apply
     // and Reset both end in memeifySlot's onChange); the tab adds the Quote the panel hands
-    // it while it holds the draft (takeQuote).
-    const want = 10;
+    // it while it holds the draft (takeQuote). And a pasted link put back in the text.
+    const want = 11;
     assert.equal(taps.length, want, name + ' repaints the button at every media change (found ' + taps.length + ')');
   }
 });
@@ -673,7 +674,7 @@ test('THE ATTACHMENT OFFER IS WIRED IN BOTH COMPOSERS, GUARDED IN THE THIRD', ()
   // And a no is possible: the ✕ dismisses for that url only, and the dismissal
   // expires when the line does, so a deliberate no is not a forever no.
   assert.match(core, /if \(!url \|\| attachDismissed\.has\(url\)\) return;/, 'a dismissed url re-offers');
-  assert.match(core, /attachDismissed\.delete\(offeredUrl\);/, 'the dismissal never expires');
+  assert.match(core, /if \(!text\.includes\(u\)\) attachDismissed\.delete\(u\);/, 'the dismissal never expires');
   assert.match(core, /'Keep it as text'/, 'the refusal is unnamed');
   assert.match(core, /const url = loneMediaUrl\(e\.clipboardData && e\.clipboardData\.getData\('text\/plain'\)\);/);
   assert.match(core, /urlOnBoundary\(serializeEditor\(editor\)\.split\('\\n'\), url\)/, 'the paste must have landed on a line boundary');
@@ -687,11 +688,11 @@ test('THE ATTACHMENT OFFER IS WIRED IN BOTH COMPOSERS, GUARDED IN THE THIRD', ()
   // top of the window over a long note; test/attach-offer-pinned.browser.test.js runs it.)
   assert.match(core, /h\('div', \{ className: 'attach-slot' \}, \[attachRow\]\)/, 'the offer lost its slot');
   assert.match(core, /wrap\.prepend\(attachSlot\)/, 'the offer sits below the fold');
-  assert.match(core, /function refreshAttachOffer/, 'no re-check on input');
-  assert.match(core, /refreshAttachOffer\(\);/, 'input never re-checks the offer');
-  assert.match(core, /urlOnBoundary\(serializeEditor\(editor\)\.split\('\\n'\), offeredUrl\)/, 'the offer does not survive its line becoming a sentence');
+  assert.match(core, /function scanAttachOffer/, 'no re-check on input');
+  assert.match(core, /scanAttachOffer\(allowShow\);/, 'input never re-checks the offer');
+  assert.match(core, /urlOnBoundary\(lines, offeredUrl\)/, 'the offer does not survive its line becoming a sentence');
   for (const [name, src] of [['sidepanel.js', panelBare], ['compose.js', pageBare]]) {
-    assert.ok(src.includes('onAttachUrl: (url) => {'), name + ' never hands in the conversion');
+    assert.ok(src.includes('onAttachUrl: (url, { inText = true } = {}) => {'), name + ' never hands in the conversion');
     assert.match(src, /removeUrlFromEditor\(/, name + ' never cuts the URL from the prose');
     // TYPED BY ITS OWN EXTENSION, not hardcoded false. Every pasted video used to enter
     // the draft claiming to be an image, which is what the thumbnail strip then drew.

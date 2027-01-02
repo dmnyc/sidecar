@@ -3207,6 +3207,7 @@
       slot.classList.toggle('hidden', which !== 'write');
       pane.classList.toggle('hidden', which !== 'preview');
       list.classList.toggle('hidden', which !== 'drafts');
+      if (editorApi) editorApi.placeOfferAt(which === 'preview' ? pane : null);
       // The toolbar edits this draft, so it stands down while another draft is being
       // chosen rather than offering to attach a photo to a list.
       $('compose-actions').classList.toggle('hidden', which === 'drafts');
@@ -3447,18 +3448,33 @@
       },
       // A URL pasted on its own becomes a real attachment: cut from the prose,
       // into the strip, appended at publish — as if it had been uploaded.
-      onAttachUrl: (url) => {
-        SC.removeUrlFromEditor(editorApi.editor, url);
+      canAttach: () => !draft.poll,
+      onAttachUrl: (url, { inText = true } = {}) => {
+        const already = draft.media.some((m) => m && m.url === url);
+        if (!inText && already) return false;
+        if (inText) SC.removeUrlFromEditor(editorApi.editor, url);
         // CONVERT, NEVER DUPLICATE: pasting a URL that is already attached takes
         // the prose line and keeps the existing entry — and its description —
         // rather than appending the image a second time.
-        if (!draft.media.some((m) => m && m.url === url)) {
+        if (!already) {
           SC.addMedia(draft.media, { url, isVideo: SC.urlIsVideo(url) });
         }
         editorApi.sync(); // re-emit after the direct DOM cut, so the draft agrees
         scheduleSave();
         paintCount();
         renderThumbs();
+        return true;
+      },
+      // And back out again, the link returning to the text (Keep pasted link).
+      onDetachUrl: (url) => {
+        const at = draft.media.findIndex((m) => m && m.url === url);
+        if (at < 0) return false;
+        draft.media.splice(at, 1);
+        closeAltEditor(false);
+        scheduleSave();
+        paintCount();
+        renderThumbs();
+        return true;
       },
       // A PICTURE PASTED OR DROPPED IS AN ATTACHMENT, uploaded into the strip, never an
       // inline image at its own size that is not published. Text is the editor's own work

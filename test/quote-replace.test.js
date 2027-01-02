@@ -350,7 +350,7 @@ test('the tab puts the open draft’s strip, drawer, poll form and dev fields aw
     $: el, mediaDrawer: { wrap: drawer }, pollEditor: { wrap: poll }, emojiBtn: null, SC: { emojiGroups: () => [], composeNoteContent: () => '', previewNoteContent: () => '' },
     closeGifPicker: () => { calls.gif++; }, closeAltEditor: () => { calls.alt++; }, closeEmojiPicker() {},
     paintSavedDrafts: () => { calls.folder++; }, busy: () => false, icon: () => ({}), h: () => ({}), t: (s) => s,
-    draft: { text: '', media: [] }, composer: {}, closeMoreMenu() {}, placeDock() {},
+    draft: { text: '', media: [] }, composer: {}, closeMoreMenu() {}, placeDock() {}, editorApi: { placeOfferAt() {} },
   };
   vm.createContext(ctx);
   vm.runInContext('let showTab, paintPreview;\n' + liftBraces(read('compose.js'), 'function buildTabs(')

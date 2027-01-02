@@ -2962,5 +2962,10 @@
   "Recovery phrase": "恢复短语",
   "What’s new →": "更新内容 →",
   "Couldn’t search Nostr.": "无法搜索 Nostr。",
-  "No one found. Try the full name.": "未找到任何人。请尝试完整名称。"
+  "No one found. Try the full name.": "未找到任何人。请尝试完整名称。",
+  "Picture links": "图片链接",
+  "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "粘贴在帖子末尾的图片或视频链接会附加到帖子。关闭后，链接会保留为文字，直到你附加它。",
+  "Attach pasted picture links": "附加粘贴的图片链接",
+  "Attached": "已附加",
+  "Keep pasted link": "保留粘贴的链接"
 }

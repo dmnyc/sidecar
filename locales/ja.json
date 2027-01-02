@@ -2962,5 +2962,10 @@
   "Recovery phrase": "リカバリーフレーズ",
   "What’s new →": "新機能 →",
   "Couldn’t search Nostr.": "Nostrを検索できませんでした。",
-  "No one found. Try the full name.": "見つかりませんでした。名前を最後まで入力してみてください。"
+  "No one found. Try the full name.": "見つかりませんでした。名前を最後まで入力してみてください。",
+  "Picture links": "画像のリンク",
+  "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "投稿の末尾に貼り付けた画像や動画のリンクを、投稿に添付します。オフにすると、添付するまでテキストのまま残ります。",
+  "Attach pasted picture links": "貼り付けた画像のリンクを添付",
+  "Attached": "添付しました",
+  "Keep pasted link": "貼り付けたリンクのまま残す"
 }

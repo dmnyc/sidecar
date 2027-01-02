@@ -17152,6 +17152,7 @@
     $('clienttag-toggle').checked = settings.showClientTag !== false; // default on
     $('videoimeta-toggle').checked = settings.videoImeta !== false; // default on
     $('blurhash-toggle').checked = settings.imageBlurhash !== false; // default on
+    $('autoattach-toggle').checked = settings.autoAttachLinks !== false; // default on
     $('datasync-toggle').checked = settings.confirmDataSync === true; // default off (auto-allow)
     $('relax-per-account-toggle').checked = settings.relaxPerAccount === true; // default off: one account at a time
     // The way back from the old explainer's "never again" answer: clears both flags in the local
@@ -21078,12 +21079,15 @@
         },
         // A URL pasted on its own becomes a real attachment: cut from the prose,
         // into the strip, appended at publish — as if it had been uploaded.
-        onAttachUrl: (url) => {
-          removeUrlFromEditor(editor, url);
+        canAttach: () => !draft.poll,
+        onAttachUrl: (url, { inText = true } = {}) => {
+          const already = draft.media.some((m) => m && m.url === url);
+          if (!inText && already) return false;
+          if (inText) removeUrlFromEditor(editor, url);
           // CONVERT, NEVER DUPLICATE: pasting a URL that is already attached takes
           // the prose line and keeps the existing entry — and its description —
           // rather than appending the image a second time.
-          if (!draft.media.some((m) => m && m.url === url)) {
+          if (!already) {
             window.SidecarCore.addMedia(draft.media, { url, isVideo: urlIsVideo(url) });
           }
           mentionEditor.sync(); // re-emit after the direct DOM cut, so the draft agrees
@@ -21091,6 +21095,20 @@
           updatePostState();
           renderThumbs();
           paintEitherOr();
+          if (preview) setMode(false); // the strip, with its alt text and Memeify, is in Write
+          return true;
+        },
+        // And back out again, the link returning to the text (Keep pasted link).
+        onDetachUrl: (url) => {
+          const at = draft.media.findIndex((m) => m && m.url === url);
+          if (at < 0) return false;
+          draft.media.splice(at, 1);
+          closeAltEditor(false);
+          scheduleSave();
+          updatePostState();
+          renderThumbs();
+          paintEitherOr();
+          return true;
         },
       });
       mentionEditor.setText(draft.text);
@@ -21147,6 +21165,7 @@
         if (p) closeMoreMenu({ focusTrigger: false });
         pollWrap.classList.toggle('hidden', p || !draft.poll);
         previewPane.classList.toggle('hidden', !p);
+        mentionEditor.placeOfferAt(p ? previewPane : null);
         if (p) { mentionEditor.close(); renderPreview(); }
       }
       tabWrite.addEventListener('click', () => setMode(false));
@@ -33958,6 +33977,10 @@
 
   $('blurhash-toggle').addEventListener('change', savesSetting(async (e) => {
     await call({ type: 'SIDECAR_SET_SETTINGS', settings: { imageBlurhash: e.target.checked } });
+  }));
+
+  $('autoattach-toggle').addEventListener('change', savesSetting(async (e) => {
+    await call({ type: 'SIDECAR_SET_SETTINGS', settings: { autoAttachLinks: e.target.checked } });
   }));
 
   $('datasync-toggle').addEventListener('change', savesSetting(async (e) => {

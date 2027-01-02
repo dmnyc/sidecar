@@ -3069,5 +3069,10 @@
   "Recovery phrase": "عبارت بازیابی",
   "What’s new →": "تازه‌ها ←",
   "Couldn’t search Nostr.": "جستجو در Nostr ممکن نشد.",
-  "No one found. Try the full name.": "کسی پیدا نشد. نام کامل را امتحان کنید."
+  "No one found. Try the full name.": "کسی پیدا نشد. نام کامل را امتحان کنید.",
+  "Picture links": "پیوندهای تصویر",
+  "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "پیوند تصویر یا ویدیویی که در پایان پست جای‌گذاری شود به آن پیوست می‌شود. در حالت خاموش، تا وقتی پیوستش نکنید متن می‌ماند.",
+  "Attach pasted picture links": "پیوست کردن پیوندهای تصویر جای‌گذاری‌شده",
+  "Attached": "پیوست شد",
+  "Keep pasted link": "نگه داشتن پیوند جای‌گذاری‌شده"
 }

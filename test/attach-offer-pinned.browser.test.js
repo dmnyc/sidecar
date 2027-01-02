@@ -46,6 +46,9 @@ test('full-size composer: the attach offer pins in view over a long note, then r
   try { x = await startExtension(); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
   try {
     await x.reload();
+    // The offer itself: with this on, a link pasted at the end is attached at once
+    // (attach-on-paste.browser.test.js).
+    await x.message({ type: 'SIDECAR_SET_SETTINGS', settings: { autoAttachLinks: false } });
     const ED = '.compose-editor';
     const tab = await x.openPage(`chrome-extension://${x.extId}/compose.html`);
     await tab.viewport({ width: 1280, height: 800, scale: 1 });
@@ -86,6 +89,9 @@ test('panel composer: the attach offer is never pinned; it stays above the edito
   try { x = await startExtension(); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
   try {
     await x.reload();
+    // The offer itself: with this on, a link pasted at the end is attached at once
+    // (attach-on-paste.browser.test.js).
+    await x.message({ type: 'SIDECAR_SET_SETTINGS', settings: { autoAttachLinks: false } });
     const ED = '#modal .compose-editor';
     const tab = await x.openPage(`chrome-extension://${x.extId}/sidepanel.html`);
     await tab.viewport({ width: 380, height: 820, scale: 1 });
