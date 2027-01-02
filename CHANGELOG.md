@@ -9,6 +9,11 @@ release before either store ships the version. The newest heading is
 always a shipped release: work in progress gets an `## [Unreleased]` heading only while it
 has entries, and that heading becomes the version heading when the release is cut.
 
+## [Unreleased]
+
+### Fixed
+- **No more extra blank line in pasted notes.** Some apps copy an invisible line separator beside an ordinary line break. The composer showed one blank line, and the preview two. Pasted text now has the lines you see, and drafts that hold the separators are corrected when you open them.
+
 ## [1.22.3] — 2026-12-30
 
 ### Added

@@ -126,6 +126,7 @@ const rctx = {
 withI18n(rctx);
 vm.createContext(rctx);
 vm.runInContext(
+  lift(/const plainBreaks = [^\n]+/, 'plainBreaks') + '\n' +
   lift(/const IMG_EXT = [^;]+;/, 'IMG_EXT') + '\n' +
   lift(/const VID_EXT = [^;]+;/, 'VID_EXT') + '\n' +
   lift(/const PREVIEW_RE = [^;]+;/, 'PREVIEW_RE') + '\n' +
