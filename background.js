@@ -407,7 +407,7 @@ const SYNCED_APP_SETTING_KEYS = new Set([
   'fiatCurrency', 'fiatDisabled', 'hideBalances', 'autoHideBalances',
   'walletCard', 'zapPictures', 'largeSendSats', 'btcSweep', 'customClients', 'reuseClientTab', 'showPayButton',
   'payPillAnywhere', 'weblnTakeover', 'composeInTab', 'composeLarge', 'replyMode', 'replyInOverlay',
-  'noteCountdown', 'noteCountdownSecs', 'showClientTag', 'videoImeta', 'imageBlurhash',
+  'noteCountdown', 'noteCountdownSecs', 'showClientTag', 'videoImeta', 'imageBlurhash', 'autoAttachLinks',
   'muteReasonPrompt', 'liveVideoEnabled', 'autoLockMinutes', 'confirmDataSync', 'relaxPerAccount',
   'nameSearch', 'nameSearchRelay',
   'theme', 'defaultClient',

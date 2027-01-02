@@ -3176,5 +3176,10 @@
   "Recovery phrase": "Phrase secrète",
   "What’s new →": "Nouveautés →",
   "Couldn’t search Nostr.": "Impossible de chercher sur Nostr.",
-  "No one found. Try the full name.": "Personne trouvé. Essaie le nom complet."
+  "No one found. Try the full name.": "Personne trouvé. Essaie le nom complet.",
+  "Picture links": "Liens d’images",
+  "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "Un lien d’image ou de vidéo collé à la fin d’une publication y est joint. Désactivé, il reste du texte jusqu’à ce que vous le joigniez.",
+  "Attach pasted picture links": "Joindre les liens d’images collés",
+  "Attached": "Lien joint",
+  "Keep pasted link": "Garder le lien collé"
 }

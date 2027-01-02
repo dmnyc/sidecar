@@ -3497,5 +3497,10 @@
   "Recovery phrase": "عبارة الاسترداد",
   "What’s new →": "الجديد ←",
   "Couldn’t search Nostr.": "تعذّر البحث في Nostr.",
-  "No one found. Try the full name.": "لم يُعثر على أحد. جرّب الاسم الكامل."
+  "No one found. Try the full name.": "لم يُعثر على أحد. جرّب الاسم الكامل.",
+  "Picture links": "روابط الصور",
+  "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "رابط الصورة أو الفيديو الذي تلصقه في نهاية المنشور يُرفق به. عند الإيقاف، يبقى نصًا إلى أن ترفقه.",
+  "Attach pasted picture links": "إرفاق روابط الصور الملصقة",
+  "Attached": "تم الإرفاق",
+  "Keep pasted link": "الاحتفاظ بالرابط الملصق"
 }

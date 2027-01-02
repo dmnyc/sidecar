@@ -3069,5 +3069,10 @@
   "Recovery phrase": "रिकवरी फ़्रेज़",
   "What’s new →": "नया क्या है →",
   "Couldn’t search Nostr.": "Nostr पर खोज नहीं हो सकी।",
-  "No one found. Try the full name.": "कोई नहीं मिला। पूरा नाम आज़माएँ।"
+  "No one found. Try the full name.": "कोई नहीं मिला। पूरा नाम आज़माएँ।",
+  "Picture links": "इमेज लिंक",
+  "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "पोस्ट के अंत में पेस्ट किया गया इमेज या वीडियो लिंक उसमें अटैच हो जाता है। बंद होने पर, अटैच करने तक वह टेक्स्ट ही रहता है।",
+  "Attach pasted picture links": "पेस्ट किए गए इमेज लिंक अटैच करें",
+  "Attached": "अटैच हो गया",
+  "Keep pasted link": "पेस्ट किया गया लिंक रखें"
 }

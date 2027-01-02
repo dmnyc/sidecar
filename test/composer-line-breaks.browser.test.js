@@ -86,6 +86,8 @@ for (const PAGE of ['compose', 'panel']) {
     try { x = await startExtension(); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
     const fails = [];
     try {
+      // Pastes stay text here; attaching at once is attach-on-paste.browser.test.js's.
+      await x.message({ type: 'SIDECAR_SET_SETTINGS', settings: { autoAttachLinks: false } });
       const tab = await x.openPage(`chrome-extension://${x.extId}/${PAGE === 'panel' ? 'sidepanel' : 'compose'}.html`);
       if (PAGE === 'panel') {
         await tab.viewport({ width: 380, height: 820, scale: 1 });

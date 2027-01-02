@@ -3283,5 +3283,10 @@
   "Recovery phrase": "Сид-фраза",
   "What’s new →": "Что нового →",
   "Couldn’t search Nostr.": "Не удалось выполнить поиск в Nostr.",
-  "No one found. Try the full name.": "Никого не найдено. Попробуйте полное имя."
+  "No one found. Try the full name.": "Никого не найдено. Попробуйте полное имя.",
+  "Picture links": "Ссылки на изображения",
+  "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "Ссылка на изображение или видео, вставленная в конец поста, прикрепляется к нему. Если выключить, она останется текстом, пока вы её не прикрепите.",
+  "Attach pasted picture links": "Прикреплять вставленные ссылки на изображения",
+  "Attached": "Прикреплено",
+  "Keep pasted link": "Оставить вставленную ссылку"
 }

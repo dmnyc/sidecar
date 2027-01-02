@@ -3069,5 +3069,10 @@
   "Recovery phrase": "Φράση ανάκτησης",
   "What’s new →": "Τι νέο υπάρχει →",
   "Couldn’t search Nostr.": "Δεν ήταν δυνατή η αναζήτηση στο Nostr.",
-  "No one found. Try the full name.": "Δεν βρέθηκε κανείς. Δοκίμασε το πλήρες όνομα."
+  "No one found. Try the full name.": "Δεν βρέθηκε κανείς. Δοκίμασε το πλήρες όνομα.",
+  "Picture links": "Σύνδεσμοι εικόνων",
+  "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "Ένας σύνδεσμος εικόνας ή βίντεο που επικολλάς στο τέλος μιας ανάρτησης επισυνάπτεται σε αυτήν. Όταν είναι ανενεργό, μένει ως κείμενο μέχρι να τον επισυνάψεις.",
+  "Attach pasted picture links": "Επισύναψη επικολλημένων συνδέσμων εικόνων",
+  "Attached": "Επισυνάφθηκε",
+  "Keep pasted link": "Διατήρηση επικολλημένου συνδέσμου"
 }

@@ -2962,5 +2962,10 @@
   "Recovery phrase": "복구 문구",
   "What’s new →": "새로운 기능 →",
   "Couldn’t search Nostr.": "Nostr를 검색하지 못했습니다.",
-  "No one found. Try the full name.": "아무도 찾지 못했습니다. 전체 이름을 입력해 보세요."
+  "No one found. Try the full name.": "아무도 찾지 못했습니다. 전체 이름을 입력해 보세요.",
+  "Picture links": "이미지 링크",
+  "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "게시물 끝에 붙여넣은 이미지나 동영상 링크를 게시물에 첨부합니다. 끄면 직접 첨부할 때까지 텍스트로 남습니다.",
+  "Attach pasted picture links": "붙여넣은 이미지 링크 첨부",
+  "Attached": "첨부됨",
+  "Keep pasted link": "붙여넣은 링크 유지"
 }

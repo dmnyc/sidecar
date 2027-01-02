@@ -3069,5 +3069,10 @@
   "Recovery phrase": "Seed-Phrase",
   "What’s new →": "Neuigkeiten →",
   "Couldn’t search Nostr.": "Nostr konnte nicht durchsucht werden.",
-  "No one found. Try the full name.": "Niemand gefunden. Versuche es mit dem vollständigen Namen."
+  "No one found. Try the full name.": "Niemand gefunden. Versuche es mit dem vollständigen Namen.",
+  "Picture links": "Bildlinks",
+  "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "Ein Bild- oder Videolink, den du am Ende eines Beitrags einfügst, wird angehängt. Ausgeschaltet bleibt er Text, bis du ihn anhängst.",
+  "Attach pasted picture links": "Eingefügte Bildlinks anhängen",
+  "Attached": "Angehängt",
+  "Keep pasted link": "Eingefügten Link behalten"
 }

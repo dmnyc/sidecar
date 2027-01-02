@@ -3069,5 +3069,10 @@
   "Recovery phrase": "Kurtarma ifadesi",
   "What’s new →": "Yenilikler →",
   "Couldn’t search Nostr.": "Nostr’da arama yapılamadı.",
-  "No one found. Try the full name.": "Kimse bulunamadı. Tam adı dene."
+  "No one found. Try the full name.": "Kimse bulunamadı. Tam adı dene.",
+  "Picture links": "Görüntü bağlantıları",
+  "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "Gönderinin sonuna yapıştırılan görüntü veya video bağlantısı gönderiye eklenir. Kapalıyken, siz ekleyene kadar metin olarak kalır.",
+  "Attach pasted picture links": "Yapıştırılan görüntü bağlantılarını ekle",
+  "Attached": "Eklendi",
+  "Keep pasted link": "Yapıştırılan bağlantıyı koru"
 }
