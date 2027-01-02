@@ -677,7 +677,7 @@ test('THE ATTACHMENT OFFER IS WIRED IN BOTH COMPOSERS, GUARDED IN THE THIRD', ()
   assert.match(core, /if \(!text\.includes\(u\)\) attachDismissed\.delete\(u\);/, 'the dismissal never expires');
   assert.match(core, /'Keep it as text'/, 'the refusal is unnamed');
   assert.match(core, /const url = loneMediaUrl\(e\.clipboardData && e\.clipboardData\.getData\('text\/plain'\)\);/);
-  assert.match(core, /urlOnBoundary\(serializeEditor\(editor\)\.split\('\\n'\), url\)/, 'the paste must have landed on a line boundary');
+  assert.match(core, /urlOnBoundary\(note\.split\('\\n'\), url\)/, 'the paste must have landed on a line boundary');
   assert.match(core, /attachRow\.classList\.remove\('hidden'\)/);
   // Named per paste: the offer covers video now, and a fixed "image" would be the
   // offer describing something other than what it is about to do.

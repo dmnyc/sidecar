@@ -153,6 +153,34 @@ for (const where of ['panel', 'tab']) {
       await paste('```\n' + GIF + '\n```'); await sleep(1000);
       assert.equal((await state()).offer, '');
 
+      // Pasted into it too, while the closing fence or backtick is still to be written, or below.
+      for (const [name, before] of [['an open block', ['```']], ['an open block with a language', ['Look:', '```html', '<img>']]]) {
+        await clear();
+        for (const line of before) { await tab.type(line); await tab.press('Enter'); }
+        await paste(GIF); await sleep(900);
+        s = await state();
+        assert.deepEqual([s.text, s.thumbs, s.keep, s.offer], [[...before, GIF].join('\n'), 0, false, ''], name);
+      }
+      await clear();
+      await tab.type('Use `'); await paste(GIF); await sleep(300);
+      s = await state();
+      assert.deepEqual([s.text, s.thumbs, s.keep, s.offer], ['Use `' + GIF, 0, false, ''], 'after an open backtick');
+      await clear();
+      await tab.type('```'); await tab.press('Enter'); await tab.press('Enter'); await tab.type('```');
+      await tab.press('ArrowUp'); await sleep(100);
+      await paste(GIF); await sleep(900);
+      s = await state();
+      assert.deepEqual([s.text, s.thumbs, s.offer], ['```\n' + GIF + '\n```', 0, ''], 'inside a closed block');
+      // Code that is closed is over: below it, and after it on the line, a link is attached.
+      await clear();
+      for (const line of ['```', 'code', '```']) { await tab.type(line); await tab.press('Enter'); }
+      await paste(GIF);
+      s = await state();
+      assert.deepEqual([s.text.trim(), s.thumbs, s.keep], ['```\ncode\n```', 1, true], 'below a closed block');
+      await clear();
+      await tab.type('Use `this` '); await paste(GIF);
+      assert.equal((await state()).thumbs, 1, 'after closed inline code');
+
       // http has a row of its own, which reads the text: not attached on paste.
       await clear();
       await paste(GIF.replace('https', 'http'));
