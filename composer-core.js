@@ -1178,6 +1178,19 @@ window.SidecarCore = (function () {
     return IMG_EXT.test(s) || VID_EXT.test(s) ? s : null;
   }
 
+  // A line with an odd number of ``` opens a code block, or closes the one that is open.
+  const turnsFence = (line) => (line.match(/```/g) || []).length % 2 === 1;
+
+  // Is what comes straight after this text in code? In a block whose closing ``` may not be
+  // written yet, or after a lone backtick on the same line.
+  function endsInCode(before) {
+    const lines = String(before || '').split('\n');
+    const last = lines.pop();
+    let fenced = false;
+    for (const line of lines) if (turnsFence(line)) fenced = !fenced;
+    return fenced || (last.match(/`/g) || []).length % 2 === 1;
+  }
+
   // Every line of a note that is nothing but a picture or video link, in order. Not inside a
   // code block, where a link is the thing being shown. atEnds: also one at either end of a
   // line with words on it (urlOnBoundary), which Preview draws as a picture all the same.
@@ -1185,7 +1198,7 @@ window.SidecarCore = (function () {
     const out = [];
     let fenced = false;
     for (const line of String(text || '').split('\n')) {
-      if ((line.match(/```/g) || []).length % 2) { fenced = !fenced; continue; }
+      if (turnsFence(line)) { fenced = !fenced; continue; }
       if (fenced) continue;
       const url = loneMediaUrl(line);
       if (url) out.push(url);
@@ -2411,6 +2424,24 @@ window.SidecarCore = (function () {
       readAutoAttach();
       editor.addEventListener('focus', readAutoAttach); // changed in Settings meanwhile
     }
+    // The note up to the caret, as it would be published. Read with a mark at the caret, since
+    // an empty line at the very end is otherwise not a line, and the one above would be last.
+    function textBefore(at) {
+      const MARK = '\uE000';
+      const upTo = document.createRange();
+      upTo.selectNodeContents(editor);
+      upTo.setEnd(at.startContainer, at.startOffset);
+      const copy = h('div');
+      copy.append(upTo.cloneContents());
+      let line = at.startContainer.nodeType === 1 ? at.startContainer : at.startContainer.parentNode;
+      let depth = 0;
+      for (; line !== editor; line = line.parentNode) depth++;
+      let end = copy;
+      while (depth-- && end.lastElementChild) end = end.lastElementChild;
+      end.append(MARK);
+      const text = serializeEditor(copy);
+      return text.slice(0, text.lastIndexOf(MARK));
+    }
     function attachOnPaste(text) {
       const url = loneMediaUrl(text);
       if (!url || !autoAttach || !canAttach() || attachDismissed.has(url)) return false;
@@ -2423,6 +2454,7 @@ window.SidecarCore = (function () {
       rest.setStart(at.startContainer, at.startOffset);
       if (rest.toString().replace(/\u200B/g, '').trim()) return false;
       if (serializeEditor(editor).includes(url)) return false;
+      if (endsInCode(textBefore(at))) return false; // being shown, not posted
       hideAttachOffer();
       if (onAttachUrl(url, { inText: false }) === false) return false; // attached already
       kept = { url, caret: at.cloneRange() };
@@ -2466,7 +2498,9 @@ window.SidecarCore = (function () {
         // On a line boundary — alone on the line, or glued to one end of it. A URL
         // with words on both sides is inside a sentence, and the offer would be to
         // rip it out of one.
-        if (kept || !canAttach() || !urlOnBoundary(serializeEditor(editor).split('\n'), url)) return;
+        const note = serializeEditor(editor);
+        if (kept || !canAttach() || !urlOnBoundary(note.split('\n'), url)) return;
+        if (endsInCode(note.slice(0, note.indexOf(url)))) return;
         offerAttach(url, true, true);
       }, 0);
     });
