@@ -3074,5 +3074,8 @@
   "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "पोस्ट के अंत में पेस्ट किया गया इमेज या वीडियो लिंक उसमें अटैच हो जाता है। बंद होने पर, अटैच करने तक वह टेक्स्ट ही रहता है।",
   "Attach pasted picture links": "पेस्ट किए गए इमेज लिंक अटैच करें",
   "Attached": "अटैच हो गया",
-  "Keep pasted link": "पेस्ट किया गया लिंक रखें"
+  "Keep pasted link": "पेस्ट किया गया लिंक रखें",
+  "Not pasted: that’s a wallet connection, and anyone who sees it can spend from your wallet.": "पेस्ट नहीं किया गया: यह वॉलेट कनेक्शन है, और इसे देखने वाला कोई भी आपके वॉलेट से खर्च कर सकता है।",
+  "Not pasted: that’s a remote signer connection, and anyone who sees it may be able to sign as you.": "पेस्ट नहीं किया गया: यह रिमोट साइनर कनेक्शन है, और इसे देखने वाला कोई भी शायद आपके नाम से साइन कर सके।",
+  "Not posted: there is a private key or a secret connection in this. Take it out and try again.": "पोस्ट नहीं किया गया: इसमें प्राइवेट कुंजी या गोपनीय कनेक्शन है। उसे हटाकर फिर कोशिश करें।"
 }

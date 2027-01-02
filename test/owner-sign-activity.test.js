@@ -55,6 +55,7 @@ function extractOwnerSignHarness({
     Set,
     Date,
     Error,
+    POLICY: { findKeyOrConnection: (s) => (/nsec1/.test(s || '') ? { kind: 'private-key' } : null) },
     KS: {
       isLocked: () => false,
       ownerSign: async (ev, expectedPk) => {

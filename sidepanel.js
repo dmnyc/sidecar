@@ -1261,27 +1261,8 @@
     } catch (_) { /* decoration only — never let it break a payment */ }
   }
 
-  // ---- nsec paste guard ----
-  // A secret key should only ever land in the key-import field. Block a paste of
-  // an nsec anywhere else in the panel (note composer, PIN, wallet send, profile
-  // fields, …) so it can't be leaked into the wrong box by a slip of the cursor.
-  const NSEC_RE = /nsec1[a-z0-9]{20,}/i;
-  document.addEventListener(
-    'paste',
-    (e) => {
-      let text = '';
-      try {
-        text = ((e.clipboardData || window.clipboardData) || {}).getData('text') || '';
-      } catch (_) {}
-      if (!NSEC_RE.test(text)) return;
-      const t = e.target;
-      if (t && t.closest && t.closest('.nsec-field')) return; // the one allowed home
-      e.preventDefault();
-      e.stopPropagation();
-      toast(tSec('That looks like a secret key. For safety, paste your nsec only into the key import field.'), 'error');
-    },
-    true
-  );
+  // ---- private keys and wallet connections, each only in the field made for it ----
+  window.SidecarSecretGuard.watch({ say: toast, homes: { 'private-key': '.nsec-field', wallet: '.nwc-input' } });
 
   // ---- clearing a copied secret off the clipboard ----
   // A reveal hides itself after 30s, but a COPY of the secret stays on the clipboard until

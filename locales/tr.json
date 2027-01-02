@@ -3074,5 +3074,8 @@
   "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "Gönderinin sonuna yapıştırılan görüntü veya video bağlantısı gönderiye eklenir. Kapalıyken, siz ekleyene kadar metin olarak kalır.",
   "Attach pasted picture links": "Yapıştırılan görüntü bağlantılarını ekle",
   "Attached": "Eklendi",
-  "Keep pasted link": "Yapıştırılan bağlantıyı koru"
+  "Keep pasted link": "Yapıştırılan bağlantıyı koru",
+  "Not pasted: that’s a wallet connection, and anyone who sees it can spend from your wallet.": "Yapıştırılmadı: Bu bir cüzdan bağlantısı ve onu gören herkes cüzdanınızdan harcama yapabilir.",
+  "Not pasted: that’s a remote signer connection, and anyone who sees it may be able to sign as you.": "Yapıştırılmadı: Bu bir uzak imzalayıcı bağlantısı ve onu gören herkes sizin adınıza imza atabilir.",
+  "Not posted: there is a private key or a secret connection in this. Take it out and try again.": "Paylaşılmadı: Burada bir özel anahtar veya gizli bir bağlantı var. Çıkarıp tekrar deneyin."
 }

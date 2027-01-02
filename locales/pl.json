@@ -3288,5 +3288,8 @@
   "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "Link do obrazu lub wideo wklejony na końcu wpisu zostaje do niego dołączony. Po wyłączeniu pozostaje tekstem, dopóki go nie dołączysz.",
   "Attach pasted picture links": "Dołączaj wklejone linki do obrazów",
   "Attached": "Dołączono",
-  "Keep pasted link": "Zachowaj wklejony link"
+  "Keep pasted link": "Zachowaj wklejony link",
+  "Not pasted: that’s a wallet connection, and anyone who sees it can spend from your wallet.": "Nie wklejono: to połączenie z portfelem i każdy, kto je zobaczy, może wydawać środki z Twojego portfela.",
+  "Not pasted: that’s a remote signer connection, and anyone who sees it may be able to sign as you.": "Nie wklejono: to połączenie ze zdalnym podpisującym i każdy, kto je zobaczy, może być w stanie podpisywać jako Ty.",
+  "Not posted: there is a private key or a secret connection in this. Take it out and try again.": "Nie opublikowano: jest tu klucz prywatny lub tajne połączenie. Usuń je i spróbuj ponownie."
 }

@@ -3181,5 +3181,8 @@
   "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "Uma ligação de imagem ou vídeo colada no fim de uma publicação é anexada. Se desativar, fica como texto até a anexar.",
   "Attach pasted picture links": "Anexar ligações de imagens coladas",
   "Attached": "Anexado",
-  "Keep pasted link": "Manter a ligação colada"
+  "Keep pasted link": "Manter a ligação colada",
+  "Not pasted: that’s a wallet connection, and anyone who sees it can spend from your wallet.": "Não colado: é uma ligação de carteira, e qualquer pessoa que a veja pode gastar da tua carteira.",
+  "Not pasted: that’s a remote signer connection, and anyone who sees it may be able to sign as you.": "Não colado: é uma ligação de assinador remoto, e quem a vir talvez possa assinar como tu.",
+  "Not posted: there is a private key or a secret connection in this. Take it out and try again.": "Não publicado: há aqui uma chave privada ou uma ligação secreta. Remove-a e tenta de novo."
 }

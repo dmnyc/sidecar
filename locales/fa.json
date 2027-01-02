@@ -3074,5 +3074,8 @@
   "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "پیوند تصویر یا ویدیویی که در پایان پست جای‌گذاری شود به آن پیوست می‌شود. در حالت خاموش، تا وقتی پیوستش نکنید متن می‌ماند.",
   "Attach pasted picture links": "پیوست کردن پیوندهای تصویر جای‌گذاری‌شده",
   "Attached": "پیوست شد",
-  "Keep pasted link": "نگه داشتن پیوند جای‌گذاری‌شده"
+  "Keep pasted link": "نگه داشتن پیوند جای‌گذاری‌شده",
+  "Not pasted: that’s a wallet connection, and anyone who sees it can spend from your wallet.": "چسبانده نشد: این یک اتصال کیف‌پول است و هر کسی آن را ببیند می‌تواند از کیف‌پول شما خرج کند.",
+  "Not pasted: that’s a remote signer connection, and anyone who sees it may be able to sign as you.": "چسبانده نشد: این یک اتصال امضاکننده از راه دور است و هر کسی آن را ببیند شاید بتواند به نام شما امضا کند.",
+  "Not posted: there is a private key or a secret connection in this. Take it out and try again.": "منتشر نشد: یک کلید خصوصی یا اتصال محرمانه در این متن هست. آن را بردارید و دوباره تلاش کنید."
 }

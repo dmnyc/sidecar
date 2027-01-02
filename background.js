@@ -6063,6 +6063,14 @@ async function handleControl(message, sender, sendResponse) {
         const ownerPk = message.asPubkey || message.expectedPubkey;
         if (!ownerPk) throw new Error('Missing expectedPubkey for owner sign');
 
+        // NOTHING WRITTEN IN SIDECAR GOES OUT WITH A KEY IN IT. The pages refuse one that is
+        // pasted (secret-guard.js); this is every other way in: typed, in an old draft, or
+        // selected on a page. What is meant to hold one is encrypted before it gets here.
+        const written = [message.event && message.event.content, ...((message.event && message.event.tags) || []).flat()];
+        if (written.some((s) => POLICY.findKeyOrConnection(s))) {
+          throw Object.assign(new Error('This event holds a private key or a secret connection'), { errorKey: 'secret-in-event' });
+        }
+
         // THE SAME WIPE CHECK SITES GET. Until this existed, BASELINE.check ran in
         // exactly one place — the NIP-07 request path — so a website publishing a
         // truncating kind 0/3/10000 was always stopped for confirmation while

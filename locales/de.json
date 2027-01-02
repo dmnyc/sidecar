@@ -3074,5 +3074,8 @@
   "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "Ein Bild- oder Videolink, den du am Ende eines Beitrags einfügst, wird angehängt. Ausgeschaltet bleibt er Text, bis du ihn anhängst.",
   "Attach pasted picture links": "Eingefügte Bildlinks anhängen",
   "Attached": "Angehängt",
-  "Keep pasted link": "Eingefügten Link behalten"
+  "Keep pasted link": "Eingefügten Link behalten",
+  "Not pasted: that’s a wallet connection, and anyone who sees it can spend from your wallet.": "Nicht eingefügt: Das ist eine Wallet-Verbindung, und jeder, der sie sieht, kann aus deiner Wallet bezahlen.",
+  "Not pasted: that’s a remote signer connection, and anyone who sees it may be able to sign as you.": "Nicht eingefügt: Das ist eine Remote-Signer-Verbindung, und jeder, der sie sieht, kann möglicherweise in deinem Namen signieren.",
+  "Not posted: there is a private key or a secret connection in this. Take it out and try again.": "Nicht veröffentlicht: Hier steht ein privater Schlüssel oder eine geheime Verbindung. Entferne sie und versuche es erneut."
 }

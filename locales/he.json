@@ -3181,5 +3181,8 @@
   "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "קישור לתמונה או לסרטון שמודבק בסוף פוסט מצורף אליו. כשהאפשרות כבויה, הוא נשאר טקסט עד שמצרפים אותו.",
   "Attach pasted picture links": "צירוף קישורים מודבקים לתמונות",
   "Attached": "צורף",
-  "Keep pasted link": "השארת הקישור שהודבק"
+  "Keep pasted link": "השארת הקישור שהודבק",
+  "Not pasted: that’s a wallet connection, and anyone who sees it can spend from your wallet.": "לא הודבק: זהו חיבור ארנק, וכל מי שרואה אותו יכול להוציא כסף מהארנק שלכם.",
+  "Not pasted: that’s a remote signer connection, and anyone who sees it may be able to sign as you.": "לא הודבק: זהו חיבור חותם מרוחק, וכל מי שרואה אותו עלול להיות מסוגל לחתום בשמכם.",
+  "Not posted: there is a private key or a secret connection in this. Take it out and try again.": "לא פורסם: יש כאן מפתח פרטי או חיבור סודי. הסירו אותו ונסו שוב."
 }

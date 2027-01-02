@@ -153,14 +153,23 @@
   // long text full of connections stays quick to check.
   const WALLET_NSEC_RE = /(nostr\+?walletconnect:(?:\/\/|\\\/\\\/)(?:[0-9a-f]{64}|npub1[02-9ac-hj-np-z]{58})[^\s"'<>]{0,2000}?secret=)nsec1[02-9ac-hj-np-z]{58}(?![a-z0-9])/gi;
 
-  function findEmbeddedSecret(text) {
+  // Without the recovery phrase, for text a person is writing: a phrase is a run of plain words,
+  // and a list of ingredients or topics can look like one.
+  function findKeyOrConnection(text) {
     if (typeof text !== 'string' || !text) return null;
     if (EMBEDDED_PRIVKEY_RE.test(text) && EMBEDDED_PRIVKEY_RE.test(text.replace(WALLET_NSEC_RE, '$1'))) return { kind: 'private-key' };
     if (EMBEDDED_SIGNER_RE.test(text)) return { kind: 'signer' };
-    // Before the wallet: an Allow for your wallet connections covers all of them, a phrase never.
-    if (globalThis.SidecarSeedWords.hasPhrase(text)) return { kind: 'seed' };
     if (EMBEDDED_WALLET_RE.test(text)) return { kind: 'wallet' };
     return null;
+  }
+
+  function findEmbeddedSecret(text) {
+    if (typeof text !== 'string' || !text) return null;
+    const found = findKeyOrConnection(text);
+    if (found && found.kind !== 'wallet') return found;
+    // Before the wallet: an Allow for your wallet connections covers all of them, a phrase never.
+    if (globalThis.SidecarSeedWords.hasPhrase(text)) return { kind: 'seed' };
+    return found;
   }
 
   // Whose private key a decrypted text holds, for the card that asks about it. `toPubkey` turns an
@@ -349,6 +358,7 @@
     isBatchableKind,
     isHostAuthorized,
     findEmbeddedSecret,
+    findKeyOrConnection,
     whosePrivateKey,
     isSensitiveAppDataEvent,
     checkSuspiciousSignEvent,

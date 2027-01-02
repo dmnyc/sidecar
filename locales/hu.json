@@ -3074,5 +3074,8 @@
   "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "A bejegyzés végére beillesztett kép- vagy videóhivatkozás mellékletként kerül bele. Kikapcsolva szöveg marad, amíg nem csatolod.",
   "Attach pasted picture links": "Beillesztett képhivatkozások csatolása",
   "Attached": "Csatolva",
-  "Keep pasted link": "Beillesztett hivatkozás megtartása"
+  "Keep pasted link": "Beillesztett hivatkozás megtartása",
+  "Not pasted: that’s a wallet connection, and anyone who sees it can spend from your wallet.": "Nem lett beillesztve: ez egy tárcakapcsolat, és aki látja, költhet a tárcádból.",
+  "Not pasted: that’s a remote signer connection, and anyone who sees it may be able to sign as you.": "Nem lett beillesztve: ez egy távoli aláíró-kapcsolat, és aki látja, talán aláírhat a nevedben.",
+  "Not posted: there is a private key or a secret connection in this. Take it out and try again.": "Nem lett közzétéve: privát kulcs vagy titkos kapcsolat van benne. Vedd ki, és próbáld újra."
 }

@@ -316,6 +316,7 @@
           return tSec('Incorrect PIN. Attempts remaining before Sidecar erases itself: {{count}}', { count: fmtNum(params.count) });
         }
         break;
+      case 'secret-in-event': return tSec('Not posted: there is a private key or a secret connection in this. Take it out and try again.');
       case 'Incorrect PIN': return tSec('Incorrect PIN');
       case 'Incorrect current PIN': return tSec('Incorrect current PIN');
       case 'PIN required': return tSec('PIN required');

@@ -3502,5 +3502,8 @@
   "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "رابط الصورة أو الفيديو الذي تلصقه في نهاية المنشور يُرفق به. عند الإيقاف، يبقى نصًا إلى أن ترفقه.",
   "Attach pasted picture links": "إرفاق روابط الصور الملصقة",
   "Attached": "تم الإرفاق",
-  "Keep pasted link": "الاحتفاظ بالرابط الملصق"
+  "Keep pasted link": "الاحتفاظ بالرابط الملصق",
+  "Not pasted: that’s a wallet connection, and anyone who sees it can spend from your wallet.": "لم يُلصق: هذا اتصال محفظة، ويمكن لأي شخص يراه أن ينفق من محفظتك.",
+  "Not pasted: that’s a remote signer connection, and anyone who sees it may be able to sign as you.": "لم يُلصق: هذا اتصال موقّع عن بُعد، وقد يتمكن أي شخص يراه من التوقيع باسمك.",
+  "Not posted: there is a private key or a secret connection in this. Take it out and try again.": "لم يُنشر: يوجد هنا مفتاح خاص أو اتصال سري. أزله ثم حاول مجددًا."
 }
