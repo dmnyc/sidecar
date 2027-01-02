@@ -3174,5 +3174,7 @@
   "Wallet connection": "חיבור ארנק",
   "Remote signer": "חותם מרוחק",
   "Recovery phrase": "משפט שחזור",
-  "What’s new →": "מה חדש ←"
+  "What’s new →": "מה חדש ←",
+  "Couldn’t search Nostr.": "לא ניתן היה לחפש ב-Nostr.",
+  "No one found. Try the full name.": "לא נמצא אף אחד. כדאי לנסות את השם המלא."
 }

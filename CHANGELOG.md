@@ -13,6 +13,10 @@ has entries, and that heading becomes the version heading when the release is cu
 
 ### Fixed
 - **No more extra blank line in pasted notes.** Some apps copy an invisible line separator beside an ordinary line break. The composer showed one blank line, and the preview two. Pasted text now has the lines you see, and drafts that hold the separators are corrected when you open them.
+- **Name search recovers by itself, and says when it can’t.** In the @ list and the search box, a connection that went quiet could hide the list for half a minute. Sidecar now drops it after two seconds and asks again on a new one. When a search fails, it says so, and the next letter you type tries again.
+- **Name search shows only names that match.** Results that share nothing with what you typed are left out, and a line says when no one is found. Accents and punctuation don’t matter.
+- **People you opened lately are suggested.** Look at a profile in the panel, and you can tag that person by typing part of their name. The list is kept for each account on your device, until you close the browser.
+- **The @ list comes back with you.** Click back into the note after an unfinished @name, and the suggestions open again.
 
 ## [1.22.3] — 2026-12-30
 

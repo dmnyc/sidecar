@@ -17,7 +17,7 @@ async function unlock(message, fails = 0) {
   const ctx = {
     MAX_UNLOCK_FAILS: 21, AWAY_SINCE_KEY: 'a', UPDATED_UNLOCK_KEY: 'u', message: { type: 'SIDECAR_UNLOCK', pin: '1' },
     loadUnlockGuard: async () => ({ fails, lastAt: 0 }), saveUnlockGuard: async (g) => { saved.push(g.fails); }, clearUnlockGuard: async () => {},
-    unlockDelayMs: () => 0, lockKeystore: async () => {}, bumpAutoLock() {}, Date, Promise,
+    unlockDelayMs: () => 0, lockKeystore: async () => {}, forgetRecentPeople: async () => {}, bumpAutoLock() {}, Date, Promise,
     KS: { unlock: async () => { throw new Error(message); } },
     chrome: { storage: { session: { remove: async () => {} }, local: { remove: async () => {}, clear: (cb) => { wiped = true; cb(); } } } },
   };

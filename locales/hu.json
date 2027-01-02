@@ -3067,5 +3067,7 @@
   "Wallet connection": "Tárcakapcsolat",
   "Remote signer": "Távoli aláíró",
   "Recovery phrase": "Helyreállítási kifejezés",
-  "What’s new →": "Újdonságok →"
+  "What’s new →": "Újdonságok →",
+  "Couldn’t search Nostr.": "Nem sikerült keresni a Nostron.",
+  "No one found. Try the full name.": "Nincs találat. Próbáld a teljes névvel."
 }

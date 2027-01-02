@@ -16,10 +16,15 @@
 // default relay ranks by a web-of-trust viewpoint of its own (the "house" observer below), so
 // no pubkey goes with the query. The page owns the ask.
 //
+// A CONNECTION THAT WENT QUIET. A socket can look open and carry nothing (the computer slept,
+// the network changed). A relay that was already connected gets two seconds; after that its
+// connection is dropped and the question is asked once more on a new one.
+//
 // WHEN THE DEFAULT IS DOWN. After a failure the account's own search relays are asked
-// instead, and for the next minute the search goes straight to them rather than making every
-// keystroke wait out a timeout. A relay the user chose is never swapped for another: if it
-// does not answer, the answer is that it did not.
+// instead, and if they answer, the next minute's searches go straight to them rather than
+// making every keystroke wait out a timeout. With nobody else to ask, the next keystroke tries
+// the default again. A relay the user chose is never swapped for another: if it does not
+// answer, the answer is that it did not.
 //
 // Isolated so it can be run on its own — see test/name-search.test.js.
 
@@ -57,6 +62,7 @@
   const MAX_QUERY = 64;
   const LIMIT = 8;
   const ASK_MS = 4000;
+  const QUIET_MS = 2000; // for a relay already connected: it has no connection to make first
   const DOWN_MS = 60 * 1000;
   const LIST_TTL_MS = 10 * 60 * 1000;
   const RETRY_MS = 30 * 1000;
@@ -84,9 +90,9 @@
   }
   function hostOf(u) { try { return new URL(u).host; } catch (_) { return String(u); } }
 
-  // One question to some relays, with a clock. { events, answered }: answered means at least
-  // one relay said it was done (EOSE), so an empty list is a real "no match" and not a
-  // relay that never spoke. A relay that closes the subscription with a reason (a login it
+  // One question to some relays, with a clock. { events, answered, timedOut }: answered means a
+  // relay said it was done (EOSE) or sent something, so an empty list is a real "no match" and
+  // not a relay that never spoke. A relay that closes the subscription with a reason (a login it
   // wants, a limit) has not answered.
   function ask(pool, relays, filter, ms) {
     return new Promise((resolve) => {
@@ -94,23 +100,53 @@
       let answered = false;
       let done = false;
       let sub = null;
-      const timer = setTimeout(() => finish(), ms || ASK_MS);
-      function finish() {
+      const timer = setTimeout(() => finish(true), ms || ASK_MS);
+      function finish(timedOut) {
         if (done) return;
         done = true;
         clearTimeout(timer);
         try { if (sub) sub.close(); } catch (_) { /* already gone */ }
-        resolve({ events, answered });
+        resolve({ events, answered: answered || events.length > 0, timedOut: !!timedOut });
       }
       try {
         sub = pool.subscribeMany(relays, filter, {
-          maxWait: ms || ASK_MS,
+          // Past our own clock: at maxWait the library reports a done (EOSE) no relay sent.
+          maxWait: (ms || ASK_MS) + 1000,
           onevent: (ev) => { if (ev) events.push(ev); },
-          oneose: () => { answered = true; finish(); },
-          onclose: () => finish(),
+          // The library says "done" for a relay it could not reach, or that refused, and then says
+          // in the same breath that every relay closed. Only a done with no close behind it counts.
+          oneose: () => { answered = true; Promise.resolve().then(() => finish()); },
+          onclose: () => { if (!done) answered = false; finish(); },
         });
       } catch (_) { finish(); }
     });
+  }
+
+  // The pool's relays that are connected now, among those about to be asked.
+  function connectedRelays(pool, relays) {
+    const held = pool && pool.relays && typeof pool.relays.entries === 'function' ? [...pool.relays.entries()] : [];
+    return held.filter(([url, r]) => r && r.connected && relays.some((u) => sameRelay(u, url)));
+  }
+
+  // ask(), for a pool that may be holding a connection that died without saying so. Only the
+  // connections that were open at the start are dropped, and only if they are still the ones in
+  // the pool: another search may have replaced one already. A relay carrying other subscriptions
+  // (the account's own relay, listed for search too) is left alone.
+  async function askLive(pool, relays, filter) {
+    const open = connectedRelays(pool, relays);
+    if (!open.length) return ask(pool, relays, filter, ASK_MS);
+    const first = await ask(pool, relays, filter, QUIET_MS);
+    const still = open.filter(([url, r]) => pool.relays.get(url) === r && r.connected);
+    if (first.timedOut) {
+      for (const [url, r] of still) {
+        if (!sameRelay(url, SEARCH_RELAY) && r.openSubs && r.openSubs.size) continue;
+        try { pool.close([url]); } catch (_) { /* already gone */ }
+      }
+    }
+    // Refused on a working connection: a new one would be refused the same way.
+    const refused = !first.timedOut && still.length === open.length;
+    if (first.answered || refused) return first;
+    return ask(pool, relays, filter, ASK_MS);
   }
 
   const clamp = (s, n) => (s.length > n ? s.slice(0, n) : s);
@@ -168,10 +204,24 @@
     return best;
   }
 
+  // IS THIS WHO WAS TYPED. A search relay matches anything in a profile, the bio included, so its
+  // answers can share nothing visible with the text. Each word typed has to be in a name or an
+  // address the profile carries, ignoring accents, lettering styles and punctuation.
+  const fold = (s) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+  const bare = (s) => s.replace(/[^\p{L}\p{N}]/gu, '');
+  function matchesQuery(p, q) {
+    const texts = [p.name || '', ...(p.aka || [])].map(fold);
+    const bares = texts.map(bare);
+    return fold(q).split(/\s+/).filter(Boolean).every((w) => {
+      const b = bare(w);
+      return texts.some((s) => s.includes(w)) || (!!b && bares.some((s) => s.includes(b)));
+    });
+  }
+
   // Search answers as [{ pubkey, name, picture, aka, nip05 }], in the order the relay ranked them.
   // Only a kind 0 that verifies and names a real key counts, one profile per key (the newest),
   // and at most LIMIT: a relay is not obliged to honor the limit it was sent. When `query` is
-  // provided, direct name/handle matches (e.g. official accounts Brainstorm appends after
+  // provided, profiles that do not match it are left out (matchesQuery), and direct name/handle matches (e.g. official accounts Brainstorm appends after
   // domain-matched results past `limit`) are stably promoted ahead of domain/bio-only matches
   // before slicing to LIMIT, while preserving relay order within ties. `name` is null when the
   // profile has none, and the page shows a short npub in its place.
@@ -198,6 +248,7 @@
     const q = typeof query === 'string' ? query.trim().toLowerCase() : '';
     if (!q) return items.slice(0, LIMIT);
     return items
+      .filter((item) => matchesQuery(item, q))
       .map((item, i) => {
         const score = profileMatchScore(item, q);
         const band = score >= 3 ? 2 : score === 2 ? 1 : 0;
@@ -285,20 +336,20 @@
     const main = relays.filter((r) => sameRelay(r, SEARCH_RELAY));
     const rest = relays.filter((r) => !sameRelay(r, SEARCH_RELAY));
     const asks = [];
-    if (main.length) asks.push(ask(pool, main, { kinds: [0], search: q + ' observer:' + HOUSE_OBSERVER, limit: LIMIT }, ASK_MS));
-    if (rest.length) asks.push(ask(pool, rest, { kinds: [0], search: q, limit: LIMIT }, ASK_MS));
+    if (main.length) asks.push(askLive(pool, main, { kinds: [0], search: q + ' observer:' + HOUSE_OBSERVER, limit: LIMIT }));
+    if (rest.length) asks.push(askLive(pool, rest, { kinds: [0], search: q, limit: LIMIT }));
     const got = await Promise.all(asks);
     const events = got.flatMap((g) => g.events);
     const answered = got.some((g) => g.answered);
     if (main.length && got[0].answered && !profiles(events, verify).length) {
-      const unranked = await ask(pool, main, { kinds: [0], search: q + ' observer:' + HOUSE_OBSERVER + ' include:spam', limit: LIMIT }, ASK_MS);
+      const unranked = await askLive(pool, main, { kinds: [0], search: q + ' observer:' + HOUSE_OBSERVER + ' include:spam', limit: LIMIT });
       return { events: unranked.events, answered: true };
     }
     return { events, answered };
   }
 
-  // When the default relay last failed. For a minute after, a search goes straight to the
-  // account's own search relays; a relay that is down is not asked on every keystroke.
+  // When the default relay last failed and the account's own search relays answered instead. For a
+  // minute after, a search goes straight to them.
   let downUntil = 0;
 
   // The whole search. deps:
@@ -307,8 +358,7 @@
   //   verify     the signature check (nostr-tools' verifyEvent)
   //   pubkey     the active account, for its search relay list
   //   readRelays async () => relays to read that list from
-  // Resolves { results, failed }: failed when nobody answered, so the page can stop asking
-  // for a little while instead of timing out on every key.
+  // Resolves { results, failed }: failed when nobody answered, so the page can say so.
   async function search(text, deps) {
     const q = cleanQuery(text);
     if (q.length < 2) return { results: [], failed: false };
@@ -320,21 +370,25 @@
       const r = await askChosen(pool, p.relays.slice(0, 3), q, verify);
       return { results: profiles(r.events, verify, q), failed: !r.answered };
     }
+    let mainFailed = false;
     if (Date.now() >= downUntil) {
-      const r = await ask(pool, [SEARCH_RELAY], { kinds: [0], search: q + ' observer:' + HOUSE_OBSERVER, limit: LIMIT }, ASK_MS);
+      const r = await askLive(pool, [SEARCH_RELAY], { kinds: [0], search: q + ' observer:' + HOUSE_OBSERVER, limit: LIMIT });
       if (r.answered) {
-        const ranked = profiles(r.events, verify, q);
-        if (ranked.length) return { results: ranked, failed: false };
+        // Ranked answers that do not match still count here: lifting the spam floor for half a name
+        // would offer the copies of whoever is being typed.
+        if (profiles(r.events, verify).length) return { results: profiles(r.events, verify, q), failed: false };
         // Below the house observer's trust floor (new, quiet, or test accounts): retry once
         // without the spam floor so the search does not come up blank.
-        const unranked = await ask(pool, [SEARCH_RELAY], { kinds: [0], search: q + ' observer:' + HOUSE_OBSERVER + ' include:spam', limit: LIMIT }, ASK_MS);
+        const unranked = await askLive(pool, [SEARCH_RELAY], { kinds: [0], search: q + ' observer:' + HOUSE_OBSERVER + ' include:spam', limit: LIMIT });
         return { results: profiles(unranked.events, verify, q), failed: false };
       }
-      downUntil = Date.now() + DOWN_MS;
+      mainFailed = true;
     }
     const own = (await accountSearchRelays(pool, deps.pubkey, deps.readRelays || (async () => []))).filter((u) => !sameRelay(u, SEARCH_RELAY));
     if (!own.length) return { results: [], failed: true };
-    const r = await ask(pool, own, { kinds: [0], search: q, limit: LIMIT }, ASK_MS);
+    const r = await askLive(pool, own, { kinds: [0], search: q, limit: LIMIT });
+    if (!r.answered) downUntil = 0;
+    else if (mainFailed) downUntil = Date.now() + DOWN_MS;
     return { results: profiles(r.events, verify, q), failed: !r.answered };
   }
 

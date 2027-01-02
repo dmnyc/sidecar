@@ -2960,5 +2960,7 @@
   "Wallet connection": "การเชื่อมต่อกระเป๋าเงิน",
   "Remote signer": "ผู้ลงชื่อระยะไกล",
   "Recovery phrase": "วลีกู้คืน",
-  "What’s new →": "มีอะไรใหม่ →"
+  "What’s new →": "มีอะไรใหม่ →",
+  "Couldn’t search Nostr.": "ค้นหาใน Nostr ไม่สำเร็จ",
+  "No one found. Try the full name.": "ไม่พบใคร ลองพิมพ์ชื่อเต็ม"
 }

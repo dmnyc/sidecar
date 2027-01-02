@@ -133,6 +133,23 @@ test('the @ list in the full-size composer', opts, async (t) => {
   } finally { w.done(); }
 });
 
+test('the panel touching its kept network mid-search does not take “Your network” off the list', opts, async (t) => {
+  let w; try { w = await setUp(); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
+  const { x } = w;
+  try {
+    const tab = await x.openPage(`chrome-extension://${x.extId}/compose.html`);
+    await until(() => tab.evaluate(`!!document.querySelector('.compose-editor') && !document.documentElement.classList.contains('compose-booting')`));
+    await sleep(3000); // past the panel's own first write
+    // Written between the key and the search's answer, as the panel does when it reads its network.
+    await tab.evaluate(`(async () => { const e = document.querySelector('.compose-editor'); e.focus(); document.execCommand('insertText', false, 'Hello @amethyst');
+      await new Promise((r) => setTimeout(r, 120));
+      const all = await chrome.storage.local.get(SidecarWot.STORE); for (const s of Object.values(all[SidecarWot.STORE].sets)) s.used = Date.now() + 1;
+      await chrome.storage.local.set(all); })()`);
+    await until(async () => (await tab.evaluate(ROWS('.ac-dropdown'))).some((r) => r.trust), 5000);
+    checkRows(await until(async () => { const r = await tab.evaluate(ROWS('.ac-dropdown')); return r.some((y) => y.mark) ? r : null; }, 6000) || await tab.evaluate(ROWS('.ac-dropdown')), '@', 'composer');
+  } finally { w.done(); }
+});
+
 test('the @ list in the panel’s own composer', opts, async (t) => {
   let w; try { w = await setUp(); } catch (e) { if (e.skip) return t.skip(e.message); throw e; }
   const { x } = w;

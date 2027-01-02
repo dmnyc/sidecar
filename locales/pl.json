@@ -3281,5 +3281,7 @@
   "Wallet connection": "Połączenie z portfelem",
   "Remote signer": "Zdalny podpisujący",
   "Recovery phrase": "Fraza odzyskiwania",
-  "What’s new →": "Co nowego →"
+  "What’s new →": "Co nowego →",
+  "Couldn’t search Nostr.": "Nie udało się przeszukać Nostr.",
+  "No one found. Try the full name.": "Nikogo nie znaleziono. Spróbuj pełnej nazwy."
 }

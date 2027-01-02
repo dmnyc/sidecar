@@ -3495,5 +3495,7 @@
   "Wallet connection": "اتصال المحفظة",
   "Remote signer": "موقّع عن بُعد",
   "Recovery phrase": "عبارة الاسترداد",
-  "What’s new →": "الجديد ←"
+  "What’s new →": "الجديد ←",
+  "Couldn’t search Nostr.": "تعذّر البحث في Nostr.",
+  "No one found. Try the full name.": "لم يُعثر على أحد. جرّب الاسم الكامل."
 }

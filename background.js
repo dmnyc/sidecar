@@ -2011,6 +2011,16 @@ async function rememberSecretRelease(host, pubkey, fp) {
   for (const old of keys.slice(0, Math.max(0, keys.length - SECRET_RELEASE_PAIRS))) delete m[old];
   await sset({ [SECRET_RELEASE_KEY]: m });
 }
+// The people opened lately in the panel (recent-people.js keeps them, per account, in
+// session storage): one account's, or everyone's when Sidecar is erased.
+async function forgetRecentPeople(pubkey) {
+  const prefix = 'sidecar_recent_people:';
+  try {
+    const keys = pubkey ? [prefix + pubkey] : Object.keys(await chrome.storage.session.get(null)).filter((k) => k.startsWith(prefix));
+    if (keys.length) await chrome.storage.session.remove(keys);
+  } catch (_) { /* nothing kept */ }
+}
+
 // host and pubkey both given: one pair. Only host: every account on it. Only pubkey: every
 // site for that account.
 async function forgetSecretReleases(host, pubkey) {
@@ -5764,7 +5774,7 @@ async function guardPinAttempt(attempt) {
     if (fails >= MAX_UNLOCK_FAILS) {
       // Final strike: same erase as the unlock screen (in-memory + all persisted data).
       await lockKeystore();
-      await new Promise((res) => chrome.storage.local.clear(() => res()));
+      await new Promise((res) => chrome.storage.local.clear(() => res())); await forgetRecentPeople();
       throw new Error('Too many failed attempts — Sidecar has been erased');
     }
     await saveUnlockGuard({ fails, lastAt: Date.now() });
@@ -5890,7 +5900,7 @@ async function handleControl(message, sender, sendResponse) {
           if (fails >= MAX_UNLOCK_FAILS) {
             // Final strike: erase everything (in-memory + all persisted data).
             await lockKeystore();
-            await new Promise((res) => chrome.storage.local.clear(() => res()));
+            await new Promise((res) => chrome.storage.local.clear(() => res())); await forgetRecentPeople();
             result = { status: 'wiped' };
           } else {
             await saveUnlockGuard({ fails, lastAt: Date.now() });
@@ -5949,7 +5959,7 @@ async function handleControl(message, sender, sendResponse) {
         // persisted data (keystore, accounts, permissions, relays, settings, site
         // bindings, activity, NWC connections, budgets). Unrecoverable.
         await lockKeystore();
-        await new Promise((res) => chrome.storage.local.clear(() => res()));
+        await new Promise((res) => chrome.storage.local.clear(() => res())); await forgetRecentPeople();
         result = true;
         break;
       case 'SIDECAR_ADD_ACCOUNT':
@@ -5967,6 +5977,7 @@ async function handleControl(message, sender, sendResponse) {
         await forgetSecretReleases(null, message.pubkey); // and the secrets sites may read back
         await clearSiteAccountsForPubkey(message.pubkey);
         await BASELINE.forget(message.pubkey); // don't leave overwrite baselines behind
+        await forgetRecentPeople(message.pubkey); // the people it opened lately
         await new Promise((r) => chrome.storage.local.remove('sidecar_reaction_use:' + message.pubkey, r)); // its quick-reaction row
         { // its Auto Zaps, zap defaults, and what they spent today
           const prev = (await sget('sidecar_settings')).sidecar_settings || {};

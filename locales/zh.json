@@ -2960,5 +2960,7 @@
   "Wallet connection": "钱包连接",
   "Remote signer": "远程签名器",
   "Recovery phrase": "恢复短语",
-  "What’s new →": "更新内容 →"
+  "What’s new →": "更新内容 →",
+  "Couldn’t search Nostr.": "无法搜索 Nostr。",
+  "No one found. Try the full name.": "未找到任何人。请尝试完整名称。"
 }

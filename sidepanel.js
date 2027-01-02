@@ -3651,6 +3651,7 @@
   async function openProfileSheet(pubkey, options) {
     const npub = NT.nip19.npubEncode(pubkey);
     const cached = _profileCache.get(pubkey);
+    const openedAs = state.activePubkey;
     openModal((modal) => {
       if (options?.zap) modal.classList.add('stream-zap-modal');
       if (options?.zap) {
@@ -4310,6 +4311,7 @@
 
       function paint(c) {
         if (!c) return;
+        window.SidecarRecentPeople.remember(openedAs, pubkey, c);
         if (c.banner) {
           const img = document.createElement('img');
           img.referrerPolicy = 'no-referrer';
@@ -4481,10 +4483,11 @@
       .map(([c]) => c);
   }
 
-  function renderSearchResults(items, loading, askEl) {
+  // `note` is the line said once the wider search is over: it failed, or it found nobody.
+  function renderSearchResults(items, loading, askEl, note) {
     const box = $('search-results');
     searchResults = items;
-    if (!items.length && !loading && !askEl) { box.innerHTML = ''; box.classList.add('hidden'); return; }
+    if (!items.length && !loading && !askEl && !note) { box.innerHTML = ''; box.classList.add('hidden'); return; }
     if (searchIndex >= items.length) searchIndex = items.length - 1;
     box.classList.remove('hidden');
     box.innerHTML = '';
@@ -4525,6 +4528,7 @@
         h('span', { textContent: items.length ? t('Searching more…') : t('Searching Nostr…') }),
       ]));
     }
+    if (note) box.append(h('div', { className: 'ac-note', textContent: note }));
     // Above the results, same as the composer dropdown: this box caps and scrolls
     // too, and an appended ask vanished under the fold once matches rendered.
     if (askEl) box.prepend(askEl);
@@ -4565,13 +4569,18 @@
     // Own accounts (active + secondary) and follows, matched by name, other name,
     // NIP-05 or lightning address (personAka).
     const ownAccounts = window.SidecarCore.ownAccountCandidates(state && state.accounts, cachedProfile);
-    const matchLocal = (list) => window.SidecarCore.mergeCandidates(ownAccounts, list)
+    // And the people opened lately, which rank with your network: ahead of strangers.
+    const recent = window.SidecarRecentPeople.list(state && state.activePubkey);
+    const recentPks = new Set(recent.map((c) => c.pubkey));
+    const rankTier = (c) => c.tier || (recentPks.has(c.pubkey) ? 1 : 0);
+    const matchLocal = (list) => window.SidecarCore.mergeCandidates(ownAccounts, list, recent)
       .filter((c) => c.name && window.SidecarCore.personMatches(c, q));
 
     let follows = [];
     let locals = matchLocal([]);
     let globals = [];
     let globalPending = false;
+    let searched = null; // null until the wider search is over, then 'done' or 'failed'
     let askEl = null; // the one-time name-search ask, while the setting is unset
     // After a "no", the ask comes back only when local search has nothing to offer: an empty
     // result hides that a wider search exists. Held back until the follows have been read.
@@ -4580,7 +4589,7 @@
     const paint = () => {
       if (seq !== searchAcSeq) return;
       const localByPk = new Map(locals.map((c) => [c.pubkey, c]));
-      const localRanked = window.SidecarCore.rankPersonCandidates(rankByTrust(locals.slice(), follows), q, (c) => c.tier || 0);
+      const localRanked = window.SidecarCore.rankPersonCandidates(rankByTrust(locals.slice(), follows), q, rankTier);
       const localTop = localRanked.slice(0, 8);
       const seen = new Set(localTop.map((c) => c.pubkey));
       const merged = localTop.slice();
@@ -4591,8 +4600,9 @@
         }
       }
       const ask = askEl || (reAsk && followsReady && !merged.length && !searchReAskDismissed ? reAsk : null);
-      const ranked = window.SidecarCore.rankPersonCandidates(rankByTrust(merged, follows), q, (c) => c.tier || 0);
-      renderSearchResults(ranked, globalPending, ask);
+      const ranked = window.SidecarCore.rankPersonCandidates(rankByTrust(merged, follows), q, rankTier);
+      const note = searched === 'failed' ? t('Couldn’t search Nostr.') : searched && !merged.length ? t('No one found. Try the full name.') : '';
+      renderSearchResults(ranked, globalPending, ask, note);
     };
 
     const cached = (followListCache && followListPubkey === state.activePubkey) ? followListCache : null;
@@ -4613,7 +4623,6 @@
     // The global slot is tri-state too (see the NA block): decided-on searches,
     // decided-off shows nothing, never-asked shows the one-time ask where the
     // spinner would be. Answering re-enters here with the decision written.
-    if (!naAvailable()) return;
     const na = await naSetting();
     if (seq !== searchAcSeq) return;
     if (na === true) {
@@ -4625,6 +4634,7 @@
         if (seq !== searchAcSeq) return;
         globals = res;
         globalPending = false;
+        searched = res.failed ? 'failed' : 'done';
         paint();
       }, 250);
     } else if (na !== false) {
@@ -18785,17 +18795,12 @@
     return row;
   }
   const isHex64 = (s) => typeof s === 'string' && /^[0-9a-f]{64}$/i.test(s);
-  let naCooldownUntil = 0; // epoch ms; a 429 backs us off until this time
-  const naAvailable = () => Date.now() >= naCooldownUntil;
-  function naBackoff(retryAfter) {
-    const secs = Math.min(3600, Math.max(30, Number(retryAfter) || 60));
-    naCooldownUntil = Date.now() + secs * 1000;
-  }
 
-  // Global username search → [{pubkey, name, picture}]. Returns [] on any failure, and
-  // after one backs off for a short while rather than waiting out a timeout per keystroke.
+  // Global username search → [{pubkey, name, picture}]. On a failure the list is empty and carries
+  // `failed`, so the page can say so; the next keystroke asks again.
+  const naFailed = () => Object.assign([], { failed: true });
   async function naSuggest(query) {
-    if (!query || query.length < 2 || !naAvailable()) return [];
+    if (!query || query.length < 2) return [];
     const plan = await naPlan();
     if (plan.mode !== 'on') return [];
     try {
@@ -18803,13 +18808,13 @@
       const { results, failed } = await NS.search(query, {
         plan, pool: getPool(), verify: NT.verifyEvent, pubkey, readRelays: () => readRelayUrls(pubkey),
       });
-      if (failed) naBackoff(30);
+      if (failed) return naFailed();
       return results.map((r) => {
         let name = r.name;
         if (!name) { try { name = shortNpub(NT.nip19.npubEncode(r.pubkey)); } catch (_) { name = r.pubkey.slice(0, 10) + '…'; } }
         return { pubkey: r.pubkey, name, picture: r.picture, aka: Array.isArray(r.aka) ? r.aka : [], nip05: r.nip05 || '' };
       });
-    } catch (_) { return []; }
+    } catch (_) { return naFailed(); }
   }
 
   // Fire-and-forget: fill in names/pictures the relays didn't return, mutating the
@@ -19538,10 +19543,11 @@
       onUploadFallback: (message) => toast(message, 'info'),
       // Upload decisions into the bug menu’s Debug log (unpacked builds only).
       devLog: (level, msg, data) => { call({ type: 'SIDECAR_UPLOAD_LOG', level, msg, data }).catch(() => {}); },
-      naAskEl, naAvailable, naDecide, naSetting, naSuggest, noteActivity, shortNpub,
+      naAskEl, naAvailable: () => true, naDecide, naSetting, naSuggest, noteActivity, shortNpub,
       // Who the @ list may mark “Your network”: the set the search box ranks by, only if warm.
       inNetwork: (pubkey) => !!(_wotSet && _wotPubkey === state.activePubkey && _wotSet.size && self.SidecarWot.inNetwork(_wotSet, pubkey)),
       loadNetwork: readKeptWot,
+      recentPeople: () => window.SidecarRecentPeople.list(state.activePubkey),
       nip05: NIP05,
       // The synchronous half of getFollowList: the already-loaded list for the account
       // that is active right now, or null. Kept as a function rather than a value because
