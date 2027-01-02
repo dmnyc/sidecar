@@ -699,6 +699,12 @@ window.SidecarCore = (function () {
     };
   }
 
+  // U+2028 and U+2029, the separators some apps copy in place of a newline or beside one. Chrome
+  // draws nothing for them, so beside a newline they are not a line: read as one, a pasted note
+  // showed one blank line in the editor and went out with two. On its own it is the only
+  // break there, and becomes a newline.
+  const plainBreaks = (s) => String(s || '').replace(/[\u2028\u2029]*\n[\u2028\u2029]*/g, '\n').replace(/[\u2028\u2029]/g, '\n');
+
   // Serialize a contenteditable editor div to plain nostr text.
   // Text nodes → text, BR → \n, block divs → \n prefix, pill spans → their data-bech32.
   //   (NBSP used after pills to prevent browser whitespace collapse) → regular space.
@@ -803,9 +809,16 @@ window.SidecarCore = (function () {
       }
       return true;
     };
+    const blockOf = (n) => { let p = n.parentNode; while (p && p !== el && !isBlockEl(p)) p = p.parentNode; return p === el ? null : p; };
     const walk = (node) => {
       if (node.nodeType === Node.TEXT_NODE) {
-        const s = node.textContent.replace(/\u200B/g, '').replace(/\u00a0/g, ' ');
+        let s = node.textContent.replace(/\u200B/g, '').replace(/\u00a0/g, ' ');
+        // A newline that ends its block's text holds the line open, as a <br> there does.
+        if (s.endsWith('\n') && isBlockEl(blockOf(node)) && holdsLineOpen(node)) {
+          endBlock();
+          started = true;
+          s = s.slice(0, -1);
+        }
         if (s) { endBlock(); started = true; lineStart = s.endsWith('\n'); }
         put(s);
       } else if (node.nodeName === 'BR') {
@@ -828,7 +841,7 @@ window.SidecarCore = (function () {
       }
     };
     el.childNodes.forEach(walk);
-    return out;
+    return plainBreaks(out);
   }
 
   // The longest start of a bech32 run that decodes, and what it decodes to; null if no
@@ -1055,7 +1068,7 @@ window.SidecarCore = (function () {
   function insertPasted(editor, text) {
     // A Windows clipboard ends lines with \r\n and an old Mac one with \r; left in, the \r
     // is published as part of the note. Chrome cleaned it on the way in and Firefox did not.
-    const s = String(text || '').replace(/\r\n?/g, '\n');
+    const s = plainBreaks(String(text || '').replace(/\r\n?/g, '\n'));
     if (!/nostr:(npub1|nprofile1)/.test(s)) { document.execCommand('insertText', false, s); return; }
     const scratch = document.createElement('div');
     hydrateEditorFromText(scratch, s, { holdLastLine: false }); // pasted mid-note, not a note's end
@@ -1097,6 +1110,7 @@ window.SidecarCore = (function () {
   // profile cache when available, else shows a short npub that upgrades in
   // place once the profile loads (same pattern as embed cards elsewhere).
   function hydrateEditorFromText(editor, text, { holdLastLine = true } = {}) {
+    text = plainBreaks(text);
     editor.innerHTML = '';
     const appendText = (s) => {
       const lines = s.split('\n');
@@ -2447,7 +2461,7 @@ window.SidecarCore = (function () {
   function renderNoteText(container, text, maxLen, { held = null } = {}) {
     // The line and paragraph separators some apps write in place of a newline: Chrome draws
     // nothing for them, so the words either side ran together. For drawing only.
-    text = String(text || '').replace(/[\u2028\u2029]/g, '\n');
+    text = plainBreaks(text);
     const mentions = [];
     const quotes = [];
     let last = 0;
@@ -9774,7 +9788,7 @@ window.SidecarCore = (function () {
   // code boxes without the images, videos and quote cards renderNoteText also draws: a
   // row there is a snippet beside two dozen others, not a note.
   function renderTextWithCode(container, text) {
-    text = String(text || '').replace(/[\u2028\u2029]/g, '\n'); // as renderNoteText
+    text = plainBreaks(text); // as renderNoteText
     const RE = /(```[\s\S]*?```)|(`[^`\n]+`)/g;
     let last = 0;
     let m;
@@ -9814,7 +9828,7 @@ window.SidecarCore = (function () {
   // card): fetching its pictures, or a preview of its links, would tell whoever wrote it that
   // the card is open, and from where. Pictures wait behind a button and links stay links.
   function renderNotePreview(container, text, { held = null } = {}) {
-    text = String(text || '').replace(/[\u2028\u2029]/g, '\n'); // as renderNoteText
+    text = plainBreaks(text); // as renderNoteText
     const mentions = [];
     const embeds = [];
     let last = 0;

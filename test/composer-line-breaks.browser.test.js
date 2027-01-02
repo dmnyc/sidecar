@@ -31,6 +31,24 @@ const SHAPES = [
   ['a text node ending in newline before a blank line and block', 'Top\n<div><br></div><div>Bot</div>', 'Top\n\nBot'],
   ['a trailing break followed by an empty inline wrapper', '<div>Hello<br><span></span></div><div>World</div>', 'Hello\nWorld'],
   ['a break inside an inline wrapper before text', 'one<span><br></span>two', 'one\ntwo'],
+  ['a newline that ends a block\u2019s text', '<div>one\n</div><div><br></div><div>two</div>', 'one\n\ntwo'],
+  ['a block holding only a newline', '<div>one</div><div>\n</div><div>two</div>', 'one\n\ntwo'],
+  ['a newline that ends an inline wrapper in a block', '<div><span>one\n</span></div><div>two</div>', 'one\ntwo'],
+  ['a separator beside a newline', 'one\u2028\n\ntwo', 'one\n\ntwo'],
+];
+
+// Text pasted from another app, with the invisible separators (U+2028, U+2029) some of them copy
+// beside a newline: [name, clipboard, the text it must publish and preview].
+const NPUB = 'nostr:npub180cvv07tjdrrgpa0j7j7tmnyl2yr6yr7l8j4s3evf6u64th6gkwsyjh6w6';
+const PASTES = [
+  ['separator, then a blank line', 'one\u2028\n\ntwo', 'one\n\ntwo'],
+  ['separator alone on the blank line', 'one\n\u2028\ntwo', 'one\n\ntwo'],
+  ['separator after the newline', 'one\n\u2029two', 'one\ntwo'],
+  ['separator in place of a newline', 'one\u2028two', 'one\ntwo'],
+  ['two paragraphs, separators only', 'one\u2029\u2029two', 'one\n\ntwo'],
+  ['Windows line ends with separators', 'one\u2028\r\n\r\ntwo', 'one\n\ntwo'],
+  ['with a mention', `Thanks ${NPUB}\u2028\n\ntwo`, `Thanks ${NPUB}\n\ntwo`],
+  ['with a mention, plain blank lines', `one\n\n${NPUB}\n\ntwo`, `one\n\n${NPUB}\n\ntwo`],
 ];
 
 // Key presses that leave a line as bare text after a block, as the reply was written:
@@ -90,6 +108,15 @@ for (const PAGE of ['compose', 'panel']) {
       const typed = await tab.evaluate(measure(ED));
       if (typed.text !== 'Cheers 🍻🫂\n\nMy clankers') fails.push(`typed: published ${JSON.stringify(typed.text)} from ${typed.html}`);
       if (typed.drawn !== 3) fails.push(`typed: the editor draws ${typed.drawn} lines (${typed.html})`);
+
+      for (const [name, clip, want] of PASTES) {
+        await tab.evaluate(`(() => { const ed = document.querySelector('${ED}'); ed.innerHTML = ''; ed.focus(); ed.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+        await pastePlain(tab, ED, clip);
+        const lines = want.split('\n').length;
+        const got = await tab.evaluate(measure(ED));
+        if (got.text !== want) fails.push(`paste, ${name}: published ${JSON.stringify(got.text)} from ${got.html}`);
+        if (got.drawn !== lines) fails.push(`paste, ${name}: the editor draws ${got.drawn} lines, not ${lines} (${got.html})`);
+      }
 
       // Pasting an image link on its own line and attaching it must not leave an invisible
       // empty <div></div> that shows up as an extra blank line in Preview.
@@ -163,6 +190,24 @@ for (const PAGE of ['compose', 'panel']) {
         else await tab.evaluate(`document.querySelectorAll('#modal .compose-tabs button')[0].click()`);
         await sleep(80);
         if (got !== wantText) fails.push(`${name}: preview rendered ${JSON.stringify(got)}, want ${JSON.stringify(wantText)}`);
+      }
+
+      // The same text as a draft saved before this was fixed and opened again, and as a note
+      // shown in Preview. Last, because it gives the composer stand-in page services.
+      for (const [name, clip, want] of PASTES) {
+        const text = clip.replace(/\r\n/g, '\n');
+        const lines = want.split('\n').length;
+        await tab.evaluate(`(() => {
+          const c = SidecarCore.installComposer(new Proxy({}, { get: (_, k) => (k === 'NT' ? window.NostrTools : k === 'fetchPreviewProfile' ? async () => null : () => null) }));
+          c.hydrateEditorFromText(document.querySelector('${ED}'), ${JSON.stringify(text)});
+          const d = document.createElement('div');
+          c.renderNoteText(d, ${JSON.stringify(text)});
+          window.__shown = d.textContent.split('\\n').length;
+        })()`);
+        const again = await tab.evaluate(measure(ED));
+        if (again.text !== want || again.drawn !== lines) fails.push(`draft, ${name}: ${again.drawn} lines drawn, published ${JSON.stringify(again.text)}`);
+        const shown = await tab.evaluate('window.__shown');
+        if (shown !== lines) fails.push(`preview, ${name}: ${shown} lines, not ${lines}`);
       }
 
       assert.deepEqual(fails, []);
