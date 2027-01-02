@@ -302,15 +302,17 @@ test('THE CHIP IS ON EVERY THUMB IN BOTH COMPOSERS, VIDEOS INCLUDED', () => {
   // ones still need the words. A video is described like a picture: NIP-92's alt is the
   // description of any file, and buildImetaTag has always written it for whichever one holds it.
   for (const [name, src] of [['sidepanel.js', panelBare], ['compose.js', pageBare]]) {
-    assert.ok(src.includes("compose-thumb-alt' + (m.alt ? ' has-alt' : '')"), name + ' never builds the chip');
-    assert.ok(src.includes("m.alt ? '✓ ALT' : '+ ALT'"), name + ' never labels the chip');
+    assert.match(src, /className: 'compose-thumb-alt', type: 'button'/, name + ' never builds the chip');
+    assert.match(src, /paintAltChip\(alt, m\);/, name + ' never labels the chip');
     // Not behind a not-a-video branch any more.
-    const at = src.indexOf("compose-thumb-alt' + (m.alt ? ' has-alt' : '')");
+    const at = src.indexOf("className: 'compose-thumb-alt', type: 'button'");
     assert.doesNotMatch(src.slice(Math.max(0, at - 400), at), /if \(!m\.isVideo\) \{/, name + ' hides the chip on a video');
-    // The title and the editor name what they edit.
-    assert.match(src, /m\.isVideo \? t\('Edit the video description'\)/, name + ' words the chip for a video');
+    // The editor names what it edits, and so does the chip's title, below.
     assert.match(src, /isVideo: !!m\.isVideo,\s*\n\s*alt: m\.alt,/, name + ' tells the editor row it is describing a video');
   }
+  const chip = core.slice(core.indexOf('function paintAltChip'), core.indexOf('function buildAltEditorRow'));
+  assert.match(chip, /m\.isVideo \? t\('Edit the video description'\)/, 'the chip is not worded for a video');
+  assert.match(chip, /m\.alt \? '✓ ALT' : '\+ ALT'/);
   const row = core.slice(core.indexOf('function buildAltEditorRow'), core.indexOf('function buildAltEditorRow') + 2400);
   // One short line for both: in the panel, beside the trash, it has room for about 28 letters a line.
   assert.match(row, /t\('Describe this for people who can’t see it\.'\)/);
@@ -504,7 +506,7 @@ test('THE ALT SAVES WITH THE DRAFT, THROUGH THE REAL HANDLERS', async () => {
   const sandbox = {
     SC: ctx2.SC, draft, i: 0,
     closeAltEditor: () => {},
-    renderThumbs: () => {},
+    renderThumbs: () => {}, altChips: new WeakMap(), paintPreview: () => {},
     dkey: 'pk1',
     // The tab's persistDraft writes the reply target back into the slot as well, now
     // that a tab can hold a reply. Null here: this vector is a plain note, and what it
@@ -563,8 +565,8 @@ test('THE ALT SAVES WITH THE DRAFT, THROUGH THE REAL HANDLERS', async () => {
   const sandbox2 = {
     draft: draft2, i: 0,
     closeAltEditor: () => {},
-    renderThumbs: () => {},
-    normalizeAltBreaks, capAltText, ALT_MAX,
+    renderThumbs: () => {}, altChips: new WeakMap(), paintPreview: () => {},
+    normalizeAltBreaks, capAltText, ALT_MAX, paintAltChip: () => {},
     pruneReplyDrafts: () => {}, REPLY_DRAFT_MAX: 20,
     call: async (m) => {
       if (m.type === 'SIDECAR_SECRET_GET') return JSON.parse(JSON.stringify(store2));
@@ -716,7 +718,7 @@ test('THE CORE EXPORTS THE WHOLE WRITE SIDE, AND THE PANEL TAKES IT', () => {
   }
   assert.match(
     panel,
-    /const \{ ALT_MAX, normalizeAltBreaks, capAltText, imetaTagsForMedia, readVideoMeta, buildAltEditorRow \} = window\.SidecarCore;/
+    /const \{ ALT_MAX, normalizeAltBreaks, capAltText, imetaTagsForMedia, readVideoMeta, paintAltChip, buildAltEditorRow \} = window\.SidecarCore;/
   );
 });
 

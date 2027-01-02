@@ -2743,11 +2743,11 @@
     fitDockStrip();
   }
 
+  const altChips = new WeakMap(); // each attachment's ALT chip, as last drawn
   function renderThumbs() {
     const host = $('compose-thumbs');
     host.innerHTML = '';
     SC.syncModeSwitch(document, draft.media);
-    paintDockStrip();
     // A POLL AND ATTACHMENTS ARE ONE OR THE OTHER, and every change to the attachments
     // comes through here: an upload, a paste, a removal, a draft loaded. The Poll button
     // stood its ground after an upload, because nothing here told it to.
@@ -2832,12 +2832,9 @@
       });
       // Same chip the panel's composer wears: + ALT until the image is described,
       // ✓ ALT once it is. The tag itself only goes out for described media.
-      const alt = h('button', {
-        className: 'compose-thumb-alt' + (m.alt ? ' has-alt' : ''),
-        title: m.alt ? (m.isVideo ? t('Edit the video description') : t('Edit the image description')) : t('Add a description'),
-        type: 'button',
-      });
-      alt.textContent = m.alt ? '✓ ALT' : '+ ALT';
+      const alt = h('button', { className: 'compose-thumb-alt', type: 'button' });
+      SC.paintAltChip(alt, m);
+      altChips.set(m, alt);
       alt.addEventListener('click', () => openAltEditor(i));
       cell.append(alt);
       // A link Memeify can read wears the same pill; its picture is fetched when tapped.
@@ -2895,6 +2892,9 @@
       if (picturesGroup && i === lastPicture) host.append(picturesGroup.list);
     });
     mediaDrawer.sync();
+    // Last: it measures the page, and measured while the strip was still empty, the page was
+    // shorter than it is and the browser scrolled up to fit it.
+    paintDockStrip();
   }
 
   // The attachments' reference drawer, seated between the strip and whatever row
@@ -3000,7 +3000,8 @@
       const cleaned = SC.capAltText(SC.normalizeAltBreaks(value));
       if (cleaned) cur.alt = cleaned; else delete cur.alt;
       scheduleSave();
-      renderThumbs();
+      SC.paintAltChip(altChips.get(cur), cur);
+      paintPreview();
     }
     altRow = SC.buildAltEditorRow({
       url: m.url,
