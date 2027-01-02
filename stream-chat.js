@@ -649,7 +649,9 @@
     document.addEventListener('keydown',event=>{if(event.key==='Escape' && !pane.hidden){if(reply){clearReply();input.focus();event.preventDefault();}else{show(false);toggle.focus();}}});
     form.onsubmit=async event=>{
       event.preventDefault();const who=syncAccount();if(!who || busy || !allowed())return;
-      const token=run,content=draftText();busy=true;syncAccount();setNotice(t('Sending…'));
+      const token=run,content=draftText();
+      if(globalThis.SidecarSecretGuard?.kindOf(content)){setNotice(globalThis.SidecarSecretGuard.notPosted(),7000);return;}
+      busy=true;syncAccount();setNotice(t('Sending…'));
       try{
         const stampOpts=typeof currentStamp==='function'?currentStamp():undefined;
         const signed=await bridge().send(template(model.address,content,reply,undefined,'',stampOpts),sources(),who.pubkey);

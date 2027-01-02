@@ -15,6 +15,7 @@
   const { h, icon, logoSrcFor, avatarPhSrc, COMPOSE_DARK_BAR_THEMES } = SC;
   const I18N = window.SidecarI18n;
   const { t, tn } = I18N;
+  window.SidecarSecretGuard.watch(); // no private key or wallet connection pasted in
   const NT = window.NostrTools;
   const HL = window.SidecarHighlight;
   const $ = (id) => document.getElementById(id);
@@ -47,7 +48,7 @@
   }
   async function call(message) {
     const resp = await bg(message);
-    if (!resp || !resp.ok) throw new Error((resp && resp.error) || t('Request failed'));
+    if (!resp || !resp.ok) throw new Error(I18N.controlError(resp) || t('Request failed'));
     return resp.result;
   }
 

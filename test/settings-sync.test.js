@@ -295,6 +295,7 @@ test('SIDECAR_OWNER_SIGN skips Recent activity for silent sidecar:settings kind 
 
   const logged = [];
   const ctx = vm.createContext({
+    POLICY: { findKeyOrConnection: (s) => (/nsec1/.test(s || '') ? { kind: 'private-key' } : null) },
     KS: {
       isLocked: () => false,
       getActivePubkey: async () => PK_A,

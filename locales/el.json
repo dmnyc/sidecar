@@ -3074,5 +3074,8 @@
   "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "Ένας σύνδεσμος εικόνας ή βίντεο που επικολλάς στο τέλος μιας ανάρτησης επισυνάπτεται σε αυτήν. Όταν είναι ανενεργό, μένει ως κείμενο μέχρι να τον επισυνάψεις.",
   "Attach pasted picture links": "Επισύναψη επικολλημένων συνδέσμων εικόνων",
   "Attached": "Επισυνάφθηκε",
-  "Keep pasted link": "Διατήρηση επικολλημένου συνδέσμου"
+  "Keep pasted link": "Διατήρηση επικολλημένου συνδέσμου",
+  "Not pasted: that’s a wallet connection, and anyone who sees it can spend from your wallet.": "Δεν επικολλήθηκε: είναι σύνδεση πορτοφολιού και όποιος τη δει μπορεί να ξοδέψει από το πορτοφόλι σας.",
+  "Not pasted: that’s a remote signer connection, and anyone who sees it may be able to sign as you.": "Δεν επικολλήθηκε: είναι σύνδεση απομακρυσμένου υπογραφέα και όποιος τη δει ίσως μπορεί να υπογράψει ως εσείς.",
+  "Not posted: there is a private key or a secret connection in this. Take it out and try again.": "Δεν δημοσιεύτηκε: υπάρχει εδώ ένα ιδιωτικό κλειδί ή μια μυστική σύνδεση. Αφαιρέστε το και δοκιμάστε ξανά."
 }

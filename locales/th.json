@@ -2967,5 +2967,8 @@
   "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "ลิงก์รูปภาพหรือวิดีโอที่วางไว้ท้ายโพสต์จะถูกแนบไปกับโพสต์ หากปิดไว้ ลิงก์จะเป็นข้อความจนกว่าคุณจะแนบ",
   "Attach pasted picture links": "แนบลิงก์รูปภาพที่วาง",
   "Attached": "แนบแล้ว",
-  "Keep pasted link": "เก็บลิงก์ที่วางไว้"
+  "Keep pasted link": "เก็บลิงก์ที่วางไว้",
+  "Not pasted: that’s a wallet connection, and anyone who sees it can spend from your wallet.": "ไม่ได้วาง: นี่คือการเชื่อมต่อกระเป๋าเงิน และใครก็ตามที่เห็นจะใช้เงินจากกระเป๋าของคุณได้",
+  "Not pasted: that’s a remote signer connection, and anyone who sees it may be able to sign as you.": "ไม่ได้วาง: นี่คือการเชื่อมต่อผู้ลงชื่อระยะไกล และใครก็ตามที่เห็นอาจลงชื่อแทนคุณได้",
+  "Not posted: there is a private key or a secret connection in this. Take it out and try again.": "ไม่ได้โพสต์: มีคีย์ส่วนตัวหรือการเชื่อมต่อลับอยู่ในนี้ นำออกแล้วลองอีกครั้ง"
 }

@@ -2967,5 +2967,8 @@
   "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "게시물 끝에 붙여넣은 이미지나 동영상 링크를 게시물에 첨부합니다. 끄면 직접 첨부할 때까지 텍스트로 남습니다.",
   "Attach pasted picture links": "붙여넣은 이미지 링크 첨부",
   "Attached": "첨부됨",
-  "Keep pasted link": "붙여넣은 링크 유지"
+  "Keep pasted link": "붙여넣은 링크 유지",
+  "Not pasted: that’s a wallet connection, and anyone who sees it can spend from your wallet.": "붙여넣지 않았어요. 지갑 연결 정보라서 보는 사람은 누구나 내 지갑에서 돈을 쓸 수 있어요.",
+  "Not pasted: that’s a remote signer connection, and anyone who sees it may be able to sign as you.": "붙여넣지 않았어요. 원격 서명자 연결 정보라서 보는 사람이 내 이름으로 서명할 수도 있어요.",
+  "Not posted: there is a private key or a secret connection in this. Take it out and try again.": "게시하지 않았어요. 개인 키나 비밀 연결 정보가 들어 있어요. 지우고 다시 시도하세요."
 }

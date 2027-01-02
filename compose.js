@@ -21,6 +21,7 @@
   const { h, icon, logoSrcFor, avatarPhSrc } = SC;
   const I18N = window.SidecarI18n;
   const { t, tn } = I18N;
+  window.SidecarSecretGuard.watch(); // no private key or wallet connection pasted in
   const NT = window.NostrTools;
   const $ = (id) => document.getElementById(id);
 

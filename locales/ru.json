@@ -3288,5 +3288,8 @@
   "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "Ссылка на изображение или видео, вставленная в конец поста, прикрепляется к нему. Если выключить, она останется текстом, пока вы её не прикрепите.",
   "Attach pasted picture links": "Прикреплять вставленные ссылки на изображения",
   "Attached": "Прикреплено",
-  "Keep pasted link": "Оставить вставленную ссылку"
+  "Keep pasted link": "Оставить вставленную ссылку",
+  "Not pasted: that’s a wallet connection, and anyone who sees it can spend from your wallet.": "Не вставлено: это подключение кошелька, и любой, кто его увидит, сможет тратить деньги с вашего кошелька.",
+  "Not pasted: that’s a remote signer connection, and anyone who sees it may be able to sign as you.": "Не вставлено: это подключение удалённого подписанта, и любой, кто его увидит, возможно, сможет подписывать от вашего имени.",
+  "Not posted: there is a private key or a secret connection in this. Take it out and try again.": "Не опубликовано: здесь есть приватный ключ или секретное подключение. Уберите его и попробуйте снова."
 }

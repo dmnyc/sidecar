@@ -3074,5 +3074,8 @@
   "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "پوسٹ کے آخر میں پیسٹ کیا گیا تصویر یا ویڈیو کا لنک اس سے منسلک ہو جاتا ہے۔ بند ہو تو منسلک کرنے تک یہ متن ہی رہتا ہے۔",
   "Attach pasted picture links": "پیسٹ کیے گئے تصویری لنکس منسلک کریں",
   "Attached": "منسلک ہو گیا",
-  "Keep pasted link": "پیسٹ کیا گیا لنک رہنے دیں"
+  "Keep pasted link": "پیسٹ کیا گیا لنک رہنے دیں",
+  "Not pasted: that’s a wallet connection, and anyone who sees it can spend from your wallet.": "پیسٹ نہیں کیا گیا: یہ والٹ کنکشن ہے، اور اسے دیکھنے والا کوئی بھی آپ کے والٹ سے خرچ کر سکتا ہے۔",
+  "Not pasted: that’s a remote signer connection, and anyone who sees it may be able to sign as you.": "پیسٹ نہیں کیا گیا: یہ ریموٹ سائنر کنکشن ہے، اور اسے دیکھنے والا شاید آپ کے نام سے دستخط کر سکے۔",
+  "Not posted: there is a private key or a secret connection in this. Take it out and try again.": "پوسٹ نہیں کیا گیا: اس میں پرائیویٹ کلید یا خفیہ کنکشن ہے۔ اسے ہٹا کر دوبارہ کوشش کریں۔"
 }

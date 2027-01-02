@@ -15,6 +15,7 @@ has entries, and that heading becomes the version heading when the release is cu
 - **Pasted picture links are attached for you.** Paste a picture or video link at the end of a note and it goes straight to your attachments, ready for alt text or Memeify. “Keep pasted link” puts it back as text. A link on its own line higher up gets a button to attach it, in Preview too. Turn it off in Settings, under Posting.
 
 ### Fixed
+- **A private key or wallet connection can’t slip into a post.** Sidecar refuses one pasted or dropped while you write, in the panel and the full-size composer, and stops a post, comment or profile that holds one before it is signed.
 - **No more extra blank line in pasted notes.** Some apps copy an invisible line separator beside an ordinary line break. The composer showed one blank line, and the preview two. Pasted text now has the lines you see, and drafts that hold the separators are corrected when you open them.
 - **Name search recovers by itself, and says when it can’t.** In the @ list and the search box, a connection that went quiet could hide the list for half a minute. Sidecar now drops it after two seconds and asks again on a new one. When a search fails, it says so, and the next letter you type tries again.
 - **Name search shows only names that match.** Results that share nothing with what you typed are left out, and a line says when no one is found. Accents and punctuation don’t matter.

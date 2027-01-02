@@ -2967,5 +2967,8 @@
   "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "投稿の末尾に貼り付けた画像や動画のリンクを、投稿に添付します。オフにすると、添付するまでテキストのまま残ります。",
   "Attach pasted picture links": "貼り付けた画像のリンクを添付",
   "Attached": "添付しました",
-  "Keep pasted link": "貼り付けたリンクのまま残す"
+  "Keep pasted link": "貼り付けたリンクのまま残す",
+  "Not pasted: that’s a wallet connection, and anyone who sees it can spend from your wallet.": "貼り付けませんでした。これはウォレット接続情報で、見た人は誰でもあなたのウォレットから支払えます。",
+  "Not pasted: that’s a remote signer connection, and anyone who sees it may be able to sign as you.": "貼り付けませんでした。これはリモート署名者の接続情報で、見た人があなたとして署名できる可能性があります。",
+  "Not posted: there is a private key or a secret connection in this. Take it out and try again.": "投稿しませんでした。秘密鍵または秘密の接続情報が含まれています。取り除いてからもう一度お試しください。"
 }

@@ -2967,5 +2967,8 @@
   "A picture or video link pasted at the end of a post is attached to it. Off, it stays as text until you attach it.": "粘贴在帖子末尾的图片或视频链接会附加到帖子。关闭后，链接会保留为文字，直到你附加它。",
   "Attach pasted picture links": "附加粘贴的图片链接",
   "Attached": "已附加",
-  "Keep pasted link": "保留粘贴的链接"
+  "Keep pasted link": "保留粘贴的链接",
+  "Not pasted: that’s a wallet connection, and anyone who sees it can spend from your wallet.": "未粘贴：这是钱包连接信息，任何看到它的人都能花您钱包里的钱。",
+  "Not pasted: that’s a remote signer connection, and anyone who sees it may be able to sign as you.": "未粘贴：这是远程签名器连接信息，看到它的人可能可以以您的身份签名。",
+  "Not posted: there is a private key or a secret connection in this. Take it out and try again.": "未发布：内容包含私钥或机密连接信息。请移除后重试。"
 }

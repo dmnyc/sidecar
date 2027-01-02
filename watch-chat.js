@@ -27,6 +27,7 @@
 (function () {
   const SC = window.SidecarCore;
   const I18N = window.SidecarI18n;
+  window.SidecarSecretGuard.watch(); // no private key or wallet connection pasted in
   const { t } = I18N;
   const NT = window.NostrTools;
   const $ = (id) => document.getElementById(id);
@@ -46,7 +47,7 @@
         chrome.runtime.sendMessage(message, (resp) => {
           const err = chrome.runtime.lastError;
           if (err) return reject(new Error(err.message));
-          if (!resp || !resp.ok) return reject(new Error((resp && resp.error) || 'No response'));
+          if (!resp || !resp.ok) return reject(new Error(I18N.controlError(resp) || 'No response'));
           resolve(resp.result);
         });
       } catch (e) { reject(e); }
