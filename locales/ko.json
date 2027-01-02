@@ -2960,5 +2960,7 @@
   "Wallet connection": "지갑 연결",
   "Remote signer": "원격 서명자",
   "Recovery phrase": "복구 문구",
-  "What’s new →": "새로운 기능 →"
+  "What’s new →": "새로운 기능 →",
+  "Couldn’t search Nostr.": "Nostr를 검색하지 못했습니다.",
+  "No one found. Try the full name.": "아무도 찾지 못했습니다. 전체 이름을 입력해 보세요."
 }

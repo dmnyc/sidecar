@@ -10,6 +10,7 @@ function fixture(fails,delay=0) {
   saveUnlockGuard:async value=>calls.push(['save',value.fails]),
   clearUnlockGuard:async()=>calls.push(['clear']),lockKeystore:async()=>calls.push(['lock']),
   chrome:{storage:{local:{clear:callback=>{calls.push(['erase']);callback();}}}},
+  forgetRecentPeople:async()=>{},
  };
  vm.createContext(scope);vm.runInContext(guard,scope);return {scope,calls};
 }

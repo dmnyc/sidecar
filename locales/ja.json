@@ -2960,5 +2960,7 @@
   "Wallet connection": "ウォレット接続",
   "Remote signer": "リモート署名者",
   "Recovery phrase": "リカバリーフレーズ",
-  "What’s new →": "新機能 →"
+  "What’s new →": "新機能 →",
+  "Couldn’t search Nostr.": "Nostrを検索できませんでした。",
+  "No one found. Try the full name.": "見つかりませんでした。名前を最後まで入力してみてください。"
 }

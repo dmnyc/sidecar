@@ -3067,5 +3067,7 @@
   "Wallet connection": "Wallet-Verbindung",
   "Remote signer": "Remote-Signer",
   "Recovery phrase": "Seed-Phrase",
-  "What’s new →": "Neuigkeiten →"
+  "What’s new →": "Neuigkeiten →",
+  "Couldn’t search Nostr.": "Nostr konnte nicht durchsucht werden.",
+  "No one found. Try the full name.": "Niemand gefunden. Versuche es mit dem vollständigen Namen."
 }

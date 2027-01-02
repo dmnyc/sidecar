@@ -58,6 +58,7 @@ function page(scenario) {
 const S = ${JSON.stringify(scenario)};
 const stub = new Proxy(function () {}, { get: (t, k) => (k === 'then' ? undefined : (k === Symbol.toPrimitive ? () => '' : stub)), apply: () => stub, construct: () => stub });
 const core = window.SidecarCore;
+window.SidecarRecentPeople = { remember: () => {} };
 const fill = (s) => [document.createTextNode(String(s))];
 const state = { activePubkey: S.self ? '${THEM}' : '${ACTIVE}', accounts: [{ pubkey: '${ACTIVE}' }, { pubkey: '${THEM}' }] };
 const content = { name: 'Them' };

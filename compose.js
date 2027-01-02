@@ -624,7 +624,7 @@
   let networkRead = null;
   function loadNetwork() {
     const pubkey = state && state.activePubkey;
-    if (!W || !pubkey || (network.pubkey === pubkey && Date.now() < network.until)) return null;
+    if (!W || !pubkey || (network.pubkey === pubkey && !network.stale && Date.now() < network.until)) return null;
     if (networkRead && networkRead.pubkey === pubkey) return networkRead.promise;
     const read = networkRead = { pubkey };
     read.promise = new Promise((resolve) => chrome.storage.local.get(W.STORE, (got) => {
@@ -642,7 +642,9 @@
     return !!(network.set && network.set.size && network.pubkey === state.activePubkey && Date.now() < network.until && W.inNetwork(network.set, pubkey));
   }
   if (W) chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && changes[W.STORE]) { network = { pubkey: null, set: null, until: 0 }; networkRead = null; }
+    // Read again at the next key, and what is in hand is used until then: the panel writes here just
+    // for reading its network, and dropping ours took “Your network” off a list being drawn.
+    if (area === 'local' && changes[W.STORE]) { network.stale = true; networkRead = null; }
   });
 
   // ---- the global name search, at full parity with the panel ----
@@ -722,17 +724,12 @@
     row.append(h('div', { className: 'na-ask-actions' }, [yes, no]));
     return row;
   }
-  let naCooldownUntil = 0; // epoch ms; a 429 backs us off until this time
-  const naAvailable = () => Date.now() >= naCooldownUntil;
-  function naBackoff(retryAfter) {
-    const secs = Math.min(3600, Math.max(30, Number(retryAfter) || 60));
-    naCooldownUntil = Date.now() + secs * 1000;
-  }
 
-  // Global username search → [{pubkey, name, picture}]. Returns [] on any failure, and
-  // after one backs off for a short while rather than waiting out a timeout per keystroke.
+  // Global username search → [{pubkey, name, picture}]. On a failure the list is empty and carries
+  // `failed`, so the page can say so; the next keystroke asks again.
+  const naFailed = () => Object.assign([], { failed: true });
   async function naSuggest(query) {
-    if (!query || query.length < 2 || !naAvailable()) return [];
+    if (!query || query.length < 2) return [];
     const plan = await naPlan();
     if (plan.mode !== 'on') return [];
     try {
@@ -740,17 +737,16 @@
       const { results, failed } = await NS.search(query, {
         plan, pool: pool(), verify: NT.verifyEvent, pubkey, readRelays: () => accountReadRelays(pubkey),
       });
-      if (failed) naBackoff(30);
+      if (failed) return naFailed();
       return results.map((r) => {
         let name = r.name;
         if (!name) { try { name = shortNpub(NT.nip19.npubEncode(r.pubkey)); } catch (_) { name = r.pubkey.slice(0, 10) + '…'; } }
         return { pubkey: r.pubkey, name, picture: r.picture, aka: Array.isArray(r.aka) ? r.aka : [], nip05: r.nip05 || '' };
       });
-    } catch (_) { return []; }
+    } catch (_) { return naFailed(); }
   }
 
   const na = {
-    available: naAvailable,
     setting: naSetting,
     decide: naDecide,
     askEl: naAskEl,
@@ -799,12 +795,13 @@
     // exactly the kind of thing that setting is for.
     reduceBalanceMotion: () => reduceMotion,
     naAskEl: na.askEl,
-    naAvailable: na.available,
+    naAvailable: () => true,
     naDecide: na.decide,
     naSetting: na.setting,
     naSuggest: na.suggest,
     loadNetwork,
     inNetwork,
+    recentPeople: () => window.SidecarRecentPeople.list(state && state.activePubkey),
     nip05: window.SidecarNip05,
     noteActivity: () => { chrome.runtime.sendMessage({ type: 'SIDECAR_ACTIVITY' }).catch(() => {}); },
     shortNpub,

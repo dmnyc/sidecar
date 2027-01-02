@@ -3067,5 +3067,7 @@
   "Wallet connection": "वॉलेट कनेक्शन",
   "Remote signer": "रिमोट साइनर",
   "Recovery phrase": "रिकवरी फ़्रेज़",
-  "What’s new →": "नया क्या है →"
+  "What’s new →": "नया क्या है →",
+  "Couldn’t search Nostr.": "Nostr पर खोज नहीं हो सकी।",
+  "No one found. Try the full name.": "कोई नहीं मिला। पूरा नाम आज़माएँ।"
 }

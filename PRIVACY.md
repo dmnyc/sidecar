@@ -227,7 +227,9 @@ Sidecar only talks to services **you choose**:
   nothing else: no public key goes with it. It answers with signed profiles, which
   Sidecar checks before showing them. If the default does not answer, Sidecar asks the
   search relays on your own list instead, when you have one; a relay you chose is never
-  replaced by another. Names your relays did not
+  replaced by another. People whose profiles you opened in the panel are suggested too:
+  Sidecar keeps the last 50 for each account on your device, sends them nowhere, and
+  forgets them when the browser closes. Names your relays did not
   return for people you follow are asked of the public profile indexers
   (purplepag.es, profiles.nostr1.com, and user.kindpag.es) Sidecar reads from
   everywhere else.

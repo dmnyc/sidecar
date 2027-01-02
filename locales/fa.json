@@ -3067,5 +3067,7 @@
   "Wallet connection": "اتصال کیف‌پول",
   "Remote signer": "امضاکننده از راه دور",
   "Recovery phrase": "عبارت بازیابی",
-  "What’s new →": "تازه‌ها ←"
+  "What’s new →": "تازه‌ها ←",
+  "Couldn’t search Nostr.": "جستجو در Nostr ممکن نشد.",
+  "No one found. Try the full name.": "کسی پیدا نشد. نام کامل را امتحان کنید."
 }

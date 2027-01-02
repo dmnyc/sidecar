@@ -256,10 +256,10 @@ test('custom or account Brainstorm relay retries unranked only if no chosen rela
 });
 
 test('forged answers from the search relay are dropped', async () => {
-  const real = profile(1, { name: 'Real' });
-  const forged = tampered(profile(2, { name: 'Bob' }), { content: JSON.stringify({ name: 'Mallory' }) });
+  const real = profile(1, { name: 'Abe' });
+  const forged = tampered(profile(2, { name: 'Bob' }), { content: JSON.stringify({ name: 'Abigail' }) });
   const out = await NS.search('ab', deps(scriptedPool(() => [forged, real])));
-  assert.deepEqual(plain(out.results).map((r) => r.name), ['Real']);
+  assert.deepEqual(plain(out.results).map((r) => r.name), ['Abe']);
 });
 
 test('down: the account’s own search relays are asked, with the text alone, and the main relay is skipped for a minute', async () => {
@@ -300,9 +300,11 @@ test('a relay that closes the subscription with a reason has not answered', asyn
   assert.deepEqual(plain(out), { results: [], failed: true });
 });
 
-test('down with no search relays of its own: failed, so the page stops asking for a while', async () => {
+test('down with no search relays of its own: failed, and the next key asks the default again', async () => {
   const pool = scriptedPool((relays, filter) => (filter.kinds[0] === 10007 ? [] : 'silent'));
   assert.deepEqual(plain(await NS.search('ali', deps(pool))), { results: [], failed: true });
+  await NS.search('alic', deps(pool));
+  assert.equal(pool.asked.filter((a) => a.relays.includes('wss://search.brainstorm.world')).length, 2);
 });
 
 test('another account’s search relay list is not this account’s', async () => {
@@ -340,4 +342,68 @@ test('within equal match quality, the search relay’s own ranking order is pres
   const pool = scriptedPool(() => [real, copy]);
   const out = await NS.search('fiatjaf', deps(pool));
   assert.deepEqual(plain(out.results).map((r) => r.pubkey), [pk(1), pk(2)]);
+});
+
+// A pool holding connections, as nostr-tools does: `dead` ones are open and never answer.
+function holdingPool(states, answer) {
+  const relays = new Map();
+  const pool = { relays, asked: [], closed: [] };
+  const open = (url, dead) => { const r = { connected: true, dead, openSubs: new Map() }; relays.set(url, r); return r; };
+  for (const [url, dead] of states) open(url, dead);
+  pool.close = (urls) => urls.forEach((u) => { pool.closed.push(u); relays.delete(u); });
+  pool.subscribeMany = (urls, filter, params) => {
+    pool.asked.push(filter.search);
+    const r = relays.get(urls[0] + '/') || open(urls[0] + '/', false);
+    if (!r.dead) setTimeout(() => { answer.forEach((ev) => params.onevent(ev)); params.oneose(); }, 0);
+    return { close() {} };
+  };
+  return pool;
+}
+
+test('a connection that went quiet is dropped after two seconds and the search asked again on a new one', async () => {
+  const pool = holdingPool([['wss://search.brainstorm.world/', true], ['wss://else.example/', true]], [profile(1, { name: 'Alice' })]);
+  const from = Date.now();
+  const out = await NS.search('ali', deps(pool));
+  assert.deepEqual(plain(out.results).map((r) => r.name), ['Alice']);
+  assert.equal(out.failed, false);
+  assert.ok(Date.now() - from < 3000);
+  assert.deepEqual(pool.closed, ['wss://search.brainstorm.world/'], 'and no other connection');
+});
+
+test('a quiet relay that carries other subscriptions keeps its connection', async () => {
+  const pool = holdingPool([['wss://typed.example/', true]], []);
+  pool.relays.get('wss://typed.example/').openSubs.set('live', {});
+  const p = NS.plan({ nameSearch: 'custom', nameSearchRelay: 'wss://typed.example' }, null);
+  const out = await NS.search('ali', deps(pool, { plan: p }));
+  assert.equal(out.failed, true);
+  assert.deepEqual(pool.closed, []);
+});
+
+test('an answer that does not match what was typed is left out', async () => {
+  const people = [
+    profile(1, { name: 'Delete', about: 'nv' }),
+    profile(2, { name: 'José Núñez' }),
+    profile(3, { name: 'Zap Cooking' }),
+    profile(4, { name: '𝓙𝓸𝓼𝓮' }),
+    profile(5, { name: 'Ana', nip05: 'jose@example.com' }),
+  ];
+  const names = async (q) => { NS.reset(); return plain((await NS.search(q, deps(scriptedPool(() => people)))).results).map((r) => r.name).sort(); };
+  assert.deepEqual(await names('nv'), []);
+  assert.deepEqual(await names('jose'), ['Ana', 'José Núñez', '𝓙𝓸𝓼𝓮'].sort());
+  assert.deepEqual(await names('nunez josé'), ['José Núñez'], 'every word, in any order');
+  assert.deepEqual(await names('zapcooking'), ['Zap Cooking']);
+});
+
+test('ranked answers that do not match do not lift the spam floor', async () => {
+  const pool = scriptedPool(() => [profile(1, { name: 'Delete' })]);
+  const out = await NS.search('nv', deps(pool));
+  assert.deepEqual(plain(out), { results: [], failed: false });
+  assert.equal(pool.asked.length, 1);
+});
+
+test('a relay that cannot be reached is a failure, not an empty answer', async () => {
+  // What nostr-tools does when the connection fails: a done, and straight after it a close.
+  const pool = { asked: 0, subscribeMany(relays, filter, params) { this.asked++; setTimeout(() => { params.oneose(); params.onclose(['connection failed']); }, 0); return { close() {} }; } };
+  assert.deepEqual(plain(await NS.search('ali', deps(pool, { readRelays: async () => [] }))), { results: [], failed: true });
+  assert.equal(pool.asked, 1, 'and it is not asked again without the spam floor');
 });

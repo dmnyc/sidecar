@@ -709,7 +709,7 @@ function renderWorld() {
     NIP05: { addressLine: () => null }, checkSearchAddresses: () => {},
   });
   vm.createContext(ctx);
-  vm.runInContext(lift(/  function renderSearchResults\(items, loading, askEl\) \{[\s\S]*?\n  \}\n/, 'renderSearchResults') + '\nglobalThis.render = renderSearchResults;', ctx);
+  vm.runInContext(lift(/  function renderSearchResults\(items, loading, askEl, note\) \{[\s\S]*?\n  \}\n/, 'renderSearchResults') + '\nglobalThis.render = renderSearchResults;', ctx);
   return { ctx, box, rows };
 }
 const classes = (n) => String(n.className).split(/\s+/);

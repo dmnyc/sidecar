@@ -1425,9 +1425,10 @@ window.SidecarCore = (function () {
     // and keeps the dropdown open even when there are no local matches yet.
     // `askEl` is the one-time name-search ask standing in for that footer
     // while the setting is unset (see the NA block).
-    function renderAcResults(items, ctx, loading, askEl, markOf) {
+    // `note` is the line said once the search is over: it failed, or it found nobody.
+    function renderAcResults(items, ctx, loading, askEl, markOf, note) {
       acResults = items;
-      if (!acResults.length && !loading && !askEl) { closeAcDropdown(); return; }
+      if (!acResults.length && !loading && !askEl && !note) { closeAcDropdown(); return; }
       acIndex = Math.max(0, Math.min(acIndex, Math.max(0, acResults.length - 1)));
       if (!acDropdown) {
         acDropdown = h('div', { className: 'ac-dropdown' });
@@ -1466,6 +1467,7 @@ window.SidecarCore = (function () {
           h('span', { textContent: acResults.length ? t('Searching more…') : t('Searching Nostr…') }),
         ]));
       }
+      if (note) acDropdown.append(h('div', { className: 'ac-note', textContent: note }));
       // The ask goes ABOVE the results: the box caps at 200px and scrolls, and
       // appended last it landed below the fold as soon as matches rendered —
       // withdrawn from view exactly when results populated, unread.
@@ -1494,10 +1496,14 @@ window.SidecarCore = (function () {
       const threadPks = replyThreadPubkeys(opts?.replyTarget?.(), deps.activePubkey ? deps.activePubkey() : null);
       const threadRank = new Map(threadPks.map((pk, i) => [pk, i === 0 && threadPks.isAuthor ? 5 : 4]));
       const threadList = () => threadPks.map((pk) => threadCandidate(pk, deps.cachedProfile(pk))).filter(Boolean);
-      const matchFollows = (list) => mergeCandidates(threadList(), opts?.candidates?.() || [], ownList, list).filter((c) => c.name && personMatches(c, q));
+      // People opened lately in the panel: known here by name though nobody follows them.
+      const recent = deps.recentPeople ? deps.recentPeople() : [];
+      const recentPks = new Set(recent.map((c) => c.pubkey));
+      const matchFollows = (list) => mergeCandidates(threadList(), opts?.candidates?.() || [], ownList, list, recent).filter((c) => c.name && personMatches(c, q));
       let followMatches = matchFollows([]);
       let globals = [];
       let globalPending = false;
+      let searched = null; // null until the wider search is over, then 'done' or 'failed'
       let askEl = null; // the one-time name-search ask, while the setting is unset
       // After a "no", the ask comes back only when the follows have nothing to offer: the
       // dropdown would be empty, and an empty one hides that a wider search exists. Held
@@ -1511,8 +1517,10 @@ window.SidecarCore = (function () {
         // Your network (people at least ten of your follows follow) ahead of strangers of the
         // same name, as in the panel's search. Without a network read yet, nobody is marked.
         const inNetwork = (pk) => !!(deps.inNetwork && deps.inNetwork(pk));
-        const tierOf = (c) => threadRank.get(c.pubkey) || (ownSet.has(c.pubkey) ? 3 : localByPk.has(c.pubkey) ? 2 : inNetwork(c.pubkey) ? 1 : 0);
         const followed = new Set(followList.map((c) => c.pubkey));
+        // Someone only opened lately ranks with your network: ahead of strangers, behind follows.
+        const onlyRecent = (pk) => recentPks.has(pk) && !followed.has(pk);
+        const tierOf = (c) => threadRank.get(c.pubkey) || (ownSet.has(c.pubkey) ? 3 : onlyRecent(c.pubkey) ? 1 : localByPk.has(c.pubkey) ? 2 : inNetwork(c.pubkey) ? 1 : 0);
         const me = deps.activePubkey ? deps.activePubkey() : null;
         const markOf = (pk) => (pk === me ? t('You') : ownSet.has(pk) ? t('Yours') : followed.has(pk) ? t('Following') : inNetwork(pk) ? t('Your network') : '');
         // Thread matches ahead of every other match, however close the other's name is.
@@ -1530,7 +1538,8 @@ window.SidecarCore = (function () {
           }
         }
         const ask = askEl || (reAsk && followsReady && !merged.length && !reAskDismissed ? reAsk : null);
-        renderAcResults(rank(merged), ctx, globalPending, ask, markOf);
+        const note = searched === 'failed' ? t('Couldn’t search Nostr.') : searched && !merged.length ? t('No one found. Try the full name.') : '';
+        renderAcResults(rank(merged), ctx, globalPending, ask, markOf, note);
       };
 
       // Follows: use the cache synchronously if present; otherwise load in the
@@ -1566,8 +1575,8 @@ window.SidecarCore = (function () {
       }
 
       // Global search across all of Nostr so you can tag people you don't
-      // follow. Debounced; best-effort — a failure/rate-limit just clears the
-      // spinner and leaves the follow matches. With the name search setting
+      // follow. Debounced; best-effort — a failure leaves the follow matches and says
+      // so under them, and the next key asks again. With the name search setting
       // still unset, the spinner's slot carries the one-time ask instead;
       // answering it re-enters here with the decision written.
       if (!willSearchGlobal) return;
@@ -1582,6 +1591,7 @@ window.SidecarCore = (function () {
           if (seq !== acSeq) return; // query changed since
           globals = res;
           globalPending = false;
+          searched = res.failed ? 'failed' : 'done';
           paint();
         }, 250);
       } else if (na !== false) {
@@ -2104,6 +2114,9 @@ window.SidecarCore = (function () {
 
     editor.addEventListener('keydown', (e) => {
       if (!acDropdown) return;
+      // Nobody to choose from (a search still running, or a line saying how it ended): the
+      // arrows are the caret's.
+      if (!acResults.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) return;
       if (e.key === 'ArrowDown') { e.preventDefault(); acIndex = Math.min(acIndex + 1, acResults.length - 1); updateAcActiveItem(); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); acIndex = Math.max(acIndex - 1, 0); updateAcActiveItem(); }
       else if (e.key === 'Enter' || e.key === 'Tab') {
@@ -2123,10 +2136,21 @@ window.SidecarCore = (function () {
     // moving away (a click elsewhere in the panel, another window) must not
     // withdraw it before it's answered. Escape still dismisses, and an
     // unanswered ask simply returns on the next @-keystroke.
-    editor.addEventListener('blur', () => setTimeout(() => {
-      if (acDropdown && acDropdown.querySelector('.na-ask')) return;
-      closeAcDropdown();
-    }, 150));
+    let acBlurTimer = null;
+    editor.addEventListener('blur', () => {
+      clearTimeout(acBlurTimer);
+      acBlurTimer = setTimeout(() => {
+        if (acDropdown && acDropdown.querySelector('.na-ask')) return;
+        acSeq++; // an answer still on its way must not open the list again
+        closeAcDropdown();
+      }, 150);
+    });
+    // COMING BACK TO AN UNFINISHED @NAME brings its list back. After the click has placed the
+    // caret, since where the caret is decides whether there is a name to look for.
+    editor.addEventListener('focus', () => {
+      clearTimeout(acBlurTimer);
+      setTimeout(() => { if (!acDropdown && document.activeElement === editor && getCaretContext()?.query) updateAcDropdown(); }, 0);
+    });
 
     // ---- the offer, for a link that arrived with a tail ----
     //

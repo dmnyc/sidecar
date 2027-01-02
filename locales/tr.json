@@ -3067,5 +3067,7 @@
   "Wallet connection": "Cüzdan bağlantısı",
   "Remote signer": "Uzak imzalayıcı",
   "Recovery phrase": "Kurtarma ifadesi",
-  "What’s new →": "Yenilikler →"
+  "What’s new →": "Yenilikler →",
+  "Couldn’t search Nostr.": "Nostr’da arama yapılamadı.",
+  "No one found. Try the full name.": "Kimse bulunamadı. Tam adı dene."
 }

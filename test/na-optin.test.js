@@ -77,13 +77,12 @@ function build(file, { enabled, legacy, pool, custom, list }) {
   vm.runInContext([
     'const NS = self.SidecarNameSearch;',
     lift(/const isHex64 = \(s\) =>[^\n]*\n/, 'isHex64'),
-    lift(/let naCooldownUntil = 0;[\s\S]*?const naAvailable[^\n]*\n/, 'cooldown helpers'),
-    lift(/function naBackoff\(retryAfter\) \{[\s\S]*?\n  \}/, 'naBackoff'),
+    lift(/const naFailed = [^\n]*\n/, 'naFailed'),
     lift(/let naSettingMemo;[\s\S]*?async function naSetting\(\) \{[\s\S]*?\n  \}/, 'settings memo and plan'),
     panel ? lift(/async function naEnabled\(\) \{[^\n]*\n/, 'naEnabled') : '',
     lift(/async function naDecide\(on\) \{[\s\S]*?\n  \}/, 'naDecide'),
     lift(/async function naSuggest\(query\) \{[\s\S]*?\n  \}/, 'naSuggest'),
-    'globalThis.naSuggest = naSuggest; globalThis.naSetting = naSetting; globalThis.naDecide = naDecide; globalThis.naAvailable = naAvailable;',
+    'globalThis.naSuggest = naSuggest; globalThis.naSetting = naSetting; globalThis.naDecide = naDecide;',
     panel ? 'globalThis.naEnabled = naEnabled;' : '',
   ].join('\n'), ctx);
   return { ctx, pool, listeners };
@@ -160,9 +159,10 @@ for (const [label, file] of [['side panel', 'sidepanel.js'], ['expanded composer
   test(label + ', a relay they chose that does not answer is not swapped for another', async () => {
     const silent = { asked: [], subscribeMany(relays, filter, params) { this.asked.push({ relays, filter }); setTimeout(() => params.onclose([]), 0); return { close() {} }; } };
     const { ctx } = build(file, { enabled: 'custom', custom: 'wss://typed.example', pool: silent });
-    assert.equal((await ctx.naSuggest('alice')).length, 0);
+    const res = await ctx.naSuggest('alice');
+    assert.equal(res.length, 0);
+    assert.equal(res.failed, true, 'and the page is told, so it can say so');
     assert.ok(silent.asked.every((a) => !a.relays.includes('wss://search.brainstorm.world')), 'their typing must not go to the default');
-    assert.equal(ctx.naAvailable(), false, 'and the search pauses instead of waiting on every key');
   });
 
   test(label + ', answering the ask yes turns on what it offered: the default, or their own relays when they have some', async () => {
@@ -216,11 +216,14 @@ for (const [label, file] of [['side panel', 'sidepanel.js'], ['expanded composer
     assert.equal(reads, 1, 'storage is read once; every keystroke after that is synchronous');
   });
 
-  test(label + ', the default not answering: the search backs off instead of waiting on every key', async () => {
+  test(label + ', the default not answering: the page is told, and the next key asks again', async () => {
     const silent = { asked: [], subscribeMany(relays, filter, params) { this.asked.push(filter); setTimeout(() => params.onclose([]), 0); return { close() {} }; } };
     const { ctx } = build(file, { enabled: 'default', pool: silent });
-    assert.equal((await ctx.naSuggest('alice')).length, 0);
-    assert.equal(ctx.naAvailable(), false, 'a failed search must pause the next ones');
+    const asks = () => silent.asked.filter((f) => f.kinds[0] === 0).length;
+    assert.equal((await ctx.naSuggest('alice')).failed, true);
+    const first = asks();
+    assert.equal((await ctx.naSuggest('alicia')).failed, true);
+    assert.ok(asks() > first, 'a failed search must not silence the next one');
   });
 }
 

@@ -3174,5 +3174,7 @@
   "Wallet connection": "Conexión de billetera",
   "Remote signer": "Firmante remoto",
   "Recovery phrase": "Frase de recuperación",
-  "What’s new →": "Novedades →"
+  "What’s new →": "Novedades →",
+  "Couldn’t search Nostr.": "No se pudo buscar en Nostr.",
+  "No one found. Try the full name.": "No se encontró a nadie. Prueba con el nombre completo."
 }

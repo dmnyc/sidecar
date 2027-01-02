@@ -3067,5 +3067,7 @@
   "Wallet connection": "Σύνδεση πορτοφολιού",
   "Remote signer": "Απομακρ. υπογραφέας",
   "Recovery phrase": "Φράση ανάκτησης",
-  "What’s new →": "Τι νέο υπάρχει →"
+  "What’s new →": "Τι νέο υπάρχει →",
+  "Couldn’t search Nostr.": "Δεν ήταν δυνατή η αναζήτηση στο Nostr.",
+  "No one found. Try the full name.": "Δεν βρέθηκε κανείς. Δοκίμασε το πλήρες όνομα."
 }

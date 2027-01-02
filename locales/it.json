@@ -3174,5 +3174,7 @@
   "Wallet connection": "Connessione del wallet",
   "Remote signer": "Firmatario remoto",
   "Recovery phrase": "Frase di recupero",
-  "What’s new →": "Novità →"
+  "What’s new →": "Novità →",
+  "Couldn’t search Nostr.": "Impossibile cercare su Nostr.",
+  "No one found. Try the full name.": "Nessuno trovato. Prova con il nome completo."
 }
