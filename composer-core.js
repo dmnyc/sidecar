@@ -4660,6 +4660,15 @@ window.SidecarCore = (function () {
   // the timer. The old contract, commit-on-Save alone, was the trap: the composer
   // promises that closing is safe, and a field where closing meant losing the words
   // broke that promise with the rest of the draft there to vouch for it.
+  // The chip on a picture: + ALT until it is described, ✓ ALT once it is. Painted on its own as a
+  // description is typed: drawing the whole strip again under the open field emptied it for a
+  // moment, and the page, shorter while it was, jumped to the top.
+  function paintAltChip(chip, m) {
+    if (!chip) return;
+    chip.classList.toggle('has-alt', !!m.alt);
+    chip.title = m.alt ? (m.isVideo ? t('Edit the video description') : t('Edit the image description')) : t('Add a description');
+    chip.textContent = m.alt ? '✓ ALT' : '+ ALT';
+  }
   function buildAltEditorRow(opts) {
     const initial = normalizeAltBreaks(opts.alt || '');
     const onSave = opts.onSave || function () {};
@@ -11442,7 +11451,7 @@ window.SidecarCore = (function () {
     // The imeta write side and its editor row: pure of deps, so both pages take them
     // straight off the global like IMG_EXT rather than through installComposer.
     encodeBlurhash, validBlurhash,
-    ALT_MAX, normalizeAltBreaks, capAltText, buildImetaTag, imetaTagsForMedia, readVideoMeta, buildAltEditorRow,
+    ALT_MAX, normalizeAltBreaks, capAltText, buildImetaTag, imetaTagsForMedia, readVideoMeta, paintAltChip, buildAltEditorRow,
     splitTrailingQuote, takeTrailingQuote, proseWithQuotes, quoteEntriesFromPaste, placeQuote, moveQuoteEntry, buildAttachmentsLabel,
     movePicture, canMovePicture, pictureCount, addMedia, replaceMedia, draftSnippet,
     composeNoteContent, stripDraftMediaUrls, buildMediaDrawer, videoThumbCover, primeVideoThumb,

@@ -17,6 +17,7 @@ has entries, and that heading becomes the version heading when the release is cu
 - **Name search shows only names that match.** Results that share nothing with what you typed are left out, and a line says when no one is found. Accents and punctuation don’t matter.
 - **People you opened lately are suggested.** Look at a profile in the panel, and you can tag that person by typing part of their name. The list is kept for each account on your device, until you close the browser.
 - **The @ list comes back with you.** Click back into the note after an unfinished @name, and the suggestions open again.
+- **Writing a picture description no longer jumps to the top of the page.** In the full-size composer, each autosave could scroll the description out of sight, and so could reordering pictures.
 
 ## [1.22.3] — 2026-12-30
 

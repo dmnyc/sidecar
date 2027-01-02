@@ -42,7 +42,7 @@
   const { VIEW_CLIENTS, DEFAULT_CLIENT, IMG_EXT, VID_EXT, customClient, parseClientLink } = window.SidecarCore;
   // The imeta write side: describing an attached image so the client that renders the
   // note can say it. Same tag zap.cooking writes; see composer-core.js for the format.
-  const { ALT_MAX, normalizeAltBreaks, capAltText, imetaTagsForMedia, readVideoMeta, buildAltEditorRow } = window.SidecarCore;
+  const { ALT_MAX, normalizeAltBreaks, capAltText, imetaTagsForMedia, readVideoMeta, paintAltChip, buildAltEditorRow } = window.SidecarCore;
   // Attachments held beside the prose and appended at publish, with the reference
   // drawer that says so. See composer-core.js for the shape.
   const { composeNoteContent, stripDraftMediaUrls, buildMediaDrawer, videoThumbCover, primeVideoThumb, takeTrailingQuote, quoteEntriesFromPaste, draftHasWork, shelveNoteDraft, unshelveNoteDraft } = window.SidecarCore;
@@ -21187,6 +21187,7 @@
           },
         });
       }
+      const altChips = new WeakMap(); // each attachment's ALT chip, as last drawn
       function renderThumbs() {
         thumbs.innerHTML = '';
         const SCore = window.SidecarCore;
@@ -21304,12 +21305,9 @@
           // The chip zap.cooking puts on its own thumbnails: + ALT until the image
           // is described, ✓ ALT once it is. Tapping it opens the editor row below
           // the strip; the tag itself only goes out for described media.
-          const alt = h('button', {
-            className: 'compose-thumb-alt' + (m.alt ? ' has-alt' : ''),
-            title: m.alt ? (m.isVideo ? t('Edit the video description') : t('Edit the image description')) : t('Add a description'),
-            type: 'button',
-          });
-          alt.textContent = m.alt ? '✓ ALT' : '+ ALT';
+          const alt = h('button', { className: 'compose-thumb-alt', type: 'button' });
+          paintAltChip(alt, m);
+          altChips.set(m, alt);
           alt.addEventListener('click', () => openAltEditor(i));
           cell.append(alt);
           // A link Memeify can read wears the same pill; its picture is fetched when tapped.
@@ -21473,7 +21471,7 @@
           const cleaned = capAltText(normalizeAltBreaks(value));
           if (cleaned) cur.alt = cleaned; else delete cur.alt;
           scheduleSave();
-          renderThumbs();
+          paintAltChip(altChips.get(cur), cur);
         }
         altRow = buildAltEditorRow({
           url: m.url,
